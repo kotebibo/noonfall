@@ -85,6 +85,11 @@ export class ChainQueue {
       if (!name.endsWith(".chain.json")) continue;
       try {
         const job = JSON.parse(readFileSync(join(this.#dir, name), "utf8")) as Persisted;
+        // A crash after recording the receipt can leave the already delivered job on disk.
+        if (this.#store.get(job.runId)?.chainStatus === "written") {
+          rmSync(join(this.#dir, name), { force: true });
+          continue;
+        }
         this.#jobs.set(job.runId, job);
         this.#schedule(job.runId, 0);
       } catch (err) {

@@ -4,7 +4,7 @@
 // docs/vectors (contract C9) — no fake chain, no changes to server/src/chain.
 
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mkdtempSync } from "node:fs";
@@ -423,7 +423,8 @@ test("ChainQueue: a submitted job is persisted so a restart resumes it", async (
     run: { runId: f.id, room: f.room, practice: false, rift: f.rift, players: f.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })), reason: "r" },
   });
   // Persisted on disk
-  assert.ok(readdirSync(dir).some((n) => n.endsWith(".chain.json")));
+  const jobPath = join(dir, f.id + ".chain.json");
+  const savedJob = readFileSync(jobPath);
   // Simulate restart with a fresh queue, resume() runs it via immediate clock
   const resumed = new ChainQueue({ dir, seam, store, clock });
   resumed.resume();
@@ -431,6 +432,12 @@ test("ChainQueue: a submitted job is persisted so a restart resumes it", async (
   const record = store.get(f.id);
   assert.equal(record?.chainStatus, "written");
   assert.equal(seam.voidCalls.length, 1);
+  // Recreate the crash window between the receipt write and unlinking the old job.
+  writeFileSync(jobPath, savedJob);
+  new ChainQueue({ dir, seam, store, clock }).resume();
+  await Promise.resolve();
+  assert.equal(seam.voidCalls.length, 1);
+  assert.equal(readdirSync(dir).length, 0);
 });
 
 // ---------------------------------------------------------------------------
