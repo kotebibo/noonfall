@@ -10,8 +10,9 @@
 // the queue is retrying, "written" once every transaction has gone through), the attempt count
 // and the last error. Callers read `writing` to show the "writing" state to a client.
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { randomBytes } from "node:crypto";
 import type { ChainSeam, VerifiedRun, VoidRun } from "./descent.ts";
 import type { RunStore } from "./runs.ts";
 
@@ -62,6 +63,7 @@ export class ChainQueue {
   #jobs = new Map<string, Persisted>();
   #timers = new Map<string, unknown>();
   #running = new Set<string>();
+  #stopped = false;
 
   constructor(options: ChainQueueOptions) {
     this.#dir = options.dir;
@@ -72,22 +74,37 @@ export class ChainQueue {
     mkdirSync(this.#dir, { recursive: true });
   }
 
-  /** Reads every persisted job from the queue directory and schedules each one for a retry. */
+  /**
+   * Reads every persisted job from the queue directory and schedules each one for a retry; then
+   * reconciles with the run store so terminal records whose outbox never made it into a `.chain.json`
+   * (crash between the verdict write and `queue.submit`) are re-submitted now. Ignores historical
+   * v1 records (practice undefined) and anything already written.
+   */
   resume(): void {
     for (const name of readdirSync(this.#dir)) {
       if (!name.endsWith(".chain.json")) continue;
       try {
         const job = JSON.parse(readFileSync(join(this.#dir, name), "utf8")) as Persisted;
+        // A crash after recording the receipt can leave the already delivered job on disk.
+        if (this.#store.get(job.runId)?.chainStatus === "written") {
+          rmSync(join(this.#dir, name), { force: true });
+          continue;
+        }
         this.#jobs.set(job.runId, job);
         this.#schedule(job.runId, 0);
       } catch (err) {
         console.error(`chainQueue: cannot read ${name}:`, err);
       }
     }
+    for (const outbox of this.#store.pendingChainOutbox()) {
+      if (this.#jobs.has(outbox.run.runId)) continue;
+      this.submit(outbox);
+    }
   }
 
   /** Enqueues (or replaces) a job for `runId`. The run record is marked `writing` straight away. */
   submit(job: ChainJob): void {
+    if (this.#stopped) return;
     const runId = job.run.runId;
     const existing = this.#jobs.get(runId);
     const persisted: Persisted = { runId, kind: job.kind, run: job.run, attempts: existing?.attempts ?? 0 };
@@ -102,14 +119,28 @@ export class ChainQueue {
     return this.#jobs.size;
   }
 
-  /** Drops every scheduled timer so the process can exit; the persisted files stay. */
+  /** True once `stop()` has been called. New work is refused and retries are not scheduled. */
+  get stopped(): boolean {
+    return this.#stopped;
+  }
+
+  /**
+   * Cancels every scheduled timer so the process can exit. Any job already inside `#run` finishes
+   * its current attempt (so an in-flight chain call is not torn down mid-write), but on return it
+   * will not reschedule a retry and `submit` refuses new work. The persisted files stay, so the
+   * next process resumes them cleanly.
+   */
   stop(): void {
+    this.#stopped = true;
     for (const timer of this.#timers.values()) this.#clock.clearTimer(timer);
     this.#timers.clear();
   }
 
   #persist(job: Persisted): void {
-    writeFileSync(join(this.#dir, `${job.runId}.chain.json`), JSON.stringify(job));
+    const path = join(this.#dir, `${job.runId}.chain.json`);
+    const tmp = `${path}.${randomBytes(6).toString("hex")}.tmp`;
+    writeFileSync(tmp, JSON.stringify(job));
+    renameSync(tmp, path);
   }
 
   #remove(runId: string): void {
@@ -124,6 +155,7 @@ export class ChainQueue {
   }
 
   #schedule(runId: string, ms: number): void {
+    if (this.#stopped) return;
     const existing = this.#timers.get(runId);
     if (existing !== undefined) this.#clock.clearTimer(existing);
     const timer = this.#clock.setTimer(() => {
@@ -140,9 +172,15 @@ export class ChainQueue {
     this.#running.add(runId);
     try {
       const records = job.kind === "verified" ? await this.#seam.onRunVerified(job.run as VerifiedRun) : await this.#seam.onRunVoid(job.run as VoidRun);
-      this.#store.update(runId, { records: records ?? [], tx: records?.[0], chainStatus: "written", chainAttempts: job.attempts + 1, chainError: undefined });
+      // The outbox is cleared in the same atomic write that marks the record `written`.
+      this.#store.update(runId, { records: records ?? [], tx: records?.[0], chainStatus: "written", chainAttempts: job.attempts + 1, chainError: undefined, outbox: undefined });
       this.#remove(runId);
     } catch (err) {
+      if (this.#stopped) {
+        // A retry after `stop()` would race the next process which will resume the persisted file.
+        this.#running.delete(runId);
+        return;
+      }
       job.attempts += 1;
       job.lastError = (err as Error).message;
       this.#persist(job);

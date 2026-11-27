@@ -11,6 +11,7 @@
 
 import { writeFileSync } from "node:fs";
 import { randomBytes as crand } from "node:crypto";
+import type { ChainQueue } from "./chainQueue.ts";
 import { riftByNumber } from "./content.ts";
 import { config } from "../config.ts";
 import { seam as currentSeam, type ChainSeam, type VoidRun } from "./descent.ts";
@@ -141,16 +142,18 @@ export class Relay {
   #store: RunStore;
   #onEnd: (run: FinishedRun) => void;
   #seam: () => ChainSeam;
+  #chain?: ChainQueue;
   #conns = new Map<Player, Conn>();
   #sessions = new Map<Conn, { room: Room; player: Player }>();
   #runs = new Map<Room, Run>();
   /** Rooms whose `start` is waiting on the chain lock: the host cannot start them again. */
   #starting = new Set<Room>();
 
-  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; seam?: ChainSeam | (() => ChainSeam) }) {
+  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; seam?: ChainSeam | (() => ChainSeam); chain?: ChainQueue }) {
     this.#clock = options.clock ?? realClock;
     this.#store = options.store;
     this.#onEnd = options.onEnd;
+    this.#chain = options.chain;
     if (!options.seam) this.#seam = currentSeam;
     else if (typeof options.seam === "function") this.#seam = options.seam;
     else {
@@ -451,9 +454,12 @@ export class Relay {
   }
 
   /**
-   * The relay cannot call `abandon_descent` directly (no chain seam method for that) but the
-   * chain queue already does: a synthetic VoidRun with the roster carries every character so
-   * the queue retries until the authority has unlocked each one (contract C6 `abandon_descent`).
+   * Every failed start path — the seam threw, the room ended under the lock, the hook returned
+   * the wrong shape, the server could not persist the run — funnels here. The pre-persisted
+   * pending record is marked void with the reason AND an outbox, in one atomic write; the chain
+   * queue retries `abandon_descent` for every character in the frozen roster (contract C6). When
+   * no chain queue is wired (tests without durability) the seam is called directly so the test
+   * can still assert the call landed.
    */
   async #abandonLocks(runId: string, room: Room, roster: Player[], reason: string): Promise<void> {
     if (room.practice) return;
@@ -465,6 +471,15 @@ export class Relay {
       players: roster.map((p, slot) => ({ slot, character: p.character, wallet: p.wallet })),
       reason,
     };
+    try {
+      this.#store.update(runId, { status: "void", reason, outbox: { kind: "void", run: voidRun } });
+    } catch (err) {
+      console.error(`relay: cannot mark run ${runId} void:`, err);
+    }
+    if (this.#chain) {
+      this.#chain.submit({ kind: "void", run: voidRun });
+      return;
+    }
     try {
       await this.#seam().onRunVoid(voidRun);
     } catch (err) {
