@@ -1,5 +1,5 @@
 ---
-id: CR-004
+id: CR-005
 title: "begin_descent takes the member's Membership; attempts begun are counted per member"
 from: chain
 contract: C6
@@ -23,7 +23,7 @@ Consumers: chain server code only (the transaction builders in server/src/chain,
 
 ## Why
 
-The amended C6 text (main 22bdca7) names the Membership and the party's attempts begun but not the accounts that carry them into begin_descent, and a single party counter does not work for parties of more than one. This is the reading that changes no other lane.
+The amended C6 text (main 22bdca7) names the Membership and the party's attempts begun but not the accounts that carry them into begin_descent, and a single party counter does not work for parties of more than one. This is the reading that changes no other lane. (Renumbered from CR-004, which chain/T-035-server-hooks had already used for the roomPool seam.)
 
 ## Acknowledged by (tick your lane when your side is ready)
 
