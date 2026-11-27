@@ -2,9 +2,9 @@
 id: T-020
 title: "Pool screens with own characters: stake, standings, payout"
 lane: chain
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "alex+claude"
+claimed: 2026-11-27 20:37 UTC
 touches: [game/scenes/pool/]
 depends: [T-018, T-019]
 ---
