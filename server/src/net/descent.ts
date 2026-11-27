@@ -91,6 +91,8 @@ export interface ChainSeam {
   onRunVerified(run: VerifiedRun): Promise<string[]>;
   /** For a void run. Returns the transaction signatures sent (empty when none). */
   onRunVoid(run: VoidRun): Promise<string[]>;
+  /** The pool a room's party staked in, or undefined outside a pool (CR-004). Optional for test seams. */
+  roomPool?(code: string): { poolId: string; band: number; partyId: string } | undefined;
 }
 
 // These exports arrive with T-035. Keep admission closed while the chain module
@@ -122,6 +124,7 @@ export const defaultSeam: ChainSeam = {
     return requireHook("onRunVerified")(run);
   },
   onRunVoid: (run) => requireHook("onRunVoid")(run),
+  roomPool: (code) => hooks.roomPool?.(code),
 };
 
 let current: ChainSeam = defaultSeam;

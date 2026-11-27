@@ -5,7 +5,7 @@ import { createReadStream, statSync, type Stats } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
-import { handlePoolRequest } from "./chain/hooks.ts";
+import { handleDevRequest, handlePoolRequest } from "./chain/hooks.ts";
 import { config } from "./config.ts";
 import { ChainQueue } from "./net/chainQueue.ts";
 import { routeCharacterRequest, seam } from "./net/descent.ts";
@@ -154,7 +154,7 @@ export function createApp(options: AppOptions = {}): App {
   const webRoot = resolve(options.webDir ?? config.webDir);
 
   /** Only the session wallet and its on-chain character may supply a starting sheet. */
-  async function resolveJoin(req: IncomingMessage, body: Record<string, unknown>): Promise<JoinRequest> {
+  async function resolveJoin(req: IncomingMessage, body: Record<string, unknown>, code?: string): Promise<JoinRequest> {
     const character = typeof body.character === "string" ? body.character : "";
     const wallet = seam().sessionWallet(req) ?? "";
     if (!character) {
@@ -162,7 +162,9 @@ export function createApp(options: AppOptions = {}): App {
       throw new HttpError(400, "character is required");
     }
     if (!wallet) throw new HttpError(401, "sign in to join a room");
-    const view = await seam().checkCharacter(wallet, character).catch((err: Error & { status?: number }) => {
+    // Joining a room whose party staked in a pool: the character must be in its band (CR-004).
+    const band = code ? seam().roomPool?.(code.toUpperCase())?.band : undefined;
+    const view = await seam().checkCharacter(wallet, character, band).catch((err: Error & { status?: number }) => {
       throw new HttpError(err.status ?? 503, err.message);
     });
     if (view.owner !== wallet) throw new HttpError(403, "wallet does not own this character");
@@ -175,12 +177,17 @@ export function createApp(options: AppOptions = {}): App {
   async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     const parts = url.pathname.split("/").filter(Boolean);
     const [, resource, id, action] = parts;
-    if (resource === "session" || resource === "wallets" || resource === "characters") {
+    if (resource === "session" || resource === "wallets" || resource === "characters" || resource === "guest") {
       if (!(await routeCharacterRequest(req, res, url))) json(res, 404, { error: "not found" });
       return;
     }
     if (resource === "pools") {
       if (!(await handlePoolRequest(req, res, url))) json(res, 404, { error: "not found" });
+      return;
+    }
+    // Local play on the in-memory chain only (NOONFALL_CHAIN=fake); 404 everywhere else.
+    if (resource === "dev") {
+      if (!(await handleDevRequest(req, res, url))) json(res, 404, { error: "not found" });
       return;
     }
     if (req.method === "GET" && resource === "health" && parts.length === 2) {
@@ -197,7 +204,7 @@ export function createApp(options: AppOptions = {}): App {
     }
     if (req.method === "POST" && resource === "rooms" && action === "join" && parts.length === 4) {
       const body = await readBody(req);
-      const joinReq = await resolveJoin(req, body);
+      const joinReq = await resolveJoin(req, body, id);
       const { player } = relay.rooms.join(id, joinReq);
       return json(res, 200, { slot: player.slot, token: player.token });
     }

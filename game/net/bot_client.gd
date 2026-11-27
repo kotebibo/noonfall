@@ -8,7 +8,9 @@ extends SceneTree
 ##       --url http://127.0.0.1:8787 --code ABCD --wallet path/to/key.json --patience 10
 ##
 ## --patience is an integer (0 = flawless dodge, higher = holds position longer) or "never" to
-## ignore telegraphs. The wallet file is a Solana-style 64-byte JSON array; it never leaves
+## ignore telegraphs. With `--create <rift> --party <n>` instead of `--code`, the bot opens the
+## room itself (a descent, not practice), prints {"room": "<code>"} as its first line, and starts
+## the run once n players are ready: rooms of bots only, for the demo stock and the rival parties. The wallet file is a Solana-style 64-byte JSON array; it never leaves
 ## this process. All ed25519 lives in the companion helper server/src/net/bot_sign.ts, run as
 ## a short-lived child so no secret ever reaches an argv or a log line.
 ##
@@ -31,6 +33,8 @@ var _session: String = ""
 var _result: Dictionary = {}
 var _desync_tick := 0
 var _done := false
+## With --create: the party size to wait for before the bot (the host) starts.
+var _party := 1
 
 
 func _initialize() -> void:
@@ -49,8 +53,9 @@ func _run() -> void:
 	# HTTPRequest needs the root in the tree.
 	await process_frame
 	var url: String = str(_opts["url"]).trim_suffix("/")
-	var code: String = str(_opts["code"])
+	var code: String = str(_opts.get("code", ""))
 	var wallet_path: String = str(_opts["wallet"])
+	_party = int(_opts.get("party", 1))
 
 	# Sign-in text per C5. The nonce is 16 random bytes in hex. issued is unix seconds.
 	var issued := int(Time.get_unix_time_from_system())
@@ -91,10 +96,19 @@ func _run() -> void:
 		return
 	var asset: String = str(living_raw)
 
-	var joined := await _http_json(url + "/api/rooms/" + code + "/join", HTTPClient.METHOD_POST, {"character": asset}, _session)
+	var joined: Dictionary
+	if _opts.has("create"):
+		joined = await _http_json(url + "/api/rooms", HTTPClient.METHOD_POST,
+				{"rift": int(_opts["create"]), "character": asset, "practice": false}, _session)
+		if int(joined.get("status", 0)) == 201:
+			code = str((joined["body"] as Dictionary).get("code", ""))
+			joined["status"] = 200
+			print(JSON.stringify({"room": code}))
+	else:
+		joined = await _http_json(url + "/api/rooms/" + code + "/join", HTTPClient.METHOD_POST, {"character": asset}, _session)
 	var status := int(joined.get("status", 0))
 	if status != 200:
-		_finish_err(1, "room join refused (%d)" % status)
+		_finish_err(1, "room join refused (%d): %s" % [status, str((joined.get("body", {}) as Dictionary).get("error", ""))])
 		return
 	var join_body: Dictionary = joined["body"]
 	var slot := int(join_body.get("slot", -1))
@@ -119,7 +133,7 @@ func _run() -> void:
 func _on_lobby(players: Array[Dictionary], host: int) -> void:
 	# The bot never hosts a room: a human (or the demo script, T-021) opens one and the bots join.
 	_client.set_ready(true)
-	if host == _client.local_slot and players.size() >= 1 and _everyone_ready(players):
+	if host == _client.local_slot and players.size() >= _party and _everyone_ready(players):
 		# If the bot happens to be host, start once every slot is ready.
 		_client.start_run()
 
@@ -263,6 +277,10 @@ static func _parse_args(args: PackedStringArray) -> Dictionary:
 			return {"error": "missing value for --" + key}
 		out[key] = args[i + 1]
 		i += 2
+	if out.has("create"):
+		if not str(out["create"]).is_valid_int() or not str(out.get("party", "1")).is_valid_int():
+			return {"error": "--create and --party are integers"}
+		out["code"] = "NEW"
 	for req in ["url", "code", "wallet", "patience"]:
 		if not out.has(req):
 			return {"error": "missing --" + req}
