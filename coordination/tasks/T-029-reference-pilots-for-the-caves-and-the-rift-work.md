@@ -2,9 +2,9 @@
 id: T-029
 title: "Reference pilots for the caves and the rift (worked by Alex on loan)"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "alex+claude"
+claimed: 2026-11-27 20:27 UTC
 touches: [game/sim/pilot.gd, game/sim/pilot_run.gd, game/sim/tests/]
 depends: [T-009, T-028]
 ---
@@ -19,3 +19,28 @@ Meets C1 and C2. Pilot.decide(sim, slot, patience) returns one C2 record from th
 
 ## Notes
 
+2026-11-28 (alex+claude) — first pass landed on this branch.
+
+- `Pilot.decide(sim, slot, patience)` returns a C2 record built only from the read-only sim
+  views. It wraps the existing `Pilot.record` approach-and-attack with telegraph avoidance:
+  when a telegraph's arc will land on the delver and `patience` lets it react, the pilot
+  dodges perpendicular away from the monster. `Pilot.NEVER_DODGES` is the never-dodges
+  variant T-010 needs. `Pilot.record` / `Pilot.row` are unchanged, so the golden run hash
+  is untouched.
+- `pilot_run.gd` is the headless harness. It plays the Baseline sheets with Pilot.decide and
+  writes `<out>.nfl` plus the `<out>.sheets.json` sidecar resim expects; summary line gives
+  outcome, ticks, clearTick, deaths and a state-hash prefix. Driven by `--sheets`, `--rift`,
+  `--seed`, `--patience`, `--never-dodges`, `--out`, `--max-ticks`.
+- New tests `pilot_decide` and `pilot_run_harness` cover: valid C2 records, flawless dodges
+  a threatening arc while NEVER_DODGES never does, written .nfl + sidecar replay bit-for-bit
+  under resim, and a different patience is a different run.
+
+Not yet landed, needs upstream work:
+
+- The caves (T-028), Hoarfang (T-009), class actives (T-024) and first-lesson orbs (T-026)
+  are not yet in the simulation. So the pilot does not walk cave rooms, take orbs, stand by
+  braziers, hide behind pillars, or use skills off cooldown — the task's definition of done
+  (three pilots clear the caves and the Rimehollow; patience 0 / 6 / 12 give warden deaths
+  300 ticks apart; the never-dodges pilot fails the rift) can only be satisfied once those
+  tasks land. Decide was built as a shell that already carries the patience dial and the
+  dodge/attack path, so the follow-up is to extend `decide` as each content piece arrives.

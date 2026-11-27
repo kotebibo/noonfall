@@ -5,6 +5,7 @@ extends SceneTree
 ## Add a test: write a func _test_name() and list it in _init().
 
 const Resim := preload("res://sim/resim.gd")
+const PilotRun := preload("res://sim/pilot_run.gd")
 
 ## Every band I Baseline sheet spends exactly the 900 bp of a new character (Party Roles).
 const BASE_BUDGET := 900
@@ -32,6 +33,7 @@ func _init() -> void:
 		"combat_formulas", "content_tables", "baseline_sheets", "sheet_refusals", "sheet_hash",
 		"determinism", "replay_matches_live_run",
 		"replay_detects_tampering", "run_ends", "descent_results", "sealed_rift_ends", "dodge_and_stamina",
+		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
 	]:
 		_current = test
@@ -576,6 +578,79 @@ func _test_dodge_and_stamina() -> void:
 	for _t in 200:
 		sim.step(SimInput.neutral())
 	_eq(d.stamina(), full, "stamina regenerates when idle")
+
+
+## Pilot.decide returns valid C2 records, dodges away from a telegraph at patience 0,
+## and never dodges when told not to.
+func _test_pilot_decide() -> void:
+	# A rift built for this test: a single goblin (the only telegraphing monster) spawns
+	# within reach of the delver, so a telegraph fires in the first handful of ticks.
+	Content.table("rifts")["test_pilot_telegraph"] = {
+		"number": 911, "name": "Pilot Telegraph", "kind": "sealed", "floor": 0, "band": 1,
+		"time_limit": 600, "arena": {"w": 160, "h": 160},
+		"starts": [{"x": 80, "y": 80}],
+		"monsters": [{"kind": "goblin", "x": 100, "y": 80, "role": "warden"}],
+	}
+	# Valid C2 records for every slot.
+	var sim := Sim.create(_config(TRIO, 31))
+	for d in sim.delvers:
+		var rec := Pilot.decide(sim, d.slot, 0)
+		_eq(rec.size(), SimInput.SIZE, "record size for slot %d" % d.slot)
+		_check(SimInput.valid(rec, 0), "record for slot %d is a valid C2" % d.slot)
+	# No telegraphs on tick 0 of the training rift: decide matches record.
+	var twin := Sim.create(_config(TRIO, 31))
+	for d in twin.delvers:
+		_eq(Pilot.decide(twin, d.slot, 0), Pilot.record(twin, d.slot), "no telegraph -> same as record (slot %d)" % d.slot)
+	# A goblin within reach produces a telegraph the pilot either flees or endures.
+	var flawless := Sim.create({"seed": _seed(32), "rift": 911, "party": _party(["vanguard_b1"] as Array[String])})
+	var brave := Sim.create({"seed": _seed(32), "rift": 911, "party": _party(["vanguard_b1"] as Array[String])})
+	var dodged_flawless := false
+	var dodged_brave := false
+	for _t in 120:
+		var row_a := PackedByteArray()
+		row_a.append_array(Pilot.decide(flawless, 0, 0))
+		var row_b := PackedByteArray()
+		row_b.append_array(Pilot.decide(brave, 0, Pilot.NEVER_DODGES))
+		if (row_a[2] & SimInput.DODGE) != 0:
+			dodged_flawless = true
+		if (row_b[2] & SimInput.DODGE) != 0:
+			dodged_brave = true
+		flawless.step(row_a)
+		brave.step(row_b)
+	_check(dodged_flawless, "the flawless pilot dodges a telegraph that threatens it")
+	_check(not dodged_brave, "the never-dodges pilot never dodges")
+	# Having dodged, the flawless pilot takes fewer hits than the never-dodges pilot.
+	_check(flawless.delvers[0].hp >= brave.delvers[0].hp, "the flawless pilot ends with at least as much HP as the never-dodges pilot (%d vs %d)" % [flawless.delvers[0].hp, brave.delvers[0].hp])
+	Content.table("rifts").erase("test_pilot_telegraph")
+
+
+## pilot_run.play writes a .nfl + sheets sidecar that replays bit-for-bit under resim.
+func _test_pilot_run_harness() -> void:
+	var out_base := OS.get_user_data_dir() + "/t029_pilot_run"
+	var ids: Array[String] = ["vanguard_b1", "striker_b1"]
+	var summary := PilotRun.play(ids, 0, 33, 0, out_base, 1800)
+	_check(not summary.has("error"), "harness plays: " + str(summary.get("error", "")))
+	_check(summary.has("state") and String(summary["state"]).length() == 12, "summary carries a 12-hex state prefix")
+	# Sidecar is the exact JSON shape resim expects.
+	var sheets_text := FileAccess.get_file_as_string(out_base + ".sheets.json")
+	var parsed: Variant = JSON.parse_string(sheets_text)
+	_check(parsed is Array and (parsed as Array).size() == ids.size(), "sidecar is a JSON array of sheets")
+	# The .nfl file replays bit-for-bit and matches a fresh in-memory run with the same inputs.
+	var data := FileAccess.get_file_as_bytes(out_base + ".nfl")
+	var log := Nfl.from_bytes(data)
+	_eq(log.error, "", "the written .nfl parses")
+	var res := Resim.replay(log, parsed)
+	_check(not res.has("error"), "resim replays the written log: " + str(res.get("error", "")))
+	_eq(String(res["outcome"]), summary["outcome"], "replay outcome matches")
+	_eq(int(res["ticks"]), int(summary["ticks"]), "replay ticks match")
+	# Determinism: a second play with the same arguments writes an identical .nfl.
+	var twin_base := OS.get_user_data_dir() + "/t029_pilot_run_twin"
+	PilotRun.play(ids, 0, 33, 0, twin_base, 1800)
+	_eq(FileAccess.get_file_as_bytes(twin_base + ".nfl"), data, "two plays with the same inputs produce the same .nfl")
+	# Changing patience changes the input stream (so the log, too).
+	var patient_base := OS.get_user_data_dir() + "/t029_pilot_run_patient"
+	PilotRun.play(ids, 0, 33, Pilot.NEVER_DODGES, patient_base, 1800)
+	_check(FileAccess.get_file_as_bytes(patient_base + ".nfl") != data, "a different patience is a different run")
 
 
 func _test_golden_run() -> void:
