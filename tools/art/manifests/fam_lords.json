@@ -1,0 +1,156 @@
+{
+ "boss/morrowgrim_death": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   64,
+   106
+  ],
+  "rows": 1
+ },
+ "boss/morrowgrim_dread_howl": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   106
+  ],
+  "rows": 3
+ },
+ "boss/morrowgrim_idle": {
+  "fps": 5,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   106
+  ],
+  "rows": 3
+ },
+ "boss/morrowgrim_lope": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   106
+  ],
+  "rows": 3
+ },
+ "boss/morrowgrim_rake": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   106
+  ],
+  "rows": 3
+ },
+ "boss/morrowgrim_rise": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   106
+  ],
+  "rows": 1
+ },
+ "boss/morrowgrim_shroud": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   106
+  ],
+  "rows": 3
+ },
+ "boss/morrowgrim_stagger": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   106
+  ],
+  "rows": 1
+ },
+ "boss/morrowgrim_walk": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   64,
+   106
+  ],
+  "rows": 3
+ },
+ "fx/morrowgrim_doubt": {
+  "fps": 6,
+  "frame": [
+   40,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   20,
+   36
+  ],
+  "rows": 1
+ },
+ "fx/morrowgrim_lantern": {
+  "fps": 6,
+  "frame": [
+   16,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   8,
+   22
+  ],
+  "rows": 1
+ }
+}

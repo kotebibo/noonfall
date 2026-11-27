@@ -1,4 +1,270 @@
 {
+ "boss/ferrun_death": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/ferrun_forge_brand": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/ferrun_hammer": {
+  "fps": 10,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
+ "boss/ferrun_idle": {
+  "fps": 5,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
+ "boss/ferrun_leap": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/ferrun_lodestar": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
+ "boss/ferrun_stagger": {
+  "fps": 6,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/ferrun_verdict": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/ferrun_volley": {
+  "fps": 10,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
+ "boss/ferrun_walk": {
+  "fps": 7,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
+ "boss/foreman_blackdamp": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/foreman_cave_in": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/foreman_death": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/foreman_firedamp": {
+  "fps": 10,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/foreman_idle": {
+  "fps": 5,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
+ "boss/foreman_pick_swing": {
+  "fps": 10,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
+ "boss/foreman_shift_change": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/foreman_stagger": {
+  "fps": 6,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/foreman_walk": {
+  "fps": 7,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
  "boss/grusk_breath": {
   "fps": 8,
   "frame": [
@@ -112,6 +378,146 @@
   "rows": 3
  },
  "boss/grusk_walk": {
+  "fps": 7,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
+ "boss/hael_death": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/hael_idle": {
+  "fps": 5,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
+ "boss/hael_lance": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
+ "boss/hael_leap": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/hael_mark_quarry": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/hael_raise_walls": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/hael_stagger": {
+  "fps": 6,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/hael_strike": {
+  "fps": 10,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 3
+ },
+ "boss/hael_toll": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   32,
+   56
+  ],
+  "rows": 1
+ },
+ "boss/hael_walk": {
   "fps": 7,
   "frame": [
    64,
@@ -573,6 +979,174 @@
   ],
   "rows": 3
  },
+ "boss/ocul_blinking": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 1
+ },
+ "boss/ocul_death": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 1
+ },
+ "boss/ocul_draining": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 1
+ },
+ "boss/ocul_idle": {
+  "fps": 5,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 3
+ },
+ "boss/ocul_lash": {
+  "fps": 12,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 3
+ },
+ "boss/ocul_mirror": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 1
+ },
+ "boss/ocul_searing": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 3
+ },
+ "boss/ocul_stagger": {
+  "fps": 6,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 1
+ },
+ "boss/ocul_stilling": {
+  "fps": 6,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 1
+ },
+ "boss/ocul_stone_gaze": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 3
+ },
+ "boss/ocul_walk": {
+  "fps": 6,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 3
+ },
+ "boss/ocul_warding": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   32,
+   57
+  ],
+  "rows": 1
+ },
  "boss/orc_warchief_cleave": {
   "fps": 10,
   "frame": [
@@ -825,6 +1399,48 @@
   ],
   "rows": 3
  },
+ "fx/ferrun_rivet": {
+  "fps": 12,
+  "frame": [
+   10,
+   10
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   5,
+   5
+  ],
+  "rows": 1
+ },
+ "fx/foreman_blackdamp": {
+  "fps": 6,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   13
+  ],
+  "rows": 1
+ },
+ "fx/foreman_rubble": {
+  "fps": 10,
+  "frame": [
+   16,
+   24
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1
+ },
  "fx/grusk_breath": {
   "fps": 10,
   "frame": [
@@ -850,6 +1466,20 @@
   "pivot": [
    12,
    12
+  ],
+  "rows": 1
+ },
+ "fx/hael_mark": {
+  "fps": 6,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   8,
+   8
   ],
   "rows": 1
  },
@@ -920,6 +1550,34 @@
   "pivot": [
    32,
    56
+  ],
+  "rows": 1
+ },
+ "fx/ocul_brow_shut": {
+  "fps": 1,
+  "frame": [
+   12,
+   10
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   6,
+   5
+  ],
+  "rows": 1
+ },
+ "fx/ocul_searing_beam": {
+  "fps": 12,
+  "frame": [
+   32,
+   16
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   0,
+   8
   ],
   "rows": 1
  },

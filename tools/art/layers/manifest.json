@@ -97,6 +97,13 @@
   "mender",
   "caster"
  ],
+ "tiers": {
+  "1": "iron",
+  "2": "steel",
+  "3": "shardsteel",
+  "4": "blacksteel",
+  "5": "skysteel"
+ },
  "body": {
   "idle": {
    "rows": [

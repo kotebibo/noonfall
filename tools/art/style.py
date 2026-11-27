@@ -87,7 +87,7 @@ RACE_SKIN = {
     "dragonkin": (DEEP, SOUL_DARK, SOUL_LIGHT),
 }
 RACES = ["human", "barbarian", "dwarf", "beastfolk", "elf", "dragonkin"]
-CLASSES = ["vanguard", "striker", "ranger"]
+CLASSES = ["vanguard", "striker", "ranger", "mender", "caster"]  # layers.CLASSES is the bake's list
 
 HAIR_ALPHA = 254
 CLOTH_ALPHA = 253

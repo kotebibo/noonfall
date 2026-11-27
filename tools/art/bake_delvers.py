@@ -1,20 +1,26 @@
-"""Bake the delver layers into the game's race and class sheets and portraits.
+"""Bake the delver layers into the game's race and class sheets, portraits and equipment-tier overlays.
 
     python tools/art/build_all.py layers bake_delvers
 
-Reads tools/art/layers/ (written by layers.py) and writes, through style.Family("delvers"):
+Reads tools/art/layers/ (written by layers.py) and writes, through style.Family("delvers") and
+style.Family("delver_gear"):
 
-    game/assets/sprites/delver/<race>_<class>_<animation>.png   126 sheets, 32x32 frames
-    game/assets/sprites/ui/portrait_<race>_<class>.png           18 portraits, 64x64, opaque
-    game/assets/sprites/delver/looks.json                        look palettes for the shader
-    tools/art/manifests/delvers.json                             manifest fragment
-    tools/art/sheets/delvers.png, portraits.png                  contact sheets
+    game/assets/sprites/delver/<race>_<class>_<animation>.png      210 sheets (6 races x 5 classes x 7), 32x32
+    game/assets/sprites/ui/portrait_<race>_<class>.png              30 portraits, 64x64, opaque
+    game/assets/sprites/delver/looks.json                           look palettes for the shader
+    game/assets/sprites/delver_gear/<class>_t<tier>_<animation>.png 140 tier overlays (tiers 2 to 5)
+    game/assets/sprites/delver_gear/overlay.json                    the overlay rule as data
+    tools/art/manifests/delvers.json, delver_gear.json              manifest fragments
+    tools/art/sheets/delvers*.png, delver_tiers.png, portraits.png  contact sheets
 
 Each frame is composed from the body, the race's head (placed so its neck point lands on the body
 frame's head anchor) and the class's gear, in the order body, worn gear, head, held gear for the down
 and side rows and held gear, body, worn gear, head for the up row (see layers.py). The race's skin
 ramp replaces the Human key. Hair pixels keep alpha 254 and cloth pixels alpha 253 in the sheets; the
 game swaps them per look using looks.json. Portraits are baked at look 0 with alpha 255 everywhere.
+
+The tier overlays and their compositing rule are documented in tools/art/layers/README.md; every build
+proves that base sheet plus overlay equals a full bake of each race at that tier, pixel for pixel.
 """
 
 from __future__ import annotations
@@ -99,10 +105,11 @@ def compose_cell(body: np.ndarray, head: np.ndarray, gear: np.ndarray, view: str
     return out
 
 
-def bake_sheet(race: str, cls: str, anim: str, man: dict, cache: dict, report: list | None = None) -> np.ndarray:
+def bake_sheet(race: str, cls: str, anim: str, man: dict, cache: dict, report: list | None = None,
+               gear_key: str | None = None) -> np.ndarray:
     meta = man["body"][anim]
     body = cache[f"body_{anim}"]
-    gear = cache[f"gear_{cls}_{anim}"]
+    gear = cache[gear_key or f"gear_{cls}_{anim}"]
     heads = cache[f"head_{race}"]
     rows = []
     for r, view in enumerate(meta["rows"]):
@@ -126,6 +133,230 @@ def bake_sheet(race: str, cls: str, anim: str, man: dict, cache: dict, report: l
             cells.append(compose_cell(body[sl], head, gear[sl], view, race))
         rows.append(style.strip(cells))
     return style.rows(rows)
+
+
+# ---------------------------------------------------------------------------------- tier overlays
+# delver_gear/<class>_t<tier>_<animation>.png, tiers 2 to 5, drawn over any race's base sheet of that
+# class and animation (same layout). The rule is in tools/art/layers/README.md and overlay.json:
+#   alpha 0          keep the base pixel
+#   alpha 255 / 253  draw this pixel (253 keeps it a cloth look key)
+#   alpha 200 + e    draw it (plain) only where the base pixel still shows EXPECT[e]
+#   alpha 160 + e    the same, drawn as a cloth look key
+# EXPECT[0..23] is the palette colour of that index, plain; 24 is a transparent pixel; 25 and 26 are
+# cloth-keyed Leather and Tan. A conditional pixel sits under the head: where a race's head covers it,
+# the base shows the head instead of the tier-1 pixel, so the head stays on top.
+
+PAL_NAMES = list(style.PALETTE.keys())
+PAL_RGB = [tuple(int(v) for v in style.PALETTE[k][:3]) for k in PAL_NAMES]
+E_CLEAR, E_CLOTH = 24, {tuple(style.LEATHER[:3]): 25, tuple(style.TAN[:3]): 26}
+COND_PLAIN, COND_CLOTH = 200, 160
+
+
+def expect_code(px) -> int | None:
+    r, g, b, a = (int(v) for v in px)
+    if a == 0:
+        return E_CLEAR
+    if a == A_CLOTH:
+        return E_CLOTH.get((r, g, b))
+    if a == A_PLAIN and (r, g, b) in PAL_RGB:
+        return PAL_RGB.index((r, g, b))
+    return None          # a skin-keyed hand: race-dependent, so it cannot be expected
+
+
+def expect_rgba(e: int) -> tuple:
+    if e == E_CLEAR:
+        return (0, 0, 0, 0)
+    if e in (25, 26):
+        c = style.LEATHER if e == 25 else style.TAN
+        return (int(c[0]), int(c[1]), int(c[2]), A_CLOTH)
+    return (*PAL_RGB[e], A_PLAIN)
+
+
+def headless(body: np.ndarray, gear: np.ndarray, view: str) -> tuple[np.ndarray, np.ndarray]:
+    """Body and gear stacked as the bake does, without a head; src is 2 where the top pixel is drawn
+    over the head (held gear facing down or sideways) and 1 where a head would cover it."""
+    held, worn = split_gear(gear)
+    order = [("held", held), ("body", body), ("worn", worn)] if view == "up" else \
+        [("body", body), ("worn", worn), ("held", held)]
+    out = pixel.canvas(F, F)
+    src = np.zeros((F, F), np.uint8)
+    for name, layer in order:
+        m = layer[..., 3] > 0
+        out[m] = layer[m]
+        src[m] = 2 if (name == "held" and view != "up") else 1
+    return out, src
+
+
+def overlay_sheet(cls: str, tier: int, anim: str, man: dict, cache: dict, baked: dict,
+                  repairs: list) -> np.ndarray:
+    """The overlay for one class, tier and animation. A tier pixel that no overlay pixel can express
+    for every race goes into `repairs` (sheet x, y): the bake then keeps the tier-1 gear there."""
+    meta = man["body"][anim]
+    body = cache[f"body_{anim}"]
+    g1 = cache[f"gear_{cls}_{anim}"]
+    gn = cache[f"gear_{cls}_t{tier}_{anim}"]
+    out = pixel.canvas(body.shape[1], body.shape[0])
+    for r, view in enumerate(meta["rows"]):
+        for f in range(meta["frames"]):
+            sl = (slice(r * F, (r + 1) * F), slice(f * F, (f + 1) * F))
+            info = meta["cells"][r][f]
+            neck = man["head_neck"][info["head_frame"]]
+            placed = [place_head(cache[f"head_{race}"], info["head_frame"], info["head"], neck)
+                      for race in style.RACES]
+            heads = [h[..., 3] > 0 for h in placed]
+            cover = np.any(heads, axis=0)
+            face = np.zeros((F, F), bool)        # any race's face skin (the bake's face-check region)
+            if view != "up" and info["head_frame"] in (0, 1):
+                xs = np.arange(F)[None, :] - (info["head"][0] - neck[0])
+                ys = np.arange(F)[:, None] - (info["head"][1] - neck[1])
+                region = ((xs >= 10) & (xs <= 21)) if info["head_frame"] == 0 else (xs >= 16)
+                region = region & (ys >= 12)
+                for h in placed:
+                    face |= (h[..., 3] == A_SKIN) & region
+            c1, s1 = headless(body[sl], g1[sl], view)
+            cn, sn = headless(body[sl], gn[sl], view)
+            cell = out[sl]
+            # a pixel changes if its colour does, or if it moves above or below the head where one can be
+            changed = np.any(c1 != cn, axis=-1) | ((s1 != sn) & cover & (cn[..., 3] > 0))
+            for y, x in zip(*np.nonzero(changed)):
+                tn, t1 = cn[y, x], c1[y, x]
+                at = (r * F + y, f * F + x)
+                if tn[3] == 0 or tn[3] == A_SKIN:          # would erase a pixel or paint a race's skin
+                    repairs.append(at)
+                    continue
+                if sn[y, x] == 2 and face[y, x]:           # gear never covers a face, at any tier
+                    repairs.append(at)
+                    continue
+                cloth = tn[3] == A_CLOTH
+                if sn[y, x] == 2 or not cover[y, x]:
+                    cell[y, x] = (*tn[:3], A_CLOTH if cloth else A_PLAIN)
+                    continue
+                e = expect_code(t1)
+                if e is None or s1[y, x] == 2:
+                    repairs.append(at)
+                    continue
+                # the test must fail wherever a head lies over this pixel (an Ink outline over an Ink outline
+                # cannot be told apart, so that pixel keeps its tier-1 look)
+                want = np.array(expect_rgba(e))
+                over_head = [race for race, hm in zip(style.RACES, heads) if hm[y, x]]
+                if any(np.array_equal(baked[(race, cls, anim)][at], want) for race in over_head):
+                    repairs.append(at)
+                    continue
+                cell[y, x] = (*tn[:3], (COND_CLOTH if cloth else COND_PLAIN) + e)
+    return out
+
+
+def apply_overlay(base: np.ndarray, ov: np.ndarray) -> np.ndarray:
+    """The game's compositing rule in numpy (the reference the shader must match)."""
+    out = base.copy()
+    a = ov[..., 3].astype(int)
+    over = (a == A_PLAIN) | (a == A_CLOTH)
+    out[over] = ov[over]
+    ba = base[..., 3].astype(int)
+    for lo, alpha in ((COND_PLAIN, A_PLAIN), (COND_CLOTH, A_CLOTH)):
+        cond = (a >= lo) & (a <= lo + 26)
+        if not cond.any():
+            continue
+        e = a - lo
+        shows = np.zeros(cond.shape, bool)
+        for code in np.unique(e[cond]):
+            want = expect_rgba(int(code))
+            if want[3] == 0:
+                hit = ba == 0
+            else:
+                hit = (ba == want[3]) & np.all(base[..., :3] == np.array(want[:3]), axis=-1)
+            shows |= cond & (e == code) & hit
+        out[shows, :3] = ov[shows, :3]
+        out[shows, 3] = alpha
+    return out
+
+
+def check_overlay(img: np.ndarray, name: str) -> None:
+    a = img[..., 3].astype(int)
+    ok = (a == 0) | (a == A_PLAIN) | (a == A_CLOTH) | ((a >= COND_PLAIN) & (a <= COND_PLAIN + 26)) | \
+        ((a >= COND_CLOTH) & (a <= COND_CLOTH + 26))
+    if not ok.all():
+        raise ValueError(f"{name}: alpha codes outside the overlay rule")
+    pal = np.array(PAL_RGB)
+    rgb = img[a > 0][:, :3].astype(int)
+    if len(rgb) and not np.all(np.any(np.all(rgb[:, None, :] == pal[None, :, :], axis=-1), axis=1)):
+        raise ValueError(f"{name}: off-palette pixels")
+
+
+def overlay_json() -> dict:
+    return {
+        "about": "Equipment tier overlays. delver_gear/<class>_t<tier>_<animation>.png (tiers 2 to 5) has the "
+                 "layout of every delver/<race>_<class>_<animation>.png; tier 1 is the base sheet alone. Sample "
+                 "both at the same texel. Overlay alpha 0: keep the base. 255: use the overlay pixel. 253: use it "
+                 "as a cloth look key (alpha 253). 200 + e: use it (alpha 255) only if the base texel equals "
+                 "expect[e], else keep the base. 160 + e: the same, as a cloth look key. Then apply the look "
+                 "swap from looks.json to the result. Compare the base's raw baked colour and alpha, before "
+                 "any look swap. See tools/art/layers/README.md.",
+        "plain": A_PLAIN, "cloth": A_CLOTH, "cond_plain": COND_PLAIN, "cond_cloth": COND_CLOTH,
+        "expect": [{"e": e, "rgb": list(expect_rgba(e)[:3]), "alpha": expect_rgba(e)[3],
+                    "name": (PAL_NAMES[e] if e < 24 else ["clear", "leather (cloth)", "tan (cloth)"][e - 24])}
+                   for e in range(27)],
+        "tiers": {"1": "iron (the base sheet)", "2": "steel", "3": "shardsteel", "4": "blacksteel", "5": "skysteel"},
+    }
+
+
+def bake_tiers(man: dict, cache: dict, baked: dict) -> dict:
+    """Write the overlays and prove the rule: for every race, the base sheet plus the overlay must equal
+    a full bake of that race with the tier's gear, pixel for pixel."""
+    from layers import TIERS
+    fam = style.Family("delver_gear")
+    fitted = 0
+    mismatch: dict[str, int] = {}
+    report: list[str] = []
+    truth_cache: dict[tuple, np.ndarray] = {}
+    for cls in CLASSES:
+        for tier in TIERS[1:]:
+            for anim, n in ANIMS:
+                gk = f"gear_{cls}_t{tier}_{anim}"
+                cache[gk] = load(gk)
+                repairs: list = []
+                ov = overlay_sheet(cls, tier, anim, man, cache, baked, repairs)
+                if repairs:
+                    # fit the tier's gear to the rule: keep the tier-1 gear where no overlay pixel could
+                    # express the change for every race, rewrite the layer, and derive the overlay again
+                    gn = cache[gk].copy()
+                    for (yy, xx) in repairs:
+                        gn[yy, xx] = cache[f"gear_{cls}_{anim}"][yy, xx]
+                    cache[gk] = gn
+                    pixel.save(gn, LAYERS / f"{gk}.png")
+                    fitted += len(repairs)
+                    again: list = []
+                    ov = overlay_sheet(cls, tier, anim, man, cache, baked, again)
+                    if again:
+                        raise ValueError(f"{gk}: still {len(again)} pixels after fitting")
+                key = f"{cls}_t{tier}_{anim}"
+                check_overlay(ov, key)
+                pixel.save(ov, style.SPRITES / "delver_gear" / f"{key}.png")
+                fam.entries[f"delver_gear/{key}"] = {
+                    "frame": [F, F], "frames": n, "rows": len(man["body"][anim]["rows"]), "fps": FPS[anim],
+                    "loop": LOOP[anim], "pivot": list(PIVOT),
+                    "overlay": {"class": cls, "tier": tier, "animation": anim,
+                                "over": f"delver/<race>_{cls}_{anim}", "rule": "delver_gear/overlay.json"},
+                    "looks": "delver/looks.json"}
+                for race in style.RACES:
+                    truth = bake_sheet(race, cls, anim, man, cache, report, gear_key=f"gear_{cls}_t{tier}_{anim}")
+                    got = apply_overlay(baked[(race, cls, anim)], ov)
+                    bad = int(np.any(got != truth, axis=-1).sum())
+                    if bad:
+                        mismatch[f"{race}_{key}"] = bad
+                    truth_cache[(race, cls, tier, anim)] = truth
+    fam.write()
+    (style.SPRITES / "delver_gear" / "overlay.json").write_text(json.dumps(overlay_json(), indent=1) + "\n",
+                                                                 encoding="utf-8")
+    for k, v in list(mismatch.items())[:40]:
+        print(f"tier mismatch: {k}: {v} px")
+    print(f"tier overlays: {len(fam.entries)} sheets, {fitted} tier pixels fitted to the rule, "
+          f"{sum(mismatch.values())} pixels differ from a full bake over {len(style.RACES)} races")
+    if mismatch:
+        raise ValueError("an overlay does not reproduce the full bake")
+    for line in report:
+        print("face check (tier):", line)
+    return truth_cache
 
 
 # ---------------------------------------------------------------------------------- looks
@@ -239,7 +470,9 @@ def build() -> None:
         print("face check:", line)
     (style.SPRITES / "delver").mkdir(parents=True, exist_ok=True)
     (style.SPRITES / "delver" / "looks.json").write_text(json.dumps(looks_json(), indent=1) + "\n", encoding="utf-8")
+    truths = bake_tiers(man, cache, baked)
     contact_sheets(baked)
+    print(tier_sheet(baked, truths, cache))
 
 
 def _bg_tile(atlas: str, fallback) -> np.ndarray:
@@ -298,12 +531,73 @@ def class_sheet(cls: str, baked: dict, samples: tuple = ("human", "dwarf")) -> s
     return s.save()
 
 
+def motion_sheet(baked: dict) -> str:
+    """The shared motions: every class's roll and death, the Ranger's draws, and the side views where a
+    bow or a shield passes a heavy jaw or a snout."""
+    import sheet
+
+    s = sheet.Sheet("delvers_motion", width=1400)
+    for anim, label in (("roll", "roll: dive, over (head tucked), curl, rise"), ("death", "death")):
+        s.title(f"{label}, every class, 3x")
+        for cls in CLASSES:
+            for race in ("human", "beastfolk"):
+                s.add(apply_look(baked[(race, cls, anim)], 0), f"{race} {cls}")
+    s.title("Ranger draws (attack, heavy) and the side carry, 3x")
+    for race in ("human", "barbarian", "dragonkin"):
+        for anim in ("attack", "heavy", "idle"):
+            s.add(apply_look(baked[(race, "ranger", anim)], 0), f"{race} {anim}")
+    s.title("Vanguard side shield beside a heavy jaw, 3x")
+    for anim in ("attack", "heavy"):
+        s.add(apply_look(baked[("barbarian", "vanguard", anim)][F:2 * F], 0), f"barbarian {anim} side")
+    return s.save()
+
+
+def tier_sheet(baked: dict, truths: dict, cache: dict) -> str:
+    """Tiers 1 to 5 per class, the overlay files themselves, the overlay on several races, a mock."""
+    import sheet
+
+    s = sheet.Sheet("delver_tiers", width=1400)
+    names = ["1 iron", "2 steel", "3 shardsteel", "4 blacksteel", "5 skysteel"]
+
+    def sheet_at(race, cls, tier, anim):
+        return baked[(race, cls, anim)] if tier == 1 else truths[(race, cls, tier, anim)]
+
+    for cls in CLASSES:
+        s.title(f"{cls}: tiers 1 to 5, idle (three rows) and attack frame 2, 3x")
+        for tier in range(1, 6):
+            idle = apply_look(sheet_at("human", cls, tier, "idle")[:, 0:F], 0)
+            atk = apply_look(sheet_at("human", cls, tier, "attack")[:, 2 * F:3 * F], 0)
+            s.add(style.strip([idle, atk]), names[tier - 1])
+    s.title("The overlay files (tier 5 idle) as stored: conditional pixels show at their stored alpha, 3x")
+    for cls in CLASSES:
+        ov = pixel.load(style.SPRITES / "delver_gear" / f"{cls}_t5_idle.png")
+        s.add(ov, f"{cls}_t5_idle")
+    s.title("One overlay over different heads: base plus overlay, tier 4 and 5 walk, 3x")
+    for cls in ("vanguard", "ranger", "mender"):
+        for race in ("dwarf", "beastfolk", "elf", "dragonkin"):
+            for tier in (4, 5):
+                ov = pixel.load(style.SPRITES / "delver_gear" / f"{cls}_t{tier}_walk.png")
+                got = apply_overlay(baked[(race, cls, "walk")], ov)
+                s.add(apply_look(got[:, 0:F], (tier + 1) % 4), f"{race} t{tier}", gap=6)
+    s.title("In place: a party at tiers 1 to 5, 2x")
+    for cls in CLASSES:
+        tile = _bg_tile("lantern_caves_atlas", style.DEEP)
+        img = pixel.tile(tile, 12, 3)
+        for tier in range(1, 6):
+            cell = apply_look(sheet_at(("human", "dwarf", "elf", "beastfolk", "dragonkin")[tier - 1], cls, tier,
+                                       "walk")[0:F, F:2 * F], tier % 4)
+            style.stamp(img, cell, 8 + (tier - 1) * 36, 12)
+        s.add(img, cls, k=2)
+    return s.save()
+
+
 def contact_sheets(baked: dict) -> None:
     import sheet
 
     pairs = [(r, c) for r in style.RACES for c in CLASSES]
     for cls in CLASSES[3:]:
         print(class_sheet(cls, baked))
+    print(motion_sheet(baked))
     s = sheet.Sheet("delvers", width=1400)
     s.title("All pairs walking down, 3x")
     for race, cls in pairs:
