@@ -1,0 +1,56 @@
+pub mod constants;
+pub mod error;
+pub mod instructions;
+pub mod state;
+
+use anchor_lang::prelude::*;
+
+pub use constants::*;
+pub use instructions::*;
+pub use state::*;
+
+declare_id!("7em2fD2i3AXCf7Ed3tPe4iKnNi8HvFgfKL6T4ZgyjJ46");
+
+/// Noonfall: prize pools for sealed rifts. Parties of one to five stake an entry each, the
+/// server posts their verified clears, and the pool pays the members out. The program holds
+/// the stakes and refuses to close unless paid + rake equals them exactly (contract C6).
+#[program]
+pub mod noonfall {
+    use super::*;
+
+    /// One-time setup: records the server key that may open pools and post results.
+    pub fn initialize(ctx: Context<Initialize>, authority: Pubkey) -> Result<()> {
+        instructions::initialize::handle_initialize(ctx, authority)
+    }
+
+    /// Opens a pool for one sealed rift, with the commitment (SHA-256) of its layout seed.
+    pub fn create_pool(ctx: Context<CreatePool>, pool_id: u64, params: PoolParams) -> Result<()> {
+        instructions::create_pool::handle_create_pool(ctx, pool_id, params)
+    }
+
+    /// Starts a new party and stakes the first member's entry. The authority co-signs.
+    pub fn enter_party(ctx: Context<EnterParty>, party_id: u64) -> Result<()> {
+        instructions::enter_party::handle_enter_party(ctx, party_id)
+    }
+
+    /// Joins a party that is not yet full and stakes the member's entry. The authority co-signs.
+    pub fn join_party(ctx: Context<JoinParty>) -> Result<()> {
+        instructions::join_party::handle_join_party(ctx)
+    }
+
+    /// Records a verified clear of a full party; the party's best and the pool's best are kept.
+    pub fn post_clear(ctx: Context<PostClear>, clear: ClearParams) -> Result<()> {
+        instructions::post_clear::handle_post_clear(ctx, clear)
+    }
+
+    /// Pays one member (a share of a prize, or a stake back) after entries have stopped.
+    pub fn pay_out(ctx: Context<PayOut>, amount: u64) -> Result<()> {
+        instructions::pay_out::handle_pay_out(ctx, amount)
+    }
+
+    /// Reveals the seed and closes the pool. Fails unless paid + rake equals the stakes, and
+    /// unless `refund` is what the program derives from its own counters.
+    pub fn close_pool(ctx: Context<ClosePool>, results_hash: [u8; 32], seed: [u8; 32], refund: bool) -> Result<()> {
+        instructions::close_pool::handle_close_pool(ctx, results_hash, seed, refund)
+    }
+}

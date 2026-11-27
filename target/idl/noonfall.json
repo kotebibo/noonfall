@@ -1,0 +1,1773 @@
+{
+  "address": "7em2fD2i3AXCf7Ed3tPe4iKnNi8HvFgfKL6T4ZgyjJ46",
+  "metadata": {
+    "name": "noonfall",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Noonfall: sealed-rift party pools that only close when the payouts sum exactly"
+  },
+  "docs": [
+    "Noonfall: prize pools for sealed rifts. Parties of one to five stake an entry each, the",
+    "server posts their verified clears, and the pool pays the members out. The program holds",
+    "the stakes and refuses to close unless paid + rake equals them exactly (contract C6)."
+  ],
+  "instructions": [
+    {
+      "name": "close_pool",
+      "docs": [
+        "Reveals the seed and closes the pool. Fails unless paid + rake equals the stakes, and",
+        "unless `refund` is what the program derives from its own counters."
+      ],
+      "discriminator": [
+        140,
+        189,
+        209,
+        23,
+        239,
+        62,
+        239,
+        11
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "Signs the close and receives the rake."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "RiftPool"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "results_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "seed",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "refund",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "create_pool",
+      "docs": [
+        "Opens a pool for one sealed rift, with the commitment (SHA-256) of its layout seed."
+      ],
+      "discriminator": [
+        233,
+        146,
+        209,
+        142,
+        207,
+        104,
+        64,
+        188
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "pool_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "pool_id",
+          "type": "u64"
+        },
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "PoolParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "enter_party",
+      "docs": [
+        "Starts a new party and stakes the first member's entry. The authority co-signs."
+      ],
+      "discriminator": [
+        132,
+        175,
+        123,
+        3,
+        199,
+        164,
+        85,
+        109
+      ],
+      "accounts": [
+        {
+          "name": "member",
+          "docs": [
+            "The party's first member (slot 0). Pays the stake and the rent of both new accounts."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "The server co-signs every entry, so no stake reaches a pool without its checks",
+            "(one entry per account, no strangers in a party)."
+          ],
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "RiftPool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "party",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "arg",
+                "path": "party_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "membership",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "member"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "party_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "initialize",
+      "docs": [
+        "One-time setup: records the server key that may open pools and post results."
+      ],
+      "discriminator": [
+        175,
+        175,
+        109,
+        31,
+        13,
+        152,
+        155,
+        237
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "authority",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "join_party",
+      "docs": [
+        "Joins a party that is not yet full and stakes the member's entry. The authority co-signs."
+      ],
+      "discriminator": [
+        61,
+        233,
+        64,
+        74,
+        153,
+        121,
+        183,
+        82
+      ],
+      "accounts": [
+        {
+          "name": "member",
+          "docs": [
+            "Pays the stake and the rent of the membership account."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "The server co-signs every join, as it does every entry."
+          ],
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "RiftPool"
+              }
+            ]
+          },
+          "relations": [
+            "party"
+          ]
+        },
+        {
+          "name": "party",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "party.party_id",
+                "account": "PartyEntry"
+              }
+            ]
+          }
+        },
+        {
+          "name": "membership",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "member"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "pay_out",
+      "docs": [
+        "Pays one member (a share of a prize, or a stake back) after entries have stopped."
+      ],
+      "discriminator": [
+        122,
+        7,
+        14,
+        119,
+        71,
+        188,
+        166,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "RiftPool"
+              }
+            ]
+          },
+          "relations": [
+            "party"
+          ]
+        },
+        {
+          "name": "party",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "party.party_id",
+                "account": "PartyEntry"
+              }
+            ]
+          }
+        },
+        {
+          "name": "member",
+          "docs": [
+            "it can only receive lamports here."
+          ],
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "post_clear",
+      "docs": [
+        "Records a verified clear of a full party; the party's best and the pool's best are kept."
+      ],
+      "discriminator": [
+        9,
+        74,
+        152,
+        193,
+        101,
+        93,
+        32,
+        185
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "RiftPool"
+              }
+            ]
+          },
+          "relations": [
+            "party"
+          ]
+        },
+        {
+          "name": "party",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "party.party_id",
+                "account": "PartyEntry"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "clear",
+          "type": {
+            "defined": {
+              "name": "ClearParams"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "Membership",
+      "discriminator": [
+        231,
+        141,
+        180,
+        98,
+        109,
+        168,
+        175,
+        166
+      ]
+    },
+    {
+      "name": "PartyEntry",
+      "discriminator": [
+        101,
+        66,
+        165,
+        164,
+        161,
+        46,
+        128,
+        2
+      ]
+    },
+    {
+      "name": "RiftPool",
+      "discriminator": [
+        73,
+        143,
+        101,
+        28,
+        55,
+        141,
+        106,
+        222
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "ClearPosted",
+      "discriminator": [
+        78,
+        39,
+        79,
+        57,
+        130,
+        151,
+        46,
+        124
+      ]
+    },
+    {
+      "name": "MemberPaid",
+      "discriminator": [
+        179,
+        79,
+        62,
+        187,
+        28,
+        198,
+        229,
+        102
+      ]
+    },
+    {
+      "name": "PartyEntered",
+      "discriminator": [
+        125,
+        52,
+        124,
+        211,
+        64,
+        55,
+        130,
+        130
+      ]
+    },
+    {
+      "name": "PartyJoined",
+      "discriminator": [
+        217,
+        180,
+        73,
+        210,
+        236,
+        122,
+        155,
+        44
+      ]
+    },
+    {
+      "name": "PoolCreated",
+      "discriminator": [
+        202,
+        44,
+        41,
+        88,
+        104,
+        220,
+        157,
+        82
+      ]
+    },
+    {
+      "name": "PoolSettled",
+      "discriminator": [
+        71,
+        220,
+        136,
+        147,
+        65,
+        185,
+        90,
+        47
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "Unauthorized",
+      "msg": "Only the pool authority can do this"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidPool",
+      "msg": "Invalid pool parameters"
+    },
+    {
+      "code": 6002,
+      "name": "CloseInPast",
+      "msg": "The closing time must be in the future"
+    },
+    {
+      "code": 6003,
+      "name": "EntriesClosed",
+      "msg": "Entries for this pool have closed"
+    },
+    {
+      "code": 6004,
+      "name": "PoolStillOpen",
+      "msg": "Entries for this pool are still open"
+    },
+    {
+      "code": 6005,
+      "name": "PoolClosed",
+      "msg": "This pool has been closed"
+    },
+    {
+      "code": 6006,
+      "name": "PartyFull",
+      "msg": "This party is already full"
+    },
+    {
+      "code": 6007,
+      "name": "PartyNotFull",
+      "msg": "This party never reached the pool's party size"
+    },
+    {
+      "code": 6008,
+      "name": "InvalidClear",
+      "msg": "Invalid clear: ticks must be above zero, the attempt 1 to 3, and a prize needs a posted clear"
+    },
+    {
+      "code": 6009,
+      "name": "InvalidMember",
+      "msg": "No member at that index in this party"
+    },
+    {
+      "code": 6010,
+      "name": "WrongMember",
+      "msg": "That wallet is not a member of this party"
+    },
+    {
+      "code": 6011,
+      "name": "AlreadyPaid",
+      "msg": "This member has already been paid"
+    },
+    {
+      "code": 6012,
+      "name": "InvalidAmount",
+      "msg": "A payout must be above zero"
+    },
+    {
+      "code": 6013,
+      "name": "WrongAmount",
+      "msg": "A refund (a refunded pool, or a party that never filled) is exactly the entry"
+    },
+    {
+      "code": 6014,
+      "name": "Overpaid",
+      "msg": "Payouts would exceed the stakes in the pool"
+    },
+    {
+      "code": 6015,
+      "name": "SeedMismatch",
+      "msg": "The revealed seed does not match the commitment"
+    },
+    {
+      "code": 6016,
+      "name": "RefundRequired",
+      "msg": "Too few complete parties or no clear: this pool can only be closed as a refund"
+    },
+    {
+      "code": 6017,
+      "name": "PayoutMismatch",
+      "msg": "Payouts plus the rake must equal the stakes exactly"
+    },
+    {
+      "code": 6018,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6019,
+      "name": "NotARefund",
+      "msg": "This pool pays prizes: it cannot be closed as a refund"
+    },
+    {
+      "code": 6020,
+      "name": "ClearsClosed",
+      "msg": "Clears can no longer be posted: the posting window has ended or payouts have begun"
+    },
+    {
+      "code": 6021,
+      "name": "TooManyClears",
+      "msg": "This party already has three clears posted"
+    },
+    {
+      "code": 6022,
+      "name": "NotSettled",
+      "msg": "A party is part paid, or a party that never filled has not had its stakes back"
+    },
+    {
+      "code": 6023,
+      "name": "NotBestParty",
+      "msg": "The first prize must go to the party with the pool's best clear"
+    },
+    {
+      "code": 6024,
+      "name": "TooManyPaid",
+      "msg": "More parties would be paid a prize than the pool's paid places"
+    },
+    {
+      "code": 6025,
+      "name": "BelowFloor",
+      "msg": "A prize must be at least 1.5 times the party's stake"
+    },
+    {
+      "code": 6026,
+      "name": "AboveFirstPrize",
+      "msg": "No prize may be above the first prize"
+    },
+    {
+      "code": 6027,
+      "name": "UnevenSplit",
+      "msg": "A party's members are paid equal shares; only slot 0 may hold the lamports that do not divide"
+    }
+  ],
+  "types": [
+    {
+      "name": "ClearParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ticks",
+            "docs": [
+              "Length of the run in ticks (30 per second), as re-run by the server."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "deaths",
+            "type": "u8"
+          },
+          {
+            "name": "attempt",
+            "docs": [
+              "Which of the party's attempts this was, 1 to 3."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "input_hash",
+            "docs": [
+              "The input hash of the merged input log (contract C3)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "state_hash",
+            "docs": [
+              "The final state hash of the re-run."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClearPosted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "party_id",
+            "type": "u64"
+          },
+          {
+            "name": "seq",
+            "docs": [
+              "The clear's place in the pool's order of verification, from 1."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "ticks",
+            "type": "u32"
+          },
+          {
+            "name": "deaths",
+            "type": "u8"
+          },
+          {
+            "name": "attempt",
+            "type": "u8"
+          },
+          {
+            "name": "input_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "state_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "best",
+            "docs": [
+              "True when this clear became the party's best."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "pool_best",
+            "docs": [
+              "True when this clear became the pool's best."
+            ],
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Config",
+      "docs": [
+        "Who may open pools, co-sign entries, post verified clears and settle: the Noonfall server."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MemberPaid",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "party_id",
+            "type": "u64"
+          },
+          {
+            "name": "member",
+            "type": "pubkey"
+          },
+          {
+            "name": "member_index",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "refund",
+            "docs": [
+              "True for a stake given back exactly, false for a share of a prize."
+            ],
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Membership",
+      "docs": [
+        "Exists once a wallet is in a party of a pool. Its address is derived from the pool and the",
+        "wallet alone, so creating it a second time fails: one wallet, one party per pool."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "party",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "docs": [
+              "The wallet's index in `PartyEntry::members`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PartyEntered",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "party_id",
+            "type": "u64"
+          },
+          {
+            "name": "member",
+            "type": "pubkey"
+          },
+          {
+            "name": "parties",
+            "type": "u32"
+          },
+          {
+            "name": "total_lamports",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PartyEntry",
+      "docs": [
+        "One party in one pool: its members, what each was paid, and its best verified clear."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "party_id",
+            "type": "u64"
+          },
+          {
+            "name": "members",
+            "docs": [
+              "Wallets in the order they staked. Only the first `member_count` are set.",
+              "The index here is the member's slot (leftover lamports of a split go to slot 0)."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                5
+              ]
+            }
+          },
+          {
+            "name": "member_count",
+            "type": "u8"
+          },
+          {
+            "name": "paid",
+            "docs": [
+              "Per member: paid already? Each member is paid at most once."
+            ],
+            "type": {
+              "array": [
+                "bool",
+                5
+              ]
+            }
+          },
+          {
+            "name": "payouts",
+            "docs": [
+              "Per member: lamports received (0 until paid)."
+            ],
+            "type": {
+              "array": [
+                "u64",
+                5
+              ]
+            }
+          },
+          {
+            "name": "clears",
+            "docs": [
+              "Clears posted for this party, at most MAX_ATTEMPTS. The fields below mean nothing while it is 0."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "best_ticks",
+            "type": "u32"
+          },
+          {
+            "name": "best_deaths",
+            "type": "u8"
+          },
+          {
+            "name": "best_attempt",
+            "docs": [
+              "Which of the party's attempts (1 to 3) produced the best clear."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "best_seq",
+            "docs": [
+              "The best clear's sequence number in the pool (`RiftPool::clears_posted` when it was posted).",
+              "Lower is earlier: this breaks a tie on ticks and deaths."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "best_input_hash",
+            "docs": [
+              "The input hash of the merged input log (contract C3)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "best_state_hash",
+            "docs": [
+              "The final state hash of the server's re-run."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PartyJoined",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "party_id",
+            "type": "u64"
+          },
+          {
+            "name": "member",
+            "type": "pubkey"
+          },
+          {
+            "name": "member_index",
+            "type": "u8"
+          },
+          {
+            "name": "full",
+            "docs": [
+              "True when this member completed the party."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "total_lamports",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "rift_id",
+            "type": "u16"
+          },
+          {
+            "name": "class",
+            "type": "u8"
+          },
+          {
+            "name": "band",
+            "type": "u8"
+          },
+          {
+            "name": "party_size",
+            "type": "u8"
+          },
+          {
+            "name": "entry_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "closes_ts",
+            "type": "i64"
+          },
+          {
+            "name": "rake_bps",
+            "type": "u16"
+          },
+          {
+            "name": "min_parties",
+            "type": "u8"
+          },
+          {
+            "name": "seed_commitment",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "rift_id",
+            "type": "u16"
+          },
+          {
+            "name": "class",
+            "docs": [
+              "0 = SPEC, 1 = OPEN."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "band",
+            "docs": [
+              "1 to 5."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "party_size",
+            "docs": [
+              "Members per party, 1 to 5."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "entry_lamports",
+            "docs": [
+              "The stake of one member, at least MIN_ENTRY_LAMPORTS."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "closes_ts",
+            "docs": [
+              "Unix time after which nobody can enter or join and payouts may start."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "rake_bps",
+            "docs": [
+              "At most MAX_RAKE_BPS."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "min_parties",
+            "docs": [
+              "At least MIN_PARTIES."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "seed_commitment",
+            "docs": [
+              "SHA-256 of the 32-byte layout seed, which is revealed on-chain at the close."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "seed",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "results_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "rake",
+            "type": "u64"
+          },
+          {
+            "name": "refunded",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RiftPool",
+      "docs": [
+        "The prize pool of one sealed rift. Every member of every party stakes",
+        "`entry_lamports` into this account, and the stakes stay here until they are paid out."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "rift_id",
+            "type": "u16"
+          },
+          {
+            "name": "class",
+            "docs": [
+              "0 = SPEC, 1 = OPEN."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "band",
+            "docs": [
+              "1 to 5."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "party_size",
+            "docs": [
+              "Members per party, 1 to 5. A party only counts once it has exactly this many."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "entry_lamports",
+            "docs": [
+              "The stake of one member."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "closes_ts",
+            "docs": [
+              "Entries and joins stop here; payouts and the close start here."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "rake_bps",
+            "docs": [
+              "The house's share of the complete parties' stakes, in basis points (at most MAX_RAKE_BPS)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "min_parties",
+            "docs": [
+              "With fewer complete parties than this (at least MIN_PARTIES), the pool can only be refunded."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "seed_commitment",
+            "docs": [
+              "SHA-256 of the rift's layout seed, fixed when the pool opens."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "seed",
+            "docs": [
+              "The seed itself, all zero until the pool closes."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "parties",
+            "docs": [
+              "Parties created."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "full_parties",
+            "docs": [
+              "Parties that reached `party_size`."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "clears_posted",
+            "docs": [
+              "Clears posted so far. Each clear's sequence number (its place in the order of verification)",
+              "is this counter after it was posted, so the first clear is 1."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "prize_parties",
+            "docs": [
+              "Parties whose prize has been paid in full."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "parties_in_payment",
+            "docs": [
+              "Parties with some but not all members paid. The close needs this to be 0."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "total_lamports",
+            "docs": [
+              "Stakes received from every member, including members of parties that never filled."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "paid_lamports",
+            "docs": [
+              "Paid out to members so far: prizes and refunds."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "refunded_lamports",
+            "docs": [
+              "The part of `paid_lamports` that was stakes given back exactly (every payout of a refunded",
+              "pool, and the members of parties that never filled)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "top_payout",
+            "docs": [
+              "The first prize paid in full, which went to `best_party`. No later prize may be above it."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "best_party",
+            "docs": [
+              "The `PartyEntry` with the pool's best clear: fewest ticks, then fewer deaths, then the",
+              "earlier one. Means nothing while `clears_posted` is 0."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "best_ticks",
+            "type": "u32"
+          },
+          {
+            "name": "best_deaths",
+            "type": "u8"
+          },
+          {
+            "name": "results_hash",
+            "docs": [
+              "SHA-256 of the standings and payouts the server published, set at the close."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "closed",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    }
+  ],
+  "constants": [
+    {
+      "name": "CONFIG_SEED",
+      "type": "bytes",
+      "value": "[99, 111, 110, 102, 105, 103]"
+    },
+    {
+      "name": "MEMBER_SEED",
+      "type": "bytes",
+      "value": "[109, 101, 109, 98, 101, 114]"
+    },
+    {
+      "name": "PARTY_SEED",
+      "type": "bytes",
+      "value": "[112, 97, 114, 116, 121]"
+    },
+    {
+      "name": "POOL_SEED",
+      "type": "bytes",
+      "value": "[112, 111, 111, 108]"
+    }
+  ]
+}

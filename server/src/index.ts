@@ -1,0 +1,268 @@
+// The Noonfall server: one HTTP server carrying the JSON API of contract C5, the relay's
+// WebSocket at /ws (contract C4) and the exported web build, all on the same origin.
+
+import { createReadStream, statSync, type Stats } from "node:fs";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { extname, join, resolve, sep } from "node:path";
+import { WebSocketServer, type WebSocket } from "ws";
+import { handlePoolRequest } from "./chain/hooks.ts";
+import { config } from "./config.ts";
+import { RateLimit } from "./net/ratelimit.ts";
+import { Relay, type Conn } from "./net/relay.ts";
+import { roomView } from "./net/rooms.ts";
+import { RunStore, runView } from "./net/runs.ts";
+import { verifyRun } from "./net/verify.ts";
+
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".wasm": "application/wasm",
+  ".pck": "application/octet-stream",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".json": "application/json",
+};
+/** Control messages and frames are tens of bytes; nothing a client sends comes near this. */
+const WS_MAX_PAYLOAD = 1024;
+/** A socket holding this much unsent data has stopped reading: drop it rather than buffer a whole run. */
+const WS_MAX_BUFFERED = 1024 * 1024;
+const WS_PING_MS = 15_000;
+const SWEEP_MS = 60_000;
+
+/** A refusal with its HTTP status. RoomError has the same shape. */
+class HttpError extends Error {
+  status: number;
+  headers: Record<string, string>;
+  constructor(status: number, message: string, headers: Record<string, string> = {}) {
+    super(message);
+    this.status = status;
+    this.headers = headers;
+  }
+}
+
+function json(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers });
+  res.end(JSON.stringify(body));
+}
+
+/** The request's JSON object body; 413 past config.maxBodyBytes. */
+function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const max = config.maxBodyBytes;
+  const tooLarge = () => new HttpError(413, `the request body is larger than ${max} bytes`, { connection: "close" });
+  return new Promise((done, fail) => {
+    if (Number(req.headers["content-length"] ?? 0) > max) return fail(tooLarge());
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      // An oversized body is read to its end and dropped, so the client sees the 413 rather
+      // than a reset; one that keeps coming is cut off.
+      if (size <= max) chunks.push(chunk);
+      else if (size > 16 * max) req.destroy();
+    });
+    req.on("end", () => {
+      if (size > max) return fail(tooLarge());
+      try {
+        const parsed: unknown = size ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {};
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new SyntaxError();
+        done(parsed as Record<string, unknown>);
+      } catch {
+        fail(new HttpError(400, "the body must be a JSON object"));
+      }
+    });
+    req.on("close", () => fail(new HttpError(400, "the request was cut off")));
+  });
+}
+
+function clientAddress(req: IncomingMessage): string {
+  if (config.trustProxy) {
+    const forwarded = req.headers["x-forwarded-for"];
+    const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return req.socket.remoteAddress ?? "unknown";
+}
+
+/**
+ * Serves a file of the web build. Sends the pre-compressed `.gz` beside a file when the browser
+ * accepts gzip (the engine's .wasm shrinks to a quarter). Export file names never change, so
+ * every file is revalidated: a stale .pck against a newer server would desynchronise.
+ */
+function serveStatic(req: IncomingMessage, res: ServerResponse, root: string, pathname: string): boolean {
+  let file: string;
+  let stats: Stats;
+  try {
+    const path = decodeURIComponent(pathname);
+    file = resolve(root, `.${path.endsWith("/") ? `${path}index.html` : path}`);
+    if (!file.startsWith(root + sep)) return false;
+    stats = statSync(file);
+  } catch {
+    return false; // a path that cannot be decoded, or no such file
+  }
+  if (!stats.isFile()) return false;
+  const etag = `W/"${stats.size}-${Math.floor(stats.mtimeMs)}"`;
+  const headers: Record<string, string> = { "content-type": MIME[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache", etag, vary: "accept-encoding" };
+  if (req.headers["if-none-match"] === etag) {
+    res.writeHead(304, headers).end();
+    return true;
+  }
+  let body = file;
+  let size = stats.size;
+  if (String(req.headers["accept-encoding"] ?? "").includes("gzip")) {
+    const zipped = statSync(`${file}.gz`, { throwIfNoEntry: false });
+    if (zipped?.isFile()) {
+      body = `${file}.gz`;
+      size = zipped.size;
+      headers["content-encoding"] = "gzip";
+    }
+  }
+  res.writeHead(200, { ...headers, "content-length": String(size) });
+  if (req.method === "HEAD") res.end();
+  else createReadStream(body).on("error", () => res.destroy()).pipe(res);
+  return true;
+}
+
+export interface App {
+  server: Server;
+  relay: Relay;
+  store: RunStore;
+  /** Stops the timers and closes every socket, so a test process can exit. */
+  close(): Promise<void>;
+}
+
+export interface AppOptions {
+  dataDir?: string;
+  webDir?: string;
+  roomsPerMinute?: number;
+}
+
+/** Builds the server without listening, so tests and the end-to-end script can pick their own port and directories. */
+export function createApp(options: AppOptions = {}): App {
+  const store = new RunStore(join(options.dataDir ?? config.dataDir, "runs"));
+  const relay = new Relay({ store, onEnd: (run) => void verifyRun(run, store).catch((err) => console.error(`run ${run.id}: verification failed:`, err)) });
+  const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
+  const webRoot = resolve(options.webDir ?? config.webDir);
+
+  async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+    const parts = url.pathname.split("/").filter(Boolean);
+    const [, resource, id, action] = parts;
+    if (resource === "pools") {
+      if (!(await handlePoolRequest(req, res, url))) json(res, 404, { error: "not found" });
+      return;
+    }
+    if (req.method === "GET" && resource === "health" && parts.length === 2) {
+      return json(res, 200, { ok: true, simVersion: config.simVersion });
+    }
+    if (req.method === "POST" && resource === "rooms" && parts.length === 2) {
+      const wait = roomLimit.take(clientAddress(req));
+      if (wait > 0) throw new HttpError(429, `too many rooms from this address; try again in ${wait} s`, { "retry-after": String(wait) });
+      const body = await readBody(req);
+      const { room, player } = relay.rooms.create(body.name, body.rift);
+      return json(res, 201, { code: room.code, slot: player.slot, token: player.token });
+    }
+    if (req.method === "POST" && resource === "rooms" && action === "join" && parts.length === 4) {
+      const { player } = relay.rooms.join(id, (await readBody(req)).name);
+      return json(res, 200, { slot: player.slot, token: player.token });
+    }
+    if (req.method === "GET" && resource === "rooms" && parts.length === 3) {
+      const room = relay.rooms.get(id);
+      return room ? json(res, 200, roomView(room)) : json(res, 404, { error: "no such room" });
+    }
+    if (req.method === "GET" && resource === "runs" && parts.length === 3) {
+      const record = store.get(id);
+      return record ? json(res, 200, runView(record)) : json(res, 404, { error: "no such run" });
+    }
+    json(res, 404, { error: "not found" });
+  }
+
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    try {
+      const url = URL.parse(req.url ?? "/", "http://localhost");
+      if (!url) return json(res, 400, { error: "bad request" });
+      if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return await api(req, res, url);
+      if ((req.method === "GET" || req.method === "HEAD") && serveStatic(req, res, webRoot, url.pathname)) return;
+      json(res, 404, { error: "not found" });
+    } catch (err) {
+      // Errors with a status (HttpError, RoomError) are expected refusals.
+      const refusal = err as { status?: unknown; message: string; headers?: Record<string, string> };
+      if (res.headersSent) return void res.destroy();
+      if (typeof refusal.status === "number") return json(res, refusal.status, { error: refusal.message }, refusal.headers);
+      console.error(err);
+      json(res, 500, { error: "internal error" });
+    }
+  }
+
+  const server = createServer((req, res) => void handle(req, res));
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: WS_MAX_PAYLOAD });
+  /** Sockets that answered the last ping. One that misses a whole interval is dead. */
+  const alive = new WeakSet<WebSocket>();
+
+  server.on("upgrade", (req, socket, head) => {
+    const url = URL.parse(req.url ?? "/", "http://localhost");
+    const code = url?.searchParams.get("room") ?? "";
+    const token = url?.searchParams.get("token") ?? "";
+    if (url?.pathname !== "/ws" || !relay.admits(code, token)) {
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+      return;
+    }
+    sockets.handleUpgrade(req, socket, head, (ws) => {
+      const conn: Conn = {
+        send(data) {
+          if (ws.readyState !== ws.OPEN) return;
+          if (ws.bufferedAmount > WS_MAX_BUFFERED) return ws.terminate();
+          ws.send(data);
+        },
+        close: (closeCode, reason) => ws.close(closeCode, reason),
+      };
+      if (!relay.open(code, token, conn)) return;
+      alive.add(ws);
+      ws.on("pong", () => alive.add(ws));
+      ws.on("close", () => relay.closed(conn));
+      ws.on("error", () => ws.terminate());
+      ws.on("message", (data, isBinary) => {
+        try {
+          relay.receive(conn, data as Buffer, isBinary);
+        } catch (err) {
+          // A fault in handling one client's frame must not take every room down with it.
+          console.error(err);
+          ws.terminate();
+        }
+      });
+    });
+  });
+
+  const ping = setInterval(() => {
+    for (const ws of sockets.clients) {
+      if (!alive.has(ws)) {
+        ws.terminate();
+        continue;
+      }
+      alive.delete(ws);
+      ws.ping();
+    }
+  }, WS_PING_MS);
+  const sweep = setInterval(() => {
+    relay.sweep();
+    roomLimit.sweep();
+  }, SWEEP_MS);
+  ping.unref();
+  sweep.unref();
+
+  return {
+    server,
+    relay,
+    store,
+    close() {
+      clearInterval(ping);
+      clearInterval(sweep);
+      for (const ws of sockets.clients) ws.terminate();
+      return new Promise((done) => server.close(() => done()));
+    },
+  };
+}
+
+if (import.meta.main) {
+  createApp().server.listen(config.port, () => {
+    console.log(`Noonfall server on http://localhost:${config.port}  sim version ${config.simVersion}  godot ${config.godotBin}`);
+  });
+}

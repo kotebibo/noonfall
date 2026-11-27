@@ -11,7 +11,7 @@ These are the only places where the four lanes touch. Code on both sides of a co
 | C3 | Merged input log (`.nfl`) and input hash | sim | net, chain | frozen |
 | C4 | Relay protocol (WebSocket) | net | client | frozen |
 | C5 | Server HTTP API and the headless verifier | net | client, chain | draft: fields may be added, not removed |
-| C6 | Program instructions | chain | net (server), client | draft until the first devnet deploy |
+| C6 | Program instructions | chain | net (server), client | draft until the first devnet deploy (amended 2026-11-27) |
 | C7 | Content data (`game/data/*.json`) | sim | client | draft: fields may be added, not removed |
 | C8 | Asset naming | client | sim (ids only) | frozen |
 
@@ -166,13 +166,15 @@ Anchor program `noonfall` in `programs/noonfall`. Seeds are byte strings; number
 |---|---|---|
 | `initialize(authority)` | deployer | Creates `Config` (PDA `["config"]`) naming the server key that may open pools and post results |
 | `create_pool(pool_id, params)` | authority | Creates `RiftPool` (PDA `["pool", pool_id u64]`): rift id, class, band, party size, entry lamports per member, closing time, rake basis points (at most 2,000), minimum parties, seed commitment |
-| `enter_party(party_id)` | a member | Creates `PartyEntry` (PDA `["party", pool, party_id u64]`) and stakes the first member's entry |
-| `join_party()` | a member | Adds a member to a party that is not yet full and stakes their entry. One wallet may be in one party per pool |
-| `post_clear(clear)` | authority | Records a party's best verified clear: ticks, deaths, input hash, state hash, attempt number |
-| `pay_out(amount)` | authority | Pays one member of one party after the pool has closed for entries; each member at most once |
-| `close_pool(results_hash, seed, refund)` | authority | Checks the revealed seed against the commitment and closes the pool. **Fails unless paid + rake = stakes**, where rake is 0 for a refunded pool. A pool with fewer complete parties than its minimum can only be closed as a refund |
+| `enter_party(party_id)` | a member **and** the authority | Creates `PartyEntry` (PDA `["party", pool, party_id u64]`) and `Membership` (PDA `["member", pool, wallet]`), and stakes the first member's entry |
+| `join_party()` | a member **and** the authority | Adds a member to a party that is not yet full and stakes their entry. `Membership` makes one wallet one party per pool |
+| `post_clear(clear)` | authority | Records a full party's verified clear (ticks, deaths, input hash, state hash, attempt number, at most 3 per party) and keeps the better one. Accepted until `closes_ts + 600` s or the first payout, whichever comes first |
+| `pay_out(amount)` | authority | Pays one member after entries close; the program finds the member's slot from the wallet. Each member is paid at most once; the program checks the 1.5× floor, the paid-place count, first prize to the best clear and the equal split within a party. First place must be paid in full before any other prize (`payoutOrder()` in `payout.ts`) |
+| `close_pool(results_hash, seed, refund)` | authority | Checks the revealed seed against the commitment and closes the pool. **Fails unless paid + rake = stakes**, and unless `refund` equals the refund the program derives itself (fewer complete parties than the minimum, or no clear posted). Rake is 0 for a refunded pool; stakes of parties that never filled are refunded and sit outside the rake base |
 
-Payout amounts are computed by the server (`server/src/chain/payout.ts`) from the published rule and can be recomputed by anyone from the pool's `PartyEntry` accounts.
+The authority co-signs entries so the server can tie each stake to a room and a verified party. Payout amounts are computed by the server (`server/src/chain/payout.ts`) from the published rule, and anyone can recompute them from the pool's `PartyEntry` accounts.
+
+*Amended 2026-11-27 (lead) to match the program as built in T-004. Open differences from the design notes are tracked in T-022.*
 
 ## C7. Content data
 

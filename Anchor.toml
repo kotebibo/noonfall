@@ -1,0 +1,22 @@
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+noonfall = "7em2fD2i3AXCf7Ed3tPe4iKnNi8HvFgfKL6T4ZgyjJ46"
+
+[programs.devnet]
+noonfall = "7em2fD2i3AXCf7Ed3tPe4iKnNi8HvFgfKL6T4ZgyjJ46"
+
+[provider]
+cluster = "localnet"
+wallet = '~\.config/solana/id.json'
+
+# The tests are Rust (LiteSVM) and load target/deploy/noonfall.so, so build first:
+#   anchor build --arch v0 && cargo test -p noonfall
+[scripts]
+test = "cargo test -p noonfall"
+
+[hooks]

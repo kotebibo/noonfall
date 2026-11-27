@@ -1,0 +1,208 @@
+extends SceneTree
+## Tests of the net lane's GDScript: NetProtocol against the byte strings that
+## server/test/net/protocol.test.ts also checks, and LockstepClient's stepping rules, fed frames
+## directly with no socket. Run headless (server/test/net/gdscript.test.ts does):
+##   godot --headless --path game -s res://net/tests/net_tests.gd
+## Prints one line per test and ends with ALL NET TESTS PASSED, or exits with code 1.
+
+const INPUT_HEX := "010403020105c8810a"   # tick 0x01020304, record 05 c8 81 0a
+const HASH_HEX := "021e00000079d2d2444ebb6da1"   # tick 30
+const TICK_HEX := "03070000000102030410ffff0f02"   # tick 7, two players, slot 1 substituted
+const SEED_HEX := "3b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d14"
+
+var _failures: Array[String] = []
+var _checks := 0
+var _current := ""
+
+
+func _init() -> void:
+	for test: String in [
+		"input_frame", "hash_frame", "tick_frame", "control_messages", "start_config",
+		"client_steps_rows_in_order", "client_catches_up_eight_a_frame", "client_ignores_rows_after_the_end",
+		"client_fails_on_a_gap", "client_latches_taps",
+	]:
+		_current = test
+		var before := _failures.size()
+		call("_test_" + test)
+		print("%s  %s" % ["ok  " if _failures.size() == before else "FAIL", test])
+	if _failures.is_empty():
+		print("ALL NET TESTS PASSED (%d checks)" % _checks)
+		quit(0)
+	else:
+		for f in _failures:
+			printerr("  " + f)
+		printerr("%d FAILURE(S)" % _failures.size())
+		quit(1)
+
+
+func _check(condition: bool, what: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures.append("%s: %s" % [_current, what])
+
+
+func _eq(got: Variant, want: Variant, what: String) -> void:
+	_check(got == want, "%s: got %s, want %s" % [what, str(got), str(want)])
+
+
+## A TICK frame as the relay builds it.
+static func _tick(tick: int, row: PackedByteArray, mask: int = 0) -> PackedByteArray:
+	var out := PackedByteArray([NetProtocol.FRAME_TICK, 0, 0, 0, 0])
+	out.encode_u32(1, tick)
+	out.append_array(row)
+	out.append(mask)
+	return out
+
+
+## A client in a running solo or party run, as if the relay had sent `hello` and `start`.
+static func _running_client(kits: Array[String]) -> LockstepClient:
+	var party: Array = []
+	for slot in kits.size():
+		party.append({"slot": slot, "kit": kits[slot]})
+	var start := {"t": "start", "runId": "00000000000000aa", "simVersion": Sim.SIM_VERSION, "seed": SEED_HEX,
+			"rift": 0, "class": 0, "party": party, "lead": 3}
+	var client := LockstepClient.new()
+	client._receive('{"t":"hello","room":"ABCD","slot":0}'.to_utf8_buffer(), true)
+	client._receive(JSON.stringify(start).to_utf8_buffer(), true)
+	return client
+
+
+func _test_input_frame() -> void:
+	var frame := NetProtocol.encode_input(0x01020304, PackedByteArray([5, 200, 0x81, 0x0a]))
+	_eq(frame.hex_encode(), INPUT_HEX, "INPUT bytes")
+	_eq(frame.size(), NetProtocol.INPUT_FRAME_SIZE, "INPUT size")
+
+
+func _test_hash_frame() -> void:
+	var state_hash := "79d2d2444ebb6da1a6d6da62b3683a4a9fb73d5e136fd4ed57827e98175cbc3c".hex_decode()
+	var frame := NetProtocol.encode_hash(30, state_hash)
+	_eq(frame.hex_encode(), HASH_HEX, "HASH carries the first 8 bytes")
+	_eq(frame.size(), NetProtocol.HASH_FRAME_SIZE, "HASH size")
+
+
+func _test_tick_frame() -> void:
+	var frame := NetProtocol.decode_tick(TICK_HEX.hex_decode(), 2)
+	_eq(frame.get("tick"), 7, "tick")
+	_eq((frame.get("row", PackedByteArray()) as PackedByteArray).hex_encode(), "0102030410ffff0f", "row")
+	_eq(frame.get("mask"), 2, "mask")
+	_eq(_tick(7, "0102030410ffff0f".hex_decode(), 2).hex_encode(), TICK_HEX, "the test's encoder matches")
+	_check(NetProtocol.decode_tick(TICK_HEX.hex_decode(), 3).is_empty(), "wrong size for the party")
+	_check(NetProtocol.decode_tick(INPUT_HEX.hex_decode(), 1).is_empty(), "wrong type")
+	_check(NetProtocol.decode_tick("03070000001102030400".hex_decode(), 1).is_empty(), "move 17")
+	_check(NetProtocol.decode_tick("03070000000102031000".hex_decode(), 1).is_empty(), "reserved bits")
+	_check(NetProtocol.decode_tick("03070000000102030402".hex_decode(), 1).is_empty(), "mask names slot 1 of a solo run")
+
+
+func _test_control_messages() -> void:
+	_eq(NetProtocol.kit_message("striker"), '{"t":"kit","kit":"striker"}', "kit")
+	_eq(NetProtocol.ready_message(true), '{"t":"ready","ready":true}', "ready")
+	_eq(NetProtocol.start_message(), '{"t":"start"}', "start")
+	_eq(NetProtocol.over_message(1234, "clear"), '{"t":"over","tick":1234,"outcome":"clear"}', "over has an integer tick")
+	_check(NetProtocol.parse_message("not json").is_empty(), "not JSON")
+	_check(NetProtocol.parse_message("[1]").is_empty(), "not an object")
+	_check(NetProtocol.parse_message('{"tick":3}').is_empty(), "no type")
+	var lobby := NetProtocol.lobby_players(NetProtocol.parse_message(
+			'{"t":"lobby","players":[{"slot":1,"name":"Ben","kit":"ranger","ready":true}],"host":0}'))
+	_eq(lobby.size(), 1, "lobby players")
+	_eq(typeof(lobby[0]["slot"]), TYPE_INT, "a lobby slot is an int, not the float JSON gives")
+	_eq(lobby[0]["kit"], "ranger", "lobby kit")
+
+
+func _test_start_config() -> void:
+	var start := NetProtocol.parse_message('{"t":"start","runId":"x","simVersion":1,"seed":"%s","rift":0,"class":0,"party":[{"slot":0,"kit":"vanguard"},{"slot":1,"kit":"ranger"}],"lead":3}' % SEED_HEX)
+	var config := NetProtocol.sim_config(start)
+	_eq((config["seed"] as PackedByteArray).hex_encode(), SEED_HEX, "seed")
+	_eq(typeof(config["rift"]), TYPE_INT, "rift is an int")
+	_eq(typeof(config["class"]), TYPE_INT, "class is an int")
+	var party: Array = config["party"]
+	_eq(typeof((party[1] as Dictionary)["slot"]), TYPE_INT, "party slot is an int")
+	_eq((party[1] as Dictionary)["kit"], "ranger", "party kit")
+	var bad := start.duplicate(true)
+	bad["seed"] = "abcd"
+	_check(NetProtocol.sim_config(bad).is_empty(), "a short seed")
+	bad = start.duplicate(true)
+	bad["party"] = [{"slot": 1, "kit": "vanguard"}]
+	_check(NetProtocol.sim_config(bad).is_empty(), "slots not dense from 0")
+
+
+func _test_client_steps_rows_in_order() -> void:
+	var client := _running_client(["striker"])
+	var ticks: Array[int] = []
+	client.ticked.connect(func(s: Sim) -> void: ticks.append(s.tick))
+	_eq(client.phase, LockstepClient.Phase.RUNNING, "start makes the run")
+	_eq(client.sim.tick, 0, "nothing is stepped before a TICK")
+	client._process(0.0)
+	_eq(client.sim.tick, 0, "no TICK, no step: the client never runs ahead of the relay")
+	client._receive(_tick(1, SimInput.pack(1, 0, 0, 0)), false)
+	client._receive(_tick(2, SimInput.pack(1, 0, 0, 0)), false)
+	client._process(0.0)
+	_eq(ticks, [1, 2] as Array[int], "each row applied once, in order")
+
+	# The same rows stepped on a Sim of our own give the same state.
+	var reference := Sim.create(NetProtocol.sim_config({"seed": SEED_HEX, "rift": 0, "class": 0, "party": [{"slot": 0, "kit": "striker"}]}))
+	reference.step(SimInput.pack(1, 0, 0, 0))
+	reference.step(SimInput.pack(1, 0, 0, 0))
+	_eq(client.sim.state_hash(), reference.state_hash(), "the client's state is the rows' state")
+	client.free()
+
+
+func _test_client_catches_up_eight_a_frame() -> void:
+	var client := _running_client(["vanguard", "ranger"])
+	for t in range(1, 21):
+		client._receive(_tick(t, SimInput.neutral_row(2), 0b11), false)
+	client._process(0.0)
+	_eq(client.sim.tick, 8, "first frame")
+	client._process(0.0)
+	_eq(client.sim.tick, 16, "second frame")
+	client._process(0.0)
+	_eq(client.sim.tick, 20, "third frame")
+	client.free()
+
+
+func _test_client_ignores_rows_after_the_end() -> void:
+	var client := _running_client(["striker"])
+	var results: Array[Dictionary] = []
+	client.ended.connect(func(r: Dictionary) -> void: results.append(r))
+	# A delver who stands still never clears the yard: the run ends by wipe or by time limit,
+	# and the relay goes on closing ticks after that until everyone has reported `over`.
+	for t in range(1, client.sim.time_limit + 40):
+		client._receive(_tick(t, SimInput.neutral(), 1), false)
+	while client._rows.size() > 0:
+		client._process(0.0)
+	_eq(results.size(), 1, "ended fires once")
+	_check(not client.is_running(), "no longer running")
+	_eq(client.sim.tick, int(results[0]["ticks"]), "no row after the end is applied")
+	_check(String(results[0]["outcome"]) != "running", "a final outcome")
+	client.free()
+
+
+func _test_client_fails_on_a_gap() -> void:
+	var client := _running_client(["striker"])
+	var reasons: Array[String] = []
+	client.failed.connect(func(r: String) -> void: reasons.append(r))
+	client._receive(_tick(1, SimInput.neutral()), false)
+	client._receive(_tick(3, SimInput.neutral()), false)
+	_eq(client.phase, LockstepClient.Phase.FAILED, "a missing tick breaks the run")
+	_eq(reasons.size(), 1, "failed fires")
+	client._process(0.0)
+	_eq(client.sim.tick, 0, "nothing after a broken stream is applied")
+	client.free()
+
+	client = _running_client(["striker"])
+	client._receive(PackedByteArray([3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), false)
+	_eq(client.phase, LockstepClient.Phase.FAILED, "a TICK sized for another party")
+	client.free()
+
+
+func _test_client_latches_taps() -> void:
+	var client := _running_client(["striker"])
+	client.set_input(SimInput.pack(3, 64, SimInput.DODGE, SimInput.PING))
+	client.set_input(SimInput.pack(5, 70, 0, 0))
+	# What _send_input would send now: the newest move and aim, and the tap that came and went.
+	client.set_input(SimInput.pack(5, 70, SimInput.ATTACK, 0))
+	_eq(client._record[0], 5, "newest move")
+	_eq(client._latched_low, SimInput.DODGE | SimInput.ATTACK, "every low button since the last send")
+	_eq(client._latched_high, SimInput.PING, "every high button since the last send")
+	client._send_input()
+	_eq(client._latched_low, 0, "the latch clears on send")
+	client.free()

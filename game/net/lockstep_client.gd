@@ -1,0 +1,228 @@
+class_name LockstepClient
+extends RunDriver
+## Plays a run through the relay (contract C4 in docs/CONTRACTS.md). The relay owns the clock:
+## this driver sends its player's input, applies the TICK rows the relay broadcasts, strictly in
+## order, and reports state hashes so a client that drifted is noticed. It never steps the Sim
+## on its own, so every member of the party applies exactly the rows of the run's log.
+##
+## Use: join a room over HTTP (POST /api/rooms or /api/rooms/:code/join, contract C5), add this
+## node to the tree, call open() with the code and token, then choose_kit(), set_ready() and,
+## for the host, start_run(). Everything is polled in _process; nothing blocks.
+
+## `hello`: the relay accepted the socket. Sent again when an earlier slot leaves and ours moves down.
+signal joined(room_code: String, slot: int)
+## `lobby`: who is in the room, [{"slot", "name", "kit", "ready"}], and which slot may start.
+signal lobby_changed(players: Array[Dictionary], host: int)
+## Two clients reported different state hashes. Play continues, but the run will not verify.
+signal desynced(tick: int)
+## `end`: the relay closed the run's log (`reason` is "over" or "abandoned").
+signal run_closed(run_id: String, ticks: int, reason: String)
+
+## The most rows applied in one frame. A client that fell behind (a stall, a hidden tab) catches
+## up at 8 ticks a frame without freezing; at 60 frames a second that is 480 ticks a second.
+const MAX_STEPS_PER_FRAME := 8
+
+enum Phase { IDLE, CONNECTING, LOBBY, RUNNING, ENDED, FAILED }
+
+var phase: Phase = Phase.IDLE
+var room_code: String = ""
+var host_slot: int = 0
+var lobby: Array[Dictionary] = []
+var run_id: String = ""
+## The input lead the relay announced. Version 1 of the relay ignores it (latest input wins);
+## it only labels each INPUT with the tick it aims at.
+var lead: int = 0
+
+var _socket: WebSocketPeer = null
+var _players: int = 0
+## The newest TICK received. Rows arrive numbered 1, 2, 3...; any other number is a broken stream.
+var _received: int = 0
+## Rows received and not yet applied, oldest first.
+var _rows: Array[PackedByteArray] = []
+## A TICK arrived since the last INPUT was sent.
+var _tick_arrived: bool = false
+## Buttons seen since the last send, so a tap between two sends still goes out (contract C2).
+var _latched_low: int = 0
+var _latched_high: int = 0
+
+
+## Opens the relay socket of a room. `server` is the WebSocket origin, such as
+## "ws://localhost:8787"; when empty the Api autoload supplies the origin the game came from.
+func open(code: String, token: String, server: String = "") -> void:
+	var path := "/ws?room=%s&token=%s" % [code.uri_encode(), token.uri_encode()]
+	var url := server + path
+	if server.is_empty():
+		# Looked up by path, not by name, so this script also runs without autoloads (`-s` bots).
+		var api := get_node_or_null(^"/root/Api")
+		if api == null:
+			_fail("no server address: pass one, or run with the Api autoload")
+			return
+		url = str(api.call("ws_url", path))
+	_socket = WebSocketPeer.new()
+	var err := _socket.connect_to_url(url)
+	if err != OK:
+		_socket = null
+		_fail("cannot open %s (error %d)" % [url, err])
+		return
+	phase = Phase.CONNECTING
+
+
+## Leaves the room. In a run the relay substitutes this slot's inputs until the run ends.
+func close() -> void:
+	if _socket != null:
+		_socket.close(1000, "left")
+	phase = Phase.IDLE
+
+
+func is_host() -> bool:
+	return phase == Phase.LOBBY and host_slot == local_slot
+
+
+func choose_kit(kit: String) -> void:
+	_send_text(NetProtocol.kit_message(kit))
+
+
+func set_ready(value: bool) -> void:
+	_send_text(NetProtocol.ready_message(value))
+
+
+## Asks the relay to start the run. It does so only for the host, once everyone is ready.
+func start_run() -> void:
+	_send_text(NetProtocol.start_message())
+
+
+## Keeps the newest move and aim, and every button pressed since the last send.
+func set_input(record: PackedByteArray) -> void:
+	if record.size() != SimInput.SIZE:
+		return
+	_record = record
+	_latched_low |= record[2]
+	_latched_high |= record[3]
+
+
+func _process(_delta: float) -> void:
+	if _socket != null:
+		_socket.poll()
+		while _socket != null and _socket.get_available_packet_count() > 0:
+			var packet := _socket.get_packet()
+			_receive(packet, _socket.was_string_packet())
+	_apply_rows()
+	# One INPUT for each frame in which the relay closed at least one tick: never more than one
+	# per tick period, and sent just after a close, as far from the next one as possible.
+	if _tick_arrived and is_running():
+		_tick_arrived = false
+		_send_input()
+	if _socket != null and _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+		var code := _socket.get_close_code()
+		var why := _socket.get_close_reason()
+		_socket = null
+		if phase == Phase.CONNECTING or phase == Phase.LOBBY or phase == Phase.RUNNING:
+			_fail("connection lost (%d %s)" % [code, why])
+
+
+## Handles one frame from the relay: text is a control message, binary a TICK.
+func _receive(packet: PackedByteArray, is_text: bool) -> void:
+	if is_text:
+		_on_message(NetProtocol.parse_message(packet.get_string_from_utf8()))
+		return
+	if phase != Phase.RUNNING:
+		return
+	var frame := NetProtocol.decode_tick(packet, _players)
+	if frame.is_empty() or int(frame["tick"]) != _received + 1:
+		_fail("the relay sent a malformed or out-of-order TICK after tick %d" % _received)
+		return
+	_received += 1
+	_rows.append(frame["row"])
+	_tick_arrived = true
+
+
+func _on_message(message: Dictionary) -> void:
+	match str(message.get("t", "")):
+		"hello":
+			room_code = str(message.get("room", ""))
+			local_slot = int(message.get("slot", 0))
+			if phase == Phase.CONNECTING:
+				phase = Phase.LOBBY
+			joined.emit(room_code, local_slot)
+		"lobby":
+			lobby = NetProtocol.lobby_players(message)
+			host_slot = int(message.get("host", 0))
+			lobby_changed.emit(lobby, host_slot)
+		"start":
+			_start(message)
+		"desync":
+			desynced.emit(int(message.get("tick", 0)))
+		"end":
+			phase = Phase.ENDED
+			# We close first: the relay holds the socket open until we have read `end`.
+			if _socket != null:
+				_socket.close(1000, "run over")
+			var reason := str(message.get("reason", ""))
+			run_closed.emit(str(message.get("runId", "")), int(message.get("ticks", 0)), reason)
+			if sim != null and not sim.is_over():
+				failed.emit("the relay ended the run before it was over (%s)" % reason)
+
+
+func _start(message: Dictionary) -> void:
+	var version := int(message.get("simVersion", -1))
+	if version != Sim.SIM_VERSION:
+		_fail("the server runs sim version %d, this build runs %d" % [version, Sim.SIM_VERSION])
+		return
+	var config := NetProtocol.sim_config(message)
+	if config.is_empty() or local_slot >= (config["party"] as Array).size():
+		_fail("the relay sent a malformed start")
+		return
+	run_id = str(message.get("runId", ""))
+	lead = int(message.get("lead", 0))
+	_players = (config["party"] as Array).size()
+	_received = 0
+	_rows.clear()
+	sim = Sim.create(config)
+	phase = Phase.RUNNING
+	started.emit(sim)
+
+
+func _apply_rows() -> void:
+	var steps := mini(_rows.size(), MAX_STEPS_PER_FRAME)
+	for _k in steps:
+		var row: PackedByteArray = _rows.pop_front()
+		# The relay keeps closing ticks until every client has reported `over`; past our own
+		# end those rows change nothing, exactly as in the server's re-run.
+		if sim.is_over():
+			continue
+		sim.step(row)
+		ticked.emit(sim)
+		if sim.tick % NetProtocol.HASH_EVERY == 0 or sim.is_over():
+			_send_binary(NetProtocol.encode_hash(sim.tick, sim.state_hash()))
+		if sim.is_over():
+			var result := sim.result()
+			_send_text(NetProtocol.over_message(sim.tick, str(result["outcome"])))
+			ended.emit(result)
+
+
+func _send_input() -> void:
+	# A record the relay would refuse would cost us the socket: keep it inside contract C2.
+	var move := _record[0] if _record[0] <= 16 else 0
+	var record := SimInput.pack(move, _record[1], _record[2] | _latched_low, _record[3] | _latched_high)
+	_latched_low = 0
+	_latched_high = 0
+	_send_binary(NetProtocol.encode_input(_received + lead, record))
+
+
+func _send_text(text: String) -> void:
+	if _socket != null and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_socket.send_text(text)
+
+
+func _send_binary(data: PackedByteArray) -> void:
+	if _socket != null and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_socket.send(data, WebSocketPeer.WRITE_MODE_BINARY)
+
+
+func _fail(reason: String) -> void:
+	if _socket != null:
+		_socket.close(1000, "client error")
+		_socket = null
+	_rows.clear()
+	phase = Phase.FAILED
+	failed.emit(reason)

@@ -2,9 +2,9 @@
 id: T-003
 title: "Relay, rooms, verifier, HTTP API, lockstep client and an end-to-end bot run"
 lane: net
-status: in-progress
+status: review
 owner: "alex+claude"
-claimed: 2026-11-27 16:25 UTC
+claimed: 2026-11-27 16:44 UTC
 touches: [server/src/net/, server/src/index.ts, server/test/net/, game/net/]
 depends: []
 ---
@@ -18,4 +18,4 @@ Clients send inputs over WebSocket, the relay orders them per tick and writes th
 - [ ] Server tests pass, and bot clients play a run through the relay that ends verified
 
 ## Notes
-
+- 2026-11-27 17:09 UTC: Relay (substitution, desync, end, .nfl), rooms, verifier, HTTP API with /ws, pools via chain hooks, static gzip; LockstepClient + NetProtocol; e2e: node server/src/net/e2e.ts verifies 1/2/3/5 bots; 83 server tests incl. headless Godot re-run of training_trio and net_tests.gd; tools/build-web.cmd/.sh (10.3 MB gzipped). pnpm scripts need the lead's allowBuilds fix (message sent).

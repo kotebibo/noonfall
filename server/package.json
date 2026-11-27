@@ -1,0 +1,22 @@
+{
+  "name": "@noonfall/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Noonfall server: lockstep relay, headless verifier, rooms, pools and Solana access.",
+  "scripts": {
+    "start": "node src/index.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "test:net": "node --test \"test/net/*.test.ts\"",
+    "test:chain": "node --test \"test/chain/*.test.ts\""
+  },
+  "dependencies": {
+    "@anchor-lang/core": "^1.2.2",
+    "@solana/web3.js": "^1.99.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.5.13"
+  }
+}
