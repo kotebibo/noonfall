@@ -241,7 +241,8 @@ func _reload() -> void:
 	_debug_step()
 
 
-## Screenshot harness: `--char-step class|confirm|train|ceiling` drives the screen one step on.
+## Screenshot harness: `--char-step class|confirm|choose|train|train_write|ceiling` drives the
+## screen one step on from a fixture.
 func _debug_step() -> void:
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--char-step")
@@ -259,9 +260,16 @@ func _debug_step() -> void:
 			_refresh_confirm()
 			if step == "confirm":
 				_ask_confirm()
-		"train":
+		"choose":
+			_show_class()
+			_pick("ranger", 3)
+			_name_edit.text = "Isolde"
+			_choose()
+		"train", "train_write":
 			for i in 3:
 				_add_point("BON")
+			if step == "train_write":
+				_train()
 		"ceiling":
 			var race := String(_view.get("race", ""))
 			var ceilings: Dictionary = Content.race(race).get("ceilings", {})
@@ -945,7 +953,14 @@ func _refresh_training() -> void:
 		for code: String in _spend:
 			parts.append("%s +%d" % [code, int(_spend[code])])
 		if parts.is_empty():
-			_pending_line.text = "30 bp come with each level. Spend them in whole points at each sub-stat's price; spent training is for ever." if unspent > 0 else "A level brings 30 bp. Clear the Lantern Caves to reach level 2."
+			var level := int(_view.get("level", 1))
+			var spent := int(_view.get("trainingSpent", 0))
+			if unspent > 0:
+				_pending_line.text = "30 bp come with each level. Spend them in whole points at each sub-stat's price; spent training is for ever."
+			elif level <= 1:
+				_pending_line.text = "A level brings 30 bp. Clear the Lantern Caves to reach level 2."
+			else:
+				_pending_line.text = "%d bp trained so far. Level %d brings 30 bp more." % [spent, level + 1]
 			_pending_line.add_theme_color_override("font_color", UiKit.ICE)
 		else:
 			_pending_line.text = "PENDING  " + ", ".join(parts) + "  (%d BP)" % cost
