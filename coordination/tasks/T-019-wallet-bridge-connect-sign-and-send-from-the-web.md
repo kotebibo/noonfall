@@ -2,10 +2,10 @@
 id: T-019
 title: "Wallet bridge and guest wallet: the C10 Wallet surface in the web build"
 lane: chain
-status: open
-owner: ""
-claimed: 
-touches: [game/autoload/wallet.gd, game/scenes/pool/wallet_bridge.js]
+status: in-progress
+owner: "alex+claude"
+claimed: 2026-11-27 20:24 UTC
+touches: [game/autoload/wallet.gd, game/scenes/pool/wallet_bridge.gd, server/test/chain/wallet_bridge.test.ts]
 depends: [T-035]
 ---
 
