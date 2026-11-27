@@ -69,10 +69,7 @@ func _ready() -> void:
 	_button(col, "Join by room code", "join")
 	_training.grab_focus()
 
-	var card := UiKit.icon("ui/end_controls_card", 96)
-	card.custom_minimum_size = Vector2(136, 96)
-	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(card)
+	row.add_child(controls_card())
 
 	var foot := UiKit.label(_footer(), UiKit.STEEL, true)
 	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -80,6 +77,32 @@ func _ready() -> void:
 	foot.offset_bottom = -6
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(foot)
+
+
+## The controls card, written from InputCapture's bindings so it always shows the keys that
+## play (the baked ui/end_controls_card still has the old Q and E R map).
+static func controls_card() -> Control:
+	var card := UiKit.panel("ui/lobby_panel", 6)
+	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 3)
+	card.add_child(col)
+	var head := UiKit.label("CONTROLS", UiKit.WHITE)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(head)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 2)
+	col.add_child(grid)
+	for row in InputCapture.card_rows():
+		grid.add_child(UiKit.label(row[0], UiKit.ICE, true))
+		var keys := UiKit.label(row[1], UiKit.WHITE, true)
+		keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(keys)
+	return card
 
 
 func _footer() -> String:

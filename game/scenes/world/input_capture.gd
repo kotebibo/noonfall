@@ -37,6 +37,25 @@ const HIGH_BITS := {
 	"item_1": SimInput.ITEM_1, "item_2": SimInput.ITEM_2, "skill_page": SimInput.SKILL_PAGE, "ping": SimInput.PING,
 }
 
+## The keyboard and mouse controls in the order the controls card lists them: a label and the
+## actions whose first key or button it shows.
+const CARD: Array = [
+	["MOVE", ["move_up", "move_left", "move_down", "move_right"]],
+	["AIM", []],
+	["ATTACK", ["attack"]],
+	["HEAVY / GUARD", ["heavy_guard"]],
+	["ROLL", ["dodge"]],
+	["ESSENCES", ["skill_1", "skill_2", "skill_4"]],
+	["CLASS ACTIVE", ["skill_3"]],
+	["INTERACT", ["interact"]],
+	["PAGE", ["skill_page"]],
+	["ITEMS", ["item_1", "item_2"]],
+	["PING", ["ping"]],
+]
+const MOUSE_NAMES := {
+	MOUSE_BUTTON_LEFT: "LEFT CLICK", MOUSE_BUTTON_RIGHT: "RIGHT CLICK", MOUSE_BUTTON_MIDDLE: "MIDDLE CLICK",
+}
+
 ## Where the local delver is on screen, set by the world view; the mouse aims from here.
 var aim_origin: Vector2 = Vector2.ZERO
 var _aim: int = 0
@@ -68,6 +87,34 @@ func _ready() -> void:
 			aev.axis_value = 1.0
 			InputMap.action_add_event(action, aev)
 			InputMap.action_set_deadzone(action, TRIGGER_PRESS)
+
+
+## The controls card's rows, [label, keys], read from BINDINGS so the card always shows the
+## keys that play: "MOVE" -> "WASD", "ESSENCES" -> "Q E C".
+static func card_rows() -> Array[PackedStringArray]:
+	var rows: Array[PackedStringArray] = []
+	for row: Array in CARD:
+		var actions: Array = row[1]
+		var names: PackedStringArray = []
+		for action: String in actions:
+			names.append(first_input_name(action))
+		var keys := "MOUSE"
+		if row[0] == "MOVE":
+			keys = "".join(names)
+		elif not names.is_empty():
+			keys = " ".join(names)
+		rows.append(PackedStringArray([String(row[0]), keys]))
+	return rows
+
+
+## The first key (or else mouse button) bound to an action by default, in capitals.
+static func first_input_name(action: String) -> String:
+	var b: Array = BINDINGS.get(action, [[], [], [], []])
+	if not (b[0] as Array).is_empty():
+		return OS.get_keycode_string(int(b[0][0]) as Key).to_upper()
+	if not (b[1] as Array).is_empty():
+		return String(MOUSE_NAMES.get(int(b[1][0]), "MOUSE"))
+	return "-"
 
 
 ## A tap that starts and ends between two records must still be seen once, so presses are
