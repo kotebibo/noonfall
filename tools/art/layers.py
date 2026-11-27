@@ -44,11 +44,12 @@ from style import (BARK, BRICK, DEEP, EMBER, FAIR, FLAME, GOBLIN, ICE, INK, IRON
                    RIME, SLATE, SOUL_DARK, SOUL_LIGHT, STEEL, TAN, VENOM, WHITE)
 
 LAYERS = Path(__file__).resolve().parent / "layers"
+LYING_NECK = (18, 21)       # where the fallen head's neck point lands in death's last frame
 F = 32
 ANIMS = [("idle", 2), ("walk", 4), ("attack", 4), ("heavy", 4), ("roll", 4), ("cast", 2), ("death", 4)]
 VIEWS = ["down", "side", "up"]
-HEAD_FRAMES = ["down", "side", "up", "fallen"]
-NECK = {0: (16, 20), 1: (16, 20), 2: (16, 20), 3: (20, 16)}
+HEAD_FRAMES = ["down", "side", "up", "fallen", "tucked"]
+NECK = {0: (16, 20), 1: (16, 20), 2: (16, 20), 3: (20, 16), 4: (16, 20)}
 PIVOT = (16, 31)
 
 A_PLAIN, A_HAIR, A_CLOTH, A_SKIN = 255, 254, 253, 252
@@ -444,6 +445,7 @@ def head_cells(race: str) -> list[np.ndarray]:
         top, rows = HEADS[race][view]
         cells.append(outlined(paint(rows, 6, top, name=f"{race} {view}", width=20)))
     cells.append(transposed(cells[0]))
+    cells.append(pixel.canvas(F, F))          # tucked under the body in the roll's upside-down frame
     return cells
 
 
@@ -491,6 +493,7 @@ MATS: dict[str, Mat] = {
     "f": Mat((LEATHER, TAN), 0, A_CLOTH, 1, False),     # shield paint, shaded half
     "W": Mat((BARK, LEATHER, TAN), 1, A_PLAIN, 1),      # shield back planks
     "q": Mat((ICE, RIME), 1, A_PLAIN, 3, False),        # bow string
+    "q2": Mat((ICE, RIME), 0, A_PLAIN, 3, False),       # bow string seen flat: quieter
     "A": Mat((BARK, TAN), 1, A_PLAIN, 2, False),        # arrow shaft
     "P": Mat((SLATE, IRON, RIME), 1, A_PLAIN, 3),       # arrow head
     "V": Mat((BRICK, RIME, WHITE), 1, A_PLAIN, 3),      # fletching
@@ -501,6 +504,21 @@ MATS: dict[str, Mat] = {
     "N": Mat((MAROON, BRICK, EMBER), 1, A_PLAIN, 2),    # sash
     "Z": Mat((STEEL, IRON, RIME), 1, A_PLAIN, 3, False),  # studs, clasp
     "U": Mat((BARK, LEATHER, TAN), 1, A_PLAIN, 1),      # quiver
+    # Mender: maul, lamp, stole
+    "H": Mat((DEEP, SLATE, IRON, RIME), 2, A_PLAIN, 2),  # maul head (iron)
+    "h": Mat((SLATE, STEEL, ICE), 1, A_PLAIN, 2),        # maul haft, steel-shod (light against the sleeves)
+    "I": Mat((WHITE,), 0, A_PLAIN, 4, False),           # a fixed glint
+    "lg": Mat((DEEP, SLATE, ICE), 1, A_PLAIN, 3),       # lamp glass (unlit: the game draws the light)
+    "sl": Mat((ICE, RIME, WHITE), 1, A_PLAIN, 2),       # stole
+    "ma": Mat((SLATE, STEEL, IRON), 1, A_PLAIN, 2),     # mail capelet
+    "K2": Mat((LEATHER, TAN), 1, A_CLOTH, 2, False),    # vestment, lit
+    "k2": Mat((LEATHER, TAN), 0, A_CLOTH, 2, False),    # vestment, shaded
+    # Caster: focus, robe, soul trim
+    "X": Mat((SOUL_DARK, SOUL_LIGHT, WHITE), 1, A_PLAIN, 3),   # focus crystal
+    "y": Mat((SOUL_DARK, SOUL_LIGHT, WHITE), 2, A_PLAIN, 3),   # focus crystal, flaring
+    "ut": Mat((DEEP, SOUL_DARK, SOUL_LIGHT), 1, A_PLAIN, 3),   # soul trim
+    "uT": Mat((DEEP, SOUL_DARK, SOUL_LIGHT), 1, A_PLAIN, 2),   # soul sleeve cuff
+    "mt": Mat((DEEP, SOUL_DARK, SOUL_LIGHT), 1, A_PLAIN, 3),   # Caster's mantle and front panel
 }
 
 
@@ -590,7 +608,7 @@ class Pose:
     dx: int = 0                    # torso lean (side view: + is forward)
     lift: tuple = (0, 0)           # feet raised (character's right, left)
     step: tuple = (0, 0)           # feet forward (side view), px
-    kind: str = "std"              # std, ball, ball2, kneel, slump, lying
+    kind: str = "std"              # std, ball (curled), inv (curled upside down), kneel, slump, lying
     head: tuple | None = None
     head_frame: int | None = None
 
@@ -712,14 +730,74 @@ BALL = {
 }
 
 
+# The roll's over frame: the body upside down mid-somersault, boots over the top and the head tucked
+# out of sight under the shoulders. Drawn as material grids, so the light still comes from the top-left.
+BALL_INV = {
+    "down": [            # seen from the front: the back faces us, soles up
+        "...OOO..OOO...",
+        "...OOO..OOO...",
+        "...TTT..TTT...",
+        "..TTTTTTTTTT..",
+        "..LLLLLLLLLL..",
+        ".KKKKKKKKKKKk.",
+        ".KKKKKKKKKKkk.",
+        ".KKKKKKKKKKkk.",
+        ".KKKKKKKKKkkk.",
+        ".kKKKKKKKkkkk.",
+        "..KKKKKKKkkk..",
+        "...kKKKKKkk...",
+    ],
+    "side": [            # facing right: shoulders down at the front, hips up, boots over the back
+        ".oOOO.......",
+        "ooOOOO......",
+        ".tTTTT......",
+        "..tTTTT.....",
+        "...TTTTT....",
+        "...LLLLLL...",
+        "..KKKKKKKk..",
+        ".KKKKKKKKKk.",
+        ".KKKKKKKKKk.",
+        ".kKKKKKKKKk.",
+        "..kKKKKKKk..",
+        "...kkkkkk...",
+    ],
+}
+BALL_INV["up"] = BALL_INV["down"]
+BALL_INV_AT = {"down": (9, 17), "up": (9, 17), "side": (10, 17)}
+
+
+def lying_grid() -> np.ndarray:
+    """Death's last frame: the delver fallen on its back, head on the left, seen from above. The torso
+    lies across the frame, the far leg kicked up and out, the near leg straight, toes up."""
+    g = grid()
+    for x in range(LYING_NECK[0], LYING_NECK[0] + 5):          # chest and belly, shoulders rounded
+        for y in range(17, 25):
+            if x == LYING_NECK[0] and y in (17, 24):
+                continue
+            put(g, x, y, "k" if y >= 23 else "K")
+    for y in range(17, 25):                                     # belt with its buckle
+        put(g, 23, y, "Y" if y in (20, 21) else "L")
+    for y in range(16, 26):                                     # the tunic's skirt
+        put(g, 24, y, "k" if y >= 23 else "K")
+    put_rows(g, ["..tt", "tttt", "tttt", "tt.."], 25, 15)      # far leg, fallen open
+    put_rows(g, [".o", "oo", "oo", "oo"], 29, 13)              # its boot, toe up
+    put_rows(g, ["TTTT", "TTTT", "TTTT"], 25, 22)              # near leg, straight
+    put_rows(g, [".O", "OO", "OO", "OO"], 29, 21)
+    return g
+
+
 def body_cell(pose: Pose) -> np.ndarray:
     v = pose.view
-    if pose.kind in ("ball", "ball2"):
+    if pose.kind == "ball":
         g = grid()
-        rows = BALL[v]
-        dy = 0 if pose.kind == "ball" else 1
-        put_rows(g, rows, 9 if v != "side" else 10, 20 + dy)
+        put_rows(g, BALL[v], 9 if v != "side" else 10, 20)
         return piece(g)
+    if pose.kind == "inv":
+        g = grid()
+        put_rows(g, BALL_INV[v], *BALL_INV_AT[v])
+        return piece(g)
+    if pose.kind == "lying":
+        return piece(lying_grid())
     if pose.kind == "kneel":
         g = grid()
         torso(g, "down", 0, pose.dy)
@@ -773,12 +851,18 @@ def body_pose(anim: str, view: str, f: int) -> Pose:
             return Pose(view, dy=dy, step=(2, -2))
         return Pose(view, dy=dy)
     if anim == "roll":
-        if f in (0, 3):
-            return Pose(view, dy=2 if f == 0 else 1, step=(1, -1) if view == "side" else (0, 0))
-        kind = "ball" if f == 1 else "ball2"
-        head = {"down": (16, 21 + (f - 1)), "up": (16, 21 + (f - 1)), "side": (19, 21 + (f - 1))}[view]
-        hf = {"down": 0 if f == 1 else 2, "side": 1, "up": 2}[view]
-        return Pose(view, kind=kind, head=head, head_frame=hf)
+        # dive, over (upside down, boots over the top, the head bowed under), curl (coming up), rise
+        if f == 0:
+            if view == "side":
+                return Pose(view, dy=3, dx=2, step=(3, -3))
+            return Pose(view, dy=3)
+        if f == 3:
+            return Pose(view, dy=1, step=(1, -1) if view == "side" else (0, 0))
+        over = f == (2 if view == "up" else 1)
+        if over:
+            return Pose(view, kind="inv", head=(16, 28), head_frame=4)
+        head = {"down": (16, 21), "up": (16, 23), "side": (19, 21)}[view]
+        return Pose(view, kind="ball", head=head, head_frame=VIEWS.index(view))
     if anim == "cast":
         return Pose(view, dy=0)
     if anim == "death":
@@ -788,18 +872,13 @@ def body_pose(anim: str, view: str, f: int) -> Pose:
             return Pose("down", dy=3, kind="kneel", head=(16, 21))
         if f == 2:
             return Pose("down", kind="slump", head=(16, 24))
-        return Pose("down", kind="lying")
+        return Pose("down", kind="lying", head=LYING_NECK, head_frame=3)
     raise KeyError(anim)
 
 
-# lying (death frame 3) is the standing idle frame transposed: the delver lies on its side facing
-# the camera, head on the left. The shift keeps the whole figure inside the frame.
-LYING_SHIFT = (0, 4)
-
-
-def lying_anchor() -> tuple[int, int]:
-    ax, ay = body_pose("idle", "down", 0).anchor()
-    return (ay + LYING_SHIFT[0], ax + LYING_SHIFT[1])
+# lying (death frame 3): the fallen head (the down head transposed, crown to the left) meets the body
+# at the shoulders. Its far (top) and near (bottom) shoulders, for the arms:
+LYING_SHOULDER = {"L": (19, 17), "R": (19, 23)}
 
 
 # =====================================================================================
@@ -897,6 +976,64 @@ class Weapon:
 
 AXE = Weapon(AXE0, AXE45, (4, 9), (2, 7))
 SWORD = Weapon(SWORD0, SWORD45, (1, 7), (1, 6))
+
+MAUL0 = [           # the Mender's two-handed maul, pointing up; lower hand (3, 8), upper hand 3 up the haft
+    ".HHGHH.",
+    "HHHGHHH",
+    "HHHGHHH",
+    ".HHGHH.",
+    "...h...",
+    "...h...",
+    "...h...",
+    "...g...",
+    "...g...",
+    "...g...",
+    "...G...",
+]
+MAUL45 = [          # pointing up-right: the 7 x 4 head turned 45 degrees; lower hand (3, 8)
+    ".......HH.....",
+    "......HHHH....",
+    ".....HHHHHG...",
+    "......HHHGHH..",
+    ".......HGHHHH.",
+    "......h.HHHH..",
+    ".....h...HH...",
+    "....h.........",
+    "...g..........",
+    "..g...........",
+    ".G............",
+]
+FOCUS0 = [          # the Caster's focus: a faceted soul crystal on a short brass-bound rod; grip (2, 7)
+    "..X..",
+    ".IXX.",
+    "XXXXX",
+    ".XXX.",
+    "..X..",
+    ".GGG.",
+    "..g..",
+    "..g..",
+    "..G..",
+]
+FOCUS45 = [         # pointing up-right; grip (2, 6)
+    ".....XX.",
+    "....IXXX",
+    "....XXXX",
+    ".....XX.",
+    "....G...",
+    "...G....",
+    "..g.....",
+    ".G......",
+]
+
+MAUL = Weapon(MAUL0, MAUL45, (3, 8), (3, 8))
+FOCUS = Weapon(FOCUS0, FOCUS45, (2, 7), (2, 6))
+DIR8 = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]
+
+
+def up_haft(hand: tuple, angle: int, n: int) -> tuple:
+    """The point n haft steps from `hand` towards the head of a weapon held at `angle` (second hand)."""
+    dx, dy = DIR8[angle % 8]
+    return (hand[0] + dx * n, hand[1] + dy * n)
 
 
 def _as_arr(rows: list[str]) -> np.ndarray:
@@ -1013,6 +1150,8 @@ def bow_piece(view: str, grip: tuple, draw: int = 0, aim: bool = False, arrow: b
         return 0 <= p[0] < F and 0 <= p[1] < F and g[p[1], p[0]] == "."
 
     flat = aim and view != "side"
+    if flat:
+        half = 6
     cant = 3 if (aim and view == "side") else 0
     pts = []
     for i in range(-half, half + 1):
@@ -1036,7 +1175,7 @@ def bow_piece(view: str, grip: tuple, draw: int = 0, aim: bool = False, arrow: b
         a, b = (tips[0][0], tips[0][1] + 1), (tips[1][0], tips[1][1] - 1)
     for p in line_pts(*a, *nock) + line_pts(*nock, *b):
         if free(p):
-            put(g, p[0], p[1], "q")
+            put(g, p[0], p[1], "q2" if flat else "q")
     if arrow:
         if flat:
             end = gy + (2 if face > 0 else -4)
@@ -1137,14 +1276,27 @@ def swing_hands(view: str, pose: Pose, anim: str, f: int) -> tuple[Arm, Arm]:
         # side: both arms thrust forward at chest height, under the chin
         return (Arm((20, 20)), Arm((19, 21))) if f == 0 else (Arm((22, 19)), Arm((21, 20)))
     if anim == "roll":
-        if pose.kind in ("ball", "ball2"):
+        if pose.kind == "ball":          # hugging the knees
             if view == "side":
                 return Arm((18, 26)), Arm((17, 25))
             return Arm((11, 26)), Arm((19, 26))
-        return Arm(off(r, 1 if view == "down" else -1, 0)), Arm(off(l, -1 if view == "down" else 1, 0))
+        if pose.kind == "inv":           # gripping the shins, which are over the top
+            if view == "side":
+                return Arm((14, 20)), Arm((13, 21))
+            return Arm((10, 20)), Arm((21, 20))
+        if f == 0:                       # reaching into the dive
+            if view == "side":
+                return Arm((23, 25)), Arm((22, 26))
+            if view == "down":
+                return Arm((10, 28)), Arm((20, 28))
+            return Arm((22, 18)), Arm((8, 18))
+        # landing: arms out for balance
+        if view == "side":
+            return Arm((21, 21)), Arm((11, 22))
+        return (Arm((6, 22)), Arm((25, 22))) if view == "down" else (Arm((25, 22)), Arm((6, 22)))
     if anim == "death":
         return [(Arm((7, 20)), Arm((23, 20))), (Arm((9, 27)), Arm((21, 27))),
-                (Arm((8, 28)), Arm((22, 28))), (Arm(r), Arm(l))][f]
+                (Arm((8, 28)), Arm((22, 28))), (Arm((16, 28)), Arm((17, 11)))][f]
     return Arm(r), Arm(l)
 
 
@@ -1153,9 +1305,13 @@ def is_near(view: str, side: str) -> bool:
 
 
 def shoulder(view: str, pose: Pose, side: str) -> tuple:
+    if pose.kind == "lying":
+        return LYING_SHOULDER[side]
     sh = off(SHOULDER[view][side], pose.dx, pose.dy)
-    if pose.kind in ("ball", "ball2"):
+    if pose.kind == "ball":
         sh = off(sh, 0, 2)
+    if pose.kind == "inv":                      # the shoulders are at the bottom, by the floor
+        sh = off(sh, 1 if view == "side" else 0, 7)
     if pose.kind == "slump":
         sh = off(sh, 0, 5)
     return sh
@@ -1200,6 +1356,17 @@ def armour_from_tunic(body: np.ndarray, kind: str, view: str) -> np.ndarray:
     return out
 
 
+def lying_armour(body: np.ndarray, kind: str) -> np.ndarray:
+    """armour_from_tunic for the fallen body: the torso is re-dressed, the skirt column stays cloth."""
+    out = armour_from_tunic(body, kind, "down")
+    out[:, LYING_NECK[0] + 6:] = 0
+    return out
+
+
+def tucked(pose: Pose) -> bool:
+    return pose.kind in ("ball", "inv")
+
+
 def pick(table: list, f: int):
     return table[min(f, len(table) - 1)]
 
@@ -1209,9 +1376,19 @@ def pick(table: list, f: int):
 
 def vanguard(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCell:
     cell = GearCell(view, body)
-    if pose.kind == "lying":
-        return cell
     d, x = pose.dy, pose.dx
+    if pose.kind == "lying":
+        cell.add(lying_armour(body, "mail"), "worn")
+        tab = grid()
+        put_rows(tab, ["KKKKKKK", "kkkkkkk"], LYING_NECK[0] + 1, 20)
+        cell.add(shade(tab), "worn")
+        R, L = swing_hands(view, pose, anim, f)
+        cell.add(shield_piece("front", 25, 8), "held")                  # rolled away from the far hand
+        cell.add(weapon_piece(AXE, 2, R.hand), "held")                   # dropped by the near hand
+        for side, arm in (("R", R), ("L", L)):
+            add_arm(cell, view, pose, side, arm, "a")
+            add_hand(cell, view, side, arm)
+        return cell
     cell.add(armour_from_tunic(body, "mail", view), "worn")
     if pose.kind == "std":
         tab = grid()
@@ -1248,12 +1425,18 @@ def vanguard(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> Gear
             axe = (2, False)
             shield = ("edge", L.hand[0] + 3, L.hand[1] + 1)
     elif anim == "roll":
-        if pose.kind in ("ball", "ball2"):
-            b = pose.kind == "ball2"
-            shield = ("front", 16, 26 + b) if view != "side" else ("tilt", 21, 26 + b)
+        if pose.kind == "ball":
+            shield = ("front", 16, 26) if view != "side" else ("tilt", 21, 26)
             axe = (3, False) if view == "down" else (2, False) if view == "side" else (1, True)
-        elif view == "down":
-            axe = (7, False)
+        elif pose.kind == "inv":           # the shield rides on the back, the axe swings out behind
+            shield = ("back", 16, 24) if view != "side" else ("tilt", 17, 24)
+            axe = (6, False) if view != "side" else (7, False)
+        elif f == 0:
+            axe = {"down": (4, False), "up": (0, True), "side": (2, False)}[view]
+            shield = {"down": ("front", 20, 27), "up": ("back", 9, 17), "side": ("tilt", 25, 26)}[view]
+        else:
+            axe = {"down": (6, False), "up": (2, True), "side": (3, False)}[view]
+            shield = {"down": ("tilt", 26, 21), "up": ("back", 5, 21), "side": ("tilt", 9, 21)}[view]
     elif anim == "attack":
         if view == "down":
             R, axe = pick([(Arm((7, 13), (7, 17)), (0, False)), (Arm((7, 14), (7, 17)), (0, False)),
@@ -1269,7 +1452,7 @@ def vanguard(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> Gear
             R, axe = pick([(Arm((12, 15), (13, 18)), (7, False)), (Arm((12, 15), (13, 18)), (7, False)),
                            (Arm((20, 23)), (3, False)), (Arm((16, 23)), (2, False))], f)
             R = Arm(off(R.hand, x, 0), R.elbow and off(R.elbow, x, 0))
-            L, shield = pick([(Arm((18, 22)), ("tilt", 21, 23)), (Arm((20, 22)), ("tilt", 23, 23)),
+            L, shield = pick([(Arm((18, 22)), ("tilt", 21, 23)), (Arm((20, 23)), ("tilt", 23, 24)),
                               (Arm((18, 22)), ("tilt", 21, 24)), (Arm((18, 22)), ("tilt", 21, 23))], f)
     elif anim == "heavy":
         b = 1 if f > 1 else 0
@@ -1284,7 +1467,7 @@ def vanguard(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> Gear
             R = Arm((21, 22 + b))
             axe = (0, True)
         else:
-            shield = pick([("tilt", 21, 23), ("front", 22, 23), ("front", 22, 24)], f)
+            shield = pick([("tilt", 21, 23), ("front", 22, 24), ("front", 22, 24)], f)
             L = Arm((19, 22 + b))
             R = Arm((14, 22 + b))
             axe = (5, False)
@@ -1318,9 +1501,21 @@ def vanguard(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> Gear
 
 def striker(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCell:
     cell = GearCell(view, body)
-    if pose.kind == "lying":
-        return cell
     d, x = pose.dy, pose.dx
+    if pose.kind == "lying":
+        cell.add(lying_armour(body, "jerkin"), "worn")
+        sg = grid()
+        for y in range(17, 25):
+            put(sg, LYING_NECK[0] + 5, y, "N")
+        put_rows(sg, ["NN", "N.", "N."], LYING_NECK[0] + 6, 25)        # the sash's tail on the floor
+        cell.add(piece(sg), "worn")
+        R, L = swing_hands(view, pose, anim, f)
+        cell.add(weapon_piece(SWORD, 2, R.hand), "held")
+        cell.add(weapon_piece(SWORD, 2, (21, 9)), "held")               # the second blade fell clear
+        for side, arm in (("R", R), ("L", L)):
+            add_arm(cell, view, pose, side, arm, "c", "x")
+            add_hand(cell, view, side, arm)
+        return cell
     cell.add(armour_from_tunic(body, "jerkin", view), "worn")
     if pose.kind == "std":
         sg = grid()
@@ -1343,7 +1538,14 @@ def striker(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearC
     if anim == "cast":
         ra, la = (7, 1) if view == "down" else (1, 7) if view == "up" else (2, 2)
     elif anim == "roll":
-        ra, la = (5, 3) if view == "down" else (3, 5) if view == "up" else (3, 3)
+        if pose.kind == "inv":
+            ra, la = (6, 2) if view != "side" else (1, 1)
+        elif f == 0:
+            ra, la = (4, 4) if view == "down" else (0, 0) if view == "up" else (2, 2)
+        elif f == 3:
+            ra, la = (6, 2) if view == "down" else (2, 6) if view == "up" else (3, 5)
+        else:
+            ra, la = (5, 3) if view == "down" else (3, 5) if view == "up" else (3, 3)
     elif anim == "attack":
         if view == "down":
             R, ra = pick([(Arm((7, 14), (8, 18)), 7), (Arm((14, 24)), 2), (Arm((8, 21)), 5), (Arm((9, 22)), 5)], f)
@@ -1436,14 +1638,31 @@ def ranger_back(cell: GearCell, view: str, pose: Pose, sway: int) -> None:
 
 def ranger(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCell:
     cell = GearCell(view, body)
-    if pose.kind == "lying":
-        return cell
     d, x = pose.dy, pose.dx
+    if pose.kind == "lying":
+        # the cloak spread under the body, the bow dropped beside the far hand
+        cg = grid()
+        for xx in range(LYING_NECK[0] - 1, LYING_NECK[0] + 8):
+            for yy in (14, 15, 16, 25, 26, 27):
+                if (xx + yy) % 7 or yy in (15, 16, 25, 26):
+                    put(cg, xx, yy, "C")
+        cell.add(piece(cg), "worn", behind=True)
+        R, L = swing_hands(view, pose, anim, f)
+        bow_img, _ = bow_piece("down", (L.hand[0] + 7, L.hand[1] - 2), aim=True, face=1)
+        cell.add(bow_img, "held")
+        st = grid()
+        for (px_, py_) in line_pts(LYING_NECK[0] + 1, 18, LYING_NECK[0] + 4, 23):
+            put(st, px_, py_, "g")
+        cell.add(shade(st), "worn")
+        for side, arm in (("R", R), ("L", L)):
+            add_arm(cell, view, pose, side, arm, "c", "x" if side == "L" else None, 2)
+            add_hand(cell, view, side, arm)
+        return cell
     ranger_back(cell, view, pose, [0, 1, 0, -1][f] if anim == "walk" else 0)
 
     R, L = swing_hands(view, pose, anim, f)
     # carried bow: upright in the left hand, belly towards the body
-    carried = anim in ("idle", "walk", "attack", "heavy") or (anim == "roll" and pose.kind == "std")
+    carried = anim in ("idle", "walk", "attack", "heavy") or (anim == "roll" and f == 3)
     if view == "down":
         face = -1
         if carried:
@@ -1455,21 +1674,28 @@ def ranger(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCe
     else:
         face = -1
         if carried:
-            L = Arm(off((19, 24), x, d))      # held low so the upper limb stays under the chin
+            L = Arm(off((20, 25), x, d))      # held low and forward so the upper limb clears a jaw or a snout
         if anim == "cast":
             L = Arm((22, 23)) if f == 0 else Arm((24, 22))
     bow = dict(aim=False, draw=0, arrow=False, face=face)
-    if pose.kind in ("ball", "ball2"):        # tucked: the bow lies along the body, under the head
-        L = Arm((16, 27 + (pose.kind == "ball2")))
+    if pose.kind == "ball":                   # tucked: the bow lies along the body, under the head
+        L = Arm((16, 27))
+        bow = dict(aim=True, draw=0, arrow=False, face=1)
+    elif pose.kind == "inv":                  # upside down: the bow held flat along the back
+        L = Arm((16, 25) if view != "side" else (15, 26))
+        bow = dict(aim=True, draw=0, arrow=False, face=1)
+    elif anim == "roll" and f == 0:           # diving: the bow held out flat in front
+        L = Arm({"down": (16, 29), "up": (16, 16), "side": (24, 26)}[view])
         bow = dict(aim=True, draw=0, arrow=False, face=1)
     draw_hand = None          # R hand follows the nock while drawing
     if anim == "attack" and f < 3:
         if view == "down":
-            # the bow arm points at the camera, so it is short; the bow is held flat below the chest
-            L = pick([Arm((19, 27)), Arm((19, 27)), Arm((19, 26))], f)
+            # the bow arm points at the camera, so it is short; the bow is held flat and centred at the
+            # belly, the draw hand on the chest above it: one clean V of arms, nothing crossing the face
+            L = pick([Arm((16, 28)), Arm((16, 28)), Arm((17, 27))], f)
             bow = pick([dict(aim=True, draw=3, arrow=True, face=1), dict(aim=True, face=1), dict(aim=True, face=1)], f)
             draw_hand = f == 0
-            R = pick([R, Arm((7, 16)), Arm((8, 19))], f)
+            R = pick([R, Arm((8, 21)), Arm((9, 22))], f)
         elif view == "up":
             L = pick([Arm((16, 8)), Arm((16, 8)), Arm((16, 9))], f)
             bow = pick([dict(aim=True, draw=3, arrow=True, face=-1), dict(aim=True, face=-1),
@@ -1477,7 +1703,7 @@ def ranger(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCe
             draw_hand = f == 0
             R = pick([R, Arm((24, 15), (24, 18)), Arm((22, 20))], f)
         else:
-            L = pick([Arm((25, 21)), Arm((25, 21)), Arm((24, 22))], f)
+            L = pick([Arm((26, 22)), Arm((26, 22)), Arm((25, 23))], f)
             L = Arm(off(L.hand, x, 0))
             bow = pick([dict(aim=True, draw=4, arrow=True, face=1), dict(aim=True, face=1), dict(aim=True, face=1)], f)
             draw_hand = f == 0
@@ -1485,24 +1711,26 @@ def ranger(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCe
     elif anim == "heavy":
         draw = [1, 2, 3, 4][f]
         if view == "down":
-            L = Arm((19, [27, 28, 28, 29][f]))
-            bow = dict(aim=True, draw=draw, arrow=True, face=1)
+            L = Arm((16, 28))           # flat at the belly: the full draw stops below the chin
+            bow = dict(aim=True, draw=min(draw, 3), arrow=True, face=1)
         elif view == "up":
             L = Arm((16, 8))
             bow = dict(aim=True, draw=draw, arrow=True, face=-1)
         else:
-            L = Arm(off((25, 21), x, 0))
+            L = Arm(off((26, 22), x, 0))     # low and forward: the upper limb clears a jaw or a snout
             bow = dict(aim=True, draw=draw, arrow=True, face=1)
         draw_hand = True
     elif anim == "death" and f == 2:
         bow = dict(aim=True, draw=0, arrow=False, face=1)
         L = Arm((22, 28))
 
-    lying_bow = anim == "death" or pose.kind in ("ball", "ball2")
+    lying_bow = anim == "death" or tucked(pose) or (anim == "roll" and f == 0)
     bow_img, nock = bow_piece("down" if lying_bow else view, L.hand, **bow)
     if draw_hand:
         if view == "up":   # the drawing hand is hidden by the head; the elbow sticks out to the right
             R = Arm((nock[0], nock[1]), (24, 16))
+        elif view == "down":
+            R = Arm((nock[0] - 1, nock[1] - 1), (10, 24))
         else:
             R = Arm((nock[0] - 1, nock[1] - 1))
 
@@ -1521,7 +1749,368 @@ def ranger(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCe
     return cell
 
 
-GEAR = {"vanguard": vanguard, "striker": striker, "ranger": ranger}
+def remapped(wp: Weapon, table: dict) -> Weapon:
+    """The same weapon with some material characters swapped (a flaring crystal, a tier's metal)."""
+    def sub(rows):
+        return ["".join(table.get(ch, ch) for ch in r) for r in rows]
+    return Weapon(sub(wp.g0), sub(wp.g45), wp.grip0, wp.grip45)
+
+
+def body_fill(body: np.ndarray) -> np.ndarray:
+    """The body's painted pixels (its own Ink outline excluded)."""
+    return (body[..., 3] > 0) & ~np.all(body[..., :3] == np.array(INK[:3]), axis=-1)
+
+
+def garment(g: np.ndarray, body: np.ndarray) -> np.ndarray:
+    """Shade a worn garment grid and outline it only where it stands out past the body, so a robe or a
+    tabard laid over the tunic gets no Ink line across the belt."""
+    img = shade(g)
+    m = img[..., 3] > 0
+    ring = pixel.dilate(m) & ~m
+    img[ring & ~body_fill(body)] = (*INK[:3], A_PLAIN)
+    return img
+
+
+def skirt_grid(body: np.ndarray, pose: Pose, hem: int, flare: int = 1, sway: int = 0) -> np.ndarray:
+    """A garment over the legs: each row from the hip down to `hem` is filled between the outermost
+    body pixels seen so far, so it covers both legs and the gap and widens with the stride. The hem
+    row flares by `flare` px and `sway` moves it sideways (walk). Lit on the left, shaded on the right."""
+    g = grid()
+    fill = body_fill(body)
+    hip = 24 + pose.dy
+    x0, x1 = F, -1
+    for y in range(hip, min(hem, F - 2) + 1):
+        xs = np.nonzero(fill[y])[0]
+        if len(xs):
+            x0, x1 = min(x0, int(xs.min())), max(x1, int(xs.max()))
+        if x1 < 0:
+            continue
+        a, b = x0, x1
+        if y == hem:
+            a, b = a - flare + sway, b + flare + sway
+        split = a + (2 * (b - a + 1)) // 3
+        for xx in range(a, b + 1):
+            put(g, xx, y, "K2" if xx < split else "k2")
+    return g
+
+
+def tunic_top(body: np.ndarray, rows: int) -> np.ndarray:
+    """Mask of the tunic's top `rows` rows (a capelet or a collar follows the body's pose)."""
+    cloth = body[..., 3] == A_CLOTH
+    ys = np.nonzero(cloth)[0]
+    m = np.zeros(cloth.shape, bool)
+    if len(ys):
+        top = ys.min()
+        m[top:top + rows] = cloth[top:top + rows]
+    return m
+
+
+def lamp_piece(at: tuple) -> np.ndarray:
+    """The Mender's small brass lamp, hung from its ring at `at`. Unlit: the game draws its light."""
+    g = grid()
+    put_rows(g, [".G.", "GGG"], at[0] - 1, at[1])
+    for yy in (2, 3):
+        for xx in (-1, 0, 1):
+            put(g, at[0] + xx, at[1] + yy, "lg")
+    put_rows(g, ["GGG"], at[0] - 1, at[1] + 4)
+    return piece(g)
+
+
+# ---- Mender: two-handed maul, mail capelet, white tabard, the lamp ----------------------------
+# Light attack is a sweep across the front (the maul's 120 degree arc); heavy is an overhead slam.
+# Cast lifts the lamp (Mend and the essence actives); the maul rests on its head.
+
+def mender_dress(cell: GearCell, body: np.ndarray, view: str, pose: Pose, lamp: bool, sway: int = 0) -> None:
+    d, x = pose.dy, pose.dx
+    cap = armour_from_tunic(body, "mail", view)
+    cap[~tunic_top(body, 3)] = 0
+    cell.add(cap, "worn")
+    if pose.kind != "std":
+        return
+    cell.add(garment(skirt_grid(body, pose, 26 + d, 1, sway), body), "worn")
+    tg = grid()
+    if view == "down":
+        # the white stole down the front, with the brass lamp badge on the chest
+        for y in range(18 + d, 28 + d):
+            put(tg, 15, y, "sl")
+            put(tg, 16, y, "sl")
+        put(tg, 15, 20 + d, "G")
+        put(tg, 16, 20 + d, "G")
+    elif view == "side":
+        for y in range(18 + d, 28 + d):
+            put(tg, 17 + x + (1 if y > 24 + d else 0), y, "sl")
+    if view != "up":
+        cell.add(garment(tg, body), "worn")
+    if lamp and view != "side":
+        cell.add(lamp_piece((21 if view == "down" else 10, 23 + d)), "worn")
+
+
+# Maul angles per frame: (lower-hand position, angle). The upper hand sits up the haft.
+MENDER_ATTACK = {      # a sweep across the front, right to left
+    "down": [((9, 19), 7), ((11, 21), 5), ((19, 21), 3), ((20, 22), 2)],
+    "up": [((20, 22), 3), ((21, 17), 1), ((12, 17), 7), ((11, 20), 6)],
+    "side": [((14, 21), 6), ((17, 22), 5), ((20, 20), 2), ((20, 22), 3)],
+}
+MENDER_HEAVY = {       # an overhead slam into the floor
+    "down": [((10, 23), 5), ((8, 18), 7), ((15, 21), 4), ((15, 22), 4)],
+    "up": [((21, 23), 3), ((22, 17), 0), ((19, 16), 1), ((19, 17), 1)],
+    "side": [((13, 23), 5), ((12, 19), 7), ((21, 22), 3), ((21, 23), 3)],
+}
+
+
+def mender(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCell:
+    cell = GearCell(view, body)
+    d, x = pose.dy, pose.dx
+    if pose.kind == "lying":
+        cap = lying_armour(body, "mail")
+        cap[:, LYING_NECK[0] + 3:] = 0
+        cell.add(cap, "worn")
+        tg = grid()
+        for xx in range(LYING_NECK[0], LYING_NECK[0] + 10):
+            put(tg, xx, 20, "sl")
+            put(tg, xx, 21, "sl")
+        put(tg, LYING_NECK[0] + 2, 20, "G")
+        put(tg, LYING_NECK[0] + 2, 21, "G")
+        cell.add(garment(tg, body), "worn")
+        R, L = swing_hands(view, pose, anim, f)
+        cell.add(lamp_piece((26, 5)), "held")                       # rolled out of the far hand
+        cell.add(weapon_piece(MAUL, 2, off(R.hand, 0, -1)), "held")
+        for side, arm in (("R", R), ("L", L)):
+            add_arm(cell, view, pose, side, arm, "c", "x")
+            add_hand(cell, view, side, arm)
+        return cell
+    mender_dress(cell, body, view, pose, lamp=(anim != "cast"), sway=[0, 1, 0, -1][f] if anim == "walk" else 0)
+    R, L = swing_hands(view, pose, anim, f)
+    two = False                       # L hand on the haft as well
+    lamp_at = None
+    # idle and cast: the maul rests on its head beside the right foot, the hand on the pommel;
+    # walk: shouldered (down, up), carried low and forward (side)
+    maul = 4
+    if view == "down":
+        if anim == "cast":
+            R = Arm((8, 21))
+        elif anim in ("idle", "walk"):
+            R, maul = Arm(off((10, 21), 0, d)), 7
+    elif view == "up":
+        if anim == "cast":
+            R = Arm((24, 21))
+        elif anim in ("idle", "walk"):
+            R, maul = Arm(off((21, 21), 0, d)), 1
+    else:
+        if anim == "cast":
+            R = Arm((22, 21))
+        elif anim in ("idle", "walk"):
+            R, maul = Arm(off((19, 22), x, d)), 3
+            if anim == "walk":
+                L = Arm(off(L.hand, 3, -1))
+            else:
+                L = Arm(off((17, 22), x, d))
+
+    if anim == "cast":
+        lamp_at = L.hand
+    elif anim in ("attack", "heavy"):
+        two = True
+        hand, maul = pick((MENDER_ATTACK if anim == "attack" else MENDER_HEAVY)[view], f)
+        R = Arm(off(hand, x, 0))
+    elif anim == "roll":
+        if pose.kind == "ball":
+            two = True
+            R, maul = (Arm((12, 27)), 2) if view != "side" else (Arm((15, 27)), 2)
+        elif pose.kind == "inv":
+            maul = 5 if view != "side" else 6
+        elif f == 0:
+            R, maul = {"down": (Arm((10, 28)), 6), "up": (Arm((22, 18)), 0), "side": (Arm((21, 25)), 2)}[view]
+        else:
+            maul = {"down": 7, "up": 1, "side": 2}[view]
+    elif anim == "death":
+        maul = pick([5, 6, 6], f)
+        if f == 0:
+            R = Arm((8, 22))
+
+    if two:
+        h2 = up_haft(R.hand, maul, 3 if maul % 2 == 0 else 2)
+        sh = SHOULDER[view]["L"]
+        elbow = None
+        if view != "side" and abs(h2[0] - sh[0]) > 6 and h2[1] < 22:
+            # the far hand crosses the chest: bend the arm under the chin, never across the face
+            elbow = ((sh[0] + h2[0]) // 2, max(22, h2[1] + 3) + d)
+        L = Arm(h2, elbow)
+    mp = weapon_piece(MAUL, maul, R.hand)
+    if view == "side":
+        add_arm(cell, view, pose, "L", L, "c", "x")
+        if lamp_at is not None:
+            cell.add(lamp_piece(off(lamp_at, 0, 2)), "held")
+        cell.add(mp, "held")
+        add_arm(cell, view, pose, "R", R, "c", "x")
+        add_hand(cell, view, "R", R)
+        if two:
+            add_hand(cell, view, "L", L)
+    else:
+        cell.add(mp, "held")
+        add_arm(cell, view, pose, "R", R, "c", "x")
+        add_hand(cell, view, "R", R)
+        add_arm(cell, view, pose, "L", L, "c", "x")
+        add_hand(cell, view, "L", L)
+        if lamp_at is not None:
+            cell.add(lamp_piece(off(lamp_at, 0, 2)), "held")
+    return cell
+
+
+# ---- Caster: focus, robe with soul trim ------------------------------------------------------
+# Attack throws Spark (a thrust of the focus); heavy gathers with both hands and releases.
+
+def caster_dress(cell: GearCell, body: np.ndarray, view: str, pose: Pose, sway: int = 0) -> None:
+    """The robe (cloth key, so looks recolour it) to the ankles, a Soul-dark mantle over the shoulders,
+    a broad Soul-dark panel down the front (and the back), a brass sash and a trimmed hem."""
+    d, x = pose.dy, pose.dx
+    if pose.kind == "std":
+        hem = 28 + d
+        sk = garment(skirt_grid(body, pose, hem, 1, sway), body)
+        cell.add(sk, "worn")
+        pg = grid()
+        if view == "side":
+            cols = (17 + x, 18 + x)
+        else:
+            cols = range(14, 18)
+        for y in range(18 + d, hem + 1):
+            for xx in cols:
+                put(pg, xx + (1 if view == "side" and y > 24 + d else 0), y, "mt")
+        cell.add(garment(pg, body), "worn")
+        hg = grid()
+        ys, xs = np.nonzero(sk[..., 3] > 0)
+        for yy, xx in zip(ys, xs):
+            if yy == hem and not np.all(sk[yy, xx, :3] == np.array(INK[:3])):
+                put(hg, int(xx), int(yy), "ut")
+        cell.add(shade(hg), "worn")
+        sg = grid()
+        fill = body_fill(body)
+        for xx in range(F):
+            if fill[23 + d, xx]:
+                put(sg, xx, 23 + d, "G")
+        cell.add(shade(sg), "worn")
+    # the mantle: the tunic's top three rows, a pixel wider than the shoulders
+    top = tunic_top(body, 3)
+    mg = grid()
+    for yy, xx in zip(*np.nonzero(top)):
+        put(mg, int(xx), int(yy), "mt")
+        if pose.kind == "std" and view != "side" and yy > top.nonzero()[0].min():
+            if not top[yy, xx - 1]:
+                put(mg, int(xx) - 1, int(yy), "mt")
+            if not top[yy, xx + 1]:
+                put(mg, int(xx) + 1, int(yy), "mt")
+    cell.add(garment(mg, body), "worn")
+
+
+def caster(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCell:
+    cell = GearCell(view, body)
+    d, x = pose.dy, pose.dx
+    if pose.kind == "lying":
+        # the robe spread over the legs to the boots, mantle at the shoulders, panel along the body
+        n = LYING_NECK[0]
+        rg = grid()
+        fill = body_fill(body)
+        y0, y1 = F, -1
+        for xx in range(n + 6, n + 11):
+            ys = np.nonzero(fill[:, xx])[0]
+            if len(ys):
+                y0, y1 = min(y0, int(ys.min())), max(y1, int(ys.max()))
+            for yy in range(y0, y1 + 1):
+                put(rg, xx, yy, "K2" if yy < 22 else "k2")
+        rg_img = garment(rg, body)
+        cell.add(rg_img, "worn")
+        tg = grid()
+        for yy in range(F):
+            if rg[yy, n + 10] != ".":
+                put(tg, n + 10, yy, "ut")
+        for xx in range(n, n + 11):
+            for yy in (19, 20, 21, 22):
+                if fill[yy, xx] or rg[yy, xx] != ".":
+                    put(tg, xx, yy, "mt")
+        for yy in range(17, 25):
+            put(tg, n + 5, yy, "G")
+        for xx in range(n, n + 3):
+            for yy in range(17, 25):
+                if fill[yy, xx]:
+                    put(tg, xx, yy, "mt")
+        cell.add(garment(tg, body), "worn")
+        R, L = swing_hands(view, pose, anim, f)
+        cell.add(weapon_piece(FOCUS, 1, (L.hand[0] + 6, L.hand[1] + 1)), "held")
+        for side, arm in (("R", R), ("L", L)):
+            add_arm(cell, view, pose, side, arm, "c", "uT", 2)
+            add_hand(cell, view, side, arm)
+        return cell
+    caster_dress(cell, body, view, pose, sway=[0, 1, 0, -1][f] if anim == "walk" else 0)
+    R, L = swing_hands(view, pose, anim, f)
+    ang = 0
+    flare = anim == "idle" and f == 1
+    both = False
+    if view == "side" and anim in ("idle", "walk", "roll"):
+        L = Arm(off((17, 22), x, d) if anim != "walk" else off(L.hand, 3, -1))
+        ang = 3                       # carried low and forward, the crystal clear of the face
+    if anim == "attack":
+        flare = f in (1, 2)
+        if view == "down":
+            R, ang = pick([(Arm((7, 16), (7, 19)), 7), (Arm((12, 25)), 4), (Arm((12, 25)), 4), (Arm((10, 23)), 5)], f)
+            L = pick([Arm((21, 21)), Arm((21, 23)), Arm((21, 23)), L], f)
+        elif view == "up":
+            R, ang = pick([(Arm((24, 15), (23, 18)), 1), (Arm((21, 13)), 1), (Arm((21, 13)), 1), (Arm((22, 17)), 1)], f)
+        else:
+            R, ang = pick([(Arm((12, 17), (13, 19)), 7), (Arm((23, 20)), 2), (Arm((23, 20)), 2), (Arm((20, 22)), 2)], f)
+            R = Arm(off(R.hand, x, 0), R.elbow and off(R.elbow, x, 0))
+    elif anim == "heavy":
+        both = True
+        flare = f >= 1
+        # gather at the right hip with both hands, then thrust it out
+        if view == "down":
+            R, ang = pick([(Arm((9, 24)), 7), (Arm((8, 23)), 7), (Arm((14, 25)), 4), (Arm((14, 25)), 4)], f)
+            L = pick([Arm((12, 25), (17, 25)), Arm((11, 24), (16, 25)), Arm((17, 25)), Arm((17, 25))], f)
+        elif view == "up":
+            R, ang = pick([(Arm((22, 24)), 1), (Arm((23, 23)), 1), (Arm((21, 13)), 1), (Arm((21, 13)), 1)], f)
+            L = pick([Arm((19, 25), (14, 25)), Arm((20, 24), (15, 25)), Arm((19, 15)), Arm((19, 15))], f)
+        else:
+            R, ang = pick([(Arm((13, 24)), 6), (Arm((12, 23)), 6), (Arm((23, 20)), 2), (Arm((23, 20)), 2)], f)
+            L = pick([Arm((15, 24)), Arm((14, 23)), Arm((22, 21)), Arm((22, 21))], f)
+    elif anim == "cast":
+        flare = f == 1
+        if view == "side":
+            ang = 2
+    elif anim == "roll":
+        if tucked(pose):
+            ang = 2
+        elif f == 0:
+            ang = {"down": 5, "up": 1, "side": 2}[view]
+        else:
+            ang = {"down": 7, "up": 1, "side": 2}[view]
+    elif anim == "death":
+        ang = pick([5, 6, 6], f)
+
+    if view == "down" and anim in ("idle", "walk"):
+        R = Arm(off(R.hand, -3, 0), off(R.hand, -1, -2))   # held out from the side, the crystal clear of the body
+    elif view == "up" and anim in ("idle", "walk"):
+        R = Arm(off(R.hand, 3, 0), off(R.hand, 1, -2))
+    wp = remapped(FOCUS, {"X": "y"}) if flare else FOCUS
+    fp = weapon_piece(wp, ang, R.hand)
+    # the focus goes over the sleeve and under the fingers, so the crystal always shows
+    if view == "side":
+        add_arm(cell, view, pose, "L", L, "c", "uT", 2)
+        add_arm(cell, view, pose, "R", R, "c", "uT", 2)
+        cell.add(fp, "held")
+        add_hand(cell, view, "R", R)
+        if both:
+            add_hand(cell, view, "L", L)
+    else:
+        add_arm(cell, view, pose, "R", R, "c", "uT", 2)
+        cell.add(fp, "held")
+        add_hand(cell, view, "R", R)
+        add_arm(cell, view, pose, "L", L, "c", "uT", 2)
+        add_hand(cell, view, "L", L)
+    return cell
+
+
+GEAR = {"vanguard": vanguard, "striker": striker, "ranger": ranger, "mender": mender, "caster": caster}
+# The full game's five classes. style.CLASSES lists the slice's three; the two that ship later are
+# added here so the shared list does not change under the slice.
+CLASSES = list(style.CLASSES) + [c for c in ("mender", "caster") if c not in style.CLASSES]
 
 
 # =====================================================================================
@@ -1668,6 +2257,10 @@ def bust_gear(cls: str) -> np.ndarray:
         for (sx, sy) in ((26, 50), (37, 50), (28, 54), (35, 54)):
             put(torso, sx, sy, "Z")
         cell.add(outlined(shade_bust(torso)), "worn")
+    elif cls == "mender":
+        bust_mender(cell, torso)
+    elif cls == "caster":
+        bust_caster(cell, torso)
     else:
         qg = grid(B, B)
         for i, qx in enumerate((6, 9, 12)):
@@ -1692,6 +2285,60 @@ def bust_gear(cls: str) -> np.ndarray:
     return cell.render()
 
 
+def bust_mender(cell: BustCell, torso: np.ndarray) -> None:
+    """Tunic, a mail capelet over the shoulders, the white tabard with its brass lamp badge, and the
+    maul's head over the right shoulder."""
+    cell.add(outlined(shade_bust(torso)), "worn")
+    cap = grid(B, B)
+    m = pixel.polygon_mask(B, B, [(9, 56), (12, 50), (20, 46.5), (44, 46.5), (52, 50), (55, 56), (46, 54),
+                                  (32, 53), (18, 54)], ss=4)
+    for y, x in zip(*np.nonzero(m)):
+        ring = (y // 2) % 2 == 0 and ((x // 2) + (y // 4)) % 2 == 0
+        light = x < 40
+        cap[y, x] = ("Ms" if ring else "Ml") if light else ("Md" if ring else "Ms")
+    cell.add(outlined(shade_bust(cap)), "worn")
+    tab = grid(B, B)
+    for y in range(47, 64):
+        for x in range(27, 37):
+            tab[y, x] = "Sl" if x < 34 else "Sd"
+    for y, x in ((55, 31), (55, 32), (56, 30), (56, 31), (56, 32), (56, 33), (57, 30), (57, 33),
+                 (58, 30), (58, 33), (59, 30), (59, 31), (59, 32), (59, 33)):
+        tab[y, x] = "Gb"
+    cell.add(outlined(shade_bust(tab)), "worn")
+    a, _ = oriented(MAUL, 7)
+    rows = ["".join(r) for r in a]
+    cell.add(place64(scaled_piece(small_grid(rows)), -3, 14), "worn")      # over the shoulder, behind the head
+
+
+BUST_FOCUS = [      # the portrait's focus, drawn larger than the sprite's (doubled with Scale2x)
+    "..y..",
+    ".yyy.",
+    "yyyyy",
+    "yyyyy",
+    ".yyy.",
+    "..y..",
+    ".GGG.",
+    "..g..",
+    "..g..",
+    "..G..",
+]
+
+
+def bust_caster(cell: BustCell, torso: np.ndarray) -> None:
+    """The robe with its soul-trimmed collar and front, and the focus held up at the right."""
+    cell.add(outlined(shade_bust(torso)), "worn")
+    # the soul-trimmed shoulders of the robe: a band from each shoulder down to the opening
+    tg = grid(B, B)
+    for side in (-1, 1):
+        pts = [(32 + side * 2, 64), (32 + side * 2, 52), (32 + side * 9, 47), (32 + side * 13, 47),
+               (32 + side * 5, 53), (32 + side * 5, 64)]
+        m = pixel.polygon_mask(B, B, pts, ss=4)
+        for y, x in zip(*np.nonzero(m)):
+            tg[y, x] = "Tu"
+    cell.add(outlined(shade_bust(tg)), "worn")
+    cell.add(place64(scaled_piece(small_grid([r.replace("y", "X") for r in BUST_FOCUS])), 44, 30), "held")
+
+
 def place64(img: np.ndarray, x: int, y: int) -> np.ndarray:
     out = pixel.canvas(B, B)
     style.stamp(out, img, x, y)
@@ -1703,6 +2350,7 @@ BUST_MATS = {
     "Ml": (IRON, A_PLAIN), "Ms": (STEEL, A_PLAIN), "Md": (SLATE, A_PLAIN),
     "J": (LEATHER, A_PLAIN), "j": (BARK, A_PLAIN), "Z": (RIME, A_PLAIN),
     "C": (TAN, A_CLOTH), "c2": (LEATHER, A_CLOTH),
+    "Sl": (RIME, A_PLAIN), "Sd": (ICE, A_PLAIN), "Gb": (EMBER, A_PLAIN), "Tu": (SOUL_DARK, A_PLAIN),
 }
 
 
@@ -1732,13 +2380,8 @@ def build_body() -> tuple[dict, dict]:
             cells, mcells = [], []
             for f in range(n):
                 pose = body_pose(anim, view, f)
-                if pose.kind == "lying":
-                    base = body_cell(body_pose("idle", "down", 0))
-                    cell = shifted(transposed(base), *LYING_SHIFT)
-                    anchor, hf = lying_anchor(), 3
-                else:
-                    cell = body_cell(pose)
-                    anchor, hf = pose.anchor(), pose.hframe()
+                cell = body_cell(pose)
+                anchor, hf = pose.anchor(), pose.hframe()
                 cells.append(cell)
                 mcells.append({"head": list(anchor), "head_frame": hf})
             rows.append(style.strip(cells))
@@ -1757,12 +2400,6 @@ def build_gear(cls: str, body: dict) -> dict:
             for f in range(n):
                 pose = body_pose(anim, view, f)
                 bcell = body[anim][r * F:(r + 1) * F, f * F:(f + 1) * F]
-                if pose.kind == "lying":
-                    ip = body_pose("idle", "down", 0)
-                    ib = body["idle"][0:F, 0:F]
-                    g = GEAR[cls]("idle", "down", 0, ip, ib).render()
-                    cells.append(shifted(transposed(g), *LYING_SHIFT))
-                    continue
                 cells.append(GEAR[cls](anim, view, f, pose, bcell).render())
             rows.append(style.strip(cells))
         out[anim] = style.rows(rows)
@@ -1777,7 +2414,7 @@ def build() -> None:
     for race in style.RACES:
         pixel.save(style.strip(head_cells(race)), LAYERS / f"head_{race}.png")
         pixel.save(bust_head(race), LAYERS / f"bust_{race}.png")
-    for cls in style.CLASSES:
+    for cls in CLASSES:
         for anim, img in build_gear(cls, body).items():
             pixel.save(img, LAYERS / f"gear_{cls}_{anim}.png")
         pixel.save(bust_gear(cls), LAYERS / f"bust_gear_{cls}.png")
@@ -1790,9 +2427,9 @@ def build() -> None:
         "draw_order": {"down": ["body", "worn", "head", "held"], "side": ["body", "worn", "head", "held"],
                        "up": ["held", "body", "worn", "head"]},
         "head_frames": HEAD_FRAMES,
-        "head_neck": [list(NECK[i]) for i in range(4)],
+        "head_neck": [list(NECK[i]) for i in range(len(HEAD_FRAMES))],
         "races": style.RACES,
-        "classes": style.CLASSES,
+        "classes": CLASSES,
         "body": body_meta,
         "bust": {"size": [64, 64]},
     }

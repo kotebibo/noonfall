@@ -18,9 +18,11 @@ There are no samples, no downloads and no licences to track. Rebuild everything,
 
     python tools/audio/build_all.py
 
-(about 40 s). It also runs `check_audio.py` and writes a waveform and spectrogram PNG per file to
+(about 9 minutes). It also runs `check_audio.py` and writes a waveform and spectrogram PNG per file to
 `tools/audio/checks/`. `python tools/audio/sfx.py hit_flesh` rebuilds one sound,
-`python tools/audio/music.py caves` one piece. `manifest.json` here maps every file to its
+`python tools/audio/music.py caves` one piece, `python tools/audio/music_full.py floor4_stair` one of the
+later pieces, `python tools/audio/voices_full.py troll_alert grusk_roar` single creature or boss sounds and
+`python tools/audio/sfx_full.py ambience` or `city` a group. `manifest.json` here maps every file to its
 description and the game event that plays it.
 
 These sounds were designed from the physics of each source and checked with numbers (peak, RMS,
@@ -30,7 +32,9 @@ or "thin" into parameter changes.
 
 ## Format and levels
 
-* One-shots: 44.1 kHz mono 16-bit WAV in `sfx/`. 22 Hz high-pass, tail trimmed at -54 dB, 0.8 ms fade
+* One-shots: 44.1 kHz mono 16-bit WAV in `sfx/`, except the creature, boss and stinger sounds, which are OGG Vorbis
+  (mono; the stingers stereo) to keep the web build small, with 12 ms of silence before and 20 ms after so the
+  codec starts and ends clean. 22 Hz high-pass, tail trimmed at -54 dB, 0.8 ms fade
   in, 15 ms fade out, crest limited to 14 dB. Loudness target **-17 LUFS** (UI **-20 LUFS**), but
   never past the peak ceiling: **-3 dBFS** (UI **-6 dBFS**; hover -10, click -8). Short spiky sounds
   (footsteps, hits, bow, sling) stop at the ceiling and sit a few LU under the target.
@@ -50,8 +54,18 @@ or "thin" into parameter changes.
 
 """
 
-GROUP_ORDER = ["UI", "Movement and combat", "Class actives", "Essence actives", "Monsters", "Hoarfang",
-               "Character moments", "End states", "Ambience loops", "Music loops"]
+GROUP_ORDER = ["UI", "Movement and combat", "Class actives", "Essence actives", "Monsters", "Hoarfang", "Bosses",
+               "City and economy", "Character moments", "End states", "Ambience loops", "Music loops", "Music: city",
+               "Music: floors", "Music: rifts", "Music: fights", "Music: stingers"]
+
+
+def sizes() -> str:
+    parts, grand = [], 0
+    for sub in ("music", "loops", "sfx"):
+        b = sum(f.stat().st_size for f in (OUT_DIR / sub).glob("*") if f.suffix in (".wav", ".ogg"))
+        grand += b
+        parts.append(f"{sub}/ {b / 1e6:.1f} MB")
+    return f"{grand / 1e6:.1f} MB in all ({', '.join(parts)})"
 
 
 def main() -> None:
@@ -69,9 +83,11 @@ def main() -> None:
         for rel, e in sorted(groups[g]):
             total += 1
             loop = " (loop)" if e["loop"] else ""
-            out.append(f"| `{rel}` | {e['seconds']:.2f}{loop} | {e['event']}. {e['desc'].split(' (')[0] if e['kind'] == 'ogg' else ''} |")
+            stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+            d = e["desc"].split(" (")[0] if e["kind"] == "ogg" and not e["desc"].startswith(stem) else ""
+            out.append(f"| `{rel}` | {e['seconds']:.2f}{loop} | {e['event']}. {d} |")
         out.append("")
-    out.append(f"{total} files.\n")
+    out.append(f"{total} files, {sizes()}.\n")
     out.append("""## Notes for wiring
 
 * Telegraph cues are keyed by warning class: `telegraph_heavy` (rising tick), `telegraph_crushing`
@@ -85,6 +101,34 @@ def main() -> None:
   `music_rimehollow` from the warden's wake, with `rimehollow_wind` underneath. Crossfade music on scene
   changes over about 1.5 s; stop `music_rimehollow` on `rift_clear` or `wipe`.
 * Effects come from `Sim.events`, not from polling state.
+
+### Music and ambience by place
+
+* City: `music_dunmarrow_day`, then `music_dunmarrow_eve` as the Bell nears (crossfade about 4 s); `stinger_noonfall_closing`
+  at the end of the Noonfall countdown, `stinger_bell_tolls` when the Bell rings, `stinger_tithe_due` when the Tithe falls
+  due, `stinger_character_rolled` on the roll reveal, `stinger_epitaph` when an epitaph is written or read at a cairn.
+  Stingers duck the music bus by about 6 dB for their length.
+* Floors: `music_floorN_*` with `ambience_floorN` beneath it (floor 1 keeps `music_caves` and `cave_ambience`), and the
+  rift pair `music_rift_*` with `ambience_rift_*` (the Rimehollow keeps `music_rimehollow` and `rimehollow_wind`).
+* Fights: `music_warden_a` and `music_raid_a` are intensity 1, `music_warden_b` and `music_raid_b` intensity 2. Each pair
+  has the same tempo, key and bar length, so start both together (b muted) and crossfade over one bar by playhead;
+  never restart b from zero.
+* Seams: the loops are circular. Where a loop begins with a bell or a downbeat the onset is intended.
+
+### Monsters and bosses
+
+* Creatures: `<set>_alert`, `_attack`, `_hurt`, `_death`. Types that share a set play it at the `pitch_scale` named in the
+  manifest event (Ogre = troll at 0.78, Orc Raider = orc at 1.0, and so on); give each instance +-3% on top.
+  Goblin Hornblower and Goblin Sapper use the goblin set at 0.9 and 1.08 and their own alert (`goblin_hornblower_alert`,
+  `goblin_sapper_alert`). The existing goblin, goblin slinger, razorhound and yeti sets are in sfx.py.
+* Bosses: `<boss>_roar` at aggro and at each phase start, `<boss>_<attack>` on the first tick of the telegraph (the
+  Winter Howl style long ones begin on the telegraph and are meant to be heard before the hit lands), `<boss>_death` on
+  the kill. Attacks borrowed from other monsters reuse their sounds: the Curator's Snare Trap, Lunge, Frost Slam and
+  Winter Howl are `snare_trap_arm`/`snare_trap_snap`, `lunge`, `frost_slam` and `winter_howl`; the Likeness's Basic and
+  Special use the sound of the class or essence it is copying.
+* Ocul's eight eye sounds are `ocul_warding`, `_searing`, `_blinking`, `_stone_gaze`, `_draining`, `_mirror`, `_stilling`
+  and `_lash`; each is distinct by timbre (shield hum, beam, vanish, grind, falling tone, doubled chime, hush, whip), as the
+  design asks for one colour, one sound and one answer per eye.
 """)
     (OUT_DIR / "AUDIO_NOTES.md").write_text("\n".join(out), encoding="utf-8")
     print(f"AUDIO_NOTES.md: {total} files")

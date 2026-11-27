@@ -1,0 +1,409 @@
+{
+ "atlas": "scales_atlas.png",
+ "tile": [
+  16,
+  16
+ ],
+ "columns": 10,
+ "rows": 6,
+ "view": "three-quarter top-down",
+ "label": "The Scales",
+ "wards": [
+  "First Scale",
+  "Second Scale",
+  "Third Scale",
+  "Fourth Scale"
+ ],
+ "layout": "rows 0 to 3 common to all five city atlases; rows 4 and 5 ward-specific",
+ "cells": {
+  "street_0": {
+   "col": 0,
+   "row": 0,
+   "kind": "opaque",
+   "role": "street paving; seamless with all street tiles"
+  },
+  "street_1": {
+   "col": 1,
+   "row": 0,
+   "kind": "opaque"
+  },
+  "street_2": {
+   "col": 2,
+   "row": 0,
+   "kind": "opaque"
+  },
+  "street_3": {
+   "col": 3,
+   "row": 0,
+   "kind": "opaque"
+  },
+  "street_worn": {
+   "col": 4,
+   "row": 0,
+   "kind": "opaque",
+   "role": "street, worn and darker"
+  },
+  "street_detail_0": {
+   "col": 5,
+   "row": 0,
+   "kind": "opaque",
+   "role": "street with a drain cover"
+  },
+  "street_detail_1": {
+   "col": 6,
+   "row": 0,
+   "kind": "opaque",
+   "role": "street with the ward's own inlay"
+  },
+  "kerb_n": {
+   "col": 7,
+   "row": 0,
+   "kind": "opaque",
+   "role": "street with a kerb along its north edge (below a facade)"
+  },
+  "kerb_s": {
+   "col": 8,
+   "row": 0,
+   "kind": "opaque",
+   "role": "street with a kerb along its south edge (above a roof)"
+  },
+  "kerb_e": {
+   "col": 9,
+   "row": 0,
+   "kind": "opaque",
+   "role": "kerb on the east edge"
+  },
+  "roof_0": {
+   "col": 0,
+   "row": 1,
+   "kind": "opaque",
+   "role": "roof top, interior; seamless"
+  },
+  "roof_1": {
+   "col": 1,
+   "row": 1,
+   "kind": "opaque"
+  },
+  "roof_2": {
+   "col": 2,
+   "row": 1,
+   "kind": "opaque"
+  },
+  "roof_edge_n": {
+   "col": 3,
+   "row": 1,
+   "kind": "opaque",
+   "role": "roof, eave to the north"
+  },
+  "roof_edge_w": {
+   "col": 4,
+   "row": 1,
+   "kind": "opaque",
+   "role": "roof, eave to the west"
+  },
+  "roof_edge_e": {
+   "col": 5,
+   "row": 1,
+   "kind": "opaque",
+   "role": "roof, eave to the east"
+  },
+  "roof_corner_nw": {
+   "col": 6,
+   "row": 1,
+   "kind": "opaque",
+   "role": "roof corner, north-west"
+  },
+  "roof_corner_ne": {
+   "col": 7,
+   "row": 1,
+   "kind": "opaque",
+   "role": "roof corner, north-east"
+  },
+  "roof_ridge": {
+   "col": 8,
+   "row": 1,
+   "kind": "opaque",
+   "role": "roof with a ridge cap"
+  },
+  "roof_detail": {
+   "col": 9,
+   "row": 1,
+   "kind": "opaque",
+   "role": "roof with a chimney"
+  },
+  "facade_0": {
+   "col": 0,
+   "row": 2,
+   "kind": "opaque",
+   "role": "building wall face, 16 px tall, tiles along x"
+  },
+  "facade_1": {
+   "col": 1,
+   "row": 2,
+   "kind": "opaque"
+  },
+  "facade_window": {
+   "col": 2,
+   "row": 2,
+   "kind": "opaque",
+   "role": "wall with a window"
+  },
+  "facade_shutters": {
+   "col": 3,
+   "row": 2,
+   "kind": "opaque",
+   "role": "wall with a shuttered window"
+  },
+  "facade_door": {
+   "col": 4,
+   "row": 2,
+   "kind": "opaque",
+   "role": "wall with a closed door"
+  },
+  "facade_door_open": {
+   "col": 5,
+   "row": 2,
+   "kind": "opaque",
+   "role": "wall with an open door"
+  },
+  "facade_shopfront": {
+   "col": 6,
+   "row": 2,
+   "kind": "opaque",
+   "role": "wall with an awning and counter"
+  },
+  "facade_end_w": {
+   "col": 7,
+   "row": 2,
+   "kind": "opaque",
+   "role": "end of a facade run (west)"
+  },
+  "facade_end_e": {
+   "col": 8,
+   "row": 2,
+   "kind": "opaque",
+   "role": "end of a facade run (east)"
+  },
+  "facade_sign": {
+   "col": 9,
+   "row": 2,
+   "kind": "opaque",
+   "role": "wall with a hanging sign"
+  },
+  "wall_top_0": {
+   "col": 0,
+   "row": 3,
+   "kind": "opaque",
+   "role": "city wall top"
+  },
+  "wall_top_1": {
+   "col": 1,
+   "row": 3,
+   "kind": "opaque"
+  },
+  "wall_face_0": {
+   "col": 2,
+   "row": 3,
+   "kind": "opaque",
+   "role": "city wall face"
+  },
+  "wall_face_1": {
+   "col": 3,
+   "row": 3,
+   "kind": "opaque"
+  },
+  "wall_crenel": {
+   "col": 4,
+   "row": 3,
+   "kind": "opaque",
+   "role": "city wall top with battlements"
+  },
+  "gate_arch_l": {
+   "col": 5,
+   "row": 3,
+   "kind": "opaque",
+   "role": "gate arch, left half (facade height)"
+  },
+  "gate_arch_r": {
+   "col": 6,
+   "row": 3,
+   "kind": "opaque",
+   "role": "gate arch, right half"
+  },
+  "gate_portcullis": {
+   "col": 7,
+   "row": 3,
+   "kind": "opaque",
+   "role": "gate opening with portcullis (replaces arch interior)"
+  },
+  "gate_floor": {
+   "col": 8,
+   "row": 3,
+   "kind": "opaque",
+   "role": "gate threshold paving"
+  },
+  "kerb_w": {
+   "col": 9,
+   "row": 3,
+   "kind": "opaque",
+   "role": "kerb on the west edge"
+  },
+  "bank_vault_door": {
+   "col": 0,
+   "row": 4,
+   "kind": "facade"
+  },
+  "bank_front": {
+   "col": 1,
+   "row": 4,
+   "kind": "facade"
+  },
+  "assay_front": {
+   "col": 2,
+   "row": 4,
+   "kind": "facade"
+  },
+  "guild_hall_door": {
+   "col": 3,
+   "row": 4,
+   "kind": "facade"
+  },
+  "makers_forge_front": {
+   "col": 4,
+   "row": 4,
+   "kind": "facade"
+  },
+  "spire_wall": {
+   "col": 5,
+   "row": 4,
+   "kind": "facade"
+  },
+  "clan_banner": {
+   "col": 6,
+   "row": 4,
+   "kind": "facade"
+  },
+  "wide_shopfront": {
+   "col": 7,
+   "row": 4,
+   "kind": "facade"
+  },
+  "warehouse_door": {
+   "col": 8,
+   "row": 4,
+   "kind": "facade"
+  },
+  "listing_board": {
+   "col": 9,
+   "row": 4,
+   "kind": "prop"
+  },
+  "stall_red": {
+   "col": 0,
+   "row": 5,
+   "kind": "prop"
+  },
+  "stall_green": {
+   "col": 1,
+   "row": 5,
+   "kind": "prop"
+  },
+  "stall_blue": {
+   "col": 2,
+   "row": 5,
+   "kind": "prop"
+  },
+  "crates": {
+   "col": 3,
+   "row": 5,
+   "kind": "prop"
+  },
+  "barrels": {
+   "col": 4,
+   "row": 5,
+   "kind": "prop"
+  },
+  "hand_cart": {
+   "col": 5,
+   "row": 5,
+   "kind": "prop"
+  },
+  "street_lamp_base": {
+   "col": 6,
+   "row": 5,
+   "kind": "prop"
+  },
+  "bench": {
+   "col": 7,
+   "row": 5,
+   "kind": "prop"
+  },
+  "well": {
+   "col": 8,
+   "row": 5,
+   "kind": "prop"
+  },
+  "scales_sign": {
+   "col": 9,
+   "row": 5,
+   "kind": "prop"
+  }
+ },
+ "props": {
+  "street_lamp": {
+   "file": "scales_street_lamp.png",
+   "frame": [
+    16,
+    32
+   ],
+   "frames": 2,
+   "fps": 2,
+   "loop": true,
+   "frame_names": [
+    "lit_0",
+    "lit_1"
+   ],
+   "note": "iron lamp post, 16x32"
+  },
+  "forge_fire": {
+   "file": "scales_forge_fire.png",
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "frame_names": [
+    "burn_0",
+    "burn_1",
+    "burn_2",
+    "burn_3"
+   ],
+   "note": "open forge fire in front of the Makers' Hall"
+  },
+  "market_banner": {
+   "file": "scales_market_banner.png",
+   "frame": [
+    16,
+    24
+   ],
+   "frames": 4,
+   "fps": 4,
+   "loop": true,
+   "frame_names": [
+    "flap_0",
+    "flap_1",
+    "flap_2",
+    "flap_3"
+   ],
+   "note": ""
+  }
+ },
+ "usage": [
+  "Street tiles are opaque; draw roofs, facades and the city wall as opaque tiles too.",
+  "A building: roof_corner_nw, roof_edge_n..., roof_corner_ne on its north row; roof_0..2 inside; roof_edge_w/e at its sides; a facade row below.",
+  "Facade-type specials replace a facade tile; prop specials are transparent: draw street_0 first.",
+  "kerb_n sits below a facade, kerb_s above a roof."
+ ]
+}

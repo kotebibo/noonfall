@@ -1,0 +1,310 @@
+{
+ "fx/fiend_death_flare": {
+  "fps": 14,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "fx/ifrit_cinderbolt": {
+  "fps": 12,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   9,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/ifrit_forked_arc": {
+  "fps": 14,
+  "frame": [
+   24,
+   40
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   37
+  ],
+  "rows": 1
+ },
+ "fx/tainted_shade_smear": {
+  "fps": 6,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "monster/cinder_dead_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/cinder_dead_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/cinder_dead_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/cinder_dead_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/ifrit_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/ifrit_attack2": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/ifrit_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 1
+ },
+ "monster/ifrit_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/ifrit_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/pyre_wisp_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/pyre_wisp_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/pyre_wisp_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/pyre_wisp_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/tainted_shade_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/tainted_shade_attack2": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/tainted_shade_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 1
+ },
+ "monster/tainted_shade_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/tainted_shade_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ }
+}

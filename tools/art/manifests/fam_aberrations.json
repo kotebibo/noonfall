@@ -1,0 +1,394 @@
+{
+ "fx/aegis_wisp_dome": {
+  "fps": 8,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "fx/aegis_wisp_lance": {
+  "fps": 14,
+  "frame": [
+   40,
+   8
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   4,
+   4
+  ],
+  "rows": 1
+ },
+ "fx/gorgon_viper_spit": {
+  "fps": 12,
+  "frame": [
+   14,
+   14
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   7,
+   7
+  ],
+  "rows": 1
+ },
+ "fx/wailwing_wail": {
+  "fps": 10,
+  "frame": [
+   80,
+   80
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   2,
+   40
+  ],
+  "rows": 1
+ },
+ "monster/aegis_wisp_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/aegis_wisp_attack2": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/aegis_wisp_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 1
+ },
+ "monster/aegis_wisp_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/aegis_wisp_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/gorgon_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/gorgon_attack2": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/gorgon_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 1
+ },
+ "monster/gorgon_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/gorgon_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/jinx_sovereign_attack": {
+  "fps": 10,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ },
+ "monster/jinx_sovereign_attack2": {
+  "fps": 10,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ },
+ "monster/jinx_sovereign_death": {
+  "fps": 8,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 1
+ },
+ "monster/jinx_sovereign_idle": {
+  "fps": 6,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ },
+ "monster/jinx_sovereign_move": {
+  "fps": 8,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ },
+ "monster/slime_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/slime_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/slime_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/slime_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/wailwing_attack": {
+  "fps": 10,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ },
+ "monster/wailwing_attack2": {
+  "fps": 10,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ },
+ "monster/wailwing_death": {
+  "fps": 8,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 1
+ },
+ "monster/wailwing_idle": {
+  "fps": 6,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ },
+ "monster/wailwing_move": {
+  "fps": 8,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ }
+}
