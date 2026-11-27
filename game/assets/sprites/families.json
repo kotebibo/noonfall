@@ -1,0 +1,123 @@
+{
+ "about": "Monster families and bosses, from tools/art/manifests (python tools/art/families.py).",
+ "bosses": {
+  "lords": [
+   "curator",
+   "dawnkeeper",
+   "hollowmaw",
+   "leagueswallow",
+   "morrowgrim",
+   "mute_sovereign",
+   "nightfather",
+   "vhal"
+  ],
+  "wardens": [
+   "ferrun",
+   "foreman",
+   "grusk",
+   "hael",
+   "halrec",
+   "hoarfang",
+   "last_vigil",
+   "likeness",
+   "ocul",
+   "orc_warchief",
+   "veyran"
+  ]
+ },
+ "families": {
+  "aberrations": [
+   "aegis_wisp",
+   "gorgon",
+   "jinx_sovereign",
+   "slime",
+   "wailwing"
+  ],
+  "beasts": [
+   "manticore",
+   "omen_crow",
+   "ramhorn",
+   "razorhound",
+   "redbellow",
+   "ridge_stalker",
+   "rimefox",
+   "sabre_cat",
+   "shale_wyrm",
+   "stormcoil",
+   "strigbear",
+   "werewolf",
+   "yeti"
+  ],
+  "constructs": [
+   "blank_idol",
+   "cairn_golem",
+   "hollow_mail",
+   "homunculus",
+   "marionettist",
+   "mimic",
+   "oathbinder",
+   "puppet"
+  ],
+  "fey": [
+   "burrow_gnome",
+   "dryad",
+   "hag_lantern",
+   "sprite"
+  ],
+  "fiends": [
+   "cinder_dead",
+   "ifrit",
+   "pyre_wisp",
+   "tainted_shade"
+  ],
+  "giants": [
+   "ogre",
+   "troll"
+  ],
+  "goblins": [
+   "goblin",
+   "goblin_hornblower",
+   "goblin_runt",
+   "goblin_sapper",
+   "goblin_slinger"
+  ],
+  "machines": [
+   "boiler_crawler",
+   "brass_titan",
+   "cogling",
+   "ruin_sentry"
+  ],
+  "orcs": [
+   "orc_bonebreaker",
+   "orc_javelineer",
+   "orc_raider",
+   "orc_shaman"
+  ],
+  "scaled": [
+   "drake",
+   "hoardscale",
+   "saurian_scout",
+   "slatehide"
+  ],
+  "seaborn": [
+   "brinefather",
+   "rotgull_serpent",
+   "siren_queen",
+   "squallmaw",
+   "tide_broker",
+   "trench_colossus"
+  ],
+  "undead": [
+   "barrow_knight",
+   "charnel_golem",
+   "ghoul",
+   "ghoul_thrall",
+   "grave_regent",
+   "gravefiend",
+   "ossuary_knight_lance",
+   "ossuary_knight_leech",
+   "ossuary_knight_ward",
+   "wraith"
+  ]
+ }
+}
