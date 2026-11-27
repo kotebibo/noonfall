@@ -23,6 +23,9 @@ var damage_type: String = ""
 var rider: String = ""           # a status the shot carries, if any
 var rider_ticks: int = 0
 var kind: String = ""            # the shooter's content id, the cause if it kills
+var hit_class: String = "light"  # a monster's shot: light or heavy (hit-stun and knockback)
+var heavy: bool = false          # a delver's heavy arrow
+var riders: Dictionary = {}      # a skill shot's statuses by the target's role (normal, other)
 
 
 static func loose(entity_id: int, d: Delver, aim: int, skill: int, pins: bool) -> Projectile:
@@ -53,6 +56,7 @@ static func shot(entity_id: int, m: Monster, atk: Dictionary) -> Projectile:
 	p.range_px = int(atk.get("range", 176))
 	p.damage = int(atk.get("damage", 10))
 	p.damage_type = String(atk.get("type", "piercing"))
+	p.hit_class = String(atk.get("hit", "light"))
 	var rider_def: Dictionary = atk.get("rider", {})
 	p.rider = String(rider_def.get("status", ""))
 	p.rider_ticks = int(rider_def.get("ticks", 0))
@@ -74,3 +78,4 @@ func write_state(w: StateWriter) -> void:
 	w.i(monster)
 	w.i(damage)
 	w.i(rider_ticks)
+	w.b(heavy)

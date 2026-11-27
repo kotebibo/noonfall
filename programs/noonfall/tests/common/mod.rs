@@ -16,8 +16,8 @@ pub use {
         constants::*,
         error::NoonfallError,
         instruction as ix,
-        state::{Character, Config, Membership, PartyEntry, RiftPool, WalletRecord},
-        ClearParams, PoolParams,
+        state::{level_for, Character, Config, EssenceSlot, Membership, PartyEntry, RiftPool, TrainPoint, WalletRecord},
+        ClearParams, DeathIn, DescentRecord, EssenceIn, ItemOut, PoolParams,
     },
     solana_keypair::Keypair,
     solana_message::{Message, VersionedMessage},
@@ -35,6 +35,8 @@ pub const OPEN_FOR: i64 = 3_600;
 pub const ACCOUNT_NOT_SIGNER: u32 = 3010;
 /// Anchor's own error for an account whose address is not the PDA of its seeds.
 pub const CONSTRAINT_SEEDS: u32 = 2006;
+/// The SlotHashes sysvar.
+pub const SLOT_HASHES_ID: Pubkey = Pubkey::from_str_const("SysvarS1otHashes111111111111111111111111111");
 /// The compute units a reveal asks for (C6).
 pub const REVEAL_UNITS: u32 = 400_000;
 
@@ -50,6 +52,8 @@ pub struct World {
     pub config: Pubkey,
     /// Compute units used by the last transaction that succeeded.
     pub last_units: u64,
+    /// The next descent id `descend` uses.
+    pub next_descent: u64,
 }
 
 pub fn pda(seeds: &[&[u8]]) -> Pubkey {
@@ -130,7 +134,7 @@ impl World {
         svm.airdrop(&authority.pubkey(), 10_000_000_000).unwrap();
         svm.airdrop(&fees.pubkey(), 10_000_000_000).unwrap();
         let config = pda(&[CONFIG_SEED]);
-        let mut w = World { svm, authority, fees, config, last_units: 0 };
+        let mut w = World { svm, authority, fees, config, last_units: 0, next_descent: 1 };
         let init = Instruction::new_with_bytes(
             noonfall::id(),
             &ix::Initialize { authority: w.authority.pubkey() }.data(),
@@ -452,4 +456,239 @@ impl World {
         let i = self.roll_ix(&owner.pubkey(), index);
         self.send(i, owner, &[]).map(|_| asset_pda(&owner.pubkey(), index))
     }
+
+    pub fn reveal_ix(&self, payer: &Pubkey, asset: &Pubkey) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::RevealCharacter {}.data(),
+            noonfall::accounts::RevealCharacter {
+                payer: *payer,
+                character: character_pda(asset),
+                slot_hashes: SLOT_HASHES_ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    /// Anyone reveals (here the fee payer), asking for 400,000 compute units as C6 says.
+    pub fn reveal(&mut self, asset: &Pubkey) -> Sent {
+        let fees = self.fees.insecure_clone();
+        let i = self.reveal_ix(&fees.pubkey(), asset);
+        self.send_all(&[compute_limit(REVEAL_UNITS), i], &fees, &[])
+    }
+
+    pub fn recommit_ix(&self, signer: &Pubkey, asset: &Pubkey) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::RecommitCharacter {}.data(),
+            noonfall::accounts::RecommitCharacter {
+                authority: *signer,
+                config: self.config,
+                character: character_pda(asset),
+                slot_hashes: SLOT_HASHES_ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    pub fn recommit_as(&mut self, signer: &Keypair, asset: &Pubkey) -> Sent {
+        let i = self.recommit_ix(&signer.pubkey(), asset);
+        self.send_as(i, signer)
+    }
+
+    /// Rolls at the current slot and reveals at once from a SlotHashes window that lists the
+    /// target slot. Ok carries the asset.
+    pub fn roll_and_reveal(&mut self, owner: &Keypair) -> Pubkey {
+        let asset = self.roll(owner).unwrap();
+        let commit = self.character(&asset).commit_slot;
+        self.slot_window(commit.saturating_sub(5), commit + 4, &[]);
+        self.reveal(&asset).unwrap();
+        asset
+    }
+
+    pub fn choose_ix(&self, owner: &Pubkey, asset: &Pubkey, class: u8, name: [u8; NAME_LEN], look: u8) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::ChooseClass { class, name, look }.data(),
+            noonfall::accounts::ChooseClass { owner: *owner, character: character_pda(asset) }.to_account_metas(None),
+        )
+    }
+
+    pub fn choose(&mut self, signer: &Keypair, asset: &Pubkey, class: u8, name: [u8; NAME_LEN], look: u8) -> Sent {
+        let i = self.choose_ix(&signer.pubkey(), asset, class, name, look);
+        self.send_as(i, signer)
+    }
+
+    pub fn train_ix(&self, owner: &Pubkey, asset: &Pubkey, spend: Vec<TrainPoint>) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::Train { spend }.data(),
+            noonfall::accounts::Train { owner: *owner, character: character_pda(asset) }.to_account_metas(None),
+        )
+    }
+
+    pub fn train(&mut self, signer: &Keypair, asset: &Pubkey, spend: &[(u8, u8)]) -> Sent {
+        let spend = spend.iter().map(|&(stat, points)| TrainPoint { stat, points }).collect();
+        let i = self.train_ix(&signer.pubkey(), asset, spend);
+        self.send_as(i, signer)
+    }
+
+    /// A living Vanguard named Brannoc, rolled, revealed and given its class.
+    pub fn alive(&mut self, owner: &Keypair) -> Pubkey {
+        let asset = self.roll_and_reveal(owner);
+        self.choose(owner, &asset, 1, name("Brannoc"), 2).unwrap();
+        asset
+    }
+
+    /// Rewrites a character account in place: a test fixture for states the instructions take
+    /// many steps to reach. The instructions themselves are tested on accounts they wrote.
+    pub fn forge(&mut self, asset: &Pubkey, change: impl FnOnce(&mut Character)) {
+        let key = character_pda(asset);
+        let mut account = self.svm.get_account(&key).unwrap();
+        let mut c = Character::try_deserialize(&mut account.data.as_slice()).unwrap();
+        change(&mut c);
+        let mut data = Vec::new();
+        c.try_serialize(&mut data).unwrap();
+        assert_eq!(data.len(), account.data.len());
+        account.data = data;
+        self.svm.set_account(key, account).unwrap();
+    }
+
+    /// The same for a party, e.g. to seat a character in it before entries take characters.
+    pub fn forge_party(&mut self, pool_id: u64, party_id: u64, change: impl FnOnce(&mut PartyEntry)) {
+        let key = party_pda(pool_id, party_id);
+        let mut account = self.svm.get_account(&key).unwrap();
+        let mut p = PartyEntry::try_deserialize(&mut account.data.as_slice()).unwrap();
+        change(&mut p);
+        let mut data = Vec::new();
+        p.try_serialize(&mut data).unwrap();
+        assert_eq!(data.len(), account.data.len());
+        account.data = data;
+        self.svm.set_account(key, account).unwrap();
+    }
+
+    // --------------------------------------------------------------------------------------------
+    // Descents
+
+    /// `pool` is (pool id, party id) for a pool attempt.
+    pub fn begin_ix(&self, signer: &Pubkey, asset: &Pubkey, pool: Option<(u64, u64)>, descent_id: u64) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::BeginDescent { descent_id }.data(),
+            noonfall::accounts::BeginDescent {
+                authority: *signer,
+                config: self.config,
+                character: character_pda(asset),
+                pool: pool.map(|(pool_id, _)| pool_pda(pool_id)),
+                party: pool.map(|(pool_id, party_id)| party_pda(pool_id, party_id)),
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    pub fn begin_as(&mut self, signer: &Keypair, asset: &Pubkey, pool: Option<(u64, u64)>, descent_id: u64) -> Sent {
+        let i = self.begin_ix(&signer.pubkey(), asset, pool, descent_id);
+        self.send_as(i, signer)
+    }
+
+    /// The authority sends an instruction (the fee paid by `fees`).
+    pub fn send_as_authority(&mut self, instruction: Instruction) -> Sent {
+        let authority = self.authority.insecure_clone();
+        self.send_as(instruction, &authority)
+    }
+
+    /// The authority locks a character, for a pool attempt when `pool` is (pool id, party id).
+    pub fn begin_ix_sent(&mut self, asset: &Pubkey, pool: Option<(u64, u64)>, descent_id: u64) -> Sent {
+        let i = self.begin_ix(&self.authority.pubkey(), asset, pool, descent_id);
+        self.send_as_authority(i)
+    }
+
+    /// The authority locks a character for a descent that is not a pool attempt.
+    pub fn begin(&mut self, asset: &Pubkey, descent_id: u64) -> Sent {
+        let authority = self.authority.insecure_clone();
+        self.begin_as(&authority, asset, None, descent_id)
+    }
+
+    pub fn record_ix(&self, signer: &Pubkey, asset: &Pubkey, record: DescentRecord) -> Instruction {
+        let owner = self.character(asset).owner;
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::RecordDescent { record }.data(),
+            noonfall::accounts::RecordDescent {
+                authority: *signer,
+                config: self.config,
+                character: character_pda(asset),
+                wallet_record: wallet_pda(&owner),
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    pub fn record_as(&mut self, signer: &Keypair, asset: &Pubkey, record: DescentRecord) -> Sent {
+        let i = self.record_ix(&signer.pubkey(), asset, record);
+        self.send_as(i, signer)
+    }
+
+    pub fn record(&mut self, asset: &Pubkey, record: DescentRecord) -> Sent {
+        let authority = self.authority.insecure_clone();
+        self.record_as(&authority, asset, record)
+    }
+
+    pub fn abandon_as(&mut self, signer: &Keypair, asset: &Pubkey) -> Sent {
+        let i = Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::AbandonDescent {}.data(),
+            noonfall::accounts::AbandonDescent { signer: signer.pubkey(), config: self.config, character: character_pda(asset) }
+                .to_account_metas(None),
+        );
+        self.send_as(i, signer)
+    }
+
+    /// One whole descent that is not a pool attempt: lock, then record `xp_gained` and essences,
+    /// alive. The level is the one the XP reaches.
+    pub fn descend(&mut self, asset: &Pubkey, xp_gained: u32, essences: Vec<EssenceIn>) {
+        let id = self.next_descent;
+        self.next_descent += 1;
+        self.begin(asset, id).unwrap();
+        let xp = self.character(asset).xp + xp_gained;
+        let record = DescentRecord { essences, ..descent(id, xp_gained, level_for(xp)) };
+        self.record(asset, record).unwrap();
+    }
+
+    /// A living Vanguard of `level`, brought there by one real descent.
+    pub fn alive_at(&mut self, owner: &Keypair, level: u8) -> Pubkey {
+        let asset = self.alive(owner);
+        if level > 1 {
+            self.descend(&asset, XP_FOR_LEVEL[level as usize - 1], vec![]);
+        }
+        asset
+    }
+}
+
+/// A record of a descent with nothing in it but XP: no kills, essences, Bell, death or items.
+pub fn descent(descent_id: u64, xp_gained: u32, level: u8) -> DescentRecord {
+    DescentRecord {
+        descent_id,
+        input_hash: [0x1c; 32],
+        xp_gained,
+        level,
+        first_kills: vec![],
+        essences: vec![],
+        bells: 0,
+        floor: 0,
+        death: None,
+        items: vec![],
+    }
+}
+
+/// An essence of the Lantern Caves' kind: grade 9, rated 9, green.
+pub fn essence(slot: u8, id: u16) -> EssenceIn {
+    EssenceIn { slot, id, grade: 9, rated: 9, colour: 5 }
+}
+
+/// A name as the program takes it: the UTF-8 bytes, zero padded to 24.
+pub fn name(text: &str) -> [u8; NAME_LEN] {
+    let mut out = [0u8; NAME_LEN];
+    out[..text.len()].copy_from_slice(text.as_bytes());
+    out
 }

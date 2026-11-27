@@ -18,6 +18,232 @@
   ],
   "instructions": [
     {
+      "name": "abandon_descent",
+      "docs": [
+        "Unlocks a character with nothing changed: the authority at once, anyone after 7,200 s."
+      ],
+      "discriminator": [
+        162,
+        205,
+        137,
+        118,
+        112,
+        14,
+        166,
+        149
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "The authority at any time (a void run, C5), or anyone once ABANDON_SECONDS have passed."
+          ],
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "begin_descent",
+      "docs": [
+        "Locks an alive character for a run; a pool attempt also names the pool and the party."
+      ],
+      "discriminator": [
+        12,
+        81,
+        80,
+        13,
+        115,
+        209,
+        26,
+        122
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "docs": [
+            "A pool attempt names its pool and party; any other descent leaves both out."
+          ],
+          "optional": true
+        },
+        {
+          "name": "party",
+          "optional": true
+        }
+      ],
+      "args": [
+        {
+          "name": "descent_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "choose_class",
+      "docs": [
+        "The owner chooses the class (once), the name and the look of a dealt character."
+      ],
+      "discriminator": [
+        163,
+        50,
+        90,
+        117,
+        95,
+        218,
+        218,
+        62
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "class",
+          "type": "u8"
+        },
+        {
+          "name": "name",
+          "type": {
+            "array": [
+              "u8",
+              24
+            ]
+          }
+        },
+        {
+          "name": "look",
+          "type": "u8"
+        }
+      ]
+    },
+    {
       "name": "close_pool",
       "docs": [
         "Reveals the seed and closes the pool. Fails unless paid + rake equals the stakes, and",
@@ -738,6 +964,246 @@
       ]
     },
     {
+      "name": "recommit_character",
+      "docs": [
+        "Commits a roll again once its reveal window has passed. The authority's alone."
+      ],
+      "discriminator": [
+        116,
+        68,
+        166,
+        52,
+        205,
+        133,
+        68,
+        209
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "record_descent",
+      "docs": [
+        "Writes a verified run's result (C11) and unlocks the character, alive or dead for ever."
+      ],
+      "discriminator": [
+        48,
+        239,
+        166,
+        57,
+        15,
+        99,
+        245,
+        221
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "wallet_record",
+          "docs": [
+            "The owner's record: a death empties its `living`."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  97,
+                  108,
+                  108,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.owner",
+                "account": "Character"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "record",
+          "type": {
+            "defined": {
+              "name": "DescentRecord"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "reveal_character",
+      "docs": [
+        "Deals a rolled character from the hash of the first slot at or after its commit slot + 2.",
+        "Anyone may send it; ask for 400,000 compute units."
+      ],
+      "discriminator": [
+        187,
+        45,
+        56,
+        86,
+        23,
+        1,
+        10,
+        156
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "docs": [
+            "Anyone may reveal (the server does, within seconds of the roll); it only pays the fee."
+          ],
+          "signer": true
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "roll_character",
       "docs": [
         "Rolls a new character for the signing wallet, which must hold no living character."
@@ -868,6 +1334,67 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "train",
+      "docs": [
+        "The owner spends unspent training on sub-stats, within the race's ceilings."
+      ],
+      "discriminator": [
+        27,
+        158,
+        209,
+        155,
+        170,
+        217,
+        179,
+        11
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "spend",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "TrainPoint"
+              }
+            }
+          }
+        }
+      ]
     }
   ],
   "accounts": [
@@ -952,6 +1479,45 @@
   ],
   "events": [
     {
+      "name": "CharacterDealt",
+      "discriminator": [
+        105,
+        29,
+        27,
+        33,
+        3,
+        61,
+        49,
+        220
+      ]
+    },
+    {
+      "name": "CharacterDied",
+      "discriminator": [
+        0,
+        143,
+        188,
+        194,
+        222,
+        85,
+        193,
+        234
+      ]
+    },
+    {
+      "name": "CharacterRecommitted",
+      "discriminator": [
+        59,
+        234,
+        115,
+        42,
+        222,
+        161,
+        208,
+        227
+      ]
+    },
+    {
       "name": "CharacterRolled",
       "discriminator": [
         188,
@@ -965,6 +1531,19 @@
       ]
     },
     {
+      "name": "ClassChosen",
+      "discriminator": [
+        235,
+        60,
+        208,
+        222,
+        91,
+        131,
+        141,
+        97
+      ]
+    },
+    {
       "name": "ClearPosted",
       "discriminator": [
         78,
@@ -975,6 +1554,45 @@
         151,
         46,
         124
+      ]
+    },
+    {
+      "name": "DescentAbandoned",
+      "discriminator": [
+        184,
+        35,
+        82,
+        102,
+        135,
+        0,
+        87,
+        112
+      ]
+    },
+    {
+      "name": "DescentBegun",
+      "discriminator": [
+        9,
+        62,
+        29,
+        229,
+        245,
+        253,
+        165,
+        166
+      ]
+    },
+    {
+      "name": "DescentRecorded",
+      "discriminator": [
+        104,
+        41,
+        219,
+        220,
+        251,
+        224,
+        174,
+        145
       ]
     },
     {
@@ -1040,6 +1658,19 @@
         185,
         90,
         47
+      ]
+    },
+    {
+      "name": "Trained",
+      "discriminator": [
+        39,
+        162,
+        198,
+        128,
+        46,
+        95,
+        230,
+        85
       ]
     }
   ],
@@ -1605,6 +2236,104 @@
       }
     },
     {
+      "name": "CharacterDealt",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "race",
+            "type": "u8"
+          },
+          {
+            "name": "attuned",
+            "type": "u8"
+          },
+          {
+            "name": "warded",
+            "type": "u8"
+          },
+          {
+            "name": "zone",
+            "type": "u8"
+          },
+          {
+            "name": "hash_slot",
+            "type": "u64"
+          },
+          {
+            "name": "creation_seed",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CharacterDied",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "input_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "tick",
+            "type": "u32"
+          },
+          {
+            "name": "cause",
+            "type": "u16"
+          },
+          {
+            "name": "level",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CharacterRecommitted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "commit_slot",
+            "type": "u64"
+          },
+          {
+            "name": "recommits",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "CharacterRolled",
       "type": {
         "kind": "struct",
@@ -1624,6 +2353,35 @@
           {
             "name": "commit_slot",
             "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClassChosen",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "class",
+            "type": "u8"
+          },
+          {
+            "name": "name",
+            "type": {
+              "array": [
+                "u8",
+                24
+              ]
+            }
+          },
+          {
+            "name": "look",
+            "type": "u8"
           }
         ]
       }
@@ -1765,6 +2523,237 @@
       }
     },
     {
+      "name": "DeathIn",
+      "docs": [
+        "How the character died (C11)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tick",
+            "type": "u32"
+          },
+          {
+            "name": "cause",
+            "docs": [
+              "A monster number; 32,768 + n for hazard n; 0 unknown."
+            ],
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DescentAbandoned",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "descent_id",
+            "type": "u64"
+          },
+          {
+            "name": "by",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DescentBegun",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "descent_id",
+            "type": "u64"
+          },
+          {
+            "name": "pool",
+            "docs": [
+              "The pool of a pool attempt; the default key when none."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "level",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DescentRecord",
+      "docs": [
+        "What a verified (or rejected) run gives one character (C11)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "descent_id",
+            "docs": [
+              "The run id's 8 bytes, little-endian (`begin_descent`'s)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "input_hash",
+            "docs": [
+              "The input hash of the run's merged log (C3)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "xp_gained",
+            "type": "u32"
+          },
+          {
+            "name": "level",
+            "docs": [
+              "The level at the end; the program checks it against its own XP table."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "first_kills",
+            "docs": [
+              "Monster numbers first killed in this run."
+            ],
+            "type": {
+              "vec": "u16"
+            }
+          },
+          {
+            "name": "essences",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "EssenceIn"
+                }
+              }
+            }
+          },
+          {
+            "name": "bells",
+            "docs": [
+              "1 when the rift's kind is \"floor\", else 0."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "floor",
+            "docs": [
+              "The rift's floor; kept as `deepest_floor` when larger."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "death",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "DeathIn"
+                }
+              }
+            }
+          },
+          {
+            "name": "items",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "ItemOut"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "DescentRecorded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "descent_id",
+            "type": "u64"
+          },
+          {
+            "name": "input_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "xp",
+            "type": "u32"
+          },
+          {
+            "name": "level",
+            "type": "u8"
+          },
+          {
+            "name": "died",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EssenceIn",
+      "docs": [
+        "An essence absorbed in the run (C11), with the rated grade the authority read from essences.json."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "slot",
+            "type": "u8"
+          },
+          {
+            "name": "id",
+            "type": "u16"
+          },
+          {
+            "name": "grade",
+            "type": "u8"
+          },
+          {
+            "name": "rated",
+            "type": "u8"
+          },
+          {
+            "name": "colour",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "EssenceSlot",
       "docs": [
         "One essence slot, 5 bytes. `id` is an `essences.json` number (0 = empty)."
@@ -1796,6 +2785,27 @@
               "Colour 1 to 13 (13 = rainbow, a warden essence)."
             ],
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ItemOut",
+      "docs": [
+        "An item asset carried out by this delver (C11); refused until item assets ship."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u16"
+          },
+          {
+            "name": "asset",
+            "type": {
+              "option": "pubkey"
+            }
           }
         ]
       }
@@ -2004,6 +3014,19 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "characters",
+            "docs": [
+              "Each member's character (its asset), in slot order (C6). Appended after `bump` so the",
+              "offsets of the fields above do not move."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                5
+              ]
+            }
           }
         ]
       }
@@ -2397,6 +3420,57 @@
           {
             "name": "bump",
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TrainPoint",
+      "docs": [
+        "Points of training for one sub-stat (`train`)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "stat",
+            "docs": [
+              "The C10 index, below 37."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "points",
+            "docs": [
+              "Whole points, above 0; each costs the sub-stat's bp per point."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Trained",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "spend",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "TrainPoint"
+                }
+              }
+            }
+          },
+          {
+            "name": "training_unspent",
+            "type": "u16"
           }
         ]
       }

@@ -333,7 +333,10 @@
     ],
     "passive": {
       "id": "tyrants_hide",
-      "physical_taken_pct": 90,
+      "kind": "resist",
+      "taken": {
+        "physical": 90
+      },
       "above_pct": 70
     },
     "hall": {

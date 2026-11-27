@@ -1,4 +1,5 @@
 pub mod constants;
+pub mod deal;
 pub mod error;
 pub mod instructions;
 pub mod state;
@@ -62,5 +63,41 @@ pub mod noonfall {
     /// Rolls a new character for the signing wallet, which must hold no living character.
     pub fn roll_character(ctx: Context<RollCharacter>) -> Result<()> {
         instructions::roll_character::handle_roll_character(ctx)
+    }
+
+    /// Deals a rolled character from the hash of the first slot at or after its commit slot + 2.
+    /// Anyone may send it; ask for 400,000 compute units.
+    pub fn reveal_character(ctx: Context<RevealCharacter>) -> Result<()> {
+        instructions::reveal_character::handle_reveal_character(ctx)
+    }
+
+    /// Commits a roll again once its reveal window has passed. The authority's alone.
+    pub fn recommit_character(ctx: Context<RecommitCharacter>) -> Result<()> {
+        instructions::recommit_character::handle_recommit_character(ctx)
+    }
+
+    /// The owner chooses the class (once), the name and the look of a dealt character.
+    pub fn choose_class(ctx: Context<ChooseClass>, class: u8, name: [u8; 24], look: u8) -> Result<()> {
+        instructions::choose_class::handle_choose_class(ctx, class, name, look)
+    }
+
+    /// The owner spends unspent training on sub-stats, within the race's ceilings.
+    pub fn train(ctx: Context<Train>, spend: Vec<TrainPoint>) -> Result<()> {
+        instructions::train::handle_train(ctx, spend)
+    }
+
+    /// Locks an alive character for a run; a pool attempt also names the pool and the party.
+    pub fn begin_descent(ctx: Context<BeginDescent>, descent_id: u64) -> Result<()> {
+        instructions::begin_descent::handle_begin_descent(ctx, descent_id)
+    }
+
+    /// Writes a verified run's result (C11) and unlocks the character, alive or dead for ever.
+    pub fn record_descent(ctx: Context<RecordDescent>, record: DescentRecord) -> Result<()> {
+        instructions::record_descent::handle_record_descent(ctx, record)
+    }
+
+    /// Unlocks a character with nothing changed: the authority at once, anyone after 7,200 s.
+    pub fn abandon_descent(ctx: Context<AbandonDescent>) -> Result<()> {
+        instructions::abandon_descent::handle_abandon_descent(ctx)
     }
 }

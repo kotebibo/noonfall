@@ -39,6 +39,17 @@ static func stream(seed: PackedByteArray, stream_id: int) -> Rng:
 	return seeded(digest.decode_s64(0), stream_id)
 
 
+## A stream of its own for one party slot (critical hits: each slot has its own, so a
+## team-mate's hits cannot shift yours): SHA-256(seed + name + ":" + slot), the stream's increment.
+static func slot_stream(seed: PackedByteArray, stream_id: int, slot: int) -> Rng:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(seed)
+	ctx.update((STREAM_NAMES[stream_id] + ":" + str(slot)).to_utf8_buffer())
+	var digest := ctx.finish()
+	return seeded(digest.decode_s64(0), stream_id)
+
+
 ## Next value in 0 .. 2^32 - 1.
 func next_u32() -> int:
 	var old := state

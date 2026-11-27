@@ -107,7 +107,8 @@ fn account_sizes() {
     // Discriminator included. Rent is (128 + bytes) × 6,960 lamports.
     assert_eq!(8 + Config::INIT_SPACE, 41);
     assert_eq!(8 + RiftPool::INIT_SPACE, 227);
-    assert_eq!(8 + PartyEntry::INIT_SPACE, 330);
+    // 330 before the characters (5 × 32) were appended.
+    assert_eq!(8 + PartyEntry::INIT_SPACE, 490);
     assert_eq!(8 + Membership::INIT_SPACE, 42);
 }
 

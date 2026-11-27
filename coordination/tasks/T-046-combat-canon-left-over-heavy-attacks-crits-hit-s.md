@@ -2,9 +2,9 @@
 id: T-046
 title: "Combat canon left over: heavy attacks, crits, hit-stun, the fixed roll and stamina in hundredths"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: done
+owner: "andria+claude"
+claimed: 2026-11-27 21:50 UTC
 touches: [game/sim/, game/data/, docs/vectors/]
 depends: [T-024]
 ---
@@ -18,4 +18,4 @@ Canon sections 4 and 7, Damage and Armour, Controls and Feel, and Stamina and So
 - [ ] Each rule has a test with the canon worked example; SIM_VERSION bumped; vectors regenerated
 
 ## Notes
-
+- 2026-11-27 22:02 UTC: On sim/T-046-combat-canon (PR). 1376 checks; SIM_VERSION 11.
