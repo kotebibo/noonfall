@@ -42,7 +42,12 @@ func _run() -> void:
 	_client.joined.connect(_on_joined, CONNECT_ONE_SHOT)
 	_client.lobby_changed.connect(_on_lobby)
 	_client.started.connect(func(sim: Sim) -> void: _client.set_input(Pilot.record(sim, _client.local_slot)))
-	_client.ticked.connect(func(sim: Sim) -> void: _client.set_input(Pilot.record(sim, _client.local_slot)))
+	_client.ticked.connect(func(sim: Sim) -> void:
+		if sim.tick == 61 and _opts.has("drop-after-checkpoint"):
+			print(JSON.stringify({"droppedAt": sim.tick}))
+			OS.kill(OS.get_process_id())
+		else:
+			_client.set_input(Pilot.record(sim, _client.local_slot)))
 	_client.ended.connect(func(result: Dictionary) -> void: _result = result)
 	_client.desynced.connect(func(tick: int) -> void: _desync_tick = tick)
 	_client.failed.connect(func(reason: String) -> void: _finish(1, {"error": reason}))

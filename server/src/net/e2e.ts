@@ -4,7 +4,13 @@
 // the relay, that the merged log is what every client applied, and that the re-run reproduces
 // every hash the clients reported.
 //
-//   node server/src/net/e2e.ts [--players 3]
+//   node server/src/net/e2e.ts [--players 3] [--restart-client]
+//
+// With --restart-client one non-host bot is terminated mid-run (after the first HASH tick, so
+// the relay has a checkpoint from this slot) and a fresh Godot process is spawned with the same
+// room code and token. The relay's reconnect path (contract C4) must replay every closed TICK,
+// catch the fresh client up to live, and the run must still verify with every bot ending in the
+// same state hash as the re-run.
 //
 // Prints each bot's report and the run record. Exits 0 only when the run was verified, 2 when
 // Godot cannot be started.
@@ -26,7 +32,6 @@ import { defaultSeam, setChainSeam } from "./descent.ts";
 const CLASSES = ["vanguard", "striker", "ranger"];
 /** A training run lasts about twenty seconds; a bot still running after three minutes is stuck. */
 const BOT_TIMEOUT_MS = 240_000;
-
 interface Bot {
   code: number | null;
   /** The bot's one-line JSON report, if it printed one. */
@@ -53,6 +58,16 @@ function godot(args: string[], timeoutMs: number): Promise<Bot> {
   });
 }
 
+/** The first engine terminates its own process after two hash checkpoints, including on Windows. */
+async function restartableGodot(args: string[]): Promise<Bot> {
+  const first = await godot([...args, "--drop-after-checkpoint"], BOT_TIMEOUT_MS);
+  if (first.report?.droppedAt !== 61) {
+    throw new Error(`first client missed its checkpoint (exit ${first.code}, report ${JSON.stringify(first.report)}, ${first.stderr.slice(-500)})`);
+  }
+  console.log("Restarting slot 1 after tick 61");
+  return godot(args, BOT_TIMEOUT_MS);
+}
+
 async function call(base: string, path: string, body?: object): Promise<Record<string, unknown>> {
   const res = await fetch(base + path, body ? { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + String((body as {character?: string}).character) }, body: JSON.stringify(body) } : {});
   const data = (await res.json()) as Record<string, unknown>;
@@ -71,9 +86,13 @@ async function verdict(base: string, runId: string): Promise<RunRecord> {
 }
 
 async function main(): Promise<number> {
-  const { values } = parseArgs({ options: { players: { type: "string", default: "3" } } });
+  const { values } = parseArgs({ options: { players: { type: "string", default: "3" }, "restart-client": { type: "boolean", default: false } } });
   const players = Number(values.players);
   if (!Number.isInteger(players) || players < 1 || players > 5) throw new Error("--players is 1 to 5");
+  const restartClient = values["restart-client"] === true;
+  if (restartClient && players < 2) throw new Error("--restart-client needs at least 2 players (the host is not restarted)");
+  /** The non-host slot whose Godot process is killed and respawned. Host is slot 0. */
+  const restartSlot = 1;
   if (!godotAvailable()) {
     console.error(`Cannot start Godot at ${config.godotBin}. Set GODOT_BIN to the Godot 4.7.2 console binary.`);
     return 2;
@@ -107,9 +126,11 @@ async function main(): Promise<number> {
 
     const started = performance.now();
     const bots = await Promise.all(
-      tokens.map((token) =>
-        godot(["-s", "res://net/tests/e2e_bot.gd", "--", "--url", base, "--room", code, "--token", token, "--players", String(players)], BOT_TIMEOUT_MS),
-      ),
+      tokens.map((token, slot) => {
+        const args = ["-s", "res://net/tests/e2e_bot.gd", "--", "--url", base, "--room", code, "--token", token, "--players", String(players)];
+        if (restartClient && slot === restartSlot) return restartableGodot(args);
+        return godot(args, BOT_TIMEOUT_MS);
+      }),
     );
     console.log(`bots finished after ${Math.round(performance.now() - started)} ms`);
     bots.forEach((bot, slot) => {
@@ -128,6 +149,7 @@ async function main(): Promise<number> {
     const drifted = bots.filter((bot) => bot.report?.stateHash !== record.stateHash).length;
     if (drifted > 0) console.log(`${drifted} bot(s) ended in a state the re-run does not reach`);
     if (record.status === "verified" && drifted === 0 && bots.every((bot) => bot.code === 0)) {
+      if (restartClient) console.log(`RECOVERED: slot ${restartSlot}'s fresh process caught up and reported stateHash ${bots[restartSlot].report?.stateHash}`);
       console.log(`VERIFIED: ${record.result?.outcome} at tick ${record.result?.ticks} (${record.rows} rows in the log), re-run in ${record.verifyMs} ms`);
       return 0;
     }
