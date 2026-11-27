@@ -11,6 +11,7 @@
 
 import { writeFileSync } from "node:fs";
 import { randomBytes as crand } from "node:crypto";
+import { deriveAttemptSeed, seedCommitment } from "./attempt.ts";
 import type { ChainQueue } from "./chainQueue.ts";
 import { riftByNumber } from "./content.ts";
 import { config } from "../config.ts";
@@ -78,6 +79,9 @@ export interface FinishedRun {
   /** The log's input hash as the relay computed it. */
   inputHash: string;
   seed: string;
+  seedCommit?: string;
+  liveTicks?: number;
+  elapsedMs?: number;
   rift: number;
   practice: boolean;
   /** In slot order. The wallet is "" for a practice slot. */
@@ -120,6 +124,10 @@ interface Run {
   id: string;
   room: Room;
   seed: Buffer;
+  seedCommit?: string;
+  maxTicks: number;
+  liveTicks?: number;
+  elapsedMs?: number;
   /** When `start` was sent, on the relay's clock. */
   t0: number;
   /** Ticks closed so far. */
@@ -334,11 +342,17 @@ export class Relay {
     for (const absent of room.players.filter((p) => !this.#conns.has(p))) this.#leave(room, absent);
     if (room.players.length === 0) return;
 
+    if (!room.practice && !config.seedSecret) {
+      this.#send(by, { t: "refused", reason: "descent service unavailable: SEED_SECRET is not set" });
+      return;
+    }
     this.#starting.add(room);
     const runId = crand(8).toString("hex");
     // Fix the roster through the lock so a leaver after the chain call does not change who the
     // sheets are for and who to unlock on a failure (contract C5, T-040).
     const roster = room.players.slice();
+    const seedBytes = room.practice ? crand(32) : deriveAttemptSeed(config.seedSecret, runId);
+    const seedCommit = room.practice ? undefined : seedCommitment(seedBytes).toString("hex");
     const characters = roster.map((p) => p.character);
 
     try {
@@ -358,6 +372,7 @@ export class Relay {
             rift: room.rift,
             practice: false,
             seed: "",
+            seedCommit,
             players: roster.map((player, slot) => ({ slot, name: "Delver", character: player.character, wallet: player.wallet })),
             sheets: [],
             startedAt: new Date().toISOString(),
@@ -373,7 +388,9 @@ export class Relay {
           void this.#abandonLocks(runId, room, roster, `the descent lock failed: ${(err as Error).message}`);
           return;
         }
-        if (room.state !== "lobby") {
+        if (room.state !== "lobby" || roster.length !== room.players.length ||
+            roster.some((player, i) => player !== room.players[i] || !player.ready)) {
+          this.#send(by, { t: "refused", reason: "the party changed while locking the descent" });
           void this.#abandonLocks(runId, room, roster, "the room ended before start could send");
           return;
         }
@@ -391,11 +408,13 @@ export class Relay {
         }
       }
 
+      const rift = riftByNumber(room.rift);
       const run: Run = {
+        maxTicks: Math.min(MAX_TICKS, rift ? rift.timeLimit + (rift.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS),
         id: runId,
         room,
-        // The per-attempt HMAC derivation arrives with T-013; until then the seed is fresh randomness.
-        seed: crand(32),
+        seed: seedBytes,
+        seedCommit,
         t0: 0,
         tick: 0,
         slots: roster.map((player, slot) => ({
@@ -429,6 +448,7 @@ export class Relay {
           rift: room.rift,
           practice: room.practice,
           seed,
+          seedCommit,
           players: roster.map((player, slot) => ({
             slot,
             name: String((sheets[slot] as { name?: string })?.name ?? "Delver"),
@@ -493,9 +513,13 @@ export class Relay {
   }
 
   #schedule(run: Run): void {
+    if (run.tick >= run.maxTicks) {
+      run.timer = this.#clock.setTimer(() => this.#end(run, "abandoned"), END_LINGER_MS);
+      return;
+    }
     run.timer = this.#clock.setTimer(() => {
       // A timer that fires late has several ticks to close: the schedule is absolute.
-      while (!run.ended && this.#clock.now() >= this.#due(run)) this.#closeTick(run);
+      while (!run.ended && run.tick < run.maxTicks && this.#clock.now() >= this.#due(run)) this.#closeTick(run);
       if (!run.ended) this.#schedule(run);
     }, Math.max(0, this.#due(run) - this.#clock.now()));
   }
@@ -535,7 +559,6 @@ export class Relay {
       slot.streamedTo = run.tick;
     }
     if (this.#finishDisconnected(run)) return;
-    if (run.tick >= MAX_TICKS) this.#end(run, "abandoned");
   }
 
   /** Forces the socket of a slot that has been silent for DROPPED_TICKS ticks closed. The slot stays in the run. */
@@ -606,11 +629,11 @@ export class Relay {
    */
   #finishDisconnected(run: Run): boolean {
     if (run.room.practice || run.slots.some((slot) => this.#conns.has(slot.player))) return false;
-    const rift = riftByNumber(run.room.rift);
-    const limit = Math.min(MAX_TICKS, rift ? rift.timeLimit + (rift.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS);
+    run.liveTicks = run.tick;
+    run.elapsedMs = this.#clock.now() - run.t0;
     const neutral = Buffer.alloc(run.slots.length * RECORD_SIZE);
     const mask = (1 << run.slots.length) - 1;
-    while (run.tick < limit) {
+    while (run.tick < run.maxTicks) {
       run.rows.push(neutral);
       run.masks.push(mask);
       run.tick++;
@@ -677,7 +700,12 @@ export class Relay {
       });
       return;
     }
-    this.#store.update(run.id, { end: reason, rows: run.tick, inputHash: hash });
+    const span = {
+      seedCommit: run.seedCommit,
+      liveTicks: run.liveTicks ?? run.tick,
+      elapsedMs: run.elapsedMs ?? this.#clock.now() - run.t0,
+    };
+    this.#store.update(run.id, { end: reason, rows: run.tick, inputHash: hash, ...span });
     const claims = run.slots.flatMap((slot, index) => (slot.claim ? [{ slot: index, ...slot.claim }] : []));
     this.#onEnd({
       id: run.id,
@@ -686,6 +714,7 @@ export class Relay {
       sheetsPath,
       inputHash: hash,
       seed: run.seed.toString("hex"),
+      ...span,
       rift: room.rift,
       practice: room.practice,
       players,

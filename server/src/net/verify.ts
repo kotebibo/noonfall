@@ -20,8 +20,11 @@ import { promisify } from "node:util";
 import { config } from "../config.ts";
 import type { ChainQueue } from "./chainQueue.ts";
 import type { VerifiedRun, VoidRun } from "./descent.ts";
+import { checkAttemptBound, type DecodedLog, type LiveSpan, type RiftBound } from "./attempt.ts";
+import { riftByNumber } from "./content.ts";
+import { decode, MAX_TICKS, NflError, RECORD_SIZE } from "./nfl.ts";
 import { HASH_EVERY } from "./protocol.ts";
-import type { FinishedRun } from "./relay.ts";
+import { SPOILS_TICKS, type FinishedRun } from "./relay.ts";
 import type { RunRecord, RunStore } from "./runs.ts";
 
 const run = promisify(execFile);
@@ -151,13 +154,45 @@ export interface VerifyOptions {
  * Judges a finished run and stores the verdict. Never rejects: a failure of the re-run itself is
  * a void run. Hands the chain work to the durable queue (which may retry for a long time).
  */
+export function attemptRefusal(finished: FinishedRun): string | undefined {
+  if (finished.practice) return undefined;
+  if (!finished.seedCommit) return "the run record has no seed commitment";
+  let decoded: DecodedLog;
+  try {
+    const bytes = readFileSync(finished.nflPath);
+    const log = decode(bytes);
+    const rowSize = log.sheetHashes.length * RECORD_SIZE;
+    decoded = {
+      headerSeed: log.seed,
+      rift: log.rift,
+      rowSize,
+      rows: log.rows,
+      ticks: log.rows.length / rowSize,
+    };
+  } catch (err) {
+    return `the log on disk could not be decoded: ${err instanceof NflError ? err.message : (err as Error).message}`;
+  }
+  const info = riftByNumber(finished.rift);
+  const riftTicks = info ? info.timeLimit + (info.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS;
+  const span: LiveSpan = {
+    attemptId: finished.id,
+    seedCommit: finished.seedCommit,
+    liveTicks: finished.liveTicks ?? 0,
+    elapsedMs: finished.elapsedMs ?? 0,
+    reason: finished.reason,
+  };
+  const rift: RiftBound = { number: finished.rift, ticks: riftTicks };
+  return checkAttemptBound(span, decoded, rift);
+}
+
 export async function verifyRun(finished: FinishedRun, store: RunStore, options: VerifyOptions = {}): Promise<RunRecord> {
   const doResim = options.resim ?? resim;
   const started = performance.now();
   let result: ResimResult | undefined;
   let voidReason: string | undefined;
   try {
-    result = await doResim(finished.nflPath, finished.sheetsPath);
+    voidReason = attemptRefusal(finished);
+    if (!voidReason) result = await doResim(finished.nflPath, finished.sheetsPath);
   } catch (err) {
     voidReason = (err as Error).message;
   }

@@ -6,6 +6,7 @@ import type { IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { config } from "../../src/config.ts";
 import { baseline, baselines, type Sheet } from "../../src/net/sheets.ts";
 import {
   ChainError,
@@ -123,7 +124,13 @@ export class FakeClient implements Conn {
  * Call installTestSeam() in a before() hook and resetTestSeam() in after(). Production code
  * never silently falls back to a Baseline sheet.
  */
+/** A fixed test secret. The T-013 relay refuses non-practice `start` without one. */
+export const TEST_SEED_SECRET = "test-seed-secret-noonfall-net";
+let savedSeedSecret: string | undefined;
+
 export function installTestSeam(overrides: Partial<ChainSeam> = {}): void {
+  if (savedSeedSecret === undefined) savedSeedSecret = config.seedSecret;
+  (config as unknown as { seedSecret: string }).seedSecret = TEST_SEED_SECRET;
   const testSeam: ChainSeam = {
     sessionWallet(req: IncomingMessage) {
       const auth = req.headers["authorization"];
@@ -163,6 +170,10 @@ export function installTestSeam(overrides: Partial<ChainSeam> = {}): void {
 
 export function resetTestSeam(): void {
   resetChainSeam();
+  if (savedSeedSecret !== undefined) {
+    (config as unknown as { seedSecret: string }).seedSecret = savedSeedSecret;
+    savedSeedSecret = undefined;
+  }
 }
 
 export { baseline, baselines };

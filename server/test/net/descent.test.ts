@@ -8,7 +8,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mkdtempSync } from "node:fs";
-import { test } from "node:test";
+import { before, after, test } from "node:test";
 import { ChainQueue } from "../../src/net/chainQueue.ts";
 import type { ChainSeam, VerifiedRun, VoidRun, DescentLock } from "../../src/net/descent.ts";
 import { encodeHash } from "../../src/net/protocol.ts";
@@ -25,6 +25,13 @@ import type { Sheet } from "../../src/net/sheets.ts";
 import { judge, verifyRun, type ResimResult } from "../../src/net/verify.ts";
 import { FakeClient, FakeClock } from "./helpers.ts";
 import { config } from "../../src/config.ts";
+
+import { encode } from "../../src/net/nfl.ts";
+import { deriveAttemptSeed, seedCommitment } from "../../src/net/attempt.ts";
+
+const originalSecret = config.seedSecret;
+before(() => { config.seedSecret = "descent-test-fixture"; });
+after(() => { config.seedSecret = originalSecret; });
 
 const VECTORS = JSON.parse(readFileSync(join(import.meta.dirname, "../../../docs/vectors/vectors.json"), "utf8")) as {
   sheets: Record<string, { canonicalJson: string; sheetHash: string }>;
@@ -225,13 +232,20 @@ function finishedRun(overrides: Partial<FinishedRun> = {}): FinishedRun {
     { slot: 0, name: "A", character: "asset-0", wallet: "wallet-0" },
     { slot: 1, name: "B", character: "asset-1", wallet: "wallet-1" },
   ];
+  const seed = deriveAttemptSeed(config.seedSecret, "aaaaaaaaaaaaaaaa");
+  const nflPath = join(tempDir(), "fixture.nfl");
+  writeFileSync(nflPath, encode({ simVersion: config.simVersion, rift: TRAINING_RIFT, seed,
+    sheetHashes: sheetHashes(players.length).map((h) => Buffer.from(h, "hex")), rows: Buffer.alloc(players.length * 4 * 60) }));
   return {
     id: "aaaaaaaaaaaaaaaa",
     room: "ABCD",
-    nflPath: "/tmp/noop.nfl",
+    nflPath,
+    seedCommit: seedCommitment(seed).toString("hex"),
+    liveTicks: 60,
+    elapsedMs: 2000,
     sheetsPath: "/tmp/noop.sheets.json",
     inputHash: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-    seed: "00".repeat(32),
+    seed: seed.toString("hex"),
     rift: TRAINING_RIFT,
     practice: false,
     players,

@@ -289,3 +289,16 @@ test("a practice room starts without going through the chain seam", async () => 
     installTestSeam();
   }
 });
+
+test("final claims can arrive after the last rift tick without adding rows", async () => {
+  const { clock, send, input, toTick, finished } = await running(["striker_b1"]);
+  for (let tick = 1; tick <= 5400; tick++) {
+    input(0, [0, 0, 0, 0]);
+    toTick(tick);
+  }
+  clock.advance(100);
+  assert.equal(finished.length, 0);
+  send(0, { t: "over", tick: 5400, outcome: "timeout" });
+  assert.equal(finished[0].reason, "over");
+  assert.equal(finished[0].ticks, 5400);
+});
