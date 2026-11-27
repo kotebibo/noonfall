@@ -57,10 +57,10 @@ static func record(sim: Sim, slot: int) -> PackedByteArray:
 	var sight := sim.grid.clear_line(d.x, d.y, target.x, target.y)
 	if best <= reach * reach and sight:
 		return SimInput.pack(0, aim, SimInput.ATTACK, 0)
-	return _walk(sim, d, target.x, target.y, target.id, aim, sight)
+	return _walk(sim, d, target.x, target.y, target.id, aim, sight, false)
 
 
-static func _walk(sim: Sim, d: Delver, tx: int, ty: int, target_id: int, aim: int, sight: bool) -> PackedByteArray:
+static func _walk(sim: Sim, d: Delver, tx: int, ty: int, target_id: int, aim: int, sight: bool, precise: bool = true) -> PackedByteArray:
 	var move := Geo.move_for(aim)
 	var step := (d.speed << 16) / Fx.TICKS
 	var units := SimInput.move_units(move)
@@ -75,7 +75,7 @@ static func _walk(sim: Sim, d: Delver, tx: int, ty: int, target_id: int, aim: in
 	var path: Array[int] = plan["path"]
 	while not path.is_empty():
 		var c := sim.grid.centre(path[0])
-		if Geo.dist2_px(d.x, d.y, c[0], c[1]) > 64:
+		if Geo.dist2_px(d.x, d.y, c[0], c[1]) > (4 if precise else 64):
 			var heading := Geo.heading(d.x, d.y, c[0], c[1])
 			return SimInput.pack(Geo.move_for(heading), heading, 0, 0)
 		path.remove_at(0)
@@ -105,11 +105,66 @@ static func row(sim: Sim) -> PackedByteArray:
 ## makes the pilot ignore telegraphs entirely (the never-dodges variant used by T-010).
 ## On the cave floor the party explores in encounter order and stays close to its archer.
 static func decide(sim: Sim, slot: int, patience: int) -> PackedByteArray:
+	var choice := _choose_record(sim, slot, patience)
+	if sim.rift_number != 2 or slot < 0 or slot >= sim.delvers.size():
+		return choice
+	var d := sim.delvers[slot]
+	if not d.alive() or d.state != Delver.ST_IDLE or d.root_ticks > 0:
+		return choice
+	for trap in sim.snares:
+		if not trap.alive or trap.owner_slot >= 0:
+			continue
+		var dist := Geo.dist2_px(d.x, d.y, trap.x, trap.y)
+		var radius := trap.radius + 3
+		if dist > (radius + 18) * (radius + 18):
+			continue
+		var desired := SimInput.move_units(choice[0]) if choice[0] != 0 else int(choice[1])
+		if dist > radius * radius:
+			if choice[0] == 0 or Geo.dist2_px(d.x + Geo.cos_u(desired) * 12,
+					d.y + Geo.sin_u(desired) * 12, trap.x, trap.y) > radius * radius:
+				continue
+		var best := -0x7fffffff
+		var move := 0
+		for dir in range(0, 256, 32):
+			var x := d.x + Geo.cos_u(dir) * 18
+			var y := d.y + Geo.sin_u(dir) * 18
+			if not sim.body_fits(x, y, Delver.RADIUS) or not sim.grid.clear_line(d.x, d.y, x, y):
+				continue
+			var clearance := Geo.dist2_px(x, y, trap.x, trap.y)
+			if clearance < radius * radius:
+				continue
+			var score := -Geo.angle_diff(desired, dir) * 24 + mini(clearance, radius * radius * 4)
+			if score > best:
+				best = score
+				move = Geo.move_for(dir)
+		if move != 0:
+			var roll := patience != NEVER_DODGES and trap.spring_left > 0 and d.stamina() >= sim.dodge_cost(d)
+			return SimInput.pack(move, int(choice[1]), SimInput.DODGE if roll else 0, 0)
+	return choice
+
+
+static func _choose_record(sim: Sim, slot: int, patience: int) -> PackedByteArray:
 	if slot < 0 or slot >= sim.delvers.size():
 		return SimInput.neutral()
 	var d := sim.delvers[slot]
 	if not d.alive():
 		return SimInput.neutral()
+	# Actions with a wind-up cannot be interrupted. Release one-shot buttons now so the
+	# next idle tick gets a fresh press to dodge or use an active.
+	if sim.rift_number == 2 and d.state != Delver.ST_IDLE:
+		return SimInput.pack(0, d.aim, 0, 0)
+	if sim.rift_number == 1 and sim.seal_tick < 0:
+		var approach := _sealed_route(sim, d)
+		if not approach.is_empty():
+			return approach
+		if patience != NEVER_DODGES:
+			var target := _nearest_monster(sim, d)
+			var action := record(sim, slot)
+			if target != null and d.state == Delver.ST_IDLE and (action[2] & SimInput.DODGE) == 0:
+				var key := _essence_button(d, Geo.dist2_px(d.x, d.y, target.x, target.y))
+				if key != 0 and sim.grid.clear_line(d.x, d.y, target.x, target.y):
+					return SimInput.pack(0, Geo.heading(d.x, d.y, target.x, target.y), key, 0)
+			return action
 	if patience != NEVER_DODGES:
 		var react_window := _react_window(patience)
 		var threat := _telegraph_threat(sim, d)
@@ -121,14 +176,14 @@ static func decide(sim: Sim, slot: int, patience: int) -> PackedByteArray:
 		if not p_threat.is_empty():
 			if pick.is_empty() or int(p_threat["remaining"]) < int(pick["remaining"]):
 				pick = p_threat
-		if sim.rift_number == 2 and pick.is_empty() and not threat.is_empty():
+		if sim.rift_number == 2 and pick.is_empty() and not threat.is_empty() and int(threat["remaining"]) <= int(d.weapon.get("windup", 4)) + d.recovery + 3:
 			var side := (int(threat["from"]) + 64) & 255
 			return SimInput.pack(Geo.move_for(side), side, 0, 0)
 		if not pick.is_empty():
 			var away: int = int(pick["from"])
-			if sim.rift_number == 2 and d.class_id == "vanguard" and not d.winded:
+			if sim.rift_number == 2 and d.class_id == "vanguard" and not d.winded and not bool(pick.get("heavy", false)):
 				return SimInput.pack(0, (away + 128) & 255, SimInput.HEAVY_GUARD, 0)
-			if sim.rift_number == 2 and d.state == Delver.ST_IDLE:
+			if sim.rift_number == 2:
 				var sidestep := (away + 64) & 255 if p_threat.is_empty() else away
 				if int(pick["remaining"]) > 5:
 					return SimInput.pack(Geo.move_for(sidestep), away, 0, 0)
@@ -137,6 +192,10 @@ static func decide(sim: Sim, slot: int, patience: int) -> PackedByteArray:
 				return SimInput.pack(Geo.move_for(away), away, SimInput.DODGE, 0)
 			if _can_use_active(d) and d.active_id() == "sidestep":
 				return SimInput.pack(Geo.move_for(away), away, Delver.ACTIVE_KEY, 0)
+	if sim.rift_number == 1 and sim.spoils_end == 0:
+		var route := _sealed_route(sim, d)
+		if not route.is_empty():
+			return route
 	# Nearest living monster (approach target) and nearest visible orb (loot target).
 	var target: Monster = _cave_target(sim, d) if sim.rift_number == 2 else _nearest_monster(sim, d)
 	var scout: Delver = null
@@ -150,6 +209,11 @@ static func decide(sim: Sim, slot: int, patience: int) -> PackedByteArray:
 		return SimInput.neutral()
 	var m_d2 := 0x7FFFFFFF if target == null else Geo.dist2_px(d.x, d.y, target.x, target.y)
 	var o_d2 := 0x7FFFFFFF if orb == null else Geo.dist2_px(d.x, d.y, orb.x, orb.y)
+	var cover_threshold := 75 if d.class_id == "ranger" else 50
+	if sim.rift_number == 2 and d.hp * 100 < d.max_hp * cover_threshold and target != null:
+		var cover := _support_move(sim, d, target)
+		if not cover.is_empty():
+			return cover
 	if orb != null and o_d2 <= m_d2:
 		var aim := Geo.heading(d.x, d.y, orb.x, orb.y)
 		if o_d2 <= _ORB_TOUCH_PX * _ORB_TOUCH_PX:
@@ -161,17 +225,11 @@ static func decide(sim: Sim, slot: int, patience: int) -> PackedByteArray:
 			if ally.first_kills_run.size() < 3:
 				learned = false
 		if learned and orb == null:
-			for room: Dictionary in sim.layout["rooms"]:
-				if room["role"] == "entry":
-					var tx := (int(room["x"]) + int(room["w"]) / 2) << 16
-					var ty := (int(room["y"]) + int(room["h"]) / 2) << 16
-					if Geo.dist2_px(d.x, d.y, tx, ty) < 64:
-						return SimInput.neutral()
-					return _walk(sim, d, tx, ty, -200, Geo.heading(d.x, d.y, tx, ty), sim.grid.clear_line(d.x, d.y, tx, ty))
+			return _retire(sim, d)
 	if scout != null and scout != d:
 		# Keep the party within first-kill credit range. Let the bow draw each pack.
 		var gap := Geo.dist2_px(d.x, d.y, scout.x, scout.y)
-		if gap > 72 * 72 or m_d2 > 64 * 64:
+		if gap > 128 * 128 or (m_d2 > 56 * 56 and target.state == Monster.ST_IDLE):
 			if gap < 28 * 28:
 				return SimInput.neutral()
 			var toward := Geo.heading(d.x, d.y, scout.x, scout.y)
@@ -186,11 +244,11 @@ static func decide(sim: Sim, slot: int, patience: int) -> PackedByteArray:
 			if sim.grid.blocked(tx, ty):
 				sight = false
 				break
-	if sim.rift_number == 2 and sight:
+	if sim.rift_number in [1, 2] and sight:
 		var key := _essence_button(d, m_d2)
 		if key != 0:
 			return SimInput.pack(0, aim_m, key, 0)
-		if scout == d and target.kind != "goblin_slinger" and m_d2 < 76 * 76 and target.state != Monster.ST_RECOVER:
+		if scout == d and target.target == slot and target.kind != "goblin_slinger" and m_d2 < 72 * 72 and target.state != Monster.ST_RECOVER:
 			var away := (aim_m + 128) & 255
 			for turn: int in [0, 32, -32, 64, -64]:
 				var dir := (away + turn) & 255
@@ -230,7 +288,10 @@ static func _telegraph_threat(sim: Sim, d: Delver) -> Dictionary:
 		var my: int = int(t["y"])
 		var aim: int = int(t["aim"])
 		var hits := Geo.in_arc(mx, my, aim, d.x, d.y, range_px, arc)
-		if String(t.get("shape", "cone")) != "cone":
+		if String(t.get("shape", "cone")) == "projectile":
+			var distance := maxi(1, Fx.isqrt(Geo.dist2_px(mx, my, d.x, d.y)))
+			hits = distance <= range_px and Geo.angle_diff(aim, Geo.heading(mx, my, d.x, d.y)) <= 2 + Delver.RADIUS * 41 / distance
+		elif String(t.get("shape", "cone")) != "cone":
 			hits = false
 			for source in sim.monsters:
 				if source.id == int(t.get("monster", -1)):
@@ -241,7 +302,7 @@ static func _telegraph_threat(sim: Sim, d: Delver) -> Dictionary:
 		var remaining: int = int(t["total"]) - int(t["elapsed"])
 		if remaining < best_remaining:
 			best_remaining = remaining
-			best = {"from": Geo.heading(mx, my, d.x, d.y), "remaining": remaining}
+			best = {"from": Geo.heading(mx, my, d.x, d.y), "remaining": remaining, "heavy": t.get("hit", "") == "heavy"}
 	return best
 
 
@@ -290,6 +351,66 @@ static func _react_window(patience: int) -> int:
 	return maxi(1, window)
 
 
+## Follow the open doors, light the hall fires and warm up before hypothermia deals damage.
+## An empty record leaves the next action to the combat pilot.
+static func _sealed_route(sim: Sim, d: Delver) -> PackedByteArray:
+	var room := "arena"
+	for door: Dictionary in sim.doors:
+		if not bool(door["open"]):
+			if door["id"] == "hall_den":
+				room = "hall"
+				break
+			if door["id"] == "den_arena" and sim.seal_tick < 0:
+				room = "den"
+	if room == "arena" and sim.seal_tick < 0:
+		# Regroup on the den side of the door before the first player starts the seal countdown.
+		for door: Dictionary in sim.doors:
+			if door["id"] != "den_arena":
+				continue
+			var gx := (int(door["x"]) * Grid.TILE + int(door["w"]) * Grid.TILE / 2) << 16
+			var gy := ((int(door["y"]) + int(door["h"])) * Grid.TILE + Grid.TILE / 2) << 16
+			for ally in sim.delvers:
+				if ally.alive() and Geo.dist2_px(ally.x, ally.y, gx, gy) > 64 * 64 and ally.y > gy:
+					if Geo.dist2_px(d.x, d.y, gx, gy) < 16 * 16:
+						return SimInput.neutral()
+					return _walk(sim, d, gx, gy, -505, Geo.heading(d.x, d.y, gx, gy), sim.grid.clear_line(d.x, d.y, gx, gy))
+	var fight := false
+	for m in sim.monsters:
+		if m.alive() and String(m.def.get("room", "")) == room:
+			fight = true
+			break
+	var fires: Array[Brazier] = []
+	for z in sim.braziers:
+		if z.room == room and z.state != Brazier.SPENT:
+			fires.append(z)
+	if not fires.is_empty():
+		var best: Brazier = fires[d.slot % fires.size()]
+		var best_dist := Geo.dist2_px(d.x, d.y, best.x(), best.y())
+		if room != "hall" or fight:
+			for z in fires:
+				var dist := Geo.dist2_px(d.x, d.y, z.x(), z.y())
+				if (z.lit() and not best.lit()) or (z.lit() == best.lit() and dist < best_dist):
+					best = z
+					best_dist = dist
+		var need_fire := room == "hall" and not fight
+		var cold := d.cold >= 750 or (best.lit() and d.cold > 240 and best_dist <= 56 * 56)
+		if need_fire or (cold and (sim.seal_tick >= 0 or not fight)):
+			if best.lit() and best_dist <= 56 * 56:
+				return SimInput.neutral()
+			if not best.lit() and best_dist <= 20 * 20:
+				return SimInput.pack(0, d.aim, SimInput.INTERACT, 0)
+			var stand_y := best.y() + (Grid.TILE << 16)
+			return _walk(sim, d, best.x(), stand_y, -300 - best.id,
+				Geo.heading(d.x, d.y, best.x(), stand_y), sim.grid.clear_line(d.x, d.y, best.x(), stand_y))
+	if room == "arena" and sim.seal_tick < 0:
+		for cell: Dictionary in sim.rift["map"]["rooms"]:
+			if cell["id"] == room:
+				var gx := (int(cell["x"]) + int(cell["w"]) / 2) * Grid.TILE << 16
+				var gy := (int(cell["y"]) + int(cell["h"]) / 2) * Grid.TILE << 16
+				return _walk(sim, d, gx, gy, -500, Geo.heading(d.x, d.y, gx, gy), sim.grid.clear_line(d.x, d.y, gx, gy))
+	return PackedByteArray()
+
+
 static func _essence_button(d: Delver, distance2: int) -> int:
 	for k in mini(d.bar.size(), Delver.BAR_KEYS.size()):
 		var active: Dictionary = d.bar[k]["active"]
@@ -309,6 +430,75 @@ static func _essence_button(d: Delver, distance2: int) -> int:
 	return 0
 
 
+## A wounded delver circles a healthier party member instead of taking the next melee hit.
+static func _support_move(sim: Sim, d: Delver, target: Monster) -> PackedByteArray:
+	var cover: Delver = null
+	for ally in sim.delvers:
+		if ally.alive() and ally.hp * d.max_hp > (d.hp + 12) * ally.max_hp:
+			if cover == null or ally.hp > cover.hp:
+				cover = ally
+	if cover == null:
+		return PackedByteArray()
+	var near := _nearest_monster(sim, d)
+	var aim := Geo.heading(d.x, d.y, target.x, target.y)
+	if near == null:
+		return PackedByteArray()
+	var closest := Geo.dist2_px(d.x, d.y, near.x, near.y)
+	if closest < 70 * 70:
+		var best := -0x7fffffff
+		var move := 0
+		for dir in range(0, 256, 32):
+			var x := d.x + Geo.cos_u(dir) * 20
+			var y := d.y + Geo.sin_u(dir) * 20
+			if not sim.body_fits(x, y, Delver.RADIUS) or not sim.grid.clear_line(d.x, d.y, x, y):
+				continue
+			var separation := 0x7fffffff
+			for m in sim.monsters:
+				if m.alive():
+					separation = mini(separation, Geo.dist2_px(x, y, m.x, m.y))
+			var score := separation - Geo.dist2_px(x, y, cover.x, cover.y) / 6
+			if score > best:
+				best = score
+				move = Geo.move_for(dir)
+		return SimInput.pack(move, aim, 0, 0)
+	if d.class_id != "ranger" and target.state != Monster.ST_IDLE:
+		if Geo.dist2_px(d.x, d.y, cover.x, cover.y) <= 96 * 96:
+			return SimInput.pack(0, aim, 0, 0)
+		return _walk(sim, d, cover.x, cover.y, -100 - cover.slot,
+				Geo.heading(d.x, d.y, cover.x, cover.y), sim.grid.clear_line(d.x, d.y, cover.x, cover.y))
+	return PackedByteArray()
+
+
+static func _retire(sim: Sim, d: Delver) -> PackedByteArray:
+	var best := -1
+	var gx := d.x
+	var gy := d.y
+	for room: Dictionary in sim.layout["rooms"]:
+		var tx := (int(room["x"]) + int(room["w"]) / 2) << 16
+		var ty := (int(room["y"]) + int(room["h"]) / 2) << 16
+		var safe := true
+		for m in sim.monsters:
+			if m.alive() and Geo.dist2_px(m.home_x, m.home_y, tx, ty) <= 250 * 250:
+				safe = false
+				break
+		if not safe:
+			continue
+		var dist := Geo.dist2_px(d.x, d.y, tx, ty)
+		if best < 0 or dist < best:
+			best = dist
+			gx = tx
+			gy = ty
+	if best <= 64:
+		return SimInput.neutral()
+	var heading := Geo.heading(d.x, d.y, gx, gy)
+	var rec := _walk(sim, d, gx, gy, -200 - (gx >> 16), heading, sim.grid.clear_line(d.x, d.y, gx, gy))
+	if d.stamina() >= 50 and not d.winded and (d.prev_low & SimInput.DODGE) == 0:
+		var enemy := _nearest_monster(sim, d)
+		if enemy != null and Geo.dist2_px(d.x, d.y, enemy.x, enemy.y) < 96 * 96:
+			rec[2] = SimInput.DODGE
+	return rec
+
+
 static func _cave_target(sim: Sim, d: Delver) -> Monster:
 	var target: Monster = null
 	var best_rank := 99
@@ -317,9 +507,9 @@ static func _cave_target(sim: Sim, d: Delver) -> Monster:
 		if not m.alive():
 			continue
 		var dist := Geo.dist2_px(d.x, d.y, m.x, m.y)
-		var rank := 8
+		var rank := 12
 		if m.state != Monster.ST_IDLE and dist < 180 * 180:
-			rank = 0
+			rank = 0 if m.kind == "goblin_slinger" or m.hp * 3 < m.max_hp else 1
 		else:
 			for room: Dictionary in sim.layout["rooms"]:
 				var x := m.home_x >> 16
@@ -327,10 +517,17 @@ static func _cave_target(sim: Sim, d: Delver) -> Monster:
 				if x < int(room["x"]) or x >= int(room["x"]) + int(room["w"]) or y < int(room["y"]) or y >= int(room["y"]) + int(room["h"]):
 					continue
 				match String(room["role"]):
-					"first_fight": rank = 1
-					"gallery": rank = 2
-					"kennel": rank = 3
+					"first_fight": rank = 3
+					"gallery": rank = 4
+					"kennel": rank = 5
 				break
+		var needs_lesson := false
+		for ally in sim.delvers:
+			if ally.alive() and not ally.has_killed(m.kind):
+				needs_lesson = true
+				break
+		if not needs_lesson and d.hp * 3 < d.max_hp and m.state == Monster.ST_IDLE:
+			rank += 16
 		if rank < best_rank or (rank == best_rank and dist < best_dist):
 			best_rank = rank
 			best_dist = dist

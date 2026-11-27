@@ -16,6 +16,7 @@ func _init() -> void:
 		{"name": "training_trio", "sheets": ["vanguard_b1", "striker_b1", "ranger_b1"], "seed_tag": 102},
 		{"name": "training_five", "sheets": ["vanguard_b1", "striker_b1", "ranger_b1", "striker_b1", "vanguard_b1"], "seed_tag": 103},
 		{"name": "caves_solo", "sheets": ["striker_b1"], "seed_tag": 104, "rift": 2},
+		{"name": "rimehollow_trio", "sheets": ["vanguard_b1", "striker_b1", "ranger_b1"], "seed_tag": 105, "rift": 1},
 	]
 	for c: Dictionary in cases:
 		var ids: Array[String] = []
