@@ -39,3 +39,6 @@ game/override.cfg
 # generated review images (rebuild with tools/audio/build_all.py)
 tools/audio/checks/
 __pycache__/
+
+# agent worktrees
+.worktrees/
