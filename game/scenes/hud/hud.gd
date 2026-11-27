@@ -77,7 +77,7 @@ func _on_ticked(sim: Sim) -> void:
 	_clock.text = "%d:%02d" % [left / 60, left % 60]
 	var lines: PackedStringArray = []
 	for d in sim.delvers:
-		lines.append("%s %s  %d/%d" % [">" if d.slot == driver.local_slot else " ", d.kit_id, d.hp, d.max_hp])
+		lines.append("%s %s  %d/%d" % [">" if d.slot == driver.local_slot else " ", d.class_id, d.hp, d.max_hp])
 	_party.text = "\n".join(lines)
 
 

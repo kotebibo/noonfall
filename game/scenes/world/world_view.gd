@@ -87,7 +87,7 @@ func _draw() -> void:
 		draw_line(Vector2(0, gy), Vector2(sim.arena_w, gy), GRID)
 	draw_rect(Rect2(0, 0, sim.arena_w, sim.arena_h), WALL, false, 2.0)
 	for t: Dictionary in sim.telegraphs:
-		_draw_arc_telegraph(t)
+		_draw_telegraph(t, sim)
 	for m in sim.monsters:
 		if not m.alive():
 			continue
@@ -120,6 +120,36 @@ func _draw() -> void:
 		_draw_bar(p + Vector2(-10, -14), 20, float(d.hp) / float(d.max_hp), Color("6bd66b"))
 		if d.slot == driver.local_slot:
 			draw_arc(p, 9.0, 0.0, TAU, 20, Color(1, 1, 1, 0.35), 1.0)
+
+
+## One telegraph by its shape (C1 telegraphs view): cone (range, arc as a half-angle in angle
+## units), line (length, width from x, y along the aim), circle (radius, centred `ahead` px
+## along the aim), projectile (range along the aim), snare (a marker), all (the whole arena).
+func _draw_telegraph(t: Dictionary, sim: Sim) -> void:
+	var centre := Vector2(Fx.to_float(int(t["x"])), Fx.to_float(int(t["y"])))
+	var aim := int(t.get("aim", 0)) / 256.0 * TAU
+	var fill := float(t.get("elapsed", 0)) / maxf(1.0, float(t.get("total", 1)))
+	match String(t.get("shape", "cone")):
+		"cone", "arc":
+			_draw_arc_telegraph(t)
+		"line", "projectile":
+			var length := float(t.get("length", t.get("range", 40)))
+			var half := float(t.get("width", 6 if String(t.get("shape", "")) == "projectile" else 12)) / 2.0
+			var along := Vector2.from_angle(aim)
+			var side := along.orthogonal() * half
+			draw_colored_polygon(PackedVector2Array([centre + side, centre + along * length + side,
+					centre + along * length - side, centre - side]), TELEGRAPH)
+			draw_line(centre, centre + along * length * fill, TELEGRAPH_EDGE, 1.5)
+		"circle":
+			var at := centre + Vector2.from_angle(aim) * float(t.get("ahead", 0))
+			var radius := float(t.get("radius", 32))
+			draw_circle(at, radius, TELEGRAPH)
+			draw_arc(at, radius * fill, 0.0, TAU, 24, TELEGRAPH_EDGE, 1.5)
+		"snare":
+			draw_circle(centre, 16.0, TELEGRAPH)
+		"all":
+			draw_rect(Rect2(0, 0, sim.arena_w, sim.arena_h), Color(TELEGRAPH, TELEGRAPH.a * 0.5))
+			draw_rect(Rect2(0, 0, sim.arena_w * fill, 4), TELEGRAPH_EDGE)
 
 
 func _draw_arc_telegraph(t: Dictionary) -> void:
