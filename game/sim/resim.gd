@@ -3,6 +3,7 @@ extends SceneTree
 ## and prints what it produced (contract C5 in docs/CONTRACTS.md). The server runs:
 ##   godot --headless --path game -s res://sim/resim.gd -- --in run.nfl --sheets run.sheets.json --out result.json
 ## run.sheets.json is a JSON array of C9 sheets in slot order; each must match its sheet hash in the header.
+## It writes the C5 result.json, with a C11 entry per delver.
 ## Exit code 0 = replayed; 1 = the file could not be replayed ({"error": "..."}).
 
 const HASH_EVERY := 30
@@ -79,6 +80,7 @@ static func replay(log: Nfl, sheets: Array) -> Dictionary:
 	return {
 		"simVersion": Sim.SIM_VERSION,
 		"ticks": int(res["ticks"]),
+		"clearTick": int(res["clearTick"]),
 		"outcome": String(res["outcome"]),
 		"deaths": int(res["deaths"]),
 		"bossHp": int(res["bossHp"]),
@@ -86,4 +88,6 @@ static func replay(log: Nfl, sheets: Array) -> Dictionary:
 		"stateHash": sim.state_hash().hex_encode(),
 		"hashes": hashes,
 		"ignoredRows": ignored,
+		"delvers": res["delvers"],
+		"items": res["items"],
 	}

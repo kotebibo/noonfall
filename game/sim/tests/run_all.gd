@@ -19,7 +19,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "7e4afd38596e288ddeab3c879ec8c41a12797eee8954b5da98a04e7022fb3ad4"
+const GOLDEN_HASH := "627497d792b799390d5efe52f06078bfc9cbd1d755067599f0d6da9505b4b39d"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -31,7 +31,8 @@ func _init() -> void:
 		"fx", "rng_reference", "geo", "input_record", "nfl_round_trip", "nfl_rejects_bad_files",
 		"combat_formulas", "content_tables", "baseline_sheets", "sheet_refusals", "sheet_hash",
 		"determinism", "replay_matches_live_run",
-		"replay_detects_tampering", "run_ends", "dodge_and_stamina", "golden_run", "no_forbidden_calls",
+		"replay_detects_tampering", "run_ends", "descent_results", "sealed_rift_ends", "dodge_and_stamina",
+		"golden_run", "no_forbidden_calls",
 	]:
 		_current = test
 		var before := _failures.size()
@@ -409,6 +410,9 @@ func _test_replay_matches_live_run() -> void:
 	_eq(res.get("inputHash", ""), log.input_hash().hex_encode(), "input hash")
 	var hashes: Array = res.get("hashes", [])
 	_check(hashes.size() >= sim.tick / 30, "a hash every 30 ticks")
+	_eq(res.get("clearTick", -1), int(sim.result()["clearTick"]), "clearTick")
+	_eq(res.get("delvers", []), sim.result()["delvers"], "C11 delvers")
+	_eq(res.get("items", null), [], "C11 items")
 
 
 func _test_replay_detects_tampering() -> void:
@@ -435,14 +439,124 @@ func _test_replay_detects_tampering() -> void:
 	_check(wrong_count.has("error"), "a wrong number of sheets is rejected")
 
 
+## Outside a sealed rift the run ends only at the timer or a wipe; clearTick is the warden's fall (C1).
 func _test_run_ends() -> void:
 	var run := _pilot_run(TRIO, 13)
 	var sim: Sim = run[0]
-	_check(sim.is_over(), "a pilot party finishes the training rift")
-	_eq(String(sim.result()["outcome"]), "clear", "three pilots clear it")
+	_check(sim.is_over(), "a pilot party's training run ends")
+	var res := sim.result()
+	_eq(String(res["outcome"]), "timeout", "the training yard ends at its timer")
+	_eq(int(res["ticks"]), int(sim.rift["time_limit"]), "the end tick is the time limit")
+	_check(int(res["clearTick"]) > 0 and int(res["clearTick"]) < int(res["ticks"]), "clearTick is the tick the warden (the dummy) fell")
+	_eq(int(res["bossHp"]), 0, "no warden health left")
+	for d: Dictionary in res["delvers"]:
+		_check(bool(d["alive"]), "slot %d returns alive at the timer" % int(d["slot"]))
 	var frozen := sim.state_hash()
 	sim.step(SimInput.neutral_row(3))
 	_eq(sim.state_hash(), frozen, "stepping after the end changes nothing")
+
+
+func _test_descent_results() -> void:
+	var sim := Sim.create(_config(TRIO, 14))
+	var res := sim.result()
+	_eq(String(res["outcome"]), "running", "a new run is running")
+	_eq(res["items"], [], "no mintable items in the slice yet")
+	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death"]
+	keys.sort()
+	var entries: Array = res["delvers"]
+	_eq(entries.size(), 3, "one entry per delver")
+	for k in entries.size():
+		var e: Dictionary = entries[k]
+		var got: Array = e.keys()
+		got.sort()
+		_eq(got, keys, "slot %d has exactly the C11 keys" % k)
+		_eq(int(e["slot"]), k, "slot order")
+		_eq(String(e["asset"]), TRIO[k], "asset from the sheet")
+		_eq(int(e["xpGained"]), 0, "nothing gained yet")
+		_eq(int(e["xp"]), int(Content.baseline(TRIO[k])["xp"]), "xp is the sheet's")
+		_eq(int(e["level"]), 2, "level is the sheet's")
+		_check(bool(e["alive"]) and e["death"] == null, "standing, no death")
+	# Slot 1 falls to the dummy at tick 0; the run is a wipe only when all three have fallen.
+	var by: Monster = sim.monsters[0]
+	var striker := sim.delvers[1]
+	while striker.alive():
+		sim.hurt_delver(striker, 52, by)
+	var death_events := sim.events.filter(func(ev: Dictionary) -> bool: return ev["type"] == "death")
+	_eq(death_events.size(), 1, "one death event")
+	_eq(death_events[0].get("cause", ""), "training_dummy", "the death event names its cause")
+	var fallen: Dictionary = sim.result()["delvers"][1]
+	_check(not bool(fallen["alive"]), "the fallen delver is not alive")
+	_eq(fallen["death"], {"tick": 0, "cause": "training_dummy"}, "death records tick and cause")
+	sim.step(SimInput.neutral_row(3))
+	_check(not sim.is_over(), "two standing delvers keep the run going")
+	for slot: int in [0, 2]:
+		while sim.delvers[slot].alive():
+			sim.hurt_delver(sim.delvers[slot], 52, by)
+	sim.step(SimInput.neutral_row(3))
+	_check(sim.is_over(), "the last fall ends the run")
+	_eq(String(sim.result()["outcome"]), "wipe", "a wipe")
+	_eq(int(sim.result()["deaths"]), 3, "three deaths")
+	var h := sim.state_hash()
+	var twin := Sim.create(_config(TRIO, 14))
+	while twin.delvers[1].alive():
+		twin.hurt_delver(twin.delvers[1], 52, twin.monsters[0])
+	_check(twin.state_hash() != Sim.create(_config(TRIO, 14)).state_hash(), "a death is in the state hash")
+	_check(h.size() == 32, "hashes")
+
+
+## A sealed rift: clear on the warden's fall, a 900-tick spoils window in which no monster acts,
+## the end when it closes; the time limit first is an enrage (C1). Uses test rifts added to the table.
+func _test_sealed_rift_ends() -> void:
+	var rifts := Content.table("rifts")
+	rifts["test_sealed"] = {
+		"number": 901, "name": "Test", "kind": "sealed", "floor": 0, "band": 1, "time_limit": 3000,
+		"arena": {"w": 480, "h": 288}, "starts": [{"x": 200, "y": 144}],
+		"monsters": [
+			{"kind": "goblin", "x": 240, "y": 144, "role": "warden"},
+			{"kind": "goblin", "x": 460, "y": 20, "role": "normal"},
+		],
+	}
+	rifts["test_enrage"] = {
+		"number": 902, "name": "Test", "kind": "sealed", "floor": 0, "band": 1, "time_limit": 60,
+		"arena": {"w": 480, "h": 288}, "starts": [{"x": 20, "y": 20}],
+		"monsters": [{"kind": "training_dummy", "x": 460, "y": 260, "role": "warden"}],
+	}
+	var sim := Sim.create({"seed": _seed(15), "rift": 901, "party": _party(["vanguard_b1"] as Array[String])})
+	var warden: Monster = sim.monsters[0]
+	var add: Monster = sim.monsters[1]
+	var spoils_events := 0
+	while warden.alive() and sim.tick < 3000:
+		# Attack the warden only, so the add is still standing when the window opens.
+		var d := sim.delvers[0]
+		var aim := Geo.heading(d.x, d.y, warden.x, warden.y)
+		var near := Geo.dist2_px(d.x, d.y, warden.x, warden.y) <= 20 * 20
+		sim.step(SimInput.pack(0 if near else Geo.move_for(aim), aim, SimInput.ATTACK if near else 0, 0))
+		spoils_events += sim.events.filter(func(ev: Dictionary) -> bool: return ev["type"] == "spoils").size()
+	_check(not warden.alive(), "the pilot fells the warden")
+	var res := sim.result()
+	_eq(String(res["outcome"]), "clear", "the outcome is clear at once")
+	_eq(int(res["clearTick"]), sim.tick, "clearTick is the warden's fall")
+	_eq(spoils_events, 1, "a spoils event opens the window")
+	_check(not sim.is_over(), "the run goes on through the spoils window")
+	_check(add.alive(), "the add still stands")
+	var add_at := [add.x, add.y, add.state, add.state_ticks]
+	var clear_tick := sim.tick
+	while not sim.is_over() and sim.tick < clear_tick + 2000:
+		sim.step(SimInput.neutral())
+	_eq([add.x, add.y, add.state, add.state_ticks], add_at, "no monster acts in the spoils window")
+	_eq(sim.tick, clear_tick + Sim.SPOILS_TICKS, "the run ends when the window closes")
+	res = sim.result()
+	_eq(int(res["ticks"]), clear_tick + Sim.SPOILS_TICKS, "ticks is the end tick")
+	_eq(int(res["clearTick"]), clear_tick, "clearTick stays the warden's fall")
+	_check(bool(res["delvers"][0]["alive"]), "the delver walks out")
+	var slow := Sim.create({"seed": _seed(16), "rift": 902, "party": _party(["ranger_b1"] as Array[String])})
+	while not slow.is_over() and slow.tick < 200:
+		slow.step(SimInput.neutral())
+	_eq(String(slow.result()["outcome"]), "enrage", "the time limit in a sealed rift is an enrage")
+	_eq(int(slow.result()["ticks"]), 60, "it ends on the limit")
+	_eq(int(slow.result()["clearTick"]), 0, "an enrage has clearTick 0")
+	rifts.erase("test_sealed")
+	rifts.erase("test_enrage")
 
 
 func _test_dodge_and_stamina() -> void:

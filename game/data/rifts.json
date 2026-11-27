@@ -1,6 +1,6 @@
 {
   "training": {
-    "number": 0, "name": "Training Yard",
+    "number": 0, "name": "Training Yard", "kind": "training", "floor": 0, "band": 0,
     "arena": { "w": 480, "h": 288 },
     "time_limit": 5400,
     "starts": [

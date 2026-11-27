@@ -31,6 +31,9 @@ var rift: Dictionary = {}
 var rift_number: int = 0
 var seed: PackedByteArray = PackedByteArray()
 var outcome: int = OUT_RUNNING
+var over: bool = false           # the run has ended; with a sealed clear, once the spoils window closed
+var clear_tick: int = 0          # the tick the warden fell, 0 if it did not
+var spoils_end: int = 0          # a sealed rift's spoils window closes on this tick, 0 when none is open
 var deaths: int = 0
 var arena_w: int = 0             # pixels
 var arena_h: int = 0
@@ -76,7 +79,7 @@ static func create(config: Dictionary) -> Sim:
 ## Advances exactly one tick. `inputs` holds 4 bytes per party member in slot order.
 func step(inputs: PackedByteArray) -> void:
 	events.clear()
-	if outcome != OUT_RUNNING:
+	if over:
 		return
 	for d in delvers:
 		var at := d.slot * SimInput.SIZE
@@ -84,8 +87,9 @@ func step(inputs: PackedByteArray) -> void:
 			_step_delver(d, inputs[at], inputs[at + 1], inputs[at + 2], inputs[at + 3])
 		else:
 			_step_delver(d, 0, d.aim, 0, 0)
-	for m in monsters:
-		Ai.step(self, m)
+	if spoils_end == 0:
+		for m in monsters:
+			Ai.step(self, m)
 	_build_telegraphs()
 	tick += 1
 	_check_outcome()
@@ -100,16 +104,33 @@ func emit(event: Dictionary) -> void:
 	events.append(event)
 
 
+## True once the run has ended (a sealed rift: when the spoils window closes).
 func is_over() -> bool:
-	return outcome != OUT_RUNNING
+	return over
 
 
+## The run's result (contracts C1 and C11). `ticks` is the end tick, or the current tick while running.
 func result() -> Dictionary:
 	var boss_hp := 0
 	for m in monsters:
-		if m.alive() and (m.role == "warden" or m.role == "lord"):
+		if m.alive() and _is_boss(m):
 			boss_hp += m.hp
-	return {"outcome": OUTCOME_NAMES[outcome], "ticks": tick, "deaths": deaths, "bossHp": boss_hp}
+	var per_delver: Array = []
+	for d in delvers:
+		per_delver.append(d.descent_result())
+	return {
+		"outcome": OUTCOME_NAMES[outcome], "ticks": tick, "clearTick": clear_tick, "deaths": deaths,
+		"bossHp": boss_hp, "delvers": per_delver, "items": [],
+	}
+
+
+## True when the rift is sealed (C7 kind "sealed").
+func sealed() -> bool:
+	return String(rift.get("kind", "")) == "sealed"
+
+
+static func _is_boss(m: Monster) -> bool:
+	return m.role == "warden" or m.role == "lord"
 
 
 ## "" when `config` is a valid C1 config, else the reason. Exactly the keys seed (32 bytes),
@@ -168,6 +189,9 @@ func state_hash() -> PackedByteArray:
 		w.i(_rng[stream_id].inc)
 	w.i(_next_id)
 	w.i(outcome)
+	w.b(over)
+	w.i(clear_tick)
+	w.i(spoils_end)
 	w.i(deaths)
 	for d in delvers:
 		d.write_state(w)
@@ -273,8 +297,10 @@ func hurt_delver(d: Delver, amount: int, by: Monster) -> void:
 		d.hp = 0
 		d.state = Delver.ST_DEAD
 		d.guarding = false
+		d.death_tick = tick
+		d.death_cause = by.kind
 		deaths += 1
-		emit({"type": "death", "target": d.slot})
+		emit({"type": "death", "target": d.slot, "cause": by.kind})
 
 
 # ------------------------------------------------------------------ world
@@ -292,22 +318,44 @@ func _build_telegraphs() -> void:
 			})
 
 
+## How a run ends (contract C1). A sealed rift: the warden's death sets clearTick, makes the
+## outcome "clear" and opens the spoils window, in which no monster acts; the run ends when it
+## closes. Reaching the time limit first is an enrage. Any other rift: clearTick is the warden's
+## death tick if it has one, and the run ends only at the timer ("timeout") or at a wipe.
+## A wipe or an enrage opens no window.
 func _check_outcome() -> void:
+	if spoils_end != 0:
+		if tick >= spoils_end:
+			_end()
+		return
+	if clear_tick == 0:
+		var had_boss := false
+		var boss_alive := false
+		for m in monsters:
+			if _is_boss(m):
+				had_boss = true
+				boss_alive = boss_alive or m.alive()
+		if had_boss and not boss_alive:
+			clear_tick = tick
 	var any_delver := false
 	for d in delvers:
 		if d.alive():
 			any_delver = true
 			break
-	var any_monster := false
-	for m in monsters:
-		if m.alive():
-			any_monster = true
-			break
 	if not any_delver:
 		outcome = OUT_WIPE
-	elif not any_monster:
+		if sealed():
+			clear_tick = 0
+		_end()
+	elif sealed() and clear_tick != 0:
 		outcome = OUT_CLEAR
+		spoils_end = tick + SPOILS_TICKS
+		emit({"type": "spoils", "ticks": SPOILS_TICKS})
 	elif tick >= time_limit:
-		outcome = OUT_TIMEOUT
-	if outcome != OUT_RUNNING:
-		emit({"type": "over", "outcome": OUTCOME_NAMES[outcome]})
+		outcome = OUT_ENRAGE if sealed() else OUT_TIMEOUT
+		_end()
+
+
+func _end() -> void:
+	over = true
+	emit({"type": "over", "outcome": OUTCOME_NAMES[outcome]})

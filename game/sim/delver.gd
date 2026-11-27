@@ -41,6 +41,7 @@ var max_stamina: int = 0
 var max_soul: int = 0
 var speed: int = 0               # pixels per second
 var recovery: int = 0            # light attack recovery in ticks, after Agility
+var start_xp: int = 0            # the sheet's XP, so xpGained = xp - start_xp
 
 # state
 var x: int = 0                   # 16.16 pixels
@@ -58,6 +59,10 @@ var prev_low: int = 0
 var prev_high: int = 0
 var level: int = 1               # rises inside the run as XP lands (T-025)
 var xp: int = 0
+var first_kills_run: Array[String] = []   # monster ids first killed in this run, ascending number (C11)
+var absorbed: Array[Dictionary] = []      # {slot, id, colour, grade} absorbed in this run, in order (C11)
+var death_tick: int = -1         # the tick it fell, -1 while standing
+var death_cause: String = ""     # content id of what killed it
 
 
 ## A delver from a C9 sheet that Sheet.check has passed. Stats come from the sheet;
@@ -75,6 +80,7 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	d.weapon = Content.item(String(cls.get("weapon", "")))
 	d.level = int(s["level"])
 	d.xp = int(s["xp"])
+	d.start_xp = d.xp
 	var agi := mini(d.stat("AGI"), AGI_CAP)
 	d.max_hp = BASE_HP + HP_PER_BON * d.stat("BON")
 	d.max_stamina = BASE_STAMINA + STAMINA_PER_END * d.stat("END")
@@ -129,3 +135,26 @@ func write_state(w: StateWriter) -> void:
 	w.i(prev_high)
 	w.i(level)
 	w.i(xp)
+	w.i(first_kills_run.size())
+	for id in first_kills_run:
+		w.i(int(Content.monster(id).get("number", 0)))
+	w.i(absorbed.size())
+	for e in absorbed:
+		w.i(int(e["slot"]))
+		w.i(int(Content.essence(String(e["id"])).get("number", 0)))
+		w.i(Sheet.COLOURS.find(String(e["colour"])) + 1)
+		w.i(int(e["grade"]))
+	w.i(death_tick)
+	w.i(int(Content.monster(death_cause).get("number", 0)) if not death_cause.is_empty() else 0)
+
+
+## This delver's C11 descent result at the end of the run.
+func descent_result() -> Dictionary:
+	var essences: Array = []
+	for e in absorbed:
+		essences.append({"slot": int(e["slot"]), "id": String(e["id"]), "colour": String(e["colour"]), "grade": int(e["grade"])})
+	return {
+		"slot": slot, "asset": asset, "xpGained": xp - start_xp, "xp": xp, "level": level,
+		"firstKills": first_kills_run.duplicate(), "essences": essences,
+		"alive": alive(), "death": null if alive() else {"tick": death_tick, "cause": death_cause},
+	}
