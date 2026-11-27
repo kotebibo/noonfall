@@ -34,6 +34,14 @@ static func _load() -> void:
 	_shader = load(SHADER) as Shader
 
 
+## Drops the cached textures and shader (they load again on demand), so nothing is held
+## when the game quits.
+static func release() -> void:
+	_textures.clear()
+	_shader = null
+	_loaded = false
+
+
 static func has(key: String) -> bool:
 	_load()
 	return _sheets.has(key)

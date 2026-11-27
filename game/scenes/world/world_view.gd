@@ -81,6 +81,17 @@ func _build() -> void:
 	add_child(sound)
 
 
+func _exit_tree() -> void:
+	release_caches()
+
+
+## Lets go of the static caches (sheets, fonts); they reload on demand.
+static func release_caches() -> void:
+	SpriteBank.release()
+	_small_font = null
+	_big_font = null
+
+
 func bind(run_driver: RunDriver, input_capture: InputCapture) -> void:
 	driver = run_driver
 	input = input_capture

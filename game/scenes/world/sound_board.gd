@@ -23,10 +23,11 @@ var _last: Dictionary = {}        # sound -> msec it last started
 var _later: Array[Dictionary] = []
 var _next_voice: int = 0
 var _last_footstep: int = -1
+var _pending: Dictionary = {}     # loops asked for before the board was in the tree
 
 
-func _ready() -> void:
-	ensure_buses()
+## Players are made here, so a run can ask for music before the view enters the tree.
+func _init() -> void:
 	for i in VOICES:
 		var p := AudioStreamPlayer2D.new()
 		p.bus = "SFX"
@@ -45,6 +46,26 @@ func _ready() -> void:
 	_ambience = AudioStreamPlayer.new()
 	_ambience.bus = "Ambience"
 	add_child(_ambience)
+
+
+func _ready() -> void:
+	ensure_buses()
+	for player: AudioStreamPlayer in _pending:
+		_loop(player, String(_pending[player]))
+	_pending.clear()
+
+
+## Everything stops when the run's view goes, so no stream outlives it.
+func _exit_tree() -> void:
+	for p in _voices:
+		p.stop()
+	for f in _flat:
+		f.stop()
+	_music.stop()
+	_ambience.stop()
+	_music.stream = null
+	_ambience.stream = null
+	_streams.clear()
 
 
 static func ensure_buses() -> void:
@@ -76,7 +97,7 @@ func stream(sound: String) -> AudioStream:
 ## A sound in the world at `at` (local pixels of the world view).
 func play_at(sound: String, at: Vector2, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 	var s := _ready_stream(sound)
-	if s == null:
+	if s == null or not is_inside_tree():
 		return
 	var p := _voices[_next_voice]
 	_next_voice = (_next_voice + 1) % _voices.size()
@@ -96,7 +117,7 @@ func play_at(sound: String, at: Vector2, volume_db: float = 0.0, pitch: float = 
 ## A flat sound on the Cues bus: telegraph cues and the character moments.
 func play_cue(sound: String, volume_db: float = 0.0) -> void:
 	var s := _ready_stream(sound)
-	if s == null:
+	if s == null or not is_inside_tree():
 		return
 	var p := _flat[0]
 	for f in _flat:
@@ -140,6 +161,9 @@ func stop_all() -> void:
 
 
 func _loop(player: AudioStreamPlayer, sound: String) -> void:
+	if not is_inside_tree():
+		_pending[player] = sound
+		return
 	var s := stream(sound)
 	if s == null or muted:
 		return

@@ -98,6 +98,10 @@ func _label(text: String, at: Vector2, colour: Color, big: bool = false, centred
 	_labels.append({"text": text, "at": at, "colour": colour, "big": big, "centred": centred})
 
 
+func _exit_tree() -> void:
+	WorldView.release_caches()
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	var turn := TURNS[int(_clock / TURN_SECONDS) % TURNS.size()]

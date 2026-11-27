@@ -37,6 +37,10 @@ func _ready() -> void:
 	PreviewCapture.run(self)
 
 
+func _exit_tree() -> void:
+	WorldView.release_caches()
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	_board.queue_redraw()
