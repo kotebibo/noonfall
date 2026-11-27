@@ -2,7 +2,7 @@
 id: T-023
 title: "Characters in: C9 sheets, training-aware derived stats, the character data files and baselines.json"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 20:04 UTC
 touches: [game/sim/, game/data/, docs/vectors/]

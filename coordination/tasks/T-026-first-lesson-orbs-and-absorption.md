@@ -2,7 +2,7 @@
 id: T-026
 title: "First-lesson orbs and absorption"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 20:36 UTC
 touches: [game/sim/, game/data/essences.json]
