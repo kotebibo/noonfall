@@ -15,7 +15,7 @@
 // Kept in its own file so the delta touches no code outside the net lane and so the pure checks
 // can be exercised without pulling in the rest of the relay or the chain seam.
 
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { config } from "../config.ts";
 import { TICK_RATE } from "./nfl.ts";
 
@@ -52,6 +52,8 @@ export interface LiveSpan {
 
 /** What the rift allows the relay to pad out to with neutral rows (T-040). */
 export interface RiftBound {
+  /** The rift number the run was started in: must match the log header exactly. */
+  number: number;
   /** time_limit (plus the spoils window for a sealed rift), in ticks. */
   ticks: number;
 }
@@ -60,6 +62,8 @@ export interface RiftBound {
 export interface DecodedLog {
   /** The exact 32 header seed bytes the relay wrote. */
   headerSeed: Uint8Array;
+  /** The rift number from the log header, compared byte-for-byte to the room's rift (T-013). */
+  rift: number;
   /** Bytes per row (players * 4). */
   rowSize: number;
   /** Expanded rows, already run-length decoded. */
@@ -96,14 +100,22 @@ export function checkAttemptBound(span: LiveSpan, log: DecodedLog, rift: RiftBou
 
   if (config.seedSecret.length > 0) {
     const expected = deriveAttemptSeed(config.seedSecret, span.attemptId);
-    if (!timingSafeEqual(expected, log.headerSeed)) return "the log's header seed is not the HMAC of this attempt's id";
+    const header = Buffer.from(log.headerSeed.buffer, log.headerSeed.byteOffset, log.headerSeed.byteLength);
+    if (expected.length !== header.length || !timingSafeEqual(expected, header)) return "the log's header seed is not the HMAC of this attempt's id";
   }
+
+  if (log.rift !== rift.number) return `the log header rift ${log.rift} does not match the attempt's rift ${rift.number}`;
 
   if (span.elapsedMs < 0) return "the live elapsed reading went backwards";
   const minLiveMs = Math.floor((span.liveTicks * 1000) / TICK_RATE);
   if (span.elapsedMs < minLiveMs) {
     return `the log holds ${span.liveTicks} live ticks but only ${span.elapsedMs} ms elapsed since the seed was issued`;
   }
+
+  // A truncated log cannot claim more live ticks than it actually holds. The relay writes the
+  // live prefix straight into the file, so the on-disk tick count is always >= liveTicks for an
+  // honest run; a shorter file means rows were stripped after the fact.
+  if (log.ticks < span.liveTicks) return `the log holds ${log.ticks} ticks but the live prefix was ${span.liveTicks}`;
 
   if (log.ticks > rift.ticks) return `the log holds ${log.ticks} ticks but the rift's limit is ${rift.ticks} ticks`;
 
@@ -125,12 +137,4 @@ export function checkAttemptBound(span: LiveSpan, log: DecodedLog, rift: RiftBou
   }
 
   return undefined;
-}
-
-/** Constant-time equality for two Uint8Arrays of equal length. */
-function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-  return diff === 0;
 }

@@ -121,6 +121,7 @@ export function attemptRefusal(finished: FinishedRun): string | undefined {
     const rowSize = log.sheetHashes.length * RECORD_SIZE;
     decoded = {
       headerSeed: log.seed,
+      rift: log.rift,
       rowSize,
       rows: log.rows,
       ticks: log.rows.length / rowSize,
@@ -137,7 +138,7 @@ export function attemptRefusal(finished: FinishedRun): string | undefined {
     elapsedMs: finished.elapsedMs ?? 0,
     reason: finished.reason,
   };
-  const rift: RiftBound = { ticks: riftTicks };
+  const rift: RiftBound = { number: finished.rift, ticks: riftTicks };
   return checkAttemptBound(span, decoded, rift);
 }
 

@@ -13,6 +13,7 @@ import { writeFileSync } from "node:fs";
 import { randomBytes as crand } from "node:crypto";
 import { seam as currentSeam, type ChainSeam } from "./descent.ts";
 import { deriveAttemptSeed, seedCommitment } from "./attempt.ts";
+import { riftByNumber } from "./content.ts";
 import { config } from "../config.ts";
 import { encode, inputHash, MAX_TICKS, RECORD_SIZE, TICK_RATE, type NflLog } from "./nfl.ts";
 import { decodeClientFrame, encodeMessage, encodeTick, HASH_EVERY, parseClientMessage, ProtocolError } from "./protocol.ts";
@@ -112,6 +113,7 @@ interface Slot {
 }
 
 interface Run {
+  maxTicks: number;
   id: string;
   room: Room;
   seed: Buffer;
@@ -335,7 +337,9 @@ export class Relay {
     // without a secret. deriveAttemptSeed enforces the secret for non-practice.
     const seedBuffer = room.practice ? crand(32) : deriveAttemptSeed(config.seedSecret, runId);
     const seedCommit = seedCommitment(seedBuffer).toString("hex");
+    const rift = riftByNumber(room.rift);
     const run: Run = {
+      maxTicks: Math.min(MAX_TICKS, rift ? rift.timeLimit + (rift.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS),
       id: runId,
       room,
       seed: seedBuffer,
@@ -388,9 +392,14 @@ export class Relay {
   }
 
   #schedule(run: Run): void {
+    if (run.tick >= run.maxTicks) {
+      // Keep the socket open for final claims without extending the committed log.
+      run.timer = this.#clock.setTimer(() => this.#end(run, "abandoned"), END_LINGER_MS);
+      return;
+    }
     run.timer = this.#clock.setTimer(() => {
       // A timer that fires late has several ticks to close: the schedule is absolute.
-      while (!run.ended && this.#clock.now() >= this.#due(run)) this.#closeTick(run);
+      while (!run.ended && run.tick < run.maxTicks && this.#clock.now() >= this.#due(run)) this.#closeTick(run);
       if (!run.ended) this.#schedule(run);
     }, Math.max(0, this.#due(run) - this.#clock.now()));
   }
@@ -414,7 +423,6 @@ export class Relay {
     });
     run.rows.push(row);
     this.#broadcast(run.room, encodeTick(run.tick, row, mask));
-    if (run.tick >= MAX_TICKS) this.#end(run, "abandoned");
   }
 
   /** Ends the run once nobody is left to wait for: every open socket has sent `over`, or none is open. */

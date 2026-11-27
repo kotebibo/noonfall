@@ -242,13 +242,13 @@ test("a run whose clients have all gone is abandoned", async () => {
   assert.equal(room.state, "ended");
 });
 
-test("a run nobody finishes stops at thirty minutes", async () => {
+test("a run nobody finishes stops at the rift time limit after a short grace", async () => {
   const { clock, finished, clients } = await running(["striker_b1"]);
   clock.advance(31 * 60_000);
   assert.equal(finished.length, 1);
   assert.equal(finished[0].reason, "abandoned");
-  assert.equal(finished[0].ticks, MAX_TICKS);
-  assert.equal(clients[0].ticks.length, MAX_TICKS);
+  assert.equal(finished[0].ticks, 5400);
+  assert.equal(clients[0].ticks.length, 5400);
 });
 
 test("the lobby is broadcast on every change, and a second socket for a token replaces the first", () => {
@@ -287,4 +287,13 @@ test("a practice room starts without going through the chain seam", async () => 
   } finally {
     installTestSeam();
   }
+});
+
+test("a claim received just after the rift time limit closes the capped log normally", async () => {
+  const { clock, send, finished } = await running(["striker_b1"]);
+  clock.advance(180_100);
+  assert.equal(finished.length, 0);
+  send(0, { t: "over", tick: 5400, outcome: "timeout" });
+  assert.equal(finished[0].reason, "over");
+  assert.equal(finished[0].ticks, 5400);
 });

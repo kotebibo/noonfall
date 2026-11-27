@@ -51,11 +51,11 @@ function buildDecoded(seed: Uint8Array, ticks: number, liveTicks: number, player
   const rowSize = players * 4;
   const rows = Buffer.alloc(ticks * rowSize);
   for (let t = 0; t < liveTicks; t++) rows[t * rowSize] = 1; // make live rows non-zero in a legal byte
-  return { headerSeed: seed, rowSize, rows, ticks };
+  return { headerSeed: seed, rift: 0, rowSize, rows, ticks };
 }
 
 const SPAN_OK: LiveSpan = { attemptId: "", seedCommit: "", liveTicks: 30, elapsedMs: 1000, reason: "over" };
-const RIFT_BOUND: RiftBound = { ticks: 5400 };
+const RIFT_BOUND: RiftBound = { number: 0, ticks: 5400 };
 
 test("T-013: domain is exactly 'attempt:' and the seed is HMAC-SHA256(secret, domain||runId)", () => {
   assert.equal(SEED_DOMAIN, "attempt:");
@@ -85,6 +85,8 @@ test("T-013: checkAttemptBound accepts a log whose decoded header, commitment an
     const span: LiveSpan = { attemptId, seedCommit: commit, liveTicks: 30, elapsedMs: 1000, reason: "over" };
     const decoded = buildDecoded(seed, 30, 30);
     assert.equal(checkAttemptBound(span, decoded, RIFT_BOUND), undefined);
+    assert.ok(checkAttemptBound(span, { ...decoded, rift: 1 }, RIFT_BOUND));
+    assert.ok(checkAttemptBound(span, buildDecoded(seed, 29, 29), RIFT_BOUND));
   });
 });
 
@@ -122,7 +124,7 @@ test("T-013: a too-fast live span (ticks exceed wall time) is refused", () => {
     const liveTicks = 30 * 60 * TICK_RATE;
     const span: LiveSpan = { attemptId, seedCommit: commit, liveTicks, elapsedMs: 1000, reason: "over" };
     const decoded = buildDecoded(seed, liveTicks, liveTicks);
-    const refusal = checkAttemptBound(span, decoded, { ticks: liveTicks });
+    const refusal = checkAttemptBound(span, decoded, { number: 0, ticks: liveTicks });
     assert.match(refusal ?? "", /live ticks/);
   });
 });
@@ -136,10 +138,10 @@ test("T-013: an entirely-zero neutral suffix after the live prefix is allowed, b
     const total = 5400;
     const span: LiveSpan = { attemptId, seedCommit: commit, liveTicks: live, elapsedMs: 2000, reason: "abandoned" };
     const decoded = buildDecoded(seed, total, live);
-    assert.equal(checkAttemptBound(span, decoded, { ticks: total }), undefined);
+    assert.equal(checkAttemptBound(span, decoded, { number: 0, ticks: total }), undefined);
     // A non-zero byte inside the suffix is refused.
     decoded.rows[(live + 10) * decoded.rowSize + 1] = 0x7f;
-    const refusal = checkAttemptBound(span, decoded, { ticks: total });
+    const refusal = checkAttemptBound(span, decoded, { number: 0, ticks: total });
     assert.match(refusal ?? "", /past the live prefix/);
   });
 });
@@ -152,7 +154,7 @@ test("T-013: a log that exceeds the rift's tick limit is refused even if its suf
     const live = 10;
     const decoded = buildDecoded(seed, 100, live);
     const span: LiveSpan = { attemptId, seedCommit: commit, liveTicks: live, elapsedMs: 1000, reason: "over" };
-    const refusal = checkAttemptBound(span, decoded, { ticks: 50 });
+    const refusal = checkAttemptBound(span, decoded, { number: 0, ticks: 50 });
     assert.match(refusal ?? "", /rift's limit/);
   });
 });

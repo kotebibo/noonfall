@@ -15,7 +15,7 @@ Seeds derived from SEED_SECRET per attempt and committed before start, for Lante
 
 ## Definition of done
 
-- [ ] Tests cover a replayed log from another attempt and a too-fast run; neither is written to a character
+- [x] Tests cover a replayed log from another attempt and a too-fast run; neither is written to a character
 
 ## Notes
 
