@@ -51,10 +51,6 @@ static func decode_tick(data: PackedByteArray, players: int) -> Dictionary:
 	return {"tick": data.decode_u32(1), "row": row, "mask": mask}
 
 
-static func kit_message(kit: String) -> String:
-	return _json({"t": "kit", "kit": kit})
-
-
 static func ready_message(value: bool) -> String:
 	return _json({"t": "ready", "ready": value})
 
@@ -75,7 +71,7 @@ static func parse_message(text: String) -> Dictionary:
 	return json.data
 
 
-## The players of a `lobby` message: [{"slot": int, "name": String, "kit": String, "ready": bool}].
+## The players of a `lobby` message: [{slot, character, name, race, class, level, ready}].
 static func lobby_players(message: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var players: Variant = message.get("players")
@@ -85,7 +81,9 @@ static func lobby_players(message: Dictionary) -> Array[Dictionary]:
 				var player: Dictionary = p
 				out.append({
 					"slot": int(player.get("slot", 0)), "name": str(player.get("name", "")),
-					"kit": str(player.get("kit", "")), "ready": player.get("ready") == true,
+					"character": str(player.get("character", "")), "race": str(player.get("race", "")),
+					"class": str(player.get("class", "")), "level": int(player.get("level", 0)),
+					"ready": player.get("ready") == true,
 				})
 	return out
 
@@ -101,7 +99,10 @@ static func sim_config(start: Dictionary) -> Dictionary:
 		if not m is Dictionary:
 			return {}
 		var member: Dictionary = m
-		party.append({"slot": int(member.get("slot", -1)), "kit": str(member.get("kit", ""))})
+		var sheet: Variant = member.get("sheet")
+		if not sheet is Dictionary or not member.has("character") or member["character"] != sheet.get("asset"):
+			return {}
+		party.append({"slot": int(member.get("slot", -1)), "sheet": Content.ints(sheet)})
 	if party.is_empty() or party.size() > 5:
 		return {}
 	for slot in party.size():
@@ -110,7 +111,7 @@ static func sim_config(start: Dictionary) -> Dictionary:
 	var seed := (seed_hex as String).hex_decode()
 	if seed.size() != 32:
 		return {}
-	return {"seed": seed, "rift": int(start.get("rift", 0)), "class": int(start.get("class", 0)), "party": party}
+	return {"seed": seed, "rift": int(start.get("rift", 0)), "party": party}
 
 
 ## Keys in the order contract C4 writes them; Godot sorts them unless told not to.

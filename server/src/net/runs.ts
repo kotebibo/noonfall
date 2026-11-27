@@ -4,8 +4,18 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Sheet } from "./sheets.ts";
 
-export type RunStatus = "pending" | "verified" | "rejected";
+export type RunStatus = "pending" | "verified" | "rejected" | "void";
+
+export interface RunPlayer {
+  slot: number;
+  name: string;
+  /** The C10 asset address of the character in this slot; "" for a practice slot. */
+  character: string;
+  /** The wallet on behalf of which this slot was taken; "" for a practice slot. */
+  wallet: string;
+}
 
 export interface RunRecord {
   id: string;
@@ -13,9 +23,12 @@ export interface RunRecord {
   /** Pending while the run is played and until the headless re-run has judged it. */
   status: RunStatus;
   rift: number;
-  class: number;
+  /** True for a practice run: not locked on chain, not recorded on chain. */
+  practice: boolean;
   seed: string;
-  players: { slot: number; name: string; kit: string }[];
+  players: RunPlayer[];
+  /** The C9 sheets, in slot order, so anyone can re-run the log. */
+  sheets: Sheet[];
   startedAt: string;
   /** Why the relay closed the log. */
   end?: "over" | "abandoned";
@@ -23,12 +36,25 @@ export interface RunRecord {
   rows?: number;
   inputHash?: string;
   /** What the headless re-run produced. */
-  result?: { outcome: string; ticks: number; deaths: number; bossHp: number };
+  result?: {
+    outcome: string;
+    ticks: number;
+    deaths: number;
+    bossHp: number;
+    /** The tick the warden fell, 0 if it did not (contract C1). */
+    clearTick?: number;
+    /** Per-delver descent results (contract C11). */
+    delvers?: unknown[];
+    /** Per-item spoils results (contract C11). */
+    items?: unknown[];
+  };
   stateHash?: string;
-  /** Why the run was rejected. */
+  /** Why the run was rejected or marked void. */
   reason?: string;
-  /** The transaction that recorded a verified run on Solana, if one was sent. */
+  /** The first transaction that recorded this run on Solana, if one was sent. Kept for compatibility. */
   tx?: string;
+  /** The signatures of the `record_descent` or `abandon_descent` transactions sent for this run. */
+  records?: string[];
   /** How long the headless re-run took. */
   verifyMs?: number;
 }
@@ -38,8 +64,8 @@ const RUN_ID = /^[0-9a-f]{16}$/;
 
 /** What `GET /api/runs/:id` answers: the fields of contract C5 always present, then the rest of the record. */
 export function runView(record: RunRecord) {
-  const { status, result = null, inputHash = null, stateHash = null, reason = null, tx = null, ...rest } = record;
-  return { status, result, inputHash, stateHash, reason, tx, ...rest };
+  const { status, result = null, inputHash = null, stateHash = null, reason = null, tx = null, sheets = [], records = [], ...rest } = record;
+  return { status, result, inputHash, stateHash, reason, tx, sheets, records, ...rest };
 }
 
 export class RunStore {
@@ -54,6 +80,11 @@ export class RunStore {
   /** Where the relay writes a run's merged input log. */
   nflPath(id: string): string {
     return join(this.dir, `${id}.nfl`);
+  }
+
+  /** Where the relay writes a run's sheets file, beside its `.nfl` (contract C3). */
+  sheetsPath(id: string): string {
+    return join(this.dir, `${id}.sheets.json`);
   }
 
   save(record: RunRecord): void {
@@ -78,7 +109,7 @@ export class RunStore {
     if (!existsSync(path)) return undefined;
     const record = JSON.parse(readFileSync(path, "utf8")) as RunRecord;
     // Pending on disk but not in memory: the process that was relaying it is gone.
-    if (record.status === "pending") return { ...record, status: "rejected", reason: "the server restarted during this run" };
+    if (record.status === "pending") return { ...record, status: "void", reason: "the server restarted during this run" };
     return record;
   }
 }

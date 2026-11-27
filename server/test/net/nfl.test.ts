@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { canonicalJson, decode, encode, headerBytes, inputHash, loadoutHash, MAX_TICKS, NflError, tickCount, validRecord, type NflLog } from "../../src/net/nfl.ts";
-import { kits } from "../../src/net/content.ts";
+import { CLASS_OPEN, canonicalJson, decode, encode, headerBytes, inputHash, MAX_TICKS, NflError, tickCount, validRecord, type NflLog } from "../../src/net/nfl.ts";
+import { baseline, sheetHash } from "../../src/net/sheets.ts";
 import { config } from "../../src/config.ts";
 import { vectorFile, vectors } from "./helpers.ts";
 
@@ -14,11 +14,10 @@ const hex = (data: Uint8Array) => Buffer.from(data).toString("hex");
 
 function sampleLog(players: number, rows: number[][]): NflLog {
   return {
-    simVersion: 1,
+    simVersion: 2,
     seed: Buffer.alloc(32, 7),
     rift: 0,
-    runClass: 0,
-    loadoutHashes: Array.from({ length: players }, (_, slot) => Buffer.alloc(32, slot + 1)),
+    sheetHashes: Array.from({ length: players }, (_, slot) => Buffer.alloc(32, slot + 1)),
     rows: Buffer.from(rows.flat()),
   };
 }
@@ -33,30 +32,30 @@ for (const run of vectors.runs) {
     assert.equal(bytes.length, run.fileBytes);
     const log = decode(bytes);
     assert.equal(log.simVersion, vectors.simVersion);
-    assert.equal(log.loadoutHashes.length, run.players);
+    assert.equal(log.sheetHashes.length, run.players);
     assert.equal(hex(log.seed), run.seed);
     assert.equal(log.rift, 0);
-    assert.equal(log.runClass, 0);
-    assert.deepEqual(log.loadoutHashes.map(hex), run.loadoutHashes);
+    assert.deepEqual(log.sheetHashes.map(hex), run.sheetHashes);
     assert.equal(sha256(headerBytes(log)), run.headerHash);
     assert.equal(hex(inputHash(log)), run.result.inputHash);
     assert.equal(tickCount(log), run.result.ticks + run.result.ignoredRows);
     assert.ok(encode(log).equals(bytes), "re-encoding a decoded file gives the identical bytes");
   });
 
-  test(`vector ${run.file}: the header's loadout hashes are those of its kits`, () => {
+  test(`vector ${run.file}: the header's sheet hashes are those of its sheets`, () => {
     assert.deepEqual(
-      run.kits.map((kit) => hex(loadoutHash(kit, vectors.simVersion))),
-      run.loadoutHashes,
+      run.sheets.map((id) => hex(sheetHash(baseline(id)!, vectors.simVersion))),
+      run.sheetHashes,
     );
   });
 }
 
-test("every kit's canonical JSON and loadout hash match the vectors", () => {
-  assert.deepEqual(Object.keys(kits()).sort(), Object.keys(vectors.kits).sort());
-  for (const [id, expected] of Object.entries(vectors.kits)) {
-    assert.equal(canonicalJson(kits()[id]), expected.canonicalJson, id);
-    assert.equal(hex(loadoutHash(id, vectors.simVersion)), expected.loadoutHash, id);
+test("every Baseline sheet's canonical JSON and hash match the vectors", () => {
+  for (const [id, expected] of Object.entries(vectors.sheets)) {
+    const sheet = baseline(id);
+    assert.ok(sheet, id);
+    assert.equal(canonicalJson(sheet), expected.canonicalJson, id);
+    assert.equal(hex(sheetHash(sheet!, vectors.simVersion)), expected.sheetHash, id);
   }
 });
 
@@ -64,7 +63,6 @@ test("canonical JSON sorts keys, escapes quotes and backslashes, and refuses wha
   assert.equal(canonicalJson({ b: [2, "x"], a: { z: true, y: -3 } }), '{"a":{"y":-3,"z":true},"b":[2,"x"]}');
   assert.equal(canonicalJson('say "hi" \\ bye'), '"say \\"hi\\" \\\\ bye"');
   for (const bad of [1.5, null, undefined, { a: 2 ** 60 }]) assert.throws(() => canonicalJson(bad), NflError);
-  assert.throws(() => loadoutHash("no_such_kit"), NflError);
 });
 
 test("an empty run's input hash is the header's hash", () => {
@@ -98,7 +96,7 @@ test("equal rows are run-length encoded, at most 255 to a group", () => {
   assert.equal(tickCount(back), 302);
 });
 
-test("decode rejects malformed files", () => {
+test("decode rejects malformed files and any class byte other than 1", () => {
   const good = encode(sampleLog(2, [[1, 2, 3, 4, 5, 6, 7, 8]]));
   const broken = (change: (bytes: Buffer) => Buffer | void): Buffer => {
     const bytes = Buffer.from(good);
@@ -110,15 +108,21 @@ test("decode rejects malformed files", () => {
     ["no players", broken((b) => void (b[7] = 0)), /player count/],
     ["six players", broken((b) => void (b[7] = 6)), /player count/],
     ["another tick rate", broken((b) => void (b[6] = 60)), /tick rate/],
-    ["an unknown class", broken((b) => void (b[42] = 2)), /class/],
+    ["class 0 refused", broken((b) => void (b[42] = 0)), /class/],
+    ["class 2 refused", broken((b) => void (b[42] = 2)), /class/],
     ["a reserved byte in use", broken((b) => void (b[43] = 1)), /reserved/],
-    ["a missing loadout hash", good.subarray(0, 44 + 40), /truncated header/],
+    ["a missing sheet hash", good.subarray(0, 44 + 40), /truncated header/],
     ["a truncated group", good.subarray(0, good.length - 1), /truncated or empty group/],
     ["an empty group", broken((b) => void (b[44 + 64] = 0)), /truncated or empty group/],
     ["a move out of range", broken((b) => void (b[44 + 64 + 1] = 17)), /invalid input record/],
     ["reserved button bits", broken((b) => void (b[44 + 64 + 8] = 0x10)), /invalid input record/],
   ];
   for (const [name, bytes, message] of cases) assert.throws(() => decode(bytes), message, name);
+});
+
+test("encode always writes class byte 1 (OPEN)", () => {
+  const bytes = encode(sampleLog(1, []));
+  assert.equal(bytes[42], CLASS_OPEN);
 });
 
 test("no log is longer than thirty minutes", () => {

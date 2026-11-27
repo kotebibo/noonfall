@@ -12,6 +12,7 @@
 // Everything a client sends is validated here; a frame or message that fails is a protocol
 // error and the relay drops the connection.
 
+import type { Sheet } from "./sheets.ts";
 import { MAX_TICKS, RECORD_SIZE, validRecord } from "./nfl.ts";
 
 export const FRAME_INPUT = 0x01;
@@ -113,15 +114,26 @@ export function decodeTick(data: Uint8Array, players: number): TickFrame {
   return { tick: bytes.readUInt32LE(1), row, mask };
 }
 
+/** A row of the lobby message (C4): the character and its visible fields. */
 export interface LobbyPlayer {
   slot: number;
   name: string;
-  kit: string;
+  /** The C10 asset the player joined with; "" for a practice slot that has no character. */
+  character: string;
+  race: string;
+  class: string;
+  level: number;
   ready: boolean;
 }
 
+/** A member of the party in the `start` message: slot, character asset and the C9 sheet. */
+export interface StartParty {
+  slot: number;
+  character: string;
+  sheet: Record<string, unknown>;
+}
+
 export type ClientMessage =
-  | { t: "kit"; kit: string }
   | { t: "ready"; ready: boolean }
   | { t: "start" }
   | { t: "over"; tick: number; outcome: Outcome };
@@ -129,7 +141,8 @@ export type ClientMessage =
 export type ServerMessage =
   | { t: "hello"; room: string; slot: number }
   | { t: "lobby"; players: LobbyPlayer[]; host: number }
-  | { t: "start"; runId: string; simVersion: number; seed: string; rift: number; class: number; party: { slot: number; kit: string }[]; lead: number }
+  | { t: "refused"; reason: string }
+  | { t: "start"; runId: string; simVersion: number; seed: string; rift: number; party: StartParty[]; lead: number }
   | { t: "desync"; tick: number }
   | { t: "end"; runId: string; ticks: number; reason: "over" | "abandoned" };
 
@@ -148,9 +161,6 @@ export function parseClientMessage(text: string): ClientMessage {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ProtocolError("a control message must be a JSON object");
   const message = parsed as Record<string, unknown>;
   switch (message.t) {
-    case "kit":
-      if (typeof message.kit !== "string" || !/^[a-z0-9_]{1,32}$/.test(message.kit)) throw new ProtocolError("kit must be a content id");
-      return { t: "kit", kit: message.kit };
     case "ready":
       if (typeof message.ready !== "boolean") throw new ProtocolError("ready must be true or false");
       return { t: "ready", ready: message.ready };
@@ -166,3 +176,5 @@ export function parseClientMessage(text: string): ClientMessage {
       throw new ProtocolError("unknown control message");
   }
 }
+
+export type { Sheet };

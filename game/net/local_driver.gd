@@ -10,16 +10,16 @@ var autopilot: bool = false
 var _over_sent: bool = false
 
 
-## `kits` lists the kit of every slot; the local player takes `slot`.
-func start(kits: Array[String], slot: int = 0, rift: int = 0, seed: PackedByteArray = PackedByteArray()) -> void:
+## Offline practice uses a baseline for each selected class.
+func start(classes: Array[String], slot: int = 0, rift: int = 0, seed: PackedByteArray = PackedByteArray()) -> void:
 	if seed.size() != 32:
 		seed = Crypto.new().generate_random_bytes(32)
 	var party: Array = []
-	for i in kits.size():
-		party.append({"slot": i, "kit": kits[i]})
+	for i in classes.size():
+		party.append({"slot": i, "sheet": Content.baseline(classes[i].trim_suffix("_b1") + "_b1")})
 	local_slot = slot
 	_over_sent = false
-	sim = Sim.create({"seed": seed, "rift": rift, "class": 0, "party": party})
+	sim = Sim.create({"seed": seed, "rift": rift, "party": party})
 	started.emit(sim)
 
 
