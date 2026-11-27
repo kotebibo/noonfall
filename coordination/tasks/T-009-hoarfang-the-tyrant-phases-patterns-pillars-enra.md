@@ -2,9 +2,9 @@
 id: T-009
 title: "Hoarfang the Tyrant: phases, patterns, pillars, enrage and warden loot"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "andria+claude"
+claimed: 2026-11-27 21:20 UTC
 touches: [game/sim/, game/data/]
 depends: [T-008, T-024, T-006]
 ---
@@ -20,3 +20,4 @@ Meets C1 and C11. The slice boss with its tick-exact rotations, telegraph shapes
 ## Notes
 
 - 2026-11-27 19:21 UTC: Rewritten by the lead for the change order of 2026-11-27 (SPEC cut; levelling and setup are the core; characters on chain from the roll; contracts C1, C3 to C8 amended and C9 to C11 added). Old title: Hoarfang the Tyrant: phases, patterns, pillars, enrage. Pilots now play the Baseline sheets, not SPEC kits; warden XP and loot into the spoils added.
+- 2026-11-27 21:36 UTC: Done on sim/T-009-hoarfang (stacked on T-008, merged with main's scope change; 1007 checks; SIM_VERSION 10). Every DoD line is tested except 'a flawless pilot clears it', which is T-029's reference pilot (Alex); the never-dodging party fails.
