@@ -37,6 +37,18 @@ const SLOT_MARKERS: Array[String] = ["circle", "triangle", "square", "diamond", 
 ## Ground shadows: Ink at 40%.
 const SHADOW := Color(0.0706, 0.0706, 0.1098, 0.4)
 
+## The palette by name, as the art's maps write it ("soul_light", "rime").
+const NAMES: Dictionary = {
+	"ink": INK, "deep": DEEP, "slate": SLATE, "steel": STEEL, "ice": ICE, "rime": RIME, "white": WHITE,
+	"iron": IRON, "maroon": MAROON, "brick": BRICK, "ember": EMBER, "flame": FLAME, "lantern": LANTERN,
+	"bark": BARK, "leather": LEATHER, "tan": TAN, "fair": FAIR, "pine": PINE, "goblin": GOBLIN,
+	"venom": VENOM, "signal": SIGNAL, "frost": FROST, "soul_dark": SOUL_DARK, "soul_light": SOUL_LIGHT,
+}
+
+
+static func named(colour_name: String, fallback: Color = WHITE) -> Color:
+	return NAMES.get(colour_name.to_lower(), fallback)
+
 
 ## The telegraph fill for a damage type: red for physical, cold in Frost cyan; the other
 ## elements are not in the slice and fall back to their nearest palette colour.

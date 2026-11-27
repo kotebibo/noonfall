@@ -37,6 +37,7 @@ func _draw() -> void:
 		_draw_monster_marks(m)
 	for d in sim.delvers:
 		_draw_delver_marks(d)
+	_draw_braziers(sim)
 	_draw_bloodscent(sim)
 	_draw_hints(sim)
 	_draw_toasts()
@@ -68,7 +69,6 @@ func _draw_monster_marks(m: Monster) -> void:
 		for k in 3:
 			var a := view.clock * 6.0 + TAU * float(k) / 3.0
 			draw_rect(Rect2(at + Vector2(cos(a) * 7.0, top - 4.0 + sin(a) * 2.5) - Vector2(1, 1), Vector2(2, 2)), Pal.LANTERN)
-	_draw_statuses(at, top, m.numb_ticks, m.chill_ticks, m.poison_ticks, m.root_ticks)
 
 
 func _draw_delver_marks(d: Delver) -> void:
@@ -80,33 +80,25 @@ func _draw_delver_marks(d: Delver) -> void:
 	_marker(at + Vector2(0, top - 4.0), Pal.SLOT_MARKERS[d.slot % Pal.SLOT_MARKERS.size()], colour)
 	if d.slot != view.local_slot():
 		_bar(at + Vector2(-9, top + 1.0), 18.0, float(d.hp) / float(maxi(1, d.max_hp)), Pal.VENOM)
-	_draw_statuses(at, top, d.numb_ticks, d.chill_ticks, d.poison_ticks, d.root_ticks)
 	if d.winded:
 		WorldView.outlined_text(self, _font, "winded", at + Vector2(0, 6), Pal.IRON, true)
 
 
-## Status overlays: Numb's sparks, Chill's frost, poison's drips, and the root at the feet.
-func _draw_statuses(at: Vector2, top: float, numb: int, chill: int, poison: int, root: int) -> void:
-	if root > 0:
-		_fx_frame("fx/pin_root", at, 2)
-	if chill > 0:
-		_fx_loop("fx/chill", at + Vector2(0, top * 0.45))
-	if numb > 0:
-		_fx_loop("fx/numb", at + Vector2(-6, top * 0.6))
-	if poison > 0:
-		_fx_loop("fx/poison", at + Vector2(6, top * 0.5))
-
-
-func _fx_loop(key: String, at: Vector2) -> void:
-	_fx_frame(key, at, SpriteBank.loop_frame(key, view.clock))
-
-
-func _fx_frame(key: String, at: Vector2, frame: int) -> void:
-	var tex := SpriteBank.texture(key)
-	if tex == null:
-		return
-	draw_texture_rect_region(tex, Rect2(at.round() - SpriteBank.pivot(key), Vector2(SpriteBank.frame_size(key))),
-			SpriteBank.region(key, 0, frame))
+## A brazier being lit fills a bar over it (channel_ticks of 24); a burning one shows how long
+## it has left, and the local delver near an unlit one is told how to light it. (Status
+## overlays are effects now: FxLayer plays them from the status events.)
+func _draw_braziers(sim: Sim) -> void:
+	var slot := view.local_slot()
+	var me := view.entity_pos(slot) if slot >= 0 and slot < sim.delvers.size() else Vector2(-9999, -9999)
+	var burn_total := float(maxi(1, int((sim.rift.get("cold", {}) as Dictionary).get("burn", 1800))))
+	for z in sim.braziers:
+		var at := WorldView.brazier_pos(z)
+		if z.channel_slot >= 0 and z.channel_ticks > 0:
+			_bar(at + Vector2(-10, -30), 20.0, float(z.channel_ticks) / 24.0, Pal.LANTERN)
+		elif z.lit() and z.ticks_left > 0:
+			_bar(at + Vector2(-8, -28), 16.0, float(z.ticks_left) / burn_total, Pal.FLAME)
+		elif z.state == Brazier.UNLIT and at.distance_to(me) <= 40.0:
+			WorldView.outlined_text(self, _font, "Hold F to light", at + Vector2(0, 10), Pal.LANTERN, true)
 
 
 ## Razorhound essence: the wounded monsters this delver can smell, marked in Ember.

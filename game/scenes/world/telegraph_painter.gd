@@ -54,6 +54,79 @@ static func paint(ci: CanvasItem, shape: String, origin: Vector2, aim: int, dims
 		skull(ci, _centre(shape, origin, aim, dims))
 
 
+## A hall-wide attack (Hoarfang's Winter Howl): the whole hall is struck except the lee of each
+## standing pillar as seen from the warden, the only safe ground. The struck part fills with
+## the warning; the lee is left clear and edged in Lantern, the colour of safety. `ghost` > 0
+## draws the struck part as the resolve flash.
+static func paint_hall(ci: CanvasItem, hall: Rect2, origin: Vector2, blockers: Array[Rect2], fill: float,
+		colour: Color, hit_class: String, clock: float, ghost: float = 0.0) -> void:
+	if hall.size.x <= 0.0 or hall.size.y <= 0.0:
+		return
+	var struck: Array[PackedVector2Array] = [_rect_poly(hall)]
+	var lees: Array[PackedVector2Array] = []
+	for b in blockers:
+		var lee := _lee(origin, b)
+		for part in Geometry2D.intersect_polygons(lee, _rect_poly(hall)):
+			lees.append(part)
+		var next: Array[PackedVector2Array] = []
+		for poly in struck:
+			for part in Geometry2D.clip_polygons(poly, lee):
+				if not Geometry2D.is_polygon_clockwise(part):
+					next.append(part)
+		struck = next
+	var f := clampf(fill, 0.0, 1.0)
+	if ghost > 0.0:
+		for poly in struck:
+			ci.draw_colored_polygon(poly, Color(1, 1, 1, 0.4 * ghost))
+		ci.draw_rect(hall, Color(1, 1, 1, ghost), false, 2.0)
+		return
+	var edge := colour.lerp(Color.WHITE, 0.45)
+	var width := 1.0
+	match hit_class:
+		"heavy":
+			width = 2.0
+		"crushing", "lethal":
+			width = 3.0
+			edge.a = 0.65 + 0.35 * sin(clock * TAU * 3.0)
+	for poly in struck:
+		ci.draw_colored_polygon(poly, Color(colour, BASE_ALPHA + (FILL_ALPHA - BASE_ALPHA) * f))
+	ci.draw_rect(hall, edge, false, width)
+	var safe := Color(Pal.LANTERN, 0.5 + 0.3 * sin(clock * TAU * 2.0))
+	for poly in lees:
+		ci.draw_colored_polygon(poly, Color(Pal.LANTERN, 0.1))
+		ci.draw_polyline(_closed(poly), safe, 1.0)
+	# A ring sweeping out from the warden as the warning fills.
+	var reach := maxf(hall.size.x, hall.size.y) * f
+	ci.draw_arc(origin, maxf(1.0, reach), 0.0, TAU, SEGMENTS * 3, Color(edge, 0.5 * edge.a), 1.0)
+	if hit_class == "lethal":
+		skull(ci, origin + Vector2(0, -24))
+
+
+## The shadow a rectangle casts away from a point: the quad from its two outermost corners
+## (as seen from the point) out to far beyond any hall.
+static func _lee(origin: Vector2, b: Rect2) -> PackedVector2Array:
+	var corners: Array[Vector2] = [b.position, Vector2(b.end.x, b.position.y), b.end, Vector2(b.position.x, b.end.y)]
+	var mid := (b.get_center() - origin).angle()
+	var lo := corners[0]
+	var hi := corners[0]
+	var lo_a := INF
+	var hi_a := -INF
+	for c in corners:
+		var a := wrapf((c - origin).angle() - mid, -PI, PI)
+		if a < lo_a:
+			lo_a = a
+			lo = c
+		if a > hi_a:
+			hi_a = a
+			hi = c
+	var far := 4000.0
+	return PackedVector2Array([lo, lo + (lo - origin).normalized() * far, hi + (hi - origin).normalized() * far, hi])
+
+
+static func _rect_poly(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+
+
 ## A ring (a shockwave: safe inside or beyond) drawn as quads, filling from its inner edge out.
 static func _paint_ring(ci: CanvasItem, c: Vector2, inner: float, outer: float, fill: float, colour: Color,
 		hit_class: String, field: bool, clock: float, ghost: float) -> void:

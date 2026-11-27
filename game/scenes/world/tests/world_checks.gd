@@ -10,7 +10,7 @@ extends SceneTree
 ##    to whole pixels, so a line reaches up to 1 px past its listed width and length.
 
 const RACES: Array[String] = ["human", "barbarian", "dwarf", "beastfolk", "elf", "dragonkin"]
-const CLASSES: Array[String] = ["vanguard", "striker", "ranger"]
+const CLASSES: Array[String] = ["vanguard", "striker", "ranger", "mender", "caster"]
 const ANIMS: Array[String] = ["idle", "walk", "attack", "heavy", "roll", "cast", "death"]
 const SOUNDS: Array[String] = [
 	"dodge_roll", "guard_block", "bow_draw", "bow_release", "axe_swing", "twinblade_swing", "hit_flesh",
@@ -33,6 +33,8 @@ func _init() -> void:
 	_sheets()
 	_monsters()
 	_sounds()
+	_effects()
+	_gear()
 	_hitboxes()
 	if _failures.is_empty():
 		print("ALL WORLD CHECKS PASSED (%d checks)" % _checks)
@@ -91,6 +93,62 @@ func _sounds() -> void:
 	var wav := board.stream("hit_flesh") as AudioStreamWAV
 	_check(wav != null and wav.loop_mode == AudioStreamWAV.LOOP_DISABLED, "sound hit_flesh plays once")
 	board.free()
+
+
+## The effect maps: every strip an entry names is in the manifest, and everything the sim can
+## name has an entry (statuses, cold stages, actives, weapon families, monster and warden attacks).
+func _effects() -> void:
+	for key in FxBook.keys():
+		var e := FxBook.entry(String(key), "fire")
+		for part: String in FxBook.PARTS:
+			if e.has(part):
+				_check(SpriteBank.has(String(e[part])), "%s: its %s %s is in the manifest" % [key, part, e[part]])
+	for status: String in ["numb", "chill", "poison", "root", "stun"]:
+		_check(not FxBook.status_key(status).is_empty(), "status %s has an overlay" % status)
+	for stage: String in ["shivering", "stiff", "frostbitten", "frozen"]:
+		_check(FxBook.has(FxBook.cold_key(stage)), "cold stage %s has an overlay" % stage)
+	for class_id: String in Content.table("classes"):
+		var active: Dictionary = Content.class_def(class_id).get("active", {})
+		_check(not FxBook.skill_key(String(active.get("id", ""))).is_empty(), "%s's active has an effect" % class_id)
+		var weapon := Content.item(String(Content.class_def(class_id).get("weapon", "")))
+		_check(FxBook.has(FxBook.weapon_key(weapon, false)), "%s's weapon has a trail" % class_id)
+		_check(FxBook.tier_swap(FxBook.entry(FxBook.weapon_key(weapon, false)), 3).size() == 2, "%s's trail recolours by tier" % class_id)
+	for essence: String in Content.table("essences"):
+		var actives: Dictionary = Content.essence(essence).get("actives", {})
+		for colour: String in actives:
+			for act: Dictionary in actives[colour]:
+				_check(not FxBook.skill_key(String(act.get("id", ""))).is_empty(), "active %s has an effect" % act.get("id", ""))
+	var table := Content.table("monsters")
+	for kind: String in table:
+		var def: Dictionary = table[kind]
+		for atk: Dictionary in def.get("attacks", []):
+			_check(not FxBook.monster_attack_key(kind, atk, def).is_empty(), "%s's %s has an effect" % [kind, atk.get("id", "")])
+		for move: String in (def.get("moves", {}) as Dictionary):
+			if move in ["stalk", "leap"]:
+				continue
+			_check(not FxBook.boss_key(kind, move).is_empty(), "%s's %s has an effect" % [kind, move])
+			_check(SpriteBank.has("boss/%s_%s" % [kind, move]), "%s's %s has a strip" % [kind, move])
+	for item: String in ["impact:cut", "impact:blunt", "impact:pierce", "impact:cold", "impact:weak", "impact:resist",
+			"world:item_drop_sparkle"]:
+		_check(FxBook.has(item), item + " is in the maps")
+
+
+## Equipment tiers: every class and animation has its overlay at tiers 2 to 5, with the
+## base sheets' layout, and the overlay rule's palette has its 24 colours.
+func _gear() -> void:
+	for class_id: String in Content.table("classes"):
+		for tier in range(2, 6):
+			for anim in ANIMS:
+				var base := "delver/human_%s_%s" % [class_id, anim]
+				var key := SpriteBank.gear_key(base, tier)
+				_check(not key.is_empty(), "%s has a tier %d overlay" % [base, tier])
+				if key.is_empty():
+					continue
+				_check(SpriteBank.frame_size(key) == SpriteBank.frame_size(base) and SpriteBank.rows(key) == SpriteBank.rows(base)
+						and SpriteBank.frames(key) == SpriteBank.frames(base), key + " has its base's layout")
+	_check(SpriteBank.gear_key("delver/elf_mender_walk", 1).is_empty(), "tier 1 draws no overlay")
+	var pal := SpriteBank.overlay_palette()
+	_check(pal.size() == 24 and pal[0].is_equal_approx(Vector3(18, 18, 28) / 255.0), "the overlay palette starts with Ink")
 
 
 ## Every attack shape in the content, at every 8th aim: the drawn outline and Ai.in_shape agree.

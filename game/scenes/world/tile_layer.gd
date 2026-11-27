@@ -17,6 +17,7 @@ var atlas: String = "lantern_caves"
 var tiles_w: int = 0
 var tiles_h: int = 0
 var walls: Dictionary = {}     # Vector2i -> true
+var doors: Array[Dictionary] = []   # {x, y, w, h (tiles), open}: drawn over the walls they fill
 var _tex: Texture2D = null
 var _cells: Dictionary = {}    # cell name -> Vector2i (column, row)
 
@@ -34,6 +35,16 @@ func configure(arena_w: int, arena_h: int, wall_tiles: Array, atlas_name: String
 			var a: Array = pair
 			walls[Vector2i(int(a[0]), int(a[1]))] = true
 	_load_atlas()
+	queue_redraw()
+
+
+## The rift's doors (Sim.doors): a closed door is a doorway_closed cell on each of its tiles, an
+## open one a doorway_open cell, so the way through shows where the wall was.
+func set_doors(sim_doors: Array) -> void:
+	doors.clear()
+	for d: Dictionary in sim_doors:
+		doors.append({"x": int(d.get("x", 0)), "y": int(d.get("y", 0)), "w": int(d.get("w", 1)), "h": int(d.get("h", 1)),
+				"open": bool(d.get("open", false))})
 	queue_redraw()
 
 
@@ -101,6 +112,16 @@ func _draw() -> void:
 					_cell(tx, ty, shade)
 				if _noise(tx, ty, 5) < 6 and not _near_wall(tx, ty):
 					_cell(tx, ty, "pebbles" if _cells.has("pebbles") else "snow_drift")
+	for d in doors:
+		for dy in int(d["h"]):
+			for dx in int(d["w"]):
+				var tx := int(d["x"]) + dx
+				var ty := int(d["y"]) + dy
+				if bool(d["open"]):
+					_cell(tx, ty, _floor_cell(tx, ty))
+					_cell(tx, ty, "doorway_open")
+				else:
+					_cell(tx, ty, "doorway_closed")
 
 
 func _cell(tx: int, ty: int, cell: String) -> void:

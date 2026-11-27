@@ -12,7 +12,10 @@ const BUSES: Dictionary = {"SFX": 0.0, "Cues": 0.0, "Music": -4.0, "Ambience": -
 const SAME_SOUND_GAP_MS := 45     # the same sound twice within this is one sound
 const FADE_SECONDS := 1.5
 
+const MANIFEST := "res://assets/audio/manifest.json"
+
 static var muted: bool = false
+static var _names: Array[String] = []
 
 var _voices: Array[AudioStreamPlayer2D] = []
 var _flat: Array[AudioStreamPlayer] = []
@@ -77,6 +80,29 @@ static func ensure_buses() -> void:
 		AudioServer.set_bus_name(index, bus)
 		AudioServer.set_bus_send(index, "Master")
 		AudioServer.set_bus_volume_db(index, float(BUSES[bus]))
+
+
+## Every sound's name (the audio manifest's file names without folder or extension).
+static func names() -> Array[String]:
+	if _names.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
+		if parsed is Dictionary:
+			for path: String in parsed:
+				_names.append(path.get_file().get_basename())
+	return _names
+
+
+## A creature's voice for one of its moves: "<prefix>_<move>", or the one sound of that creature
+## whose name ends in the move ("hoarfang_winter_howl" for the howl).
+static func voice(prefix: String, move: String) -> String:
+	var exact := "%s_%s" % [prefix, move]
+	var all := names()
+	if all.has(exact):
+		return exact
+	for n in all:
+		if n.begins_with(prefix + "_") and n.ends_with("_" + move):
+			return n
+	return exact
 
 
 func stream(sound: String) -> AudioStream:

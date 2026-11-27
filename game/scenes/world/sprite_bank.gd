@@ -147,6 +147,51 @@ static func material(look: int = -1) -> ShaderMaterial:
 	return mat
 
 
+## The tier overlay drawn over a delver strip ("delver/elf_mender_walk" at tier 3 is
+## "delver_gear/mender_t3_walk"), or "" at tier 1 or when the art has none.
+static func gear_key(strip: String, tier: int) -> String:
+	if tier <= 1 or not strip.begins_with("delver/"):
+		return ""
+	var name := strip.substr(7)               # <race>_<class>_<animation>
+	var last := name.rfind("_")
+	var anim := name.substr(last + 1)
+	var race_class := name.substr(0, last)
+	var cls := race_class.substr(race_class.find("_") + 1)
+	var key := "delver_gear/%s_t%d_%s" % [cls, tier, anim]
+	return key if has(key) else ""
+
+
+## Sets (or clears) the tier overlay of a sprite material for the strip it shows.
+static func set_gear(mat: ShaderMaterial, strip: String, tier: int) -> void:
+	var key := gear_key(strip, tier)
+	if key.is_empty():
+		mat.set_shader_parameter("has_overlay", false)
+		return
+	var tex := texture(key)
+	mat.set_shader_parameter("has_overlay", tex != null)
+	mat.set_shader_parameter("gear_overlay", tex)
+	mat.set_shader_parameter("palette", overlay_palette())
+
+
+static var _overlay_palette: PackedVector3Array = PackedVector3Array()
+
+
+## delver_gear/overlay.json's "expect" colours 0 to 23, as the shader compares them.
+static func overlay_palette() -> PackedVector3Array:
+	if not _overlay_palette.is_empty():
+		return _overlay_palette
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/delver_gear/overlay.json"))
+	var out := PackedVector3Array()
+	out.resize(24)
+	if parsed is Dictionary:
+		for item: Dictionary in (parsed as Dictionary).get("expect", []):
+			var e := int(item.get("e", -1))
+			if e >= 0 and e < 24:
+				out[e] = _rgb(item.get("rgb", [0, 0, 0]))
+	_overlay_palette = out
+	return out
+
+
 static func set_look(mat: ShaderMaterial, look: int) -> void:
 	if look < 0 or _looks.is_empty():
 		mat.set_shader_parameter("use_look", false)

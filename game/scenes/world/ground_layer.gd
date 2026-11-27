@@ -15,6 +15,7 @@ func _draw() -> void:
 		return
 	var sim := view.sim()
 	_draw_shadows(sim)
+	_draw_items(sim)
 	_draw_snares(sim)
 	for t: Dictionary in sim.telegraphs:
 		_draw_telegraph(t)
@@ -46,7 +47,7 @@ func _ellipse(at: Vector2, rx: float, colour: Color) -> void:
 ## A telegraph from the sim: geometry, warning and the attack's class and element.
 func _draw_telegraph(t: Dictionary) -> void:
 	var m := view.monster(int(t.get("monster", -1)))
-	var atk: Dictionary = {} if m == null else m.attack()
+	var atk: Dictionary = WorldView.attack_of(m)
 	var shape := String(t.get("shape", "cone"))
 	var origin := Vector2(Fx.to_float(int(t["x"])), Fx.to_float(int(t["y"])))
 	var total := float(maxi(1, int(t.get("total", 12))))
@@ -54,8 +55,31 @@ func _draw_telegraph(t: Dictionary) -> void:
 	var hit := String(t.get("hit", atk.get("hit", "")))
 	if shape == "snare":
 		hit = "light"
+	if shape == "hall":
+		# The whole hall (Hoarfang's Winter Howl): everywhere is struck but the lee of a pillar.
+		var colour := Pal.element(String(atk.get("type", ""))) if atk.has("type") else Pal.SOUL_LIGHT
+		TelegraphPainter.paint_hall(self, hall_rect(m), origin, shelters(view.sim()), fill, colour, hit, view.clock)
+		return
 	TelegraphPainter.paint(self, shape, origin, int(t.get("aim", 0)), _dims(t, atk), fill,
 			Pal.element(String(atk.get("type", "slashing"))), hit, field_of(shape, atk), view.clock)
+
+
+## A warden's hall in world pixels (its content's hall: x, y, w, h), or the whole arena.
+func hall_rect(m: Monster) -> Rect2:
+	var hall: Dictionary = {} if m == null else m.def.get("hall", {})
+	if hall.is_empty():
+		var s := view.sim()
+		return Rect2(0, 0, s.arena_w, s.arena_h)
+	return Rect2(float(hall.get("x", 0)), float(hall.get("y", 0)), float(hall.get("w", 0)), float(hall.get("h", 0)))
+
+
+## The standing pillars as rectangles: what a hall-wide attack cannot see past.
+static func shelters(s: Sim) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for p: Dictionary in s.pillars:
+		if bool(p.get("standing", true)):
+			out.append(Rect2(int(p["tx"]) * Grid.TILE, int(p["ty"]) * Grid.TILE, Grid.TILE * 2, Grid.TILE * 2))
+	return out
 
 
 ## Lingering fields are hatched: a snare, or anything active for more than 4 ticks.
@@ -76,13 +100,15 @@ static func _dims(t: Dictionary, atk: Dictionary) -> Dictionary:
 ## Called by the world view when a telegraph leaves the sim's list: the shape flashes white if
 ## its hit landed, and fades if it was cut off (a stagger, a Shield Bash, a death).
 func add_ghost(t: Dictionary, m: Monster, resolved: bool) -> void:
-	var atk: Dictionary = {} if m == null else m.attack()
+	var atk: Dictionary = WorldView.attack_of(m)
+	var shape := String(t.get("shape", "cone"))
 	ghosts.append({
-		"shape": String(t.get("shape", "cone")),
+		"shape": shape,
 		"origin": Vector2(Fx.to_float(int(t["x"])), Fx.to_float(int(t["y"]))),
 		"aim": int(t.get("aim", 0)), "dims": _dims(t, atk), "resolved": resolved,
-		"colour": Pal.element(String(atk.get("type", "slashing"))), "t0": view.clock,
-		"hit": String(t.get("hit", "")),
+		"colour": Pal.element(String(atk.get("type", "slashing"))) if shape != "hall" or atk.has("type") else Pal.SOUL_LIGHT,
+		"t0": view.clock, "hit": String(t.get("hit", "")),
+		"hall": hall_rect(m) if shape == "hall" else Rect2(), "shelters": shelters(view.sim()) if shape == "hall" else [],
 	})
 
 
@@ -94,6 +120,12 @@ func _draw_ghosts() -> void:
 			continue
 		keep.append(g)
 		var k := 1.0 - age / GHOST_SECONDS
+		if String(g["shape"]) == "hall":
+			if bool(g["resolved"]):
+				var sh: Array[Rect2] = []
+				sh.assign(g["shelters"])
+				TelegraphPainter.paint_hall(self, g["hall"], g["origin"], sh, 1.0, g["colour"], String(g["hit"]), view.clock, k)
+			continue
 		if bool(g["resolved"]):
 			TelegraphPainter.paint(self, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 1.0,
 					g["colour"], String(g["hit"]), false, view.clock, k)
@@ -127,6 +159,49 @@ func _draw_snares(sim: Sim) -> void:
 		if s.disarm_ticks > 0 and s.disarm > 0:
 			var p := float(s.disarm_ticks) / float(s.disarm)
 			draw_arc(at, 12.0, -PI / 2.0, -PI / 2.0 + TAU * p, 24, Pal.LANTERN, 2.0)
+
+
+## Items lying on the ground (Sim.items): the item's icon on a shadow, the drop sparkle
+## (world:item_drop_sparkle) looping over it, and a ring in its owner's colour when only one
+## delver may take it.
+func _draw_items(sim: Sim) -> void:
+	var sparkle := String(FxBook.entry(FxBook.world_key("item_drop_sparkle")).get("cast", "fx/world_item_sparkle"))
+	for it in sim.items:
+		if not it.on_ground:
+			continue
+		var at := Vector2(Fx.to_float(it.x), Fx.to_float(it.y)).round()
+		var bob := roundf(sin(view.clock * 2.5 + float(it.id)) * 1.0)
+		_ellipse(at, 6.0, Pal.SHADOW)
+		if it.owner >= 0:
+			var colour := Pal.SLOT_COLOURS[it.owner % Pal.SLOT_COLOURS.size()]
+			draw_arc(at + Vector2(0, -1), 9.0, 0.0, TAU, 24, Color(colour, 0.6), 1.0)
+		var icon := item_icon(it.item)
+		var tex := SpriteBank.texture(icon) if not icon.is_empty() else null
+		if tex != null:
+			var size := Vector2(SpriteBank.frame_size(icon))
+			var scale_by := minf(1.0, 16.0 / maxf(size.x, size.y))
+			draw_texture_rect_region(tex, Rect2(at + Vector2(-size.x * scale_by / 2.0, -size.y * scale_by - 3.0 + bob), size * scale_by),
+					SpriteBank.region(icon, 0, 0))
+		else:
+			draw_circle(at + Vector2(0, -7 + bob), 4.0, Pal.LANTERN)
+		if SpriteBank.has(sparkle):
+			FxLayer.paint_strip(self, sparkle, 0, SpriteBank.loop_frame(sparkle, view.clock + float(it.id) * 0.3),
+					at + Vector2(0, -8 + bob), 0.0, false, Vector2.ONE, Color.WHITE)
+
+
+## The icon of an item id: icons/<id>, a relic's icons/relic_<number>, a weapon's or armour's
+## tier icon, or the unknown relic.
+static func item_icon(item_id: String) -> String:
+	if SpriteBank.has("icons/" + item_id):
+		return "icons/" + item_id
+	var def := Content.item(item_id)
+	var relic := "icons/relic_%d" % int(def.get("number", 0))
+	if SpriteBank.has(relic):
+		return relic
+	var eq := "icons/eq_%s_t%d" % [String(def.get("family", item_id)), int(def.get("tier", 1))]
+	if SpriteBank.has(eq):
+		return eq
+	return "icons/relic_unknown" if SpriteBank.has("icons/relic_unknown") else ""
 
 
 ## The ground shadows of the orbs the local delver can see; the orbs float above, in FxLayer.

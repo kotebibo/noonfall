@@ -19,6 +19,7 @@ var kind: int = KIND_DELVER
 var prefix: String = ""                     # "delver/human_vanguard", "monster/goblin", "boss/hoarfang"
 var entity: int = -1                        # delver slot or monster id
 var look: int = 0
+var tier: int = 1                           # the gear tier drawn over a delver (its weapon's tier)
 var mat: ShaderMaterial = null
 var phase: float = 0.0                      # desynchronises idle and walk cycles
 var flash_until: float = -1.0
@@ -33,10 +34,11 @@ var fade: float = 1.0
 var outline: Color = Color(1, 1, 1, 0)
 
 
-func setup_delver(slot: int, race: String, class_id: String, look_index: int) -> void:
+func setup_delver(slot: int, race: String, class_id: String, look_index: int, gear_tier: int = 1) -> void:
 	kind = KIND_DELVER
 	entity = slot
 	look = look_index
+	tier = clampi(gear_tier, 1, 5)
 	prefix = "delver/%s_%s" % [race, class_id]
 	if not SpriteBank.has(prefix + "_idle"):
 		prefix = "delver/human_%s" % class_id
@@ -73,6 +75,8 @@ func show_frame(key: String, row: int, frame_index: int, flip: bool) -> void:
 	if key != strip:
 		texture = SpriteBank.texture(key)
 		strip = key
+		if kind == KIND_DELVER:
+			SpriteBank.set_gear(mat, key, tier)
 	var one_row := SpriteBank.rows(key) == 1
 	var r := 0 if one_row else row
 	var f := flip and not one_row
@@ -83,6 +87,13 @@ func show_frame(key: String, row: int, frame_index: int, flip: bool) -> void:
 	offset = Vector2(-(float(size.x) - piv.x) if f else -piv.x, -piv.y)
 	footstep = frame_index != frame_shown and key.ends_with("_walk") and (frame_index == 1 or frame_index == 3)
 	frame_shown = frame_index
+
+
+## Changes the gear tier shown (the art preview turns through all five).
+func set_tier(gear_tier: int) -> void:
+	tier = clampi(gear_tier, 1, 5)
+	if not strip.is_empty():
+		SpriteBank.set_gear(mat, strip, tier)
 
 
 func hit(clock: float) -> void:
@@ -237,18 +248,18 @@ func _corpse_fade(m: Monster, clock: float) -> float:
 	return clampf(1.0 - gone / CORPSE_FADE, 0.0, 1.0)
 
 
-## The strip of the attack under way. Monsters have one attack strip; Hoarfang has one per
-## pattern attack (cleave, charge, icefall, howl).
+## The strip of the attack under way. A monster has "attack" and may have "attack2" for its
+## second kind of attack; a warden or lord has one strip per move ("boss/hoarfang_icefall").
 func _attack_key(m: Monster) -> String:
 	if kind != KIND_BOSS:
+		var fx_key := FxBook.monster_attack_key(m.kind, m.attack(), m.def)
+		if fx_key.ends_with(":attack2") and SpriteBank.has(prefix + "_attack2"):
+			return prefix + "_attack2"
 		return prefix + "_attack"
-	var id := String(m.attack().get("id", ""))
+	var id := String(WorldView.attack_of(m).get("id", ""))
 	if SpriteBank.has("%s_%s" % [prefix, id]):
 		return "%s_%s" % [prefix, id]
-	for part: String in ["cleave", "charge", "icefall", "howl"]:
-		if id.contains(part):
-			return "%s_%s" % [prefix, part]
-	return prefix + "_cleave"
+	return prefix + "_idle"
 
 
 # ------------------------------------------------------------------ the training dummy

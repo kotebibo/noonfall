@@ -4,6 +4,12 @@ extends Node
 ## character moments in the engine.
 ##   godot --path game res://scenes/world/world_preview.tscn -- --party 5
 ##   ... -- --shots ../shots/run_a.png@4,../shots/run_b.png@9   (PreviewCapture)
+##   ... -- --rift 1 --tier 4 --fast 6 --tick-shots ../shots/rime 3000,5200
+##   ... -- --rift 1 --arena --bon 400 --tick-shots ../shots/hoarfang 200,400
+##        (--rift: 0 training yard, 1 the Rimehollow, 2 the Lantern Caves; --tier: draw the
+##        party's gear at that tier; --fast: step the sim that many times faster; --bon: the
+##        sheets' BON, for a party that lives long enough to watch a warden's whole pattern;
+##        --stats STR=300,BON=400: any sub-stats of the sheets)
 ## Presentation only: the run is an ordinary Sim stepped by a LocalDriver.
 
 const PARTY: Array[Dictionary] = [
@@ -31,11 +37,31 @@ func _ready() -> void:
 		sheet["race"] = p["race"]
 		sheet["look"] = p["look"]
 		sheet["name"] = p["name"]
+		var bon := args.find("--bon")
+		if bon >= 0 and bon + 1 < args.size():
+			# A deeper body for the sheet (an input, like any sheet): to watch a long fight through.
+			(sheet["stats"] as Dictionary)["BON"] = int(args[bon + 1])
+		var stats := args.find("--stats")
+		if stats >= 0 and stats + 1 < args.size():
+			for pair: String in args[stats + 1].split(","):
+				var kv := pair.split("=")
+				if kv.size() == 2:
+					(sheet["stats"] as Dictionary)[kv[0]] = int(kv[1])
 		if not args.has("--veteran"):
 			# Fresh characters: every kill is a first kill, every slot is open for its orb.
 			sheet["firstKills"] = []
 			sheet["essences"] = []
 		party.append({"slot": i, "sheet": sheet})
+	var rift := 0
+	var rift_at := args.find("--rift")
+	if rift_at >= 0 and rift_at + 1 < args.size():
+		rift = int(args[rift_at + 1])
+	if args.has("--arena"):
+		rift = _stage_arena(rift)
+	var fast := args.find("--fast")
+	if fast >= 0 and fast + 1 < args.size():
+		Engine.physics_ticks_per_second = 30 * maxi(1, int(args[fast + 1]))
+		Engine.max_physics_steps_per_frame = 64
 	var run_seed := PackedByteArray()
 	for k in 32:
 		run_seed.append((k * 37 + 11) & 0xFF)
@@ -45,15 +71,37 @@ func _ready() -> void:
 	world = WorldView.new()
 	add_child(world)
 	world.bind(driver, null)
+	var tier := args.find("--tier")
+	if tier >= 0 and tier + 1 < args.size():
+		world.tier_override = clampi(int(args[tier + 1]), 1, 5)
 	world.moment.connect(func(kind: String, info: Dictionary) -> void: print("MOMENT ", kind, " ", info))
 	driver.local_slot = 0
-	driver.sim = Sim.create({"seed": run_seed, "rift": 0, "party": party})
+	driver.sim = Sim.create({"seed": run_seed, "rift": rift, "party": party})
 	driver.started.emit(driver.sim)
 	var shots := args.find("--tick-shots")
 	if shots >= 0 and shots + 2 < args.size():
 		_shoot_at_ticks(args[shots + 1], args[shots + 2])
 	else:
 		PreviewCapture.run(self)
+
+
+## `--arena`: a sealed rift's party starts in its warden's arena (a preview-only copy of the
+## rift's content with the arena listed first, so the start row falls in it), to watch the
+## warden's whole pattern without walking the rift. The same staging the sim's tests use: a
+## content entry, never a change to a running Sim.
+static func _stage_arena(rift_number: int) -> int:
+	var rift: Dictionary = Content.rift_by_number(rift_number).duplicate(true)
+	if not rift.has("map"):
+		return rift_number
+	var map: Dictionary = rift["map"]
+	var rooms: Array = map["rooms"]
+	var arena: Dictionary = rooms[rooms.size() - 1]
+	rooms.remove_at(rooms.size() - 1)
+	rooms.push_front(arena)
+	map["spawn_row"] = int(arena["y"]) + int(arena["h"]) - 3
+	rift["number"] = 950 + rift_number
+	Content.table("rifts")["preview_arena_%d" % rift_number] = rift
+	return 950 + rift_number
 
 
 ## `--tick-shots <dir> <t1,t2,...>`: a screenshot on the first frame drawn at or after each tick.
