@@ -1,0 +1,7 @@
+{
+  "1": { "band": 1, "floors": [1, 2], "entry_level": 2, "level_cap": 3, "best_grade": 7, "warden": "hoarfang", "heavy": 52, "baseline_hp": 170, "rift": 1, "race_mechanic_cap": 40 },
+  "2": { "band": 2, "floors": [3, 4], "entry_level": 4, "level_cap": 5, "best_grade": 5, "warden": "the_last_vigil", "heavy": 76, "baseline_hp": 240, "rift": 0, "race_mechanic_cap": 80 },
+  "3": { "band": 3, "floors": [5], "entry_level": 6, "level_cap": 6, "best_grade": 4, "warden": "hael", "heavy": 85, "baseline_hp": 270, "rift": 0, "race_mechanic_cap": 120 },
+  "4": { "band": 4, "floors": [6, 7], "entry_level": 7, "level_cap": 8, "best_grade": 3, "warden": "", "heavy": 95, "baseline_hp": 300, "rift": 0, "race_mechanic_cap": 160 },
+  "5": { "band": 5, "floors": [8, 9, 10], "entry_level": 9, "level_cap": 10, "best_grade": 1, "warden": "ocul", "heavy": 115, "baseline_hp": 360, "rift": 0, "race_mechanic_cap": 200 }
+}
