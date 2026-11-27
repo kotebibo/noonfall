@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "b6365f3e9d624feb0aeaca0bcbb05a3ca073a18ee9dfdcf05fef7e52fbdb4f6b"
+const GOLDEN_HASH := "0c6e26bc7baa34a65e0b3eea220b97544dd955be6e1670a56b02898088d010ee"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -42,7 +42,8 @@ func _init() -> void:
 		"caves_packs", "caves_meet_all_three", "caves_timer", "rimehollow_map", "hypothermia", "braziers",
 		"doors_and_seal", "rimehollow_spoils", "rimehollow_walk", "hoarfang_health", "hoarfang_rotation",
 		"hoarfang_phases", "hoarfang_charge", "hoarfang_icefall", "hoarfang_howl", "hoarfang_enrage",
-		"hoarfang_loot", "hoarfang_never_dodging", "dodge_and_stamina",
+		"hoarfang_loot", "hoarfang_never_dodging", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
+		"stamina_hundredths", "sprint", "fifth_hit_floor", "dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
 	]:
@@ -688,7 +689,7 @@ func _test_guard() -> void:
 	m.threat[0] = 10
 	_eq(Ai.counted_threat(sim, m, 0), 30, "threat counts x3 while Guard is raised")
 	_eq(m.threat[0], 10, "the stored number does not change")
-	d.stamina30 = 50 * 30
+	d.stamina100 = 50 * 100
 	for _k in 60:
 		_press(sim, SimInput.HEAVY_GUARD)
 	_eq(d.stamina(), 50, "no stamina returns while Guard is raised")
@@ -840,7 +841,7 @@ func _test_steady_aim() -> void:
 func _test_winded_refuses() -> void:
 	var sim := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 100}], [_dummy(400, 250)])
 	var d := sim.delvers[0]
-	d.stamina30 = 13 * 30
+	d.stamina100 = 13 * 100
 	_press(sim, 0)
 	_check(d.winded, "under 10% of 132 stamina is exhausted")
 	_press(sim, Delver.ACTIVE_KEY)
@@ -851,10 +852,10 @@ func _test_winded_refuses() -> void:
 	var x0 := d.x
 	_press(sim, 0, 0, 1)
 	_eq(d.x - x0, ((d.speed / 2) << 16) / Fx.TICKS, "half speed while exhausted")
-	d.stamina30 = 32 * 30
+	d.stamina100 = 32 * 100
 	_press(sim, 0)
 	_check(d.winded, "still exhausted below 25%")
-	d.stamina30 = 33 * 30
+	d.stamina100 = 33 * 100
 	_press(sim, 0)
 	_check(not d.winded, "recovered at 25% (33 of 132)")
 
@@ -1202,7 +1203,12 @@ func _test_goblin() -> void:
 	var sim := _arena_sheets([_bare("vanguard_b1")], [{"x": 100, "y": 100}],
 			[{"kind": "goblin", "x": 115, "y": 100, "role": "normal", "engaged": true}])
 	var g := sim.monsters[0]
-	var events := _run_events(sim, 280)
+	var events: Array = []
+	for _k in 280:      # the rhythm is the pattern in reach: hold the delver where it stands
+		sim.delvers[0].x = 100 << 16
+		sim.delvers[0].y = 100 << 16
+		sim.step(SimInput.neutral())
+		events.append_array(sim.events)
 	_eq(_gaps(events, g.id).slice(0, 4), [38, 38, 54, 38] as Array[int], "Jab, Jab, Lunging Stab, repeat: 130 ticks a pattern")
 	var tele := _of(events, "telegraph_start")
 	_eq([String(tele[0]["attack"]), String(tele[1]["attack"]), String(tele[2]["attack"])], ["jab", "jab", "lunging_stab"], "in order")
@@ -1396,7 +1402,12 @@ func _test_yeti() -> void:
 	var sim := _arena_sheets([_bare("vanguard_b1")], [{"x": 100, "y": 100}],
 			[{"kind": "yeti", "x": 120, "y": 100, "role": "normal", "engaged": true}])
 	var y := sim.monsters[0]
-	var events := _run_events(sim, 330)
+	var events: Array = []
+	for _k in 330:      # in reach: hold the delver where it stands
+		sim.delvers[0].x = 100 << 16
+		sim.delvers[0].y = 100 << 16
+		sim.step(SimInput.neutral())
+		events.append_array(sim.events)
 	_eq(_gaps(events, y.id).slice(0, 3), [40, 30, 80] as Array[int], "Claw, Claw, Frost Slam: the 150-tick rhythm")
 	var hits := _hits_on(events, 0)
 	_eq(hits.slice(0, 3), [19 * 100 / 106, 19 * 100 / 106, 60] as Array[int], "Claws of 19 slashing; Frost Slam 60 cold (MR 0)")
@@ -2176,34 +2187,21 @@ func _test_rimehollow_walk() -> void:
 
 
 func _walk_rimehollow(seed_tag: int) -> void:
-	var sim := _rime(["vanguard_b1", "striker_b1", "ranger_b1"] as Array[String], seed_tag, false)
-	var spots := {0: [10, 48], 1: [21, 48], 2: [10, 48]}
+	# The route: the reference pilot (T-029's Pilot.decide, patience 0) follows the open doors,
+	# lights the hall fires, keeps warm and fights its way to a sealed arena. The sheets carry
+	# deep health so this tests the rift's route (doors, fires, seal), not the pilot's dodging,
+	# which T-029 and the Margin Rule test (T-010) measure on the bare Baselines.
+	var party: Array = []
+	var ids: Array[String] = ["vanguard_b1", "striker_b1", "ranger_b1"]
+	for k in 3:
+		var s := Content.baseline(ids[k]).duplicate(true)
+		s["stats"]["BON"] = 200
+		party.append({"slot": k, "sheet": s})
+	var sim := Sim.create({"seed": _seed(seed_tag), "rift": RIME, "party": party})
 	while sim.seal_tick < 0 and not sim.is_over() and sim.tick < 9000:
 		var row := PackedByteArray()
 		for d in sim.delvers:
-			var rec := SimInput.neutral()
-			var hall_open := bool(_door(sim, "hall_den")["open"])
-			var den_open := bool(_door(sim, "den_arena")["open"])
-			var room := "hall" if not hall_open else ("den" if not den_open else "arena")
-			var fight := false
-			for m in sim.monsters:
-				if m.alive() and String(m.def.get("room", "")) == room and room != "arena":
-					fight = true
-			if not d.alive():
-				rec = SimInput.neutral()
-			elif fight:
-				rec = Pilot.record(sim, d.slot)
-			elif room == "hall":
-				var spot: Array = spots[d.slot]
-				var gx := (int(spot[0]) * 16 + 8) << 16
-				var gy := (int(spot[1]) * 16 + 8) << 16
-				if Geo.dist2_px(d.x, d.y, gx, gy) <= 36:
-					rec = SimInput.pack(0, 0, SimInput.INTERACT, 0)
-				else:
-					rec = _walker(sim, d, gx, gy)
-			else:
-				rec = _walker(sim, d, (16 * 16) << 16, (10 * 16) << 16)
-			row.append_array(rec)
+			row.append_array(Pilot.decide(sim, d.slot, 0))
 		sim.step(row)
 	_check(sim.seal_tick > 0, "seed %d: the party reaches the arena and it seals (tick %d)" % [seed_tag, sim.seal_tick])
 	var inside := 0
@@ -2438,7 +2436,7 @@ func _test_hoarfang_charge() -> void:
 
 
 func _test_hoarfang_icefall() -> void:
-	var sim := _hall(["vanguard_b1", "striker_b1"] as Array[String], 77, 600)
+	var sim := _hall(["vanguard_b1", "striker_b1"] as Array[String], 77)
 	_no_pillars(sim)
 	var w := _warden(sim)
 	w.w_started = true
@@ -2598,6 +2596,204 @@ func _test_hoarfang_never_dodging() -> void:
 	_eq(int(sim.result()["clearTick"]), 0, "no clear tick")
 
 
+func _test_heavy_attacks() -> void:
+	# Twin blades: HEAVY_GUARD is the heavy. 8 + 3 + 16 ticks (recovery after AGI 14: 14), 15 stamina.
+	var sim := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 100}], [_dummy(120, 100), _dummy(400, 250)])
+	var d := sim.delvers[0]
+	sim.monsters[0].aim = 128
+	var starts: Array[int] = []
+	var strikes: Array[int] = []
+	for k in 30:
+		sim.step(SimInput.pack(0, 0, SimInput.HEAVY_GUARD if k == 0 else 0, 0))
+		for e: Dictionary in sim.events:
+			if e["type"] == "attack_start":
+				starts.append(k)
+				_check(bool(e["heavy"]), "a heavy")
+			if e["type"] == "attack_strike":
+				strikes.append(k)
+	_eq(strikes, [8] as Array[int], "a heavy lands after its doubled wind-up of 8")
+	_eq(d.stamina(), 132 - 15, "a heavy costs 15 stamina")
+	_eq(sim.monsters[0].hp, 300 - 17, "base x 2: 14 x 126 / 100 = 17, the canon's Striker heavy")
+	_eq(d.heavy_recovery, 16 * (200 - 14) / 200, "its recovery is doubled (16, then Agility)")
+	# Vanguard: attack pressed while Guard is up is the heavy, and lowers the shield.
+	var v := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [_dummy(120, 100), _dummy(400, 250)])
+	var vd := v.delvers[0]
+	v.monsters[0].aim = 128
+	for _k in 3:
+		v.step(SimInput.pack(0, 0, SimInput.HEAVY_GUARD, 0))
+	_check(vd.guarding, "Guard up")
+	v.step(SimInput.pack(0, 0, SimInput.HEAVY_GUARD | SimInput.ATTACK, 0))
+	_check(vd.heavy and vd.state == Delver.ST_WINDUP and not vd.guarding, "attack in Guard is the heavy; the shield is down")
+	for _k in 14:
+		v.step(SimInput.pack(0, 0, SimInput.HEAVY_GUARD, 0))
+	_eq(v.monsters[0].hp, 300 - 22, "the Vanguard's heavy: 20 x 113 / 100 = 22")
+	_check(not vd.guarding, "and the shield stays down for the heavy's whole length")
+	# The bow's heavy arrow: 200% of base.
+	var r := _arena(["ranger_b1"] as Array[String], [{"x": 100, "y": 100}], [_dummy(160, 100), _dummy(400, 250)])
+	r.step(SimInput.pack(0, 0, SimInput.HEAVY_GUARD, 0))
+	for _k in 40:
+		r.step(SimInput.neutral())
+	_eq(r.monsters[0].hp, 300 - 22, "a heavy arrow: 20 x 114 / 100 = 22")
+	# Exhausted: no heavy. A heavy staggers a monster's wind-up for 10 ticks.
+	var w := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 100}], [_dummy(400, 250)])
+	w.delvers[0].stamina100 = 1000
+	w.step(SimInput.neutral())
+	w.step(SimInput.pack(0, 0, SimInput.HEAVY_GUARD, 0))
+	_eq(w.delvers[0].state, Delver.ST_IDLE, "no heavy while exhausted")
+	var g := _arena_sheets([_bare("striker_b1")], [{"x": 100, "y": 100}], [{"kind": "goblin", "x": 115, "y": 100, "role": "normal", "engaged": true}])
+	var gob := g.monsters[0]
+	while gob.state != Monster.ST_WINDUP:
+		g.step(SimInput.neutral())
+	g._hit_monster(g.delvers[0], gob, 200, true)
+	_eq([gob.state, gob.stagger_len], [Monster.ST_STAGGER, 10], "a heavy staggers for 10")
+
+
+func _test_critical_hits() -> void:
+	var lucky := _bare("striker_b1")
+	lucky["stats"]["LCK"] = 60
+	var sim := _arena_sheets([lucky], [{"x": 100, "y": 100}], [_dummy(115, 100)])
+	var d := sim.delvers[0]
+	_eq(d.crit_chance(), 15, "LCK 60: 15%")
+	lucky["stats"]["LCK"] = 200
+	_eq(Delver.from_sheet(0, lucky).crit_chance(), 15, "capped at 15")
+	lucky["stats"]["LCK"] = 30
+	_eq(Delver.from_sheet(0, lucky).crit_chance(), 7, "LCK 30: 30 / 4 = 7")
+	_eq(Delver.from_sheet(0, _bare("striker_b1")).crit_chance(), 0, "the Baselines never crit (LCK 0)")
+	var replica := Rng.slot_stream(_seed(32), Rng.STREAM_CRIT, 0)
+	var m := sim.monsters[0]
+	m.aim = 128
+	var crits := 0
+	var want := 0
+	var amounts := {}
+	for _k in 400:
+		m.hp = 300
+		sim.events.clear()
+		sim._hit_monster(d, m, 100)
+		var e: Dictionary = sim.events.filter(func(ev: Dictionary) -> bool: return ev["type"] == "hit")[0]
+		if e.has("crit"):
+			crits += 1
+		if replica.below(100) < 15:
+			want += 1
+		amounts[int(e["amount"])] = true
+	_eq(crits, want, "one draw per hit from the slot's own stream (%d crits)" % crits)
+	_check(amounts.has(8) and amounts.has(12), "a light hit of 8 crits for 8 x 150 / 100 = 12")
+
+
+func _test_hit_stun() -> void:
+	var sim := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [_dummy(130, 100), _dummy(400, 250)])
+	var d := sim.delvers[0]
+	var m := sim.monsters[0]
+	sim.hurt_delver(d, 14, m, "slashing", "light")
+	_eq(d.hitstun_ticks, 6 - 1, "a light hit stuns 6 ticks, less 1 for PAIN 10")
+	var x0 := d.x
+	sim.step(SimInput.pack(1, 0, 0, 0))
+	_eq(d.x, x0, "a hit-stunned delver cannot act")
+	for _k in 5:
+		sim.step(SimInput.neutral())
+	_eq([d.hitstun_ticks, d.steady_ticks], [0, 19], "then it is steady for 20 ticks (one has passed)")
+	sim.hurt_delver(d, 45, m, "piercing", "heavy")
+	_eq(d.hitstun_ticks, 0, "a steady delver takes no stun")
+	for _k in 20:
+		sim.step(SimInput.neutral())
+	var px := d.x
+	sim.hurt_delver(d, 45, m, "piercing", "heavy")
+	_eq(d.hitstun_ticks, 12 - 1, "a heavy hit stuns 12, less 1")
+	_eq(px - d.x, (24 * 90 / 100) << 16, "and pushes 24 px along the hit, less 10% for WGT 10")
+	var crush := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 100}], [_dummy(130, 100)])
+	crush.hurt_delver(crush.delvers[0], 10, crush.monsters[0], "blunt", "crushing")
+	_eq(crush.delvers[0].hitstun_ticks, 18 - 1, "a crushing hit stuns 18, less 1 (PAIN 10)")
+
+
+func _test_fixed_roll() -> void:
+	for id: String in ["vanguard_b1", "striker_b1"]:
+		var sim := _arena([id] as Array[String], [{"x": 100, "y": 100}], [_dummy(400, 250)])
+		var d := sim.delvers[0]
+		var chilled := id == "striker_b1"
+		if chilled:
+			d.chill_ticks = 100
+		var x0 := d.x
+		sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
+		var n := d.roll_ticks
+		for _k in n:
+			sim.step(SimInput.neutral())
+		_eq(d.x - x0, 56 << 16, "%s: the roll covers 56 px%s" % [id, " even Chilled" if chilled else ""])
+		_eq(n, 14 if id == "vanguard_b1" else 13, "%s: FLX %d leaves a roll of %d ticks" % [id, d.stat("FLX"), n])
+	var gap := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [_dummy(400, 250)])
+	var g := gap.delvers[0]
+	gap.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
+	var refused := true
+	var taken := false
+	for k in range(1, 22):
+		gap.step(SimInput.pack(1, 0, SimInput.DODGE, 0) if k == 19 or k == 21 else SimInput.neutral())
+		var rolled := gap.events.any(func(e: Dictionary) -> bool: return e["type"] == "dodge")
+		if k == 19:
+			refused = not rolled
+		if k == 21:
+			taken = rolled
+	_check(refused, "a press 19 ticks after the first roll is refused")
+	_check(taken and g.stamina() >= 0, "21 ticks after it (10 after immunity ends), a new roll starts")
+
+
+func _test_stamina_hundredths() -> void:
+	var sim := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [_dummy(400, 250)])
+	var d := sim.delvers[0]
+	_eq(Delver.STAMINA_PULSE * (100 + d.stat("END")) / 100, 232, "the Vanguard's pulse: 200 x 116 / 100 = 232 hundredths")
+	d.stamina100 = 3000
+	sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
+	_eq(d.stamina(), 5, "it rolls at 30 and lands on 5")
+	var winded := 1
+	while d.winded and winded < 200:
+		sim.step(SimInput.neutral())
+		winded += 1
+	_eq(winded - 1, 69, "winded for 69 ticks: 30 idle, then 13 pulses of 3")
+	d.stamina100 = 0
+	d.idle_ticks = 0
+	var full := 0
+	while d.stamina100 < d.max_stamina * 100 and full < 400:
+		sim.step(SimInput.neutral())
+		full += 1
+	_eq(full, 30 + 57 * 3, "a full bar from 0: 30 idle ticks and 57 pulses")
+
+
+func _test_sprint() -> void:
+	var sim := _arena(["vanguard_b1"] as Array[String], [{"x": 60, "y": 100}], [_dummy(460, 270)])
+	var d := sim.delvers[0]
+	sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
+	for _k in d.roll_ticks:
+		sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
+	var x0 := d.x
+	var st := d.stamina100
+	sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
+	_check(d.idle_ticks == 0, "holding the roll button while moving sprints (and is not idle)")
+	_eq(d.x - x0, (96 << 16) / Fx.TICKS, "at 96 px a second")
+	_eq(st - d.stamina100, 50, "for 1 stamina every 2 ticks")
+	d.stamina100 = 1000
+	sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
+	var x1 := d.x
+	sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
+	_eq(d.x - x1, ((72 / 2) << 16) / Fx.TICKS, "no sprint while exhausted: half a walk")
+
+
+func _test_fifth_hit_floor() -> void:
+	var sheet := _bare("vanguard_b1")
+	sheet["stats"]["BON"] = 200
+	var rift := Sim.create({"seed": _seed(90), "rift": RIME, "party": [{"slot": 0, "sheet": sheet}]})
+	var d := rift.delvers[0]
+	var hp := d.hp
+	rift.hurt_delver(d, 52, rift.monsters[0], "slashing", "heavy")
+	_eq(hp - d.hp, (d.max_hp + 4) / 5, "in a sealed rift a heavy-class hit removes at least max HP / 5")
+	d.steady_ticks = 0
+	d.hitstun_ticks = 0
+	hp = d.hp
+	rift.hurt_delver(d, 14, rift.monsters[0], "slashing", "light")
+	_eq(hp - d.hp, 14 * 100 / 106, "a light hit does not")
+	var yard := Sim.create({"seed": _seed(90), "rift": 0, "party": [{"slot": 0, "sheet": sheet}]})
+	var yd := yard.delvers[0]
+	hp = yd.hp
+	yard.hurt_delver(yd, 52, yard.monsters[0], "slashing", "heavy")
+	_eq(hp - yd.hp, 52 * 100 / 106, "outside sealed rifts there is no floor")
+
+
 func _test_dodge_and_stamina() -> void:
 	var sim := Sim.create(_config(["striker_b1"] as Array[String], 5))
 	var d := sim.delvers[0]
@@ -2609,7 +2805,7 @@ func _test_dodge_and_stamina() -> void:
 	sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
 	_check(d.immune(), "immune early in the roll")
 	_check(d.x > x0, "the roll moves the delver")
-	for _t in Delver.DODGE_TICKS:
+	for _t in d.roll_length():
 		sim.step(SimInput.pack(0, 0, SimInput.DODGE, 0))
 	_eq(d.state, Delver.ST_IDLE, "the roll ends; a held button does not roll again")
 	for _t in 200:

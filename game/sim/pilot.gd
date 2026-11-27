@@ -188,7 +188,7 @@ static func _choose_record(sim: Sim, slot: int, patience: int) -> PackedByteArra
 				if int(pick["remaining"]) > 5:
 					return SimInput.pack(Geo.move_for(sidestep), away, 0, 0)
 				away = sidestep
-			if d.stamina30 >= Delver.DODGE_COST * 30 and not d.winded:
+			if d.stamina100 >= Delver.DODGE_COST * 100 and not d.winded:
 				return SimInput.pack(Geo.move_for(away), away, SimInput.DODGE, 0)
 			if _can_use_active(d) and d.active_id() == "sidestep":
 				return SimInput.pack(Geo.move_for(away), away, Delver.ACTIVE_KEY, 0)
@@ -581,4 +581,4 @@ static func _can_use_active(d: Delver) -> bool:
 	var cost := int(d.active.get("cost", 0))
 	if String(d.active.get("resource", "stamina")) == "soul":
 		return d.soul >= cost
-	return d.stamina30 >= cost * 30
+	return d.stamina100 >= cost * 100
