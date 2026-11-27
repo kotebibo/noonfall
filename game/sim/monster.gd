@@ -76,6 +76,18 @@ var poison_ticks: int = 0        # light poison from a delver's Tainted Shot
 var poison_age: int = 0
 var poison_slot: int = -1        # the delver whose poison it is: the kill is theirs
 var stun_immune: int = 0         # a stun, and 90 ticks after it, admit no new stun
+# a warden's pattern (warden.gd)
+var w_started: bool = false      # the fight clock has started
+var w_phase: int = 0
+var w_clock: int = 0             # tick inside the phase's cycle
+var w_act: int = -1              # the rotation entry under way
+var w_roar: int = 0              # ticks of roar left (a phase change)
+var w_roar_len: int = 0
+var w_daze: int = 0              # ticks of Daze left; the clock is frozen
+var w_end_x: int = 0             # where the Charge's line ends
+var w_end_y: int = 0
+var w_charge_pillar: int = -1    # the pillar the Charge will meet, or -1
+var w_dashing: bool = false
 
 
 static func spawn(entity_id: int, kind_id: String, px: int, py: int, players: int, role_name: String) -> Monster:
@@ -244,3 +256,14 @@ func write_state(w: StateWriter) -> void:
 	w.i(poison_age)
 	w.i(poison_slot)
 	w.i(stun_immune)
+	w.b(w_started)
+	w.i(w_phase)
+	w.i(w_clock)
+	w.i(w_act)
+	w.i(w_roar)
+	w.i(w_roar_len)
+	w.i(w_daze)
+	w.i(w_end_x)
+	w.i(w_end_y)
+	w.i(w_charge_pillar)
+	w.b(w_dashing)

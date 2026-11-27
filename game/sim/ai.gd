@@ -31,7 +31,10 @@ static func thinks(sim: Sim, m: Monster) -> bool:
 static func step(sim: Sim, m: Monster) -> void:
 	if not m.alive():
 		return
-	if String(m.def.get("behaviour", "none")) != "none":
+	var behaviour := String(m.def.get("behaviour", "none"))
+	if behaviour == "warden":
+		Warden.step(sim, m)
+	elif behaviour != "none":
 		_step(sim, m, thinks(sim, m))
 	m.tick_statuses()   # after acting, so a 45-tick Root holds for 45 of the monster's ticks
 

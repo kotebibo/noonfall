@@ -127,6 +127,8 @@ var snare_id: int = -1           # this delver's Snare Trap, if one is out
 var cold: int = 0                # hypothermia stacks, 0 to 1,200 (the Rimehollow only)
 var frozen_ticks: int = 0        # ticks spent Frozen: 3 fixed damage every 30
 var hit_tick: int = -1           # the last tick a hit landed on it (breaks a brazier channel)
+var stun_ticks: int = 0          # Stun: no input is accepted
+var stun_immune: int = 0         # hard control: no new stun for 90 ticks after one ends
 
 
 ## A delver from a C9 sheet that Sheet.check has passed. Stats come from the sheet;
@@ -333,6 +335,8 @@ func write_state(w: StateWriter) -> void:
 	w.i(cold)
 	w.i(frozen_ticks)
 	w.i(hit_tick)
+	w.i(stun_ticks)
+	w.i(stun_immune)
 	for code in Content.stat_order():
 		w.i(stat(code))
 
