@@ -43,7 +43,7 @@ func _init() -> void:
 		"doors_and_seal", "rimehollow_spoils", "rimehollow_walk", "hoarfang_health", "hoarfang_rotation",
 		"hoarfang_phases", "hoarfang_charge", "hoarfang_icefall", "hoarfang_howl", "hoarfang_enrage",
 		"hoarfang_loot", "hoarfang_never_dodging", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
-		"stamina_hundredths", "sprint", "fifth_hit_floor", "dodge_and_stamina",
+		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "margin_hits", "dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
 	]:
@@ -2792,6 +2792,92 @@ func _test_fifth_hit_floor() -> void:
 	hp = yd.hp
 	yard.hurt_delver(yd, 52, yard.monsters[0], "slashing", "heavy")
 	_eq(hp - yd.hp, 52 * 100 / 106, "outside sealed rifts there is no floor")
+
+
+## The deal (C10, Character Creation) on 300 creation seeds: always 900 bp, inside every
+## creation cap, every floor met, the edge from 10 to 19, and the level-1 ranges the note promises.
+func _test_deal_invariants() -> void:
+	var seed := _sha(["noonfall deal test"])
+	_eq(Deal.deal(seed), Deal.deal(seed), "one creation seed always deals the same character")
+	var rows: Array = Content.table("stats")["stats"]
+	var bp := {}
+	var caps := {}
+	var floors := {}
+	for row: Dictionary in rows:
+		bp[String(row["code"])] = int(row["bp"])
+		caps[String(row["code"])] = int(row["cap"])
+		floors[String(row["code"])] = int(row["floor"])
+	var counts := {}
+	var bad := 0
+	for k in 300:
+		var dealt := Deal.deal(_sha(["deal", str(k)]))
+		var stats: Dictionary = dealt["stats"]
+		var race := Content.race(String(dealt["race"]))
+		var total := 0
+		var ok := not race.is_empty()
+		for code: String in stats:
+			total += int(bp[code]) * int(stats[code])
+			ok = ok and int(stats[code]) <= int(caps[code])
+		for code: String in floors:
+			var need := maxi(int(floors[code]), int((race.get("floors", {}) as Dictionary).get(code, 0)))
+			ok = ok and int(stats.get(code, 0)) >= need
+		var edge := int(stats.get("STR", 0)) + maxi(int(stats.get("CUT", 0)), int(stats.get("WGT", 0)))
+		var hp := 120 + 3 * int(stats.get("BON", 0))
+		var stamina := 100 + 2 * int(stats.get("END", 0))
+		ok = ok and total == 900 and edge >= 10 and edge <= 19
+		ok = ok and hp >= 150 and hp <= 210 and stamina >= 120 and stamina <= 180
+		ok = ok and int(stats.get("AGI", 0)) >= 4 and int(stats.get("AGI", 0)) <= 16 and int(stats.get("LCK", 0)) / 4 <= 4
+		ok = ok and 10 * (100 + edge) / 100 == 11
+		ok = ok and Sheet.ELEMENTS.has(dealt["attuned"]) and Sheet.ELEMENTS.has(dealt["warded"]) and Sheet.ZONES.has(dealt["zone"])
+		if not ok:
+			bad += 1
+			if bad == 1:
+				print("      bad deal %d: %s" % [k, str(dealt)])
+		counts[dealt["race"]] = int(counts.get(dealt["race"], 0)) + 1
+	_eq(bad, 0, "every deal: 900 bp, caps, floors, edge 10 to 19, HP 150 to 210, stamina 120 to 180, a light hit of 11")
+	_check(int(counts.get("human", 0)) > 60 and int(counts.get("human", 0)) < 120, "about 30 in 100 are Humans (%d of 300)" % int(counts.get("human", 0)))
+	_check(int(counts.get("dragonkin", 0)) < 35, "about 5 in 100 are Dragonkin (%d of 300)" % int(counts.get("dragonkin", 0)))
+	_eq(counts.size(), 6, "all six races are dealt")
+	# A dealt character takes a class and plays: its sheet is a C9 sheet.
+	var d := Deal.deal(seed)
+	var sheet := {"asset": "dealt", "name": "Dealt", "race": d["race"], "class": "striker", "look": 0, "level": 1, "xp": 0,
+			"stats": d["stats"], "attuned": d["attuned"], "warded": d["warded"], "zone": d["zone"], "firstKills": [], "essences": [],
+			"items": [{"id": "twin_blades", "count": 1}]}
+	_eq(Sheet.check(sheet), "", "a dealt character with a class is a C9 sheet")
+
+
+## The Margin Rule, M2's hit window for band I (The Margin Rule): every Baseline sheet survives
+## exactly three benchmark heavy hits; every legal character (corners and 200 dealt, trained and
+## essenced) survives two to four. The clear-time bounds wait for T-029's flawless pilot.
+func _test_margin_hits() -> void:
+	var b := Margin.band(1)
+	_eq([int(b["heavy"]), int(b["entry_level"]), int(b["level_cap"]), int(b["best_grade"])], [52, 2, 3, 7], "band I: heavy 52, levels 2 to 3, essences to grade 7")
+	_eq(Margin.legal_essences(b), ["goblin", "goblin_slinger", "razorhound", "yeti"] as Array[String], "Hoarfang's essence rates 6: band II")
+	for id: String in ["vanguard_b1", "striker_b1", "ranger_b1"]:
+		_eq(Margin.hits_survived(Content.baseline(id), b), 3, "%s survives exactly three heavy hits of 52" % id)
+	var strong := Content.baseline("vanguard_b1").duplicate(true)
+	strong["stats"]["BON"] = int(strong["stats"]["BON"]) + 10
+	_check(Margin.hits_survived(strong, b) != 3, "a Baseline made too strong breaks the three-hit rule")
+	for cls in Margin.classes():
+		var corners := Margin.corners(b, cls)
+		for kind: String in corners:
+			var s: Dictionary = corners[kind]
+			_eq(Sheet.check(s), "", "%s %s corner is a C9 sheet" % [cls, kind])
+			_eq(Margin.bp_total(s), 900 + 30 * (int(s["level"]) - 1), "%s %s corner: 900 bp dealt plus its training" % [cls, kind])
+			var h := Margin.hits_survived(s, b)
+			_check(h >= 2 and h <= 4, "%s %s corner survives 2 to 4 heavy hits (%d)" % [cls, kind, h])
+	_eq(Margin.hits_survived(Margin.corners(b, "vanguard")["floor"], b), 2, "the floor (BON 10, 150 HP) survives exactly two")
+	_eq(Margin.hits_survived(Margin.corners(b, "vanguard")["health"], b), 4, "the health corner (BON 33, PR 6) survives four")
+	var bad := 0
+	for s: Dictionary in Margin.random_set(b, 200):
+		var h := Margin.hits_survived(s, b)
+		var ok := Sheet.check(s).is_empty() and h >= 2 and h <= 4 and Margin.bp_total(s) <= 900 + 30 * (int(s["level"]) - 1)
+		ok = ok and int(s["level"]) >= 2 and int(s["level"]) <= 3 and (s["essences"] as Array).size() <= int(s["level"])
+		if not ok:
+			bad += 1
+			if bad == 1:
+				print("      illegal or out of the window (%d hits): %s" % [h, str(s)])
+	_eq(bad, 0, "200 random legal band I characters all survive 2 to 4 heavy hits")
 
 
 func _test_dodge_and_stamina() -> void:

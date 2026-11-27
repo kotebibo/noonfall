@@ -2,9 +2,9 @@
 id: T-010
 title: "Margin Rule test for band I on the Baseline sheets, with training"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "andria+claude"
+claimed: 2026-11-27 22:19 UTC
 touches: [game/sim/tests/, game/sim/deal.gd]
 depends: [T-029, T-031, T-023]
 ---
@@ -20,3 +20,4 @@ Meets C7 (baselines.json) and C10 (the deal). test_margin.gd measures against th
 ## Notes
 
 - 2026-11-27 19:21 UTC: Rewritten by the lead for the change order of 2026-11-27 (SPEC cut; levelling and setup are the core; characters on chain from the roll; contracts C1, C3 to C8 amended and C9 to C11 added). Old title: Reference pilots and the Margin Rule test for band I. SPEC is cut: the Baseline replaces the kits as the reference. The pilots moved to T-029 (worked by Alex on loan) and training corners were added. Supersedes the sim inbox message about SPEC kits surviving three hits.
+- 2026-11-27 22:35 UTC: deal.gd (C10 port) and the M2 hit window are on main via this PR. Left: deal.gd against docs/vectors/deal.json (T-031), and the clear-time bounds M1 (8%), M2 (20%) and M3, which need T-029's flawless pilot to clear Hoarfang.
