@@ -43,7 +43,7 @@ func _init() -> void:
 		"doors_and_seal", "rimehollow_spoils", "rimehollow_walk", "hoarfang_health", "hoarfang_rotation",
 		"hoarfang_phases", "hoarfang_charge", "hoarfang_icefall", "hoarfang_howl", "hoarfang_enrage",
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
-		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "margin_hits", "mender", "taunt", "sheet_bar",
+		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -2845,6 +2845,50 @@ func _test_deal_invariants() -> void:
 			"stats": d["stats"], "attuned": d["attuned"], "warded": d["warded"], "zone": d["zone"], "firstKills": [], "essences": [],
 			"items": [{"id": "twin_blades", "count": 1}]}
 	_eq(Sheet.check(sheet), "", "a dealt character with a class is a C9 sheet")
+
+
+## The deal port against docs/vectors/deal.json (C10), written by the chain lane from the
+## TypeScript port and checked against the Rust deal on chain: 24 cases in the Deal.deal form and
+## 200 rows [creation seed, race number, attuned, warded, zone, the 37 sub-stats in index order].
+func _test_deal_vectors() -> void:
+	var path := ProjectSettings.globalize_path("res://").path_join("../docs/vectors/deal.json").simplify_path()
+	var text := FileAccess.get_file_as_string(path)
+	_check(not text.is_empty(), "docs/vectors/deal.json is there")
+	if text.is_empty():
+		return
+	var vectors: Dictionary = JSON.parse_string(text)
+	var cases: Array = vectors["cases"]
+	var bad := 0
+	for c: Dictionary in cases:
+		var got := Deal.deal(String(c["creationSeed"]).hex_decode())
+		if got != Content.ints(c["deal"]):
+			bad += 1
+			if bad == 1:
+				print("      case %d: got %s want %s" % [int(c["i"]), str(got), str(c["deal"])])
+	_eq(bad, 0, "the %d cases deal as on chain" % cases.size())
+	var numbers := {}
+	var races := Content.table("races")
+	for id: String in races:
+		numbers[int(races[id]["number"])] = id
+	var conf: Dictionary = Content.table("stats")["deal"]
+	var elements: Array = conf["elements"]
+	var zones: Array = conf["zones"]
+	var order := Content.stat_order()
+	var rows: Array = vectors["seeds"]
+	bad = 0
+	for row: Array in rows:
+		var got := Deal.deal(String(row[0]).hex_decode())
+		var stats: Array = row[5]
+		var ok: bool = got["race"] == numbers.get(int(row[1]), "") and got["attuned"] == elements[int(row[2])] \
+				and got["warded"] == elements[int(row[3])] and got["zone"] == zones[int(row[4])] and stats.size() == order.size()
+		for k in mini(stats.size(), order.size()):
+			ok = ok and int((got["stats"] as Dictionary).get(order[k], 0)) == int(stats[k])
+		if not ok:
+			bad += 1
+			if bad == 1:
+				print("      seed %s: got %s" % [String(row[0]), str(got)])
+	_eq(bad, 0, "the %d seed rows deal as on chain" % rows.size())
+	_eq(cases.size() + rows.size(), 224, "all 224 vectors are checked")
 
 
 ## The Margin Rule, M2's hit window for band I (The Margin Rule): every Baseline sheet survives
