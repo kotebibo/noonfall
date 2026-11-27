@@ -1,0 +1,23 @@
+---
+id: T-054
+title: "Mender and Caster: hammer and focus, Mend and Lampbearer, Spark and Attuned, healing received and healing threat"
+lane: sim
+status: open
+owner: ""
+claimed: 
+touches: [game/sim/delver.gd, game/sim/combat.gd, game/sim/ai.gd, game/data/classes.json, game/data/items.json, game/data/baselines.json]
+depends: [T-024, T-047]
+---
+
+## Goal
+
+Meets C7 (classes.json: mender and caster playable; baselines mender_b1 and caster_b1) and C9. Mender: the hammer (base 14, blunt), Lampbearer (+20% healing given), Mend (one ally within 64 px, 30 HP, 20 soul power, 600 ticks); healing = amount x (100 + RST) ÷ 100 with RST capped at 50; healing threat (healed ÷ 2 ÷ engaged monsters, added on each engaged monster: Threat rule 3) and the taunt rule 7 ready for essences. Caster: the focus (the sixth weapon family; base and timings from the T-047 decision), Attuned (+10% damage of the attuned element), Spark (120 px bolt, 100% weapon base as the attuned element, 10 soul power, 90 ticks), magic through element sensitivity and MR. Two band I Baseline sheets keep the five-class mean HP at 170.
+
+## Definition of done
+
+- [ ] A party of the five classes plays the training yard and the Lantern Caves; tests for Mend, healing threat, Spark's element and the RST cap
+- [ ] Every Baseline survives exactly three heavy hits of 52; SIM_VERSION bumped
+
+## Notes
+
+Milestone M2. Design: Classes, Party Roles, Threat. The Triune Lamp vows and priests are M6; here the Mender is open to every race.
