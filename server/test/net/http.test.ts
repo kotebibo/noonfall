@@ -246,6 +246,40 @@ test("the relay socket refuses a bad token, and a solo practice run starts, tick
   assert.equal((await call(`/api/rooms/${made.body.code}`)).body.state, "ended");
 });
 
+test("CR-004: joining a pool room checks the character against the pool's band", async () => {
+  const bands: (number | undefined)[] = [];
+  const pool = { code: "", band: 1 };
+  try {
+    installTestSeam({
+      async checkCharacter(wallet, asset, band) {
+        bands.push(band);
+        if (band !== undefined && band !== 1) throw Object.assign(new Error("outside the pool's band"), { status: 409 });
+        return { owner: wallet, asset, state: "alive", level: 1, sheet: testSheet(asset) };
+      },
+      roomPool: (code) => (code === pool.code ? { poolId: "4", band: pool.band, partyId: "2" } : undefined),
+    });
+    const made = await post("/api/rooms", { character: "vanguard_b1", rift: 0 });
+    assert.equal(made.status, 201);
+    pool.code = String(made.body.code);
+    assert.deepEqual(bands.splice(0), [undefined], "a room has no pool when it is created");
+    const joined = await post(`/api/rooms/${pool.code.toLowerCase()}/join`, { character: "striker_b1" }, { authorization: "Bearer wallet-band" });
+    assert.equal(joined.status, 200);
+    assert.deepEqual(bands.splice(0), [1], "the join is checked against the pool's band");
+    pool.band = 2;
+    const refused = await post(`/api/rooms/${pool.code}/join`, { character: "ranger_b1" }, { authorization: "Bearer wallet-band2" });
+    assert.equal(refused.status, 409);
+    assert.deepEqual(bands.splice(0), [2]);
+  } finally {
+    installTestSeam();
+  }
+});
+
+test("/api/guest goes to the chain's character routes; /api/dev is 404 without the local chain", async () => {
+  // Before T-035 merges the character module is missing (503); after, the chain answers. Never net's 404.
+  assert.notEqual((await post("/api/guest/fund", { wallet: "not-a-wallet" })).status, 404);
+  assert.equal((await call("/api/dev/rpc", { method: "POST", body: "{}" })).status, 404);
+});
+
 test("room admission verifies the returned owner and life state in practice too", async () => {
   const character = "vanguard_b1";
   try {
