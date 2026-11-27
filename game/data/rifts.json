@@ -11,5 +11,18 @@
       { "kind": "goblin", "x": 380, "y": 96, "role": "normal" },
       { "kind": "goblin", "x": 380, "y": 192, "role": "normal" }
     ]
+  },
+  "lantern_caves": {
+    "number": 2, "name": "The Lantern Caves", "kind": "floor", "floor": 1, "band": 1, "zone": "north",
+    "time_limit": 18000,
+    "layout": { "cols": 4, "rows": 3, "rooms": 6, "cell_w": 32, "cell_h": 20 },
+    "roles": {
+      "entry": { "packs": [] },
+      "first_fight": { "packs": [ { "kind": "goblin", "count": 2 } ] },
+      "gallery": { "packs": [ { "kind": "goblin", "count": 1 }, { "kind": "goblin_slinger", "count": 2 } ] },
+      "kennel": { "packs": [ { "kind": "razorhound", "count": 3 } ] },
+      "cache": { "packs": [], "snares": 1 },
+      "rift_chamber": { "packs": [ { "kind": "goblin", "count": 2 }, { "kind": "goblin_slinger", "count": 1 }, { "kind": "razorhound", "count": 1 } ], "rift": 1 }
+    }
   }
 }

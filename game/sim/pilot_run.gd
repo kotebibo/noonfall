@@ -6,6 +6,7 @@ extends SceneTree
 ##       --patience 0 --out run
 ## Writes `run.nfl` and `run.sheets.json` next to each other. Prints one line of summary:
 ##   "pilot_run: <outcome> ticks=<n> clearTick=<n> deaths=<n> state=<hex12>".
+## --fresh plays level-one characters with no prior kills, XP or essences.
 ## --never-dodges picks the Pilot.NEVER_DODGES variant (ignores telegraphs). The input
 ## is the same shape every tick (contract C2) so the output replays bit-for-bit under resim.
 
@@ -21,9 +22,10 @@ func _init() -> void:
 	var out_base := "run"
 	var max_ticks := DEFAULT_MAX_TICKS
 	var never_dodges := false
+	var fresh := false
 	var i := 0
 	while i < args.size():
-		if args[i] != "--never-dodges" and (i + 1 >= args.size() or args[i + 1].begins_with("--")):
+		if args[i] not in ["--never-dodges", "--fresh"] and (i + 1 >= args.size() or args[i + 1].begins_with("--")):
 			printerr("pilot_run: missing value for " + args[i])
 			quit(1)
 			return
@@ -50,6 +52,9 @@ func _init() -> void:
 			"--max-ticks":
 				max_ticks = int(args[i + 1])
 				i += 2
+			"--fresh":
+				fresh = true
+				i += 1
 			"--never-dodges":
 				never_dodges = true
 				i += 1
@@ -67,7 +72,7 @@ func _init() -> void:
 		quit(1)
 		return
 	var pilot_patience := Pilot.NEVER_DODGES if never_dodges else patience
-	var summary := play(ids, rift, seed_tag, pilot_patience, out_base, max_ticks)
+	var summary := play(ids, rift, seed_tag, pilot_patience, out_base, max_ticks, fresh)
 	if summary.has("error"):
 		printerr("pilot_run: " + String(summary["error"]))
 		quit(1)
@@ -81,13 +86,19 @@ func _init() -> void:
 ## Plays `ids` on `rift` from `seed_tag` and writes `<out_base>.nfl` + `<out_base>.sheets.json`.
 ## Returns the end summary, or {"error": "..."} on a write failure or bad config.
 static func play(ids: Array[String], rift: int, seed_tag: int, patience: int,
-		out_base: String, max_ticks: int) -> Dictionary:
+		out_base: String, max_ticks: int, fresh: bool = false) -> Dictionary:
 	var sheets: Array = []
 	for id in ids:
 		var sheet := Content.baseline(id)
 		if sheet.is_empty():
 			return {"error": "unknown baseline: " + id}
-		sheets.append(sheet.duplicate(true))
+		var member := sheet.duplicate(true)
+		if fresh:
+			member["level"] = 1
+			member["xp"] = 0
+			member["firstKills"] = []
+			member["essences"] = []
+		sheets.append(member)
 	var party: Array = []
 	for slot in sheets.size():
 		party.append({"slot": slot, "sheet": sheets[slot]})

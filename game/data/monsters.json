@@ -15,7 +15,7 @@
       { "id": "lunging_stab", "hit": "heavy", "intent": 6, "windup": 15, "active": 3, "recovery": 30, "shape": "line", "length": 40, "width": 12,
         "damage": 45, "type": "piercing" }
     ],
-    "snare": { "below_hp": 35, "windup": 30, "recovery": 12, "arm": 30, "radius": 16, "root": 60, "lasts": 900, "disarm": 45 }
+    "snare": { "below_hp": 35, "windup": 30, "recovery": 12, "arm": 30, "spring": 15, "radius": 16, "root": 60, "lasts": 900, "disarm": 45 }
   },
   "goblin_slinger": {
     "number": 3, "name": "Goblin Slinger", "grade": 9, "family": "goblins", "essence": "goblin_slinger",
