@@ -5,6 +5,7 @@ extends Node
 
 const KITS: Array[String] = ["vanguard", "striker", "ranger"]
 
+var _restore_on_boot: bool = true
 var _run: Node = null
 var _kit_index: int = 1
 
@@ -88,9 +89,14 @@ func _show_menu() -> void:
 	hint.add_theme_font_size_override("font_size", 10)
 	box.add_child(hint)
 	solo.grab_focus()
+	if _restore_on_boot:
+		_restore_on_boot = false
+		var saved: Dictionary = OnlineLobby.saved_room()
+		if not saved.is_empty():
+			_open_lobby(layer, OnlineLobby.Mode.JOIN, saved)
 
 
-func _open_lobby(menu_layer: Node, mode: int) -> void:
+func _open_lobby(menu_layer: Node, mode: int, saved: Dictionary = {}) -> void:
 	menu_layer.hide()
 	var lobby := preload("res://scenes/lobby/lobby.tscn").instantiate() as OnlineLobby
 	lobby.configure(mode)
@@ -98,10 +104,13 @@ func _open_lobby(menu_layer: Node, mode: int) -> void:
 	lobby.run_began.connect(func(client: LockstepClient) -> void:
 		menu_layer.queue_free()
 		lobby.queue_free()
+		client.run_closed.connect(func(_id: String, _ticks: int, _reason: String) -> void: OnlineLobby.forget_room(), CONNECT_ONE_SHOT)
 		_begin_run(client))
 	lobby.exited.connect(func() -> void:
 		lobby.queue_free()
 		menu_layer.show())
+	if not saved.is_empty():
+		lobby.resume_room(saved)
 
 
 func _start_offline(menu_layer: Node, kits: Array[String]) -> void:

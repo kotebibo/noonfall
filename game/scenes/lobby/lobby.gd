@@ -55,6 +55,28 @@ func configure(mode: Mode) -> void:
 	_mode = mode
 
 
+## A tab may reclaim its own slot after a reload using the original room capability.
+static func saved_room() -> Dictionary:
+	if not OS.has_feature("web"):
+		return {}
+	var raw: Variant = JavaScriptBridge.eval("sessionStorage.getItem('noonfall.room')", true)
+	if not raw is String:
+		return {}
+	var saved: Variant = JSON.parse_string(raw)
+	if saved is Dictionary and saved.get("code") is String and saved.get("token") is String:
+		return saved
+	return {}
+
+
+static func forget_room() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("sessionStorage.removeItem('noonfall.room')", true)
+
+
+func resume_room(saved: Dictionary) -> void:
+	_open_client(saved["code"], saved["token"])
+
+
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
@@ -427,7 +449,8 @@ func _open_pool_view(pool_id: String) -> void:
 	_pool_view = scene.instantiate() as Control
 	var code: String = _room_code if _client != null else ""
 	_pool_view.set("room_code", code)
-	_pool_view.set("selected_pool_id", pool_id)
+	_pool_view.set("entry_pool_id", pool_id)
+	_pool_view.set("your_wallet", Wallet.public_key)
 	_pool_view.connect("closed", _close_pool_view)
 	_pool_view.connect("pool_entered", _on_pool_entered)
 	_layer.hide()
@@ -469,6 +492,9 @@ func _join_room() -> void:
 
 func _open_client(code: String, token: String) -> void:
 	_room_code = code
+	if OS.has_feature("web"):
+		var data: String = JSON.stringify({"code": code, "token": token})
+		JavaScriptBridge.eval("sessionStorage.setItem('noonfall.room', " + JSON.stringify(data) + ")", true)
 	_client = LockstepClient.new()
 	add_child(_client)
 	_client.joined.connect(_on_joined)
@@ -573,6 +599,7 @@ func _on_run_closed(_run_id: String, _ticks: int, reason: String) -> void:
 
 
 func _on_back_pressed() -> void:
+	forget_room()
 	if _client != null:
 		_client.close()
 		_client = null
