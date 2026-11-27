@@ -7,6 +7,8 @@ const ST_WINDUP := 1
 const ST_RECOVER := 2
 const ST_DODGE := 3
 const ST_DEAD := 4
+const ST_ACTIVE := 5             # an attack's active ticks, between wind-up and recovery
+const ST_SIDESTEP := 6           # the Striker's Sidestep dash
 
 const BASE_HP := 120
 const HP_PER_BON := 3
@@ -25,6 +27,17 @@ const STAMINA_REGEN_PER_S := 20
 const STAMINA_IDLE_TICKS := 30
 const GUARD_SPEED_PCT := 50
 const GUARD_BLOCK_COST := 10
+const GUARD_RAISE_TICKS := 2     # Guard blocks once held for 2 ticks (Controls and Feel)
+const GUARD_LOWER_TICKS := 4     # and takes 4 ticks to lower, in which nothing else starts
+const GUARD_LINGER_TICKS := 45   # threat counts x3 for 45 ticks after Guard is lowered (Threat)
+const GUARD_THREAT_MULT := 3
+const GUARD_FRONT := 64          # a raised shield covers the front 180 degrees
+const WINDED_BELOW_PCT := 10     # exhausted under 10% of max stamina...
+const WINDED_UNTIL_PCT := 25     # ...until back to 25% (Stamina and Soul Power)
+const ACTIVE_KEY := SimInput.SKILL_3   # R, the class active (Controls and Feel: bit 6)
+## Cumulative XP for levels 2 to 10 (canon section 5). Level = number of essence slots.
+const XP_TABLE: Array[int] = [3, 9, 22, 50, 90, 150, 240, 370, 550]
+const MAX_LEVEL := 10
 const RADIUS := 6                # collision radius in pixels
 
 # identity (fixed at creation, pinned by the sheet hash)
@@ -36,6 +49,8 @@ var race_id: String = ""
 var class_id: String = ""
 var stats: Dictionary = {}       # sub-stat points, dealt plus trained (essence lines come later)
 var weapon: Dictionary = {}      # the class weapon's items.json entry
+var passive: Dictionary = {}     # the class passive (classes.json)
+var active: Dictionary = {}      # the class R active (classes.json)
 var max_hp: int = 0
 var max_stamina: int = 0
 var max_soul: int = 0
@@ -63,6 +78,12 @@ var first_kills_run: Array[String] = []   # monster ids first killed in this run
 var absorbed: Array[Dictionary] = []      # {slot, id, colour, grade} absorbed in this run, in order (C11)
 var death_tick: int = -1         # the tick it fell, -1 while standing
 var death_cause: String = ""     # content id of what killed it
+var active_cd: int = 0           # ticks until the class active may be used again
+var guard_held: int = 0          # ticks the Guard button has been held in a row
+var guard_lower: int = 0         # ticks of lowering left
+var guard_linger: int = 0        # ticks of x3 threat left after lowering
+var winded: bool = false         # exhausted: no roll, no Guard, no class active, half speed
+var move_dir: int = 0            # the Sidestep's heading
 
 
 ## A delver from a C9 sheet that Sheet.check has passed. Stats come from the sheet;
@@ -78,6 +99,8 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	d.class_id = String(s["class"])
 	d.stats = s["stats"]
 	d.weapon = Content.item(String(cls.get("weapon", "")))
+	d.passive = cls.get("passive", {})
+	d.active = cls.get("active", {})
 	d.level = int(s["level"])
 	d.xp = int(s["xp"])
 	d.start_xp = d.xp
@@ -101,6 +124,20 @@ static func level_soul(lvl: int) -> int:
 	return bonus
 
 
+## The level reached with `total` XP: 1 plus every threshold met, at most 10.
+static func level_for(total: int) -> int:
+	var lvl := 1
+	for need in XP_TABLE:
+		if total >= need:
+			lvl += 1
+	return mini(lvl, MAX_LEVEL)
+
+
+## True when this delver has killed a monster of `kind` before, on any descent or in this run.
+func has_killed(kind: String) -> bool:
+	return (sheet.get("firstKills", []) as Array).has(kind) or first_kills_run.has(kind)
+
+
 func stat(code: String) -> int:
 	return int(stats.get(code, 0))
 
@@ -113,9 +150,21 @@ func stamina() -> int:
 	return stamina30 / 30
 
 
-## True while a dodge roll makes the delver immune to hits.
+## True while a dodge roll or a Sidestep makes the delver immune to hits.
 func immune() -> bool:
-	return state == ST_DODGE and state_ticks >= 1 and state_ticks <= DODGE_IMMUNE_UNTIL
+	if state == ST_DODGE:
+		return state_ticks >= 1 and state_ticks <= DODGE_IMMUNE_UNTIL
+	if state == ST_SIDESTEP:
+		return state_ticks >= int(active.get("immune_from", 1)) and state_ticks <= int(active.get("immune_to", 0))
+	return false
+
+
+func passive_id() -> String:
+	return String(passive.get("id", ""))
+
+
+func active_id() -> String:
+	return String(active.get("id", ""))
 
 
 func write_state(w: StateWriter) -> void:
@@ -146,6 +195,12 @@ func write_state(w: StateWriter) -> void:
 		w.i(int(e["grade"]))
 	w.i(death_tick)
 	w.i(int(Content.monster(death_cause).get("number", 0)) if not death_cause.is_empty() else 0)
+	w.i(active_cd)
+	w.i(guard_held)
+	w.i(guard_lower)
+	w.i(guard_linger)
+	w.b(winded)
+	w.i(move_dir)
 
 
 ## This delver's C11 descent result at the end of the run.

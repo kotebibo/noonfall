@@ -17,6 +17,7 @@ static func step(sim: Sim, m: Monster) -> void:
 			_chaser(sim, m)
 		_:
 			pass
+	m.tick_statuses()   # after acting, so a 45-tick Root holds for 45 of the monster's ticks
 
 
 static func _chaser(sim: Sim, m: Monster) -> void:
@@ -41,8 +42,8 @@ static func _chaser(sim: Sim, m: Monster) -> void:
 				m.state = Monster.ST_WINDUP
 				m.state_ticks = 0
 				sim.emit({"type": "telegraph_start", "monster": m.id, "shape": "arc", "ticks": int(atk.get("windup", 15))})
-			else:
-				_advance(m, int(m.def.get("speed", 48)))
+			elif m.root_ticks == 0:
+				_advance(m, m.move_speed())
 		Monster.ST_WINDUP:
 			m.state_ticks += 1
 			if m.state_ticks >= int(atk.get("windup", 15)):
@@ -82,7 +83,7 @@ static func _retarget(sim: Sim, m: Monster) -> void:
 	if m.retarget_in > 0:
 		return
 	m.retarget_in = RETARGET_EVERY
-	var current: int = m.threat[m.target]
+	var current := counted_threat(sim, m, m.target)
 	var pick := m.target
 	var pick_threat := current
 	for d in sim.delvers:
@@ -90,10 +91,18 @@ static func _retarget(sim: Sim, m: Monster) -> void:
 			continue
 		var near := Geo.dist2_px(m.x, m.y, d.x, d.y) <= NEAR_PX * NEAR_PX
 		var needed := current * (SWITCH_NEAR_PCT if near else SWITCH_FAR_PCT)
-		if m.threat[d.slot] * 100 >= needed and m.threat[d.slot] > pick_threat:
+		var counted := counted_threat(sim, m, d.slot)
+		if counted * 100 >= needed and counted > pick_threat:
 			pick = d.slot
-			pick_threat = m.threat[d.slot]
+			pick_threat = counted
 	m.target = pick
+
+
+## A delver's threat as a comparison counts it: x3 while their Guard is raised and for 45 ticks
+## after it is lowered. The stored number does not change (Threat rule 4).
+static func counted_threat(sim: Sim, m: Monster, slot: int) -> int:
+	var d := sim.delvers[slot]
+	return m.threat[slot] * (Delver.GUARD_THREAT_MULT if d.guarding or d.guard_linger > 0 else 1)
 
 
 static func _strike(sim: Sim, m: Monster, atk: Dictionary) -> void:
@@ -118,4 +127,5 @@ static func _walk_home(m: Monster) -> void:
 		return
 	m.state = Monster.ST_CHASE
 	m.aim = Geo.heading(m.x, m.y, m.home_x, m.home_y)
-	_advance(m, int(m.def.get("speed", 48)))
+	if m.root_ticks == 0:
+		_advance(m, m.move_speed())

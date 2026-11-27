@@ -2,9 +2,9 @@
 id: T-024
 title: "Classes and their actives: Vanguard, Striker, Ranger"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "andria+claude"
+claimed: 2026-11-27 20:28 UTC
 touches: [game/sim/, game/data/classes.json]
 depends: [T-023]
 ---
@@ -15,7 +15,7 @@ Meets C1 and C7 (classes.json). Weapon families and the tier-1 class weapons; pa
 
 ## Definition of done
 
-- [ ] Each passive and active has a test against the canon table (cost, cooldown, shape, effect); Shield Bash interrupts a normal monster's telegraph and not a warden's; SIM_VERSION bumped and vectors regenerated
+- [x] Each passive and active has a test against the canon table (cost, cooldown, shape, effect); Shield Bash interrupts a normal monster's telegraph and not a warden's; SIM_VERSION bumped and vectors regenerated
 
 ## Notes
-
+- 2026-11-27 20:33 UTC: Done on sim/T-024-classes (stacked on T-027; 529 checks; SIM_VERSION 3). Leftover combat canon is T-046.
