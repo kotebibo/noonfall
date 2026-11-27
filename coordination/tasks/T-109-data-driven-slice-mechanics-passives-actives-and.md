@@ -2,7 +2,7 @@
 id: T-109
 title: "Data-driven slice mechanics: passives, actives and rift rules by kind, not by id"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 22:39 UTC
 touches: [game/sim/, game/data/]
