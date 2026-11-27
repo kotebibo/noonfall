@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { beforeEach, test } from "node:test";
-import { handlePoolRequest, onRunVerified, type VerifiedRun } from "../../src/chain/hooks.ts";
+import { handlePoolRequest } from "../../src/chain/hooks.ts";
 import { CLEAR_WINDOW_SECONDS, findPool, openPool, recordClear, resetPools, seatMember, type PoolSpec } from "../../src/chain/pools.ts";
 
 const NOW = 1_800_000_000;
@@ -25,20 +25,9 @@ function seatRoom(poolId: string, room: string, size = 3): void {
   for (const wallet of wallets(room, size)) seatMember(poolId, room, wallet);
 }
 
-function run(room: string, over: Partial<VerifiedRun> = {}): VerifiedRun {
-  return {
-    runId: `run-${room}`,
-    room,
-    poolId: "7",
-    players: wallets(room).map((wallet, slot) => ({ slot, name: `p${slot}`, kit: "vanguard", wallet })),
-    outcome: "clear",
-    ticks: 5_400,
-    deaths: 0,
-    inputHash: hash("ab"),
-    stateHash: hash("cd"),
-    seed: hash("07"),
-    ...over,
-  };
+/** A verified clear of a room's party, as the verifier reported it. */
+function count(room: string, over: { ticks?: number; deaths?: number; wallets?: string[] } = {}) {
+  return recordClear("7", room, { ticks: over.ticks ?? 5_400, deaths: over.deaths ?? 0, inputHash: hash("ab"), stateHash: hash("cd"), wallets: over.wallets ?? wallets(room) });
 }
 
 /** Asks the hooks over real HTTP, the way index.ts does. */
@@ -93,20 +82,18 @@ test("a verified clear is counted for its party, and the best of three is kept",
   for (const room of ["AAAA", "BBBB", "CCCC", "DDDD"]) seatRoom("7", room);
   seatMember("7", "EEEE", "EEEE-wallet-0"); // a party that never fills
 
-  assert.equal(await onRunVerified(run("AAAA", { ticks: 6_000, deaths: 2 })), undefined, "no transaction is sent yet");
-  await onRunVerified(run("AAAA", { ticks: 6_200, deaths: 0 })); // slower: not better
-  await onRunVerified(run("AAAA", { ticks: 6_000, deaths: 1 })); // the same ticks, fewer deaths: better
-  await onRunVerified(run("AAAA", { ticks: 100, deaths: 0 })); // a fourth attempt does not count
+  assert.equal(count("AAAA", { ticks: 6_000, deaths: 2 }).counted, true);
+  count("AAAA", { ticks: 6_200, deaths: 0 }); // slower: not better
+  count("AAAA", { ticks: 6_000, deaths: 1 }); // the same ticks, fewer deaths: better
+  assert.equal(count("AAAA", { ticks: 100, deaths: 0 }).counted, false, "a fourth attempt does not count");
   const first = findPool("7")!.parties.get("AAAA")!;
   // The best is the third clear counted in the pool: its sequence number is 3.
   assert.deepEqual([first.attempts, first.clear!.ticks, first.clear!.deaths, first.clear!.attempt, first.clear!.seq], [3, 6_000, 1, 3, 3]);
 
-  await onRunVerified(run("BBBB", { ticks: 5_400 }));
+  count("BBBB", { ticks: 5_400 });
   assert.equal(findPool("7")!.parties.get("BBBB")!.clear!.seq, 4);
-  // None of these count: a wipe, a run outside any pool, strangers in the room, an unfilled party.
-  await onRunVerified(run("CCCC", { outcome: "wipe" }));
-  await onRunVerified(run("CCCC", { poolId: undefined }));
-  await onRunVerified(run("CCCC", { players: run("DDDD").players }));
+  // None of these count: strangers in the room, an unfilled party.
+  assert.equal(count("CCCC", { wallets: wallets("DDDD") }).counted, false);
   assert.equal(findPool("7")!.parties.get("CCCC")!.attempts, 0);
   const lone = recordClear("7", "EEEE", { ticks: 1, deaths: 0, inputHash: hash("ab"), stateHash: hash("cd"), wallets: ["EEEE-wallet-0"] });
   assert.deepEqual(lone, { counted: false, best: false, reason: "the party never filled" });

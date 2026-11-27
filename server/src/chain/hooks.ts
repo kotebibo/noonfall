@@ -1,38 +1,82 @@
-// The seam between the net lane and the chain lane inside the server (owned by chain).
-// index.ts and the verifier call these two functions; the chain lane fills them in.
-// Keeping the seam in one small file means neither lane has to edit code of the other.
+// The seam between the net lane and the chain lane inside the server (contract C5, owned by
+// chain). index.ts and the net lane's descent adapter (server/src/net/descent.ts) call the
+// functions exported here; everything behind them lives in server/src/chain/.
 //
-// For now the pools live in memory (pools.ts) and nothing is sent to the chain: the two GET
-// routes report what is known, and a verified clear is counted in its pool's standings.
-// Entering a pool (POST /api/pools/:id/enter) needs a transaction, which the server co-signs
-// (the program refuses an entry or a join without the authority's signature); it is not answered yet.
+//   handlePoolRequest(req, res, url)        /api/pools
+//   handleCharacterRequest(req, res, url)   /api/session, /api/wallets/*, /api/characters/*
+//   sessionWallet(req)                      the wallet of a valid session
+//   checkCharacter(wallet, asset, band?)    the view of a playable character, or a refusal
+//   beginDescent(lock)                      begin_descent for the party; the sheets after it
+//   onRunVerified(run)                      post_clear when it ranks, then record_descent
+//   onRunVoid(run)                          abandon_descent for every locked character
+//
+// The chain is reached through a ChainAdapter (adapter.ts). In production it is built from the
+// environment (env.ts); with no NOONFALL_RPC_URL every chain call refuses with 503 and the
+// server still runs practice rooms. Tests install a FakeChain with `useChain`.
 
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { findPool, listPools, poolDetail, poolSummary, recordClear } from "./pools.ts";
+import type { Sheet } from "../net/sheets.ts";
+import { Web3Adapter, type ChainAdapter } from "./adapter.ts";
+import { ChainRefusal, CharacterService, type CharacterServiceOptions, type DescentLock, type RunForChain, type VoidRunForChain } from "./characters.ts";
+import { chainEnv } from "./env.ts";
+import { findPool, listPools, poolDetail, poolSummary } from "./pools.ts";
+import { GuestPurse, routeCharacters, sendJson } from "./routes.ts";
+import { Sessions } from "./sessions.ts";
 
-/** What the verifier knows about a finished, verified run. */
-export interface VerifiedRun {
-  runId: string;
-  room: string;
-  poolId?: string;
-  players: { slot: number; name: string; kit: string; wallet?: string }[];
-  outcome: string;
-  ticks: number;
-  deaths: number;
-  inputHash: string;
-  stateHash: string;
-  seed: string;
+export type { DescentLock, RunForChain, VoidRunForChain } from "./characters.ts";
+/** What the verifier hands over for a verified or rejected run (net's VerifiedRun). */
+export type VerifiedRun = RunForChain;
+
+const sessions = new Sessions();
+const guest = new GuestPurse();
+let service: CharacterService | undefined;
+let booted = false;
+let bootError: string | undefined;
+
+function boot(): void {
+  if (booted) return;
+  booted = true;
+  try {
+    const env = chainEnv();
+    if (!env) return;
+    service = new CharacterService(new Web3Adapter({ rpcUrl: env.rpcUrl, programId: env.programId, authority: env.authority, cluster: env.cluster }));
+    if (env.crank) service.startCrank();
+    console.log(`chain: ${env.cluster} at ${env.rpcUrl}, program ${env.programId.toBase58()}, authority ${env.authority.publicKey.toBase58()}`);
+  } catch (err) {
+    bootError = (err as Error).message;
+    console.error(`chain: not configured: ${bootError}`);
+  }
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown): true {
-  res.writeHead(status, { "content-type": "application/json" });
-  res.end(JSON.stringify(body));
-  return true;
+/** The character service, or a 503 refusal when no chain is configured. */
+export function chain(): CharacterService {
+  boot();
+  if (!service) throw new ChainRefusal(503, `character service unavailable: ${bootError ?? "no chain is configured (set NOONFALL_RPC_URL)"}`);
+  return service;
 }
 
 /**
+ * Installs a chain (tests install a FakeChain; scripts may install their own adapter). Returns
+ * the service. `undefined` removes it, so every chain call refuses again.
+ */
+export function useChain(adapter: ChainAdapter | undefined, options: CharacterServiceOptions = {}): CharacterService | undefined {
+  booted = true;
+  bootError = undefined;
+  service?.stopCrank();
+  service = adapter ? new CharacterService(adapter, options) : undefined;
+  return service;
+}
+
+/** The session store (tests reach it to open sessions without a wallet). */
+export function sessionStore(): Sessions {
+  return sessions;
+}
+
+// ---------------------------------------------------------------- HTTP
+
+/**
  * Handles requests under /api/pools. Returns true when the request was answered.
- * Answers GET /api/pools (the list, empty until a pool is opened) and GET /api/pools/:id.
+ * Answers GET /api/pools (the list) and GET /api/pools/:id.
  */
 export async function handlePoolRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   if (req.method !== "GET") return false;
@@ -43,13 +87,40 @@ export async function handlePoolRequest(req: IncomingMessage, res: ServerRespons
   return pool ? sendJson(res, 200, poolDetail(pool)) : sendJson(res, 404, { error: "no such pool" });
 }
 
-/**
- * Called once for every run the headless re-run verified. Returns a transaction signature if one
- * was sent. None is sent yet: a clear that belongs to a pool is counted in the in-memory standings.
- */
-export async function onRunVerified(run: VerifiedRun): Promise<string | undefined> {
-  if (run.poolId === undefined || run.outcome !== "clear") return undefined;
-  const wallets = run.players.flatMap((player) => (player.wallet ? [player.wallet] : []));
-  recordClear(run.poolId, run.room, { ticks: run.ticks, deaths: run.deaths, inputHash: run.inputHash, stateHash: run.stateHash, wallets });
-  return undefined;
+/** Answers /api/session, /api/wallets/* and /api/characters/* (and /api/guest/fund). */
+export async function handleCharacterRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  return routeCharacters(req, res, url, { sessions, service: chain, guest });
 }
+
+// ---------------------------------------------------------------- the seam the net lane calls
+
+/** The wallet of the request's session (`authorization: Bearer <session>`), or undefined. */
+export function sessionWallet(req: IncomingMessage): string | undefined {
+  return sessions.walletOf(req);
+}
+
+/** The C5 view if `wallet` owns a playable character (in `band` when given); a refusal otherwise. */
+export async function checkCharacter(wallet: string, asset: string, band?: number) {
+  return chain().checkCharacter(wallet, asset, band) as Promise<{ asset: string; owner: string; state: "alive"; level: number; sheet: Sheet } & Record<string, unknown>>;
+}
+
+/** Locks every character with begin_descent before `start`; the sheets read after the lock. */
+export async function beginDescent(lock: DescentLock): Promise<Sheet[]> {
+  return chain().beginDescent(lock);
+}
+
+/** For a verified or rejected run: post_clear when it ranks, then record_descent per delver. */
+export async function onRunVerified(run: RunForChain): Promise<string[]> {
+  if (run.practice) return [];
+  const svc = chain();
+  return svc.onRunVerified(run, () => svc.clearInstruction(run));
+}
+
+/** For a void run: abandon_descent for every character the run still holds. */
+export async function onRunVoid(run: VoidRunForChain): Promise<string[]> {
+  if (run.practice) return [];
+  return chain().onRunVoid(run);
+}
+
+// A configured server starts its reveal sweep with the process.
+if (process.env.NOONFALL_RPC_URL) boot();
