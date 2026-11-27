@@ -1,11 +1,15 @@
 // The verifier (contract C5): re-runs a finished run's log with headless Godot, the same
-// simulation the players ran, and marks the run verified only when the re-run agrees with
-// everything the clients reported. The relay never simulates, so this is the only judge.
+// simulation the players ran, and settles on one of three verdicts.
 //
-// Three verdicts:
-//   verified  - re-run replayed and matches every claim and hash
-//   rejected  - re-run replayed but disagrees (desync, no claim, idle member)
-//   void      - re-run could not replay (bad log, sim version mismatch, crash, timeout)
+//   verified  - the re-run replayed and matches every claim and every hash
+//   rejected  - the re-run replayed but disagrees with the clients (desync, no claim, idle
+//               member, a missing per-slot periodic hash): deaths stand
+//   void      - the re-run could not replay the log (a bad log, a sim version or input hash
+//               mismatch, a crash, a timeout, a relay fault): nothing changes on chain
+//
+// The verdict is handed to the durable chain queue, which calls the seam's `onRunVerified` /
+// `onRunVoid` and retries with backoff so a chain outage shows `writing` and recovers rather
+// than losing the record.
 
 import { execFile, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -13,8 +17,9 @@ import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { seam, type VerifiedRunNet, type VoidRun } from "./descent.ts";
 import { config } from "../config.ts";
+import type { ChainQueue } from "./chainQueue.ts";
+import type { VerifiedRun, VoidRun } from "./descent.ts";
 import { HASH_EVERY } from "./protocol.ts";
 import type { FinishedRun } from "./relay.ts";
 import type { RunRecord, RunStore } from "./runs.ts";
@@ -51,10 +56,11 @@ export function godotAvailable(): boolean {
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Re-runs a `.nfl` file headless, exactly as contract C5 states. Rejects with the script's own error for a file it cannot replay. */
-export function resim(nflPath: string, sheetsPath: string, timeoutMs: number = config.verifyTimeoutMs): Promise<ResimResult> {
+export type Resim = (nflPath: string, sheetsPath: string, timeoutMs?: number) => Promise<ResimResult>;
+
+export const resim: Resim = (nflPath, sheetsPath, timeoutMs = config.verifyTimeoutMs) => {
   const task = queue.then(async () => {
     const out = join(tmpdir(), `noonfall-resim-${randomBytes(6).toString("hex")}.json`);
-    // Missing or unreadable means the re-run died before writing: the caller reports the process error instead.
     const read = (): (ResimResult & { error?: string }) | undefined => {
       try {
         return JSON.parse(readFileSync(out, "utf8")) as ResimResult & { error?: string };
@@ -69,7 +75,6 @@ export function resim(nflPath: string, sheetsPath: string, timeoutMs: number = c
       if (!result) throw new Error("the re-run wrote no result");
       return result;
     } catch (err) {
-      // resim.gd exits 1 with {"error": "..."} for a bad log: report that, not the command line.
       const failed = read();
       throw failed?.error ? new Error(failed.error) : err;
     } finally {
@@ -78,7 +83,7 @@ export function resim(nflPath: string, sheetsPath: string, timeoutMs: number = c
   });
   queue = task.catch(() => undefined);
   return task;
-}
+};
 
 /** The re-run's hash for a tick a client reported, if the re-run has one. */
 function hashAt(result: ResimResult, tick: number): string | undefined {
@@ -86,83 +91,131 @@ function hashAt(result: ResimResult, tick: number): string | undefined {
   return tick === result.ticks && result.outcome !== "running" ? result.hashes.at(-1) : undefined;
 }
 
-/** Why the re-run does not confirm what the clients reported, or undefined when it confirms all of it. */
-export function judge(finished: FinishedRun, result: ResimResult): string | undefined {
-  if (result.simVersion !== config.simVersion) return `the re-run used sim version ${result.simVersion}, the server expects ${config.simVersion}`;
-  if (result.inputHash !== finished.inputHash) return "the re-run and the relay disagree about the input hash";
+export type Verdict = { kind: "verified" } | { kind: "rejected"; reason: string } | { kind: "void"; reason: string };
+
+/**
+ * Settles the verdict for a finished run and its re-run: void when the re-run could not confirm
+ * the log's own fixity (sim version, input hash), rejected when it replayed but the clients and
+ * the re-run disagree, verified when every claim and every periodic hash matches.
+ */
+export function judge(finished: FinishedRun, result: ResimResult): Verdict {
+  // Void: the log the relay wrote cannot be judged against the clients' claims.
+  if (result.simVersion !== config.simVersion) {
+    return { kind: "void", reason: `the re-run used sim version ${result.simVersion}, the server expects ${config.simVersion}` };
+  }
+  if (result.inputHash !== finished.inputHash) {
+    return { kind: "void", reason: "the re-run and the relay disagree about the input hash" };
+  }
+  // Rejected: the re-run replayed, but the party did not finish, disagreed, or skipped a hash.
   const claim = finished.claims[0];
-  if (!claim) return "no client reported a result";
-  if (finished.claims.some((c) => c.tick !== claim.tick || c.outcome !== claim.outcome)) return "the clients reported different results";
+  if (!claim) return { kind: "rejected", reason: "no client reported a result" };
+  if (finished.claims.some((c) => c.tick !== claim.tick || c.outcome !== claim.outcome)) {
+    return { kind: "rejected", reason: "the clients reported different results" };
+  }
+  if (finished.players.length !== finished.claims.length) {
+    return { kind: "rejected", reason: `only ${finished.claims.length} of ${finished.players.length} slots reported a result` };
+  }
   if (result.outcome !== claim.outcome || result.ticks !== claim.tick) {
-    return `the clients reported ${claim.outcome} at tick ${claim.tick}, the re-run gives ${result.outcome} at tick ${result.ticks}`;
+    return { kind: "rejected", reason: `the clients reported ${claim.outcome} at tick ${claim.tick}, the re-run gives ${result.outcome} at tick ${result.ticks}` };
+  }
+  // Every player must have reported every periodic hash the re-run produced, and the last one.
+  const expected = expectedHashTicks(result);
+  for (const player of finished.players) {
+    const theirs = new Set(finished.hashes.filter((h) => h.slot === player.slot).map((h) => h.tick));
+    for (const tick of expected) {
+      if (!theirs.has(tick)) return { kind: "rejected", reason: `slot ${player.slot} did not report a hash for tick ${tick}` };
+    }
   }
   for (const { slot, tick, hash } of finished.hashes) {
-    if (hashAt(result, tick) !== hash) return `the state hash from slot ${slot} at tick ${tick} does not match the re-run`;
+    if (hashAt(result, tick) !== hash) return { kind: "rejected", reason: `the state hash from slot ${slot} at tick ${tick} does not match the re-run` };
   }
-  return undefined;
+  return { kind: "verified" };
 }
 
-/** Judges a finished run and stores the verdict. Never rejects: a failure of the re-run itself is a void run. */
-export async function verifyRun(finished: FinishedRun, store: RunStore): Promise<RunRecord> {
+/** Every tick a client should have reported a HASH for, given the re-run's length and outcome. */
+function expectedHashTicks(result: ResimResult): number[] {
+  const ticks: number[] = [];
+  for (let t = HASH_EVERY; t <= result.ticks; t += HASH_EVERY) ticks.push(t);
+  if (result.outcome !== "running" && result.ticks > 0 && (ticks.at(-1) ?? 0) !== result.ticks) ticks.push(result.ticks);
+  return ticks;
+}
+
+export interface VerifyOptions {
+  /** The chain recording queue. Set at startup; T-040 tests inject a fake queue. */
+  chain?: ChainQueue;
+  /** Replaces the headless re-run, for tests that cannot or should not run Godot. */
+  resim?: Resim;
+}
+
+/**
+ * Judges a finished run and stores the verdict. Never rejects: a failure of the re-run itself is
+ * a void run. Hands the chain work to the durable queue (which may retry for a long time).
+ */
+export async function verifyRun(finished: FinishedRun, store: RunStore, options: VerifyOptions = {}): Promise<RunRecord> {
+  const doResim = options.resim ?? resim;
   const started = performance.now();
-  let result: ResimResult;
+  let result: ResimResult | undefined;
+  let voidReason: string | undefined;
   try {
-    // A run nobody finished has nothing to confirm, so it is not worth a Godot process.
-    if (finished.claims.length === 0) throw new Error("no client reported a result");
-    result = await resim(finished.nflPath, finished.sheetsPath);
+    result = await doResim(finished.nflPath, finished.sheetsPath);
   } catch (err) {
-    const record = store.update(finished.id, { status: "void", reason: (err as Error).message });
-    const voidRun: VoidRun = {
-      runId: finished.id,
-      room: finished.room,
-      practice: finished.practice,
-      rift: finished.rift,
-      players: finished.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })),
-      reason: (err as Error).message,
-    };
-    if (!finished.practice) {
-      try {
-        const records = await seam().onRunVoid(voidRun);
-        return store.update(finished.id, { records });
-      } catch (chainErr) {
-        console.error(`run ${finished.id}: onRunVoid failed:`, chainErr);
-      }
-    }
+    voidReason = (err as Error).message;
+  }
+
+  if (!result) {
+    const record = store.update(finished.id, { status: "void", reason: voidReason });
+    if (!finished.practice) submitVoid(options.chain, finished, voidReason ?? "the re-run failed");
     return record;
   }
 
+  const verdict = judge(finished, result);
   const { outcome, ticks, deaths, bossHp, stateHash, clearTick, delvers, items } = result;
   const resultView = { outcome, ticks, deaths, bossHp, clearTick: clearTick ?? 0, delvers: delvers ?? [], items: items ?? [] };
-  const verdict = { result: resultView, stateHash, verifyMs: Math.round(performance.now() - started) };
-  const reason = judge(finished, result);
-  const status: "verified" | "rejected" = reason ? "rejected" : "verified";
+  const verifyMs = Math.round(performance.now() - started);
 
-  const verifiedRun: VerifiedRunNet = {
+  if (verdict.kind === "void") {
+    const record = store.update(finished.id, { status: "void", reason: verdict.reason, result: resultView, stateHash, verifyMs });
+    if (!finished.practice) submitVoid(options.chain, finished, verdict.reason);
+    return record;
+  }
+
+  const status: "verified" | "rejected" = verdict.kind;
+  const reason = verdict.kind === "rejected" ? verdict.reason : undefined;
+  const record = store.update(finished.id, { status, reason, result: resultView, stateHash, verifyMs });
+
+  if (!finished.practice) {
+    const verifiedRun: VerifiedRun = {
+      runId: finished.id,
+      room: finished.room,
+      ranks: status === "verified",
+      practice: finished.practice,
+      rift: finished.rift,
+      players: finished.players,
+      sheets: finished.sheets,
+      outcome,
+      ticks,
+      clearTick: clearTick ?? 0,
+      deaths,
+      inputHash: finished.inputHash,
+      stateHash,
+      seed: finished.seed,
+      delvers,
+      items,
+    };
+    options.chain?.submit({ kind: "verified", run: verifiedRun });
+  }
+  return record;
+}
+
+function submitVoid(chain: ChainQueue | undefined, finished: FinishedRun, reason: string): void {
+  if (!chain) return;
+  const voidRun: VoidRun = {
     runId: finished.id,
     room: finished.room,
-    ranks: status === "verified",
     practice: finished.practice,
     rift: finished.rift,
-    players: finished.players,
-    sheets: finished.sheets,
-    outcome,
-    ticks,
-    clearTick: clearTick ?? 0,
-    deaths,
-    inputHash: finished.inputHash,
-    stateHash,
-    seed: finished.seed,
-    delvers,
-    items,
+    players: finished.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })),
+    reason,
   };
-  let records: string[] = [];
-  if (!finished.practice) {
-    try {
-      records = await seam().onRunVerified(verifiedRun);
-    } catch (err) {
-      // The verdict belongs to the re-run: a failure on the chain side does not undo it.
-      console.error(`run ${finished.id}: onRunVerified failed:`, err);
-    }
-  }
-  return store.update(finished.id, { status, reason, tx: records[0], records, ...verdict });
+  chain.submit({ kind: "void", run: voidRun });
 }

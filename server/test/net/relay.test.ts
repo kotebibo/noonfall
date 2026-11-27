@@ -237,7 +237,8 @@ test("a run whose clients have all gone is abandoned", async () => {
   for (const client of clients) relay.closed(client);
   assert.equal(finished.length, 1);
   assert.equal(finished[0].reason, "abandoned");
-  assert.equal(finished[0].ticks, 10);
+  // T-040: total disconnect fills neutral rows up to the rift's time limit (contract C4).
+  assert.ok(finished[0].ticks >= 10);
   assert.deepEqual(finished[0].claims, []);
   assert.equal(room.state, "ended");
 });

@@ -24,7 +24,7 @@ export interface VoidRun {
 }
 
 /** What the verifier reports for a verified or rejected run. Net-side shape. */
-export interface VerifiedRunNet {
+export interface VerifiedRun {
   runId: string;
   room: string;
   /** True for a run that ranks in a pool; a rejected run does not. */
@@ -45,6 +45,9 @@ export interface VerifiedRunNet {
   delvers?: unknown[];
   items?: unknown[];
 }
+
+/** Legacy alias kept so existing test helpers still compile. */
+export type VerifiedRunNet = VerifiedRun;
 
 /** The view checkCharacter returns when the character is playable. Subset of C5's character view. */
 export interface CharacterView {
@@ -85,7 +88,7 @@ export interface ChainSeam {
   /** Before `start`: locks every character with begin_descent. Returns the sheets in slot order. */
   beginDescent(lock: DescentLock): Promise<Sheet[]>;
   /** For a verified or rejected run. Returns the transaction signatures sent (empty when none). */
-  onRunVerified(run: VerifiedRunNet): Promise<string[]>;
+  onRunVerified(run: VerifiedRun): Promise<string[]>;
   /** For a void run. Returns the transaction signatures sent (empty when none). */
   onRunVoid(run: VoidRun): Promise<string[]>;
 }
