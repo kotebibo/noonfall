@@ -1,0 +1,245 @@
+class_name OverLayer
+extends Node2D
+## Drawn above the actors: health bars, the party's slot markers, a monster's alert mark and
+## stagger, status effects, Bloodscent, the orb and snare hints for the local delver, the
+## character-moment toasts, the spoils window, and the screen-edge flash of a lethal warning.
+
+const TOAST_SECONDS := 1.8
+const EDGE_FLASH_SECONDS := 0.6
+const HINT_PX := 40.0
+
+var view: WorldView = null
+var toasts: Array[Dictionary] = []   # {kind, slot, text, sub, t0}
+var edge_flash_t0: float = -10.0
+var _font: Font = null
+var _font_big: Font = null
+
+
+func _ready() -> void:
+	_font = WorldView.small_font()
+	_font_big = WorldView.big_font()
+
+
+## Toasts of one delver queue: each shows alone for TOAST_SECONDS, never stacked on another.
+func toast(kind: String, slot: int, text: String, sub: String = "") -> void:
+	var start := view.clock
+	for t in toasts:
+		if int(t["slot"]) == slot:
+			start = maxf(start, float(t["t0"]) + TOAST_SECONDS)
+	toasts.append({"kind": kind, "slot": slot, "text": text, "sub": sub, "t0": start})
+
+
+func _draw() -> void:
+	if view == null or view.sim() == null:
+		return
+	var sim := view.sim()
+	for m in sim.monsters:
+		_draw_monster_marks(m)
+	for d in sim.delvers:
+		_draw_delver_marks(d)
+	_draw_bloodscent(sim)
+	_draw_hints(sim)
+	_draw_toasts()
+	_draw_spoils(sim)
+	_draw_edge_flash()
+
+
+func _top(id: int, fallback: float) -> float:
+	var actor := view.actor(id)
+	if actor == null or actor.prefix.is_empty():
+		return fallback
+	var key := actor.strip if not actor.strip.is_empty() else actor.prefix + "_idle"
+	return -SpriteBank.pivot(key).y + 2.0
+
+
+func _draw_monster_marks(m: Monster) -> void:
+	if not m.alive():
+		return
+	var at := view.entity_pos(m.id).round()
+	var top := _top(m.id, -30.0)
+	if m.hp < m.max_hp or m.boss():
+		var w := 24.0 if not m.boss() else 40.0
+		_bar(at + Vector2(-w / 2.0, top - 4.0), w, float(m.hp) / float(maxi(1, m.max_hp)), Pal.EMBER)
+	if m.state == Monster.ST_ALERT:
+		# The 12-tick alert mark.
+		var bounce := -2.0 * absf(sin(view.clock * 12.0))
+		WorldView.outlined_text(self, _font_big, "!", at + Vector2(0, top - 8.0 + bounce), Pal.WHITE, true)
+	elif m.state == Monster.ST_STAGGER:
+		for k in 3:
+			var a := view.clock * 6.0 + TAU * float(k) / 3.0
+			draw_rect(Rect2(at + Vector2(cos(a) * 7.0, top - 4.0 + sin(a) * 2.5) - Vector2(1, 1), Vector2(2, 2)), Pal.LANTERN)
+	_draw_statuses(at, top, m.numb_ticks, m.chill_ticks, m.poison_ticks, m.root_ticks)
+
+
+func _draw_delver_marks(d: Delver) -> void:
+	var at := view.entity_pos(d.slot).round()
+	var colour := Pal.SLOT_COLOURS[d.slot % Pal.SLOT_COLOURS.size()]
+	if not d.alive():
+		return
+	var top := -30.0
+	_marker(at + Vector2(0, top - 4.0), Pal.SLOT_MARKERS[d.slot % Pal.SLOT_MARKERS.size()], colour)
+	if d.slot != view.local_slot():
+		_bar(at + Vector2(-9, top + 1.0), 18.0, float(d.hp) / float(maxi(1, d.max_hp)), Pal.VENOM)
+	_draw_statuses(at, top, d.numb_ticks, d.chill_ticks, d.poison_ticks, d.root_ticks)
+	if d.winded:
+		WorldView.outlined_text(self, _font, "winded", at + Vector2(0, 6), Pal.IRON, true)
+
+
+## Status overlays: Numb's sparks, Chill's frost, poison's drips, and the root at the feet.
+func _draw_statuses(at: Vector2, top: float, numb: int, chill: int, poison: int, root: int) -> void:
+	if root > 0:
+		_fx_frame("fx/pin_root", at, 2)
+	if chill > 0:
+		_fx_loop("fx/chill", at + Vector2(0, top * 0.45))
+	if numb > 0:
+		_fx_loop("fx/numb", at + Vector2(-6, top * 0.6))
+	if poison > 0:
+		_fx_loop("fx/poison", at + Vector2(6, top * 0.5))
+
+
+func _fx_loop(key: String, at: Vector2) -> void:
+	_fx_frame(key, at, SpriteBank.loop_frame(key, view.clock))
+
+
+func _fx_frame(key: String, at: Vector2, frame: int) -> void:
+	var tex := SpriteBank.texture(key)
+	if tex == null:
+		return
+	draw_texture_rect_region(tex, Rect2(at.round() - SpriteBank.pivot(key), Vector2(SpriteBank.frame_size(key))),
+			SpriteBank.region(key, 0, frame))
+
+
+## Razorhound essence: the wounded monsters this delver can smell, marked in Ember.
+func _draw_bloodscent(sim: Sim) -> void:
+	var slot := view.local_slot()
+	if slot < 0 or slot >= sim.delvers.size():
+		return
+	for m in sim.bloodscent_for(slot):
+		var at := view.entity_pos(m.id).round() + Vector2(0, -4)
+		var r := 10.0 + 2.0 * sin(view.clock * 4.0)
+		draw_arc(at, r, 0.0, TAU, 20, Color(Pal.EMBER, 0.7), 1.0)
+
+
+## Near an orb: which slot it would fill, or that there is none. Near a goblin's snare: how
+## to disarm it.
+func _draw_hints(sim: Sim) -> void:
+	var slot := view.local_slot()
+	if slot < 0 or slot >= sim.delvers.size():
+		return
+	var d := sim.delvers[slot]
+	if not d.alive():
+		return
+	var me := view.entity_pos(slot)
+	for o in sim.orbs_for(slot):
+		var at := Vector2(Fx.to_float(o.x), Fx.to_float(o.y))
+		if at.distance_to(me) > HINT_PX:
+			continue
+		var essence_name := String(Content.essence(o.essence).get("name", o.essence))
+		var free := sim.free_slot(d)
+		var line := "No free slot" if free < 0 else "Touch to absorb: slot %d" % (free + 1)
+		WorldView.outlined_text(self, _font, essence_name, at + Vector2(0, 12), Pal.essence(o.colour, view.clock), true)
+		WorldView.outlined_text(self, _font, line, at + Vector2(0, 19), Pal.IRON if free < 0 else Pal.RIME, true)
+	for s in sim.snares:
+		if s.owner_slot >= 0:
+			continue
+		var at := Vector2(Fx.to_float(s.x), Fx.to_float(s.y))
+		if at.distance_to(me) <= float(Snare.BESIDE_PX) + 8.0:
+			WorldView.outlined_text(self, _font, "Hold F to disarm", at + Vector2(0, 16), Pal.LANTERN, true)
+
+
+## The character moments: the first kill, the level, the absorbed essence. Drawn over the
+## delver they belong to; the HUD may show its own and switch these off (WorldView.world_toasts).
+func _draw_toasts() -> void:
+	var keep: Array[Dictionary] = []
+	for t in toasts:
+		var age := view.clock - float(t["t0"])
+		if age > TOAST_SECONDS:
+			continue
+		keep.append(t)
+		if not view.world_toasts or age < 0.0:
+			continue
+		var slot := int(t["slot"])
+		var rise := minf(1.0, age / 0.2)
+		var a := clampf((TOAST_SECONDS - age) / 0.4, 0.0, 1.0)
+		var at := view.entity_pos(slot).round() + Vector2(0, -50.0 - 4.0 * rise)
+		if String(t["kind"]) == "first_kill":
+			var tex := SpriteBank.texture("ui/hud_first_kill")
+			if tex != null:
+				var size := tex.get_size()
+				draw_texture(tex, (at - Vector2(size.x / 2.0, size.y / 2.0)).round(), Color(1, 1, 1, a))
+				WorldView.outlined_text(self, _font, String(t["sub"]), at + Vector2(0, size.y / 2.0 + 6.0), Color(Pal.RIME, a), true)
+				continue
+		var colour := Pal.LANTERN if String(t["kind"]) == "level" else Pal.SOUL_LIGHT
+		WorldView.outlined_text(self, _font_big, String(t["text"]), at, Color(colour, a), true)
+		if not String(t["sub"]).is_empty():
+			WorldView.outlined_text(self, _font, String(t["sub"]), at + Vector2(0, 8), Color(Pal.RIME, a), true)
+	toasts = keep
+
+
+## The spoils window of a sealed rift: its banner and the time left to take what fell.
+func _draw_spoils(sim: Sim) -> void:
+	if sim.spoils_end == 0 or not view.world_toasts:
+		return
+	var left := maxf(0.0, float(sim.spoils_end - sim.tick) - view.alpha)
+	paint_spoils(self, Vector2(float(sim.arena_w) / 2.0, 22.0), left)
+
+
+## The spoils banner, a bar that empties over the window, and the seconds left.
+static func paint_spoils(ci: CanvasItem, centre: Vector2, ticks_left: float) -> void:
+	var tex := SpriteBank.texture("ui/end_spoils")
+	if tex != null:
+		ci.draw_texture(tex, (centre - tex.get_size() / 2.0).round())
+	var w := 120.0
+	var at := centre + Vector2(-w / 2.0, 18.0)
+	ci.draw_rect(Rect2(at - Vector2(1, 1), Vector2(w + 2, 4)), Pal.INK)
+	ci.draw_rect(Rect2(at, Vector2(w * clampf(ticks_left / float(Sim.SPOILS_TICKS), 0.0, 1.0), 2)), Pal.LANTERN)
+	WorldView.outlined_text(ci, WorldView.small_font(), "%d s to take what fell" % ceili(ticks_left / 30.0),
+			centre + Vector2(0, 30), Pal.RIME, true)
+
+
+## A lethal warning flashes the screen's edges (Telegraphs and Fairness).
+func _draw_edge_flash() -> void:
+	var age := view.clock - edge_flash_t0
+	if age > EDGE_FLASH_SECONDS:
+		return
+	var a := (1.0 - age / EDGE_FLASH_SECONDS) * (0.6 + 0.4 * sin(age * TAU * 5.0))
+	var screen := get_viewport_rect()
+	var inv := get_global_transform_with_canvas().affine_inverse()
+	var top_left := inv * screen.position
+	var size := screen.size
+	var c := Color(Pal.SIGNAL, a)
+	draw_rect(Rect2(top_left, Vector2(size.x, 4)), c)
+	draw_rect(Rect2(top_left + Vector2(0, size.y - 4), Vector2(size.x, 4)), c)
+	draw_rect(Rect2(top_left, Vector2(4, size.y)), c)
+	draw_rect(Rect2(top_left + Vector2(size.x - 4, 0), Vector2(4, size.y)), c)
+
+
+func _bar(at: Vector2, width: float, fraction: float, colour: Color) -> void:
+	draw_rect(Rect2(at - Vector2(1, 1), Vector2(width + 2, 4)), Pal.INK)
+	draw_rect(Rect2(at, Vector2(width * clampf(fraction, 0.0, 1.0), 2)), colour)
+
+
+## The party's head markers: blue circle, orange triangle, green square, pink diamond, yellow star.
+func _marker(at: Vector2, shape: String, colour: Color) -> void:
+	var pts := PackedVector2Array()
+	match shape:
+		"circle":
+			draw_circle(at, 3.5, Pal.INK)
+			draw_circle(at, 2.5, colour)
+			return
+		"triangle":
+			pts = PackedVector2Array([at + Vector2(0, -3), at + Vector2(3, 2), at + Vector2(-3, 2)])
+		"square":
+			draw_rect(Rect2(at - Vector2(3.5, 3.5), Vector2(7, 7)), Pal.INK)
+			draw_rect(Rect2(at - Vector2(2.5, 2.5), Vector2(5, 5)), colour)
+			return
+		"diamond":
+			pts = PackedVector2Array([at + Vector2(0, -3.5), at + Vector2(3.5, 0), at + Vector2(0, 3.5), at + Vector2(-3.5, 0)])
+		_:
+			for k in 10:
+				var r := 4.0 if k % 2 == 0 else 1.8
+				pts.append(at + Vector2.from_angle(-PI / 2.0 + TAU * float(k) / 10.0) * r)
+	var closed := pts.duplicate()
+	closed.append(pts[0])
+	draw_colored_polygon(pts, colour)
+	draw_polyline(closed, Pal.INK, 1.0)
