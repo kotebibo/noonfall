@@ -50,7 +50,7 @@ export interface VerifiedRunNet {
 export interface CharacterView {
   asset: string;
   owner: string;
-  state: "alive";
+  state: "rolled" | "dealt" | "alive" | "descent" | "dead";
   level: number;
   sheet: Sheet;
 }

@@ -145,12 +145,7 @@ export function createApp(options: AppOptions = {}): App {
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
   const webRoot = resolve(options.webDir ?? config.webDir);
 
-  /**
-   * Resolves the fields a room row needs from the request body. In the production path the chain
-   * seam reads the character's sheet from its account; a room created by a request that asks for
-   * a practice room (or has no session at all) sees no chain call. The test seam substitutes its
-   * own checkCharacter so Baseline sheets stand in for the chain read (T-038).
-   */
+  /** Only the session wallet and its on-chain character may supply a starting sheet. */
   async function resolveJoin(req: IncomingMessage, body: Record<string, unknown>): Promise<JoinRequest> {
     const character = typeof body.character === "string" ? body.character : "";
     const wallet = seam().sessionWallet(req) ?? "";
@@ -162,6 +157,9 @@ export function createApp(options: AppOptions = {}): App {
     const view = await seam().checkCharacter(wallet, character).catch((err: Error & { status?: number }) => {
       throw new HttpError(err.status ?? 503, err.message);
     });
+    if (view.owner !== wallet) throw new HttpError(403, "wallet does not own this character");
+    if (view.state !== "alive") throw new HttpError(409, "character is not available for a descent");
+    if (view.asset !== character || view.sheet?.asset !== character) throw new HttpError(503, "inconsistent character account");
     const sheet: Sheet = view.sheet;
     return { wallet, character, sheet };
   }
@@ -184,6 +182,7 @@ export function createApp(options: AppOptions = {}): App {
       const wait = roomLimit.take(clientAddress(req));
       if (wait > 0) throw new HttpError(429, `too many rooms from this address; try again in ${wait} s`, { "retry-after": String(wait) });
       const body = await readBody(req);
+      if (body.practice !== undefined && typeof body.practice !== "boolean") throw new HttpError(400, "practice must be boolean");
       const joinReq = await resolveJoin(req, body);
       const { room, player } = relay.rooms.create(joinReq, body.rift, body.practice === true);
       return json(res, 201, { code: room.code, slot: player.slot, token: player.token });

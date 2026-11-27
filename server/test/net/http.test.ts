@@ -13,7 +13,7 @@ import { config } from "../../src/config.ts";
 import { createApp, type App, type AppOptions } from "../../src/index.ts";
 import { decodeTick, encodeMessage } from "../../src/net/protocol.ts";
 import { godotAvailable } from "../../src/net/verify.ts";
-import { installTestSeam, resetTestSeam, tempDir } from "./helpers.ts";
+import { testSheet, installTestSeam, resetTestSeam, tempDir } from "./helpers.ts";
 
 const WASM = Buffer.from("\0asm pretend engine ".repeat(50));
 const apps: App[] = [];
@@ -244,4 +244,25 @@ test("the relay socket refuses a bad token, and a solo practice run starts, tick
   }
   assert.match(String(run.body.inputHash), /^[0-9a-f]{64}$/);
   assert.equal((await call(`/api/rooms/${made.body.code}`)).body.state, "ended");
+});
+
+test("room admission verifies the returned owner and life state in practice too", async () => {
+  const character = "vanguard_b1";
+  try {
+    installTestSeam({
+      async checkCharacter(wallet, asset) {
+        return { owner: "other-wallet", asset, state: "alive", level: 2, sheet: testSheet() };
+      },
+    });
+    assert.equal((await post("/api/rooms", { character, practice: true })).status, 403);
+    installTestSeam({
+      async checkCharacter(wallet, asset) {
+        return { owner: wallet, asset, state: "dead", level: 2, sheet: testSheet() };
+      },
+    });
+    assert.equal((await post("/api/rooms", { character, practice: true })).status, 409);
+    assert.equal((await post("/api/rooms", { character, practice: "false" })).status, 400);
+  } finally {
+    installTestSeam();
+  }
 });
