@@ -35,6 +35,8 @@ pub const OPEN_FOR: i64 = 3_600;
 pub const ACCOUNT_NOT_SIGNER: u32 = 3010;
 /// Anchor's own error for an account whose address is not the PDA of its seeds.
 pub const CONSTRAINT_SEEDS: u32 = 2006;
+/// The SlotHashes sysvar.
+pub const SLOT_HASHES_ID: Pubkey = Pubkey::from_str_const("SysvarS1otHashes111111111111111111111111111");
 /// The compute units a reveal asks for (C6).
 pub const REVEAL_UNITS: u32 = 400_000;
 
@@ -451,5 +453,54 @@ impl World {
         let index = self.next_index(&owner.pubkey());
         let i = self.roll_ix(&owner.pubkey(), index);
         self.send(i, owner, &[]).map(|_| asset_pda(&owner.pubkey(), index))
+    }
+
+    pub fn reveal_ix(&self, payer: &Pubkey, asset: &Pubkey) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::RevealCharacter {}.data(),
+            noonfall::accounts::RevealCharacter {
+                payer: *payer,
+                character: character_pda(asset),
+                slot_hashes: SLOT_HASHES_ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    /// Anyone reveals (here the fee payer), asking for 400,000 compute units as C6 says.
+    pub fn reveal(&mut self, asset: &Pubkey) -> Sent {
+        let fees = self.fees.insecure_clone();
+        let i = self.reveal_ix(&fees.pubkey(), asset);
+        self.send_all(&[compute_limit(REVEAL_UNITS), i], &fees, &[])
+    }
+
+    pub fn recommit_ix(&self, signer: &Pubkey, asset: &Pubkey) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::RecommitCharacter {}.data(),
+            noonfall::accounts::RecommitCharacter {
+                authority: *signer,
+                config: self.config,
+                character: character_pda(asset),
+                slot_hashes: SLOT_HASHES_ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    pub fn recommit_as(&mut self, signer: &Keypair, asset: &Pubkey) -> Sent {
+        let i = self.recommit_ix(&signer.pubkey(), asset);
+        self.send_as(i, signer)
+    }
+
+    /// Rolls at the current slot and reveals at once from a SlotHashes window that lists the
+    /// target slot. Ok carries the asset.
+    pub fn roll_and_reveal(&mut self, owner: &Keypair) -> Pubkey {
+        let asset = self.roll(owner).unwrap();
+        let commit = self.character(&asset).commit_slot;
+        self.slot_window(commit.saturating_sub(5), commit + 4, &[]);
+        self.reveal(&asset).unwrap();
+        asset
     }
 }

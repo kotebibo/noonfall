@@ -443,3 +443,21 @@ pub struct CharacterRolled {
     pub index: u32,
     pub commit_slot: u64,
 }
+
+#[event]
+pub struct CharacterDealt {
+    pub asset: Pubkey,
+    pub race: u8,
+    pub attuned: u8,
+    pub warded: u8,
+    pub zone: u8,
+    pub hash_slot: u64,
+    pub creation_seed: [u8; 32],
+}
+
+#[event]
+pub struct CharacterRecommitted {
+    pub asset: Pubkey,
+    pub commit_slot: u64,
+    pub recommits: u8,
+}

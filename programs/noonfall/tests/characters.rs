@@ -224,3 +224,167 @@ fn the_asset_address_is_the_pda_of_the_wallets_count() {
     assert!(w.svm.get_account(&wallet_pda(&ana.pubkey())).is_none());
     assert_eq!(w.roll(&ana).unwrap(), asset_pda(&ana.pubkey(), 0));
 }
+
+// ------------------------------------------------------------------------------------------------
+// T-031: the reveal, the creation seed and the deal
+
+/// Anchor's own error for an account at the wrong address.
+const CONSTRAINT_ADDRESS: u32 = 2012;
+
+fn vectors() -> serde_json::Value {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../server/test/chain/vectors/deal.json");
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn hex32(text: &str) -> [u8; 32] {
+    core::array::from_fn(|i| u8::from_str_radix(&text[2 * i..2 * i + 2], 16).unwrap())
+}
+
+#[test]
+fn every_vector_case_is_dealt_on_chain() {
+    let mut w = World::new();
+    let v = vectors();
+    let mut most = 0;
+    for (k, case) in v["cases"].as_array().unwrap().iter().enumerate() {
+        let owner = Keypair::new_from_array(hex32(case["ownerSeed"].as_str().unwrap()));
+        w.svm.airdrop(&owner.pubkey(), 1_000_000_000).unwrap();
+        let slot = 10_000 + 100 * k as u64;
+        w.warp(slot);
+        let asset = w.roll(&owner).unwrap();
+        assert_eq!(asset.to_string(), case["asset"].as_str().unwrap());
+
+        // The target slot is listed with the vector's hash, between other slots.
+        let mut window: Vec<(u64, Option<[u8; 32]>)> = (slot - 3..=slot + 6).map(|s| (s, None)).collect();
+        window[5].1 = Some(hex32(case["slotHash"].as_str().unwrap()));
+        assert_eq!(window[5].0, slot + REVEAL_DELAY_SLOTS);
+        w.set_slot_hashes(&window);
+        let logs = w.reveal(&asset).unwrap();
+        assert_eq!(events(&logs), 1, "CharacterDealt");
+        most = most.max(w.last_units);
+        assert!(w.last_units < REVEAL_UNITS as u64, "case {}: {} units", case["i"], w.last_units);
+
+        let c = w.character(&asset);
+        let want = &case["account"];
+        assert_eq!(c.state, STATE_DEALT);
+        assert_eq!(c.hash_slot, slot + 2);
+        assert_eq!(c.creation_seed, hex32(case["creationSeed"].as_str().unwrap()), "case {}", case["i"]);
+        assert_eq!(
+            (c.race as u64, c.attuned as u64, c.warded as u64, c.zone as u64),
+            (
+                want["race"].as_u64().unwrap(),
+                want["attuned"].as_u64().unwrap(),
+                want["warded"].as_u64().unwrap(),
+                want["zone"].as_u64().unwrap()
+            ),
+            "case {}",
+            case["i"]
+        );
+        let stats: Vec<u8> = want["stats"].as_array().unwrap().iter().map(|n| n.as_u64().unwrap() as u8).collect();
+        assert_eq!(c.stats[..STAT_COUNT].to_vec(), stats, "case {}", case["i"]);
+        assert_eq!(c.stats[STAT_COUNT..], [0; STAT_SLOTS - STAT_COUNT]);
+        // Nothing else moved: still level 1, no class, no name.
+        assert_eq!((c.class, c.level, c.xp, c.name), (0, 1, 0, [0; NAME_LEN]));
+    }
+    println!("reveal_character: at most {most} compute units of the {REVEAL_UNITS} asked for");
+}
+
+#[test]
+fn skipped_slots_take_the_next_listed_hash() {
+    let mut w = World::new();
+    let owner = w.wallet();
+    w.warp(500);
+    let asset = w.roll(&owner).unwrap();
+    // Slots 502 and 503 were skipped: the first listed slot at or after 502 is 504.
+    w.slot_window(490, 510, &[502, 503]);
+    w.reveal(&asset).unwrap();
+    let c = w.character(&asset);
+    assert_eq!(c.hash_slot, 504);
+    assert_eq!(c.creation_seed, creation_seed(&asset, &hash_of_slot(504)));
+    assert_eq!(noonfall::deal::deal(&c.creation_seed).stats.to_vec(), c.stats[..STAT_COUNT].to_vec());
+}
+
+#[test]
+fn a_reveal_too_early_or_too_late_is_refused() {
+    let mut w = World::new();
+    let owner = w.wallet();
+    w.warp(1_000);
+    let asset = w.roll(&owner).unwrap();
+
+    // Nothing listed, or only slots before the target.
+    w.set_slot_hashes(&[]);
+    refused(w.reveal(&asset), NoonfallError::RevealTooEarly);
+    w.slot_window(990, 1_001, &[]);
+    refused(w.reveal(&asset), NoonfallError::RevealTooEarly);
+    // The target has dropped out: the oldest listed slot is above it.
+    w.slot_window(1_003, 1_514, &[]);
+    refused(w.reveal(&asset), NoonfallError::RevealExpired);
+    assert_eq!(w.character(&asset).state, STATE_ROLLED);
+    // The oldest listed slot is the target itself: still in time.
+    w.slot_window(1_002, 1_513, &[]);
+    w.reveal(&asset).unwrap();
+    assert_eq!(w.character(&asset).hash_slot, 1_002);
+    // A character is dealt once.
+    refused(w.reveal(&asset), NoonfallError::NotRolled);
+}
+
+#[test]
+fn anyone_may_reveal_but_only_from_the_real_sysvar() {
+    let mut w = World::new();
+    let owner = w.wallet();
+    let stranger = w.wallet();
+    let asset = w.roll(&owner).unwrap();
+    w.slot_window(0, 10, &[]);
+
+    // A look-alike account in place of SlotHashes, with a hash of the stranger's choosing.
+    let fake = Keypair::new();
+    let mut data = w.raw(&SLOT_HASHES_ID);
+    data[16..48].copy_from_slice(&[0xee; 32]);
+    let sysvar = w.svm.get_account(&SLOT_HASHES_ID).unwrap();
+    w.svm.set_account(fake.pubkey(), solana_account::Account { data, ..sysvar }).unwrap();
+    let mut i = w.reveal_ix(&stranger.pubkey(), &asset);
+    i.accounts[2].pubkey = fake.pubkey();
+    refused_code(w.send_all(&[compute_limit(REVEAL_UNITS), i], &stranger, &[]), CONSTRAINT_ADDRESS);
+
+    // The stranger pays the fee; the owner need not sign.
+    let i = w.reveal_ix(&stranger.pubkey(), &asset);
+    w.send_all(&[compute_limit(REVEAL_UNITS), i], &stranger, &[]).unwrap();
+    let c = w.character(&asset);
+    assert_eq!((c.state, c.owner, c.hash_slot), (STATE_DEALT, owner.pubkey(), 2));
+}
+
+#[test]
+fn recommit_is_the_authoritys_alone_and_only_once_the_window_has_passed() {
+    let mut w = World::new();
+    let owner = w.wallet();
+    let stranger = w.wallet();
+    let authority = w.authority.insecure_clone();
+    w.warp(2_000);
+    let asset = w.roll(&owner).unwrap();
+
+    // Not yet reached, and reached: either way the roll can still be revealed.
+    w.slot_window(1_990, 2_001, &[]);
+    refused(w.recommit_as(&authority, &asset), NoonfallError::NotExpired);
+    w.slot_window(1_990, 2_100, &[]);
+    refused(w.recommit_as(&authority, &asset), NoonfallError::NotExpired);
+
+    // The window has passed. Neither the owner (who could then reroll) nor a stranger may re-commit.
+    w.warp(2_600);
+    w.slot_window(2_089, 2_600, &[]);
+    refused(w.reveal(&asset), NoonfallError::RevealExpired);
+    refused(w.recommit_as(&owner, &asset), NoonfallError::Unauthorized);
+    refused(w.recommit_as(&stranger, &asset), NoonfallError::Unauthorized);
+    let logs = w.recommit_as(&authority, &asset).unwrap();
+    assert_eq!(events(&logs), 1, "CharacterRecommitted");
+    let c = w.character(&asset);
+    assert_eq!((c.state, c.commit_slot, c.recommits), (STATE_ROLLED, 2_600, 1));
+
+    // Revealed from the new commit slot.
+    w.slot_window(2_100, 2_610, &[]);
+    w.reveal(&asset).unwrap();
+    let c = w.character(&asset);
+    assert_eq!((c.state, c.hash_slot), (STATE_DEALT, 2_602));
+    assert_eq!(c.creation_seed, creation_seed(&asset, &hash_of_slot(2_602)));
+    // Only a rolled character can be re-committed.
+    w.slot_window(3_000, 3_500, &[]);
+    refused(w.recommit_as(&authority, &asset), NoonfallError::NotRolled);
+}

@@ -1,4 +1,5 @@
 pub mod constants;
+pub mod deal;
 pub mod error;
 pub mod instructions;
 pub mod state;
@@ -62,5 +63,16 @@ pub mod noonfall {
     /// Rolls a new character for the signing wallet, which must hold no living character.
     pub fn roll_character(ctx: Context<RollCharacter>) -> Result<()> {
         instructions::roll_character::handle_roll_character(ctx)
+    }
+
+    /// Deals a rolled character from the hash of the first slot at or after its commit slot + 2.
+    /// Anyone may send it; ask for 400,000 compute units.
+    pub fn reveal_character(ctx: Context<RevealCharacter>) -> Result<()> {
+        instructions::reveal_character::handle_reveal_character(ctx)
+    }
+
+    /// Commits a roll again once its reveal window has passed. The authority's alone.
+    pub fn recommit_character(ctx: Context<RecommitCharacter>) -> Result<()> {
+        instructions::recommit_character::handle_recommit_character(ctx)
     }
 }

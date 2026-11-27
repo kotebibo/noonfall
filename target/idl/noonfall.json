@@ -738,6 +738,139 @@
       ]
     },
     {
+      "name": "recommit_character",
+      "docs": [
+        "Commits a roll again once its reveal window has passed. The authority's alone."
+      ],
+      "discriminator": [
+        116,
+        68,
+        166,
+        52,
+        205,
+        133,
+        68,
+        209
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "reveal_character",
+      "docs": [
+        "Deals a rolled character from the hash of the first slot at or after its commit slot + 2.",
+        "Anyone may send it; ask for 400,000 compute units."
+      ],
+      "discriminator": [
+        187,
+        45,
+        56,
+        86,
+        23,
+        1,
+        10,
+        156
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "docs": [
+            "Anyone may reveal (the server does, within seconds of the roll); it only pays the fee."
+          ],
+          "signer": true
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "roll_character",
       "docs": [
         "Rolls a new character for the signing wallet, which must hold no living character."
@@ -951,6 +1084,32 @@
     }
   ],
   "events": [
+    {
+      "name": "CharacterDealt",
+      "discriminator": [
+        105,
+        29,
+        27,
+        33,
+        3,
+        61,
+        49,
+        220
+      ]
+    },
+    {
+      "name": "CharacterRecommitted",
+      "discriminator": [
+        59,
+        234,
+        115,
+        42,
+        222,
+        161,
+        208,
+        227
+      ]
+    },
     {
       "name": "CharacterRolled",
       "discriminator": [
@@ -1600,6 +1759,67 @@
                 32
               ]
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CharacterDealt",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "race",
+            "type": "u8"
+          },
+          {
+            "name": "attuned",
+            "type": "u8"
+          },
+          {
+            "name": "warded",
+            "type": "u8"
+          },
+          {
+            "name": "zone",
+            "type": "u8"
+          },
+          {
+            "name": "hash_slot",
+            "type": "u64"
+          },
+          {
+            "name": "creation_seed",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CharacterRecommitted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "commit_slot",
+            "type": "u64"
+          },
+          {
+            "name": "recommits",
+            "type": "u8"
           }
         ]
       }
