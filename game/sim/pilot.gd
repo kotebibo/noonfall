@@ -10,7 +10,7 @@ const NEVER_DODGES := -1
 ## Walk to the nearest living monster, face it, and attack when in reach.
 ## The simple reference pilot used by the golden hash and the determinism test.
 static func record(sim: Sim, slot: int) -> PackedByteArray:
-	if slot >= sim.delvers.size():
+	if slot < 0 or slot >= sim.delvers.size():
 		return SimInput.neutral()
 	var d := sim.delvers[slot]
 	if not d.alive():
@@ -42,7 +42,7 @@ static func row(sim: Sim) -> PackedByteArray:
 
 
 ## The reference pilot for T-029. Reads sim.telegraphs and chooses one C2 record:
-##  - if a telegraph will land on this delver and `patience` lets it react, dodge perpendicular;
+##  - if a telegraph will land on this delver and `patience` lets it react, dodge away from the attacker;
 ##  - otherwise approach the nearest living monster and attack when in reach.
 ## `patience` = how many ticks the pilot will wait before fleeing a telegraph. 0 is flawless
 ## (dodges as soon as the arc threatens); higher values hold position longer; NEVER_DODGES
@@ -51,7 +51,7 @@ static func row(sim: Sim) -> PackedByteArray:
 ## task's goal depend on content that is not yet landed (T-024, T-028, T-009, T-026) and are
 ## not yet wired here: this build only uses interactions the simulation already exposes.
 static func decide(sim: Sim, slot: int, patience: int) -> PackedByteArray:
-	if slot >= sim.delvers.size():
+	if slot < 0 or slot >= sim.delvers.size():
 		return SimInput.neutral()
 	var d := sim.delvers[slot]
 	if not d.alive():
@@ -60,10 +60,9 @@ static func decide(sim: Sim, slot: int, patience: int) -> PackedByteArray:
 		var threat := _telegraph_threat(sim, d)
 		if not threat.is_empty() and d.stamina30 >= Delver.DODGE_COST * 30:
 			var remaining: int = int(threat["remaining"])
-			var react_window := _react_window(d, patience)
+			var react_window := _react_window(patience)
 			if remaining <= react_window and d.state == Delver.ST_IDLE:
-				var from_aim: int = int(threat["from"])
-				var away := (from_aim + 128) & 0xFF
+				var away: int = int(threat["from"])
 				return SimInput.pack(Geo.move_for(away), away, SimInput.DODGE, 0)
 	return record(sim, slot)
 
@@ -93,7 +92,7 @@ static func _telegraph_threat(sim: Sim, d: Delver) -> Dictionary:
 ## The window (in ticks before impact) in which a pilot of this `patience` will dodge.
 ## Flawless (0) uses the full dodge window; higher patience shortens it. Must leave at least
 ## one tick so the input lands before the strike.
-static func _react_window(d: Delver, patience: int) -> int:
+static func _react_window(patience: int) -> int:
 	var base := Delver.DODGE_IMMUNE_UNTIL + 2
 	var window := base - patience
 	return maxi(1, window)

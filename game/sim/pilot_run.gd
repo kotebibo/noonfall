@@ -23,6 +23,14 @@ func _init() -> void:
 	var never_dodges := false
 	var i := 0
 	while i < args.size():
+		if args[i] != "--never-dodges" and (i + 1 >= args.size() or args[i + 1].begins_with("--")):
+			printerr("pilot_run: missing value for " + args[i])
+			quit(1)
+			return
+		if args[i] in ["--rift", "--seed", "--patience", "--max-ticks"] and not args[i + 1].is_valid_int():
+			printerr("pilot_run: expected an integer for " + args[i])
+			quit(1)
+			return
 		match args[i]:
 			"--sheets":
 				sheets_arg = args[i + 1]
@@ -46,7 +54,9 @@ func _init() -> void:
 				never_dodges = true
 				i += 1
 			_:
-				i += 1
+				printerr("pilot_run: unknown argument " + args[i])
+				quit(1)
+				return
 	var ids: Array[String] = []
 	for id in sheets_arg.split(","):
 		var trimmed := id.strip_edges()
