@@ -25,6 +25,7 @@ var _rift_index: int = 0
 var _pools: Array[Dictionary] = []
 var _pool_index: int = 0
 var _character: Dictionary = {}
+var _room_code: String = ""
 var _client: LockstepClient = null
 var _host_slot: int = 0
 var _refusal: String = ""
@@ -45,6 +46,8 @@ var _pool_button: Button
 var _action_button: Button
 var _ready_button: Button
 var _start_button: Button
+var _pool_view_button: Button
+var _pool_view: Control
 var _wallet_button: Button
 
 
@@ -166,6 +169,10 @@ func _build_ui() -> void:
 	_status_label.add_theme_font_size_override("font_size", 10)
 	root.add_child(_status_label)
 
+	_pool_view_button = Button.new()
+	_pool_view_button.text = "Pools and standings"
+	_pool_view_button.pressed.connect(_open_pool_view.bind(""))
+	root.add_child(_pool_view_button)
 	var back := Button.new()
 	back.text = "Back to menu"
 	back.pressed.connect(_on_back_pressed)
@@ -388,6 +395,8 @@ func _on_action_pressed() -> void:
 func _create_room() -> void:
 	var rift_number: int = int(_rifts[_rift_index].get("number", 0)) if not _rifts.is_empty() else 0
 	var practice := _stake == Stake.PRACTICE
+	if _stake == Stake.POOL:
+		rift_number = int(_pools[_pool_index]["rift"])
 	var body: Dictionary = {
 		"rift": rift_number,
 		"character": str(_character.get("asset", "")),
@@ -402,36 +411,40 @@ func _create_room() -> void:
 	if code.is_empty() or token.is_empty():
 		_status_label.text = "Server did not return a room."
 		return
-	if _stake == Stake.POOL:
-		if not await _stake_room(code):
-			return
 	_open_client(code, token)
+	if _stake == Stake.POOL:
+		_open_pool_view(str(_pools[_pool_index]["id"]))
 
 
-func _stake_room(code: String) -> bool:
-	if _pools.is_empty():
-		_status_label.text = "No pools open."
-		return false
-	var pool_id: String = str(_pools[_pool_index].get("id", ""))
-	var body: Dictionary = {
-		"room": code,
-		"wallet": Wallet.public_key,
-		"character": str(_character.get("asset", "")),
-	}
-	var res := await _bearer_post("/api/pools/%s/enter" % pool_id, body)
-	if not _handle_response_or_refusal(res):
-		return false
-	var data: Dictionary = res.get("data", {}) as Dictionary
-	var tx := str(data.get("transaction", ""))
-	if tx.is_empty():
-		_status_label.text = "Server did not return a stake transaction."
-		return false
-	_status_label.text = "Sign the stake transaction..."
-	var sig := await Wallet.sign_and_send(tx)
-	if sig.is_empty():
-		_status_label.text = "Stake cancelled."
-		return false
-	return true
+func _open_pool_view(pool_id: String) -> void:
+	if is_instance_valid(_pool_view):
+		return
+	var path: String = "res://scenes/pool/pool.tscn"
+	if not ResourceLoader.exists(path):
+		_status_label.text = "Pool service unavailable in this build."
+		return
+	var scene: PackedScene = load(path) as PackedScene
+	_pool_view = scene.instantiate() as Control
+	var code: String = _room_code if _client != null else ""
+	_pool_view.set("room_code", code)
+	_pool_view.set("selected_pool_id", pool_id)
+	_pool_view.connect("closed", _close_pool_view)
+	_pool_view.connect("pool_entered", _on_pool_entered)
+	_layer.hide()
+	add_child(_pool_view)
+	_pool_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _on_pool_entered(_pool_id: String, _signature: String) -> void:
+	_close_pool_view()
+	_status_label.text = "Stake confirmed."
+
+
+func _close_pool_view() -> void:
+	if is_instance_valid(_pool_view):
+		_pool_view.queue_free()
+		_pool_view = null
+	_layer.show()
 
 
 func _join_room() -> void:
@@ -455,6 +468,7 @@ func _join_room() -> void:
 # ---------- LockstepClient hook-up ------------------------------------------------------
 
 func _open_client(code: String, token: String) -> void:
+	_room_code = code
 	_client = LockstepClient.new()
 	add_child(_client)
 	_client.joined.connect(_on_joined)
