@@ -1,0 +1,46 @@
+{
+  "_comment": "Who owns which paths. The longest matching prefix wins. Checked by `python tools/coord.py check`.",
+  "lanes": {
+    "sim": {
+      "owner": "Andria",
+      "what": "The deterministic simulation and its content data",
+      "paths": ["game/sim/", "game/data/", "docs/vectors/"]
+    },
+    "net": {
+      "owner": "Alex",
+      "what": "Lockstep client, relay, verifier, HTTP API, build and deploy",
+      "paths": [
+        "game/net/", "server/src/net/", "server/src/index.ts", "server/src/config.ts",
+        "server/test/net/", "server/package.json", "Dockerfile", "fly.toml", "deploy/",
+        "tools/build-web.cmd", "tools/build-web.sh", "tools/gzip_web.py", ".github/"
+      ]
+    },
+    "chain": {
+      "owner": "Nutsa",
+      "what": "Anchor program, pools and payouts, wallet, the stake and payout screens",
+      "paths": [
+        "programs/", "Anchor.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "target/idl/",
+        "server/src/chain/", "server/test/chain/", "server/scripts/",
+        "game/autoload/wallet.gd", "game/scenes/pool/"
+      ]
+    },
+    "client": {
+      "owner": "Konstantine",
+      "what": "Everything the player sees and hears: scenes, HUD, lobby, effects, art, audio",
+      "paths": [
+        "game/scenes/", "game/assets/", "game/autoload/", "game/project.godot",
+        "game/export_presets.cfg", "game/icon.png", "tools/art/", "tools/audio/"
+      ]
+    },
+    "lead": {
+      "owner": "Konstantine",
+      "what": "Repository-wide files. Change them through a request, not directly",
+      "paths": [
+        "README.md", "AGENTS.md", "CLAUDE.md", "LICENSE", "package.json", "pnpm-workspace.yaml",
+        "pnpm-lock.yaml", ".gitignore", ".gitattributes", ".env.example", "docs/",
+        "coordination/lanes.json", "coordination/README.md", "tools/coord.py", "tools/hooks/"
+      ]
+    }
+  },
+  "open_to_all": ["coordination/tasks/", "coordination/log/", "coordination/inbox/", "coordination/requests/"]
+}

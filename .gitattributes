@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.aseprite binary
+*.ase binary
+*.png binary
+*.wav binary
+*.ogg binary
+*.ttf binary
+*.woff2 binary
+*.nfl binary

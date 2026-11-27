@@ -1,0 +1,102 @@
+class_name InputCapture
+extends Node
+## Turns keyboard, mouse and gamepad into the 4-byte input record (contract C2).
+## Actions are registered here at start-up instead of in project.godot, so bindings are
+## readable in one place and never cause merge conflicts in the project file.
+
+const DEADZONE := 0.35
+
+## action -> [keys], [mouse buttons], [joypad buttons]
+const BINDINGS := {
+	"move_left": [[KEY_A, KEY_LEFT], [], []],
+	"move_right": [[KEY_D, KEY_RIGHT], [], []],
+	"move_up": [[KEY_W, KEY_UP], [], []],
+	"move_down": [[KEY_S, KEY_DOWN], [], []],
+	"attack": [[KEY_J], [MOUSE_BUTTON_LEFT], [JOY_BUTTON_X]],
+	"heavy_guard": [[KEY_K], [MOUSE_BUTTON_RIGHT], [JOY_BUTTON_LEFT_SHOULDER]],
+	"dodge": [[KEY_SPACE], [], [JOY_BUTTON_A]],
+	"interact": [[KEY_E], [], [JOY_BUTTON_Y]],
+	"skill_1": [[KEY_1], [], [JOY_BUTTON_B]],
+	"skill_2": [[KEY_2], [], [JOY_BUTTON_RIGHT_SHOULDER]],
+	"skill_3": [[KEY_3], [], []],
+	"skill_4": [[KEY_4], [], []],
+	"item_1": [[KEY_Q], [], [JOY_BUTTON_DPAD_LEFT]],
+	"item_2": [[KEY_R], [], [JOY_BUTTON_DPAD_RIGHT]],
+	"skill_page": [[KEY_TAB], [], [JOY_BUTTON_DPAD_UP]],
+	"ping": [[KEY_G], [], [JOY_BUTTON_DPAD_DOWN]],
+}
+
+const LOW_BITS := {
+	"attack": SimInput.ATTACK, "heavy_guard": SimInput.HEAVY_GUARD, "dodge": SimInput.DODGE,
+	"interact": SimInput.INTERACT, "skill_1": SimInput.SKILL_1, "skill_2": SimInput.SKILL_2,
+	"skill_3": SimInput.SKILL_3, "skill_4": SimInput.SKILL_4,
+}
+const HIGH_BITS := {
+	"item_1": SimInput.ITEM_1, "item_2": SimInput.ITEM_2, "skill_page": SimInput.SKILL_PAGE, "ping": SimInput.PING,
+}
+
+## Where the local delver is on screen, set by the world view; the mouse aims from here.
+var aim_origin: Vector2 = Vector2.ZERO
+var _aim: int = 0
+var _latched_low: int = 0
+var _latched_high: int = 0
+
+
+func _ready() -> void:
+	for action: String in BINDINGS:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action, DEADZONE)
+		var b: Array = BINDINGS[action]
+		for key: int in b[0]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = key as Key
+			InputMap.action_add_event(action, ev)
+		for button: int in b[1]:
+			var mev := InputEventMouseButton.new()
+			mev.button_index = button as MouseButton
+			InputMap.action_add_event(action, mev)
+		for pad: int in b[2]:
+			var jev := InputEventJoypadButton.new()
+			jev.button_index = pad as JoyButton
+			InputMap.action_add_event(action, jev)
+
+
+## A tap that starts and ends between two records must still be seen once, so presses are
+## latched here and cleared when a record is taken.
+func _input(event: InputEvent) -> void:
+	for action: String in LOW_BITS:
+		if event.is_action_pressed(action):
+			_latched_low |= int(LOW_BITS[action])
+	for action: String in HIGH_BITS:
+		if event.is_action_pressed(action):
+			_latched_high |= int(HIGH_BITS[action])
+
+
+## The record for this moment. Call once per frame and hand it to the RunDriver.
+func take_record() -> PackedByteArray:
+	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+	if dir == Vector2.ZERO and stick.length() > DEADZONE:
+		dir = stick
+	var move := 0
+	if dir != Vector2.ZERO:
+		move = (roundi(dir.angle() / TAU * 16.0) & 15) + 1
+	var right := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if right.length() > DEADZONE:
+		_aim = roundi(right.angle() / TAU * 256.0) & 255
+	else:
+		var to_mouse := get_viewport().get_mouse_position() - aim_origin
+		if to_mouse.length() > 2.0:
+			_aim = roundi(to_mouse.angle() / TAU * 256.0) & 255
+	var low := _latched_low
+	var high := _latched_high
+	for action: String in LOW_BITS:
+		if Input.is_action_pressed(action):
+			low |= int(LOW_BITS[action])
+	for action: String in HIGH_BITS:
+		if Input.is_action_pressed(action):
+			high |= int(HIGH_BITS[action])
+	_latched_low = 0
+	_latched_high = 0
+	return SimInput.pack(move, _aim, low, high)

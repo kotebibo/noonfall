@@ -1,0 +1,15 @@
+{
+  "training": {
+    "number": 0, "name": "Training Yard",
+    "arena": { "w": 480, "h": 288 },
+    "time_limit": 5400,
+    "starts": [
+      { "x": 80, "y": 144 }, { "x": 60, "y": 112 }, { "x": 60, "y": 176 }, { "x": 40, "y": 128 }, { "x": 40, "y": 160 }
+    ],
+    "monsters": [
+      { "kind": "training_dummy", "x": 240, "y": 144, "role": "warden" },
+      { "kind": "goblin", "x": 380, "y": 96, "role": "normal" },
+      { "kind": "goblin", "x": 380, "y": 192, "role": "normal" }
+    ]
+  }
+}

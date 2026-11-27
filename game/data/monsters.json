@@ -1,0 +1,11 @@
+{
+  "training_dummy": {
+    "number": 1, "name": "Training Dummy", "grade": 9, "family": "constructs",
+    "behaviour": "none", "hp": 300, "pr": 0, "speed": 0
+  },
+  "goblin": {
+    "number": 2, "name": "Goblin", "grade": 9, "family": "goblins",
+    "behaviour": "chaser", "hp": 70, "pr": 0, "speed": 60, "aggro": 120, "leash": 240,
+    "attack": { "windup": 15, "recovery": 20, "range": 22, "arc": 40, "damage": 14 }
+  }
+}

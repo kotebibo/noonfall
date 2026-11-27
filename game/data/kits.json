@@ -1,0 +1,29 @@
+{
+  "vanguard": {
+    "name": "Vanguard",
+    "role": "tank",
+    "sprite": "delver_barbarian",
+    "level": 2,
+    "stats": { "STR": 14, "AGI": 6, "BON": 22, "PR": 4, "END": 16, "WGT": 10, "PAIN": 8, "COG": 4, "MEN": 4, "FSP": 6, "SOUL": 4 },
+    "weapon": { "id": "axe_shield", "type": 0, "base": 10, "windup": 4, "recovery": 12, "range": 26, "arc": 48, "guard": 1 },
+    "essences": ["yeti", "goblin"]
+  },
+  "striker": {
+    "name": "Striker",
+    "role": "damage",
+    "sprite": "delver_human",
+    "level": 2,
+    "stats": { "STR": 16, "AGI": 16, "BON": 14, "CUT": 10, "END": 14, "FLX": 10, "COG": 6, "LCK": 6, "SOUL": 5 },
+    "weapon": { "id": "twin_blades", "type": 0, "base": 7, "windup": 2, "recovery": 8, "range": 22, "arc": 40, "guard": 0 },
+    "essences": ["razorhound", "goblin"]
+  },
+  "ranger": {
+    "name": "Ranger",
+    "role": "scout",
+    "sprite": "delver_elf",
+    "level": 2,
+    "stats": { "STR": 10, "AGI": 14, "BON": 12, "END": 12, "VIS": 20, "FLX": 8, "COG": 10, "SIX": 8, "LCK": 6, "SOUL": 7 },
+    "weapon": { "id": "bow", "type": 2, "base": 10, "windup": 6, "recovery": 14, "range": 160, "arc": 6, "guard": 0 },
+    "essences": ["goblin_slinger", "razorhound"]
+  }
+}

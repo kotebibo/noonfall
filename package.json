@@ -1,0 +1,11 @@
+{
+  "name": "noonfall",
+  "private": true,
+  "packageManager": "pnpm@11.15.1",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "pnpm -r test",
+    "server": "pnpm --filter @noonfall/server start",
+    "board": "python tools/coord.py board"
+  }
+}

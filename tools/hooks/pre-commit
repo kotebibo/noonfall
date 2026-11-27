@@ -1,0 +1,5 @@
+#!/bin/sh
+# Optional guard: refuse a commit whose files fall outside the lane named by the branch.
+# Enable with: git config core.hooksPath tools/hooks
+if command -v python3 >/dev/null 2>&1; then PY=python3; else PY=python; fi
+exec "$PY" tools/coord.py check --staged

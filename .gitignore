@@ -1,0 +1,37 @@
+# Godot
+game/.godot/
+game/android/
+*.translation
+# builds
+build/
+# node
+node_modules/
+# python
+__pycache__/
+*.pyc
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.tmp
+
+# Anchor / Rust
+target/*
+!target/idl/
+.anchor/
+test-ledger/
+
+# local server data and secrets
+server/.data/
+.data/
+.env
+.env.*
+!.env.example
+*-keypair.json
+id.json
+# local Godot overrides and captures
+game/override.cfg
+*.avi
+# local agent settings
+.claude/settings.local.json

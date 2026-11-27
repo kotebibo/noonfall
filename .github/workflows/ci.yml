@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  sim:
+    name: Simulation tests (headless Godot)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+      - name: Import the project (builds the class cache)
+        run: godot --headless --path game --import || true
+      - name: Run the simulation tests
+        run: godot --headless --path game -s res://sim/tests/run_all.gd
+      - name: Smoke test the offline run
+        run: godot --headless --path game -- --autostart
+
+  server:
+    name: Server tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g pnpm@11.15.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @noonfall/server test

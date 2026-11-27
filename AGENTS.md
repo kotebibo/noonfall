@@ -1,0 +1,76 @@
+# Working in this repository
+
+This file is for every AI agent and every person. Read it before changing anything.
+
+Noonfall is a hardcore, 2D pixel-art, top-down co-op labyrinth game for parties of one to five, built in Godot 4.7.2 with a Node server and a Solana program. Every run can be re-run from its inputs and checked, so **the simulation must be exactly deterministic**.
+
+## Start of every session
+
+```bash
+python tools/coord.py board            # tasks: open, in progress, blocked
+python tools/coord.py inbox <lane>     # messages for your lane
+```
+
+Then claim a task (`python tools/coord.py claim T-NNN --who "<person>+<agent>"`) or create one. The full protocol is in [coordination/README.md](coordination/README.md).
+
+## Lanes: edit only your own paths
+
+| Lane | Person | Paths |
+|---|---|---|
+| `sim` | Andria | `game/sim/`, `game/data/` |
+| `net` | Alex | `game/net/`, `server/src/net/`, `server/src/index.ts`, `server/test/net/`, deploy files |
+| `chain` | Nutsa | `programs/`, `server/src/chain/`, `server/test/chain/`, `game/autoload/wallet.gd`, `game/scenes/pool/` |
+| `client` | Konstantine | `game/scenes/`, `game/assets/`, `game/autoload/`, `game/project.godot`, `tools/art/`, `tools/audio/` |
+| `lead` | Konstantine | root files, `docs/`, `tools/coord.py` |
+
+`python tools/coord.py owner <path>` tells you who owns a file. If you need a change outside your lane, send a message (`coord.py msg`) and continue with something else. Do not edit it yourself.
+
+The lanes meet only at the contracts in [docs/CONTRACTS.md](docs/CONTRACTS.md). They are frozen: propose changes with `coord.py request`.
+
+## Rules that are easy to break
+
+**Simulation (`game/sim/`)**
+- Whole numbers only. No `float`, `Vector2`, `randi()`, `RandomNumberGenerator`, `Time`, `hash()`, signals, nodes or engine physics.
+- Fixed point is 16.16 through `Fx`. Durations are ticks (30 per second). Distances are pixels.
+- Randomness only through `Rng` streams. Iterate in id order. Every sort needs a unique tie-break.
+- Any field that affects results must be written in `write_state()`, or the state hash will not see it.
+- Any change that alters results bumps `Sim.SIM_VERSION`.
+- Run `tools/test-sim.cmd` (or `tools/test-sim.sh`) before every commit. It must print `ALL SIM TESTS PASSED`.
+
+**Presentation (`game/scenes/`)**
+- Read the simulation, never write to it. Floats are fine here.
+- Effects and sound come from `Sim.events`, not from polling state changes.
+
+**Server (`server/`)**
+- Node 24+, TypeScript run directly by Node (erasable syntax only: no `enum`, no parameter properties, no namespaces). Imports use the `.ts` extension.
+- The relay never simulates. The headless Godot re-run is the only judge of a result.
+
+**Program (`programs/noonfall/`)**
+- Build for tests with `anchor build --arch v0` (LiteSVM rejects the default SBPF v3 build).
+- The pool must refuse to close unless paid + rake equals the stakes exactly. Never weaken that check.
+
+**Everywhere**
+- Typed GDScript: declare types; untyped declarations are warnings we treat as errors in review.
+- Never commit secrets, keypairs or `.env` files.
+- Nothing that adds power is ever sold, and nothing outside `game/sim/` may change a result.
+- British spelling in docs and UI text.
+
+## Branches and commits
+
+- Branch: `<lane>/T-NNN-short-name`. Small commits. Pull request into `main`. `main` must always run.
+- Before you stop: `coord.py status` or `done`, `coord.py log <lane> "..."`, and a message to any lane you affected.
+
+## Commands
+
+| What | Command |
+|---|---|
+| Simulation tests | `tools/test-sim.cmd` (Windows) or `tools/test-sim.sh` |
+| Server tests | `pnpm --filter @noonfall/server test` |
+| Program tests | `anchor build --arch v0 && cargo test -p noonfall` |
+| Run the server | `pnpm server` then open http://localhost:8787 |
+| Web build | `tools/build-web.cmd` |
+| Re-run a recorded run | `godot --headless --path game -s res://sim/resim.gd -- --in run.nfl --kits vanguard --out result.json` |
+
+## Where the design lives
+
+The full game design is a set of notes kept outside this repository; a browsable copy is at `docs/design/viewer.html`. The numbers and names that code must follow are in the note `_canon` (first page of the viewer). Setup instructions for a new machine: [docs/TEAM_SETUP.md](docs/TEAM_SETUP.md).

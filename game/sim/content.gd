@@ -1,0 +1,93 @@
+class_name Content
+## Loads the content data (contract C7) from res://data/*.json into plain dictionaries.
+## JSON numbers arrive as floats, so every whole number is converted back to int here,
+## once, at load. Nothing in the simulation ever sees a float.
+
+static var _cache: Dictionary = {}
+
+
+static func table(name: String) -> Dictionary:
+	if not _cache.has(name):
+		var f := FileAccess.open("res://data/%s.json" % name, FileAccess.READ)
+		if f == null:
+			push_error("Content: cannot read res://data/%s.json" % name)
+			_cache[name] = {}
+		else:
+			var parsed: Variant = JSON.parse_string(f.get_as_text())
+			_cache[name] = _ints(parsed) if parsed is Dictionary else {}
+	return _cache[name]
+
+
+static func kit(id: String) -> Dictionary:
+	return table("kits").get(id, {})
+
+
+static func monster(id: String) -> Dictionary:
+	return table("monsters").get(id, {})
+
+
+## Rifts are keyed by their string id; the .nfl header stores the numeric id.
+static func rift_by_number(number: int) -> Dictionary:
+	var rifts := table("rifts")
+	var keys := rifts.keys()
+	keys.sort()
+	for key: String in keys:
+		var r: Dictionary = rifts[key]
+		if int(r.get("number", -1)) == number:
+			return r
+	return {}
+
+
+static func clear_cache() -> void:
+	_cache.clear()
+
+
+## Canonical JSON: keys sorted, no whitespace, integers and strings only.
+## Used for loadout hashes, so two implementations must agree byte for byte.
+static func canonical_json(value: Variant) -> String:
+	if value is Dictionary:
+		var d: Dictionary = value
+		var keys := d.keys()
+		keys.sort()
+		var parts: PackedStringArray = []
+		for key: Variant in keys:
+			parts.append("%s:%s" % [_quote(str(key)), canonical_json(d[key])])
+		return "{" + ",".join(parts) + "}"
+	if value is Array:
+		var parts: PackedStringArray = []
+		for item: Variant in value:
+			parts.append(canonical_json(item))
+		return "[" + ",".join(parts) + "]"
+	if value is String:
+		return _quote(value)
+	if value is bool:
+		return "true" if value else "false"
+	return str(int(value))
+
+
+## SHA-256 of canonical_json(kit) + "#" + sim version (contract C3).
+static func loadout_hash(kit_id: String, sim_version: int) -> PackedByteArray:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update((canonical_json(kit(kit_id)) + "#" + str(sim_version)).to_utf8_buffer())
+	return ctx.finish()
+
+
+static func _quote(s: String) -> String:
+	return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+
+static func _ints(value: Variant) -> Variant:
+	if value is Dictionary:
+		var d: Dictionary = value
+		for key: Variant in d.keys():
+			d[key] = _ints(d[key])
+		return d
+	if value is Array:
+		var a: Array = value
+		for k in a.size():
+			a[k] = _ints(a[k])
+		return a
+	if typeof(value) == TYPE_FLOAT:
+		return int(value)
+	return value
