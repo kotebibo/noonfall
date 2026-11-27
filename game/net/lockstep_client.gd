@@ -22,8 +22,17 @@ signal run_closed(run_id: String, ticks: int, reason: String)
 ## The most rows applied in one frame. A client that fell behind (a stall, a hidden tab) catches
 ## up at 8 ticks a frame without freezing; at 60 frames a second that is 480 ticks a second.
 const MAX_STEPS_PER_FRAME := 8
+## Hard cap on queued rows to bound memory on a long hidden-tab stall. 54,000 is the 30-minute
+## run length (MAX_TICKS on the relay): past that the relay itself has force-ended the run.
+const MAX_QUEUED_ROWS := 60_000
+## Automatic reconnect on a transient close during a run: how many tries and the first delay in
+## seconds. The delay doubles after each failure, capped at RECONNECT_MAX_DELAY, so a dead relay
+## is given up on instead of hammered (no tug-of-war with a replacement socket).
+const RECONNECT_MAX_TRIES := 6
+const RECONNECT_FIRST_DELAY := 0.5
+const RECONNECT_MAX_DELAY := 8.0
 
-enum Phase { IDLE, CONNECTING, LOBBY, RUNNING, ENDED, FAILED }
+enum Phase { IDLE, CONNECTING, LOBBY, RUNNING, ENDED, FAILED, RECONNECTING }
 
 var phase: Phase = Phase.IDLE
 var room_code: String = ""
@@ -45,14 +54,32 @@ var _tick_arrived: bool = false
 ## Buttons seen since the last send, so a tap between two sends still goes out (contract C2).
 var _latched_low: int = 0
 var _latched_high: int = 0
+## The URL and token kept so a transient close during a run can reopen the same slot.
+var _url_server: String = ""
+var _token: String = ""
+## Reconnect state. _retries counts failed attempts; _retry_delay is the next pause in seconds.
+## _retry_pause counts down while we wait between attempts.
+var _retries: int = 0
+var _retry_delay: float = 0.0
+var _retry_pause: float = 0.0
 
 
 ## Opens the relay socket of a room. `server` is the WebSocket origin, such as
 ## "ws://localhost:8787"; when empty the Api autoload supplies the origin the game came from.
 func open(code: String, token: String, server: String = "") -> void:
-	var path := "/ws?room=%s&token=%s" % [code.uri_encode(), token.uri_encode()]
-	var url := server + path
-	if server.is_empty():
+	room_code = code
+	_token = token
+	_url_server = server
+	_retries = 0
+	_retry_delay = RECONNECT_FIRST_DELAY
+	_retry_pause = 0.0
+	_open_socket()
+
+
+func _open_socket() -> void:
+	var path := "/ws?room=%s&token=%s" % [room_code.uri_encode(), _token.uri_encode()]
+	var url := _url_server + path
+	if _url_server.is_empty():
 		# Looked up by path, not by name, so this script also runs without autoloads (`-s` bots).
 		var api := get_node_or_null(^"/root/Api")
 		if api == null:
@@ -65,7 +92,9 @@ func open(code: String, token: String, server: String = "") -> void:
 		_socket = null
 		_fail("cannot open the relay socket (error %d)" % err)
 		return
-	phase = Phase.CONNECTING
+	# A reconnect keeps the same phase (RECONNECTING) until the relay re-sends `start`.
+	if phase != Phase.RECONNECTING:
+		phase = Phase.CONNECTING
 
 
 ## Leaves the room. In a run the relay substitutes this slot's inputs until the run ends.
@@ -97,7 +126,11 @@ func set_input(record: PackedByteArray) -> void:
 	_latched_high |= record[3]
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if phase == Phase.RECONNECTING and _socket == null:
+		_retry_pause -= delta
+		if _retry_pause <= 0.0:
+			_open_socket()
 	if _socket != null:
 		_socket.poll()
 		while _socket != null and _socket.get_available_packet_count() > 0:
@@ -113,8 +146,27 @@ func _process(_delta: float) -> void:
 		var code := _socket.get_close_code()
 		var why := _socket.get_close_reason()
 		_socket = null
-		if phase == Phase.CONNECTING or phase == Phase.LOBBY or phase == Phase.RUNNING:
-			_fail("connection lost (%d %s)" % [code, why])
+		_on_socket_closed(code, why)
+
+
+## The relay closed the socket. If the run is live and the close is transient, queue a
+## reconnect with backoff. The relay keeps the slot reserved for 300 silent ticks.
+func _on_socket_closed(code: int, why: String) -> void:
+	# A clean close by us (CLOSE_NORMAL) during ENDED or IDLE ends the client; nothing to do.
+	if phase == Phase.ENDED or phase == Phase.IDLE or phase == Phase.FAILED:
+		return
+	# A replacement socket won (code 4001) or we were refused for cause (1008): stop retrying.
+	# Anything else during a live run is worth retrying: a dropped TCP, a background tab the
+	# browser paused past the 300-tick line, a short relay restart.
+	var fatal := code == 1008 or code == 4001
+	var retriable := (phase == Phase.RUNNING or phase == Phase.RECONNECTING) and not fatal and _token != "" and _retries < RECONNECT_MAX_TRIES
+	if not retriable:
+		_fail("connection lost (%d %s)" % [code, why])
+		return
+	_retries += 1
+	_retry_pause = _retry_delay
+	_retry_delay = minf(_retry_delay * 2.0, RECONNECT_MAX_DELAY)
+	phase = Phase.RECONNECTING
 
 
 ## Handles one frame from the relay: text is a control message, binary a TICK.
@@ -129,6 +181,11 @@ func _receive(packet: PackedByteArray, is_text: bool) -> void:
 		_fail("the relay sent a malformed or out-of-order TICK after tick %d" % _received)
 		return
 	_received += 1
+	# A long hidden-tab stall can queue a lot of rows before _apply_rows gets a chance to drain
+	# them. The relay caps a run at MAX_TICKS (54,000); past that something is very wrong.
+	if _rows.size() >= MAX_QUEUED_ROWS:
+		_fail("too many rows queued (%d); the client cannot keep up" % _rows.size())
+		return
 	_rows.append(frame["row"])
 	_tick_arrived = true
 
@@ -176,6 +233,12 @@ func _start(message: Dictionary) -> void:
 	_players = (config["party"] as Array).size()
 	_received = 0
 	_rows.clear()
+	_tick_arrived = false
+	_latched_low = 0
+	_latched_high = 0
+	# A fresh `start` succeeded: the backoff resets so a later disconnect gets its own budget.
+	_retries = 0
+	_retry_delay = RECONNECT_FIRST_DELAY
 	sim = Sim.create(config)
 	if sim == null:
 		_fail("invalid starting sheet or rift")

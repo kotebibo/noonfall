@@ -48,6 +48,13 @@ export const CLOSE_EXPIRED = 4002;
 
 /** How many ticks a silent slot keeps its last record before it goes neutral. */
 export const REPEAT_TICKS = 6;
+/** Silence this many consecutive closed ticks and the slot is absent: the relay stops streaming to it (design "Desync and Disconnect Rules"). */
+export const ABSENT_TICKS = 90;
+/** Silence this many and the slot is dropped: the socket is forced closed and the slot stays reserved. */
+export const DROPPED_TICKS = 300;
+/** Catch-up budget: this many rows per interval. CATCHUP_BATCH / CATCHUP_INTERVAL_MS ≈ 480 ticks a second, as the design states. */
+export const CATCHUP_BATCH = 16;
+export const CATCHUP_INTERVAL_MS = 33;
 /**
  * How long sockets stay open after `end`. Godot's WebSocketPeer drops every frame that arrives
  * in the same poll as a close frame, so the relay lets each client read `end` and close first.
@@ -55,6 +62,8 @@ export const REPEAT_TICKS = 6;
 export const END_LINGER_MS = 2000;
 /** The scheduled input lead announced in `start`. Advisory in version 1: the latest input wins. */
 export const INPUT_LEAD = 3;
+/** Close code for a slot the relay dropped after 300 silent ticks. */
+export const CLOSE_DROPPED = 4003;
 const NEUTRAL = Buffer.alloc(RECORD_SIZE);
 
 /** A closed run, as handed to the verifier. */
@@ -94,6 +103,14 @@ interface Slot {
   claim: { tick: number; outcome: Outcome } | null;
   /** The tick of the slot's newest HASH; a slot reports each tick at most once, in order. */
   hashedTo: number;
+  /** The newest tick the current socket has been streamed. Reset to 0 on a fresh open; advanced on every live or catch-up TICK sent. */
+  streamedTo: number;
+  /** True after ABSENT_TICKS silent closes: the relay stops streaming to the slot. Cleared by an INPUT or a fresh open. */
+  absent: boolean;
+  /** True after DROPPED_TICKS silent closes: the slot's socket was forced closed. The slot stays reserved and its records are substituted. */
+  dropped: boolean;
+  /** Non-null while a reconnected socket is being caught up; TICK broadcasts skip the slot and the batch timer sends the missing rows. */
+  catchup: { timer: unknown } | null;
 }
 
 interface Run {
@@ -106,6 +123,8 @@ interface Run {
   tick: number;
   slots: Slot[];
   rows: Buffer[];
+  /** The substituted mask of every closed tick, parallel to `rows`. Catch-up re-sends the mask of each row so a reconnected client sees the same TICK frame that was broadcast live. */
+  masks: number[];
   hashes: FinishedRun["hashes"];
   /** The first hash reported for each tick, to compare the others against. */
   firstHash: Map<number, string>;
@@ -132,16 +151,22 @@ export class Relay {
     this.rooms = new Rooms(() => this.#clock.now());
   }
 
-  /** True when this token may open a socket now: its room is still a lobby. */
+  /** True when this token may open a socket now: a lobby for a first join, or a running room for a reconnect. */
   admits(code: string, token: string): boolean {
-    return this.rooms.authenticate(code, token)?.room.state === "lobby";
+    const state = this.rooms.authenticate(code, token)?.room.state;
+    return state === "lobby" || state === "running";
   }
 
-  /** Attaches a player's socket to their room. Returns false, with the socket closed, when it is not admitted. */
+  /**
+   * Attaches a player's socket to their room. In a lobby this is a first join; in a running room it is a
+   * reconnect that replays every closed tick so the client's simulation catches up to the live tick
+   * (contract C4 and the design note "Desync and Disconnect Rules"). The same token opening twice
+   * replaces the earlier socket.
+   */
   open(code: string, token: string, conn: Conn): boolean {
     const session = this.rooms.authenticate(code, token);
-    if (!session || session.room.state !== "lobby") {
-      conn.close(CLOSE_VIOLATION, "no lobby for this room and token");
+    if (!session || session.room.state === "ended") {
+      conn.close(CLOSE_VIOLATION, "no room for this token");
       return false;
     }
     const { room, player } = session;
@@ -153,7 +178,12 @@ export class Relay {
     this.#conns.set(player, conn);
     this.#sessions.set(conn, session);
     this.#send(player, { t: "hello", room: room.code, slot: player.slot });
-    this.#lobby(room);
+    if (room.state === "lobby") {
+      this.#lobby(room);
+      return true;
+    }
+    const run = this.#runs.get(room);
+    if (run) this.#reconnect(run, player);
     return true;
   }
 
@@ -171,15 +201,26 @@ export class Relay {
     }
   }
 
-  /** A socket closed. In a lobby the player leaves; in a run the slot stays and its inputs are substituted. */
+  /**
+   * A socket closed. In a lobby the player leaves; in a run the slot stays reserved (dropped,
+   * contract C4: pulling the plug is not an exit), its records are substituted and it may still
+   * reconnect with the same token until the run ends.
+   */
   closed(conn: Conn): void {
     const session = this.#sessions.get(conn);
     if (!session) return;
     const { room, player } = session;
     this.#sessions.delete(conn);
-    this.#conns.delete(player);
+    // The conn map may already point at a replacement socket; only clear it if this close belongs to the current one.
+    if (this.#conns.get(player) === conn) this.#conns.delete(player);
     const run = this.#runs.get(room);
     if (run) {
+      const slot = run.slots[player.slot];
+      if (slot.catchup) {
+        this.#clock.clearTimer(slot.catchup.timer);
+        slot.catchup = null;
+      }
+      slot.dropped = true;
       this.#endIfDone(run);
     } else if (room.state === "lobby") {
       this.#leave(room, player);
@@ -249,6 +290,10 @@ export class Relay {
     const slot = run.slots[player.slot];
     if (frame.type === "input") {
       slot.pending = frame.record;
+      // An input from an absent slot wakes it up. The TICK stream was stopped during absence;
+      // the catch-up timer brings its socket back to the live tick before live TICKs resume.
+      if (slot.absent && !slot.catchup && slot.streamedTo < run.tick) this.#startCatchup(run, slot);
+      slot.absent = false;
       return;
     }
     // One hash per tick per slot, in order, for ticks that exist: every 30th, then one last
@@ -306,8 +351,21 @@ export class Relay {
       seed: crand(32),
       t0: 0,
       tick: 0,
-      slots: room.players.map((player, slot) => ({ player, sheet: sheets[slot], pending: null, last: NEUTRAL, missed: 0, claim: null, hashedTo: 0 })),
+      slots: room.players.map((player, slot) => ({
+        player,
+        sheet: sheets[slot],
+        pending: null,
+        last: NEUTRAL,
+        missed: 0,
+        claim: null,
+        hashedTo: 0,
+        streamedTo: 0,
+        absent: false,
+        dropped: false,
+        catchup: null,
+      })),
       rows: [],
+      masks: [],
       hashes: [],
       firstHash: new Map(),
       desynced: false,
@@ -368,22 +426,109 @@ export class Relay {
         mask |= 1 << index;
       }
       record.copy(row, index * RECORD_SIZE);
+      // Cross the 90-tick line: the slot is absent, the relay stops streaming to it.
+      if (!slot.absent && slot.missed >= ABSENT_TICKS) slot.absent = true;
+      // Cross the 300-tick line: force the socket closed. The slot stays reserved and dropped.
+      if (!slot.dropped && slot.missed >= DROPPED_TICKS) {
+        slot.dropped = true;
+        this.#forceDrop(slot.player);
+      }
     });
     run.rows.push(row);
-    this.#broadcast(run.room, encodeTick(run.tick, row, mask));
+    run.masks.push(mask);
+    const frame = encodeTick(run.tick, row, mask);
+    for (const slot of run.slots) {
+      if (slot.catchup || slot.absent || slot.dropped) continue;
+      const conn = this.#conns.get(slot.player);
+      if (!conn) continue;
+      conn.send(frame);
+      slot.streamedTo = run.tick;
+    }
     if (run.tick >= MAX_TICKS) this.#end(run, "abandoned");
   }
 
-  /** Ends the run once nobody is left to wait for: every open socket has sent `over`, or none is open. */
+  /** Forces the socket of a slot that has been silent for DROPPED_TICKS ticks closed. The slot stays in the run. */
+  #forceDrop(player: Player): void {
+    const conn = this.#conns.get(player);
+    if (!conn) return;
+    this.#conns.delete(player);
+    this.#sessions.delete(conn);
+    conn.close(CLOSE_DROPPED, "silent for 300 ticks");
+  }
+
+  /** Begins (or restarts) catch-up for a slot whose socket is newly open or back from absence. */
+  #reconnect(run: Run, player: Player): void {
+    const slot = run.slots[player.slot];
+    if (slot.catchup) {
+      this.#clock.clearTimer(slot.catchup.timer);
+      slot.catchup = null;
+    }
+    // A fresh socket has no sim: it will start again from tick 0 (the design's reload rule).
+    slot.streamedTo = 0;
+    slot.hashedTo = 0;
+    slot.pending = null;
+    slot.last = NEUTRAL;
+    slot.missed = 0;
+    slot.absent = false;
+    slot.dropped = false;
+    const party: StartParty[] = run.slots.map((s, i) => ({ slot: i, character: s.player.character, sheet: s.sheet }));
+    this.#send(player, {
+      t: "start",
+      runId: run.id,
+      simVersion: config.simVersion,
+      seed: run.seed.toString("hex"),
+      rift: run.room.rift,
+      party,
+      lead: INPUT_LEAD,
+    });
+    if (run.tick > 0) this.#startCatchup(run, slot);
+  }
+
+  #startCatchup(run: Run, slot: Slot): void {
+    slot.catchup = { timer: this.#clock.setTimer(() => this.#catchupStep(run, slot), CATCHUP_INTERVAL_MS) };
+  }
+
+  /** One catch-up burst. Sends up to CATCHUP_BATCH TICK frames in order, then reschedules or closes. */
+  #catchupStep(run: Run, slot: Slot): void {
+    if (!slot.catchup) return;
+    const conn = this.#conns.get(slot.player);
+    if (!conn || run.ended) {
+      slot.catchup = null;
+      return;
+    }
+    const target = Math.min(slot.streamedTo + CATCHUP_BATCH, run.tick);
+    for (let i = slot.streamedTo; i < target; i++) {
+      conn.send(encodeTick(i + 1, run.rows[i], run.masks[i]));
+    }
+    slot.streamedTo = target;
+    if (slot.streamedTo >= run.tick) {
+      slot.catchup = null;
+      return;
+    }
+    slot.catchup.timer = this.#clock.setTimer(() => this.#catchupStep(run, slot), CATCHUP_INTERVAL_MS);
+  }
+
+  /**
+   * Ends the run when at least one slot has reported `over` and every slot still connected has.
+   * A run with no open sockets and no claims keeps going: pulling the plug is not an exit (C4),
+   * and the slot stays reserved until it reconnects or the clock reaches the run's time limit.
+   */
   #endIfDone(run: Run): void {
+    if (!run.slots.some((slot) => slot.claim)) return;
     if (run.slots.some((slot) => this.#conns.has(slot.player) && !slot.claim)) return;
-    this.#end(run, run.slots.some((slot) => slot.claim) ? "over" : "abandoned");
+    this.#end(run, "over");
   }
 
   #end(run: Run, reason: "over" | "abandoned"): void {
     const { room } = run;
     run.ended = true;
     this.#clock.clearTimer(run.timer);
+    for (const slot of run.slots) {
+      if (slot.catchup) {
+        this.#clock.clearTimer(slot.catchup.timer);
+        slot.catchup = null;
+      }
+    }
     this.#runs.delete(room);
     this.rooms.end(room);
     this.#broadcast(room, { t: "end", runId: run.id, ticks: run.tick, reason });
