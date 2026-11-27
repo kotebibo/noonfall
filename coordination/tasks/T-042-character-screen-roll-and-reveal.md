@@ -2,7 +2,7 @@
 id: T-042
 title: "Character screen: roll and reveal"
 lane: client
-status: in-progress
+status: review
 owner: "konstantine+claude"
 claimed: 2026-11-27 21:14 UTC
 touches: [game/scenes/character/]
@@ -18,4 +18,4 @@ Meets C5 and C10 (the Wallet surface). In game/scenes/character/: with no living
 - [ ] On the exported web build against devnet a roll is revealed on screen within 10 seconds; a refused or expired roll says why in plain words
 
 ## Notes
-
+- 2026-11-27 21:47 UTC: Built on client/T-017-screens against the C10 surface through the Characters autoload; checked on its OFFLINE MOCK (one flag) with fixtures. The devnet check waits on T-035 (and T-032, T-033).

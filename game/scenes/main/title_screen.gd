@@ -106,6 +106,8 @@ func refresh() -> void:
 	if not Characters.is_connected_to_wallet() and not Characters.is_mock():
 		_chip_name.text = "Your character"
 		_chip_line.text = "CONNECT A WALLET TO ROLL ONE"
+		_training.text = "Training yard (Baseline Vanguard)"
+		_training_bots.text = "Training yard, three Baselines"
 		return
 	var view: Dictionary = await Characters.latest_character()
 	if not is_inside_tree():
