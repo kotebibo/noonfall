@@ -2,7 +2,7 @@
 id: T-028
 title: "The Lantern Caves: room system, six seeded rooms, the 10-minute timer"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 21:02 UTC
 touches: [game/sim/, game/data/rifts.json, game/data/monsters.json]

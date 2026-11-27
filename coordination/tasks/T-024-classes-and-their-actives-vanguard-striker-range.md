@@ -2,7 +2,7 @@
 id: T-024
 title: "Classes and their actives: Vanguard, Striker, Ranger"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 20:28 UTC
 touches: [game/sim/, game/data/classes.json]
