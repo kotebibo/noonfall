@@ -37,10 +37,35 @@ Meets C1 and C2. Pilot.decide(sim, slot, patience) returns one C2 record from th
 
 Not yet landed, needs upstream work:
 
-- The caves (T-028), Hoarfang (T-009), class actives (T-024) and first-lesson orbs (T-026)
-  are not yet in the simulation. So the pilot does not walk cave rooms, take orbs, stand by
-  braziers, hide behind pillars, or use skills off cooldown — the task's definition of done
-  (three pilots clear the caves and the Rimehollow; patience 0 / 6 / 12 give warden deaths
-  300 ticks apart; the never-dodges pilot fails the rift) can only be satisfied once those
-  tasks land. Decide was built as a shell that already carries the patience dial and the
-  dodge/attack path, so the follow-up is to extend `decide` as each content piece arrives.
+- The caves (T-028), Hoarfang (T-009) and brazier/Winter Howl rooms are not in the
+  simulation. Until those land the pilot cannot walk cave rooms, stand by braziers, or hide
+  behind pillars, so the definition of done (three pilots clear the caves and the Rimehollow;
+  patience 0 / 6 / 12 give warden deaths 300 ticks apart; the never-dodges pilot fails the
+  rift) cannot be claimed yet. Decide is written so each new interaction drops into one of
+  its branches without disturbing the record/row path.
+
+2026-11-28 (alex+claude) — second pass on this branch.
+
+- Merged `origin/sim/T-026-orbs` in: SIM_VERSION 5, Orb, Sim.orbs_for(slot) view.
+- Pilot.decide now reads the new views and uses what the sim actually exposes:
+  - Visible first-lesson orb nearer than the nearest monster → walk to it (plain move,
+    no buttons). Owner-only orbs are filtered through `sim.orbs_for(d.slot)`.
+  - Class R active on the right trigger:
+    - Vanguard Shield Bash when a target sits in its 24 px / 32-unit cone.
+    - Ranger Pinning Shot when the target is already chasing (stakes a kiter).
+    - Striker Sidestep as a fallback dodge when stamina for a roll is exhausted but a
+      telegraph still threatens.
+  - The active press is gated by `_can_use_active` (cooldown 0, cost paid, not winded),
+    mirroring `Sim._use_active` so the press is never lost.
+- Pilot.record / Pilot.row are unchanged, so the golden hash, the shared vectors and every
+  existing `Pilot.row` test continue to pass tick-for-tick. A new regression check inside
+  `pilot_decide` drives a 300-tick solo-Striker training run and asserts
+  `Pilot.decide(..., NEVER_DODGES) == Pilot.row` byte-for-byte; the Striker's active fires
+  only on a telegraph threat and training_dummy drops no orb, so divergence here would mean
+  decide leaked a new input into the record() path.
+- New sub-checks in `pilot_decide`: Vanguard presses R and burns its cooldown when a target
+  sits in the Shield Bash cone; a public orb planted north of the Vanguard pulls it off the
+  monster line (aim = 192, no buttons).
+- `pilot_run.gd` picks up the new mechanics for free (it calls `Pilot.decide`); its
+  `pilot_run_harness` test (determinism, replay, patience variants) still passes.
+- Full test suite: `tools/test-sim.cmd` → ALL SIM TESTS PASSED (919 checks).

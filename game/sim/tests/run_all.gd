@@ -1138,7 +1138,49 @@ func _test_pilot_decide() -> void:
 	_check(not dodged_brave, "the never-dodges pilot never dodges")
 	# Having dodged, the flawless pilot takes fewer hits than the never-dodges pilot.
 	_check(flawless.delvers[0].hp >= brave.delvers[0].hp, "the flawless pilot ends with at least as much HP as the never-dodges pilot (%d vs %d)" % [flawless.delvers[0].hp, brave.delvers[0].hp])
+	# A Vanguard with the active ready and a monster in the Shield Bash cone presses R.
+	# Cooldown starts at 0 so the first in-reach tick qualifies.
+	Content.table("rifts")["test_pilot_bash"] = {
+		"number": 912, "name": "Pilot Bash", "kind": "sealed", "floor": 0, "band": 1,
+		"time_limit": 600, "arena": {"w": 160, "h": 160},
+		"starts": [{"x": 80, "y": 80}],
+		"monsters": [{"kind": "training_dummy", "x": 96, "y": 80, "role": "warden"}],
+	}
+	var bash := Sim.create({"seed": _seed(35), "rift": 912, "party": _party(["vanguard_b1"] as Array[String])})
+	var saw_bash := false
+	for _t in 60:
+		var r := Pilot.decide(bash, 0, 0)
+		if (r[2] & Delver.ACTIVE_KEY) != 0:
+			saw_bash = true
+		bash.step(r)
+	_check(saw_bash, "the Vanguard presses R when a target sits in its Shield Bash cone")
+	_check(bash.delvers[0].active_cd > 0, "the active went on cooldown")
+	Content.table("rifts").erase("test_pilot_bash")
+	# A visible orb nearer than any monster pulls the pilot off the monster line.
+	Content.table("rifts")["test_pilot_orb"] = {
+		"number": 913, "name": "Pilot Orb", "kind": "sealed", "floor": 0, "band": 1,
+		"time_limit": 600, "arena": {"w": 160, "h": 160},
+		"starts": [{"x": 80, "y": 80}],
+		"monsters": [{"kind": "training_dummy", "x": 140, "y": 80, "role": "warden"}],
+	}
+	var lure := Sim.create({"seed": _seed(36), "rift": 913, "party": _party(["vanguard_b1"] as Array[String])})
+	# Plant a public orb just north of the delver: closer than the dummy at (140, 80).
+	lure.orbs.append(Orb.drop(1000, "goblin", "green", -1, 80 << 16, 70 << 16))
+	var pull := Pilot.decide(lure, 0, 0)
+	_eq(pull[2], 0, "orb pickup is a plain move, no buttons")
+	_eq(pull[1], 192, "aims north toward the orb")
+	# Regression guard: in a solo Striker training run, NEVER_DODGES decide matches
+	# Pilot.record tick-for-tick. The Striker never triggers Shield Bash or Pinning Shot
+	# (wrong class), its Sidestep only fires on telegraph threat (gated by patience),
+	# and training_dummy drops no orb, so the two pilots must agree.
+	var witness := Sim.create(_config(["striker_b1"] as Array[String], 37))
+	for _t in 300:
+		var want := Pilot.row(witness)
+		var got := Pilot.decide(witness, 0, Pilot.NEVER_DODGES)
+		_eq(got, want, "solo Striker NEVER_DODGES matches Pilot.row at tick %d" % witness.tick)
+		witness.step(want)
 	Content.table("rifts").erase("test_pilot_telegraph")
+	Content.table("rifts").erase("test_pilot_orb")
 
 
 ## pilot_run.play writes a .nfl + sheets sidecar that replays bit-for-bit under resim.
