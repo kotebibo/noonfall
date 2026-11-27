@@ -47,6 +47,17 @@ window/stretch/scale_mode="fractional"
 
 theme/custom="res://assets/theme/noonfall.tres"
 
+[importer_defaults]
+
+texture={
+"compress/mode": 0,
+"detect_3d/compress_to": 0,
+"mipmaps/generate": false
+}
+wav={
+"edit/loop_mode": 1
+}
+
 [physics]
 
 common/physics_ticks_per_second=30
