@@ -182,17 +182,23 @@ func _fill_rooms(players: int) -> void:
 				_next_id += 1
 				m.pack = int(room["cell"])
 				monsters.append(m)
-		for _k in int(def.get("snares", 0)):
-			var s := Snare.new()
-			s.id = _next_id
-			_next_id += 1
-			s.by = "goblin"
-			s.x = ((tx + 2 + spawns.below(tw - 4)) * Grid.TILE + Grid.TILE / 2) << 16
-			s.y = ((ty + 2 + spawns.below(th - 4)) * Grid.TILE + Grid.TILE / 2) << 16
-			s.arm_left = 0
-			s.life_left = time_limit + 1   # a laid room snare waits for the whole floor
-			s.laid_at = -1
-			snares.append(s)
+		for laid: Dictionary in def.get("snares", []):
+			for _k in int(laid.get("count", 1)):
+				_lay_room_snare(laid, tx, ty, tw, th, spawns)
+
+
+## A snare already laid in a room at a seeded tile, armed, for the whole floor; its numbers are
+## its maker's ("by": a monster whose monsters.json entry has a "snare").
+func _lay_room_snare(laid: Dictionary, tx: int, ty: int, tw: int, th: int, spawns: Rng) -> void:
+	var maker := String(laid.get("by", ""))
+	var s := Snare.lay(_next_id, Monster.spawn(0, maker, 0, 0, 1, "normal"), Content.monster(maker).get("snare", {}))
+	_next_id += 1
+	s.x = ((tx + 2 + spawns.below(tw - 4)) * Grid.TILE + Grid.TILE / 2) << 16
+	s.y = ((ty + 2 + spawns.below(th - 4)) * Grid.TILE + Grid.TILE / 2) << 16
+	s.arm_left = 0
+	s.life_left = time_limit + 1   # a laid room snare waits for the whole floor
+	s.laid_at = -1
+	snares.append(s)
 
 
 ## A sealed rift's enrage tick (Sealed Rifts): the 10,800-tick clock starts at the seal or at
@@ -241,7 +247,7 @@ func _build_map(players: int) -> Array:
 		var d := door.duplicate()
 		d["open"] = false
 		doors.append(d)
-		if String(d["opens"]) == "always":
+		if typeof(d["opens"]) == TYPE_STRING and String(d["opens"]) == "always":
 			_set_door(doors.size() - 1, true)
 	for b: Dictionary in map["braziers"]:
 		var z := Brazier.new()
@@ -260,7 +266,7 @@ func _build_map(players: int) -> Array:
 				grid.set_wall(int(p[0]) + dx, int(p[1]) + dy, true)
 	var arena_fires: Array[int] = []
 	for k in braziers.size():
-		if braziers[k].room == "arena":
+		if braziers[k].room == String((rift.get("seal", {}) as Dictionary).get("room", "")):
 			arena_fires.append(k)
 	first_fire = arena_fires[rng(Rng.STREAM_LAYOUT).below(arena_fires.size())]
 	layout = {"rooms": rooms_view, "doors": doors, "pillars": map["pillars"]}
@@ -388,9 +394,10 @@ func _step_rift(inputs: PackedByteArray) -> void:
 			d.cold = maxi(0, d.cold - int(cold.get("loss", 6)))
 		else:
 			var gain := int(cold.get("gain", 2))
-			var pelt := d.passive_of("thick_pelt")
-			if not pelt.is_empty():
-				gain = gain * int(pelt.get("hypothermia_pct", 100)) / 100
+			for p in d.passives_of("resist"):
+				var field: Dictionary = p.get("field_gain", {})
+				if field.has("cold"):
+					gain = gain * int(field["cold"]) / 100
 			d.cold = mini(int(cold.get("max", 1200)), d.cold + gain)
 		var stage := cold_stage(d)
 		if String(stage.get("name", "")) != before:
@@ -401,33 +408,38 @@ func _step_rift(inputs: PackedByteArray) -> void:
 				_lose_hp(d, int(stage["fixed"]), -1, "hypothermia", true)
 		else:
 			d.frozen_ticks = 0
-	# Doors (rule 7) and the seal.
+	# Doors open on their conditions (a room's monsters all dead, its braziers all burning on one
+	# tick); the door the seal shuts never reopens. The seal: "after" ticks once the first delver
+	# stands in its room, it shuts its door and lights the seeded brazier of that room.
+	var seal: Dictionary = rift.get("seal", {})
 	for k in doors.size():
 		var door := doors[k]
-		if bool(door["open"]) or String(door["opens"]) == "always":
+		if bool(door["open"]) or typeof(door["opens"]) != TYPE_DICTIONARY:
 			continue
-		var opens := false
-		match String(door["opens"]):
-			"hall_clear_and_lit":
-				var lit_both := true
-				for z in braziers:
-					if z.room == "hall" and not z.lit():
-						lit_both = false
-				opens = lit_both and _room_clear("hall")
-			"den_clear":
-				opens = _room_clear("den") and seal_tick < 0
+		if String(door["id"]) == String(seal.get("shuts", "")) and seal_tick >= 0:
+			continue
+		var rule: Dictionary = door["opens"]
+		var opens := true
+		if rule.has("clear"):
+			opens = opens and _room_clear(String(rule["clear"]))
+		if rule.has("lit"):
+			for z in braziers:
+				if z.room == String(rule["lit"]) and not z.lit():
+					opens = false
 		if opens:
 			_set_door(k, true)
 			emit({"type": "door_open", "door": String(door["id"])})
+	if seal.is_empty():
+		return
 	if first_in < 0:
 		for d in delvers:
-			if d.alive() and _in_room(d.x, d.y, "arena"):
+			if d.alive() and _in_room(d.x, d.y, String(seal["room"])):
 				first_in = tick
 				break
-	if seal_tick < 0 and first_in >= 0 and tick >= first_in + int(rift.get("seal_after", 90)):
+	if seal_tick < 0 and first_in >= 0 and tick >= first_in + int(seal.get("after", 90)):
 		seal_tick = tick
 		for k in doors.size():
-			if String(doors[k]["id"]) == "den_arena":
+			if String(doors[k]["id"]) == String(seal.get("shuts", "")):
 				_set_door(k, false)
 		braziers[first_fire].light(int(conf.get("burn", 1800)))
 		emit({"type": "sealed", "tick_enrage": enrage_tick(), "brazier": braziers[first_fire].name})
@@ -577,7 +589,7 @@ func spawn_adds(m: Monster, adds: Dictionary) -> void:
 		var add := Monster.spawn(_next_id, String(adds.get("kind", "")), origin[0] + int(pt[0]), origin[1] + int(pt[1]), delvers.size(), "normal")
 		_next_id += 1
 		add.def = add.def.duplicate()
-		add.def["room"] = "arena"
+		add.def["room"] = String((rift.get("seal", {}) as Dictionary).get("room", ""))
 		add.def["add_of"] = m.id
 		add.pack = -m.id
 		add.never_leash = true
@@ -970,8 +982,8 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			_dash_tick(d, true)
 		Delver.ST_SIDESTEP:
 			d.state_ticks += 1
-			var n := int(d.active.get("ticks", 12))
-			_dash(d, d.move_dir, int(d.active.get("distance", 40)), d.state_ticks, n)
+			var n := int(d.dash_def.get("ticks", 12))
+			_dash(d, d.move_dir, int(d.dash_def.get("distance", 40)), d.state_ticks, n)
 			if d.state_ticks >= n:
 				d.state = Delver.ST_IDLE
 				d.state_ticks = 0
@@ -1068,22 +1080,8 @@ func _use_active(d: Delver, move: int, aim: int) -> bool:
 	var soul := String(d.active.get("resource", "stamina")) == "soul"
 	if (soul and d.soul100 < cost * 100) or (not soul and d.stamina100 < cost * 100):
 		return false
-	if d.active_id() != "sidestep":
-		_end_unseen(d)
-	match d.active_id():
-		"shield_bash":
-			_shield_bash(d)
-		"sidestep":
-			if d.root_ticks > 0:
-				return false
-			d.state = Delver.ST_SIDESTEP
-			d.state_ticks = 0
-			d.move_dir = SimInput.move_units(move) if move != 0 else aim
-		"pinning_shot":
-			projectiles.append(Projectile.loose(_next_id, d, d.aim, int(d.active.get("damage_pct", 100)), true))
-			_next_id += 1
-		_:
-			return false          # the Mender's and Caster's actives are not in the slice
+	if not _cast(d, d.active, move, aim):
+		return false
 	if soul:
 		d.soul100 -= cost * 100
 	else:
@@ -1093,17 +1091,120 @@ func _use_active(d: Delver, move: int, aim: int) -> bool:
 	return true
 
 
-## Shield Bash: every monster in a 90 degree cone out to 24 px takes 100% weapon damage, and a
-## normal monster's telegraph is interrupted (not a variant's, a Named's, a warden's or a lord's).
-func _shield_bash(d: Delver) -> void:
-	var range_px := int(d.active.get("range", 24))
-	var arc := int(d.active.get("arc", 32))
+## An active by its kind (classes.json, essences.json). False when it cannot be used now, which
+## leaves its cost unpaid and its cooldown unstarted. Every kind but stealth and an evasive dash
+## ends being unseen.
+##   cone_strike: weapon damage in a cone; "interrupts": the role whose telegraph it cancels
+##   dash: an evasive dash (no damage: immune ticks, along the move) or a striking one
+##         (damage_pct, along the aim; "stop": "first" ends at the first enemy, "through" hits each)
+##   shot: one arrow for damage_pct with "riders" by the target's role (normal or other)
+##   trap: a snare at the caster's feet, one out at a time
+##   stealth: unseen for "ticks", threat cleared
+##   burst: damage_pct in a radius, as an element, with a status
+##   howl: a status in a radius on non-bosses (half on variants and the Named); bosses interrupted
+func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
+	var kind := String(a.get("kind", ""))
+	var striking_dash := kind == "dash" and a.has("damage_pct")
+	if striking_dash and d.root_ticks > 0:
+		return false
+	if kind != "stealth" and (kind != "dash" or striking_dash):
+		_end_unseen(d)
+	match kind:
+		"cone_strike":
+			_cone_strike(d, a)
+		"dash":
+			if d.root_ticks > 0:
+				return false
+			d.state_ticks = 0
+			d.dash_def = a
+			if striking_dash:
+				d.state = Delver.ST_LUNGE if String(a.get("stop", "first")) == "first" else Delver.ST_CHARGE
+				d.dash_dir = aim
+				d.dash_from_x = d.x
+				d.dash_from_y = d.y
+				d.dash_hits.clear()
+			else:
+				d.state = Delver.ST_SIDESTEP
+				d.move_dir = SimInput.move_units(move) if move != 0 and String(a.get("heading", "aim")) == "move" else aim
+		"shot":
+			var p := Projectile.loose(_next_id, d, d.aim, int(a.get("damage_pct", 100)), true)
+			p.riders = a.get("riders", {})
+			projectiles.append(p)
+			_next_id += 1
+		"trap":
+			for s in snares:
+				if s.owner_slot == d.slot:
+					s.alive = false     # one trap out at a time: a new one replaces the old
+			var s := Snare.trap(_next_id, d, a)
+			s.laid_at = tick
+			_next_id += 1
+			snares.append(s)
+			d.snare_id = s.id
+		"stealth":
+			_soft_step(d, int(a.get("ticks", 90)))
+		"burst":
+			var r := int(a.get("radius", 40))
+			for m in monsters:
+				if m.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) <= r * r:
+					_hit_monster(d, m, int(a.get("damage_pct", 100)), true, true, String(a.get("element", "")), false)
+					if m.alive() and a.has("status"):
+						_monster_status(m, String(a["status"]), int(a.get("ticks", 0)), d.slot)
+		"howl":
+			var r := int(a.get("radius", 48))
+			for m in monsters:
+				if not m.alive() or Geo.dist2_px(d.x, d.y, m.x, m.y) > r * r:
+					continue
+				if m.boss():
+					if String(m.def.get("behaviour", "")) == "warden":
+						Warden.interrupt(self, m)
+					elif m.state == Monster.ST_INTENT or m.state == Monster.ST_WINDUP:
+						free_slot_of(m)
+						m.state = Monster.ST_ENGAGE
+						m.state_ticks = 0
+						emit({"type": "interrupt", "monster": m.id, "by": d.slot})
+				else:
+					_monster_status(m, String(a.get("status", "stun")), int(a.get("ticks", 60)), d.slot, int(a.get("half_ticks", 0)))
+		_:
+			return false              # a kind not built yet (the Mender's heal, the Caster's bolt: T-054)
+	return true
+
+
+## A status on a monster by name, with its event (numb, chill, poison, root, stun).
+func _monster_status(m: Monster, status: String, ticks: int, slot: int, half: int = 0) -> void:
+	match status:
+		"numb":
+			m.numb(ticks)
+			emit({"type": "status", "target": m.id, "status": "numb", "ticks": m.numb_ticks})
+		"chill":
+			m.chill(ticks)
+			emit({"type": "status", "target": m.id, "status": "chill", "ticks": m.chill_ticks})
+		"poison":
+			m.poison(ticks, slot)
+			emit({"type": "status", "target": m.id, "status": "poison", "ticks": m.poison_ticks})
+		"root":
+			if m.root(ticks):
+				emit({"type": "status", "target": m.id, "status": "root", "ticks": m.root_ticks})
+		"stun":
+			var n := m.stun_length(ticks, half if half > 0 else ticks / 2)
+			if n > 0:
+				free_slot_of(m)
+				m.state = Monster.ST_STAGGER
+				m.state_ticks = 0
+				m.stagger_len = n
+				emit({"type": "status", "target": m.id, "status": "stun", "ticks": n})
+
+
+## A cone strike (Shield Bash): every monster in the cone takes damage_pct of the weapon; a
+## monster of the role it "interrupts" has its telegraph cancelled (a 10-tick stagger).
+func _cone_strike(d: Delver, a: Dictionary) -> void:
+	var range_px := int(a.get("range", 24))
+	var arc := int(a.get("arc", 32))
 	for m in monsters:
 		if not m.alive() or not Geo.in_arc(d.x, d.y, d.aim, m.x, m.y, range_px, arc):
 			continue
 		var telegraphing := m.state == Monster.ST_INTENT or m.state == Monster.ST_WINDUP
-		_hit_monster(d, m, int(d.active.get("damage_pct", 100)), false, false)
-		if m.alive() and m.role == "normal" and telegraphing and Ai.stagger(self, m, true):
+		_hit_monster(d, m, int(a.get("damage_pct", 100)), false, false)
+		if m.alive() and m.role == String(a.get("interrupts", "")) and telegraphing and Ai.stagger(self, m, true):
 			emit({"type": "interrupt", "monster": m.id, "by": d.slot})
 
 
@@ -1161,8 +1262,9 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 			amount = amount * Delver.CRIT_PCT / 100
 		amount = maxi(Combat.MIN_DAMAGE, amount * 100 / (100 + clampi(int(m.def.get("pr", 0)), 0, Combat.RESIST_CAP)))
 		var hide: Dictionary = m.def.get("passive", {})
-		if hide.has("physical_taken_pct") and m.hp * 100 > m.max_hp * int(hide.get("above_pct", 100)):
-			amount = maxi(Combat.MIN_DAMAGE, amount * maxi(int(hide["physical_taken_pct"]), 50) / 100)
+		var taken: Dictionary = hide.get("taken", {})
+		if String(hide.get("kind", "")) == "resist" and taken.has("physical") and m.hp * 100 > m.max_hp * int(hide.get("above_pct", 0)):
+			amount = maxi(Combat.MIN_DAMAGE, amount * maxi(int(taken["physical"]), 50) / 100)
 	else:
 		# An elemental skill: sensitivity, never STR; then MR; then the family's affinity.
 		amount = base * (100 + d.stat("SEN_" + element.to_upper())) / 100
@@ -1176,12 +1278,12 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 			amount = amount * 50 / 100
 		amount = maxi(Combat.MIN_DAMAGE, amount)
 	if melee and element.is_empty():
-		var edge := d.passive_of("numbing_edge")
-		if not edge.is_empty():
+		for edge in d.passives_of("on_hit"):
+			if String(edge.get("hits", "")) != "melee":
+				continue
 			d.melee_hits += 1
-			if d.melee_hits % int(edge.get("every", 4)) == 0 and amount < m.hp:
-				m.numb(int(edge.get("numb", 45)))
-				emit({"type": "status", "target": m.id, "status": "numb", "ticks": m.numb_ticks})
+			if d.melee_hits % maxi(1, int(edge.get("every", 1))) == 0 and amount < m.hp:
+				_monster_status(m, String(edge.get("status", "")), int(edge.get("ticks", 0)), d.slot)
 	var removed := mini(amount, m.hp)
 	m.hp -= amount
 	m.threat[d.slot] += removed
@@ -1394,14 +1496,16 @@ func _gain_xp(d: Delver, amount: int, why: String) -> void:
 
 ## Rear Arc: x125% from a monster's rear half. Steady Aim: x115% on a target more than 96 px away.
 func _passive_pct(d: Delver, m: Monster) -> int:
-	match d.passive_id():
-		"rear_arc":
-			if Geo.angle_diff(m.aim, Geo.heading(m.x, m.y, d.x, d.y)) > Delver.GUARD_FRONT:
-				return int(d.passive.get("damage_pct", 100))
-		"steady_aim":
-			var r := int(d.passive.get("range", 96))
-			if Geo.dist2_px(d.x, d.y, m.x, m.y) > r * r:
-				return int(d.passive.get("damage_pct", 100))
+	# A damage bonus of kind bonus_damage: "behind" a monster's rear half, or "beyond" a range.
+	for p in d.passives_of("bonus_damage"):
+		match String(p.get("when", "")):
+			"behind":
+				if Geo.angle_diff(m.aim, Geo.heading(m.x, m.y, d.x, d.y)) > Delver.GUARD_FRONT:
+					return int(p.get("damage_pct", 100))
+			"beyond":
+				var r := int(p.get("range", 96))
+				if Geo.dist2_px(d.x, d.y, m.x, m.y) > r * r:
+					return int(p.get("damage_pct", 100))
 	return 100
 
 
@@ -1425,65 +1529,11 @@ func _use_essence_active(d: Delver, place: int, aim: int) -> bool:
 	var cost := int(a.get("cost", 0))
 	if d.soul100 < cost * 100:
 		return false
-	var id := String(a.get("id", ""))
-	if (id == "lunge" or id == "glacier_charge") and d.root_ticks > 0:
+	if not _cast(d, a, 0, aim):
 		return false
-	if id != "soft_step":
-		_end_unseen(d)
-	match id:
-		"snare_trap":
-			for s in snares:
-				if s.owner_slot == d.slot:
-					s.alive = false     # one trap out at a time: a new one replaces the old
-			var s := Snare.trap(_next_id, d, a)
-			s.laid_at = tick
-			_next_id += 1
-			snares.append(s)
-			d.snare_id = s.id
-		"soft_step":
-			_soft_step(d, int(a.get("ticks", 90)))
-		"lunge", "glacier_charge":
-			d.state = Delver.ST_LUNGE if id == "lunge" else Delver.ST_CHARGE
-			d.state_ticks = 0
-			d.dash_dir = aim
-			d.dash_from_x = d.x
-			d.dash_from_y = d.y
-			d.dash_hits.clear()
-			d.dash_def = a
-		"frost_slam":
-			var r := int(a.get("radius", 40))
-			for m in monsters:
-				if m.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) <= r * r:
-					_hit_monster(d, m, int(a.get("damage_pct", 120)), true, true, String(a.get("element", "cold")), false)
-					if m.alive():
-						m.chill(int(a.get("chill", 60)))
-						emit({"type": "status", "target": m.id, "status": "chill", "ticks": m.chill_ticks})
-		"winter_howl":
-			var r := int(a.get("radius", 48))
-			for m in monsters:
-				if not m.alive() or Geo.dist2_px(d.x, d.y, m.x, m.y) > r * r:
-					continue
-				if m.boss():
-					if String(m.def.get("behaviour", "")) == "warden":
-						Warden.interrupt(self, m)
-					elif m.state == Monster.ST_INTENT or m.state == Monster.ST_WINDUP:
-						free_slot_of(m)
-						m.state = Monster.ST_ENGAGE
-						m.state_ticks = 0
-						emit({"type": "interrupt", "monster": m.id, "by": d.slot})
-				else:
-					var ticks := m.stun_length(int(a.get("stun", 60)), int(a.get("stun_half", 30)))
-					if ticks > 0:
-						free_slot_of(m)
-						m.state = Monster.ST_STAGGER
-						m.state_ticks = 0
-						m.stagger_len = ticks
-						emit({"type": "status", "target": m.id, "status": "stun", "ticks": ticks})
-		_:
-			return false
 	d.soul100 -= cost * 100
 	d.bar_cd[place] = int(a.get("cooldown", 0))
-	emit({"type": "active", "slot": d.slot, "id": id})
+	emit({"type": "active", "slot": d.slot, "id": String(a.get("id", ""))})
 	return true
 
 
@@ -1572,9 +1622,10 @@ func _poison_monsters() -> void:
 func bloodscent_for(slot: int) -> Array[Monster]:
 	var out: Array[Monster] = []
 	var d := delvers[slot]
-	var p := d.passive_of("bloodscent")
-	if p.is_empty() or not d.alive():
+	var reveal := d.passives_of("reveal")
+	if reveal.is_empty() or not d.alive():
 		return out
+	var p := reveal[0]
 	var r := int(p.get("range", 160))
 	for m in monsters:
 		if m.alive() and m.hp * 100 < m.max_hp * int(p.get("below_pct", 50)) and Geo.dist2_px(d.x, d.y, m.x, m.y) <= r * r:
@@ -1620,17 +1671,13 @@ func _arrow_hits(p: Projectile, m: Monster) -> void:
 	p.alive = false
 	var d := delvers[p.slot]
 	_hit_monster(d, m, p.skill_pct, p.pin, true, "", false)
-	var tainted := d.passive_of("tainted_shot")
-	if not tainted.is_empty() and m.alive():
-		m.poison(int(tainted.get("poison", 150)), d.slot)
-		emit({"type": "status", "target": m.id, "status": "poison", "ticks": m.poison_ticks})
-	if p.pin and m.alive():
-		if m.role == "normal":
-			if m.root(int(d.active.get("root_ticks", 45))):
-				emit({"type": "status", "target": m.id, "status": "root", "ticks": m.root_ticks})
-		else:
-			m.numb(Monster.NUMB_BASE_TICKS)
-			emit({"type": "status", "target": m.id, "status": "numb", "ticks": m.numb_ticks})
+	for on_hit in d.passives_of("on_hit"):
+		if String(on_hit.get("hits", "")) == "ranged" and m.alive():
+			_monster_status(m, String(on_hit.get("status", "")), int(on_hit.get("ticks", 0)), d.slot)
+	if not p.riders.is_empty() and m.alive():
+		var rider: Dictionary = p.riders.get("normal" if m.role == "normal" else "other", {})
+		if not rider.is_empty():
+			_monster_status(m, String(rider.get("status", "")), int(rider.get("ticks", 0)), d.slot)
 
 
 ## Applies a monster's hit to a delver (Damage and Armour, a monster hits a delver): dodge
@@ -1656,12 +1703,11 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 	d.hit_tick = tick
 	# Owned reductions multiply and never pass x0.5 (Damage and Armour step 5).
 	var keep := 100
-	var pelt := d.passive_of("thick_pelt")
-	if damage_type == "cold" and not pelt.is_empty():
-		keep = keep * int(pelt.get("cold_taken_pct", 100)) / 100
-	var hide := d.passive_of("tyrants_hide")
-	if not element and not hide.is_empty() and d.hp * 100 > d.max_hp * int(hide.get("above_pct", 70)):
-		keep = keep * int(hide.get("physical_taken_pct", 100)) / 100
+	var key := damage_type if element else "physical"
+	for p in d.passives_of("resist"):
+		var taken: Dictionary = p.get("taken", {})
+		if taken.has(key) and d.hp * 100 > d.max_hp * int(p.get("above_pct", 0)):
+			keep = keep * int(taken[key]) / 100
 	if keep < 100:
 		amount = maxi(Combat.MIN_DAMAGE, amount * maxi(keep, 50) / 100)
 	# The fifth-hit floor, sealed rifts only: a heavy-class hit removes at least max HP / 5.
@@ -1919,7 +1965,7 @@ func _warden_telegraph(m: Monster) -> void:
 				telegraphs.append({"monster": m.id, "shape": "circle", "x": c[0], "y": c[1], "aim": 0,
 						"radius": int((mv.get("shards", {}) as Dictionary).get("radius", 40)), "elapsed": t["elapsed"], "total": t["total"], "hit": "light"})
 		"howl":
-			t["shape"] = "hall"
+			t["shape"] = "all"
 		_:
 			return
 	telegraphs.append(t)
