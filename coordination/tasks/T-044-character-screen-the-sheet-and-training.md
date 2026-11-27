@@ -2,9 +2,9 @@
 id: T-044
 title: "Character screen: the sheet and training"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "konstantine+claude"
+claimed: 2026-11-27 21:14 UTC
 touches: [game/scenes/character/]
 depends: [T-043]
 ---

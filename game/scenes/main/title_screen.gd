@@ -1,0 +1,135 @@
+class_name TitleScreen
+extends Control
+## The title: the logo, the wallet's character (or the word that there is none), the ways in,
+## the controls card and the build stamp. Emits `chosen` with what the player picked.
+
+signal chosen(what: String)   ## character, training, training_bots, host, join
+
+var _chip_face: TextureRect
+var _chip_name: Label
+var _chip_line: Label
+var _training: Button
+var _training_bots: Button
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	centre.offset_bottom = -14
+	add_child(centre)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 6)
+	centre.add_child(page)
+	var logo := UiKit.icon("ui/lobby_logo", 52)
+	logo.custom_minimum_size = Vector2(199, 52)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	page.add_child(logo)
+	var tag := UiKit.label("A HARDCORE CO-OP LABYRINTH. EVERY RUN IS RE-RUN AND CHECKED.", UiKit.ICE, true)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(tag)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	page.add_child(gap)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	page.add_child(row)
+
+	var col := VBoxContainer.new()
+	col.custom_minimum_size = Vector2(200, 0)
+	col.add_theme_constant_override("separation", 5)
+	row.add_child(col)
+
+	var chip := Button.new()
+	chip.custom_minimum_size = Vector2(200, 30)
+	chip.pressed.connect(func() -> void: chosen.emit("character"))
+	col.add_child(chip)
+	var chip_row := HBoxContainer.new()
+	chip_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chip_row.offset_left = 4
+	chip_row.offset_top = 3
+	chip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(chip_row)
+	_chip_face = TextureRect.new()
+	_chip_face.custom_minimum_size = Vector2(22, 22)
+	_chip_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip_row.add_child(_chip_face)
+	var chip_text := VBoxContainer.new()
+	chip_text.add_theme_constant_override("separation", 1)
+	chip_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip_row.add_child(chip_text)
+	_chip_name = UiKit.label("Your character", UiKit.WHITE)
+	chip_text.add_child(_chip_name)
+	_chip_line = UiKit.label("READING THE WALLET...", UiKit.ICE, true)
+	chip_text.add_child(_chip_line)
+
+	_training = _button(col, "Training yard", "training")
+	_training_bots = _button(col, "Training yard, party of three", "training_bots")
+	_button(col, "Host online room", "host")
+	_button(col, "Join by room code", "join")
+	_training.grab_focus()
+
+	var card := UiKit.icon("ui/end_controls_card", 96)
+	card.custom_minimum_size = Vector2(136, 96)
+	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(card)
+
+	var foot := UiKit.label(_footer(), UiKit.STEEL, true)
+	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	foot.offset_top = -14
+	foot.offset_bottom = -6
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(foot)
+
+
+func _footer() -> String:
+	var parts: PackedStringArray = []
+	var version := String(ProjectSettings.get_setting("application/config/version", ""))
+	if not version.is_empty():
+		parts.append("BUILD " + version.substr(0, 10))
+	parts.append("SIM V%d" % Sim.SIM_VERSION)
+	if Characters.is_mock():
+		parts.append("OFFLINE MOCK CHAIN: CHARACTERS ARE KEPT ON THIS MACHINE")
+	return "  /  ".join(parts)
+
+
+func _button(parent: Control, text: String, what: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.pressed.connect(func() -> void: chosen.emit(what))
+	parent.add_child(b)
+	return b
+
+
+## Reads the wallet's newest character for the chip and the training yard's labels.
+func refresh() -> void:
+	if not Characters.is_connected_to_wallet() and not Characters.is_mock():
+		_chip_name.text = "Your character"
+		_chip_line.text = "CONNECT A WALLET TO ROLL ONE"
+		return
+	var view: Dictionary = await Characters.latest_character()
+	if not is_inside_tree():
+		return
+	var state := String(view.get("state", ""))
+	if view.is_empty():
+		_chip_name.text = "No character"
+		_chip_line.text = "ROLL ONE ON THE CHARACTER SCREEN"
+		_chip_face.texture = null
+	elif state == "rolled" or state == "dealt":
+		_chip_name.text = "Unrevealed delver" if state == "rolled" else String(Content.race(String(view["race"])).get("name", "")) + ", no class yet"
+		_chip_line.text = "WAITING FOR THE REVEAL" if state == "rolled" else "CHOOSE ITS CLASS"
+	else:
+		var race := String(view.get("race", ""))
+		var cls := String(view.get("class", ""))
+		_chip_face.texture = UiKit.face(race, cls, int(view.get("look", 0)), state == "dead")
+		_chip_name.text = String(view.get("name", ""))
+		var words := "%s %s  /  LEVEL %d" % [String(Content.race(race).get("name", race)).to_upper(),
+				String(Content.class_def(cls).get("name", cls)).to_upper(), int(view.get("level", 1))]
+		match state:
+			"dead": words = "FALLEN  /  READ THE EPITAPH"
+			"descent": words += "  /  IN THE HOLLOW"
+		_chip_line.text = words
+		_chip_line.add_theme_color_override("font_color", UiKit.SIGNAL if state == "dead" else UiKit.ICE)
+	var own := state == "alive" and view.get("sheet") is Dictionary
+	_training.text = "Training yard with %s" % String(view.get("name", "")) if own else "Training yard (Baseline Vanguard)"
+	_training_bots.text = "Training yard with bots" if own else "Training yard, three Baselines"

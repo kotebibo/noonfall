@@ -2,9 +2,9 @@
 id: T-042
 title: "Character screen: roll and reveal"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "konstantine+claude"
+claimed: 2026-11-27 21:14 UTC
 touches: [game/scenes/character/]
 depends: [T-019, T-035]
 ---

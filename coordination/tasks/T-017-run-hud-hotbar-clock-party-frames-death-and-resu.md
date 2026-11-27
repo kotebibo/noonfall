@@ -2,9 +2,9 @@
 id: T-017
 title: "Run HUD and after-run screens: hotbar, XP, clock, party frames, death, verified and written"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "konstantine+claude"
+claimed: 2026-11-27 21:14 UTC
 touches: [game/scenes/hud/]
 depends: [T-005, T-027, T-040]
 ---
