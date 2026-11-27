@@ -1,6 +1,15 @@
 // The verifier (contract C5): re-runs a finished run's log with headless Godot, the same
-// simulation the players ran, and marks the run verified only when the re-run agrees with
-// everything the clients reported. The relay never simulates, so this is the only judge.
+// simulation the players ran, and settles on one of three verdicts.
+//
+//   verified  - the re-run replayed and matches every claim and every hash
+//   rejected  - the re-run replayed but disagrees with the clients (desync, no claim, idle
+//               member, a missing per-slot periodic hash): deaths stand
+//   void      - the re-run could not replay the log (a bad log, a sim version or input hash
+//               mismatch, a crash, a timeout, a relay fault): nothing changes on chain
+//
+// The verdict is handed to the durable chain queue, which calls the seam's `onRunVerified` /
+// `onRunVoid` and retries with backoff so a chain outage shows `writing` and recovers rather
+// than losing the record.
 
 import { execFile, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -8,10 +17,14 @@ import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { onRunVerified } from "../chain/hooks.ts";
 import { config } from "../config.ts";
+import type { ChainQueue } from "./chainQueue.ts";
+import type { VerifiedRun, VoidRun } from "./descent.ts";
+import { checkAttemptBound, type DecodedLog, type LiveSpan, type RiftBound } from "./attempt.ts";
+import { riftByNumber } from "./content.ts";
+import { decode, MAX_TICKS, NflError, RECORD_SIZE } from "./nfl.ts";
 import { HASH_EVERY } from "./protocol.ts";
-import type { FinishedRun } from "./relay.ts";
+import { SPOILS_TICKS, type FinishedRun } from "./relay.ts";
 import type { RunRecord, RunStore } from "./runs.ts";
 
 const run = promisify(execFile);
@@ -29,6 +42,12 @@ export interface ResimResult {
   hashes: string[];
   /** Rows in the log after the simulation had already ended. */
   ignoredRows: number;
+  /** The tick the warden fell, 0 if it did not (contract C1 / C11). Optional until T-027 lands. */
+  clearTick?: number;
+  /** Per-delver results (contract C11). Optional until T-027. */
+  delvers?: unknown[];
+  /** Per-item results (contract C11). Optional until T-027. */
+  items?: unknown[];
 }
 
 /** True when the configured Godot binary can be started. */
@@ -40,10 +59,11 @@ export function godotAvailable(): boolean {
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Re-runs a `.nfl` file headless, exactly as contract C5 states. Rejects with the script's own error for a file it cannot replay. */
-export function resim(nflPath: string, kits: string[], timeoutMs: number = config.verifyTimeoutMs): Promise<ResimResult> {
+export type Resim = (nflPath: string, sheetsPath: string, timeoutMs?: number) => Promise<ResimResult>;
+
+export const resim: Resim = (nflPath, sheetsPath, timeoutMs = config.verifyTimeoutMs) => {
   const task = queue.then(async () => {
     const out = join(tmpdir(), `noonfall-resim-${randomBytes(6).toString("hex")}.json`);
-    // Missing or unreadable means the re-run died before writing: the caller reports the process error instead.
     const read = (): (ResimResult & { error?: string }) | undefined => {
       try {
         return JSON.parse(readFileSync(out, "utf8")) as ResimResult & { error?: string };
@@ -52,13 +72,12 @@ export function resim(nflPath: string, kits: string[], timeoutMs: number = confi
       }
     };
     try {
-      const args = ["--headless", "--path", config.gameDir, "-s", "res://sim/resim.gd", "--", "--in", nflPath, "--kits", kits.join(","), "--out", out];
+      const args = ["--headless", "--path", config.gameDir, "-s", "res://sim/resim.gd", "--", "--in", nflPath, "--sheets", sheetsPath, "--out", out];
       await run(config.godotBin, args, { timeout: timeoutMs });
       const result = read();
       if (!result) throw new Error("the re-run wrote no result");
       return result;
     } catch (err) {
-      // resim.gd exits 1 with {"error": "..."} for a bad log: report that, not the command line.
       const failed = read();
       throw failed?.error ? new Error(failed.error) : err;
     } finally {
@@ -67,7 +86,7 @@ export function resim(nflPath: string, kits: string[], timeoutMs: number = confi
   });
   queue = task.catch(() => undefined);
   return task;
-}
+};
 
 /** The re-run's hash for a tick a client reported, if the re-run has one. */
 function hashAt(result: ResimResult, tick: number): string | undefined {
@@ -75,48 +94,172 @@ function hashAt(result: ResimResult, tick: number): string | undefined {
   return tick === result.ticks && result.outcome !== "running" ? result.hashes.at(-1) : undefined;
 }
 
-/** Why the re-run does not confirm what the clients reported, or undefined when it confirms all of it. */
-export function judge(finished: FinishedRun, result: ResimResult): string | undefined {
-  if (result.simVersion !== config.simVersion) return `the re-run used sim version ${result.simVersion}, the server expects ${config.simVersion}`;
-  if (result.inputHash !== finished.inputHash) return "the re-run and the relay disagree about the input hash";
+export type Verdict = { kind: "verified" } | { kind: "rejected"; reason: string } | { kind: "void"; reason: string };
+
+/**
+ * Settles the verdict for a finished run and its re-run: void when the re-run could not confirm
+ * the log's own fixity (sim version, input hash), rejected when it replayed but the clients and
+ * the re-run disagree, verified when every claim and every periodic hash matches.
+ */
+export function judge(finished: FinishedRun, result: ResimResult): Verdict {
+  // Void: the log the relay wrote cannot be judged against the clients' claims.
+  if (result.simVersion !== config.simVersion) {
+    return { kind: "void", reason: `the re-run used sim version ${result.simVersion}, the server expects ${config.simVersion}` };
+  }
+  if (result.inputHash !== finished.inputHash) {
+    return { kind: "void", reason: "the re-run and the relay disagree about the input hash" };
+  }
+  // Rejected: the re-run replayed, but the party did not finish, disagreed, or skipped a hash.
   const claim = finished.claims[0];
-  if (!claim) return "no client reported a result";
-  if (finished.claims.some((c) => c.tick !== claim.tick || c.outcome !== claim.outcome)) return "the clients reported different results";
+  if (!claim) return { kind: "rejected", reason: "no client reported a result" };
+  if (finished.claims.some((c) => c.tick !== claim.tick || c.outcome !== claim.outcome)) {
+    return { kind: "rejected", reason: "the clients reported different results" };
+  }
+  if (finished.players.length !== finished.claims.length) {
+    return { kind: "rejected", reason: `only ${finished.claims.length} of ${finished.players.length} slots reported a result` };
+  }
   if (result.outcome !== claim.outcome || result.ticks !== claim.tick) {
-    return `the clients reported ${claim.outcome} at tick ${claim.tick}, the re-run gives ${result.outcome} at tick ${result.ticks}`;
+    return { kind: "rejected", reason: `the clients reported ${claim.outcome} at tick ${claim.tick}, the re-run gives ${result.outcome} at tick ${result.ticks}` };
+  }
+  // Every player must have reported every periodic hash the re-run produced, and the last one.
+  const expected = expectedHashTicks(result);
+  for (const player of finished.players) {
+    const theirs = new Set(finished.hashes.filter((h) => h.slot === player.slot).map((h) => h.tick));
+    for (const tick of expected) {
+      if (!theirs.has(tick)) return { kind: "rejected", reason: `slot ${player.slot} did not report a hash for tick ${tick}` };
+    }
   }
   for (const { slot, tick, hash } of finished.hashes) {
-    if (hashAt(result, tick) !== hash) return `the state hash from slot ${slot} at tick ${tick} does not match the re-run`;
+    if (hashAt(result, tick) !== hash) return { kind: "rejected", reason: `the state hash from slot ${slot} at tick ${tick} does not match the re-run` };
   }
-  return undefined;
+  return { kind: "verified" };
 }
 
-/** Judges a finished run and stores the verdict. Never rejects: a failure of the re-run itself is a rejected run. */
-export async function verifyRun(finished: FinishedRun, store: RunStore): Promise<RunRecord> {
-  const started = performance.now();
-  let result: ResimResult;
-  try {
-    // A run nobody finished has nothing to confirm, so it is not worth a Godot process.
-    if (finished.claims.length === 0) throw new Error("no client reported a result");
-    result = await resim(
-      finished.nflPath,
-      finished.players.map((p) => p.kit),
-    );
-  } catch (err) {
-    return store.update(finished.id, { status: "rejected", reason: (err as Error).message });
-  }
-  const { outcome, ticks, deaths, bossHp, stateHash } = result;
-  const verdict = { result: { outcome, ticks, deaths, bossHp }, stateHash, verifyMs: Math.round(performance.now() - started) };
-  const reason = judge(finished, result);
-  if (reason) return store.update(finished.id, { status: "rejected", reason, ...verdict });
+/** Every tick a client should have reported a HASH for, given the re-run's length and outcome. */
+function expectedHashTicks(result: ResimResult): number[] {
+  const ticks: number[] = [];
+  for (let t = HASH_EVERY; t <= result.ticks; t += HASH_EVERY) ticks.push(t);
+  if (result.outcome !== "running" && result.ticks > 0 && (ticks.at(-1) ?? 0) !== result.ticks) ticks.push(result.ticks);
+  return ticks;
+}
 
-  let tx: string | undefined;
+export interface VerifyOptions {
+  /** The chain recording queue. Set at startup; T-040 tests inject a fake queue. */
+  chain?: ChainQueue;
+  /** Replaces the headless re-run, for tests that cannot or should not run Godot. */
+  resim?: Resim;
+}
+
+/** Check the NFL header and paced rows before running Godot or recording a descent. */
+export function attemptRefusal(finished: FinishedRun): string | undefined {
+  if (finished.practice) return undefined;
+  if (!finished.seedCommit) return "the run record has no seed commitment";
+  let decoded: DecodedLog;
   try {
-    const { id, room, players, inputHash, seed } = finished;
-    tx = await onRunVerified({ runId: id, room, players, outcome, ticks, deaths, inputHash, stateHash, seed });
+    const bytes = readFileSync(finished.nflPath);
+    const log = decode(bytes);
+    const rowSize = log.sheetHashes.length * RECORD_SIZE;
+    decoded = {
+      headerSeed: log.seed,
+      rift: log.rift,
+      rowSize,
+      rows: log.rows,
+      ticks: log.rows.length / rowSize,
+    };
   } catch (err) {
-    // The verdict belongs to the re-run: a failure on the chain side does not undo it.
-    console.error(`run ${finished.id}: onRunVerified failed:`, err);
+    return `the log on disk could not be decoded: ${err instanceof NflError ? err.message : (err as Error).message}`;
   }
-  return store.update(finished.id, { status: "verified", tx, ...verdict });
+  const info = riftByNumber(finished.rift);
+  const riftTicks = info ? info.timeLimit + (info.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS;
+  const span: LiveSpan = {
+    attemptId: finished.id,
+    seedCommit: finished.seedCommit,
+    liveTicks: finished.liveTicks ?? 0,
+    elapsedMs: finished.elapsedMs ?? 0,
+    reason: finished.reason,
+  };
+  const rift: RiftBound = { number: finished.rift, ticks: riftTicks };
+  return checkAttemptBound(span, decoded, rift);
+}
+
+/**
+ * Judges a finished run and stores the verdict. Never rejects: a failure of the re-run itself is
+ * a void run. Hands the chain work to the durable queue (which may retry for a long time).
+ */
+export async function verifyRun(finished: FinishedRun, store: RunStore, options: VerifyOptions = {}): Promise<RunRecord> {
+  const doResim = options.resim ?? resim;
+  const started = performance.now();
+  let result: ResimResult | undefined;
+  let voidReason: string | undefined;
+  try {
+    voidReason = attemptRefusal(finished);
+    if (!voidReason) result = await doResim(finished.nflPath, finished.sheetsPath);
+  } catch (err) {
+    voidReason = (err as Error).message;
+  }
+
+  if (!result) {
+    const reason = voidReason ?? "the re-run failed";
+    const outbox = finished.practice ? undefined : voidOutbox(finished, reason);
+    const record = store.update(finished.id, { status: "void", reason: voidReason, outbox });
+    if (outbox) options.chain?.submit(outbox);
+    return record;
+  }
+
+  const verdict = judge(finished, result);
+  const { outcome, ticks, deaths, bossHp, stateHash, clearTick, delvers, items } = result;
+  const resultView = { outcome, ticks, deaths, bossHp, clearTick: clearTick ?? 0, delvers: delvers ?? [], items: items ?? [] };
+  const verifyMs = Math.round(performance.now() - started);
+
+  if (verdict.kind === "void") {
+    const outbox = finished.practice ? undefined : voidOutbox(finished, verdict.reason);
+    const record = store.update(finished.id, { status: "void", reason: verdict.reason, result: resultView, stateHash, verifyMs, outbox });
+    if (outbox) options.chain?.submit(outbox);
+    return record;
+  }
+
+  const status: "verified" | "rejected" = verdict.kind;
+  const reason = verdict.kind === "rejected" ? verdict.reason : undefined;
+  let outbox: { kind: "verified"; run: VerifiedRun } | undefined;
+  if (!finished.practice) {
+    const verifiedRun: VerifiedRun = {
+      runId: finished.id,
+      room: finished.room,
+      ranks: status === "verified",
+      practice: finished.practice,
+      rift: finished.rift,
+      players: finished.players,
+      sheets: finished.sheets,
+      outcome,
+      ticks,
+      clearTick: clearTick ?? 0,
+      deaths,
+      inputHash: finished.inputHash,
+      stateHash,
+      seed: finished.seed,
+      delvers,
+      items,
+    };
+    outbox = { kind: "verified", run: verifiedRun };
+  }
+  // The terminal verdict and its outbox are written in one atomic update: a crash before the
+  // next `queue.submit` leaves the record settled WITH an outstanding job the queue picks up
+  // on the next startup via `pendingChainOutbox`.
+  const record = store.update(finished.id, { status, reason, result: resultView, stateHash, verifyMs, outbox });
+  if (outbox) options.chain?.submit(outbox);
+  return record;
+}
+
+function voidOutbox(finished: FinishedRun, reason: string): { kind: "void"; run: VoidRun } {
+  return {
+    kind: "void",
+    run: {
+      runId: finished.id,
+      room: finished.room,
+      practice: finished.practice,
+      rift: finished.rift,
+      players: finished.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })),
+      reason,
+    },
+  };
 }

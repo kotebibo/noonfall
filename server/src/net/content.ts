@@ -1,4 +1,4 @@
-// The parts of the content data (contract C7) the server needs: which kits and rifts exist.
+// The parts of the content data (contract C7) the server needs: which rifts exist.
 // It reads the same files the simulation reads, so the two can never list different ids.
 
 import { readFileSync } from "node:fs";
@@ -18,17 +18,24 @@ function table(name: string): Table {
   return loaded;
 }
 
-/** Every SPEC kit, keyed by id, in the file's order. */
-export function kits(): Table {
-  return table("kits");
-}
-
-/** The kit a player has until they choose one. */
-export function defaultKit(): string {
-  return Object.keys(kits())[0];
-}
-
 /** The numeric rift ids a run may be started in (the `.nfl` header's rift id). */
 export function riftNumbers(): number[] {
   return Object.values(table("rifts")).map((rift) => Number(rift.number));
+}
+
+/** Kind, time limit (in ticks) and sealed-rift spoils window for a rift (contract C7). */
+export interface RiftInfo {
+  number: number;
+  kind: "training" | "floor" | "sealed";
+  timeLimit: number;
+}
+
+/** The rift by its numeric id, or undefined. A sealed rift gives the relay a spoils window to tail. */
+export function riftByNumber(number: number): RiftInfo | undefined {
+  for (const rift of Object.values(table("rifts"))) {
+    if (Number(rift.number) === number) {
+      return { number, kind: String(rift.kind ?? "training") as RiftInfo["kind"], timeLimit: Number(rift.time_limit) };
+    }
+  }
+  return undefined;
 }

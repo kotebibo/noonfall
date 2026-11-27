@@ -7,6 +7,10 @@ const ST_WINDUP := 1
 const ST_RECOVER := 2
 const ST_DODGE := 3
 const ST_DEAD := 4
+const ST_ACTIVE := 5             # an attack's active ticks, between wind-up and recovery
+const ST_SIDESTEP := 6           # the Striker's Sidestep dash
+const ST_LUNGE := 7              # the Razorhound essence's Lunge
+const ST_CHARGE := 8             # the Hoarfang essence's Glacier Charge
 
 const BASE_HP := 120
 const HP_PER_BON := 3
@@ -14,7 +18,9 @@ const BASE_STAMINA := 100
 const STAMINA_PER_END := 2
 const BASE_SOUL := 20
 const BASE_SPEED := 72           # pixels per second
-const SPEED_CAP_PCT := 30
+const AGI_CAP := 60              # AGI moves speed and recovery by 0.5% a point: +30% and -30% at most
+const SOUL_PER_LEVEL_LOW := 10   # levels 2 to 5
+const SOUL_PER_LEVEL_HIGH := 30  # levels 6 to 10
 const DODGE_COST := 25
 const DODGE_TICKS := 14
 const DODGE_IMMUNE_UNTIL := 10   # immune on dodge ticks 1..10
@@ -23,17 +29,50 @@ const STAMINA_REGEN_PER_S := 20
 const STAMINA_IDLE_TICKS := 30
 const GUARD_SPEED_PCT := 50
 const GUARD_BLOCK_COST := 10
+const GUARD_RAISE_TICKS := 2     # Guard blocks once held for 2 ticks (Controls and Feel)
+const GUARD_LOWER_TICKS := 4     # and takes 4 ticks to lower, in which nothing else starts
+const GUARD_LINGER_TICKS := 45   # threat counts x3 for 45 ticks after Guard is lowered (Threat)
+const GUARD_THREAT_MULT := 3
+const GUARD_FRONT := 64          # a raised shield covers the front 180 degrees
+const WINDED_BELOW_PCT := 10     # exhausted under 10% of max stamina...
+const WINDED_UNTIL_PCT := 25     # ...until back to 25% (Stamina and Soul Power)
+const ACTIVE_KEY := SimInput.SKILL_3   # R, the class active (Controls and Feel: bit 6)
+## Cumulative XP for levels 2 to 10 (canon section 5). Level = number of essence slots.
+const XP_TABLE: Array[int] = [3, 9, 22, 50, 90, 150, 240, 370, 550]
+const MAX_LEVEL := 10
+const ATTACK_SLOTS := 2          # at most two monsters attack one delver at once, one with a heavy
+const NUMB_SLOW_PCT := 20
+const CHILL_SLOW_PCT := 30
+const SLOW_CAP_PCT := 50
+const POISON_EVERY := 15         # light poison: 2 fixed damage every 15 ticks (3 in bands IV and V)
+const HARD_CONTROL_IMMUNE := 90
+## The essence hotbar (Controls and Feel): Q, E and C on C2 bits SKILL_1, SKILL_2 and SKILL_4,
+## two pages of three, the second while SKILL_PAGE is held. Actives bind in slot order, each to
+## the lowest empty place; with none empty an active stays unbound.
+const BAR_KEYS: Array[int] = [SimInput.SKILL_1, SimInput.SKILL_2, SimInput.SKILL_4]
+const BAR_PLACES := 6
+const SOUL_REGEN_EVERY := 60     # every 60 ticks: max x (100 + SRG) / 100 hundredths
+const VIS_CAP := 48
 const RADIUS := 6                # collision radius in pixels
 
-# identity (fixed at creation)
+# identity (fixed at creation, pinned by the sheet hash)
 var slot: int = 0
-var kit_id: String = ""
-var stats: Dictionary = {}
-var weapon: Dictionary = {}
+var sheet: Dictionary = {}       # the C9 sheet as given; read-only
+var asset: String = ""
+var name: String = ""
+var race_id: String = ""
+var class_id: String = ""
+var base_stats: Dictionary = {}  # the sheet's sub-stats: dealt plus trained
+var stats: Dictionary = {}       # base_stats plus every held essence's stat line
+var weapon: Dictionary = {}      # the class weapon's items.json entry
+var passive: Dictionary = {}     # the class passive (classes.json)
+var active: Dictionary = {}      # the class R active (classes.json)
 var max_hp: int = 0
 var max_stamina: int = 0
 var max_soul: int = 0
 var speed: int = 0               # pixels per second
+var recovery: int = 0            # light attack recovery in ticks, after Agility
+var start_xp: int = 0            # the sheet's XP, so xpGained = xp - start_xp
 
 # state
 var x: int = 0                   # 16.16 pixels
@@ -41,7 +80,10 @@ var y: int = 0
 var aim: int = 0                 # angle units
 var hp: int = 0
 var stamina30: int = 0           # stamina x 30, so regeneration per tick is a whole number
-var soul: int = 0
+var soul100: int = 0             # soul power in hundredths, so regeneration stays whole
+var soul: int:
+	get:
+		return soul100 / 100
 var state: int = ST_IDLE
 var state_ticks: int = 0         # ticks spent in the current state
 var dodge_dir: int = 0
@@ -49,27 +91,156 @@ var guarding: bool = false
 var idle_ticks: int = 0          # ticks since stamina was last spent
 var prev_low: int = 0
 var prev_high: int = 0
+var level: int = 1               # rises inside the run as XP lands (T-025)
+var xp: int = 0
+var first_kills_run: Array[String] = []   # monster ids first killed in this run, ascending number (C11)
+var absorbed: Array[Dictionary] = []      # {slot, id, colour, grade} absorbed in this run, in order (C11)
+var death_tick: int = -1         # the tick it fell, -1 while standing
+var death_cause: String = ""     # content id of what killed it
+var active_cd: int = 0           # ticks until the class active may be used again
+var guard_held: int = 0          # ticks the Guard button has been held in a row
+var guard_lower: int = 0         # ticks of lowering left
+var guard_linger: int = 0        # ticks of x3 threat left after lowering
+var winded: bool = false         # exhausted: no roll, no Guard, no class active, half speed
+var move_dir: int = 0            # the Sidestep's heading
+var attackers: Array[int] = []   # ids of the monsters holding this delver's attack slots
+var heavy_attacker: int = -1     # the one holding the heavy slot, or -1
+var numb_ticks: int = 0          # -20% move speed
+var chill_ticks: int = 0         # -30% move speed
+var poison_ticks: int = 0        # light poison left
+var poison_age: int = 0          # ticks poisoned since the first dose: a pulse every 15
+var poison_by: String = ""       # content id of the poisoner, the cause if it kills
+var root_ticks: int = 0          # no movement, no roll; may attack and guard
+var root_immune: int = 0
+var root_by: String = ""
+var lines_due: bool = false      # an orb was absorbed: its line applies on the next tick
+var bar: Array[Dictionary] = []  # {essence, active}: the hotbar's bound actives, in place order
+var bar_cd: Array[int] = []      # ticks of cooldown left, one per bar place
+var melee_hits: int = 0          # Numbing Edge counts every 4th melee hit, never reset
+var unseen_ticks: int = 0        # Soft Step: unseen, cannot be noticed or chosen
+var dash_dir: int = 0            # Lunge and Glacier Charge
+var dash_from_x: int = 0
+var dash_from_y: int = 0
+var dash_hits: Array[int] = []   # monster ids a Glacier Charge has struck
+var dash_def: Dictionary = {}    # the active under way
+var snare_id: int = -1           # this delver's Snare Trap, if one is out
+var cold: int = 0                # hypothermia stacks, 0 to 1,200 (the Rimehollow only)
+var frozen_ticks: int = 0        # ticks spent Frozen: 3 fixed damage every 30
+var hit_tick: int = -1           # the last tick a hit landed on it (breaks a brazier channel)
+var stun_ticks: int = 0          # Stun: no input is accepted
+var stun_immune: int = 0         # hard control: no new stun for 90 ticks after one ends
 
 
-static func from_kit(slot_index: int, id: String) -> Delver:
+## A delver from a C9 sheet that Sheet.check has passed. Stats come from the sheet;
+## weapon, passive and active come from the class (classes.json).
+static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	var d := Delver.new()
-	var kit := Content.kit(id)
+	var cls := Content.class_def(String(s["class"]))
 	d.slot = slot_index
-	d.kit_id = id
-	d.stats = kit.get("stats", {})
-	d.weapon = kit.get("weapon", {})
-	d.max_hp = BASE_HP + HP_PER_BON * d.stat("BON")
-	d.max_stamina = BASE_STAMINA + STAMINA_PER_END * d.stat("END")
-	var level: int = int(kit.get("level", 1))
-	var level_bonus := 0
-	for l in range(2, level + 1):
-		level_bonus += 10 if l <= 5 else 30
-	d.max_soul = BASE_SOUL + d.stat("SOUL") + level_bonus
-	d.speed = BASE_SPEED * (100 + mini(d.stat("AGI") / 2, SPEED_CAP_PCT)) / 100
+	d.sheet = s
+	d.asset = String(s["asset"])
+	d.name = String(s["name"])
+	d.race_id = String(s["race"])
+	d.class_id = String(s["class"])
+	d.base_stats = s["stats"]
+	d.weapon = Content.item(String(cls.get("weapon", "")))
+	d.passive = cls.get("passive", {})
+	d.active = cls.get("active", {})
+	d.level = int(s["level"])
+	d.xp = int(s["xp"])
+	d.start_xp = d.xp
+	d.recompute()
 	d.hp = d.max_hp
 	d.stamina30 = d.max_stamina * 30
-	d.soul = d.max_soul
+	d.soul100 = d.max_soul * 100
+	d.rebind()
 	return d
+
+
+## Every held essence in slot order: the sheet's, then this run's absorbed ones.
+func held_essences() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e: Dictionary in sheet.get("essences", []):
+		out.append(e)
+	for e in absorbed:
+		out.append(e)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["slot"]) < int(b["slot"]))
+	return out
+
+
+## Sub-stats are the sheet's plus every held essence's line (Stat Budget, Essence Rules), then
+## the derived values. Maximum values follow; current values stay, clamped to the new maximum.
+func recompute() -> void:
+	stats = base_stats.duplicate()
+	for e in held_essences():
+		var line: Dictionary = Content.essence(String(e["id"])).get("line", {})
+		for code: String in line:
+			stats[code] = int(stats.get(code, 0)) + int(line[code])
+	var agi := clampi(stat("AGI"), 0, AGI_CAP)
+	max_hp = BASE_HP + HP_PER_BON * maxi(0, stat("BON"))
+	max_stamina = BASE_STAMINA + STAMINA_PER_END * maxi(0, stat("END"))
+	max_soul = BASE_SOUL + maxi(0, stat("SOUL")) + level_soul(level)
+	speed = BASE_SPEED * (200 + agi) / 200
+	recovery = int(weapon.get("recovery", 10)) * (200 - agi) / 200
+	hp = mini(hp, max_hp)
+	stamina30 = mini(stamina30, max_stamina * 30)
+	soul100 = mini(soul100, max_soul * 100)
+
+
+## Binds every held essence's actives of its colour (a rainbow essence: all of them) to the bar,
+## in slot order, each to the lowest empty place; cooldowns already running are kept.
+func rebind() -> void:
+	var old_cd := {}
+	for k in bar.size():
+		old_cd[String(bar[k]["active"]["id"])] = bar_cd[k]
+	bar.clear()
+	bar_cd.clear()
+	for e in held_essences():
+		var def := Content.essence(String(e["id"]))
+		var actives: Dictionary = def.get("actives", {})
+		for colour: String in actives:
+			if colour != String(e["colour"]) and String(e["colour"]) != "rainbow":
+				continue
+			for a: Dictionary in actives[colour]:
+				if bar.size() < BAR_PLACES:
+					bar.append({"essence": String(e["id"]), "active": a})
+					bar_cd.append(int(old_cd.get(String(a["id"]), 0)))
+
+
+## The passive of a held essence by id, or {} when none is held.
+func passive_of(id: String) -> Dictionary:
+	for e in held_essences():
+		var p: Dictionary = Content.essence(String(e["id"])).get("passive", {})
+		if String(p.get("id", "")) == id:
+			return p
+	return {}
+
+
+## Max soul power a level adds: +10 for each of levels 2 to 5, +30 for each of 6 to 10.
+static func level_soul(lvl: int) -> int:
+	var bonus := 0
+	for l in range(2, lvl + 1):
+		bonus += SOUL_PER_LEVEL_LOW if l <= 5 else SOUL_PER_LEVEL_HIGH
+	return bonus
+
+
+## The level reached with `total` XP: 1 plus every threshold met, at most 10.
+static func level_for(total: int) -> int:
+	var lvl := 1
+	for need in XP_TABLE:
+		if total >= need:
+			lvl += 1
+	return mini(lvl, MAX_LEVEL)
+
+
+## Max HP of a sheet's own sub-stats, before any essence line.
+static func base_hp(sheet_stats: Dictionary) -> int:
+	return BASE_HP + HP_PER_BON * int(sheet_stats.get("BON", 0))
+
+
+## True when this delver has killed a monster of `kind` before, on any descent or in this run.
+func has_killed(kind: String) -> bool:
+	return (sheet.get("firstKills", []) as Array).has(kind) or first_kills_run.has(kind)
 
 
 func stat(code: String) -> int:
@@ -84,9 +255,21 @@ func stamina() -> int:
 	return stamina30 / 30
 
 
-## True while a dodge roll makes the delver immune to hits.
+## True while a dodge roll or a Sidestep makes the delver immune to hits.
 func immune() -> bool:
-	return state == ST_DODGE and state_ticks >= 1 and state_ticks <= DODGE_IMMUNE_UNTIL
+	if state == ST_DODGE:
+		return state_ticks >= 1 and state_ticks <= DODGE_IMMUNE_UNTIL
+	if state == ST_SIDESTEP:
+		return state_ticks >= int(active.get("immune_from", 1)) and state_ticks <= int(active.get("immune_to", 0))
+	return false
+
+
+func passive_id() -> String:
+	return String(passive.get("id", ""))
+
+
+func active_id() -> String:
+	return String(active.get("id", ""))
 
 
 func write_state(w: StateWriter) -> void:
@@ -96,7 +279,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(aim)
 	w.i(hp)
 	w.i(stamina30)
-	w.i(soul)
+	w.i(soul100)
 	w.i(state)
 	w.i(state_ticks)
 	w.i(dodge_dir)
@@ -104,3 +287,108 @@ func write_state(w: StateWriter) -> void:
 	w.i(idle_ticks)
 	w.i(prev_low)
 	w.i(prev_high)
+	w.i(level)
+	w.i(xp)
+	w.i(first_kills_run.size())
+	for id in first_kills_run:
+		w.i(int(Content.monster(id).get("number", 0)))
+	w.i(absorbed.size())
+	for e in absorbed:
+		w.i(int(e["slot"]))
+		w.i(int(Content.essence(String(e["id"])).get("number", 0)))
+		w.i(Sheet.COLOURS.find(String(e["colour"])) + 1)
+		w.i(int(e["grade"]))
+	w.i(death_tick)
+	w.i(int(Content.monster(death_cause).get("number", 0)) if not death_cause.is_empty() else 0)
+	w.i(active_cd)
+	w.i(guard_held)
+	w.i(guard_lower)
+	w.i(guard_linger)
+	w.b(winded)
+	w.i(move_dir)
+	w.i(attackers.size())
+	for a in attackers:
+		w.i(a)
+	w.i(heavy_attacker)
+	w.i(numb_ticks)
+	w.i(chill_ticks)
+	w.i(poison_ticks)
+	w.i(poison_age)
+	w.i(int(Content.monster(poison_by).get("number", 0)) if not poison_by.is_empty() else 0)
+	w.i(root_ticks)
+	w.i(root_immune)
+	w.i(int(Content.monster(root_by).get("number", 0)) if not root_by.is_empty() else 0)
+	w.b(lines_due)
+	w.i(bar.size())
+	for k in bar.size():
+		w.i(int(Content.essence(String(bar[k]["essence"])).get("number", 0)))
+		w.i(bar_cd[k])
+	w.i(melee_hits)
+	w.i(unseen_ticks)
+	w.i(dash_dir)
+	w.i(dash_from_x)
+	w.i(dash_from_y)
+	w.i(dash_hits.size())
+	for id in dash_hits:
+		w.i(id)
+	w.i(snare_id)
+	w.i(cold)
+	w.i(frozen_ticks)
+	w.i(hit_tick)
+	w.i(stun_ticks)
+	w.i(stun_immune)
+	for code in Content.stat_order():
+		w.i(stat(code))
+
+
+## A status on this delver (Status Effects): the length after resistance, never below 25% of
+## base; the same status refreshes to the longer. Root is hard control: 90 ticks of immunity
+## after it ends. Returns the ticks applied, 0 when it did not take hold.
+func afflict(status: String, base: int, by: String) -> int:
+	var resist := 0
+	match status:
+		"numb", "poison":
+			resist = stat("RES_POISON")
+		"chill":
+			resist = stat("RES_COLD")
+		"root":
+			resist = stat("MR") / 2
+	var ticks := Monster.status_length(base, mini(resist, 75 if status != "root" else 100))
+	match status:
+		"numb":
+			numb_ticks = maxi(numb_ticks, ticks)
+		"chill":
+			chill_ticks = maxi(chill_ticks, ticks)
+		"poison":
+			if poison_ticks == 0:
+				poison_age = 0
+			poison_ticks = maxi(poison_ticks, ticks)
+			poison_by = by
+		"root":
+			if root_immune > 0:
+				return 0
+			root_ticks = maxi(root_ticks, ticks)
+			root_by = by
+	return ticks
+
+
+## Walking speed after slows: they add, to -50% at most.
+func slowed(speed_px_s: int) -> int:
+	var slow := 0
+	if numb_ticks > 0:
+		slow += NUMB_SLOW_PCT
+	if chill_ticks > 0:
+		slow += CHILL_SLOW_PCT
+	return speed_px_s * (100 - mini(slow, SLOW_CAP_PCT)) / 100
+
+
+## This delver's C11 descent result at the end of the run.
+func descent_result() -> Dictionary:
+	var essences: Array = []
+	for e in absorbed:
+		essences.append({"slot": int(e["slot"]), "id": String(e["id"]), "colour": String(e["colour"]), "grade": int(e["grade"])})
+	return {
+		"slot": slot, "asset": asset, "xpGained": xp - start_xp, "xp": xp, "level": level,
+		"firstKills": first_kills_run.duplicate(), "essences": essences,
+		"alive": alive(), "death": null if alive() else {"tick": death_tick, "cause": death_cause},
+	}

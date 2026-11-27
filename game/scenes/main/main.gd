@@ -5,6 +5,7 @@ extends Node
 
 const KITS: Array[String] = ["vanguard", "striker", "ranger"]
 
+var _restore_on_boot: bool = true
 var _run: Node = null
 var _kit_index: int = 1
 
@@ -19,7 +20,8 @@ func _ready() -> void:
 		driver.autopilot = true
 		driver.ended.connect(func(result: Dictionary) -> void:
 			print("SMOKE RESULT ", JSON.stringify(result))
-			get_tree().quit(0 if String(result["outcome"]) == "clear" else 1))
+			var cleared: bool = result["outcome"] == "clear" or int(result.get("clearTick", 0)) > 0
+			get_tree().quit(0 if cleared else 1))
 		_begin_run(driver)
 		driver.start(KITS, 0, 0)
 		var shot := args.find("--shot")
@@ -71,12 +73,44 @@ func _show_menu() -> void:
 		_start_offline(layer, kits))
 	box.add_child(party)
 
+	var host_button := Button.new()
+	host_button.text = "Host online room"
+	host_button.pressed.connect(func() -> void: _open_lobby(layer, OnlineLobby.Mode.HOST))
+	box.add_child(host_button)
+
+	var join_button := Button.new()
+	join_button.text = "Join by room code"
+	join_button.pressed.connect(func() -> void: _open_lobby(layer, OnlineLobby.Mode.JOIN))
+	box.add_child(join_button)
+
 	var hint := Label.new()
 	hint.text = "WASD move · mouse aim · left click attack\nright click guard · space dodge"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
 	box.add_child(hint)
 	solo.grab_focus()
+	if _restore_on_boot:
+		_restore_on_boot = false
+		var saved: Dictionary = OnlineLobby.saved_room()
+		if not saved.is_empty():
+			_open_lobby(layer, OnlineLobby.Mode.JOIN, saved)
+
+
+func _open_lobby(menu_layer: Node, mode: int, saved: Dictionary = {}) -> void:
+	menu_layer.hide()
+	var lobby := preload("res://scenes/lobby/lobby.tscn").instantiate() as OnlineLobby
+	lobby.configure(mode)
+	add_child(lobby)
+	lobby.run_began.connect(func(client: LockstepClient) -> void:
+		menu_layer.queue_free()
+		lobby.queue_free()
+		client.run_closed.connect(func(_id: String, _ticks: int, _reason: String) -> void: OnlineLobby.forget_room(), CONNECT_ONE_SHOT)
+		_begin_run(client))
+	lobby.exited.connect(func() -> void:
+		lobby.queue_free()
+		menu_layer.show())
+	if not saved.is_empty():
+		lobby.resume_room(saved)
 
 
 func _start_offline(menu_layer: Node, kits: Array[String]) -> void:
@@ -96,6 +130,9 @@ func _begin_run(driver: RunDriver) -> void:
 	var world := WorldView.new()
 	_run.add_child(world)
 	world.bind(driver, input)
+	# The lobby hands over an online driver during its first started signal.
+	if driver.sim != null:
+		world._on_started(driver.sim)
 	var hud := Hud.new()
 	_run.add_child(hud)
 	hud.bind(driver)

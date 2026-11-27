@@ -1,0 +1,39 @@
+{
+  "axe_shield": {
+    "number": 1, "name": "Axe and shield", "kind": "weapon", "tier": 1, "asset": 0,
+    "family": "axe_shield", "type": 0, "base": 10, "windup": 6, "active": 3, "recovery": 12, "range": 28, "arc": 32, "guard": 1, "weight": 5000
+  },
+  "twin_blades": {
+    "number": 2, "name": "Twin blades", "kind": "weapon", "tier": 1, "asset": 0,
+    "family": "twin_blades", "type": 0, "base": 7, "windup": 4, "active": 2, "recovery": 8, "range": 22, "arc": 21, "guard": 0, "weight": 2000
+  },
+  "bow": {
+    "number": 3, "name": "Bow", "kind": "weapon", "tier": 1, "asset": 0,
+    "family": "bow", "type": 2, "base": 10, "windup": 8, "active": 1, "recovery": 14, "range": 160, "arc": 6, "guard": 0, "speed": 8, "weight": 1000
+  },
+  "spear": {
+    "number": 4, "name": "Spear", "kind": "weapon", "tier": 1, "asset": 0,
+    "family": "spear", "type": 2, "base": 10, "windup": 7, "active": 2, "recovery": 14, "range": 44, "arc": 10, "guard": 0, "weight": 3000
+  },
+  "hammer": {
+    "number": 5, "name": "Hammer", "kind": "weapon", "tier": 1, "asset": 0,
+    "family": "hammer", "type": 1, "base": 14, "windup": 10, "active": 3, "recovery": 18, "range": 30, "arc": 42, "guard": 0, "weight": 5000
+  },
+  "focus": {
+    "number": 6, "name": "Focus", "kind": "weapon", "tier": 1, "asset": 0,
+    "family": "focus", "type": 0, "base": 10, "windup": 0, "active": 0, "recovery": 0, "range": 0, "arc": 0, "guard": 0, "weight": 500
+  },
+  "plain_clothes": {
+    "number": 7, "name": "Plain clothes", "kind": "armour", "tier": 1, "asset": 0
+  },
+  "torch": {
+    "number": 8, "name": "Torch", "kind": "tool", "tier": 1, "asset": 0, "light": 96, "weight": 500
+  },
+  "ration": {
+    "number": 9, "name": "Ration", "kind": "consumable", "tier": 1, "asset": 0, "satiety": 400, "weight": 1000
+  },
+  "rimeseal_ring": {
+    "number": 9311, "name": "Rimeseal Ring", "kind": "relic", "tier": 4, "asset": 1, "slot": "trinket",
+    "cooldown": 1800, "seal_ticks": 300, "within": 150, "drawback": { "RES_FIRE": -10 }, "life": 80
+  }
+}

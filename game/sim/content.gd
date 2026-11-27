@@ -18,12 +18,37 @@ static func table(name: String) -> Dictionary:
 	return _cache[name]
 
 
-static func kit(id: String) -> Dictionary:
-	return table("kits").get(id, {})
+## A band's Baseline sheet (C9 form), for tests and reference pilots only: "vanguard_b1".
+static func baseline(id: String) -> Dictionary:
+	return table("baselines").get(id, {})
+
+
+static func class_def(id: String) -> Dictionary:
+	return table("classes").get(id, {})
+
+
+static func race(id: String) -> Dictionary:
+	return table("races").get(id, {})
+
+
+static func item(id: String) -> Dictionary:
+	return table("items").get(id, {})
+
+
+static func essence(id: String) -> Dictionary:
+	return table("essences").get(id, {})
 
 
 static func monster(id: String) -> Dictionary:
 	return table("monsters").get(id, {})
+
+
+## The 37 sub-stat codes in C10 index order.
+static func stat_order() -> Array[String]:
+	var out: Array[String] = []
+	for row: Dictionary in table("stats").get("stats", []):
+		out.append(String(row.get("code", "")))
+	return out
 
 
 ## Rifts are keyed by their string id; the .nfl header stores the numeric id.
@@ -43,7 +68,7 @@ static func clear_cache() -> void:
 
 
 ## Canonical JSON: keys sorted, no whitespace, integers and strings only.
-## Used for loadout hashes, so two implementations must agree byte for byte.
+## Used for sheet hashes, so two implementations must agree byte for byte.
 static func canonical_json(value: Variant) -> String:
 	if value is Dictionary:
 		var d: Dictionary = value
@@ -65,12 +90,18 @@ static func canonical_json(value: Variant) -> String:
 	return str(int(value))
 
 
-## SHA-256 of canonical_json(kit) + "#" + sim version (contract C3).
-static func loadout_hash(kit_id: String, sim_version: int) -> PackedByteArray:
+## The sheet hash (contract C9): SHA-256 of canonical_json(sheet) + "#" + sim version.
+static func sheet_hash(sheet: Dictionary, sim_version: int) -> PackedByteArray:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
-	ctx.update((canonical_json(kit(kit_id)) + "#" + str(sim_version)).to_utf8_buffer())
+	ctx.update((canonical_json(sheet) + "#" + str(sim_version)).to_utf8_buffer())
 	return ctx.finish()
+
+
+## A deep copy of parsed JSON with every whole-number float turned back into an int.
+## A float with a fraction is left as it is, so a check for int refuses it.
+static func ints(value: Variant) -> Variant:
+	return _ints(value.duplicate(true) if value is Dictionary or value is Array else value)
 
 
 static func _quote(s: String) -> String:
@@ -88,6 +119,6 @@ static func _ints(value: Variant) -> Variant:
 		for k in a.size():
 			a[k] = _ints(a[k])
 		return a
-	if typeof(value) == TYPE_FLOAT:
+	if typeof(value) == TYPE_FLOAT and value == int(value):
 		return int(value)
 	return value

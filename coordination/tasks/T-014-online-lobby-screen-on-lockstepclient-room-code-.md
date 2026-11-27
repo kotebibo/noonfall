@@ -2,9 +2,9 @@
 id: T-014
 title: "Online lobby with characters: room code, character cards, ready, refused, start"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: blocked
+owner: "alex+claude"
+claimed: 2026-11-27 20:24 UTC
 touches: [game/scenes/lobby/, game/scenes/main/]
 depends: [T-003, T-005, T-039]
 ---
@@ -20,3 +20,6 @@ Meets C4 (lobby rows with race, class and level; the refused frame) and C5 (room
 ## Notes
 
 - 2026-11-27 19:21 UTC: Rewritten by the lead for the change order of 2026-11-27 (SPEC cut; levelling and setup are the core; characters on chain from the roll; contracts C1, C3 to C8 amended and C9 to C11 added). Old title: Online lobby screen on LockstepClient: room code, kits, ready, start. Kits are gone: members bring their own characters. Loaned to Alex because the client queue grew with the character screens and the 18 race and class sprites.
+- 2026-11-27 20:28 UTC: Lobby scene scaffolded under game/scenes/lobby/; menu entries wired in main.gd. Done-criterion (two browsers with characters, refused reasons) blocked on net T-038 (refused signal + character fields) and chain T-019/T-035 (wallet + session). Sim tests not run: no Godot binary available on this host.
+- 2026-11-27 20:34 UTC: Lobby rewritten to amended C4/C5: wallet sign-in required, Bearer session, character asset, rift/stake/pool pickers, pool entry via Wallet.sign_and_send, refused signal via has_signal check (lands with net/T-038). Offline path kept. Sim tests pass against GODOT_BIN=Godot 4.7.2.
+- 2026-11-27 21:10 UTC: The browser lobby, signed session requests, room reload and character cards are integrated. Two independent devnet wallets need T-035 and a public relay.

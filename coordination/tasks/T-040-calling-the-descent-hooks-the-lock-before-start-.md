@@ -2,9 +2,9 @@
 id: T-040
 title: "Calling the descent hooks: the lock before start, writes after the verdict, void runs abandoned"
 lane: net
-status: open
-owner: ""
-claimed: 
+status: blocked
+owner: "alex+claude"
+claimed: 2026-11-27 20:33 UTC
 touches: [server/src/net/relay.ts, server/src/net/verify.ts, server/src/net/runs.ts, server/test/net/]
 depends: [T-039, T-033]
 ---
@@ -18,4 +18,4 @@ Meets C4 (the lock comes first, refused, the neutral fill), C5 (verdicts and rec
 - [ ] A verified three-player caves run writes three characters on devnet; a run whose players all disconnect still ends in a recorded result; a void run unlocks every character; a chain outage shows 'writing' and recovers
 
 ## Notes
-
+- 2026-11-27 21:10 UTC: The server persists lock intent and verdicts and retries transaction delivery on restart. The three-character devnet acceptance run needs T-033/T-035 and the caves.

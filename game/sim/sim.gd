@@ -3,7 +3,11 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 1           # bump on ANY change that alters results
+const SIM_VERSION := 10          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang)
+const SPOILS_TICKS := 900        # the spoils window of a sealed rift
+const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]
+const MEMBER_KEYS: Array[String] = ["sheet", "slot"]
+const MAX_PARTY := 5
 
 const OUT_RUNNING := 0
 const OUT_CLEAR := 1
@@ -13,21 +17,44 @@ const OUT_TIMEOUT := 4
 const OUTCOME_NAMES: Array[String] = ["running", "clear", "wipe", "enrage", "timeout"]
 
 const FIRST_ENTITY_ID := 16      # ids 0..4 are the delvers' slots
-const GUARD_THREAT_MULT := 3
+const XP_RANGE_PX := 240         # party members this close to a kill share its XP
+const WARDEN_XP := 3
+const WARDEN_XP_DEEP := 5        # floors 8 and deeper
+const DEEP_FLOOR := 8
+const LORD_XP := 15
+const FIRST_LESSON_GRADE := 9    # a first kill of a grade-9 type drops its orb for that delver alone
+const RIFT_DROP_MULT := 10       # essence drops are ten times likelier inside a rift
+const SPOILS_OFFSET_PX := 16     # held orbs appear this far east of their owner
+const PACK_K := 50               # pack size: base x (100 + 50 x (players - 1)) / 100 (Party Scaling)
+const PACK_RING_PX := 20         # extra pack members stand on a ring of 8 this far from the spawn point
 
 # read-only views for presentation
 var tick: int = 0
 var delvers: Array[Delver] = []
 var monsters: Array[Monster] = []
-var projectiles: Array = []
+var projectiles: Array[Projectile] = []
+var orbs: Array[Orb] = []        # read through orbs_for(slot): an owned orb is its owner's alone
+var snares: Array[Snare] = []
+var grid: Grid = null
+var layout: Dictionary = {}      # read-only view of a built floor: rooms (px), roles, corridors, rift mouth
+var braziers: Array[Brazier] = []
+var doors: Array[Dictionary] = []   # the Rimehollow's doors: {id, x, y, w, h (tiles), opens, open}
+var first_in: int = -1           # the tick the first delver stepped into the arena
+var seal_tick: int = -1          # the tick the arena sealed
+var first_fire: int = -1         # the arena brazier lit at the seal, by the seed
+var pillars: Array[Dictionary] = []   # {tx, ty, standing}: 2 x 2 tiles each
+var marks: Array[Dictionary] = []     # a warden's ground circles: {x, y, radius, land, damage, type, snuff, by, kind}
+var items: Array[ItemDrop] = []       # dropped items, kept for C11 once picked up
 var telegraphs: Array[Dictionary] = []
 var events: Array[Dictionary] = []
 
 var rift: Dictionary = {}
 var rift_number: int = 0
-var run_class: int = 0
 var seed: PackedByteArray = PackedByteArray()
 var outcome: int = OUT_RUNNING
+var over: bool = false           # the run has ended; with a sealed clear, once the spoils window closed
+var clear_tick: int = 0          # the tick the warden fell, 0 if it did not
+var spoils_end: int = 0          # a sealed rift's spoils window closes on this tick, 0 when none is open
 var deaths: int = 0
 var arena_w: int = 0             # pixels
 var arena_h: int = 0
@@ -37,43 +64,600 @@ var _rng: Array[Rng] = []        # index = stream id
 var _next_id: int = FIRST_ENTITY_ID
 
 
+## The run of `config` (contract C1), or null when config_error() finds anything wrong with it.
 static func create(config: Dictionary) -> Sim:
+	if not config_error(config).is_empty():
+		return null
 	var s := Sim.new()
-	s.seed = config.get("seed", PackedByteArray())
-	if s.seed.size() != 32:
-		s.seed.resize(32)
-	s.rift_number = int(config.get("rift", 0))
-	s.run_class = int(config.get("class", 0))
+	s.seed = config["seed"]
+	s.rift_number = config["rift"]
 	s.rift = Content.rift_by_number(s.rift_number)
 	var arena: Dictionary = s.rift.get("arena", {})
 	s.arena_w = int(arena.get("w", 480))
 	s.arena_h = int(arena.get("h", 288))
 	s.time_limit = int(s.rift.get("time_limit", 10800))
+	s.grid = Grid.from_rift(s.rift, s.arena_w, s.arena_h)
 	s._rng.resize(Rng.STREAM_NAMES.size())
 	for stream_id in range(1, Rng.STREAM_NAMES.size()):
 		s._rng[stream_id] = Rng.stream(s.seed, stream_id)
 	var party: Array = config.get("party", [])
 	var starts: Array = s.rift.get("starts", [])
+	if s.rift.has("layout"):
+		starts = s._build_floor(party.size())
+	elif s.rift.has("map"):
+		starts = s._build_map(party.size())
 	for member: Dictionary in party:
-		var slot: int = int(member.get("slot", s.delvers.size()))
-		var d := Delver.from_kit(slot, String(member.get("kit", "")))
+		var slot: int = member["slot"]
+		var d := Delver.from_sheet(slot, Content.ints(member["sheet"]))
 		var start: Dictionary = starts[slot] if slot < starts.size() else {"x": 40 + 20 * slot, "y": 40}
 		d.x = int(start.get("x", 40)) << 16
 		d.y = int(start.get("y", 40)) << 16
 		s.delvers.append(d)
 	var players := s.delvers.size()
-	for spawn: Dictionary in s.rift.get("monsters", []):
-		var m := Monster.spawn(s._next_id, String(spawn.get("kind", "")), int(spawn.get("x", 0)), int(spawn.get("y", 0)),
-				players, String(spawn.get("role", "normal")))
-		s._next_id += 1
-		s.monsters.append(m)
+	if s.rift.has("layout"):
+		s._fill_rooms(players)
+	elif s.rift.has("map"):
+		s._fill_map(players)
+	var spawns: Array = s.rift.get("monsters", [])
+	for index in spawns.size():
+		var spawn: Dictionary = spawns[index]
+		var role := String(spawn.get("role", "normal"))
+		var count := pack_size(int(spawn.get("count", 1)), players) if role == "normal" else 1
+		for k in count:
+			var px := int(spawn.get("x", 0))
+			var py := int(spawn.get("y", 0))
+			if k > 0:
+				var units := (k - 1) * 32
+				px += Fx.mul(Geo.cos_u(units), PACK_RING_PX << 16) >> 16
+				py += Fx.mul(Geo.sin_u(units), PACK_RING_PX << 16) >> 16
+			var m := Monster.spawn(s._next_id, String(spawn.get("kind", "")), px, py, players, role)
+			s._next_id += 1
+			m.pack = int(spawn.get("pack", index))
+			s.monsters.append(m)
+			if bool(spawn.get("engaged", false)):
+				m.never_leash = true
+				m.table = (1 << players) - 1
+				m.target = s._nearest_delver(m)
+				m.state = Monster.ST_ENGAGE
 	return s
+
+
+## A floor built by the room walk (Seeded Generation) on the layout stream: the arena is the
+## cell grid, open only in rooms and corridors. Returns the party's start points in the Entry room.
+func _build_floor(players: int) -> Array:
+	var spec: Dictionary = rift["layout"]
+	var built := Rooms.build(spec, rng(Rng.STREAM_LAYOUT))
+	var roles := Rooms.roles(built)
+	var w_tiles := int(built["cols"]) * int(built["cell_w"])
+	var h_tiles := int(built["rows"]) * int(built["cell_h"])
+	arena_w = w_tiles * Grid.TILE
+	arena_h = h_tiles * Grid.TILE
+	var open: Array = []
+	var rooms_view: Array = []
+	var cells: Array = (built["rooms"] as Dictionary).keys()
+	cells.sort()
+	for c: int in cells:
+		var r: Dictionary = built["rooms"][c]
+		open.append([int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])])
+		rooms_view.append({"cell": c, "role": String(roles[c]), "depth": int(r["depth"]), "joins": r["joins"],
+				"x": int(r["x"]) * Grid.TILE, "y": int(r["y"]) * Grid.TILE, "w": int(r["w"]) * Grid.TILE, "h": int(r["h"]) * Grid.TILE})
+	var corridors_view: Array = []
+	for k: Array in built["corridors"]:
+		open.append(k)
+		corridors_view.append([int(k[0]) * Grid.TILE, int(k[1]) * Grid.TILE, int(k[2]) * Grid.TILE, int(k[3]) * Grid.TILE])
+	grid = Grid.from_open(w_tiles, h_tiles, open)
+	var far: Dictionary = built["rooms"][built["far"]]
+	layout = {"rooms": rooms_view, "corridors": corridors_view, "order": built["order"], "entry": built["entry"],
+			"far": built["far"], "roles": roles,
+			"rift_mouth": {"x": (int(far["x"]) + int(far["w"]) / 2) * Grid.TILE, "y": (int(far["y"]) + int(far["h"]) / 2) * Grid.TILE,
+					"rift": int((rift["roles"] as Dictionary).get("rift_chamber", {}).get("rift", 0))}}
+	var entry: Dictionary = built["rooms"][built["entry"]]
+	var cx := (int(entry["x"]) + int(entry["w"]) / 2) * Grid.TILE
+	var cy := (int(entry["y"]) + int(entry["h"]) / 2) * Grid.TILE
+	var starts: Array = []
+	for slot in players:
+		starts.append({"x": cx + (slot - players / 2) * 16, "y": cy})
+	return starts
+
+
+## Each room's packs and traps, in cell-index order, from the spawns stream: each monster on a
+## tile at least 2 tiles inside its room. A room's monsters are one pack.
+func _fill_rooms(players: int) -> void:
+	var defs: Dictionary = rift.get("roles", {})
+	var spawns := rng(Rng.STREAM_SPAWNS)
+	for room: Dictionary in layout["rooms"]:
+		var def: Dictionary = defs.get(String(room["role"]), {})
+		var tx := int(room["x"]) / Grid.TILE
+		var ty := int(room["y"]) / Grid.TILE
+		var tw := int(room["w"]) / Grid.TILE
+		var th := int(room["h"]) / Grid.TILE
+		for pack: Dictionary in def.get("packs", []):
+			for _k in pack_size(int(pack.get("count", 1)), players):
+				var px := (tx + 2 + spawns.below(tw - 4)) * Grid.TILE + Grid.TILE / 2
+				var py := (ty + 2 + spawns.below(th - 4)) * Grid.TILE + Grid.TILE / 2
+				var m := Monster.spawn(_next_id, String(pack.get("kind", "")), px, py, players, "normal")
+				_next_id += 1
+				m.pack = int(room["cell"])
+				monsters.append(m)
+		for _k in int(def.get("snares", 0)):
+			var s := Snare.new()
+			s.id = _next_id
+			_next_id += 1
+			s.by = "goblin"
+			s.x = ((tx + 2 + spawns.below(tw - 4)) * Grid.TILE + Grid.TILE / 2) << 16
+			s.y = ((ty + 2 + spawns.below(th - 4)) * Grid.TILE + Grid.TILE / 2) << 16
+			s.arm_left = 0
+			s.life_left = time_limit + 1   # a laid room snare waits for the whole floor
+			s.laid_at = -1
+			snares.append(s)
+
+
+## A sealed rift's enrage tick (Sealed Rifts): the 10,800-tick clock starts at the seal or at
+## tick 3,600, whichever comes first, so no attempt passes 14,400 ticks. Without a room budget
+## the enrage is the time limit.
+func enrage_tick() -> int:
+	if not rift.has("room_budget"):
+		return time_limit
+	var start := int(rift["room_budget"])
+	if seal_tick >= 0:
+		start = mini(start, seal_tick)
+	return mini(start + int(rift.get("enrage", 10800)), time_limit)
+
+
+## The delver's hypothermia stage (the Rimehollow's cold table), or {} where there is no cold.
+func cold_stage(d: Delver) -> Dictionary:
+	var cold: Dictionary = rift.get("cold", {})
+	var stage := {}
+	for s: Dictionary in cold.get("stages", []):
+		if d.cold >= int(s["from"]):
+			stage = s
+	return stage
+
+
+func dodge_cost(d: Delver) -> int:
+	return int(cold_stage(d).get("dodge", Delver.DODGE_COST))
+
+
+## The Rimehollow's hand-built map (Rift - The Rimehollow): rooms are open floor, doors are wall
+## until their rule opens them, braziers and pillars are solid tiles. The first lit arena
+## brazier is a layout draw mod 4. Returns the party's start points on the spawn row.
+func _build_map(players: int) -> Array:
+	var map: Dictionary = rift["map"]
+	var w := int(map["w"])
+	var h := int(map["h"])
+	arena_w = w * Grid.TILE
+	arena_h = h * Grid.TILE
+	var open: Array = []
+	var rooms_view: Array = []
+	for r: Dictionary in map["rooms"]:
+		open.append([int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])])
+		rooms_view.append({"id": String(r["id"]), "x": int(r["x"]) * Grid.TILE, "y": int(r["y"]) * Grid.TILE,
+				"w": int(r["w"]) * Grid.TILE, "h": int(r["h"]) * Grid.TILE})
+	grid = Grid.from_open(w, h, open)
+	for door: Dictionary in map["doors"]:
+		var d := door.duplicate()
+		d["open"] = false
+		doors.append(d)
+		if String(d["opens"]) == "always":
+			_set_door(doors.size() - 1, true)
+	for b: Dictionary in map["braziers"]:
+		var z := Brazier.new()
+		z.id = _next_id
+		_next_id += 1
+		z.name = String(b["id"])
+		z.room = String(b["room"])
+		z.tx = int(b["x"])
+		z.ty = int(b["y"])
+		braziers.append(z)
+		grid.set_wall(z.tx, z.ty, true)
+	for p: Array in map["pillars"]:
+		pillars.append({"tx": int(p[0]), "ty": int(p[1]), "standing": true})
+		for dy in 2:
+			for dx in 2:
+				grid.set_wall(int(p[0]) + dx, int(p[1]) + dy, true)
+	var arena_fires: Array[int] = []
+	for k in braziers.size():
+		if braziers[k].room == "arena":
+			arena_fires.append(k)
+	first_fire = arena_fires[rng(Rng.STREAM_LAYOUT).below(arena_fires.size())]
+	layout = {"rooms": rooms_view, "doors": doors, "pillars": map["pillars"]}
+	var row := int(map["spawn_row"])
+	var tunnel: Dictionary = map["rooms"][0]
+	var starts: Array = []
+	for slot in players:
+		starts.append({"x": (int(tunnel["x"]) + 1 + slot) * Grid.TILE, "y": row * Grid.TILE + Grid.TILE / 2})
+	return starts
+
+
+## The Yetis on the room's seeded points (each room's list shuffled by the spawns stream, the
+## first points used) and the warden at its start. A room's monsters are one pack.
+func _fill_map(players: int) -> void:
+	var map: Dictionary = rift["map"]
+	var spawns := rng(Rng.STREAM_SPAWNS)
+	var packs: Dictionary = map.get("packs", {})
+	var room_ids: Array = []
+	for r: Dictionary in map["rooms"]:          # the map's own order: tunnel, hall, den, arena
+		if (map["points"] as Dictionary).has(String(r["id"])):
+			room_ids.append(String(r["id"]))
+	for k in room_ids.size():
+		var room := String(room_ids[k])
+		var points: Array = (map["points"][room] as Array).duplicate()
+		for i in range(points.size() - 1, 0, -1):     # Fisher-Yates on the spawns stream
+			var j := spawns.below(i + 1)
+			var tmp: Variant = points[i]
+			points[i] = points[j]
+			points[j] = tmp
+		var used := 0
+		for pack: Dictionary in packs.get(room, []):
+			for _n in mini(pack_size(int(pack.get("count", 1)), players), points.size() - used):
+				var pt: Array = points[used]
+				used += 1
+				var m := Monster.spawn(_next_id, String(pack["kind"]), int(pt[0]) * Grid.TILE + Grid.TILE / 2,
+						int(pt[1]) * Grid.TILE + Grid.TILE / 2, players, "normal")
+				_next_id += 1
+				m.pack = k + 1
+				m.def = m.def.duplicate()
+				m.def["room"] = room
+				monsters.append(m)
+	var warden: Dictionary = map["warden"]
+	var boss := Monster.spawn(_next_id, String(warden["kind"]), int(warden["x"]), int(warden["y"]), players, "warden")
+	_next_id += 1
+	boss.pack = 0
+	monsters.append(boss)
+
+
+func _set_door(index: int, open: bool) -> void:
+	var door := doors[index]
+	door["open"] = open
+	for ty in range(int(door["y"]), int(door["y"]) + int(door["h"])):
+		for tx in range(int(door["x"]), int(door["x"]) + int(door["w"])):
+			grid.set_wall(tx, ty, not open)
+
+
+func _in_room(fx: int, fy: int, room_id: String) -> bool:
+	for r: Dictionary in rift["map"]["rooms"]:
+		if String(r["id"]) == room_id:
+			var tx := Grid.tile_of(fx)
+			var ty := Grid.tile_of(fy)
+			return tx >= int(r["x"]) and tx < int(r["x"]) + int(r["w"]) and ty >= int(r["y"]) and ty < int(r["y"]) + int(r["h"])
+	return false
+
+
+func _room_clear(room_id: String) -> bool:
+	for m in monsters:
+		if m.alive() and String(m.def.get("room", "")) == room_id:
+			return false
+	return true
+
+
+## The Rimehollow each tick: braziers (channels, burning, rest), the cold, the doors, the seal.
+func _step_rift(inputs: PackedByteArray) -> void:
+	var conf: Dictionary = rift.get("braziers", {})
+	var reach := int(conf.get("light_px", 24))
+	for z in braziers:
+		if z.state == Brazier.LIT:
+			z.ticks_left -= 1
+			if z.ticks_left <= 0:
+				z.state = Brazier.SPENT
+				z.ticks_left = int(conf.get("spent", 900))
+				emit({"type": "brazier_out", "id": z.id, "name": z.name})
+		elif z.state == Brazier.SPENT:
+			z.ticks_left -= 1
+			if z.ticks_left <= 0:
+				z.state = Brazier.UNLIT
+	# Lighting: Interact held beside an unlit brazier, standing still, not rolling, not hit.
+	for z in braziers:
+		var keeps := false
+		for d in delvers:
+			var at := d.slot * SimInput.SIZE
+			if at + SimInput.SIZE > inputs.size() or not d.alive() or z.state != Brazier.UNLIT:
+				continue
+			var still := inputs[at] == 0 and d.state == Delver.ST_IDLE and d.hit_tick != tick
+			var interact := (inputs[at + 2] & SimInput.INTERACT) != 0
+			if not (still and interact and Geo.dist2_px(d.x, d.y, z.x(), z.y()) <= reach * reach):
+				continue
+			if z.channel_slot == d.slot or z.channel_slot < 0:
+				if z.channel_slot < 0:
+					z.channel_slot = d.slot
+					z.channel_ticks = 0
+				z.channel_ticks += 1
+				keeps = true
+				if z.channel_ticks >= int(conf.get("channel", 24)):
+					z.light(int(conf.get("burn", 1800)))
+					emit({"type": "brazier_lit", "id": z.id, "name": z.name, "slot": d.slot})
+				break
+		if not keeps:
+			z.channel_slot = -1
+			z.channel_ticks = 0
+	# The cold: beside a lit brazier -6 a tick, anywhere else +2 (+1 with Thick Pelt).
+	var cold: Dictionary = rift.get("cold", {})
+	var heat := int(conf.get("heat_px", 64))
+	for d in delvers:
+		if not d.alive():
+			continue
+		var warm := false
+		for z in braziers:
+			if z.lit() and Geo.dist2_px(d.x, d.y, z.x(), z.y()) <= heat * heat:
+				warm = true
+				break
+		var before := String(cold_stage(d).get("name", ""))
+		if warm:
+			d.cold = maxi(0, d.cold - int(cold.get("loss", 6)))
+		else:
+			var gain := int(cold.get("gain", 2))
+			var pelt := d.passive_of("thick_pelt")
+			if not pelt.is_empty():
+				gain = gain * int(pelt.get("hypothermia_pct", 100)) / 100
+			d.cold = mini(int(cold.get("max", 1200)), d.cold + gain)
+		var stage := cold_stage(d)
+		if String(stage.get("name", "")) != before:
+			emit({"type": "cold", "slot": d.slot, "stage": String(stage.get("name", "")), "stacks": d.cold})
+		if stage.has("fixed"):
+			d.frozen_ticks += 1
+			if d.frozen_ticks % int(stage.get("every", 30)) == 0:
+				_lose_hp(d, int(stage["fixed"]), -1, "hypothermia", true)
+		else:
+			d.frozen_ticks = 0
+	# Doors (rule 7) and the seal.
+	for k in doors.size():
+		var door := doors[k]
+		if bool(door["open"]) or String(door["opens"]) == "always":
+			continue
+		var opens := false
+		match String(door["opens"]):
+			"hall_clear_and_lit":
+				var lit_both := true
+				for z in braziers:
+					if z.room == "hall" and not z.lit():
+						lit_both = false
+				opens = lit_both and _room_clear("hall")
+			"den_clear":
+				opens = _room_clear("den") and seal_tick < 0
+		if opens:
+			_set_door(k, true)
+			emit({"type": "door_open", "door": String(door["id"])})
+	if first_in < 0:
+		for d in delvers:
+			if d.alive() and _in_room(d.x, d.y, "arena"):
+				first_in = tick
+				break
+	if seal_tick < 0 and first_in >= 0 and tick >= first_in + int(rift.get("seal_after", 90)):
+		seal_tick = tick
+		for k in doors.size():
+			if String(doors[k]["id"]) == "den_arena":
+				_set_door(k, false)
+		braziers[first_fire].light(int(conf.get("burn", 1800)))
+		emit({"type": "sealed", "tick_enrage": enrage_tick(), "brazier": braziers[first_fire].name})
+
+
+# ------------------------------------------------------------------ wardens
+
+## The pixel origin of a warden's hall (its note's arena-local coordinates).
+func hall_origin(m: Monster) -> Array[int]:
+	var hall: Dictionary = m.def.get("hall", {})
+	return [int(hall.get("x", 0)), int(hall.get("y", 0))]
+
+
+## Where a Charge along the warden's locked aim stops: the last point its body fits before a wall
+## or a pillar. Returns [x, y, pillar index or -1].
+func charge_end(m: Monster) -> Array[int]:
+	var step := 4 << 16
+	var x := m.x
+	var y := m.y
+	for _k in 1000:
+		var nx := x + Fx.mul(Geo.cos_u(m.aim), step)
+		var ny := y + Fx.mul(Geo.sin_u(m.aim), step)
+		if not body_fits(nx, ny, m.radius):
+			var r := m.radius << 16
+			for pt: Array in [[nx + r, ny], [nx - r, ny], [nx, ny + r], [nx, ny - r]]:
+				var hit := _pillar_at(int(pt[0]), int(pt[1]))
+				if hit >= 0:
+					return [x, y, hit]
+			return [x, y, -1]
+		x = nx
+		y = ny
+	return [x, y, -1]
+
+
+## The standing pillar covering a 16.16 point, or -1.
+func _pillar_at(fx: int, fy: int) -> int:
+	var tx := Grid.tile_of(fx)
+	var ty := Grid.tile_of(fy)
+	for k in pillars.size():
+		var p := pillars[k]
+		if bool(p["standing"]) and tx >= int(p["tx"]) and tx < int(p["tx"]) + 2 and ty >= int(p["ty"]) and ty < int(p["ty"]) + 2:
+			return k
+	return -1
+
+
+func _pillar_centre(k: int) -> Array[int]:
+	return [(int(pillars[k]["tx"]) * Grid.TILE + Grid.TILE) << 16, (int(pillars[k]["ty"]) * Grid.TILE + Grid.TILE) << 16]
+
+
+## Pillar shards: a circle on the pillar the Charge will break, landing as the dash begins.
+func pillar_shards(m: Monster, k: int, def: Dictionary) -> void:
+	var c := _pillar_centre(k)
+	var r := int(def.get("radius", 40))
+	for d in delvers:
+		if d.alive() and Geo.dist2_px(d.x, d.y, c[0], c[1]) <= r * r:
+			_hurt(d, int(def.get("damage", 16)), m.id, m.kind, c[0], c[1], String(def.get("type", "cold")))
+
+
+## A Charge meets a pillar: it shatters for the rest of the attempt; its tiles become floor.
+func shatter_pillar(k: int) -> void:
+	var p := pillars[k]
+	p["standing"] = false
+	for dy in 2:
+		for dx in 2:
+			grid.set_wall(int(p["tx"]) + dx, int(p["ty"]) + dy, false)
+	emit({"type": "pillar_shattered", "pillar": k})
+
+
+## True when the segment between two 16.16 points crosses a standing pillar (sampled every 4 px).
+func pillar_between(ax: int, ay: int, bx: int, by: int) -> bool:
+	var steps := maxi(1, Fx.isqrt(Geo.dist2_px(ax, ay, bx, by)) / 4)
+	for k in range(1, steps):
+		if _pillar_at(ax + (bx - ax) / steps * k, ay + (by - ay) / steps * k) >= 0:
+			return true
+	return false
+
+
+## A volley: one circle on each standing delver's position, landing `telegraph` ticks later.
+func mark_volley(m: Monster, mv: Dictionary) -> void:
+	for d in delvers:
+		if not d.alive():
+			continue
+		marks.append({"x": d.x, "y": d.y, "radius": int(mv.get("radius", 32)), "land": tick + int(mv.get("telegraph", 36)),
+				"total": int(mv.get("telegraph", 36)), "damage": int(mv.get("damage", 52)), "type": String(mv.get("type", "cold")),
+				"snuff": int(mv.get("snuff", 0)), "by": m.id, "kind": m.kind})
+		emit({"type": "telegraph_start", "monster": m.id, "shape": "circle", "ticks": int(mv.get("telegraph", 36)), "attack": "volley",
+				"x": d.x, "y": d.y, "radius": int(mv.get("radius", 32))})
+
+
+## Ground circles land: every delver whose centre is inside takes the hit; a burning brazier
+## whose centre is inside goes out, spent for the snuff time instead of its usual rest.
+func _step_marks() -> void:
+	var kept: Array[Dictionary] = []
+	for mk in marks:
+		if int(mk["land"]) != tick:
+			kept.append(mk)
+			continue
+		var r := int(mk["radius"])
+		for d in delvers:
+			if d.alive() and Geo.dist2_px(d.x, d.y, int(mk["x"]), int(mk["y"])) <= r * r:
+				_hurt(d, int(mk["damage"]), int(mk["by"]), String(mk["kind"]), int(mk["x"]), int(mk["y"]), String(mk["type"]))
+		if int(mk["snuff"]) > 0:
+			for z in braziers:
+				if z.lit() and Geo.dist2_px(z.x(), z.y(), int(mk["x"]), int(mk["y"])) <= r * r:
+					z.state = Brazier.SPENT
+					z.ticks_left = int(mk["snuff"])
+					emit({"type": "brazier_out", "id": z.id, "name": z.name, "snuffed": true})
+	marks = kept
+
+
+## A howl over the whole hall: every delver whose segment to the warden's centre crosses no
+## standing pillar is stunned (MR resists at MR / 2 percent; 90 ticks of immunity after).
+func howl(m: Monster, mv: Dictionary) -> void:
+	for d in delvers:
+		if not d.alive() or pillar_between(m.x, m.y, d.x, d.y):
+			continue
+		if d.stun_immune > 0 or d.stun_ticks > 0:
+			continue
+		var ticks := Monster.status_length(int(mv.get("ticks", 60)), d.stat("MR") / 2)
+		d.stun_ticks = ticks
+		emit({"type": "status", "target": d.slot, "status": "stun", "ticks": ticks})
+
+
+## A warden's hit on a delver; true when it landed.
+func warden_hits(d: Delver, m: Monster, mv: Dictionary) -> bool:
+	return _hurt(d, int(mv.get("damage", 52)), m.id, m.kind, m.x, m.y, String(mv.get("type", "slashing")))
+
+
+## Knockback along a heading, less 1% per point of Weight (at most 50% less).
+func knock_back(d: Delver, heading: int, px: int) -> void:
+	var left := px * (100 - clampi(d.stat("WGT"), 0, 50)) / 100
+	while left > 0 and d.alive():
+		var step := mini(4, left)
+		left -= step
+		_shift(d, Fx.mul(Geo.cos_u(heading), step << 16), Fx.mul(Geo.sin_u(heading), step << 16))
+
+
+## A phase's adds burst from the walls at their points in order, a pack by Party Scaling; they
+## are engaged at once, never leash, and die with their warden.
+func spawn_adds(m: Monster, adds: Dictionary) -> void:
+	var origin := hall_origin(m)
+	var points: Array = adds.get("points", [])
+	var n := mini(pack_size(int(adds.get("count", 1)), delvers.size()), points.size())
+	for k in n:
+		var pt: Array = points[k]
+		var add := Monster.spawn(_next_id, String(adds.get("kind", "")), origin[0] + int(pt[0]), origin[1] + int(pt[1]), delvers.size(), "normal")
+		_next_id += 1
+		add.def = add.def.duplicate()
+		add.def["room"] = "arena"
+		add.def["add_of"] = m.id
+		add.pack = -m.id
+		add.never_leash = true
+		add.table = (1 << delvers.size()) - 1
+		add.target = _nearest_delver(add)
+		add.state = Monster.ST_ENGAGE
+		monsters.append(add)
+		emit({"type": "add", "monster": add.id, "kind": add.kind, "by": m.id, "x": add.x, "y": add.y})
+
+
+## Warden loot (Rift Loot Rolls): three draws from 0 to 99 in fixed order on the loot stream,
+## essence, relic, riftkey. In a sealed rift every drop is held for the killing blow.
+func _warden_loot(m: Monster, killer: Delver) -> void:
+	var loot: Dictionary = m.def["loot"]
+	var rolls: Array[int] = []
+	for _k in 3:
+		rolls.append(rng(Rng.STREAM_LOOT).below(100))
+	var relic: Dictionary = loot.get("relic", {})
+	var got := {"essence": rolls[0] < int(loot.get("essence", 0)), "relic": rolls[1] < int(relic.get("chance", 0)),
+			"riftkey": rolls[2] < int(loot.get("riftkey", 0))}
+	emit({"type": "loot", "monster": m.id, "slot": killer.slot, "essence": got["essence"], "relic": got["relic"], "riftkey": got["riftkey"]})
+	if got["essence"]:
+		_drop_orb(m, killer.slot)
+	if got["relic"]:
+		var list: Array = relic.get("items", [])
+		if not list.is_empty():
+			var pickable := String(list[0] if list.size() == 1 else list[rng(Rng.STREAM_LOOT).below(list.size())])
+			var drop := ItemDrop.new()
+			drop.id = _next_id
+			_next_id += 1
+			drop.item = pickable
+			drop.owner = killer.slot if sealed() else -1
+			drop.x = m.x
+			drop.y = m.y
+			drop.held = sealed() and spoils_end == 0
+			items.append(drop)
+
+
+## Items on the ground are picked up by touch, by their owner (anyone if unowned).
+func _step_items() -> void:
+	var touch := (ItemDrop.RADIUS + Delver.RADIUS) * (ItemDrop.RADIUS + Delver.RADIUS)
+	for it in items:
+		if it.held or not it.on_ground:
+			continue
+		for d in delvers:
+			if d.alive() and (it.owner < 0 or it.owner == d.slot) and Geo.dist2_px(d.x, d.y, it.x, it.y) <= touch:
+				it.on_ground = false
+				it.holder = d.slot
+				emit({"type": "pickup", "slot": d.slot, "item": it.item, "id": it.id})
+				break
+
+
+## C11 items: every mintable item of the run, in entity id order, with the slot carrying it at
+## the end (-1 in remains: never picked up, or its holder fell).
+func _item_results() -> Array:
+	var out: Array = []
+	for it in items:
+		if int(Content.item(it.item).get("asset", 0)) != 1:
+			continue
+		var holder := it.holder if it.holder >= 0 and delvers[it.holder].alive() else -1
+		out.append({"id": it.item, "asset": null, "holder": holder})
+	return out
+
+
+## A pack's size for the party (Party Scaling, k = 50): base x (100 + 50 x (players - 1)) / 100.
+static func pack_size(base: int, players: int) -> int:
+	return base * (100 + PACK_K * (players - 1)) / 100
+
+
+func _nearest_delver(m: Monster) -> int:
+	var best := -1
+	var best_d2 := 0
+	for d in delvers:
+		var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
+		if d.alive() and (best < 0 or d2 < best_d2):
+			best = d.slot
+			best_d2 = d2
+	return best
 
 
 ## Advances exactly one tick. `inputs` holds 4 bytes per party member in slot order.
 func step(inputs: PackedByteArray) -> void:
 	events.clear()
-	if outcome != OUT_RUNNING:
+	if over:
 		return
 	for d in delvers:
 		var at := d.slot * SimInput.SIZE
@@ -81,8 +665,17 @@ func step(inputs: PackedByteArray) -> void:
 			_step_delver(d, inputs[at], inputs[at + 1], inputs[at + 2], inputs[at + 3])
 		else:
 			_step_delver(d, 0, d.aim, 0, 0)
-	for m in monsters:
-		Ai.step(self, m)
+	_step_projectiles()
+	_poison_monsters()
+	if spoils_end == 0:
+		for m in monsters:
+			Ai.step(self, m)
+	_step_marks()
+	_step_orbs()
+	_step_items()
+	_step_snares(inputs)
+	if rift.has("map"):
+		_step_rift(inputs)
 	_build_telegraphs()
 	tick += 1
 	_check_outcome()
@@ -97,22 +690,77 @@ func emit(event: Dictionary) -> void:
 	events.append(event)
 
 
+## True once the run has ended (a sealed rift: when the spoils window closes).
 func is_over() -> bool:
-	return outcome != OUT_RUNNING
+	return over
 
 
+## The run's result (contracts C1 and C11). `ticks` is the end tick, or the current tick while running.
 func result() -> Dictionary:
 	var boss_hp := 0
 	for m in monsters:
-		if m.alive() and (m.role == "warden" or m.role == "lord"):
+		if m.alive() and _is_boss(m):
 			boss_hp += m.hp
-	return {"outcome": OUTCOME_NAMES[outcome], "ticks": tick, "deaths": deaths, "bossHp": boss_hp}
+	var per_delver: Array = []
+	for d in delvers:
+		per_delver.append(d.descent_result())
+	return {
+		"outcome": OUTCOME_NAMES[outcome], "ticks": tick, "clearTick": clear_tick, "deaths": deaths,
+		"bossHp": boss_hp, "delvers": per_delver, "items": _item_results(),
+	}
 
 
-func loadout_hashes() -> Array[PackedByteArray]:
+## True when the rift is sealed (C7 kind "sealed").
+func sealed() -> bool:
+	return String(rift.get("kind", "")) == "sealed"
+
+
+static func _is_boss(m: Monster) -> bool:
+	return m.role == "warden" or m.role == "lord"
+
+
+## "" when `config` is a valid C1 config, else the reason. Exactly the keys seed (32 bytes),
+## rift (a rift in rifts.json) and party (1 to 5 members, slots 0, 1, 2 ... in order), and each
+## member exactly slot and sheet, the sheet in C9 form (Sheet.check). Whole-number floats from
+## parsed JSON are accepted in a sheet; anything else of the wrong type is refused.
+static func config_error(config: Dictionary) -> String:
+	for key: Variant in config:
+		if not key is String or not CONFIG_KEYS.has(key):
+			return "config has an unknown key " + str(key)
+	for key in CONFIG_KEYS:
+		if not config.has(key):
+			return "config has no " + key
+	if not config["seed"] is PackedByteArray or (config["seed"] as PackedByteArray).size() != 32:
+		return "seed is not 32 bytes"
+	if not config["rift"] is int or Content.rift_by_number(config["rift"]).is_empty():
+		return "unknown rift " + str(config["rift"])
+	if not config["party"] is Array:
+		return "party is not an array"
+	var party: Array = config["party"]
+	if party.is_empty() or party.size() > MAX_PARTY:
+		return "a party has 1 to 5 members"
+	for index in party.size():
+		if not party[index] is Dictionary:
+			return "a member is not an object"
+		var member: Dictionary = party[index]
+		for key: Variant in member:
+			if not key is String or not MEMBER_KEYS.has(key):
+				return "member %d has an unknown key %s" % [index, str(key)]
+		if not member.get("slot") is int or int(member["slot"]) != index:
+			return "member %d is not in slot %d" % [index, index]
+		if not member.get("sheet") is Dictionary:
+			return "member %d has no sheet" % index
+		var why := Sheet.check(Content.ints(member["sheet"]))
+		if not why.is_empty():
+			return "slot %d: %s" % [index, why]
+	return ""
+
+
+## One sheet hash per slot (contract C9), for the log header.
+func sheet_hashes() -> Array[PackedByteArray]:
 	var out: Array[PackedByteArray] = []
 	for d in delvers:
-		out.append(Content.loadout_hash(d.kit_id, SIM_VERSION))
+		out.append(Content.sheet_hash(d.sheet, SIM_VERSION))
 	return out
 
 
@@ -127,12 +775,48 @@ func state_hash() -> PackedByteArray:
 		w.i(_rng[stream_id].inc)
 	w.i(_next_id)
 	w.i(outcome)
+	w.b(over)
+	w.i(clear_tick)
+	w.i(spoils_end)
 	w.i(deaths)
+	for door in doors:
+		w.b(bool(door["open"]))
+	w.i(first_in)
+	w.i(seal_tick)
+	w.i(first_fire)
+	for p in pillars:
+		w.b(bool(p["standing"]))
+	w.i(marks.size())
+	for mk in marks:
+		w.i(int(mk["x"]))
+		w.i(int(mk["y"]))
+		w.i(int(mk["land"]))
+		w.i(int(mk["by"]))
 	for d in delvers:
 		d.write_state(w)
-	for m in monsters:
-		m.write_state(w)
+	# every other entity in id order: each list is in id order, so merge them
+	var lists: Array = [monsters, projectiles, orbs, snares, braziers, items]
+	var at: Array[int] = [0, 0, 0, 0, 0, 0]
+	while true:
+		var pick := -1
+		for k in lists.size():
+			var list: Array = lists[k]
+			if at[k] < list.size() and (pick < 0 or list[at[k]].id < (lists[pick] as Array)[at[pick]].id):
+				pick = k
+		if pick < 0:
+			break
+		(lists[pick] as Array)[at[pick]].write_state(w)
+		at[pick] += 1
 	return w.sha256()
+
+
+## The orbs `slot` can see: those on the ground that are open to anyone or owned by that slot.
+func orbs_for(slot: int) -> Array[Orb]:
+	var out: Array[Orb] = []
+	for o in orbs:
+		if o.open_to(slot):
+			out.append(o)
+	return out
 
 
 # ------------------------------------------------------------------ delvers
@@ -143,37 +827,96 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	var pressed_low := low & ~d.prev_low
 	d.prev_low = low
 	d.prev_high = high
-	d.idle_ticks += 1
+	if d.active_cd > 0:
+		d.active_cd -= 1
+	if d.lines_due:
+		d.lines_due = false
+		d.recompute()
+		d.rebind()
+	for k in d.bar_cd.size():
+		if d.bar_cd[k] > 0:
+			d.bar_cd[k] -= 1
+	if tick > 0 and tick % Delver.SOUL_REGEN_EVERY == 0:
+		d.soul100 = mini(d.max_soul * 100, d.soul100 + d.max_soul * (100 + maxi(0, d.stat("SRG"))) / 100)
+	if d.unseen_ticks > 0:
+		d.unseen_ticks -= 1
+	_tick_statuses(d)
+	if not d.alive():
+		return
+	if d.stun_ticks > 0:
+		# Stunned: no input is accepted.
+		d.stun_ticks -= 1
+		if d.stun_ticks == 0:
+			d.stun_immune = Delver.HARD_CONTROL_IMMUNE
+		move = 0
+		low = 0
+		high = 0
+		aim = d.aim
+	elif d.stun_immune > 0:
+		d.stun_immune -= 1
+	if d.guard_linger > 0 and not d.guarding:
+		d.guard_linger -= 1
+	# A tick is idle for stamina when nothing was spent and Guard is down.
+	d.idle_ticks = 0 if d.guarding else d.idle_ticks + 1
 	if d.idle_ticks > Delver.STAMINA_IDLE_TICKS:
 		d.stamina30 = mini(d.max_stamina * 30, d.stamina30 + Delver.STAMINA_REGEN_PER_S)
+	_update_winded(d)
+	var was_raised := d.guarding
 	d.guarding = false
 	match d.state:
 		Delver.ST_IDLE:
 			d.aim = aim
-			if (pressed_low & SimInput.DODGE) != 0 and d.stamina30 >= Delver.DODGE_COST * 30:
-				_spend(d, Delver.DODGE_COST)
+			var holding := int(d.weapon.get("guard", 0)) == 1 and (low & SimInput.HEAVY_GUARD) != 0 and not d.winded
+			if holding and d.guard_lower == 0:
+				d.guard_held += 1
+				d.guarding = d.guard_held >= Delver.GUARD_RAISE_TICKS
+				if d.guarding:
+					d.guard_linger = Delver.GUARD_LINGER_TICKS
+					if not was_raised:
+						emit({"type": "guard_up", "slot": d.slot})
+				_walk(d, move, Delver.GUARD_SPEED_PCT)
+				return
+			if was_raised:
+				d.guard_lower = Delver.GUARD_LOWER_TICKS
+				emit({"type": "guard_down", "slot": d.slot})
+			d.guard_held = 0
+			if d.guard_lower > 0:
+				d.guard_lower -= 1
+				_walk(d, move, 100)
+			elif (pressed_low & SimInput.DODGE) != 0 and not d.winded and d.root_ticks == 0 and d.stamina30 >= dodge_cost(d) * 30:
+				_spend(d, dodge_cost(d))
 				d.state = Delver.ST_DODGE
 				d.state_ticks = 0
 				d.dodge_dir = SimInput.move_units(move) if move != 0 else aim
 				emit({"type": "dodge", "slot": d.slot})
+			elif (pressed_low & Delver.ACTIVE_KEY) != 0 and _use_active(d, move, aim):
+				pass
+			elif _bar_pressed(d, pressed_low, high) >= 0 and _use_essence_active(d, _bar_pressed(d, pressed_low, high), aim):
+				pass
 			elif (low & SimInput.ATTACK) != 0:
 				d.state = Delver.ST_WINDUP
 				d.state_ticks = 0
+				_end_unseen(d)
 				emit({"type": "attack_start", "slot": d.slot})
 			else:
-				d.guarding = (low & SimInput.HEAVY_GUARD) != 0 and int(d.weapon.get("guard", 0)) == 1
-				if move != 0:
-					var pct := Delver.GUARD_SPEED_PCT if d.guarding else 100
-					_move(d, SimInput.move_units(move), d.speed * pct / 100)
+				_walk(d, move, 100)
 		Delver.ST_WINDUP:
 			d.state_ticks += 1
 			if d.state_ticks >= int(d.weapon.get("windup", 4)):
 				_delver_strike(d)
+				d.state = Delver.ST_ACTIVE
+				d.state_ticks = 1
+				if d.state_ticks >= int(d.weapon.get("active", 1)):
+					d.state = Delver.ST_RECOVER
+					d.state_ticks = 0
+		Delver.ST_ACTIVE:
+			d.state_ticks += 1
+			if d.state_ticks >= int(d.weapon.get("active", 1)):
 				d.state = Delver.ST_RECOVER
 				d.state_ticks = 0
 		Delver.ST_RECOVER:
 			d.state_ticks += 1
-			if d.state_ticks >= int(d.weapon.get("recovery", 10)):
+			if d.state_ticks >= d.recovery + int(cold_stage(d).get("recovery", 0)):
 				d.state = Delver.ST_IDLE
 				d.state_ticks = 0
 		Delver.ST_DODGE:
@@ -182,90 +925,929 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			if d.state_ticks >= Delver.DODGE_TICKS:
 				d.state = Delver.ST_IDLE
 				d.state_ticks = 0
+		Delver.ST_LUNGE:
+			d.state_ticks += 1
+			_dash_tick(d, false)
+		Delver.ST_CHARGE:
+			d.state_ticks += 1
+			_dash_tick(d, true)
+		Delver.ST_SIDESTEP:
+			d.state_ticks += 1
+			var n := int(d.active.get("ticks", 12))
+			_dash(d, d.move_dir, int(d.active.get("distance", 40)), d.state_ticks, n)
+			if d.state_ticks >= n:
+				d.state = Delver.ST_IDLE
+				d.state_ticks = 0
+
+
+## Exhausted under 10% of max stamina, and stays so until back to 25% (Stamina and Soul Power).
+func _update_winded(d: Delver) -> void:
+	var full := d.max_stamina * 30
+	if d.winded and d.stamina30 * 100 >= full * Delver.WINDED_UNTIL_PCT:
+		d.winded = false
+	elif not d.winded and d.stamina30 * 100 < full * Delver.WINDED_BELOW_PCT:
+		d.winded = true
 
 
 func _spend(d: Delver, stamina: int) -> void:
 	d.stamina30 = maxi(0, d.stamina30 - stamina * 30)
 	d.idle_ticks = 0
+	_update_winded(d)
+
+
+## Walks in the move direction at pct% of speed, after slows; half speed again while
+## exhausted; not at all while rooted.
+func _walk(d: Delver, move: int, pct: int) -> void:
+	if move == 0 or d.root_ticks > 0:
+		return
+	var base := d.speed * pct / 100
+	# Rimehollow rule 5: hypothermia's slow and other slows do not add; the larger applies.
+	var speed := mini(d.slowed(base), base * int(cold_stage(d).get("speed", 100)) / 100)
+	if d.winded:
+		speed /= 2
+	_move(d, SimInput.move_units(move), speed)
 
 
 func _move(d: Delver, units: int, speed_px_s: int) -> void:
 	var step := (speed_px_s << 16) / Fx.TICKS
+	_shift(d, Fx.mul(Geo.cos_u(units), step), Fx.mul(Geo.sin_u(units), step))
+
+
+## Tick k of n of a dash covering exactly total_px pixels.
+func _dash(d: Delver, units: int, total_px: int, k: int, n: int) -> void:
+	var step := (total_px << 16) * k / n - (total_px << 16) * (k - 1) / n
+	_shift(d, Fx.mul(Geo.cos_u(units), step), Fx.mul(Geo.sin_u(units), step))
+
+
+## Moves a delver by (dx, dy) inside the arena, sliding along walls: the whole step if its body
+## fits, else the step along x alone, else along y alone.
+func _shift(d: Delver, dx: int, dy: int) -> void:
 	var r := Delver.RADIUS << 16
-	d.x = clampi(d.x + Fx.mul(Geo.cos_u(units), step), r, (arena_w << 16) - r)
-	d.y = clampi(d.y + Fx.mul(Geo.sin_u(units), step), r, (arena_h << 16) - r)
+	var nx := clampi(d.x + dx, r, (arena_w << 16) - r)
+	var ny := clampi(d.y + dy, r, (arena_h << 16) - r)
+	if body_fits(nx, ny, Delver.RADIUS):
+		d.x = nx
+		d.y = ny
+	elif body_fits(nx, d.y, Delver.RADIUS):
+		d.x = nx
+	elif body_fits(d.x, ny, Delver.RADIUS):
+		d.y = ny
 
 
-func _delver_strike(d: Delver) -> void:
-	var range_px: int = int(d.weapon.get("range", 24))
-	var arc: int = int(d.weapon.get("arc", 40))
-	var base: int = int(d.weapon.get("base", 10))
-	var weapon_type: int = int(d.weapon.get("type", Combat.TYPE_SLASHING))
-	emit({"type": "attack_strike", "slot": d.slot})
+## True when a body of `radius` px centred at a 16.16 point touches no wall tile.
+func body_fits(fx: int, fy: int, radius: int) -> bool:
+	var r := radius << 16
+	return grid.open_at(fx - r, fy) and grid.open_at(fx + r, fy) and grid.open_at(fx, fy - r) and grid.open_at(fx, fy + r)
+
+
+## The class active on R (classes.json, canon section 5). It needs its full cost, a finished
+## cooldown and a delver who is not exhausted; the cost is paid and the cooldown starts at once.
+## False when it cannot be used, so the press does nothing.
+func _use_active(d: Delver, move: int, aim: int) -> bool:
+	if d.active_cd > 0 or d.winded:
+		return false
+	var cost := int(d.active.get("cost", 0))
+	var soul := String(d.active.get("resource", "stamina")) == "soul"
+	if (soul and d.soul100 < cost * 100) or (not soul and d.stamina30 < cost * 30):
+		return false
+	if d.active_id() != "sidestep":
+		_end_unseen(d)
+	match d.active_id():
+		"shield_bash":
+			_shield_bash(d)
+		"sidestep":
+			if d.root_ticks > 0:
+				return false
+			d.state = Delver.ST_SIDESTEP
+			d.state_ticks = 0
+			d.move_dir = SimInput.move_units(move) if move != 0 else aim
+		"pinning_shot":
+			projectiles.append(Projectile.loose(_next_id, d, d.aim, int(d.active.get("damage_pct", 100)), true))
+			_next_id += 1
+		_:
+			return false          # the Mender's and Caster's actives are not in the slice
+	if soul:
+		d.soul100 -= cost * 100
+	else:
+		_spend(d, cost)
+	d.active_cd = int(d.active.get("cooldown", 0))
+	emit({"type": "active", "slot": d.slot, "id": d.active_id()})
+	return true
+
+
+## Shield Bash: every monster in a 90 degree cone out to 24 px takes 100% weapon damage, and a
+## normal monster's telegraph is interrupted (not a variant's, a Named's, a warden's or a lord's).
+func _shield_bash(d: Delver) -> void:
+	var range_px := int(d.active.get("range", 24))
+	var arc := int(d.active.get("arc", 32))
 	for m in monsters:
 		if not m.alive() or not Geo.in_arc(d.x, d.y, d.aim, m.x, m.y, range_px, arc):
 			continue
-		var amount := Combat.physical(base, d.stat("STR"), Combat.type_bonus(weapon_type, d.stats), int(m.def.get("pr", 0)))
-		m.hp -= amount
-		m.threat[d.slot] += amount * (GUARD_THREAT_MULT if int(d.weapon.get("guard", 0)) == 1 else 1)
-		emit({"type": "hit", "target": m.id, "by": d.slot, "amount": amount})
+		var telegraphing := m.state == Monster.ST_INTENT or m.state == Monster.ST_WINDUP
+		_hit_monster(d, m, int(d.active.get("damage_pct", 100)), false, false)
+		if m.alive() and m.role == "normal" and telegraphing and Ai.stagger(self, m, true):
+			emit({"type": "interrupt", "monster": m.id, "by": d.slot})
+
+
+## The first active tick of a light attack: a melee weapon hits every monster in its arc, a
+## bow looses an arrow.
+func _delver_strike(d: Delver) -> void:
+	emit({"type": "attack_strike", "slot": d.slot})
+	if int(d.weapon.get("speed", 0)) > 0:
+		projectiles.append(Projectile.loose(_next_id, d, d.aim, 100, false))
+		_next_id += 1
+		return
+	var range_px: int = int(d.weapon.get("range", 24))
+	var arc: int = int(d.weapon.get("arc", 32))
+	for m in monsters:
+		if m.alive() and Geo.in_arc(d.x, d.y, d.aim, m.x, m.y, range_px, arc):
+			_hit_monster(d, m, 100)
+
+
+## A delver's hit on a monster, by the steps of Damage and Armour: base x skill%, the stat step,
+## the class passive (Rear Arc or Steady Aim), then armour. Threat gains the damage removed.
+## `skill` marks a skill's hit (it staggers for 10 ticks); `staggers` false leaves staggering to
+## the caller (Shield Bash has its own rule).
+func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, staggers: bool = true,
+		element: String = "", melee: bool = true) -> int:
+	var base := int(d.weapon.get("base", 10)) * skill_pct / 100
+	var amount := 0
+	if element.is_empty():
+		var weapon_type: int = int(d.weapon.get("type", Combat.TYPE_SLASHING))
+		amount = Combat.physical(base, d.stat("STR"), Combat.type_bonus(weapon_type, d.stats),
+				int(m.def.get("pr", 0)), _passive_pct(d, m))
+		var hide: Dictionary = m.def.get("passive", {})
+		if hide.has("physical_taken_pct") and m.hp * 100 > m.max_hp * int(hide.get("above_pct", 100)):
+			amount = maxi(Combat.MIN_DAMAGE, amount * maxi(int(hide["physical_taken_pct"]), 50) / 100)
+	else:
+		# An elemental skill: sensitivity, never STR; then MR; then the family's affinity.
+		amount = base * (100 + d.stat("SEN_" + element.to_upper())) / 100
+		amount = amount * _passive_pct(d, m) / 100
+		amount = amount * 100 / (100 + clampi(int(m.def.get("mr", 0)), 0, Combat.RESIST_CAP))
+		if (m.def.get("weak", []) as Array).has(element):
+			amount = amount * 150 / 100
+		elif (m.def.get("resist", []) as Array).has(element):
+			amount = amount * 50 / 100
+		amount = maxi(Combat.MIN_DAMAGE, amount)
+	if melee and element.is_empty():
+		var edge := d.passive_of("numbing_edge")
+		if not edge.is_empty():
+			d.melee_hits += 1
+			if d.melee_hits % int(edge.get("every", 4)) == 0 and amount < m.hp:
+				m.numb(int(edge.get("numb", 45)))
+				emit({"type": "status", "target": m.id, "status": "numb", "ticks": m.numb_ticks})
+	var removed := mini(amount, m.hp)
+	m.hp -= amount
+	m.threat[d.slot] += removed
+	emit({"type": "hit", "target": m.id, "by": d.slot, "amount": amount})
+	if m.hp <= 0:
+		m.hp = 0
+		m.state = Monster.ST_DEAD
+		free_slot_of(m)
+		emit({"type": "death", "target": m.id, "by": d.slot})
+		_monster_fell(m, d)
+		return amount
+	if staggers:
+		Ai.stagger(self, m, skill)
+	Ai.on_damaged(self, m, d.slot)
+	return amount
+
+
+## A kill's experience (Levelling and Experience). Every living delver within 240 px of the
+## monster is credited on their own record, whoever struck the blow. A warden pays 3 (5 on
+## floors 8 and deeper) and a floor lord 15 on every kill; any other monster pays its grade's
+## value (grade 9: 1 ... grade 1: 9) on each delver's first kill of its type, ever.
+func _monster_fell(m: Monster, killer: Delver) -> void:
+	for d in delvers:
+		if not d.alive() or Geo.dist2_px(d.x, d.y, m.x, m.y) > XP_RANGE_PX * XP_RANGE_PX:
+			continue
+		if m.role == "warden":
+			_gain_xp(d, WARDEN_XP_DEEP if int(rift.get("floor", 0)) >= DEEP_FLOOR else WARDEN_XP, "warden")
+		elif m.role == "lord":
+			_gain_xp(d, LORD_XP, "lord")
+		elif not d.has_killed(m.kind):
+			d.first_kills_run.append(m.kind)
+			d.first_kills_run.sort_custom(func(a: String, b: String) -> bool:
+				return int(Content.monster(a).get("number", 0)) < int(Content.monster(b).get("number", 0)))
+			emit({"type": "first_kill", "slot": d.slot, "monster": m.kind})
+			_gain_xp(d, 10 - int(m.def.get("grade", 9)), "first_kill")
+			if int(m.def.get("grade", 9)) == FIRST_LESSON_GRADE:
+				_drop_orb(m, d.slot)
+	if not m.boss():
+		_essence_roll(m, killer)
+	else:
+		for add in monsters:
+			if add.alive() and int(add.def.get("add_of", -1)) == m.id:
+				add.hp = 0
+				add.state = Monster.ST_DEAD
+				free_slot_of(add)
+				emit({"type": "death", "target": add.id, "by": -1})
+		if m.def.has("loot"):
+			_warden_loot(m, killer)
+
+
+## Every kill of a monster with an essence makes one roll on the loot stream: 0.5% for grades 9
+## to 7, 1% for 6 to 4, 2% for 3 to 1, ten times that inside a rift (Essence Drops). Wardens and
+## floor lords roll their own loot instead. The orb is anyone's, or in a sealed rift the
+## killing blow's, held for the spoils window.
+func _essence_roll(m: Monster, killer: Delver) -> void:
+	if String(m.def.get("essence", "")).is_empty():
+		return
+	var grade := int(m.def.get("grade", 9))
+	var bp := 50 if grade >= 7 else (100 if grade >= 4 else 200)
+	if sealed():
+		bp *= RIFT_DROP_MULT
+	if rng(Rng.STREAM_LOOT).chance_bp(bp):
+		_drop_orb(m, killer.slot if sealed() else -1)
+
+
+## An orb of the monster's essence where it died, lasting 1,800 ticks. Its colour is the
+## essence's only colour, or a draw from the loot stream among several.
+func _drop_orb(m: Monster, owner: int) -> void:
+	var essence := String(m.def.get("essence", ""))
+	var colours: Array = Content.essence(essence).get("colours", [])
+	if colours.is_empty():
+		return
+	var colour := String(colours[0] if colours.size() == 1 else colours[rng(Rng.STREAM_LOOT).below(colours.size())])
+	var o := Orb.drop(_next_id, essence, colour, owner, m.x, m.y)
+	_next_id += 1
+	o.held = sealed() and spoils_end == 0
+	orbs.append(o)
+	if not o.held:
+		_emit_orb(o)
+
+
+func _emit_orb(o: Orb) -> void:
+	emit({"type": "orb", "id": o.id, "essence": o.essence, "colour": o.colour, "owner": o.owner, "x": o.x, "y": o.y})
+
+
+## Orbs age, lapse at 1,800 ticks, and are absorbed by touch: each in id order, by the lowest
+## slot it is open to that touches it and can take it. One that cannot be taken passes through.
+func _step_orbs() -> void:
+	var touch := (Orb.RADIUS + Delver.RADIUS) * (Orb.RADIUS + Delver.RADIUS)
+	for o in orbs:
+		if o.held:
+			continue
+		for d in delvers:
+			if d.alive() and o.open_to(d.slot) and Geo.dist2_px(d.x, d.y, o.x, o.y) <= touch and _can_absorb(d, o):
+				_absorb(d, o)
+				break
+		if o.alive:
+			o.ticks_left -= 1
+			if o.ticks_left <= 0:
+				o.alive = false
+	var kept: Array[Orb] = []
+	for o in orbs:
+		if o.alive:
+			kept.append(o)
+	orbs = kept
+
+
+## Free slots are the delver's level; slots are filled by the sheet and by this run's orbs.
+func free_slot(d: Delver) -> int:
+	var filled := {}
+	for e: Dictionary in d.sheet.get("essences", []):
+		filled[int(e["slot"])] = true
+	for e in d.absorbed:
+		filled[int(e["slot"])] = true
+	for s in d.level:
+		if not filled.has(s):
+			return s
+	return -1
+
+
+## The checks of Essence Rules, in order: a free slot, a race the essence allows, and no skill
+## the orb would grant already held.
+func _can_absorb(d: Delver, o: Orb) -> bool:
+	if free_slot(d) < 0:
+		return false
+	var def := Content.essence(o.essence)
+	var races: Array = def.get("races", [])
+	if not races.is_empty() and not races.has(d.race_id):
+		return false
+	var held := {}
+	for e: Dictionary in d.sheet.get("essences", []):
+		for skill in _skills(String(e["id"]), String(e["colour"])):
+			held[skill] = true
+	for e in d.absorbed:
+		for skill in _skills(String(e["id"]), String(e["colour"])):
+			held[skill] = true
+	for skill in _skills(o.essence, o.colour):
+		if held.has(skill):
+			return false
+	return true
+
+
+## The skill ids an essence grants in a colour: its passive and that colour's actives
+## (a rainbow warden essence grants every active it has).
+static func _skills(essence: String, colour: String) -> Array[String]:
+	var def := Content.essence(essence)
+	var out: Array[String] = [String((def.get("passive", {}) as Dictionary).get("id", ""))]
+	var actives: Dictionary = def.get("actives", {})
+	for c: String in actives:
+		if c == colour or colour == "rainbow":
+			for a: Dictionary in actives[c]:
+				out.append(String(a.get("id", "")))
+	return out
+
+
+func _absorb(d: Delver, o: Orb) -> void:
+	var index := free_slot(d)
+	var grade := int(Content.essence(o.essence).get("grade", 9))
+	d.absorbed.append({"slot": index, "id": o.essence, "colour": o.colour, "grade": grade})
+	d.lines_due = true
+	o.alive = false
+	emit({"type": "absorb", "slot": d.slot, "essence": o.essence, "colour": o.colour, "index": index})
+
+
+## The spoils window opens: every held orb and item appears beside its owner (orbs to the east,
+## items to the west), or lapses if its owner fell.
+func _release_spoils() -> void:
+	for it in items:
+		if not it.held:
+			continue
+		it.held = false
+		if it.owner < 0 or not delvers[it.owner].alive():
+			it.on_ground = false
+			continue
+		var owner_d := delvers[it.owner]
+		it.x = maxi(owner_d.x - (SPOILS_OFFSET_PX << 16), ItemDrop.RADIUS << 16)
+		it.y = owner_d.y
+		emit({"type": "item", "id": it.id, "item": it.item, "owner": it.owner, "x": it.x, "y": it.y})
+	for o in orbs:
+		if not o.held:
+			continue
+		o.held = false
+		if o.owner < 0 or not delvers[o.owner].alive():
+			o.alive = false
+			continue
+		var d := delvers[o.owner]
+		o.x = mini(d.x + (SPOILS_OFFSET_PX << 16), (arena_w << 16) - (Orb.RADIUS << 16))
+		o.y = d.y
+		_emit_orb(o)
+
+
+## XP lands at once; a threshold crossed opens a slot and its soul power on this tick.
+## Health is not refilled. Soul power rises by what the level adds, to the new maximum.
+func _gain_xp(d: Delver, amount: int, why: String) -> void:
+	if amount <= 0:
+		return
+	d.xp += amount
+	emit({"type": "xp", "slot": d.slot, "amount": amount, "why": why})
+	var reached := Delver.level_for(d.xp)
+	while d.level < reached:
+		d.level += 1
+		var max_before := d.max_soul
+		d.max_soul = Delver.BASE_SOUL + d.stat("SOUL") + Delver.level_soul(d.level)
+		d.soul100 += (d.max_soul - max_before) * 100
+		emit({"type": "level", "slot": d.slot, "level": d.level})
+
+
+## Rear Arc: x125% from a monster's rear half. Steady Aim: x115% on a target more than 96 px away.
+func _passive_pct(d: Delver, m: Monster) -> int:
+	match d.passive_id():
+		"rear_arc":
+			if Geo.angle_diff(m.aim, Geo.heading(m.x, m.y, d.x, d.y)) > Delver.GUARD_FRONT:
+				return int(d.passive.get("damage_pct", 100))
+		"steady_aim":
+			var r := int(d.passive.get("range", 96))
+			if Geo.dist2_px(d.x, d.y, m.x, m.y) > r * r:
+				return int(d.passive.get("damage_pct", 100))
+	return 100
+
+
+# ------------------------------------------------------------------ essences
+
+## The bar place a Q, E or C press asks for (the second page while SKILL_PAGE is held), or -1.
+func _bar_pressed(_d: Delver, pressed_low: int, high: int) -> int:
+	var page := 3 if (high & SimInput.SKILL_PAGE) != 0 else 0
+	for k in Delver.BAR_KEYS.size():
+		if (pressed_low & Delver.BAR_KEYS[k]) != 0:
+			return page + k
+	return -1
+
+
+## An essence active from the bar: it needs its full soul cost and a finished cooldown; both are
+## paid on its first active tick, which for every slice active is the press.
+func _use_essence_active(d: Delver, place: int, aim: int) -> bool:
+	if place >= d.bar.size() or d.bar_cd[place] > 0:
+		return false
+	var a: Dictionary = d.bar[place]["active"]
+	var cost := int(a.get("cost", 0))
+	if d.soul100 < cost * 100:
+		return false
+	var id := String(a.get("id", ""))
+	if (id == "lunge" or id == "glacier_charge") and d.root_ticks > 0:
+		return false
+	if id != "soft_step":
+		_end_unseen(d)
+	match id:
+		"snare_trap":
+			for s in snares:
+				if s.owner_slot == d.slot:
+					s.alive = false     # one trap out at a time: a new one replaces the old
+			var s := Snare.trap(_next_id, d, a)
+			s.laid_at = tick
+			_next_id += 1
+			snares.append(s)
+			d.snare_id = s.id
+		"soft_step":
+			_soft_step(d, int(a.get("ticks", 90)))
+		"lunge", "glacier_charge":
+			d.state = Delver.ST_LUNGE if id == "lunge" else Delver.ST_CHARGE
+			d.state_ticks = 0
+			d.dash_dir = aim
+			d.dash_from_x = d.x
+			d.dash_from_y = d.y
+			d.dash_hits.clear()
+			d.dash_def = a
+		"frost_slam":
+			var r := int(a.get("radius", 40))
+			for m in monsters:
+				if m.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) <= r * r:
+					_hit_monster(d, m, int(a.get("damage_pct", 120)), true, true, String(a.get("element", "cold")), false)
+					if m.alive():
+						m.chill(int(a.get("chill", 60)))
+						emit({"type": "status", "target": m.id, "status": "chill", "ticks": m.chill_ticks})
+		"winter_howl":
+			var r := int(a.get("radius", 48))
+			for m in monsters:
+				if not m.alive() or Geo.dist2_px(d.x, d.y, m.x, m.y) > r * r:
+					continue
+				if m.boss():
+					if String(m.def.get("behaviour", "")) == "warden":
+						Warden.interrupt(self, m)
+					elif m.state == Monster.ST_INTENT or m.state == Monster.ST_WINDUP:
+						free_slot_of(m)
+						m.state = Monster.ST_ENGAGE
+						m.state_ticks = 0
+						emit({"type": "interrupt", "monster": m.id, "by": d.slot})
+				else:
+					var ticks := m.stun_length(int(a.get("stun", 60)), int(a.get("stun_half", 30)))
+					if ticks > 0:
+						free_slot_of(m)
+						m.state = Monster.ST_STAGGER
+						m.state_ticks = 0
+						m.stagger_len = ticks
+						emit({"type": "status", "target": m.id, "status": "stun", "ticks": ticks})
+		_:
+			return false
+	d.soul100 -= cost * 100
+	d.bar_cd[place] = int(a.get("cooldown", 0))
+	emit({"type": "active", "slot": d.slot, "id": id})
+	return true
+
+
+## Lunge (64 px in 8 ticks, stops at the first enemy or wall, 150% to it) and Glacier Charge
+## (96 px in 12 ticks, 200% to each enemy on the line once, knockback 32 px). Neither is immune.
+func _dash_tick(d: Delver, charge: bool) -> void:
+	var a := d.dash_def
+	var n := int(a.get("ticks", 8))
+	var gone := (int(a.get("distance", 64)) * d.state_ticks / n) << 16
+	var nx := d.dash_from_x + Fx.mul(Geo.cos_u(d.dash_dir), gone)
+	var ny := d.dash_from_y + Fx.mul(Geo.sin_u(d.dash_dir), gone)
+	var r := Delver.RADIUS << 16
+	var stopped := nx < r or ny < r or nx > (arena_w << 16) - r or ny > (arena_h << 16) - r \
+			or not body_fits(nx, ny, Delver.RADIUS)
+	if not stopped:
+		d.x = nx
+		d.y = ny
+	for m in monsters:
+		var reach := m.radius + Delver.RADIUS
+		if not m.alive() or d.dash_hits.has(m.id) or Geo.dist2_px(d.x, d.y, m.x, m.y) > reach * reach:
+			continue
+		d.dash_hits.append(m.id)
+		_hit_monster(d, m, int(a.get("damage_pct", 100)), true)
+		if not charge:
+			stopped = true
+			break
+		if m.alive() and not m.boss():
+			var push := int(a.get("knockback", 32)) * maxi(0, 100 - int(m.def.get("wgt", 0))) / 100
+			var px := m.x + Fx.mul(Geo.cos_u(d.dash_dir), push << 16)
+			var py := m.y + Fx.mul(Geo.sin_u(d.dash_dir), push << 16)
+			var mr := m.radius << 16
+			px = clampi(px, mr, (arena_w << 16) - mr)
+			py = clampi(py, mr, (arena_h << 16) - mr)
+			if body_fits(px, py, m.radius):
+				m.x = px
+				m.y = py
+	if stopped or d.state_ticks >= n:
+		d.state = Delver.ST_IDLE
+		d.state_ticks = 0
+
+
+## Soft Step: unseen for 90 ticks, threat cleared on every monster; monsters that were chasing
+## choose again at once, and with nobody to choose walk to where they last saw the delver.
+func _soft_step(d: Delver, ticks: int) -> void:
+	d.unseen_ticks = ticks
+	for m in monsters:
+		m.threat[d.slot] = 0
+		if m.target == d.slot and m.state != Monster.ST_WINDUP and m.state != Monster.ST_ACTIVE:
+			m.target = Ai.rechoose(self, m)
+			if m.target < 0 and m.state == Monster.ST_ENGAGE:
+				m.state = Monster.ST_SEARCH
+				m.state_ticks = 0
+
+
+func _end_unseen(d: Delver) -> void:
+	if d.unseen_ticks > 0:
+		d.unseen_ticks = 0
+		emit({"type": "seen", "slot": d.slot})
+
+
+## A monster's light poison from a delver: 2 fixed damage every 15 ticks (3 in bands IV and V).
+## Removed damage is the poisoner's threat, and a kill is theirs.
+func _poison_monsters() -> void:
+	for m in monsters:
+		if not m.alive() or m.poison_ticks == 0:
+			continue
+		m.poison_ticks -= 1
+		m.poison_age += 1
+		if m.poison_age % Monster.POISON_EVERY != 0:
+			continue
+		var pulse := mini(3 if int(rift.get("band", 1)) >= 4 else 2, m.hp)
+		var d := delvers[m.poison_slot]
+		m.hp -= pulse
+		m.threat[d.slot] += pulse
+		emit({"type": "hit", "target": m.id, "by": d.slot, "amount": pulse, "fixed": true})
 		if m.hp <= 0:
 			m.hp = 0
 			m.state = Monster.ST_DEAD
-			emit({"type": "death", "target": m.id})
+			free_slot_of(m)
+			emit({"type": "death", "target": m.id, "by": d.slot})
+			_monster_fell(m, d)
 
 
-## Applies a monster's hit to a delver: dodge immunity, then guard, then death.
-func hurt_delver(d: Delver, amount: int, by: Monster) -> void:
+## Bloodscent (Razorhound Essence): the monsters under 50% health within 160 px that `slot`
+## sees through darkness. A view for presentation; both slice spaces are lit.
+func bloodscent_for(slot: int) -> Array[Monster]:
+	var out: Array[Monster] = []
+	var d := delvers[slot]
+	var p := d.passive_of("bloodscent")
+	if p.is_empty() or not d.alive():
+		return out
+	var r := int(p.get("range", 160))
+	for m in monsters:
+		if m.alive() and m.hp * 100 < m.max_hp * int(p.get("below_pct", 50)) and Geo.dist2_px(d.x, d.y, m.x, m.y) <= r * r:
+			out.append(m)
+	return out
+
+
+## Arrows fly `speed` px a tick, checked every 2 px, and hit the first living monster (lowest id)
+## whose body they enter; they fall at their range or the arena's edge.
+func _step_projectiles() -> void:
+	for p in projectiles:
+		var left := p.speed
+		while left > 0:
+			var step := mini(Projectile.SUBSTEP_PX, left)
+			left -= step
+			p.x += Fx.mul(Geo.cos_u(p.dir), step << 16)
+			p.y += Fx.mul(Geo.sin_u(p.dir), step << 16)
+			p.travelled += step
+			if p.monster < 0:
+				for m in monsters:
+					if m.alive() and Geo.dist2_px(p.x, p.y, m.x, m.y) <= m.radius * m.radius:
+						_arrow_hits(p, m)
+						break
+			else:
+				for d in delvers:
+					if d.alive() and not d.immune() and Geo.dist2_px(p.x, p.y, d.x, d.y) <= Delver.RADIUS * Delver.RADIUS:
+						_shot_hits(p, d)
+						break
+			if not p.alive:
+				break
+			if p.travelled >= p.range_px or p.x < 0 or p.y < 0 or p.x > (arena_w << 16) or p.y > (arena_h << 16) \
+					or grid.blocked(Grid.tile_of(p.x), Grid.tile_of(p.y)):
+				p.alive = false
+				break
+	var flying: Array[Projectile] = []
+	for p in projectiles:
+		if p.alive:
+			flying.append(p)
+	projectiles = flying
+
+
+func _arrow_hits(p: Projectile, m: Monster) -> void:
+	p.alive = false
+	var d := delvers[p.slot]
+	_hit_monster(d, m, p.skill_pct, p.pin, true, "", false)
+	var tainted := d.passive_of("tainted_shot")
+	if not tainted.is_empty() and m.alive():
+		m.poison(int(tainted.get("poison", 150)), d.slot)
+		emit({"type": "status", "target": m.id, "status": "poison", "ticks": m.poison_ticks})
+	if p.pin and m.alive():
+		if m.role == "normal":
+			if m.root(int(d.active.get("root_ticks", 45))):
+				emit({"type": "status", "target": m.id, "status": "root", "ticks": m.root_ticks})
+		else:
+			m.numb(Monster.NUMB_BASE_TICKS)
+			emit({"type": "status", "target": m.id, "status": "numb", "ticks": m.numb_ticks})
+
+
+## Applies a monster's hit to a delver (Damage and Armour, a monster hits a delver): dodge
+## immunity; armour (PR, or MR for an element); element resistance, capped at 75 and floored at
+## -25; then Guard on a hit from the front. True when the hit landed.
+func hurt_delver(d: Delver, amount: int, by: Monster, damage_type: String = "slashing") -> bool:
+	return _hurt(d, amount, by.id, by.kind, by.x, by.y, damage_type)
+
+
+func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, from_y: int, damage_type: String) -> bool:
 	if d.immune():
-		emit({"type": "dodged", "slot": d.slot, "by": by.id})
-		return
-	if d.guarding and Geo.angle_diff(d.aim, Geo.heading(d.x, d.y, by.x, by.y)) <= 64 \
+		emit({"type": "dodged", "slot": d.slot, "by": by_id})
+		return false
+	var element := Sheet.ELEMENTS.has(damage_type)
+	amount = Combat.armoured(amount, d.stat("MR") if element else d.stat("PR"))
+	if element:
+		var res := clampi(d.stat("RES_" + damage_type.to_upper()), -25, 75)
+		amount = maxi(Combat.MIN_DAMAGE, amount * (100 - res) / 100)
+	# Statuses that raise damage taken: hypothermia's cold damage (Damage and Armour step 4).
+	if damage_type == "cold":
+		amount = amount * int(cold_stage(d).get("cold_taken", 100)) / 100
+	d.hit_tick = tick
+	# Owned reductions multiply and never pass x0.5 (Damage and Armour step 5).
+	var keep := 100
+	var pelt := d.passive_of("thick_pelt")
+	if damage_type == "cold" and not pelt.is_empty():
+		keep = keep * int(pelt.get("cold_taken_pct", 100)) / 100
+	var hide := d.passive_of("tyrants_hide")
+	if not element and not hide.is_empty() and d.hp * 100 > d.max_hp * int(hide.get("above_pct", 70)):
+		keep = keep * int(hide.get("physical_taken_pct", 100)) / 100
+	if keep < 100:
+		amount = maxi(Combat.MIN_DAMAGE, amount * maxi(keep, 50) / 100)
+	if d.guarding and Geo.angle_diff(d.aim, Geo.heading(d.x, d.y, from_x, from_y)) <= Delver.GUARD_FRONT \
 			and d.stamina30 >= Delver.GUARD_BLOCK_COST * 30:
 		amount = maxi(1, amount / 2)
 		_spend(d, Delver.GUARD_BLOCK_COST)
-		emit({"type": "blocked", "slot": d.slot, "by": by.id})
+		emit({"type": "blocked", "slot": d.slot, "by": by_id})
+	_lose_hp(d, amount, by_id, by_kind, false)
+	return true
+
+
+## Removes health and handles the fall: the delver leaves every threat table and attack slot.
+func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool) -> void:
 	d.hp -= amount
-	emit({"type": "hit", "target": d.slot, "by": by.id, "amount": amount})
-	if d.hp <= 0:
-		d.hp = 0
-		d.state = Delver.ST_DEAD
-		d.guarding = false
-		deaths += 1
-		emit({"type": "death", "target": d.slot})
+	var hit := {"type": "hit", "target": d.slot, "by": by_id, "amount": amount}
+	if fixed:
+		hit["fixed"] = true
+	emit(hit)
+	if d.hp > 0:
+		return
+	d.hp = 0
+	d.state = Delver.ST_DEAD
+	d.guarding = false
+	d.death_tick = tick
+	d.death_cause = by_kind
+	deaths += 1
+	emit({"type": "death", "target": d.slot, "cause": by_kind})
+	for m in monsters:
+		m.threat[d.slot] = 0
+		m.table &= ~(1 << d.slot)
+		if m.holds_slot == d.slot:
+			m.holds_slot = -1
+		if m.target == d.slot:
+			m.target = Ai.rechoose(self, m)
+	d.attackers.clear()
+	d.heavy_attacker = -1
+
+
+## A delver's statuses count down; light poison deals 2 fixed damage every 15 ticks (3 in
+## bands IV and V), through Guard and armour.
+func _tick_statuses(d: Delver) -> void:
+	if d.numb_ticks > 0:
+		d.numb_ticks -= 1
+	if d.chill_ticks > 0:
+		d.chill_ticks -= 1
+	if d.root_ticks > 0:
+		d.root_ticks -= 1
+		if d.root_ticks == 0:
+			d.root_immune = Delver.HARD_CONTROL_IMMUNE
+	elif d.root_immune > 0:
+		d.root_immune -= 1
+	if d.poison_ticks > 0:
+		d.poison_ticks -= 1
+		d.poison_age += 1
+		if d.poison_age % Delver.POISON_EVERY == 0:
+			var pulse := 3 if int(rift.get("band", 1)) >= 4 else 2
+			_lose_hp(d, pulse, -1, d.poison_by, true)
+
+
+## A monster's attack lands on a delver (Ai calls this on each active tick it hits).
+func monster_hits(d: Delver, m: Monster, atk: Dictionary) -> void:
+	if hurt_delver(d, int(atk.get("damage", 10)), m, String(atk.get("type", "slashing"))) and d.alive():
+		var rider: Dictionary = atk.get("rider", {})
+		if not rider.is_empty():
+			_afflict(d, String(rider.get("status", "")), int(rider.get("ticks", 0)), m.kind)
+
+
+func _afflict(d: Delver, status: String, base: int, by: String) -> void:
+	var ticks := d.afflict(status, base, by)
+	if ticks > 0:
+		emit({"type": "status", "target": d.slot, "status": status, "ticks": ticks})
+
+
+func _shot_hits(p: Projectile, d: Delver) -> void:
+	p.alive = false
+	if _hurt(d, p.damage, p.monster, p.kind, p.x - Fx.mul(Geo.cos_u(p.dir), 8 << 16), p.y - Fx.mul(Geo.sin_u(p.dir), 8 << 16), p.damage_type) \
+			and d.alive() and not p.rider.is_empty():
+		_afflict(d, p.rider, p.rider_ticks, p.kind)
+
+
+## A monster's projectile leaves on its first active tick.
+func loose_monster_shot(m: Monster, atk: Dictionary) -> void:
+	projectiles.append(Projectile.shot(_next_id, m, atk))
+	_next_id += 1
+
+
+## Attack slots (Monster Behaviours rule 9): two per delver, only one holding a heavy. Taken when
+## intent begins; monsters act in id order, so free slots go to the lowest id.
+func take_slot(m: Monster, d: Delver, atk: Dictionary) -> bool:
+	var heavy := String(atk.get("hit", "light")) == "heavy"
+	if d.attackers.size() >= Delver.ATTACK_SLOTS or (heavy and d.heavy_attacker >= 0):
+		return false
+	d.attackers.append(m.id)
+	if heavy:
+		d.heavy_attacker = m.id
+	m.holds_slot = d.slot
+	return true
+
+
+## Frees the attack slot a monster holds (when its recovery begins, or it is staggered or falls).
+func free_slot_of(m: Monster) -> void:
+	if m.holds_slot < 0:
+		return
+	var d := delvers[m.holds_slot]
+	d.attackers.erase(m.id)
+	if d.heavy_attacker == m.id:
+		d.heavy_attacker = -1
+	m.holds_slot = -1
+
+
+func lay_snare(m: Monster) -> void:
+	snares.append(Snare.lay(_next_id, m, m.def.get("snare", {})))
+	snares[-1].laid_at = tick
+	_next_id += 1
+	emit({"type": "snare", "id": snares[-1].id, "x": m.x, "y": m.y})
+
+
+## Snares arm, spring on the first delver within their radius (lowest slot), lapse, or are
+## disarmed by a delver holding Interact from beside them for their disarm ticks.
+func _step_snares(inputs: PackedByteArray) -> void:
+	for s in snares:
+		if s.laid_at == tick:
+			continue
+		if s.arm_left > 0:
+			s.arm_left -= 1
+			continue
+		s.life_left -= 1
+		if s.owner_slot >= 0:
+			for m in monsters:
+				if m.alive() and Geo.dist2_px(m.x, m.y, s.x, s.y) <= s.radius * s.radius:
+					s.alive = false
+					if m.boss():
+						m.numb(s.boss_numb)
+						emit({"type": "status", "target": m.id, "status": "numb", "ticks": m.numb_ticks})
+					elif m.root(s.root):
+						emit({"type": "status", "target": m.id, "status": "root", "ticks": m.root_ticks})
+					emit({"type": "snare_sprung", "id": s.id, "monster": m.id})
+					break
+			if s.alive and s.life_left <= 0:
+				s.alive = false
+			continue
+		# A goblin snare (Hazards): stepped on, it warns for 15 ticks, then roots whoever stands in it.
+		if s.spring_left > 0:
+			s.spring_left -= 1
+			if s.spring_left == 0:
+				s.alive = false
+				for d in delvers:
+					if d.alive() and Geo.dist2_px(d.x, d.y, s.x, s.y) <= s.radius * s.radius:
+						_afflict(d, "root", s.root, s.by)
+						emit({"type": "snare_sprung", "id": s.id, "slot": d.slot})
+						break
+			continue
+		for d in delvers:
+			if d.alive() and Geo.dist2_px(d.x, d.y, s.x, s.y) <= s.radius * s.radius:
+				s.spring_left = s.spring
+				emit({"type": "snare_triggered", "id": s.id, "slot": d.slot, "ticks": s.spring})
+				break
+		if s.spring_left > 0:
+			continue
+		var holder := -1
+		for d in delvers:
+			var at := d.slot * SimInput.SIZE
+			var interact := at + SimInput.SIZE <= inputs.size() and (inputs[at + 2] & SimInput.INTERACT) != 0
+			if d.alive() and interact and Geo.dist2_px(d.x, d.y, s.x, s.y) <= Snare.BESIDE_PX * Snare.BESIDE_PX:
+				holder = d.slot
+				break
+		if holder >= 0 and holder == s.disarm_slot:
+			s.disarm_ticks += 1
+		else:
+			s.disarm_slot = holder
+			s.disarm_ticks = 1 if holder >= 0 else 0
+		if s.disarm_ticks >= s.disarm:
+			s.alive = false
+			emit({"type": "snare_disarmed", "id": s.id, "slot": holder})
+		elif s.life_left <= 0:
+			s.alive = false
+	var kept: Array[Snare] = []
+	for s in snares:
+		if s.alive:
+			kept.append(s)
+	snares = kept
 
 
 # ------------------------------------------------------------------ world
 
 ## Telegraphs are derived from monster state each tick, so they are not part of the hash.
+## One per monster in its wind-up, with the locked shape: "cone" (range, arc as a half-angle in
+## angle units), "line" (length, width), "circle" (radius, its centre `ahead` px along the aim),
+## "projectile" (range) or "snare".
 func _build_telegraphs() -> void:
 	telegraphs.clear()
+	for mk in marks:
+		telegraphs.append({"monster": int(mk["by"]), "shape": "circle", "x": int(mk["x"]), "y": int(mk["y"]), "aim": 0,
+				"radius": int(mk["radius"]), "elapsed": int(mk["total"]) - (int(mk["land"]) - tick), "total": int(mk["total"]), "hit": "heavy"})
 	for m in monsters:
-		if m.state == Monster.ST_WINDUP:
+		if m.state == Monster.ST_WINDUP and String(m.def.get("behaviour", "")) == "warden":
+			_warden_telegraph(m)
+		elif m.state == Monster.ST_WINDUP:
 			var atk := m.attack()
-			telegraphs.append({
-				"monster": m.id, "shape": "arc", "x": m.x, "y": m.y, "aim": m.aim,
-				"range": int(atk.get("range", 20)), "arc": int(atk.get("arc", 40)),
-				"elapsed": m.state_ticks, "total": int(atk.get("windup", 15)),
-			})
+			var shape := "snare" if m.attack_index == Monster.ATTACK_SNARE else String(atk.get("shape", "cone"))
+			var t := {
+				"monster": m.id, "shape": shape, "x": m.lock_x, "y": m.lock_y, "aim": m.aim,
+				"elapsed": m.state_ticks, "total": int(atk.get("windup", 12)), "hit": String(atk.get("hit", "")),
+			}
+			for key: String in ["range", "arc", "length", "width", "radius", "ahead"]:
+				if atk.has(key):
+					t[key] = int(atk[key])
+			telegraphs.append(t)
 
 
+## The telegraph of a warden's move under way, with its locked shape.
+func _warden_telegraph(m: Monster) -> void:
+	var phase: Dictionary = (m.def.get("phases", []) as Array)[m.w_phase]
+	var entry: Dictionary = phase["rotation"][m.w_act]
+	var mv: Dictionary = (m.def.get("moves", {}) as Dictionary).get(String(entry["do"]), {})
+	var t := {"monster": m.id, "x": m.lock_x, "y": m.lock_y, "aim": m.aim, "hit": String(mv.get("hit", "heavy")),
+			"elapsed": m.w_clock - int(entry["at"]), "total": int(mv.get("telegraph", 0))}
+	match String(mv.get("kind", "")):
+		"cone":
+			t["shape"] = "cone"
+			t["range"] = int(mv.get("range", 72))
+			t["arc"] = int(mv.get("arc", 32))
+		"charge":
+			t["shape"] = "line"
+			t["length"] = Fx.isqrt(Geo.dist2_px(m.lock_x, m.lock_y, m.w_end_x, m.w_end_y)) + m.radius
+			t["width"] = int(mv.get("width", 32))
+			if m.w_charge_pillar >= 0:
+				var c := _pillar_centre(m.w_charge_pillar)
+				telegraphs.append({"monster": m.id, "shape": "circle", "x": c[0], "y": c[1], "aim": 0,
+						"radius": int((mv.get("shards", {}) as Dictionary).get("radius", 40)), "elapsed": t["elapsed"], "total": t["total"], "hit": "light"})
+		"howl":
+			t["shape"] = "hall"
+		_:
+			return
+	telegraphs.append(t)
+
+
+## How a run ends (contract C1). A sealed rift: the warden's death sets clearTick, makes the
+## outcome "clear" and opens the spoils window, in which no monster acts; the run ends when it
+## closes. Reaching the time limit first is an enrage. Any other rift: clearTick is the warden's
+## death tick if it has one, and the run ends only at the timer ("timeout") or at a wipe.
+## A wipe or an enrage opens no window.
 func _check_outcome() -> void:
+	if spoils_end != 0:
+		if tick >= spoils_end:
+			_end()
+		return
+	if clear_tick == 0:
+		var had_boss := false
+		var boss_alive := false
+		for m in monsters:
+			if _is_boss(m):
+				had_boss = true
+				boss_alive = boss_alive or m.alive()
+		if had_boss and not boss_alive:
+			clear_tick = tick
 	var any_delver := false
 	for d in delvers:
 		if d.alive():
 			any_delver = true
 			break
-	var any_monster := false
-	for m in monsters:
-		if m.alive():
-			any_monster = true
-			break
 	if not any_delver:
 		outcome = OUT_WIPE
-	elif not any_monster:
+		if sealed():
+			clear_tick = 0
+		_end()
+	elif sealed() and clear_tick != 0:
 		outcome = OUT_CLEAR
-	elif tick >= time_limit:
-		outcome = OUT_TIMEOUT
-	if outcome != OUT_RUNNING:
-		emit({"type": "over", "outcome": OUTCOME_NAMES[outcome]})
+		spoils_end = tick + SPOILS_TICKS
+		emit({"type": "spoils", "ticks": SPOILS_TICKS})
+		_release_spoils()
+	elif tick >= (enrage_tick() if sealed() else time_limit):
+		outcome = OUT_ENRAGE if sealed() else OUT_TIMEOUT
+		_end()
+
+
+func _end() -> void:
+	over = true
+	emit({"type": "over", "outcome": OUTCOME_NAMES[outcome]})

@@ -2,9 +2,9 @@
 id: T-028
 title: "The Lantern Caves: room system, six seeded rooms, the 10-minute timer"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "andria+claude"
+claimed: 2026-11-27 21:02 UTC
 touches: [game/sim/, game/data/rifts.json, game/data/monsters.json]
 depends: [T-007, T-025, T-026]
 ---
@@ -15,7 +15,7 @@ Meets C1 and C7 (rifts.json rift 2, kind floor, time_limit 18,000). A room syste
 
 ## Definition of done
 
-- [ ] One seed always gives the same six rooms; a solo pilot meets all three types on 10 seeds; the run ends at tick 18,000 with every living delver returned and C11 filled
+- [x] One seed always gives the same six rooms; a solo pilot meets all three types on 10 seeds; the run ends at tick 18,000 with every living delver returned and C11 filled
 
 ## Notes
-
+- 2026-11-27 21:10 UTC: Done on sim/T-028-lantern-caves (stacked on T-006; 836 checks; SIM_VERSION 8). 'Meets all three types' is tested with an explorer that walks the rooms in depth order; the fighting Pilot cannot survive the floor solo (see the message to lead).

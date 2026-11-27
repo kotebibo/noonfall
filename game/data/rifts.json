@@ -1,6 +1,6 @@
 {
   "training": {
-    "number": 0, "name": "Training Yard",
+    "number": 0, "name": "Training Yard", "kind": "training", "floor": 0, "band": 0,
     "arena": { "w": 480, "h": 288 },
     "time_limit": 5400,
     "starts": [
@@ -11,5 +11,269 @@
       { "kind": "goblin", "x": 380, "y": 96, "role": "normal" },
       { "kind": "goblin", "x": 380, "y": 192, "role": "normal" }
     ]
+  },
+  "lantern_caves": {
+    "number": 2, "name": "The Lantern Caves", "kind": "floor", "floor": 1, "band": 1, "zone": "north",
+    "time_limit": 18000,
+    "layout": { "cols": 4, "rows": 3, "rooms": 6, "cell_w": 32, "cell_h": 20 },
+    "roles": {
+      "entry": { "packs": [] },
+      "first_fight": { "packs": [ { "kind": "goblin", "count": 2 } ] },
+      "gallery": { "packs": [ { "kind": "goblin", "count": 1 }, { "kind": "goblin_slinger", "count": 2 } ] },
+      "kennel": { "packs": [ { "kind": "razorhound", "count": 3 } ] },
+      "cache": { "packs": [], "snares": 1 },
+      "rift_chamber": { "packs": [ { "kind": "goblin", "count": 2 }, { "kind": "goblin_slinger", "count": 1 }, { "kind": "razorhound", "count": 1 } ], "rift": 1 }
+    }
+  },
+  "rimehollow": {
+    "number": 1,
+    "name": "The Rimehollow",
+    "kind": "sealed",
+    "floor": 1,
+    "band": 1,
+    "time_limit": 14400,
+    "room_budget": 3600,
+    "enrage": 10800,
+    "seal_after": 90,
+    "map": {
+      "w": 32,
+      "h": 82,
+      "rooms": [
+        {
+          "id": "tunnel",
+          "x": 13,
+          "y": 57,
+          "w": 6,
+          "h": 24
+        },
+        {
+          "id": "hall",
+          "x": 6,
+          "y": 41,
+          "w": 20,
+          "h": 14
+        },
+        {
+          "id": "den",
+          "x": 4,
+          "y": 23,
+          "w": 24,
+          "h": 16
+        },
+        {
+          "id": "arena",
+          "x": 2,
+          "y": 1,
+          "w": 28,
+          "h": 20
+        }
+      ],
+      "doors": [
+        {
+          "id": "tunnel_hall",
+          "x": 15,
+          "y": 55,
+          "w": 2,
+          "h": 2,
+          "opens": "always"
+        },
+        {
+          "id": "hall_den",
+          "x": 15,
+          "y": 39,
+          "w": 2,
+          "h": 2,
+          "opens": "hall_clear_and_lit"
+        },
+        {
+          "id": "den_arena",
+          "x": 15,
+          "y": 21,
+          "w": 2,
+          "h": 2,
+          "opens": "den_clear"
+        }
+      ],
+      "braziers": [
+        {
+          "id": "H1",
+          "x": 10,
+          "y": 47,
+          "room": "hall"
+        },
+        {
+          "id": "H2",
+          "x": 21,
+          "y": 47,
+          "room": "hall"
+        },
+        {
+          "id": "D1",
+          "x": 15,
+          "y": 31,
+          "room": "den"
+        },
+        {
+          "id": "A1",
+          "x": 6,
+          "y": 4,
+          "room": "arena"
+        },
+        {
+          "id": "A2",
+          "x": 25,
+          "y": 4,
+          "room": "arena"
+        },
+        {
+          "id": "A3",
+          "x": 25,
+          "y": 17,
+          "room": "arena"
+        },
+        {
+          "id": "A4",
+          "x": 6,
+          "y": 17,
+          "room": "arena"
+        }
+      ],
+      "pillars": [
+        [
+          15,
+          5
+        ],
+        [
+          21,
+          10
+        ],
+        [
+          15,
+          15
+        ],
+        [
+          9,
+          10
+        ]
+      ],
+      "spawn_row": 79,
+      "points": {
+        "hall": [
+          [
+            9,
+            43
+          ],
+          [
+            22,
+            43
+          ],
+          [
+            15,
+            50
+          ]
+        ],
+        "den": [
+          [
+            7,
+            25
+          ],
+          [
+            24,
+            25
+          ],
+          [
+            7,
+            36
+          ],
+          [
+            24,
+            36
+          ],
+          [
+            11,
+            30
+          ],
+          [
+            20,
+            30
+          ]
+        ]
+      },
+      "packs": {
+        "hall": [
+          {
+            "kind": "yeti",
+            "count": 1
+          }
+        ],
+        "den": [
+          {
+            "kind": "yeti",
+            "count": 2
+          }
+        ]
+      },
+      "warden": {
+        "kind": "hoarfang",
+        "x": 256,
+        "y": 176
+      }
+    },
+    "braziers": {
+      "light_px": 24,
+      "channel": 24,
+      "burn": 1800,
+      "spent": 900,
+      "heat_px": 64
+    },
+    "cold": {
+      "max": 1200,
+      "gain": 2,
+      "loss": 6,
+      "stages": [
+        {
+          "name": "warm",
+          "from": 0,
+          "speed": 100,
+          "recovery": 0,
+          "cold_taken": 100,
+          "dodge": 25
+        },
+        {
+          "name": "shivering",
+          "from": 300,
+          "speed": 90,
+          "recovery": 0,
+          "cold_taken": 100,
+          "dodge": 25
+        },
+        {
+          "name": "stiff",
+          "from": 600,
+          "speed": 80,
+          "recovery": 2,
+          "cold_taken": 125,
+          "dodge": 25
+        },
+        {
+          "name": "frostbitten",
+          "from": 900,
+          "speed": 70,
+          "recovery": 4,
+          "cold_taken": 150,
+          "dodge": 35
+        },
+        {
+          "name": "frozen",
+          "from": 1200,
+          "speed": 70,
+          "recovery": 4,
+          "cold_taken": 150,
+          "dodge": 35,
+          "fixed": 3,
+          "every": 30
+        }
+      ]
+    }
   }
 }

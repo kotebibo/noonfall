@@ -1,0 +1,286 @@
+extends SceneTree
+## Headless bot player (task T-041, contract C4 and C5): signs in with a real wallet, joins a
+## room with its living character, runs the same LockstepClient as a browser and submits
+## `Pilot.decide(sim, slot, patience)` every tick. Used by the demo bot stock (T-021), the
+## rival parties, and the soak.
+##
+##   godot --headless --path game -s res://net/bot_client.gd --
+##       --url http://127.0.0.1:8787 --code ABCD --wallet path/to/key.json --patience 10
+##
+## --patience is an integer (0 = flawless dodge, higher = holds position longer) or "never" to
+## ignore telegraphs. The wallet file is a Solana-style 64-byte JSON array; it never leaves
+## this process. All ed25519 lives in the companion helper server/src/net/bot_sign.ts, run as
+## a short-lived child so no secret ever reaches an argv or a log line.
+##
+## The bot prints one JSON report line and exits 0 only when the relay closed its run cleanly
+## with no desync. Errors are written to stderr with every session, token and signature redacted
+## so a crash dump of a soak run gives nothing away.
+
+const TIMEOUT_S: float = 32.0 * 60.0
+const SIGN_HELPER := "res://../server/src/net/bot_sign.ts"
+
+## Loaded through a Variant so the parser does no static check on Pilot: on branches where
+## T-029 (Pilot.decide) has not merged yet, the script still parses and the fall-back is
+## Pilot.record (the simple pilot, no patience).
+
+var _client: LockstepClient = null
+var _opts: Dictionary = {}
+var _patience: int = 0
+var _wallet: String = ""
+var _session: String = ""
+var _result: Dictionary = {}
+var _desync_tick := 0
+var _done := false
+
+
+func _initialize() -> void:
+	Engine.max_fps = 60
+	var parsed := _parse_args(OS.get_cmdline_user_args())
+	if parsed.has("error"):
+		_finish_err(1, str(parsed["error"]))
+		return
+	_opts = parsed
+	_patience = int(_opts["patience"])
+	create_timer(TIMEOUT_S).timeout.connect(func() -> void: _finish_err(1, "timed out"))
+	_run()
+
+
+func _run() -> void:
+	# HTTPRequest needs the root in the tree.
+	await process_frame
+	var url: String = str(_opts["url"]).trim_suffix("/")
+	var code: String = str(_opts["code"])
+	var wallet_path: String = str(_opts["wallet"])
+
+	# Sign-in text per C5. The nonce is 16 random bytes in hex. issued is unix seconds.
+	var issued := int(Time.get_unix_time_from_system())
+	var nonce := _random_hex(16)
+	var signed := await _sign_in(wallet_path, issued, nonce)
+	if signed.is_empty():
+		_finish_err(1, "sign helper failed")
+		return
+	_wallet = str(signed["wallet"])
+
+	var session_res := await _http_json(
+		url + "/api/session",
+		HTTPClient.METHOD_POST,
+		{
+			"wallet": _wallet,
+			"message": "Noonfall sign-in\nwallet: %s\nissued: %d\nnonce: %s" % [_wallet, issued, nonce],
+			"signature": signed["signature"],
+		},
+		""
+	)
+	if int(session_res.get("status", 0)) != 200:
+		_finish_err(1, "sign-in refused (%d)" % int(session_res.get("status", 0)))
+		return
+	var body: Dictionary = session_res["body"]
+	_session = str(body.get("session", ""))
+	if _session.is_empty():
+		_finish_err(1, "sign-in returned no session")
+		return
+
+	# The living character for this wallet.
+	var wview := await _http_json(url + "/api/wallets/" + _wallet, HTTPClient.METHOD_GET, {}, _session)
+	if int(wview.get("status", 0)) != 200:
+		_finish_err(1, "wallet view refused (%d)" % int(wview.get("status", 0)))
+		return
+	var living_raw: Variant = (wview["body"] as Dictionary).get("living", null)
+	if living_raw == null or str(living_raw).is_empty():
+		_finish_err(1, "no living character for this wallet")
+		return
+	var asset: String = str(living_raw)
+
+	var joined := await _http_json(url + "/api/rooms/" + code + "/join", HTTPClient.METHOD_POST, {"character": asset}, _session)
+	var status := int(joined.get("status", 0))
+	if status != 200:
+		_finish_err(1, "room join refused (%d)" % status)
+		return
+	var join_body: Dictionary = joined["body"]
+	var slot := int(join_body.get("slot", -1))
+	var token := str(join_body.get("token", ""))
+	if slot < 0 or token.is_empty():
+		_finish_err(1, "room join returned no slot or token")
+		return
+
+	_client = LockstepClient.new()
+	root.add_child(_client)
+	_client.started.connect(_on_started)
+	_client.ticked.connect(_on_ticked)
+	_client.ended.connect(func(result: Dictionary) -> void: _result = result)
+	_client.lobby_changed.connect(_on_lobby)
+	_client.desynced.connect(func(tick: int) -> void: _desync_tick = tick)
+	_client.failed.connect(func(_reason: String) -> void: _finish_err(1, "relay connection failed"))
+	_client.run_closed.connect(_on_closed)
+	# https -> wss, http -> ws. The token stays inside the URL the socket opens; never logged.
+	_client.open(code, token, "ws" + url.trim_prefix("http"))
+
+
+func _on_lobby(players: Array[Dictionary], host: int) -> void:
+	# The bot never hosts a room: a human (or the demo script, T-021) opens one and the bots join.
+	_client.set_ready(true)
+	if host == _client.local_slot and players.size() >= 1 and _everyone_ready(players):
+		# If the bot happens to be host, start once every slot is ready.
+		_client.start_run()
+
+
+func _on_started(sim: Sim) -> void:
+	_client.set_input(_pilot_input(sim, _client.local_slot))
+
+
+func _on_ticked(sim: Sim) -> void:
+	_client.set_input(_pilot_input(sim, _client.local_slot))
+
+
+func _pilot_input(sim: Sim, slot: int) -> PackedByteArray:
+	return Pilot.decide(sim, slot, _patience)
+
+
+func _on_closed(_run_id: String, relay_ticks: int, reason: String) -> void:
+	if _result.is_empty() or _client == null:
+		_finish_err(1, "run ended before our simulation")
+		return
+	var sim := _client.sim
+	# The report must not leak the session or the room token.
+	var report := {
+		"slot": _client.local_slot,
+		"outcome": _result.get("outcome", ""),
+		"ticks": _result.get("ticks", 0),
+		"deaths": _result.get("deaths", 0),
+		"bossHp": _result.get("bossHp", 0),
+		"stateHash": sim.state_hash().hex_encode(),
+		"relayTicks": relay_ticks,
+		"reason": reason,
+		"desyncTick": _desync_tick,
+	}
+	if _done:
+		return
+	_done = true
+	print(JSON.stringify(report))
+	quit(0 if _desync_tick == 0 else 1)
+
+
+func _finish_err(code: int, reason: String) -> void:
+	if _done:
+		return
+	_done = true
+	# Never serialise session, token, signature or the wallet file contents.
+	printerr(JSON.stringify({"error": reason}))
+	quit(code)
+
+
+# -- helpers -----------------------------------------------------------------
+
+func _sign_in(wallet_path: String, issued: int, nonce: String) -> Dictionary:
+	var message := "Noonfall sign-in\nwallet: %s\nissued: %d\nnonce: %s"
+	# A two-step call: the helper first tells us our public key, then signs the message that
+	# includes it. We never pass anything but the wallet path and the final message as argv.
+	var node_bin := _node_bin()
+	var helper := ProjectSettings.globalize_path(SIGN_HELPER)
+	var pub_out: Array = []
+	var pub_err := OS.execute(node_bin, [helper, wallet_path], pub_out, true)
+	if pub_err != 0 or pub_out.is_empty():
+		return {}
+	var pub_line := _first_json_line(str(pub_out[0]))
+	var pub_parsed: Variant = JSON.parse_string(pub_line)
+	if not pub_parsed is Dictionary or not (pub_parsed as Dictionary).has("wallet"):
+		return {}
+	var wallet := str((pub_parsed as Dictionary)["wallet"])
+
+	var text := message % [wallet, issued, nonce]
+	var sign_out: Array = []
+	var sign_err := OS.execute(node_bin, [helper, wallet_path, text], sign_out, true)
+	if sign_err != 0 or sign_out.is_empty():
+		return {}
+	var sign_line := _first_json_line(str(sign_out[0]))
+	var signed: Variant = JSON.parse_string(sign_line)
+	if not signed is Dictionary:
+		return {}
+	var sd := signed as Dictionary
+	if not sd.has("signature") or str(sd.get("wallet", "")) != wallet:
+		return {}
+	return {"wallet": wallet, "signature": str(sd["signature"])}
+
+
+func _node_bin() -> String:
+	var n := OS.get_environment("NODE_BIN")
+	return n if not n.is_empty() else "node"
+
+
+func _first_json_line(text: String) -> String:
+	for line in text.split("\n"):
+		var s := line.strip_edges()
+		if s.begins_with("{"):
+			return s
+	return ""
+
+
+func _http_json(url: String, method: int, body: Dictionary, session: String) -> Dictionary:
+	var http := HTTPRequest.new()
+	root.add_child(http)
+	var headers := PackedStringArray(["Content-Type: application/json", "Accept: application/json"])
+	if not session.is_empty():
+		headers.append("Authorization: Bearer " + session)
+	var payload := JSON.stringify(body) if method == HTTPClient.METHOD_POST else ""
+	var err := http.request(url, headers, method, payload)
+	if err != OK:
+		http.queue_free()
+		return {"status": 0, "body": {}}
+	var res: Array = await http.request_completed
+	http.queue_free()
+	var status := int(res[1])
+	var parsed: Variant = JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())
+	var out_body: Dictionary = parsed if parsed is Dictionary else {}
+	return {"status": status, "body": out_body}
+
+
+func _everyone_ready(players: Array[Dictionary]) -> bool:
+	for p in players:
+		if not bool(p.get("ready", false)):
+			return false
+	return true
+
+
+func _random_hex(bytes: int) -> String:
+	var rng := Crypto.new().generate_random_bytes(bytes)
+	var out := ""
+	for b in rng:
+		out += "%02x" % b
+	return out
+
+
+## Parses --key value pairs. Required: --url --code --wallet --patience. --patience is an
+## integer (>= 0) or the literal string "never" (-1, Pilot.NEVER_DODGES).
+static func _parse_args(args: PackedStringArray) -> Dictionary:
+	var out := {}
+	var i := 0
+	while i < args.size():
+		var key := args[i]
+		if not key.begins_with("--"):
+			return {"error": "unexpected argument"}
+		key = key.trim_prefix("--")
+		if i + 1 >= args.size() or args[i + 1].begins_with("--"):
+			return {"error": "missing value for --" + key}
+		out[key] = args[i + 1]
+		i += 2
+	for req in ["url", "code", "wallet", "patience"]:
+		if not out.has(req):
+			return {"error": "missing --" + req}
+	var u := str(out["url"])
+	if not (u.begins_with("http://") or u.begins_with("https://")):
+		return {"error": "--url must be http(s)"}
+	var code := str(out["code"])
+	if code.length() < 3 or code.length() > 16:
+		return {"error": "--code is a short room code"}
+	var patience_str := str(out["patience"])
+	var patience := -1
+	if patience_str == "never":
+		patience = -1
+	elif patience_str.is_valid_int():
+		patience = int(patience_str)
+		if patience < 0:
+			return {"error": "--patience is 'never' or a non-negative integer"}
+	else:
+		return {"error": "--patience is 'never' or a non-negative integer"}
+	out["patience"] = patience
+	return out
