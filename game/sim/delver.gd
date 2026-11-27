@@ -35,6 +35,9 @@ const GUARD_FRONT := 64          # a raised shield covers the front 180 degrees
 const WINDED_BELOW_PCT := 10     # exhausted under 10% of max stamina...
 const WINDED_UNTIL_PCT := 25     # ...until back to 25% (Stamina and Soul Power)
 const ACTIVE_KEY := SimInput.SKILL_3   # R, the class active (Controls and Feel: bit 6)
+## Cumulative XP for levels 2 to 10 (canon section 5). Level = number of essence slots.
+const XP_TABLE: Array[int] = [3, 9, 22, 50, 90, 150, 240, 370, 550]
+const MAX_LEVEL := 10
 const RADIUS := 6                # collision radius in pixels
 
 # identity (fixed at creation, pinned by the sheet hash)
@@ -119,6 +122,20 @@ static func level_soul(lvl: int) -> int:
 	for l in range(2, lvl + 1):
 		bonus += SOUL_PER_LEVEL_LOW if l <= 5 else SOUL_PER_LEVEL_HIGH
 	return bonus
+
+
+## The level reached with `total` XP: 1 plus every threshold met, at most 10.
+static func level_for(total: int) -> int:
+	var lvl := 1
+	for need in XP_TABLE:
+		if total >= need:
+			lvl += 1
+	return mini(lvl, MAX_LEVEL)
+
+
+## True when this delver has killed a monster of `kind` before, on any descent or in this run.
+func has_killed(kind: String) -> bool:
+	return (sheet.get("firstKills", []) as Array).has(kind) or first_kills_run.has(kind)
 
 
 func stat(code: String) -> int:

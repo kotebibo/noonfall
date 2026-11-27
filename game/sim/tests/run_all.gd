@@ -19,7 +19,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "dc08ccac00388c79bda4604513a6f4a291fc2d51e25aec879cb45f0818f8a02f"
+const GOLDEN_HASH := "d13d7e79766cf99f78c01dab83ea640cdd42e6fd569f25e54519bfc26ec3674c"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -33,7 +33,7 @@ func _init() -> void:
 		"determinism", "replay_matches_live_run",
 		"replay_detects_tampering", "run_ends", "descent_results", "sealed_rift_ends", "class_table",
 		"weapon_timing", "guard", "shield_bash", "sidestep", "pinning_shot", "rear_arc", "steady_aim",
-		"winded_refuses", "dodge_and_stamina",
+		"winded_refuses", "first_kills_and_levels", "dodge_and_stamina",
 		"golden_run", "no_forbidden_calls",
 	]:
 		_current = test
@@ -837,6 +837,97 @@ func _test_winded_refuses() -> void:
 	d.stamina30 = 33 * 30
 	_press(sim, 0)
 	_check(not d.winded, "recovered at 25% (33 of 132)")
+
+
+## A fresh level-1 character from a Baseline: no XP, no first kills, no essences.
+static func _fresh(id: String) -> Dictionary:
+	var s := Content.baseline(id).duplicate(true)
+	s["level"] = 1
+	s["xp"] = 0
+	s["firstKills"] = []
+	s["essences"] = []
+	return s
+
+
+static func _arena_sheets(sheets: Array, starts: Array, spawns: Array) -> Sim:
+	var rifts := Content.table("rifts")
+	rifts["test_arena"] = {
+		"number": 990, "name": "Test", "kind": "training", "floor": 1, "band": 1, "time_limit": 100000,
+		"arena": {"w": 480, "h": 288}, "starts": starts, "monsters": spawns,
+	}
+	var party: Array = []
+	for slot in sheets.size():
+		party.append({"slot": slot, "sheet": sheets[slot]})
+	var sim := Sim.create({"seed": _seed(32), "rift": 990, "party": party})
+	rifts.erase("test_arena")
+	return sim
+
+
+## Fells `m` with one blow from `slot`; the events list then holds only what that kill caused.
+static func _kill(sim: Sim, slot: int, m: Monster) -> void:
+	sim.events.clear()
+	m.hp = 1
+	sim._hit_monster(sim.delvers[slot], m, 100)
+
+
+func _test_first_kills_and_levels() -> void:
+	var cave := [
+		{"kind": "goblin", "x": 120, "y": 100, "role": "normal"},
+		{"kind": "goblin_slinger", "x": 120, "y": 110, "role": "normal"},
+		{"kind": "razorhound", "x": 120, "y": 120, "role": "normal"},
+		{"kind": "goblin", "x": 120, "y": 130, "role": "normal"},
+	]
+	var sim := _arena_sheets([_fresh("striker_b1")], [{"x": 100, "y": 100}], cave)
+	var d := sim.delvers[0]
+	var soul := d.soul
+	d.hp -= 20
+	_kill(sim, 0, sim.monsters[0])
+	_eq([d.xp, d.level], [1, 1], "the first Goblin pays 1")
+	_eq(_count(sim, "first_kill"), 1, "a first_kill event")
+	_eq(sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "xp")[0]["why"], "first_kill", "xp says why")
+	_kill(sim, 0, sim.monsters[1])
+	_eq([d.xp, d.level], [2, 1], "the first Slinger pays 1")
+	_kill(sim, 0, sim.monsters[2])
+	_eq([d.xp, d.level], [3, 2], "the third first kill gives 3 XP and level 2")
+	var lv := sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "level")
+	_check(lv.size() == 1 and int(lv[0]["level"]) == 2 and int(lv[0]["tick"]) == sim.tick, "level 2 lands on the tick of the third kill")
+	_eq(d.max_soul, 20 + 5 + 10, "level 2 adds 10 max soul power")
+	_eq(d.soul, soul + 10, "and its soul power at once")
+	_eq(d.hp, 168 - 20, "health is not refilled")
+	_kill(sim, 0, sim.monsters[3])
+	_eq(d.xp, 3, "a second Goblin pays nothing")
+	_eq(_count(sim, "first_kill"), 0, "and is no first kill")
+	var res: Dictionary = sim.result()["delvers"][0]
+	_eq(res["firstKills"], ["goblin", "goblin_slinger", "razorhound"], "C11 lists the first kills in monster-number order")
+	_eq([int(res["xpGained"]), int(res["xp"]), int(res["level"])], [3, 3, 2], "C11 XP and level")
+	# A type already in the sheet pays nothing.
+	var vet := _arena_sheets([Content.baseline("striker_b1").duplicate(true)], [{"x": 100, "y": 100}], cave)
+	_kill(vet, 0, vet.monsters[0])
+	_eq(vet.delvers[0].xp, 3, "a monster already in the sheet's firstKills pays nothing")
+	# Presence: within 240 px shares, 241 px does not; the killing blow does not matter.
+	var party := _arena_sheets([_fresh("vanguard_b1"), _fresh("ranger_b1"), _fresh("striker_b1")],
+			[{"x": 100, "y": 100}, {"x": 340, "y": 100}, {"x": 341, "y": 100}],
+			[{"kind": "goblin", "x": 100, "y": 100, "role": "normal"}])
+	_kill(party, 0, party.monsters[0])
+	_eq([party.delvers[0].xp, party.delvers[1].xp, party.delvers[2].xp], [1, 1, 0], "240 px earns it, 241 px does not")
+	# The Rimehollow: the Yeti (grade 7) pays 3 and Hoarfang, a warden, 3 on every kill.
+	var rift := [
+		{"kind": "yeti", "x": 120, "y": 100, "role": "normal"},
+		{"kind": "hoarfang", "x": 120, "y": 120, "role": "warden"},
+		{"kind": "hoarfang", "x": 120, "y": 140, "role": "warden"},
+	]
+	var lvl2 := _arena_sheets([Content.baseline("ranger_b1").duplicate(true)], [{"x": 100, "y": 100}], rift)
+	var r := lvl2.delvers[0]
+	_kill(lvl2, 0, lvl2.monsters[0])
+	_eq(r.xp, 6, "the first Yeti pays 3")
+	_kill(lvl2, 0, lvl2.monsters[1])
+	_eq([r.xp, r.level], [9, 3], "the Yeti and Hoarfang take a level-2 delver to 9 XP and level 3")
+	_eq(lvl2.events.filter(func(e: Dictionary) -> bool: return e["type"] == "xp")[0]["why"], "warden", "a warden's XP says warden")
+	_kill(lvl2, 0, lvl2.monsters[2])
+	_eq(r.xp, 12, "a warden pays again on every kill")
+	_eq(lvl2.result()["delvers"][0]["firstKills"], ["yeti"], "a warden is not a first kill")
+	_eq(Delver.level_for(549), 9, "549 XP is level 9")
+	_eq(Delver.level_for(100000), 10, "the cap is 10")
 
 
 func _test_dodge_and_stamina() -> void:

@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 3           # bump on ANY change that alters results (2 = character sheets, 3 = classes)
+const SIM_VERSION := 4           # bump on ANY change that alters results (2 = sheets, 3 = classes, 4 = XP)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]
 const MEMBER_KEYS: Array[String] = ["sheet", "slot"]
@@ -17,6 +17,11 @@ const OUT_TIMEOUT := 4
 const OUTCOME_NAMES: Array[String] = ["running", "clear", "wipe", "enrage", "timeout"]
 
 const FIRST_ENTITY_ID := 16      # ids 0..4 are the delvers' slots
+const XP_RANGE_PX := 240         # party members this close to a kill share its XP
+const WARDEN_XP := 3
+const WARDEN_XP_DEEP := 5        # floors 8 and deeper
+const DEEP_FLOOR := 8
+const LORD_XP := 15
 
 # read-only views for presentation
 var tick: int = 0
@@ -411,7 +416,44 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int) -> int:
 		m.hp = 0
 		m.state = Monster.ST_DEAD
 		emit({"type": "death", "target": m.id})
+		_monster_fell(m, d)
 	return amount
+
+
+## A kill's experience (Levelling and Experience). Every living delver within 240 px of the
+## monster is credited on their own record, whoever struck the blow. A warden pays 3 (5 on
+## floors 8 and deeper) and a floor lord 15 on every kill; any other monster pays its grade's
+## value (grade 9: 1 ... grade 1: 9) on each delver's first kill of its type, ever.
+func _monster_fell(m: Monster, _killer: Delver) -> void:
+	for d in delvers:
+		if not d.alive() or Geo.dist2_px(d.x, d.y, m.x, m.y) > XP_RANGE_PX * XP_RANGE_PX:
+			continue
+		if m.role == "warden":
+			_gain_xp(d, WARDEN_XP_DEEP if int(rift.get("floor", 0)) >= DEEP_FLOOR else WARDEN_XP, "warden")
+		elif m.role == "lord":
+			_gain_xp(d, LORD_XP, "lord")
+		elif not d.has_killed(m.kind):
+			d.first_kills_run.append(m.kind)
+			d.first_kills_run.sort_custom(func(a: String, b: String) -> bool:
+				return int(Content.monster(a).get("number", 0)) < int(Content.monster(b).get("number", 0)))
+			emit({"type": "first_kill", "slot": d.slot, "monster": m.kind})
+			_gain_xp(d, 10 - int(m.def.get("grade", 9)), "first_kill")
+
+
+## XP lands at once; a threshold crossed opens a slot and its soul power on this tick.
+## Health is not refilled. Soul power rises by what the level adds, to the new maximum.
+func _gain_xp(d: Delver, amount: int, why: String) -> void:
+	if amount <= 0:
+		return
+	d.xp += amount
+	emit({"type": "xp", "slot": d.slot, "amount": amount, "why": why})
+	var reached := Delver.level_for(d.xp)
+	while d.level < reached:
+		d.level += 1
+		var max_before := d.max_soul
+		d.max_soul = Delver.BASE_SOUL + d.stat("SOUL") + Delver.level_soul(d.level)
+		d.soul += d.max_soul - max_before
+		emit({"type": "level", "slot": d.slot, "level": d.level})
 
 
 ## Rear Arc: x125% from a monster's rear half. Steady Aim: x115% on a target more than 96 px away.
