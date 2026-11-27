@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "d13d7e79766cf99f78c01dab83ea640cdd42e6fd569f25e54519bfc26ec3674c"
+const GOLDEN_HASH := "b8801c587d9cd780d7f39e14a3dc6fa19c7c8e7af273487e4f9d0da39286c098"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -34,8 +34,8 @@ func _init() -> void:
 		"determinism", "replay_matches_live_run",
 		"replay_detects_tampering", "run_ends", "descent_results", "sealed_rift_ends", "class_table",
 		"weapon_timing", "guard", "shield_bash", "sidestep", "pinning_shot", "rear_arc", "steady_aim",
-		"winded_refuses", "first_kills_and_levels", "dodge_and_stamina",
-		"pilot_decide", "pilot_run_harness",
+		"winded_refuses", "first_kills_and_levels", "first_lesson_orbs", "orb_blocking", "essence_drops",
+		"dodge_and_stamina", "pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
 	]:
 		_current = test
@@ -930,6 +930,152 @@ func _test_first_kills_and_levels() -> void:
 	_eq(lvl2.result()["delvers"][0]["firstKills"], ["yeti"], "a warden is not a first kill")
 	_eq(Delver.level_for(549), 9, "549 XP is level 9")
 	_eq(Delver.level_for(100000), 10, "the cap is 10")
+
+
+## Steps the run with every delver standing still.
+static func _wait(sim: Sim, ticks: int) -> void:
+	for _k in ticks:
+		sim.step(SimInput.neutral_row(sim.delvers.size()))
+
+
+## Puts the delver on the orb, then steps once.
+static func _touch(sim: Sim, slot: int, o: Orb) -> void:
+	sim.delvers[slot].x = o.x
+	sim.delvers[slot].y = o.y
+	_wait(sim, 1)
+
+
+func _test_first_lesson_orbs() -> void:
+	var cave := [
+		{"kind": "goblin", "x": 140, "y": 60, "role": "normal"},
+		{"kind": "goblin_slinger", "x": 200, "y": 60, "role": "normal"},
+		{"kind": "razorhound", "x": 260, "y": 60, "role": "normal"},
+		{"kind": "goblin", "x": 320, "y": 60, "role": "normal"},
+	]
+	var sim := _arena_sheets([_fresh("striker_b1"), _fresh("ranger_b1")], [{"x": 100, "y": 200}, {"x": 120, "y": 200}], cave)
+	var d := sim.delvers[0]
+	var orb_events := 0
+	for k in 4:
+		_kill(sim, 0, sim.monsters[k])
+		var evs := sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "orb")
+		orb_events += evs.size()
+		for e: Dictionary in evs:
+			_check(int(e["owner"]) in [0, 1], "a first-lesson orb is owned")
+	_eq(orb_events, 6, "three orbs for each of the two delvers: one per grade-9 type, none for the second Goblin")
+	var mine := sim.orbs_for(0)
+	var theirs := sim.orbs_for(1)
+	_eq(mine.size(), 3, "slot 0 sees its three orbs")
+	_eq(theirs.size(), 3, "slot 1 sees its own three")
+	for o in mine:
+		_check(not theirs.has(o), "and never the other's")
+	var essences: Array[String] = []
+	for o in mine:
+		essences.append(o.essence)
+	_eq(essences, ["goblin", "goblin_slinger", "razorhound"] as Array[String], "one orb per type, in drop order")
+	_eq(mine[0].ticks_left, Orb.LIFETIME, "an orb lasts 1,800 ticks")
+	# Slot 1 stands on slot 0's Goblin orb: it is not theirs to take.
+	_touch(sim, 1, mine[0])
+	_check(mine[0].alive, "another delver cannot take an owned orb")
+	# Absorption by touch: the first free slot; a full slot lets the next orb pass.
+	sim.delvers[1].x = 100 << 16
+	_eq(d.level, 2, "three first kills made level 2")
+	var lvl1 := _arena_sheets([_fresh("striker_b1")], [{"x": 100, "y": 200}], cave.slice(0, 3))
+	var hero := lvl1.delvers[0]
+	_kill(lvl1, 0, lvl1.monsters[0])
+	var goblin_orb := lvl1.orbs_for(0)[0]
+	_touch(lvl1, 0, goblin_orb)
+	var absorbs := lvl1.events.filter(func(e: Dictionary) -> bool: return e["type"] == "absorb")
+	_eq(absorbs.size(), 1, "touching its orb absorbs it")
+	_eq([String(absorbs[0]["essence"]), String(absorbs[0]["colour"]), int(absorbs[0]["index"])], ["goblin", "green", 0], "into slot 0, green")
+	_kill(lvl1, 0, lvl1.monsters[1])
+	var slinger_orb := lvl1.orbs_for(0)[0]
+	_touch(lvl1, 0, slinger_orb)
+	_check(slinger_orb.alive and hero.level == 1, "at level 1 the second orb passes through")
+	_kill(lvl1, 0, lvl1.monsters[2])
+	_eq(hero.level, 2, "the third first kill opens a second slot")
+	_touch(lvl1, 0, slinger_orb)
+	_check(not slinger_orb.alive, "now the Slinger orb is absorbed")
+	var hound_orb := lvl1.orbs_for(0)[0]
+	_touch(lvl1, 0, hound_orb)
+	_check(hound_orb.alive, "with both slots full the Razorhound orb passes")
+	var res: Dictionary = lvl1.result()["delvers"][0]
+	_eq(res["essences"], [
+		{"slot": 0, "id": "goblin", "colour": "green", "grade": 9},
+		{"slot": 1, "id": "goblin_slinger", "colour": "grey", "grade": 9},
+	], "each absorbed essence is in C11 with its slot and colour")
+	var left := hound_orb.ticks_left
+	_wait(lvl1, left - 1)
+	_check(hound_orb.alive, "the orb is still there on its last tick")
+	_wait(lvl1, 1)
+	_check(not hound_orb.alive and not lvl1.orbs.has(hound_orb), "and lapses after 1,800 ticks")
+	_check(not lvl1.is_over(), "the run was still going")
+
+
+func _test_orb_blocking() -> void:
+	# A level-3 Striker holding Razorhound and Goblin: a Goblin orb shares Numbing Edge.
+	var s := Content.baseline("striker_b1").duplicate(true)
+	s["level"] = 3
+	s["xp"] = 9
+	var sim := _arena_sheets([s], [{"x": 100, "y": 100}], [_dummy(400, 250)])
+	var d := sim.delvers[0]
+	_eq(sim.free_slot(d), 2, "slots 0 and 1 are filled by the sheet, 2 is free")
+	var dup := Orb.drop(900, "goblin", "green", -1, 100 << 16, 100 << 16)
+	sim.orbs.append(dup)
+	_wait(sim, 1)
+	_check(dup.alive, "an orb sharing a skill passes through")
+	var yeti := Orb.drop(901, "yeti", "white", -1, 100 << 16, 100 << 16)
+	sim.orbs.append(yeti)
+	_wait(sim, 1)
+	_check(not yeti.alive, "a new essence fills the free slot")
+	_eq(d.absorbed[0]["slot"], 2, "slot 2")
+	_eq(Sim._skills("hoarfang", "rainbow"), ["tyrants_hide", "winter_howl", "glacier_charge"] as Array[String], "a rainbow orb grants every active")
+
+
+func _test_essence_drops() -> void:
+	# A veteran (all three cave types in its sheet) kills 400 Goblins: no first lesson, one
+	# 0.5% roll on the loot stream per kill.
+	var spawns: Array = []
+	for k in 400:
+		spawns.append({"kind": "goblin", "x": 20 + (k % 20) * 20, "y": 20 + (k / 20) * 12, "role": "normal"})
+	var sim := _arena_sheets([Content.baseline("striker_b1").duplicate(true)], [{"x": 460, "y": 270}], spawns)
+	var replica := Rng.stream(_seed(32), Rng.STREAM_LOOT)
+	var expected := 0
+	for m in sim.monsters:
+		_kill(sim, 0, m)
+		if replica.chance_bp(50):
+			expected += 1
+	_eq(sim.orbs.size(), expected, "one 0.5%% roll per kill on the loot stream (%d drops)" % expected)
+	for o in sim.orbs:
+		_eq(o.owner, -1, "a normal drop outside a rift is anyone's")
+	# Inside a sealed rift: ten times likelier, owned by the killing blow and held until the
+	# warden falls, then set down beside the owner.
+	var rifts := Content.table("rifts")
+	var yetis: Array = [{"kind": "training_dummy", "x": 440, "y": 270, "role": "warden"}]
+	for k in 100:
+		yetis.append({"kind": "yeti", "x": 20 + (k % 20) * 20, "y": 20 + (k / 20) * 20, "role": "normal"})
+	rifts["test_sealed_drops"] = {
+		"number": 903, "name": "Test", "kind": "sealed", "floor": 1, "band": 1, "time_limit": 100000,
+		"arena": {"w": 480, "h": 288}, "starts": [{"x": 300, "y": 200}], "monsters": yetis,
+	}
+	var rift := Sim.create({"seed": _seed(33), "rift": 903, "party": _party(["ranger_b1"] as Array[String])})
+	rifts.erase("test_sealed_drops")
+	var rift_replica := Rng.stream(_seed(33), Rng.STREAM_LOOT)
+	var rift_expected := 0
+	for k in range(1, rift.monsters.size()):
+		_kill(rift, 0, rift.monsters[k])
+		if rift_replica.chance_bp(500):
+			rift_expected += 1
+	_eq(rift.orbs.size(), rift_expected, "5%% a Yeti inside a rift (%d drops)" % rift_expected)
+	_check(rift_expected > 0, "the seed gives at least one drop to check")
+	for o in rift.orbs:
+		_check(o.owner == 0 and o.held, "held for the killing blow")
+	_eq(rift.orbs_for(0).size(), 0, "nothing is on the ground before the warden falls")
+	_kill(rift, 0, rift.monsters[0])
+	_wait(rift, 1)
+	_eq(rift.orbs_for(0).size(), rift_expected, "the spoils window sets them down")
+	var d := rift.delvers[0]
+	for o in rift.orbs:
+		_check(o.x == d.x + (Sim.SPOILS_OFFSET_PX << 16) and o.y == d.y, "beside their owner")
 
 
 func _test_dodge_and_stamina() -> void:

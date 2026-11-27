@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 4           # bump on ANY change that alters results (2 = sheets, 3 = classes, 4 = XP)
+const SIM_VERSION := 5           # bump on ANY change that alters results (2 = sheets, 3 = classes, 4 = XP, 5 = orbs)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]
 const MEMBER_KEYS: Array[String] = ["sheet", "slot"]
@@ -22,12 +22,16 @@ const WARDEN_XP := 3
 const WARDEN_XP_DEEP := 5        # floors 8 and deeper
 const DEEP_FLOOR := 8
 const LORD_XP := 15
+const FIRST_LESSON_GRADE := 9    # a first kill of a grade-9 type drops its orb for that delver alone
+const RIFT_DROP_MULT := 10       # essence drops are ten times likelier inside a rift
+const SPOILS_OFFSET_PX := 16     # held orbs appear this far east of their owner
 
 # read-only views for presentation
 var tick: int = 0
 var delvers: Array[Delver] = []
 var monsters: Array[Monster] = []
 var projectiles: Array[Projectile] = []
+var orbs: Array[Orb] = []        # read through orbs_for(slot): an owned orb is its owner's alone
 var telegraphs: Array[Dictionary] = []
 var events: Array[Dictionary] = []
 
@@ -95,6 +99,7 @@ func step(inputs: PackedByteArray) -> void:
 	if spoils_end == 0:
 		for m in monsters:
 			Ai.step(self, m)
+	_step_orbs()
 	_build_telegraphs()
 	tick += 1
 	_check_outcome()
@@ -200,17 +205,29 @@ func state_hash() -> PackedByteArray:
 	w.i(deaths)
 	for d in delvers:
 		d.write_state(w)
-	# every other entity in id order: monsters and projectiles, merged by id
-	var mi := 0
-	var pi := 0
-	while mi < monsters.size() or pi < projectiles.size():
-		if pi >= projectiles.size() or (mi < monsters.size() and monsters[mi].id < projectiles[pi].id):
-			monsters[mi].write_state(w)
-			mi += 1
-		else:
-			projectiles[pi].write_state(w)
-			pi += 1
+	# every other entity in id order: each list is in id order, so merge them
+	var lists: Array = [monsters, projectiles, orbs]
+	var at: Array[int] = [0, 0, 0]
+	while true:
+		var pick := -1
+		for k in lists.size():
+			var list: Array = lists[k]
+			if at[k] < list.size() and (pick < 0 or list[at[k]].id < (lists[pick] as Array)[at[pick]].id):
+				pick = k
+		if pick < 0:
+			break
+		(lists[pick] as Array)[at[pick]].write_state(w)
+		at[pick] += 1
 	return w.sha256()
+
+
+## The orbs `slot` can see: those on the ground that are open to anyone or owned by that slot.
+func orbs_for(slot: int) -> Array[Orb]:
+	var out: Array[Orb] = []
+	for o in orbs:
+		if o.open_to(slot):
+			out.append(o)
+	return out
 
 
 # ------------------------------------------------------------------ delvers
@@ -424,7 +441,7 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int) -> int:
 ## monster is credited on their own record, whoever struck the blow. A warden pays 3 (5 on
 ## floors 8 and deeper) and a floor lord 15 on every kill; any other monster pays its grade's
 ## value (grade 9: 1 ... grade 1: 9) on each delver's first kill of its type, ever.
-func _monster_fell(m: Monster, _killer: Delver) -> void:
+func _monster_fell(m: Monster, killer: Delver) -> void:
 	for d in delvers:
 		if not d.alive() or Geo.dist2_px(d.x, d.y, m.x, m.y) > XP_RANGE_PX * XP_RANGE_PX:
 			continue
@@ -438,6 +455,138 @@ func _monster_fell(m: Monster, _killer: Delver) -> void:
 				return int(Content.monster(a).get("number", 0)) < int(Content.monster(b).get("number", 0)))
 			emit({"type": "first_kill", "slot": d.slot, "monster": m.kind})
 			_gain_xp(d, 10 - int(m.def.get("grade", 9)), "first_kill")
+			if int(m.def.get("grade", 9)) == FIRST_LESSON_GRADE:
+				_drop_orb(m, d.slot)
+	if not m.boss():
+		_essence_roll(m, killer)
+
+
+## Every kill of a monster with an essence makes one roll on the loot stream: 0.5% for grades 9
+## to 7, 1% for 6 to 4, 2% for 3 to 1, ten times that inside a rift (Essence Drops). Wardens and
+## floor lords roll their own loot instead. The orb is anyone's, or in a sealed rift the
+## killing blow's, held for the spoils window.
+func _essence_roll(m: Monster, killer: Delver) -> void:
+	if String(m.def.get("essence", "")).is_empty():
+		return
+	var grade := int(m.def.get("grade", 9))
+	var bp := 50 if grade >= 7 else (100 if grade >= 4 else 200)
+	if sealed():
+		bp *= RIFT_DROP_MULT
+	if rng(Rng.STREAM_LOOT).chance_bp(bp):
+		_drop_orb(m, killer.slot if sealed() else -1)
+
+
+## An orb of the monster's essence where it died, lasting 1,800 ticks. Its colour is the
+## essence's only colour, or a draw from the loot stream among several.
+func _drop_orb(m: Monster, owner: int) -> void:
+	var essence := String(m.def.get("essence", ""))
+	var colours: Array = Content.essence(essence).get("colours", [])
+	if colours.is_empty():
+		return
+	var colour := String(colours[0] if colours.size() == 1 else colours[rng(Rng.STREAM_LOOT).below(colours.size())])
+	var o := Orb.drop(_next_id, essence, colour, owner, m.x, m.y)
+	_next_id += 1
+	o.held = sealed() and spoils_end == 0
+	orbs.append(o)
+	if not o.held:
+		_emit_orb(o)
+
+
+func _emit_orb(o: Orb) -> void:
+	emit({"type": "orb", "id": o.id, "essence": o.essence, "colour": o.colour, "owner": o.owner, "x": o.x, "y": o.y})
+
+
+## Orbs age, lapse at 1,800 ticks, and are absorbed by touch: each in id order, by the lowest
+## slot it is open to that touches it and can take it. One that cannot be taken passes through.
+func _step_orbs() -> void:
+	var touch := (Orb.RADIUS + Delver.RADIUS) * (Orb.RADIUS + Delver.RADIUS)
+	for o in orbs:
+		if o.held:
+			continue
+		for d in delvers:
+			if d.alive() and o.open_to(d.slot) and Geo.dist2_px(d.x, d.y, o.x, o.y) <= touch and _can_absorb(d, o):
+				_absorb(d, o)
+				break
+		if o.alive:
+			o.ticks_left -= 1
+			if o.ticks_left <= 0:
+				o.alive = false
+	var kept: Array[Orb] = []
+	for o in orbs:
+		if o.alive:
+			kept.append(o)
+	orbs = kept
+
+
+## Free slots are the delver's level; slots are filled by the sheet and by this run's orbs.
+func free_slot(d: Delver) -> int:
+	var filled := {}
+	for e: Dictionary in d.sheet.get("essences", []):
+		filled[int(e["slot"])] = true
+	for e in d.absorbed:
+		filled[int(e["slot"])] = true
+	for s in d.level:
+		if not filled.has(s):
+			return s
+	return -1
+
+
+## The checks of Essence Rules, in order: a free slot, a race the essence allows, and no skill
+## the orb would grant already held.
+func _can_absorb(d: Delver, o: Orb) -> bool:
+	if free_slot(d) < 0:
+		return false
+	var def := Content.essence(o.essence)
+	var races: Array = def.get("races", [])
+	if not races.is_empty() and not races.has(d.race_id):
+		return false
+	var held := {}
+	for e: Dictionary in d.sheet.get("essences", []):
+		for skill in _skills(String(e["id"]), String(e["colour"])):
+			held[skill] = true
+	for e in d.absorbed:
+		for skill in _skills(String(e["id"]), String(e["colour"])):
+			held[skill] = true
+	for skill in _skills(o.essence, o.colour):
+		if held.has(skill):
+			return false
+	return true
+
+
+## The skill ids an essence grants in a colour: its passive and that colour's actives
+## (a rainbow warden essence grants every active it has).
+static func _skills(essence: String, colour: String) -> Array[String]:
+	var def := Content.essence(essence)
+	var out: Array[String] = [String((def.get("passive", {}) as Dictionary).get("id", ""))]
+	var actives: Dictionary = def.get("actives", {})
+	for c: String in actives:
+		if c == colour or colour == "rainbow":
+			for a: Dictionary in actives[c]:
+				out.append(String(a.get("id", "")))
+	return out
+
+
+func _absorb(d: Delver, o: Orb) -> void:
+	var index := free_slot(d)
+	var grade := int(Content.essence(o.essence).get("grade", 9))
+	d.absorbed.append({"slot": index, "id": o.essence, "colour": o.colour, "grade": grade})
+	o.alive = false
+	emit({"type": "absorb", "slot": d.slot, "essence": o.essence, "colour": o.colour, "index": index})
+
+
+## The spoils window opens: every held orb appears beside its owner, or lapses if its owner fell.
+func _release_spoils() -> void:
+	for o in orbs:
+		if not o.held:
+			continue
+		o.held = false
+		if o.owner < 0 or not delvers[o.owner].alive():
+			o.alive = false
+			continue
+		var d := delvers[o.owner]
+		o.x = mini(d.x + (SPOILS_OFFSET_PX << 16), (arena_w << 16) - (Orb.RADIUS << 16))
+		o.y = d.y
+		_emit_orb(o)
 
 
 ## XP lands at once; a threshold crossed opens a slot and its soul power on this tick.
@@ -578,6 +727,7 @@ func _check_outcome() -> void:
 		outcome = OUT_CLEAR
 		spoils_end = tick + SPOILS_TICKS
 		emit({"type": "spoils", "ticks": SPOILS_TICKS})
+		_release_spoils()
 	elif tick >= time_limit:
 		outcome = OUT_ENRAGE if sealed() else OUT_TIMEOUT
 		_end()
