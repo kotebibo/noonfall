@@ -109,7 +109,7 @@ static func decide(sim: Sim, slot: int, patience: int) -> PackedByteArray:
 	if sim.rift_number != 2 or slot < 0 or slot >= sim.delvers.size():
 		return choice
 	var d := sim.delvers[slot]
-	if not d.alive() or d.state != Delver.ST_IDLE or d.root_ticks > 0 or d.class_id != "ranger" or d.hp * 4 >= d.max_hp * 3:
+	if not d.alive() or d.state != Delver.ST_IDLE or d.st.stops("move") or d.class_id != "ranger" or d.hp * 4 >= d.max_hp * 3:
 		return choice
 	for trap in sim.snares:
 		if not trap.alive or trap.owner_slot >= 0:
