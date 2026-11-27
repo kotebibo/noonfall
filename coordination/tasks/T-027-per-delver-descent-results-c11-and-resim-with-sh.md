@@ -2,9 +2,9 @@
 id: T-027
 title: "Per-delver descent results (C11) and resim with sheets"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "andria+claude"
+claimed: 2026-11-27 20:24 UTC
 touches: [game/sim/sim.gd, game/sim/resim.gd, game/sim/tests/, docs/vectors/]
 depends: [T-023]
 ---
@@ -15,7 +15,7 @@ Meets C1 (result with clearTick, delvers, items), C5 (resim.gd --sheets and resu
 
 ## Definition of done
 
-- [ ] resim.gd --in run.nfl --sheets run.sheets.json writes result.json with one C11 entry per delver; a wrong sheet is refused with exit 1; the vectors include a result
+- [x] resim.gd --in run.nfl --sheets run.sheets.json writes result.json with one C11 entry per delver; a wrong sheet is refused with exit 1; the vectors include a result
 
 ## Notes
-
+- 2026-11-27 20:26 UTC: Done on sim/T-027-descent-results (stacked on T-023; 447 checks). C11 fields for first kills, essences and XP stay empty until T-025, T-026 and T-009 fill them.

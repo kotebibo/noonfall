@@ -13,10 +13,11 @@ import { config } from "../../src/config.ts";
 import { createApp, type App, type AppOptions } from "../../src/index.ts";
 import { decodeTick, encodeMessage } from "../../src/net/protocol.ts";
 import { godotAvailable } from "../../src/net/verify.ts";
-import { tempDir } from "./helpers.ts";
+import { testSheet, installTestSeam, resetTestSeam, tempDir } from "./helpers.ts";
 
 const WASM = Buffer.from("\0asm pretend engine ".repeat(50));
 const apps: App[] = [];
+const WALLET_HEADER = { authorization: "Bearer wallet-test" };
 
 async function serve(options: AppOptions = {}): Promise<string> {
   const app = createApp({ dataDir: tempDir(), ...options });
@@ -29,6 +30,7 @@ let base = "";
 let webDir = "";
 
 before(async () => {
+  installTestSeam();
   webDir = join(tempDir(), "web");
   mkdirSync(webDir);
   writeFileSync(join(webDir, "index.html"), "<!doctype html><title>Noonfall</title>");
@@ -37,16 +39,19 @@ before(async () => {
   base = await serve({ webDir, roomsPerMinute: 0 });
 });
 
-after(() => Promise.all(apps.map((app) => app.close())));
+after(async () => {
+  await Promise.all(apps.map((app) => app.close()));
+  resetTestSeam();
+});
 
 async function call(path: string, init: { method?: string; body?: string; headers?: Record<string, string> } = {}) {
   const res = await fetch(base + path, { ...init, headers: { "content-type": "application/json", ...init.headers } });
   return { status: res.status, headers: res.headers, body: (await res.json()) as Record<string, unknown> };
 }
 
-const post = (path: string, body: unknown) => call(path, { method: "POST", body: JSON.stringify(body) });
+const post = (path: string, body: unknown, headers: Record<string, string> = WALLET_HEADER) =>
+  call(path, { method: "POST", body: JSON.stringify(body), headers });
 
-/** A raw GET, so a path reaches the server exactly as written (fetch would normalise `..`). */
 function rawGet(url: string, path: string): Promise<number> {
   return new Promise((done, fail) => {
     request(`${url}${path}`, (res) => {
@@ -65,15 +70,15 @@ test("health answers with the sim version", async () => {
   assert.equal(res.headers.get("content-type"), "application/json");
 });
 
-test("rooms: create, join and look up, and every refusal is JSON with its status", async () => {
-  const made = await post("/api/rooms", { name: "Ana" });
+test("rooms: create, join and look up a practice room with character sheets (C5)", async () => {
+  const made = await post("/api/rooms", { character: "vanguard_b1", practice: true });
   assert.equal(made.status, 201);
   assert.match(String(made.body.code), /^[A-Z]{4}$/);
   assert.equal(made.body.slot, 0);
   assert.match(String(made.body.token), /^[0-9a-f]{32}$/);
   const code = String(made.body.code);
 
-  const joined = await post(`/api/rooms/${code.toLowerCase()}/join`, { name: "Ben" });
+  const joined = await post(`/api/rooms/${code.toLowerCase()}/join`, { character: "striker_b1" }, { authorization: "Bearer wallet-second" });
   assert.equal(joined.status, 200);
   assert.equal(joined.body.slot, 1);
 
@@ -81,32 +86,55 @@ test("rooms: create, join and look up, and every refusal is JSON with its status
   assert.equal(room.status, 200);
   assert.equal(room.body.state, "lobby");
   assert.equal(room.body.runId, null);
-  assert.deepEqual(
-    (room.body.players as { name: string }[]).map((p) => p.name),
-    ["Ana", "Ben"],
-  );
+  assert.equal(room.body.practice, true);
+  const players = room.body.players as { race: string; class: string; level: number; character: string }[];
+  assert.deepEqual(players.map((p) => p.character), ["vanguard_b1", "striker_b1"]);
+  assert.equal(players[0].race, "human");
+  assert.equal(players[0].class, "vanguard");
   assert.ok(!JSON.stringify(room.body).includes(String(made.body.token)), "no token is ever shown");
 
-  for (const name of ["Cy", "Di", "Eli"]) assert.equal((await post(`/api/rooms/${code}/join`, { name })).status, 200);
-  const full = await post(`/api/rooms/${code}/join`, { name: "Fay" });
-  assert.deepEqual([full.status, typeof full.body.error], [409, "string"]);
-  assert.equal((await post("/api/rooms/ZZZZ/join", {})).status, 404);
+  // Room can be joined up to 5; a sixth join is 409.
+  await post(`/api/rooms/${code}/join`, { character: "ranger_b1" }, { authorization: "Bearer wallet-3" });
+  await post(`/api/rooms/${code}/join`, { character: "vanguard_b1" }, { authorization: "Bearer wallet-4" });
+  await post(`/api/rooms/${code}/join`, { character: "striker_b1" }, { authorization: "Bearer wallet-5" });
+  const full = await post(`/api/rooms/${code}/join`, { character: "ranger_b1" }, { authorization: "Bearer wallet-6" });
+  assert.equal(full.status, 409);
+  assert.equal((await post("/api/rooms/ZZZZ/join", { character: "vanguard_b1" })).status, 404);
   assert.equal((await call("/api/rooms/ZZZZ")).status, 404);
-  assert.equal((await post("/api/rooms", { name: 7 })).status, 400);
-  assert.equal((await post("/api/rooms", { rift: 99 })).status, 400);
+  assert.equal((await post("/api/rooms", {})).status, 400, "character is required");
+  assert.equal((await post("/api/rooms", { character: "vanguard_b1", rift: 99 })).status, 400);
+});
+
+test("a room request without a session is 401", async () => {
+  const res = await call("/api/rooms", { method: "POST", body: JSON.stringify({ character: "vanguard_b1", practice: true }) });
+  assert.equal(res.status, 401);
+});
+
+test("an unknown character is 404 via the chain seam", async () => {
+  const res = await post("/api/rooms", { character: "no_such_sheet", practice: true });
+  assert.equal(res.status, 404);
 });
 
 test("a body that is not a JSON object is 400, one past the limit is 413", async () => {
-  assert.equal((await call("/api/rooms", { method: "POST", body: "not json" })).status, 400);
-  assert.equal((await call("/api/rooms", { method: "POST", body: "[1, 2]" })).status, 400);
-  const big = await call("/api/rooms", { method: "POST", body: JSON.stringify({ name: "x".repeat(config.maxBodyBytes) }) });
+  assert.equal((await call("/api/rooms", { method: "POST", body: "not json", headers: WALLET_HEADER })).status, 400);
+  assert.equal((await call("/api/rooms", { method: "POST", body: "[1, 2]", headers: WALLET_HEADER })).status, 400);
+  const big = await call("/api/rooms", {
+    method: "POST",
+    body: JSON.stringify({ character: "x".repeat(config.maxBodyBytes) }),
+    headers: WALLET_HEADER,
+  });
   assert.equal(big.status, 413);
   assert.match(String(big.body.error), /larger than/);
 });
 
 test("room creation is limited per address", async () => {
   const limited = await serve({ roomsPerMinute: 2 });
-  const create = () => fetch(`${limited}/api/rooms`, { method: "POST", body: "{}" });
+  const create = () =>
+    fetch(`${limited}/api/rooms`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...WALLET_HEADER },
+      body: JSON.stringify({ character: "vanguard_b1", practice: true }),
+    });
   assert.equal((await create()).status, 201);
   assert.equal((await create()).status, 201);
   const refused = await create();
@@ -152,7 +180,6 @@ test("the web build is served from its directory, gzipped when the browser accep
   assert.equal(await rawGet(base, "/missing.js"), 404);
 });
 
-/** Collects a socket's frames and waits for the one a test needs. */
 function frames(ws: WebSocket) {
   const seen: { text?: Record<string, unknown>; binary?: Buffer }[] = [];
   const waiters: (() => void)[] = [];
@@ -172,8 +199,8 @@ function frames(ws: WebSocket) {
   };
 }
 
-test("the relay socket refuses a bad token, and a solo run starts, ticks and ends over it", async () => {
-  const made = await post("/api/rooms", { name: "Solo" });
+test("the relay socket refuses a bad token, and a solo practice run starts, ticks and ends over it", async () => {
+  const made = await post("/api/rooms", { character: "striker_b1", practice: true });
   const wsBase = base.replace("http", "ws");
   const refused = await new Promise<number>((done) => {
     new WebSocket(`${wsBase}/ws?room=${made.body.code}&token=wrong`).on("unexpected-response", (_req, res) => done(res.statusCode ?? 0));
@@ -203,9 +230,39 @@ test("the relay socket refuses a bad token, and a solo run starts, ticks and end
     run = await call(`/api/runs/${start.runId}`);
   }
   assert.equal(run.status, 200);
-  for (const field of ["status", "result", "inputHash", "stateHash", "reason", "tx"]) assert.ok(field in run.body, `C5 field ${field}`);
-  assert.equal(run.body.status, "rejected");
-  if (godotAvailable()) assert.match(String(run.body.reason), /the clients reported clear at tick 2, the re-run gives running/);
+  for (const field of ["status", "result", "inputHash", "stateHash", "reason", "tx", "sheets", "records"]) {
+    assert.ok(field in run.body, `C5 field ${field}`);
+  }
+  // Without Godot the re-run cannot run: the status will be void. With Godot, the claim of clear
+  // at tick 2 is impossible for a training run (which ends at timer 5,400 by C1), so rejected.
+  const status = String(run.body.status);
+  if (godotAvailable()) {
+    assert.equal(status, "rejected");
+    assert.match(String(run.body.reason), /re-run gives/);
+  } else {
+    assert.equal(status, "void");
+  }
   assert.match(String(run.body.inputHash), /^[0-9a-f]{64}$/);
   assert.equal((await call(`/api/rooms/${made.body.code}`)).body.state, "ended");
+});
+
+test("room admission verifies the returned owner and life state in practice too", async () => {
+  const character = "vanguard_b1";
+  try {
+    installTestSeam({
+      async checkCharacter(wallet, asset) {
+        return { owner: "other-wallet", asset, state: "alive", level: 2, sheet: testSheet() };
+      },
+    });
+    assert.equal((await post("/api/rooms", { character, practice: true })).status, 403);
+    installTestSeam({
+      async checkCharacter(wallet, asset) {
+        return { owner: wallet, asset, state: "dead", level: 2, sheet: testSheet() };
+      },
+    });
+    assert.equal((await post("/api/rooms", { character, practice: true })).status, 409);
+    assert.equal((await post("/api/rooms", { character, practice: "false" })).status, 400);
+  } finally {
+    installTestSeam();
+  }
 });

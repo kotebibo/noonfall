@@ -19,6 +19,11 @@ static func physical(base: int, strength: int, type_bonus: int, target_pr: int, 
 	return maxi(MIN_DAMAGE, taken)
 
 
+## A monster's hit on a delver after the delver's armour: x 100 / (100 + PR), PR capped at 100.
+static func armoured(amount: int, pr: int) -> int:
+	return maxi(MIN_DAMAGE, amount * 100 / (100 + clampi(pr, 0, RESIST_CAP)))
+
+
 ## The bonus a weapon type draws from the attacker's sub-stats.
 static func type_bonus(weapon_type: int, stats: Dictionary) -> int:
 	match weapon_type:

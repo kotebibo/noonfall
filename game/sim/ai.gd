@@ -1,121 +1,535 @@
 class_name Ai
-## Monster behaviour. Deterministic state machines stepped once per tick, in id order.
-## The foundation ships two behaviours: "none" (a training dummy) and "chaser"
-## (walk to the target, telegraph, strike, recover). More go in this file's match.
+## Monster behaviour (Monster Behaviours): one state machine stepped once per tick, in id order.
+## IDLE -> ALERT -> ENGAGE -> INTENT -> WIND-UP -> ACTIVE -> RECOVER -> ENGAGE, with STAGGER,
+## SEARCH and RETURN. A monster thinks on ticks where (tick + id) mod 15 = 0: it tests
+## detection, tests a target switch (Threat) and recomputes its path. Behaviours: "none" (the
+## training dummy), "chaser" (skirmisher), "kiter" (shooter) and "lunger" (the Razorhound).
 
-const RETARGET_EVERY := 15       # ticks between target checks
-const SWITCH_NEAR_PCT := 110     # challenger within NEAR_PX needs 110% of the current target's threat
+const THINK_EVERY := 15
+const SWITCH_NEAR_PCT := 110     # a challenger within NEAR_PX needs 110% of the current target's threat
 const SWITCH_FAR_PCT := 130      # otherwise 130%
 const NEAR_PX := 24
+const ALERT_TICKS := 12
+const PACK_ALERT_PX := 160
+const SEARCH_TICKS := 150
+const RETURN_QUIET := 30
+const RETURN_SPEED_PCT := 150
+const RETURN_HEAL_EVERY := 30    # 10% of max HP every 30 ticks in RETURN
+const CLOSE_NOTICE_PX := 32      # noticed regardless of walls this close
+const SLOT_WAIT_PX := 16         # without an attack slot, wait this far beyond range
+const RING_PLACES := 8
+const AT_PLACE_PX := 4
+const STAGGER_SKILL := 10        # from a delver's heavy attack or skill
+const STAGGER_SKILL_HALF := 5    # on variants and the Named
+const STAGGER_LIGHT := 4         # from a light hit on grade 9, against a light wind-up only
+
+
+static func thinks(sim: Sim, m: Monster) -> bool:
+	return (sim.tick + m.id) % THINK_EVERY == 0
 
 
 static func step(sim: Sim, m: Monster) -> void:
 	if not m.alive():
 		return
-	match String(m.def.get("behaviour", "none")):
-		"chaser":
-			_chaser(sim, m)
-		_:
-			pass
+	if String(m.def.get("behaviour", "none")) != "none":
+		_step(sim, m, thinks(sim, m))
+	m.tick_statuses()   # after acting, so a 45-tick Root holds for 45 of the monster's ticks
 
 
-static func _chaser(sim: Sim, m: Monster) -> void:
-	var atk := m.attack()
-	var range_px: int = int(atk.get("range", 20))
-	_retarget(sim, m)
+static func _step(sim: Sim, m: Monster, think: bool) -> void:
+	if m.quiet_ticks > 0:
+		m.quiet_ticks -= 1
+	if m.back_off_cd > 0:
+		m.back_off_cd -= 1
+	if m.target >= 0 and sim.delvers[m.target].alive():
+		m.last_x = sim.delvers[m.target].x
+		m.last_y = sim.delvers[m.target].y
+	if think and m.state != Monster.ST_WINDUP and m.state != Monster.ST_ACTIVE:
+		_retarget(sim, m)
+		if String(m.def.get("behaviour", "")) == "kiter" and m.target >= 0:
+			_back_off_check(sim, m)
 	match m.state:
-		Monster.ST_IDLE, Monster.ST_CHASE:
-			if m.target < 0:
-				_walk_home(m)
-				return
-			var d := sim.delvers[m.target]
-			m.state = Monster.ST_CHASE
-			m.aim = Geo.heading(m.x, m.y, d.x, d.y)
-			var leash: int = int(m.def.get("leash", 240))
-			if Geo.dist2_px(m.home_x, m.home_y, m.x, m.y) > leash * leash:
-				m.target = -1
-				m.threat.fill(0)
-				return
-			var reach := range_px - 2
-			if Geo.dist2_px(m.x, m.y, d.x, d.y) <= reach * reach:
-				m.state = Monster.ST_WINDUP
-				m.state_ticks = 0
-				sim.emit({"type": "telegraph_start", "monster": m.id, "shape": "arc", "ticks": int(atk.get("windup", 15))})
-			else:
-				_advance(m, int(m.def.get("speed", 48)))
+		Monster.ST_IDLE:
+			if m.alert_from >= 0 and m.alert_at < sim.tick:
+				var slot := m.alert_from
+				m.alert_from = -1
+				alert(sim, m, slot)
+			elif think and m.quiet_ticks == 0:
+				var seen := _detect(sim, m)
+				if seen >= 0:
+					alert(sim, m, seen)
+		Monster.ST_ALERT:
+			m.state_ticks += 1
+			_face_target(sim, m)
+			if m.state_ticks >= ALERT_TICKS:
+				_engage(sim, m, think)
+		Monster.ST_ENGAGE:
+			_engage(sim, m, think)
+		Monster.ST_INTENT:
+			m.state_ticks += 1
+			_face_target(sim, m)       # aim still follows during intent
+			if m.state_ticks >= int(m.attack().get("intent", 6)):
+				_begin_windup(sim, m)
 		Monster.ST_WINDUP:
 			m.state_ticks += 1
-			if m.state_ticks >= int(atk.get("windup", 15)):
-				_strike(sim, m, atk)
-				m.state = Monster.ST_RECOVER
+			if m.state_ticks >= int(m.attack().get("windup", 12)):
+				m.state = Monster.ST_ACTIVE
 				m.state_ticks = 0
+				m.hit_mask = 0
+				if m.attack_index == Monster.ATTACK_SNARE:
+					sim.lay_snare(m)
+					_begin_recovery(sim, m)
+				else:
+					_active_tick(sim, m)
+		Monster.ST_ACTIVE:
+			_active_tick(sim, m)
 		Monster.ST_RECOVER:
+			# Recovery starts on the last active tick, so its ticks are the next `recovery` ones.
 			m.state_ticks += 1
-			if m.state_ticks >= int(atk.get("recovery", 20)):
-				m.state = Monster.ST_CHASE
+			if m.state_ticks > int(m.attack().get("recovery", 20)):
+				_engage(sim, m, think)
+		Monster.ST_STAGGER:
+			# A stagger lands during a delver's step: no action on that tick and the next N - 1.
+			m.state_ticks += 1
+			if m.state_ticks > m.stagger_len:
+				_engage(sim, m, think)
+		Monster.ST_SEARCH:
+			m.state_ticks += 1
+			if think and m.quiet_ticks == 0:
+				var seen := _detect(sim, m)
+				if seen >= 0:
+					_add_to_table(m, seen)
+					m.target = seen
+					_engage(sim, m, think)
+					return
+			_walk_to(sim, m, m.last_x, m.last_y, m.move_speed(), think)
+			if m.state_ticks >= SEARCH_TICKS:
+				_return(sim, m)
+		Monster.ST_RETURN:
+			m.state_ticks += 1
+			if m.state_ticks % RETURN_HEAL_EVERY == 0:
+				m.hp = mini(m.max_hp, m.hp + m.max_hp / 10)
+			_walk_to(sim, m, m.home_x, m.home_y, m.move_speed() * RETURN_SPEED_PCT / 100, think)
+			if Geo.dist2_px(m.x, m.y, m.home_x, m.home_y) <= AT_PLACE_PX * AT_PLACE_PX:
+				m.state = Monster.ST_IDLE
 				m.state_ticks = 0
+				m.quiet_ticks = RETURN_QUIET
 
 
-## The threat rule from the design: start on the nearest delver, then every 15 ticks switch
-## only to a challenger whose threat beats the current target's by 110% (near) or 130% (far).
-## Never switches during a telegraph.
+# ------------------------------------------------------------------ noticing and threat
+
+## On a think tick: the nearest delver within aggro (224 px for a hound against one under half
+## health) with a clear tile line, or within 32 px regardless. Ties go to the lowest slot.
+static func _detect(sim: Sim, m: Monster) -> int:
+	var best := -1
+	var best_d2 := 0
+	for d in sim.delvers:
+		if not d.alive():
+			continue
+		var aggro := int(m.def.get("aggro", 112))
+		if d.hp * 2 < d.max_hp and m.def.has("aggro_wounded"):
+			aggro = int(m.def["aggro_wounded"])
+		var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
+		var near := d2 <= CLOSE_NOTICE_PX * CLOSE_NOTICE_PX
+		if not near and (d2 > aggro * aggro or not sim.grid.clear_line(m.x, m.y, d.x, d.y)):
+			continue
+		if best < 0 or d2 < best_d2:
+			best = d.slot
+			best_d2 = d2
+	return best
+
+
+static func _add_to_table(m: Monster, slot: int) -> void:
+	m.table |= 1 << slot
+
+
+## Noticed, or struck from IDLE: face the delver, mark for 12 ticks, wake the pack.
+static func alert(sim: Sim, m: Monster, slot: int) -> void:
+	_add_to_table(m, slot)
+	m.target = slot
+	m.state = Monster.ST_ALERT
+	m.state_ticks = 0
+	_face_target(sim, m)
+	sim.emit({"type": "alert", "monster": m.id, "slot": slot})
+	for other in sim.monsters:
+		if other != m and other.alive() and other.pack == m.pack and other.state == Monster.ST_IDLE \
+				and Geo.dist2_px(m.x, m.y, other.x, other.y) <= PACK_ALERT_PX * PACK_ALERT_PX:
+			other.alert_from = slot
+			other.alert_at = sim.tick
+
+
+## Called when a delver's hit lands: it enters the table; IDLE alerts; RETURN fights again.
+static func on_damaged(sim: Sim, m: Monster, slot: int) -> void:
+	_add_to_table(m, slot)
+	if m.state == Monster.ST_IDLE:
+		alert(sim, m, slot)
+	elif m.state == Monster.ST_RETURN or m.state == Monster.ST_SEARCH:
+		m.target = slot
+		_engage(sim, m, false)
+
+
+## A delver's threat as a comparison counts it: x3 while their Guard is raised and for 45 ticks
+## after it is lowered. The stored number does not change (Threat rule 4).
+static func counted_threat(sim: Sim, m: Monster, slot: int) -> int:
+	var d := sim.delvers[slot]
+	return m.threat[slot] * (Delver.GUARD_THREAT_MULT if d.guarding or d.guard_linger > 0 else 1)
+
+
+## Threat rule 5 on a think tick: a challenger within 24 px needs 110% of the current target's
+## counted threat, farther 130%; the highest counted wins, then the lowest slot. Never between
+## the first wind-up tick and the last active tick (the caller checks).
 static func _retarget(sim: Sim, m: Monster) -> void:
-	if m.target >= 0 and not sim.delvers[m.target].alive():
-		m.target = -1
-	if m.state == Monster.ST_WINDUP:
+	if m.target < 0 or m.table == 0:
 		return
-	if m.target < 0:
-		var aggro: int = int(m.def.get("aggro", 120))
-		var best := -1
-		var best_d2 := aggro * aggro + 1
-		for d in sim.delvers:
-			if not d.alive():
-				continue
-			var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
-			if d2 < best_d2:
-				best_d2 = d2
-				best = d.slot
-		m.target = best
-		m.retarget_in = RETARGET_EVERY
-		return
-	m.retarget_in -= 1
-	if m.retarget_in > 0:
-		return
-	m.retarget_in = RETARGET_EVERY
-	var current: int = m.threat[m.target]
+	var current := counted_threat(sim, m, m.target)
 	var pick := m.target
 	var pick_threat := current
 	for d in sim.delvers:
-		if not d.alive() or d.slot == m.target:
+		if not d.alive() or d.slot == m.target or not m.in_table(d.slot):
 			continue
 		var near := Geo.dist2_px(m.x, m.y, d.x, d.y) <= NEAR_PX * NEAR_PX
 		var needed := current * (SWITCH_NEAR_PCT if near else SWITCH_FAR_PCT)
-		if m.threat[d.slot] * 100 >= needed and m.threat[d.slot] > pick_threat:
+		var counted := counted_threat(sim, m, d.slot)
+		if counted * 100 >= needed and counted > pick_threat:
 			pick = d.slot
-			pick_threat = m.threat[d.slot]
+			pick_threat = counted
 	m.target = pick
 
 
-static func _strike(sim: Sim, m: Monster, atk: Dictionary) -> void:
-	var range_px: int = int(atk.get("range", 20))
-	var arc: int = int(atk.get("arc", 40))
-	var damage: int = int(atk.get("damage", 10))
-	sim.emit({"type": "monster_strike", "monster": m.id})
+## Threat rule 9: the target left the table, so choose again at once among the rest: the highest
+## counted threat, then the nearest, then the lowest slot. -1 when the table is empty.
+static func rechoose(sim: Sim, m: Monster) -> int:
+	var best := -1
+	var best_threat := 0
+	var best_d2 := 0
 	for d in sim.delvers:
-		if d.alive() and Geo.in_arc(m.x, m.y, m.aim, d.x, d.y, range_px + Delver.RADIUS, arc):
-			sim.hurt_delver(d, damage, m)
+		if not d.alive() or not m.in_table(d.slot):
+			continue
+		var counted := counted_threat(sim, m, d.slot)
+		var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
+		if best < 0 or counted > best_threat or (counted == best_threat and d2 < best_d2):
+			best = d.slot
+			best_threat = counted
+			best_d2 = d2
+	return best
 
 
-static func _advance(m: Monster, speed_px_s: int) -> void:
-	var step := (speed_px_s << 16) / Fx.TICKS
-	m.x += Fx.mul(Geo.cos_u(m.aim), step)
-	m.y += Fx.mul(Geo.sin_u(m.aim), step)
+# ------------------------------------------------------------------ engaging
 
-
-static func _walk_home(m: Monster) -> void:
-	if Geo.dist2_px(m.x, m.y, m.home_x, m.home_y) <= 4:
-		m.state = Monster.ST_IDLE
+static func _engage(sim: Sim, m: Monster, think: bool) -> void:
+	m.state = Monster.ST_ENGAGE
+	m.state_ticks = 0
+	if m.target < 0 or not sim.delvers[m.target].alive():
+		m.target = rechoose(sim, m)
+	if m.target < 0:
+		m.state = Monster.ST_SEARCH
+		m.state_ticks = 0
 		return
-	m.state = Monster.ST_CHASE
-	m.aim = Geo.heading(m.x, m.y, m.home_x, m.home_y)
-	_advance(m, int(m.def.get("speed", 48)))
+	if think and not m.never_leash:
+		var leash := int(m.def.get("leash", 320))
+		if Geo.dist2_px(m.home_x, m.home_y, m.x, m.y) > leash * leash:
+			_return(sim, m)
+			return
+	var d := sim.delvers[m.target]
+	_face_target(sim, m)
+	var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
+	# Lay Snare: once per life, when its health first falls to the threshold.
+	var snare: Dictionary = m.def.get("snare", {})
+	if not snare.is_empty() and not m.snare_used and m.hp <= int(snare.get("below_hp", 0)):
+		m.snare_used = true
+		m.attack_index = Monster.ATTACK_SNARE
+		m.state = Monster.ST_WINDUP
+		m.state_ticks = 0
+		m.lock_x = m.x
+		m.lock_y = m.y
+		sim.emit({"type": "telegraph_start", "monster": m.id, "shape": "snare", "ticks": int(snare.get("windup", 30))})
+		return
+	match String(m.def.get("behaviour", "chaser")):
+		"kiter":
+			_engage_kiter(sim, m, d, d2, think)
+		"lunger":
+			_engage_lunger(sim, m, d, d2, think)
+		_:
+			_engage_chaser(sim, m, d, d2, think)
+
+
+## Closes to its hold distance (the attack's own start distance where it has one) and attacks
+## when it holds a slot; without one it waits 16 px beyond its range.
+static func _engage_chaser(sim: Sim, m: Monster, d: Delver, d2: int, think: bool) -> void:
+	var atk := m.next_attack()
+	var start := int(atk.get("starts_within", m.def.get("hold", 20)))
+	if d2 <= start * start and sim.take_slot(m, d, atk):
+		_begin_intent(sim, m, m.pattern % m.attacks().size())
+		return
+	var wait := start if d2 > start * start else start + SLOT_WAIT_PX
+	if d2 > wait * wait and m.root_ticks == 0:
+		_walk_to(sim, m, d.x, d.y, m.move_speed(), think)
+
+
+## Holds at 96 to 144 px with a clear line; backs away once per 120 ticks from a delver within
+## 56 px; cuffs a delver standing within 24 px.
+static func _engage_kiter(sim: Sim, m: Monster, d: Delver, d2: int, think: bool) -> void:
+	var cuff: Dictionary = m.def.get("cuff", {})
+	var within := int(cuff.get("within", 24))
+	var nearest := -1
+	var nearest_d2 := 0
+	for other in sim.delvers:
+		if other.alive():
+			var od2 := Geo.dist2_px(m.x, m.y, other.x, other.y)
+			if nearest < 0 or od2 < nearest_d2:
+				nearest = other.slot
+				nearest_d2 = od2
+	if not cuff.is_empty() and nearest_d2 <= within * within and nearest == m.target and sim.take_slot(m, d, cuff):
+		_begin_intent(sim, m, Monster.ATTACK_CUFF)
+		return
+	if m.back_off > 0:
+		m.back_off -= 1
+		if m.root_ticks == 0:
+			var away := (Geo.heading(m.x, m.y, sim.delvers[nearest].x, sim.delvers[nearest].y) + 128) & 0xFF
+			_step_dir(sim, m, away, m.move_speed())
+		return
+	var far := int(m.def.get("hold_max", 144))
+	var sight := sim.grid.clear_line(m.x, m.y, d.x, d.y)
+	if d2 <= far * far and sight and sim.take_slot(m, d, m.next_attack()):
+		_begin_intent(sim, m, m.pattern % m.attacks().size())
+		return
+	if (d2 > far * far or not sight) and m.root_ticks == 0:
+		_walk_to(sim, m, d.x, d.y, m.move_speed(), think)
+
+
+## A shooter's think tick, in any state but wind-up and active: a delver within 56 px starts
+## a back-away of up to 60 ticks, at most once per 120. It moves between its attacks.
+static func _back_off_check(sim: Sim, m: Monster) -> void:
+	var bo: Dictionary = m.def.get("back_off", {})
+	if m.back_off > 0 or m.back_off_cd > 0:
+		return
+	var within := int(bo.get("within", 56))
+	for d in sim.delvers:
+		if d.alive() and Geo.dist2_px(m.x, m.y, d.x, d.y) <= within * within:
+			m.back_off = int(bo.get("ticks", 60))
+			m.back_off_cd = int(bo.get("every", 120))
+			return
+
+
+## Before a Lunge the hound runs to the nearest free place of a ring of 8, 56 px from its
+## target at 45 degree steps, and starts once it holds the heavy slot; without it, one place
+## clockwise per think tick. Before a Bite it closes like a skirmisher.
+static func _engage_lunger(sim: Sim, m: Monster, d: Delver, d2: int, think: bool) -> void:
+	var atk := m.next_attack()
+	if String(atk.get("hit", "light")) != "heavy":
+		m.ring = -1
+		_engage_chaser(sim, m, d, d2, think)
+		return
+	var ring_px := int(m.def.get("ring", 56))
+	if m.ring < 0:
+		m.ring = _free_place(sim, m, d, ring_px)
+	var place := _place(d, m.ring, ring_px)
+	var at := Geo.dist2_px(m.x, m.y, place[0], place[1]) <= AT_PLACE_PX * AT_PLACE_PX
+	if at and sim.take_slot(m, d, atk):
+		_face_target(sim, m)
+		_begin_intent(sim, m, m.pattern % m.attacks().size())
+		return
+	if at and think:
+		m.ring = (m.ring + 1) % RING_PLACES       # circling: one place clockwise per think tick
+	if not at and m.root_ticks == 0:
+		_walk_to(sim, m, place[0], place[1], m.move_speed(), think)
+
+
+static func _place(d: Delver, index: int, ring_px: int) -> Array[int]:
+	var units := index * (256 / RING_PLACES)
+	return [d.x + Fx.mul(Geo.cos_u(units), ring_px << 16), d.y + Fx.mul(Geo.sin_u(units), ring_px << 16)]
+
+
+## The nearest place of the ring that no other monster on this target holds; lowest index on ties.
+static func _free_place(sim: Sim, m: Monster, d: Delver, ring_px: int) -> int:
+	var best := 0
+	var best_d2 := -1
+	for k in RING_PLACES:
+		var taken := false
+		for other in sim.monsters:
+			if other != m and other.alive() and other.target == m.target and other.ring == k:
+				taken = true
+		if taken:
+			continue
+		var p := _place(d, k, ring_px)
+		var d2 := Geo.dist2_px(m.x, m.y, p[0], p[1])
+		if best_d2 < 0 or d2 < best_d2:
+			best = k
+			best_d2 = d2
+	return best
+
+
+# ------------------------------------------------------------------ attacking
+
+## Intent begins: the pattern counter advances now, so an attack lost to a stagger is not repeated.
+static func _begin_intent(sim: Sim, m: Monster, index: int) -> void:
+	m.attack_index = index
+	if index >= 0:
+		m.pattern = (m.pattern + 1) % m.attacks().size()
+	m.state = Monster.ST_INTENT
+	m.state_ticks = 0
+	if int(m.attack().get("intent", 6)) == 0:
+		_begin_windup(sim, m)
+
+
+## The first wind-up tick: facing, aim and shape lock and the warning shows.
+static func _begin_windup(sim: Sim, m: Monster) -> void:
+	m.state = Monster.ST_WINDUP
+	m.state_ticks = 0
+	m.lock_x = m.x
+	m.lock_y = m.y
+	var atk := m.attack()
+	sim.emit({"type": "telegraph_start", "monster": m.id, "shape": String(atk.get("shape", "cone")),
+			"ticks": int(atk.get("windup", 12)), "attack": String(atk.get("id", ""))})
+
+
+## One active tick: a projectile leaves on the first; a lunge travels; the shape hits every
+## delver whose centre is inside it, each once per attack.
+static func _active_tick(sim: Sim, m: Monster) -> void:
+	m.state_ticks += 1
+	var atk := m.attack()
+	var shape := String(atk.get("shape", "cone"))
+	if shape == "projectile":
+		if m.state_ticks == 1:
+			sim.loose_monster_shot(m, atk)
+	else:
+		var travel := int(atk.get("travel", 0))
+		if travel > 0:
+			_dash(sim, m, travel)
+		for d in sim.delvers:
+			if d.alive() and (m.hit_mask >> d.slot) & 1 == 0 and in_shape(m, atk, d.x, d.y):
+				m.hit_mask |= 1 << d.slot
+				sim.monster_hits(d, m, atk)
+	if m.state_ticks >= int(atk.get("active", 2)) and m.state == Monster.ST_ACTIVE:
+		_begin_recovery(sim, m)
+
+
+static func _begin_recovery(sim: Sim, m: Monster) -> void:
+	m.state = Monster.ST_RECOVER
+	m.state_ticks = 0
+	sim.free_slot_of(m)
+
+
+## True when a point is inside the attack's shape as it locked on the first wind-up tick.
+static func in_shape(m: Monster, atk: Dictionary, px: int, py: int) -> bool:
+	match String(atk.get("shape", "cone")):
+		"cone":
+			return Geo.in_arc(m.lock_x, m.lock_y, m.aim, px, py, int(atk.get("range", 20)), int(atk.get("arc", 21)))
+		"line":
+			var dx := (px - m.lock_x) >> 8          # 8.8 fixed point keeps the products in range
+			var dy := (py - m.lock_y) >> 8
+			var c := Geo.cos_u(m.aim) >> 8
+			var s := Geo.sin_u(m.aim) >> 8
+			var along := (dx * c + dy * s) >> 16     # pixels
+			var across := absi(dy * c - dx * s) >> 16
+			return along >= 0 and along <= int(atk.get("length", 40)) and across * 2 <= int(atk.get("width", 12))
+		"circle":
+			var ahead := int(atk.get("ahead", 0))
+			var cx := m.lock_x + Fx.mul(Geo.cos_u(m.aim), ahead << 16)
+			var cy := m.lock_y + Fx.mul(Geo.sin_u(m.aim), ahead << 16)
+			var r := int(atk.get("radius", 32))
+			return Geo.dist2_px(cx, cy, px, py) <= r * r
+	return false
+
+
+## A stagger cancels intent or wind-up (never active ticks): 10 ticks from a delver's skill,
+## 5 on variants and the Named, none on wardens and lords; 4 from a light hit on a grade-9
+## monster against a light wind-up only. True when it took hold.
+static func stagger(sim: Sim, m: Monster, from_skill: bool) -> bool:
+	if not m.alive() or m.boss():
+		return false
+	if m.state != Monster.ST_INTENT and m.state != Monster.ST_WINDUP:
+		return false
+	var ticks := 0
+	if from_skill:
+		ticks = STAGGER_SKILL_HALF if m.role == "variant" or m.role == "named" else STAGGER_SKILL
+	elif int(m.def.get("grade", 9)) == 9 and m.state == Monster.ST_WINDUP and String(m.attack().get("hit", "")) == "light":
+		ticks = STAGGER_LIGHT
+	if ticks == 0:
+		return false
+	sim.free_slot_of(m)
+	m.state = Monster.ST_STAGGER
+	m.state_ticks = 0
+	m.stagger_len = ticks
+	sim.emit({"type": "stagger", "monster": m.id, "ticks": ticks})
+	return true
+
+
+# ------------------------------------------------------------------ moving
+
+static func _return(sim: Sim, m: Monster) -> void:
+	sim.free_slot_of(m)
+	m.threat.fill(0)
+	m.table = 0
+	m.target = -1
+	m.ring = -1
+	m.path.clear()
+	m.state = Monster.ST_RETURN
+	m.state_ticks = 0
+
+
+static func _face_target(sim: Sim, m: Monster) -> void:
+	if m.target >= 0:
+		var d := sim.delvers[m.target]
+		m.aim = Geo.heading(m.x, m.y, d.x, d.y)
+
+
+## Moves towards a point: straight when the tile line is clear, else along an A* path
+## recomputed on think ticks.
+static func _walk_to(sim: Sim, m: Monster, tx: int, ty: int, speed_px_s: int, think: bool) -> void:
+	if m.root_ticks > 0:
+		return
+	var gx := tx
+	var gy := ty
+	if not sim.grid.clear_line(m.x, m.y, tx, ty):
+		if think or m.path.is_empty():
+			m.path = sim.grid.find_path(Grid.tile_of(m.x), Grid.tile_of(m.y), Grid.tile_of(tx), Grid.tile_of(ty))
+		while not m.path.is_empty():
+			var c := sim.grid.centre(m.path[0])
+			if Geo.dist2_px(m.x, m.y, c[0], c[1]) > AT_PLACE_PX * AT_PLACE_PX:
+				gx = c[0]
+				gy = c[1]
+				break
+			m.path.remove_at(0)
+	else:
+		m.path.clear()
+	if Geo.dist2_px(m.x, m.y, gx, gy) == 0:
+		return
+	var heading := Geo.heading(m.x, m.y, gx, gy)
+	var step := (speed_px_s << 16) / Fx.TICKS
+	var dist := Fx.isqrt(Geo.dist2_px(m.x, m.y, gx, gy)) << 16
+	if dist <= step:
+		if not sim.grid.blocked(Grid.tile_of(gx), Grid.tile_of(gy)):
+			m.x = gx
+			m.y = gy
+		return
+	_step_dir(sim, m, heading, speed_px_s)
+
+
+## One active tick of a lunge: `travel` px along the locked aim, measured from the lock point so
+## the whole lunge covers exactly travel x active pixels; a wall stops it.
+static func _dash(sim: Sim, m: Monster, travel: int) -> void:
+	var gone := (travel * m.state_ticks) << 16
+	var nx := m.lock_x + Fx.mul(Geo.cos_u(m.aim), gone)
+	var ny := m.lock_y + Fx.mul(Geo.sin_u(m.aim), gone)
+	var r := m.radius << 16
+	nx = clampi(nx, r, (sim.arena_w << 16) - r)
+	ny = clampi(ny, r, (sim.arena_h << 16) - r)
+	if sim.grid.blocked(Grid.tile_of(nx), Grid.tile_of(ny)):
+		return
+	m.x = nx
+	m.y = ny
+
+
+## One tick of movement along a heading; a wall tile stops it.
+static func _step_dir(sim: Sim, m: Monster, heading: int, speed_px_s: int) -> void:
+	var step := (speed_px_s << 16) / Fx.TICKS
+	var nx := m.x + Fx.mul(Geo.cos_u(heading), step)
+	var ny := m.y + Fx.mul(Geo.sin_u(heading), step)
+	var r := m.radius << 16
+	nx = clampi(nx, r, (sim.arena_w << 16) - r)
+	ny = clampi(ny, r, (sim.arena_h << 16) - r)
+	if sim.grid.blocked(Grid.tile_of(nx), Grid.tile_of(ny)):
+		return
+	m.x = nx
+	m.y = ny

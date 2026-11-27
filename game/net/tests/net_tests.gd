@@ -19,7 +19,7 @@ func _init() -> void:
 	for test: String in [
 		"input_frame", "hash_frame", "tick_frame", "control_messages", "start_config",
 		"client_steps_rows_in_order", "client_catches_up_eight_a_frame", "client_ignores_rows_after_the_end",
-		"client_fails_on_a_gap", "client_latches_taps",
+		"client_fails_on_a_gap", "client_latches_taps", "client_reconnect_replays_from_start",
 	]:
 		_current = test
 		var before := _failures.size()
@@ -55,12 +55,17 @@ static func _tick(tick: int, row: PackedByteArray, mask: int = 0) -> PackedByteA
 
 
 ## A client in a running solo or party run, as if the relay had sent `hello` and `start`.
-static func _running_client(kits: Array[String]) -> LockstepClient:
+static func _member(slot: int, class_id: String) -> Dictionary:
+	var sheet := Content.baseline(class_id + "_b1")
+	return {"slot": slot, "character": sheet["asset"], "sheet": sheet}
+
+
+static func _running_client(classes: Array[String]) -> LockstepClient:
 	var party: Array = []
-	for slot in kits.size():
-		party.append({"slot": slot, "kit": kits[slot]})
+	for slot in classes.size():
+		party.append(_member(slot, classes[slot]))
 	var start := {"t": "start", "runId": "00000000000000aa", "simVersion": Sim.SIM_VERSION, "seed": SEED_HEX,
-			"rift": 0, "class": 0, "party": party, "lead": 3}
+			"rift": 0, "party": party, "lead": 3}
 	var client := LockstepClient.new()
 	client._receive('{"t":"hello","room":"ABCD","slot":0}'.to_utf8_buffer(), true)
 	client._receive(JSON.stringify(start).to_utf8_buffer(), true)
@@ -94,7 +99,6 @@ func _test_tick_frame() -> void:
 
 
 func _test_control_messages() -> void:
-	_eq(NetProtocol.kit_message("striker"), '{"t":"kit","kit":"striker"}', "kit")
 	_eq(NetProtocol.ready_message(true), '{"t":"ready","ready":true}', "ready")
 	_eq(NetProtocol.start_message(), '{"t":"start"}', "start")
 	_eq(NetProtocol.over_message(1234, "clear"), '{"t":"over","tick":1234,"outcome":"clear"}', "over has an integer tick")
@@ -102,26 +106,26 @@ func _test_control_messages() -> void:
 	_check(NetProtocol.parse_message("[1]").is_empty(), "not an object")
 	_check(NetProtocol.parse_message('{"tick":3}').is_empty(), "no type")
 	var lobby := NetProtocol.lobby_players(NetProtocol.parse_message(
-			'{"t":"lobby","players":[{"slot":1,"name":"Ben","kit":"ranger","ready":true}],"host":0}'))
+			'{"t":"lobby","players":[{"slot":1,"name":"Ben","character":"ranger_b1","race":"human","class":"ranger","level":2,"ready":true}],"host":0}'))
 	_eq(lobby.size(), 1, "lobby players")
 	_eq(typeof(lobby[0]["slot"]), TYPE_INT, "a lobby slot is an int, not the float JSON gives")
-	_eq(lobby[0]["kit"], "ranger", "lobby kit")
+	_eq(lobby[0]["class"], "ranger", "lobby class")
 
 
 func _test_start_config() -> void:
-	var start := NetProtocol.parse_message('{"t":"start","runId":"x","simVersion":1,"seed":"%s","rift":0,"class":0,"party":[{"slot":0,"kit":"vanguard"},{"slot":1,"kit":"ranger"}],"lead":3}' % SEED_HEX)
+	var start := NetProtocol.parse_message(JSON.stringify({"t":"start","seed":SEED_HEX,"rift":0,"party":[_member(0, "vanguard"), _member(1, "ranger")]}))
 	var config := NetProtocol.sim_config(start)
 	_eq((config["seed"] as PackedByteArray).hex_encode(), SEED_HEX, "seed")
 	_eq(typeof(config["rift"]), TYPE_INT, "rift is an int")
-	_eq(typeof(config["class"]), TYPE_INT, "class is an int")
+	_check(not config.has("class"), "C1 config has no class")
 	var party: Array = config["party"]
 	_eq(typeof((party[1] as Dictionary)["slot"]), TYPE_INT, "party slot is an int")
-	_eq((party[1] as Dictionary)["kit"], "ranger", "party kit")
+	_eq(party[1]["sheet"]["class"], "ranger", "sheet class")
 	var bad := start.duplicate(true)
 	bad["seed"] = "abcd"
 	_check(NetProtocol.sim_config(bad).is_empty(), "a short seed")
 	bad = start.duplicate(true)
-	bad["party"] = [{"slot": 1, "kit": "vanguard"}]
+	bad["party"] = [_member(1, "vanguard")]
 	_check(NetProtocol.sim_config(bad).is_empty(), "slots not dense from 0")
 
 
@@ -139,7 +143,7 @@ func _test_client_steps_rows_in_order() -> void:
 	_eq(ticks, [1, 2] as Array[int], "each row applied once, in order")
 
 	# The same rows stepped on a Sim of our own give the same state.
-	var reference := Sim.create(NetProtocol.sim_config({"seed": SEED_HEX, "rift": 0, "class": 0, "party": [{"slot": 0, "kit": "striker"}]}))
+	var reference := Sim.create(NetProtocol.sim_config({"seed": SEED_HEX, "rift": 0, "party": [_member(0, "striker")]}))
 	reference.step(SimInput.pack(1, 0, 0, 0))
 	reference.step(SimInput.pack(1, 0, 0, 0))
 	_eq(client.sim.state_hash(), reference.state_hash(), "the client's state is the rows' state")
@@ -206,3 +210,60 @@ func _test_client_latches_taps() -> void:
 	client._send_input()
 	_eq(client._latched_low, 0, "the latch clears on send")
 	client.free()
+
+
+# T-012. On a reconnect the relay re-sends `start` and replays every closed TICK from 1. The
+# client must throw away its old sim and build a new one from the same seed and party, then
+# apply the replayed rows strictly in order. The final state hash must match the hash of the
+# same rows applied on a reference Sim: no inputs or hashes are lost in the handover.
+func _test_client_reconnect_replays_from_start() -> void:
+	var client := _running_client(["vanguard"])
+	# Live run: 10 ticks of moving right.
+	var rows: Array[PackedByteArray] = []
+	for t in range(1, 11):
+		var row := SimInput.pack(1, 0, 0, 0)
+		rows.append(row)
+		client._receive(_tick(t, row), false)
+	while client._rows.size() > 0:
+		client._process(0.0)
+	_eq(client.sim.tick, 10, "ten ticks applied before the reconnect")
+	var live_hash := client.sim.state_hash()
+
+	# The relay drops us and we reconnect: a new `start` arrives, then TICK 1..10 replay.
+	# LockstepClient's _start() resets _received, _rows, sim; _receive feeds the replayed TICKs.
+	var party := [_member(0, "vanguard")]
+	var start := {"t": "start", "runId": "00000000000000aa", "simVersion": Sim.SIM_VERSION, "seed": SEED_HEX,
+			"rift": 0, "party": party, "lead": 3}
+	client._receive(JSON.stringify(start).to_utf8_buffer(), true)
+	_eq(client.sim.tick, 0, "a fresh `start` resets the sim to tick 0")
+	_eq(client._received, 0, "and the TICK counter")
+	_check(client._rows.is_empty(), "and the row queue")
+	for t in range(1, 11):
+		client._receive(_tick(t, rows[t - 1]), false)
+	while client._rows.size() > 0:
+		client._process(0.0)
+	_eq(client.sim.tick, 10, "ten ticks applied after the reconnect")
+	_eq(client.sim.state_hash(), live_hash, "the reconnected client ends at the same state hash")
+
+	# A transient close while the run is live queues a reconnect, not a fail.
+	client._token = "some-token"
+	client._retry_delay = LockstepClient.RECONNECT_FIRST_DELAY
+	client._on_socket_closed(1006, "transient")
+	_eq(client.phase, LockstepClient.Phase.RECONNECTING, "a transient close during RUNNING schedules a reconnect")
+	# A protocol violation (1008) or a replaced socket (4001) is final.
+	client.phase = LockstepClient.Phase.RUNNING
+	client._on_socket_closed(1008, "bad frame")
+	_eq(client.phase, LockstepClient.Phase.FAILED, "a protocol-violation close is final")
+	client.free()
+
+	# Bounded retries: a dead relay is given up on instead of hammered in a tug-of-war.
+	var c2 := _running_client(["striker"])
+	c2._token = "some-token"
+	c2._retry_delay = LockstepClient.RECONNECT_FIRST_DELAY
+	for _i in range(LockstepClient.RECONNECT_MAX_TRIES + 2):
+		if c2.phase == LockstepClient.Phase.FAILED:
+			break
+		c2.phase = LockstepClient.Phase.RUNNING
+		c2._on_socket_closed(1006, "still gone")
+	_eq(c2.phase, LockstepClient.Phase.FAILED, "the reconnect budget is bounded")
+	c2.free()
