@@ -499,7 +499,7 @@ func _open_client(code: String, token: String) -> void:
 	add_child(_client)
 	_client.joined.connect(_on_joined)
 	_client.lobby_changed.connect(_on_lobby_changed)
-	_client.started.connect(_on_started)
+	_client.started.connect(_on_started, CONNECT_ONE_SHOT)
 	_client.failed.connect(_on_failed)
 	_client.run_closed.connect(_on_run_closed)
 	# The `refused` signal arrives with net/T-038; connect only when the sister branch has
@@ -577,6 +577,7 @@ func _on_started(_sim: Sim) -> void:
 
 
 func _on_failed(reason: String) -> void:
+	forget_room()
 	_status_label.text = "Connection lost: " + reason
 	_set_lobby_controls_visible(false)
 	if _client != null:
