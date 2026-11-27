@@ -2,7 +2,7 @@
 id: T-046
 title: "Combat canon left over: heavy attacks, crits, hit-stun, the fixed roll and stamina in hundredths"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 21:50 UTC
 touches: [game/sim/, game/data/, docs/vectors/]
