@@ -11,6 +11,7 @@ const PoolScene := preload("res://scenes/pool/pool.tscn")
 
 
 func _init() -> void:
+	await process_frame
 	var failures: int = 0
 	var checks: int = 0
 
