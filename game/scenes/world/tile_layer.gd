@@ -42,8 +42,12 @@ static func grid_walls(grid: Grid) -> Array:
 	var out: Array = []
 	if grid == null:
 		return out
-	for key: int in grid.walls:
-		out.append(Vector2i(key % grid.w, floori(float(key) / grid.w)))
+	if not grid.any_wall:
+		return out
+	for ty in grid.h:
+		for tx in grid.w:
+			if grid.wall[grid.key(tx, ty)] == 1:
+				out.append(Vector2i(tx, ty))
 	return out
 
 
