@@ -1,21 +1,22 @@
 ---
 id: T-020
-title: "Pool screens: stake a pass, standings, payout"
+title: "Pool screens with own characters: stake, standings, payout"
 lane: chain
 status: open
 owner: ""
 claimed: 
 touches: [game/scenes/pool/]
-depends: [T-004]
+depends: [T-018, T-019]
 ---
 
 ## Goal
 
-The three screens of the rift pass flow, reading the server's pool API.
+Meets C5 (pool routes with entryLevel, levelCap and bestGrade). The three screens of the rift pass flow, reading the server's pool API: stake with each member's character card and a plain refusal wherever the program would refuse (level 1: the Lantern Caves first; an essence rated above grade 7; dead or locked); standings with BOT rows; payout with Explorer links. LOAN: worked by Alex on a chain/ branch (Plan - Alex R7, hours 24 to 26), reviewed by Nutsa.
 
 ## Definition of done
 
-- [ ] A party stakes, plays, and sees its payout with an explorer link
+- [ ] A party stakes with its own characters, plays, and sees its payout with an explorer link; a level-1 character is told why it cannot stake
 
 ## Notes
 
+- 2026-11-27 19:21 UTC: Rewritten by the lead for the change order of 2026-11-27 (SPEC cut; levelling and setup are the core; characters on chain from the roll; contracts C1, C3 to C8 amended and C9 to C11 added). Old title: Pool screens: stake a pass, standings, payout. Entrants bring their own characters; loaned to Alex.

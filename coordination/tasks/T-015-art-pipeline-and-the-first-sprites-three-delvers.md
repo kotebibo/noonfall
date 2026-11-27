@@ -1,6 +1,6 @@
 ---
 id: T-015
-title: "Art pipeline and the first sprites: three delvers, Goblin, cave tiles"
+title: "Art pipeline and the first sprites: delver layers baked to 18 race and class sheets and portraits, Goblin, cave tiles"
 lane: client
 status: open
 owner: ""
@@ -11,11 +11,12 @@ depends: []
 
 ## Goal
 
-The naming contract C8 in use: sheets, manifest.json and a sprite renderer in the world view replacing the placeholder shapes (design: Art Requirements, Art Prompt Recipe).
+Meets C8 as amended (a delver's id is <race>_<class>, the look is a palette, ui/portrait_<race>_<class>.png). One shared body, six race heads with their skin ramps and three class gear sets in tools/art/layers/, baked by tools/art/bake_delvers.py into the 18 sheets and 18 portraits; manifest.json with head anchors; a sprite renderer in the world view replacing the placeholder shapes (design: Art Requirements, Art Prompt Recipe). Plan - Konstantine K1, K2, K5, K7 and K10.
 
 ## Definition of done
 
-- [ ] The training yard shows sprites with walk, attack and death animations
+- [ ] The training yard shows all 18 pairs and four looks with walk, attack and death animations; the contact sheet passes; every portrait exists for the server's portrait route
 
 ## Notes
 
+- 2026-11-27 19:21 UTC: Rewritten by the lead for the change order of 2026-11-27 (SPEC cut; levelling and setup are the core; characters on chain from the roll; contracts C1, C3 to C8 amended and C9 to C11 added). Old title: Art pipeline and the first sprites: three delvers, Goblin, cave tiles. Three fixed delvers (one per kit) become six races by three classes.

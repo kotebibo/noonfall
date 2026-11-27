@@ -1,0 +1,21 @@
+---
+id: T-044
+title: "Character screen: the sheet and training"
+lane: client
+status: open
+owner: ""
+claimed: 
+touches: [game/scenes/character/]
+depends: [T-043]
+---
+
+## Goal
+
+Meets C5, C9 and C10. The alive state: race, class, level, XP to the next level, sub-stats by group, essences with colour, first kills, Bells, and unspent training with + buttons in whole points at their bp price and each race ceiling shown; one Wallet.train; 'in the Hollow' with no buttons while locked. Plan - Konstantine K3.
+
+## Definition of done
+
+- [ ] Training 30 bp on BON shows 3 more points and 9 more HP after the transaction; a spend past a race ceiling is refused with the ceiling named; every number matches GET /api/characters/:asset
+
+## Notes
+

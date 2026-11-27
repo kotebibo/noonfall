@@ -4,53 +4,86 @@ These are the only places where the four lanes touch. Code on both sides of a co
 
 **A contract is frozen.** To change one, open a change request (`python tools/coord.py request ...`) and wait until every consuming lane has acknowledged it. Then change this file and the code in the same pull request.
 
+**The amendments of 2026-11-27** follow that day's change order: SPEC is cut, levelling and the build are the core mechanic, and every character is an on-chain asset from its roll. They were written by the lead ahead of the code. Each amended or new contract ends with **Code that must change**, by lane, so tasks can be made from it. Until a list is done, the code and this file disagree, and this file is the target. Where the design left a choice, the choice is stated in one line marked *Choice:*.
+
 | # | Contract | Owner | Consumers | Status |
 |---|---|---|---|---|
-| C1 | Simulation API | sim | net, client, verifier | frozen |
+| C1 | Simulation API | sim | net, client, verifier | frozen (amended 2026-11-27) |
 | C2 | Input record | sim | net, client | frozen |
-| C3 | Merged input log (`.nfl`) and input hash | sim | net, chain | frozen |
-| C4 | Relay protocol (WebSocket) | net | client | frozen |
-| C5 | Server HTTP API and the headless verifier | net | client, chain | draft: fields may be added, not removed |
+| C3 | Merged input log (`.nfl`) and input hash | sim | net, chain | frozen (amended 2026-11-27) |
+| C4 | Relay protocol (WebSocket) | net | client | frozen (amended 2026-11-27) |
+| C5 | Server HTTP API and the headless verifier | net | client, chain | draft: fields may be added, not removed (amended 2026-11-27) |
 | C6 | Program instructions | chain | net (server), client | draft until the first devnet deploy (amended 2026-11-27) |
-| C7 | Content data (`game/data/*.json`) | sim | client | draft: fields may be added, not removed |
-| C8 | Asset naming | client | sim (ids only) | frozen |
+| C7 | Content data (`game/data/*.json`) | sim | client, chain | draft: fields may be added, not removed (amended 2026-11-27) |
+| C8 | Asset naming | client | sim (ids only), chain (portraits) | frozen (amended 2026-11-27) |
+| C9 | Character sheet | sim | net, chain, client | draft: fields may be added, not removed (new 2026-11-27) |
+| C10 | Character account and asset | chain | sim, net, client | draft until the first devnet deploy (new 2026-11-27) |
+| C11 | Descent result | sim | net, chain | draft: fields may be added, not removed (new 2026-11-27) |
 
 Units used everywhere: **ticks** (30 per second), **pixels** (16 px tiles), **16.16 fixed point** inside the simulation (`Fx.ONE` = 65536 = 1.0), **angle units** 0 to 255 (0 = east, 64 = south, 128 = west, 192 = north; the screen's y axis points down), integers only.
 
 ---
 
-## C1. Simulation API
+## C1. Simulation API (amended 2026-11-27)
 
 File: `game/sim/sim.gd` (`class_name Sim`). The simulation is a pure object: no nodes, no floats, no engine physics, no clocks, no globals. The same script runs in the browser, in the desktop editor and headless on the server.
 
 ```gdscript
-const SIM_VERSION := 1          # bump on ANY change that alters results
+const SIM_VERSION := 2          # bump on ANY change that alters results (2 = character sheets)
+const SPOILS_TICKS := 900       # the spoils window of a sealed rift
 
 static func create(config: Dictionary) -> Sim
 # config = {
 #   "seed":  PackedByteArray (32 bytes),
-#   "rift":  int   (rift id, see C7; 0 = training arena),
-#   "class": int   (0 = SPEC, 1 = OPEN),
-#   "party": Array of { "slot": int 0..4, "kit": String }   # slot order, 1 to 5 entries
+#   "rift":  int   (rift number, see C7; 0 = training arena),
+#   "party": Array of { "slot": int 0..4, "sheet": Dictionary (C9) }   # slot order, 1 to 5 entries
 # }
+# Returns null when the config, a member or a sheet holds a key not named here or in C9,
+# or a sheet names an id that is not in the content data.
 
 func step(inputs: PackedByteArray) -> void
 # Advances exactly one tick. `inputs` holds 4 bytes per party member in slot order (C2).
 
 func state_hash() -> PackedByteArray      # 32-byte SHA-256 of the canonical state (see below)
-func is_over() -> bool
+func is_over() -> bool                    # true once the run has ended (a sealed rift: when the spoils window closes)
 func result() -> Dictionary
-# { "outcome": "running" | "clear" | "wipe" | "enrage" | "timeout",
-#   "ticks": int, "deaths": int, "bossHp": int }
+# { "outcome":   "running" | "clear" | "wipe" | "enrage" | "timeout",
+#   "ticks":     int,    # the end tick: the tick the run stopped
+#   "clearTick": int,    # the tick the warden fell, 0 if it did not; ranking and post_clear use this
+#   "deaths":    int,
+#   "bossHp":    int,
+#   "delvers":   Array of C11 delver results, slot order,
+#   "items":     Array of C11 item results }
 
-func loadout_hashes() -> Array[PackedByteArray]   # one 32-byte hash per slot, for the log header
+func sheet_hashes() -> Array[PackedByteArray]   # one 32-byte sheet hash per slot (C9), for the log header
 ```
+
+The config has no class field: there is one kind of run, and every delver is a character sheet.
+
+**Clear tick and end tick.** In a sealed rift (C7 `kind` `"sealed"`) the warden's death sets `clearTick`, makes the outcome `"clear"`, and opens a spoils window of `SPOILS_TICKS` in which no monster acts. Orbs (held for the delver who landed the killing blow) and items held since their drop appear beside their owners and are absorbed or picked up by touch. The run ends, `is_over()` becomes true and `ticks` is set when the window closes. A wipe or an enrage has no spoils window and `clearTick` 0. Outside sealed rifts `clearTick` is the warden's death tick if the rift has one, else 0, and the run ends at the floor's timer (`"timeout"`, every living delver returns) or at a wipe.
 
 Read-only views for presentation (never write to them): `tick: int`, `delvers: Array[Delver]`, `monsters: Array[Monster]`, `projectiles: Array`, `telegraphs: Array`, and `events: Array[Dictionary]`, which holds what happened during the last `step` (for example `{"type": "hit", "target": id, "amount": 14}`) so the client can play effects and sound. Positions are 16.16 fixed-point pixels: convert with `Fx.to_float` in presentation code only.
 
-**Canonical state.** `state_hash()` hashes a little-endian stream of signed 64-bit integers in this order: sim version, tick, every generator stream's state, the next entity id, then delvers in slot order and every other entity in id order, each writing its fields in declaration order. Presentation data is never included. Any new field that affects results must be written to the stream by the lane that adds it.
+Events the character mechanics add (every event also carries `"tick"`):
+
+| Event | Fields |
+|---|---|
+| `first_kill` | `slot`, `monster` (content id) |
+| `xp` | `slot`, `amount`, `why`: `"first_kill"`, `"warden"`, `"lord"` or `"portal"` |
+| `level` | `slot`, `level` (a new slot opens on this tick) |
+| `orb` | `id` (entity id), `essence`, `colour`, `owner` (the only slot that can see and take it, or −1 for any), `x`, `y` |
+| `absorb` | `slot`, `essence`, `colour`, `index` (the essence slot it filled) |
+| `spoils` | `ticks` (the window's length) |
+| `death` | `target` (slot), `cause` (content id of what killed); the existing event gains `cause` |
+
+**Canonical state.** `state_hash()` hashes a little-endian stream of signed 64-bit integers in this order: sim version, tick, every generator stream's state, the next entity id, then delvers in slot order and every other entity in id order, each writing its fields in declaration order. Presentation data is never included. Any new field that affects results must be written to the stream by the lane that adds it. The sheet itself is pinned by its hash in the log header; what changes during a run (XP, level, first kills this run, filled essence slots, the death tick and cause, held spoils, the clear tick) is written to the stream.
 
 **Determinism rules (sim lane, enforced by `game/sim/tests/`):** `int` only; no `float`, `Vector2`, `randi`, `RandomNumberGenerator`, `Time`, `hash()`, engine physics or signals inside `game/sim/`; iterate arrays in id order; every sort has a unique tie-break; randomness only through `game/sim/rng.gd`.
+
+**Code that must change**
+
+- sim: `sim.gd` takes the new config and refuses unknown keys (the `test_sim_config_keys` guard of the Never Sold note), drops `class` and `run_class`, replaces `loadout_hashes()` with `sheet_hashes()`, adds `clearTick`, `delvers`, `items` and the spoils window, and sets `SIM_VERSION` to 2. `delver.gd` replaces `from_kit` with `from_sheet` (stats from the sheet plus essence lines, weapon, passive and active from the class) and writes its new fields in `write_state()`. First kills, XP, levels inside the run, first-lesson orbs (from the sheet's `firstKills`) and absorption are new. `content.gd` replaces `kit()` and `loadout_hash()` (C7, C9). `pilot.gd` and the tests play Baseline sheets.
+- client: `game/scenes/` builds the party from the sheets in `start` (C4) and plays the new events.
 
 ## C2. Input record
 
@@ -67,7 +100,7 @@ Buttons are **held states**. The simulation detects presses itself (held now, no
 
 The neutral record is `00 00 00 00`.
 
-## C3. Merged input log (`.nfl`) and input hash
+## C3. Merged input log (`.nfl`) and input hash (amended 2026-11-27)
 
 One file per run. Written by the relay, read by the verifier.
 
@@ -81,21 +114,26 @@ Header (44 + 32 × players bytes):
 | 7 | 1 | players (1 to 5) |
 | 8 | 32 | seed |
 | 40 | 2 | rift id, u16 little-endian |
-| 42 | 1 | class (0 SPEC, 1 OPEN) |
+| 42 | 1 | class, always 1 (OPEN) |
 | 43 | 1 | reserved (0) |
-| 44 | 32 × players | loadout hash of each slot |
+| 44 | 32 × players | sheet hash of each slot (C9) |
+
+*Choice:* byte 42 is kept and must be 1. Both parsers, the vectors and the pool account keep their offsets, and a log with any other value is refused. Logs of sim version 1 (SPEC kits) are no longer readable, which the version bump already says.
 
 Body: groups of `[count: u8, 1 to 255][row: players × 4 bytes]`. A row is the C2 records of every slot in slot order for one tick; `count` is how many consecutive ticks used that same row. The number of ticks in the run is the sum of the counts.
 
 **Input hash (a chain):** `h0 = SHA-256(header)`, then for every tick in order `hn = SHA-256(h(n−1) ‖ row n)` using the expanded rows. The run's input hash is the last value. An empty run's input hash is `h0`.
 
-**Kit strings:** the header stores loadout hashes, not kit names. The server sends the kit names to the verifier beside the log (C5).
-
-**Loadout hash:** SHA-256 of the canonical JSON of the kit object from `game/data/kits.json` (keys sorted, no whitespace, integers and strings only) followed by the sim version as decimal text: `SHA-256(canonical_json(kit) + "#" + str(SIM_VERSION))`.
+**Sheets:** the header stores sheet hashes, not sheets. The server writes the sheets beside the log as `<run id>.sheets.json` and passes that file to the verifier (C5). The sheet hash is defined in C9.
 
 Implementations: `game/sim/nfl.gd` (`class_name Nfl`) and `server/src/net/nfl.ts`. Both must pass the shared vectors in `docs/vectors/`.
 
-## C4. Relay protocol
+**Code that must change**
+
+- sim: `nfl.gd` refuses a class byte other than 1 and names the slot hashes sheet hashes. `docs/vectors/` is regenerated with class 1 and the Baseline sheets of `baselines.json`: `vectors.json` holds `sheets` (canonical JSON and sheet hash) in place of `kits`.
+- net: `nfl.ts` the same; `loadoutHash()` becomes `sheetHash(sheet)`, taking a sheet rather than a kit id.
+
+## C4. Relay protocol (amended 2026-11-27)
 
 WebSocket at `/ws?room=<code>&token=<token>` (the token comes from joining a room, C5).
 
@@ -104,12 +142,15 @@ Text frames are JSON control messages:
 | Direction | Message |
 |---|---|
 | server → client | `{"t":"hello","room":"ABCD","slot":0}` |
-| server → client | `{"t":"lobby","players":[{"slot":0,"name":"...","kit":"vanguard","ready":true}],"host":0}` on every change |
-| client → server | `{"t":"kit","kit":"striker"}`, `{"t":"ready","ready":true}`, `{"t":"start"}` (host only) |
-| server → client | `{"t":"start","runId":"...","simVersion":1,"seed":"<64 hex>","rift":1,"class":0,"party":[{"slot":0,"kit":"vanguard"}],"lead":3}` |
-| client → server | `{"t":"over","tick":1234,"outcome":"clear"}` when its simulation finishes |
+| server → client | `{"t":"lobby","players":[{"slot":0,"name":"Brannoc","character":"<asset>","race":"dwarf","class":"vanguard","level":2,"ready":true}],"host":0}` on every change |
+| client → server | `{"t":"ready","ready":true}`, `{"t":"start"}` (host only) |
+| server → client | `{"t":"refused","reason":"..."}` when the host's `start` cannot go ahead (a character could not be locked); the room stays a lobby |
+| server → client | `{"t":"start","runId":"...","simVersion":2,"seed":"<64 hex>","rift":1,"party":[{"slot":0,"character":"<asset>","sheet":{...C9}}],"lead":3}` |
+| client → server | `{"t":"over","tick":1234,"outcome":"clear"}` when its simulation finishes (the end tick) |
 | server → client | `{"t":"desync","tick":900}` when two clients report different hashes for a tick |
 | server → client | `{"t":"end","runId":"...","ticks":1234,"reason":"over" \| "abandoned"}` |
+
+The `kit` message is gone: a player's character is fixed when they join the room (C5), and `start` has no `class`.
 
 Binary frames:
 
@@ -121,79 +162,484 @@ Binary frames:
 
 Rules:
 
+- **The lock comes first.** For a descent, when the host sends `start` the relay has every character locked with `begin_descent` (C6) through the chain hook (C5), then reads the sheets from the accounts and sends them in `start`. If any lock fails it sends `refused` and unlocks the others with `abandon_descent`. A practice room skips the lock and reads the sheets unlocked.
 - The relay starts the clock when it sends `start`. Tick N closes at `t0 + N × 1000 ÷ 30` ms (integer division). **The relay never waits for a client.**
 - At each close, a slot's record is the latest `INPUT` it sent since the previous close. With none, the relay repeats the slot's last `move`, `aim` and held buttons for at most 6 ticks, then uses the neutral record, and sets that slot's bit in the substituted mask.
 - The `tick` field of `INPUT` is the tick the client believes it is aiming at. In version 1 the relay ignores it (latest input wins); it is reserved for scheduled input lead.
 - Clients step their simulation only from `TICK` frames, in order. They send `HASH` every 30 ticks and on the last tick.
 - A solo run goes through the relay too, so the server clock paces every run.
-- When every connected client has sent `over` for the same tick, or all have disconnected, the relay closes the log and hands it to the verifier.
+- When every connected client has sent `over` for the same tick, the relay closes the log and hands it to the verifier.
+- **Pulling the plug is not an exit.** When no slot of a descent is connected, the relay closes every remaining tick up to the rift's `time_limit` (plus `SPOILS_TICKS` for a sealed rift) at once, with neutral rows and every substituted bit set, then closes the log with reason `abandoned`. The re-run of that log is the descent's result (C11). A practice room may close at once.
 
-## C5. Server HTTP API and the headless verifier
+**Code that must change**
 
-JSON over HTTP, same origin as the web build.
+- net: `protocol.ts` (lobby players, `refused`, `start` without `class` and with sheets, no `kit` message), `relay.ts` (the lock before `start` through `beginDescent`, sheets in `start`, the neutral fill to the time limit), `rooms.ts` (players carry a wallet and a character instead of a kit).
+- client: the lobby scene shows characters, not kits, and handles `refused`.
 
-| Method and path | Body | Response |
-|---|---|---|
-| `POST /api/rooms` | `{"name": "..."}` | `{"code": "ABCD", "slot": 0, "token": "..."}` |
-| `POST /api/rooms/:code/join` | `{"name": "..."}` | `{"slot": 1, "token": "..."}` or 404 / 409 (full, started) |
-| `GET /api/rooms/:code` | | `{"code", "state": "lobby" \| "running" \| "ended", "players": [...], "runId"}` |
-| `GET /api/runs/:id` | | `{"status": "pending" \| "verified" \| "rejected", "result", "inputHash", "stateHash", "reason", "tx"}` |
-| `GET /api/pools` | | `[{"id", "rift", "class", "band", "partySize", "entryLamports", "closesTs", "parties", "state"}]` |
-| `GET /api/pools/:id` | | pool, standings and payouts |
-| `POST /api/pools/:id/enter` | `{"room": "ABCD", "wallet": "<base58>"}` | `{"transaction": "<base64>"}` for the wallet to sign |
-| `GET /api/health` | | `{"ok": true, "simVersion": 1}` |
+## C5. Server HTTP API and the headless verifier (amended 2026-11-27)
+
+JSON over HTTP, same origin as the web build. The net lane owns `server/src/index.ts` and its router; routes marked *chain* are answered by functions in `server/src/chain/hooks.ts`, which `index.ts` calls the way it already calls `handlePoolRequest`.
+
+| Method and path | Body | Response | Lane |
+|---|---|---|---|
+| `POST /api/session` | `{"wallet", "message", "signature"}` | `{"session": "<64 hex>", "expires": <unix s>}`, or 401 | chain |
+| `POST /api/rooms` | `{"rift": 1, "character": "<asset>", "practice": false}`, with the session | `{"code": "ABCD", "slot": 0, "token": "..."}`, or 401 / 403 / 409 | net |
+| `POST /api/rooms/:code/join` | `{"character": "<asset>"}`, with the session | `{"slot": 1, "token": "..."}` or 401 / 403 / 404 / 409 (full, started, character not playable) | net |
+| `GET /api/rooms/:code` | | `{"code", "state": "lobby" \| "running" \| "ended", "rift", "practice", "players": [...], "host", "runId"}` | net |
+| `GET /api/runs/:id` | | `{"status": "pending" \| "verified" \| "rejected" \| "void", "result", "inputHash", "stateHash", "reason", "tx", "sheets", "records"}` | net |
+| `GET /api/wallets/:wallet` | | `{"wallet", "living": "<asset>" \| null, "characters": ["<asset>", ...], "deaths": 0}`, oldest character first | chain |
+| `POST /api/characters/roll` | `{"wallet": "<base58>"}` | `{"transaction": "<base64>", "asset": "<base58>"}` for the wallet to sign, or 409 (a living character) | chain |
+| `POST /api/characters/:asset/reveal` | | 202 `{"state": "rolled" \| "dealt", "tx": "<signature>" \| null}` | chain |
+| `GET /api/characters/:asset` | | the character view below, or 404 | chain |
+| `GET /api/characters/:asset/metadata.json` | | the Metaplex metadata JSON below | chain |
+| `GET /api/characters/:asset/portrait.png` | | `game/assets/sprites/ui/portrait_<race>_<class>.png` (C8), or a sealed-door image before the class | chain |
+| `POST /api/characters/:asset/class` | `{"class": "vanguard", "name": "Brannoc", "look": 2}` | `{"transaction": "<base64>"}` for the owner to sign, or 400 / 409 | chain |
+| `POST /api/characters/:asset/train` | `{"spend": {"BON": 3}}` | `{"transaction": "<base64>"}` for the owner to sign, or 400 / 409 | chain |
+| `GET /api/pools` | | `[{"id", "rift", "class", "band", "entryLevel", "levelCap", "bestGrade", "partySize", "entryLamports", "closesTs", "parties", "state"}]` | chain |
+| `GET /api/pools/:id` | | pool, standings and payouts | chain |
+| `POST /api/pools/:id/enter` | `{"room": "ABCD", "wallet": "<base58>", "character": "<asset>"}` | `{"transaction": "<base64>"}` for the wallet to sign, or 409 (the program would refuse it) | chain |
+| `GET /api/health` | | `{"ok": true, "simVersion": 2}` | net |
+
+**Sessions.** A room route acts for a wallet, so it needs proof that the caller holds it: the header `authorization: Bearer <session>`. The wallet signs (ed25519 `signMessage`) exactly the text `Noonfall sign-in\nwallet: <base58>\nissued: <unix seconds>\nnonce: <32 hex>`; `signature` is base58. The server accepts it when `issued` is within 300 s of its clock and the nonce is new, and the session lasts 12 hours. Routes that only build a transaction need no session: the wallet's signature on the transaction is the proof. *Choice:* without this, anyone could join a room with someone else's character and walk it to its death.
+
+**Rooms take characters.** `name` is gone: a player's name is their character's. The server refuses a character that the session's wallet does not own (403), that is not alive or is in a descent (409), and, for a room that plays a pool, one outside the pool's band (409). `"practice": true` makes a practice room: nothing is locked or written. `GET /api/runs/:id` adds `sheets` (the C9 sheets in slot order, so anyone can re-run the log), `result.clearTick`, `result.delvers` and `result.items` (C11), and `records`, the signatures of the `record_descent` or `abandon_descent` transactions sent for it.
+
+**The character view** (`GET /api/characters/:asset`), decoded from the account (C10) by the server, which only reads:
+
+```json
+{ "asset": "<base58>", "owner": "<base58>", "index": 0, "state": "rolled" | "dealt" | "alive" | "descent" | "dead",
+  "race": "dwarf", "class": "vanguard", "name": "Brannoc", "look": 2, "level": 2, "xp": 3,
+  "trainingUnspent": 30, "trainingSpent": 0, "stats": {"BON": 14, "...": 0},
+  "attuned": "cold", "warded": "poison", "zone": "south",
+  "essences": [{"slot": 0, "id": "goblin", "colour": "green", "grade": 9, "rated": 9}],
+  "firstKills": ["goblin", "goblin_slinger", "razorhound"],
+  "bellsEntered": 1, "descents": 1, "deepestFloor": 1,
+  "roll": {"commitSlot": 0, "hashSlot": 0, "creationSeed": "<64 hex>", "recommits": 0},
+  "descent": null, "death": null,
+  "sheet": { "...": "C9" }, "sheetHash": "<64 hex>" }
+```
+
+`race`, `class`, `attuned`, `warded` and `zone` are `null` until dealt or chosen; `sheet` and `sheetHash` are `null` until the class is chosen. `descent` is `{"id": "<16 hex>", "since": <unix s>}` while locked. `death` is `{"slot", "inputHash", "tick", "cause": "<content id>"}`.
+
+**The metadata JSON** (what the Core asset's `uri` points at; C10):
+
+```json
+{ "name": "Brannoc", "symbol": "NOONFALL",
+  "description": "A Dwarf Vanguard of level 2, soulbound to its wallet.",
+  "image": "<origin>/api/characters/<asset>/portrait.png",
+  "external_url": "<origin>/#character=<asset>",
+  "attributes": [ {"trait_type": "Race", "value": "Dwarf"}, {"trait_type": "Class", "value": "Vanguard"},
+                  {"trait_type": "Level", "value": 2}, {"trait_type": "State", "value": "Alive"},
+                  {"trait_type": "Essences", "value": "Goblin (green), Razorhound (red)"} ],
+  "properties": { "category": "image", "files": [ {"uri": "<origin>/api/characters/<asset>/portrait.png", "type": "image/png"} ] } }
+```
+
+Before the deal the name is `Unrevealed delver`. A dead character's `State` is `Fallen`, with `Fell to` (the cause's name) and `Died at tick`. Served with `cache-control: max-age=60`.
+
+**The reveal crank.** The server sends `reveal_character` itself, as fee payer: when the client calls `POST /api/characters/:asset/reveal` after its roll transaction confirms, and from a sweep every 10 s over the program's accounts filtered on the `state` byte (offset 76, value 0, C10). The same sweep sends `recommit_character` for any roll whose reveal window has passed.
 
 **Headless verifier.** The server runs:
 
 ```
-godot --headless --path game -s res://sim/resim.gd -- --in run.nfl --kits vanguard,striker,ranger --out result.json
+godot --headless --path game -s res://sim/resim.gd -- --in run.nfl --sheets run.sheets.json --out result.json
 ```
 
-and reads:
+`run.sheets.json` is a JSON array of C9 sheets in slot order. `resim.gd` refuses (`{"error": ...}`, exit 1) when a sheet's hash differs from the header's. It writes:
 
 ```json
-{ "simVersion": 1, "ticks": 5400, "outcome": "clear", "deaths": 0, "bossHp": 0,
-  "inputHash": "<64 hex>", "stateHash": "<64 hex>", "hashes": ["<16 hex>", "..."] }
+{ "simVersion": 2, "ticks": 5400, "clearTick": 4500, "outcome": "clear", "deaths": 0, "bossHp": 0,
+  "inputHash": "<64 hex>", "stateHash": "<64 hex>", "hashes": ["<16 hex>", "..."], "ignoredRows": 0,
+  "delvers": [ "...C11" ], "items": [ "...C11" ] }
 ```
 
-`hashes` holds the first 8 bytes of the state hash at ticks 30, 60, 90 and so on, and at the last tick. A run is **verified** when the header's loadout hashes match the kits, the outcome and tick count match what the clients reported, and every periodic hash matches the hashes the relay collected. Exit code 0 means the file was replayed; a malformed file exits 1 with `{"error": "..."}`.
+`hashes` holds the first 8 bytes of the state hash at ticks 30, 60, 90 and so on, and at the last tick. Exit code 0 means the file was replayed; a malformed file exits 1 with `{"error": "..."}`.
 
-## C6. Program instructions
+**Verdicts.** The relay's log is authoritative: whatever it re-runs to is what each character gets.
 
-Anchor program `noonfall` in `programs/noonfall`. Seeds are byte strings; numbers are little-endian.
+| Status | When | Ranks in a pool | Chain |
+|---|---|---|---|
+| `verified` | The re-run replayed, the outcome and end tick match what the clients reported, and every periodic hash matches | yes | `post_clear` (a pool run that cleared, `ticks` = `clearTick`), then `record_descent` for every delver |
+| `rejected` | The re-run replayed but disagrees with the clients (a desync, different claims, no claim at all, an idle member) | no | `record_descent` for every delver: deaths stand |
+| `void` | The re-run could not replay the log (a bad log, a sim version or input hash mismatch, a crash, a timeout, a relay fault): the fault is ours | no | `abandon_descent` (authority) for every delver: nothing changes |
+
+A practice run gets the same statuses and sends nothing to the chain.
+
+**The seam in `server/src/chain/hooks.ts`** (chain lane), called by the net lane:
+
+| Function | Called by | Does |
+|---|---|---|
+| `handlePoolRequest(req, res, url)` | `index.ts` | answers `/api/pools` (as now, plus `POST /api/pools/:id/enter`) |
+| `handleCharacterRequest(req, res, url)` | `index.ts` | answers `/api/session`, `/api/wallets/*` and `/api/characters/*` |
+| `sessionWallet(req): string \| undefined` | `index.ts` (room routes) | the wallet of a valid session |
+| `checkCharacter(wallet, asset, band?): Promise<CharacterView>` | `rooms.ts` | the view if the wallet owns a playable character (and it is in band); throws a refusal with its HTTP status otherwise |
+| `beginDescent({runId, rift, poolId?, characters}): Promise<Sheet[]>` | `relay.ts`, before `start` | sends `begin_descent` for each character, waits for confirmation, and returns the sheets read after it, in slot order |
+| `onRunVerified(run): Promise<string[]>` | `verify.ts`, for `verified` and `rejected` | `post_clear` when `run.ranks`, then `record_descent` for every delver (C11); returns the signatures |
+| `onRunVoid(run): Promise<string[]>` | `verify.ts`, for `void` | `abandon_descent` for every locked character |
+
+`VerifiedRun` gains `ranks: boolean`, `rift`, `practice`, `clearTick`, `delvers` and `items` (C11) and `sheets`; each player gains `character` and keeps `wallet`.
+
+**Code that must change**
+
+- net: `index.ts` dispatches the chain routes and checks sessions on room routes; `rooms.ts`, `relay.ts`, `runs.ts` (players with wallet and character, `practice`, the sheets file, status `void`, `records`), `verify.ts` (`--sheets`, the three verdicts, `onRunVerified` for `rejected` too, `onRunVoid`), `content.ts` (no kits). Server tests follow.
+- chain: `hooks.ts` gains the functions above; new files in `server/src/chain/` for sessions, the character view, the sheet (C9), the metadata JSON, transaction builders for `roll_character`, `choose_class`, `train` and `enter_party` / `join_party`, the reveal crank and the descent calls. `pools.ts` accepts class 1 only.
+- sim: `resim.gd` takes `--sheets` and writes `clearTick`, `delvers` and `items`.
+- client: `api.gd` sends the session header; screens for the roll, the reveal, the class, training and the epitaph call the Wallet autoload (C10).
+
+## C6. Program instructions (amended 2026-11-27)
+
+Anchor program `noonfall` in `programs/noonfall`. Seeds are byte strings; numbers are little-endian. Account layouts of the characters are in C10.
+
+**Pools**
 
 | Instruction | Signer | What it does |
 |---|---|---|
-| `initialize(authority)` | deployer | Creates `Config` (PDA `["config"]`) naming the server key that may open pools and post results |
-| `create_pool(pool_id, params)` | authority | Creates `RiftPool` (PDA `["pool", pool_id u64]`): rift id, class, band, party size, entry lamports per member, closing time, rake basis points (at most 2,000), minimum parties, seed commitment |
-| `enter_party(party_id)` | a member **and** the authority | Creates `PartyEntry` (PDA `["party", pool, party_id u64]`) and `Membership` (PDA `["member", pool, wallet]`), and stakes the first member's entry |
-| `join_party()` | a member **and** the authority | Adds a member to a party that is not yet full and stakes their entry. `Membership` makes one wallet one party per pool |
-| `post_clear(clear)` | authority | Records a full party's verified clear (ticks, deaths, input hash, state hash, attempt number, at most 3 per party) and keeps the better one. Accepted until `closes_ts + 600` s or the first payout, whichever comes first |
+| `initialize(authority)` | deployer | Creates `Config` (PDA `["config"]`) naming the server key that may open pools, post results and write descents |
+| `create_pool(pool_id, params)` | authority | Creates `RiftPool` (PDA `["pool", pool_id u64]`): rift id, class, band, party size, entry lamports per member, closing time, rake basis points (at most 2,000), minimum parties, seed commitment. **The class must be 1 (OPEN)** (`InvalidPool`): the byte stays for the layout, there are no other classes |
+| `enter_party(party_id)` | a member **and** the authority | Creates `PartyEntry` (PDA `["party", pool, party_id u64]`) and `Membership` (PDA `["member", pool, wallet]`), checks the member's `Character` (below) and stakes the first member's entry |
+| `join_party()` | a member **and** the authority | Adds a member to a party that is not yet full, checks the member's `Character` and stakes their entry. `Membership` makes one wallet one party per pool |
+| `post_clear(clear)` | authority | Records a full party's verified clear (ticks, deaths, input hash, state hash, attempt number, at most 3 per party, and now the descent id) and keeps the better one. `ticks` is the **clear tick**, the warden's death (C11), not the end of the spoils window. Accepted until `closes_ts + 600` s or the first payout, whichever comes first |
 | `pay_out(amount)` | authority | Pays one member after entries close; the program finds the member's slot from the wallet. Each member is paid at most once; the program checks the 1.5× floor, the paid-place count, first prize to the best clear and the equal split within a party. First place must be paid in full before any other prize (`payoutOrder()` in `payout.ts`) |
 | `close_pool(results_hash, seed, refund)` | authority | Checks the revealed seed against the commitment and closes the pool. **Fails unless paid + rake = stakes**, and unless `refund` equals the refund the program derives itself (fewer complete parties than the minimum, or no clear posted). Rake is 0 for a refunded pool; stakes of parties that never filled are refunded and sit outside the rake base |
 
 The authority co-signs entries so the server can tie each stake to a room and a verified party. Payout amounts are computed by the server (`server/src/chain/payout.ts`) from the published rule, and anyone can recompute them from the pool's `PartyEntry` accounts.
 
-*Amended 2026-11-27 (lead) to match the program as built in T-004. Open differences from the design notes are tracked in T-022.*
+**The entry check.** `enter_party` and `join_party` take the member's `Character` account (PDA `["character", asset]`) and refuse unless, with `b` = the pool's band:
 
-## C7. Content data
+1. its `owner` is the member (`NotOwner`);
+2. it is alive and not in a descent (`InDescent` when locked, `NotAlive` for rolled, dealt or dead);
+3. `BAND_ENTRY_LEVEL[b] ≤ level` (`BelowBand`) and `level ≤ BAND_LEVEL_CAP[b]` (`AboveBand`);
+4. every filled essence slot has `rated ≥ BAND_BEST_GRADE[b]` (`EssenceAboveBand`). Grade 9 is the weakest, so "at or below the band's best grade" is a rated grade number at or above it. The program reads only `rated`, which the authority wrote (C10); it needs no essence table.
 
-`game/data/*.json`, read by the simulation through `game/sim/content.gd`. Integers and strings only; no floats. Ids are lowercase snake case and never change once shipped.
+The entry records the character: `PartyEntry` gains `characters: [Pubkey; 5]` (each member's asset, slot order) and `Membership` gains `character: Pubkey`. `PartyEntered` and `PartyJoined` gain `character`.
+
+**Characters**
+
+| Instruction | Signer | Accounts | Arguments | Effect |
+|---|---|---|---|---|
+| `roll_character()` | owner (pays) | owner, config, wallet record (created if needed), asset, character (created), Core program (feature `core-asset`), system program | none | A new `Character` in state rolled, `commit_slot` = the current slot; the wallet record's `living` = the asset. With `core-asset`, the Core asset is created, frozen to the owner |
+| `reveal_character()` | anyone (pays the fee) | payer, character, the SlotHashes sysvar | none | Derives the creation seed and deals race, the 900 bp, the marks and the zone (C10); rolled → dealt |
+| `recommit_character()` | authority | authority, config, character, SlotHashes | none | Only for a roll whose reveal window has passed: `commit_slot` = the current slot, `recommits` + 1 |
+| `choose_class(class, name, look)` | owner | owner, character; with `core-asset` also config, asset, Core program | `class: u8`, `name: [u8; 24]`, `look: u8` | Dealt → alive. With `core-asset` the asset is renamed to the name |
+| `train(spend)` | owner | owner, character | `spend: Vec<TrainPoint { stat: u8, points: u8 }>`, at most 37 entries | Spends unspent training on sub-stats |
+| `begin_descent(descent_id)` | authority | authority, config, character; for a pool attempt also the pool and the party | `descent_id: u64` | Alive → in descent, with `descent_id` and `descent_ts` |
+| `record_descent(record)` | authority | authority, config, character, wallet record | `record: DescentRecord` (C11) | In descent → alive, or dead |
+| `abandon_descent()` | the authority at any time; anyone from `descent_ts + 7,200` s | signer, config, character | none | In descent → alive, nothing else changes |
+
+Checks, in order, with the error each raises:
+
+- **`roll_character`**: the wallet record's `living` is empty (`HasLivingCharacter`). The asset address is the PDA `["asset", owner, characters u32]` of the wallet record's count, and the character the PDA of that asset (Anchor seeds). Emits `CharacterRolled {asset, owner, index, commit_slot}`.
+- **`reveal_character`**: state rolled (`NotRolled`); the SlotHashes window reaches `commit_slot + 2` (`RevealTooEarly`) and still holds it (`RevealExpired`), by the rule in C10. Emits `CharacterDealt {asset, race, attuned, warded, zone, hash_slot, creation_seed}`. Ask for 400,000 compute units.
+- **`recommit_character`**: authority (`Unauthorized`); state rolled (`NotRolled`); the window has passed (`NotExpired`). Emits `CharacterRecommitted {asset, commit_slot, recommits}`.
+- **`choose_class`**: owner (`NotOwner`); state dealt (`NotDealt`); class 1 to 3 in this version, Mender (4) and Caster (5) later (`ClassNotAvailable`); a name of 1 to 24 bytes of UTF-8 then zero padding, with no control character, and a look of 0 to 3 (`InvalidChoice`). Emits `ClassChosen {asset, class, name, look}`.
+- **`train`**: owner (`NotOwner`); alive and not in a descent (`InDescent`, `NotAlive`); each stat index below 37 and each points above 0 (`InvalidStat`); the sum of points × `BP_PER_POINT[stat]` at most `training_unspent` (`NotEnoughTraining`); each new value at most `RACE_CEILING[race][stat]` (`AboveCeiling`). Creation caps do not bind training; the structural caps are effect caps that the simulation applies, so points past them are wasted, not refused. No respec: nothing lowers a stat. Emits `Trained {asset, spend, training_unspent}`.
+- **`begin_descent`**: authority (`Unauthorized`); alive and not in a descent (`InDescent`, `NotAlive`). With a pool and party: the party is the pool's, its `characters` holds this asset (`NotPartyCharacter`), and the band checks 3 and 4 of the entry check pass again (`BelowBand`, `AboveBand`, `EssenceAboveBand`). Emits `DescentBegun {asset, descent_id, pool (default when none), level}`. *Choice:* the band is checked again here because a character may level between entering a pool and playing it; the check at entry alone would let it play above its band.
+- **`record_descent`**: authority (`Unauthorized`); in a descent (`NotInDescent`) with this `descent_id` (`WrongDescent`). Then, in this order: `xp` += `xp_gained` (`MathOverflow`); the level the program computes from `XP_FOR_LEVEL` equals `record.level` (`LevelMismatch`) and `training_unspent` += 30 × levels gained; each first kill is a monster number 1 to 511 not yet set (`AlreadyKilled`); each essence goes to a slot below the new level that is empty, with an id above 0, grade 1 to 9, rated 1 to its grade, colour 1 to 13 (`InvalidEssence`, `SlotTaken`); `bells_entered` += `bells`; `descents` += 1; `deepest_floor` = the larger of the two; `items` must be empty until item assets ship (`ItemsNotEnabled`). With a death: state dead, `died_slot`, `death_input_hash`, `death_tick`, `death_cause` written, the wallet record's `living` emptied and `deaths` + 1, and `CharacterDied {asset, slot, input_hash, tick, cause, level}` emitted. Without: state alive. `descent_id` = 0. Emits `DescentRecorded {asset, descent_id, input_hash, xp, level, died}`. Everything gained before a death is written with it, so the epitaph shows the final level.
+- **`abandon_descent`**: in a descent (`NotInDescent`); the signer is the authority, or the clock is at least `descent_ts + ABANDON_SECONDS` (`TooEarlyToAbandon`). Emits `DescentAbandoned {asset, descent_id, by}`. *Choice:* the authority may abandon at once (a void run, C5); it gives the server no new power, since withholding a record already ends the same way after 7,200 s.
+
+**Constants** (`constants.rs`), bands indexed from band I:
+
+| Constant | Value |
+|---|---|
+| `CHARACTER_SEED`, `ASSET_SEED`, `WALLET_SEED` | `"character"`, `"asset"`, `"wallet"` |
+| `CLASS_OPEN` | 1 (`CLASS_SPEC` is removed) |
+| `BAND_ENTRY_LEVEL` | 2, 4, 6, 7, 9 |
+| `BAND_LEVEL_CAP` | 3, 5, 6, 8, 10 |
+| `BAND_BEST_GRADE` | 7, 5, 4, 3, 1 |
+| `XP_FOR_LEVEL` | levels 1 to 10: 0, 3, 9, 22, 50, 90, 150, 240, 370, 550 |
+| `MAX_LEVEL`, `ESSENCE_SLOTS` | 10; 11 (the eleventh is the Waking Ember's, later) |
+| `TRAINING_BP_PER_LEVEL` | 30 |
+| `REVEAL_DELAY_SLOTS` | 2 |
+| `ABANDON_SECONDS` | 7,200 |
+| `STAT_COUNT`, `BP_PER_POINT`, `RACE_CEILING`, the deal tables | 37 sub-stats in C10 order; per-race ceilings (255 = none) and the deal weights of the Character Creation note. Hand-written in Rust; a `cargo test` reads `game/data/stats.json` and `races.json` and fails if they differ |
+| `METADATA_BASE` | the origin of the Core asset's `uri` (`<origin>/api/characters/`); one devnet deploy in the slice |
+
+**Errors**, appended after `UnevenSplit` (6027) so no code moves:
+
+| Code | Error | Code | Error |
+|---|---|---|---|
+| 6028 | `NotOwner` | 6041 | `TooEarlyToAbandon` |
+| 6029 | `HasLivingCharacter` | 6042 | `InvalidStat` |
+| 6030 | `NotRolled` | 6043 | `AboveCeiling` |
+| 6031 | `RevealTooEarly` | 6044 | `NotEnoughTraining` |
+| 6032 | `RevealExpired` | 6045 | `LevelMismatch` |
+| 6033 | `NotExpired` | 6046 | `AlreadyKilled` |
+| 6034 | `NotDealt` | 6047 | `InvalidEssence` |
+| 6035 | `ClassNotAvailable` | 6048 | `SlotTaken` |
+| 6036 | `InvalidChoice` | 6049 | `BelowBand` |
+| 6037 | `NotAlive` | 6050 | `AboveBand` |
+| 6038 | `InDescent` | 6051 | `EssenceAboveBand` |
+| 6039 | `NotInDescent` | 6052 | `NotPartyCharacter` |
+| 6040 | `WrongDescent` | 6053 | `ItemsNotEnabled` |
+
+*Amended 2026-11-27 (lead), first to match the program as built in T-004 (open differences from the design notes are tracked in T-022), then for the character redesign of the same day.*
+
+**Code that must change**
+
+- chain: `constants.rs` (the table above, no `CLASS_SPEC`), `state.rs` (`Character`, `WalletRecord`, `PartyEntry.characters`, `Membership.character`, the new events), `error.rs` (the errors above), `create_pool.rs` (class 1 only), `enter_party.rs` and `join_party.rs` (the character account and the entry check), `post_clear.rs` (`descent_id`), eight new instruction files, `Cargo.toml` (`mpl-core` behind the `core-asset` feature), and LiteSVM tests: roll and reveal with SlotHashes set through `set_sysvar`, the deal test vector (`docs/vectors/deal.json`), one living character per wallet, soulbound (`test_soulbound`: a transfer fails alive or dead), every training refusal, the entry check at each band edge, the descent life cycle and both abandon paths.
+- net: nothing beyond C5.
+- client: nothing directly; it reaches the program only through the Wallet autoload (C10).
+
+## C7. Content data (amended 2026-11-27)
+
+`game/data/*.json`, read by the simulation through `game/sim/content.gd` and by the server through `server/src/net/content.ts`. Integers and strings only; no floats. Ids are lowercase snake case and never change once shipped. **A `number` never changes and is never reused either**: the program stores numbers, not ids (C10).
 
 | File | Holds |
 |---|---|
-| `kits.json` | SPEC kits: id, name, sprite id, weapon, sub-stats, essences |
-| `monsters.json` | Monsters: id, name, grade, behaviour, hp, speed, attacks |
-| `essences.json` | Essences: id, grade, stat line, passive, actives |
-| `rifts.json` | Rifts: numeric id (the `.nfl` rift id), string id, name, arena, rooms, spawns, boss |
+| `baselines.json` | Replaces `kits.json`. The Baseline sheets, for tests and reference pilots only, keyed `<class>_b<band>` (`vanguard_b1`, `striker_b1`, `ranger_b1`). Each is a C9 sheet whose `asset` is its key. The band I sheets are the three former kit stat blocks (Baseline HP 183, 168 and 159; mean 170). Never offered to a player, never in a lobby |
+| `classes.json` | New. Classes keyed by id: `number` (C10), `name`, `slice` (0 or 1), `families` (weapon family ids), `weapon` (the tier-1 class weapon, an `items.json` id), `passive` (`id` and its integers), `active` (`id`, `resource` `"stamina"` or `"soul"`, `cost`, `cooldown` in ticks, and its integers), `start` (the bound kit, `[{"id", "count"}]`, weapon first) |
+| `races.json` | New. Races keyed by id: `number` (C10), `name`, `weight` (roll weight, the six sum to 100), `groups` (`body`, `mind`, `spirit` draw weights), `favoured` (two stat codes), `floors` and `ceilings` (`{code: points}`; a code with no ceiling is absent), `looks` (4) |
+| `stats.json` | New. The 37 sub-stats in C10 index order: `code`, `group`, `bp` per point, `cap` (the creation cap) |
+| `items.json` | New. Items keyed by id: `number` (the on-chain id of an item asset), `name`, `kind` (`weapon`, `armour`, `consumable`, `tool`, `relic`, `riftkey`, `phial`), `tier`, `asset` (1 when it mints, C10), and the integers of its kind (a weapon: `family`, `type`, `base`, `windup`, `recovery`, `range`, `arc`, `guard`) |
+| `monsters.json` | Monsters: id, `number` (now on chain: the first-kill bit and the death cause), name, grade, family, behaviour, hp, speed, attacks |
+| `essences.json` | Essences: id, `number` (on chain, C10), `grade` (printed), `kind` (`normal`, `warden` or `lord`), `colours` (colour ids, C10), stat line, passive, actives keyed by colour |
+| `rifts.json` | Rifts: numeric id (`number`, the `.nfl` rift id), string id, name, `kind` (`training`, `floor` or `sealed`), `floor` (1 to 10, 0 for training), `band`, arena, rooms, spawns, boss, `time_limit` |
 
-Rift ids: 0 = `training` (the foundation's test arena), 1 = `rimehollow`.
+Rift ids: 0 = `training` (the foundation's test arena), 1 = `rimehollow`, 2 = `lantern_caves`. Stat codes are upper case; the element sub-stats are `SEN_FIRE` to `SEN_DARK` and `RES_FIRE` to `RES_DARK`. Element, colour and zone ids are the C10 enumerations.
 
-## C8. Asset naming
+**Code that must change**
+
+- sim: `kits.json` becomes `baselines.json` in C9 form; `classes.json`, `races.json`, `stats.json` and `items.json` are written; `essences.json`, `monsters.json` and `rifts.json` gain the fields above (the Lantern Caves as rift 2); `content.gd` gains `baseline()`, `class_def()`, `race()`, `item()`, `stat_order()` and loses `kit()`.
+- net: `content.ts` drops `kits()` and `defaultKit()` and reads `rifts.json` `kind` and `time_limit`.
+- chain: reads `races.json`, `stats.json`, `essences.json` (rated grade) and `monsters.json` (numbers) to build sheets and descent records.
+
+## C8. Asset naming (amended 2026-11-27)
 
 `game/assets/sprites/<category>/<id>_<animation>.png`, where `<id>` is the content id from C7.
 
 - Categories: `delver`, `monster`, `boss`, `tiles`, `fx`, `ui`, `icons`.
+- **A delver's id is `<race>_<class>`** (for example `delver/dwarf_vanguard_walk.png`): six races by three classes in the slice. The look (0 to 3) is a palette, not a separate sheet.
+- **A character portrait** is `ui/portrait_<race>_<class>.png`, 64 × 64, one frame. The server serves it as the Core asset's image (C5), so it must exist for every pair that can be chosen.
 - A sheet is a horizontal strip of frames, one row per direction in the order down, side, up. The side row faces right and is mirrored for left.
 - `game/assets/sprites/manifest.json` lists every sheet with its frame size, frame count and frames per second.
 - The simulation knows only ids. It never loads an image.
+
+**Code that must change**
+
+- client: the delver sheets and the 18 portraits under these names.
+- chain: the portrait route reads them from the game directory.
+
+## C9. Character sheet (new 2026-11-27)
+
+What the simulation receives for each party member, in place of a kit. It is derived from the `Character` account (C10) by the server (`server/src/chain/`), read after `begin_descent` confirms, sent to every client in `start` (C4), stored beside the log and pinned by its hash in the log header (C3). It is defined only for a character whose class is chosen.
+
+```json
+{ "asset": "<base58 asset address>", "name": "Brannoc", "race": "dwarf", "class": "vanguard", "look": 2,
+  "level": 2, "xp": 3,
+  "stats": { "ADP": 3, "AGI": 5, "BON": 17, "COG": 4, "CTL": 6, "CUT": 6, "END": 10, "FLX": 3, "FSP": 12,
+             "LCK": 3, "MEN": 5, "MR": 1, "MSN": 3, "PAIN": 2, "RES_EARTH": 4, "RES_FIRE": 4,
+             "RES_POISON": 3, "SEN_COLD": 2, "SIX": 4, "SOUL": 2, "STR": 11, "VIS": 3, "WGT": 6 },
+  "attuned": "cold", "warded": "poison", "zone": "south",
+  "firstKills": ["goblin", "goblin_slinger", "razorhound"],
+  "essences": [ {"slot": 0, "id": "goblin", "colour": "green", "grade": 9},
+                {"slot": 1, "id": "razorhound", "colour": "red", "grade": 9} ],
+  "items": [ {"id": "axe_shield", "count": 1}, {"id": "plain_clothes", "count": 1},
+             {"id": "torch", "count": 1}, {"id": "ration", "count": 2} ] }
+```
+
+(The Dwarf of the Character Creation walk-through after the Lantern Caves, with its level-2 training spent on BON +3. Illustrative.)
+
+| Key | Type | From the account (C10) | Meaning |
+|---|---|---|---|
+| `asset` | string | `asset`, base58 | The character's id |
+| `name` | string | `name`, up to the first zero byte | Shown, and part of the hash |
+| `race` | string | `race` → `races.json` by `number` | |
+| `class` | string | `class` → `classes.json` by `number` | Weapon, passive and R active |
+| `look` | int | `look` | Presentation only; the simulation ignores it |
+| `level`, `xp` | int | `level`, `xp` | Slots open and levels rise inside the run as XP lands |
+| `stats` | object | `stats[i]` → `stats.json` code `i` | Sub-stat points after training, before essence lines; only codes above 0 |
+| `attuned`, `warded` | string | element enumeration | |
+| `zone` | string | zone enumeration | The gate on floor 1 |
+| `firstKills` | array of strings | each set bit `n` of `first_kills` → the monster with `number` n | In ascending monster number. Drives first-kill XP and first-lesson orbs |
+| `essences` | array | each slot with an id above 0 → `{slot, id (essences.json by number), colour (enumeration), grade (printed)}` | In slot order, filled slots only |
+| `items` | array | the class's `start` in `classes.json` | The bound kit, weapon first. Item assets carried in join this list later (C10) |
+
+**Canonical form.** Exactly these keys, no others (`Sim.create` refuses any other). Object keys are sorted by the canonical JSON writer; array orders are as stated above. Names are UTF-8 with no control characters (the program refuses them), escaped only for `\` and `"` as `Content.canonical_json` and `canonicalJson` already do.
+
+**Sheet hash** = `SHA-256(canonical_json(sheet) + "#" + str(SIM_VERSION))` over UTF-8 bytes: the same form as the old loadout hash, so both canonical JSON writers are reused. It goes into the log header per slot (C3).
+
+*Choice:* the sheet has no current health. Every descent starts at full health, stamina and soul power; "health is not refilled by training or by a level" (canon section 5) is about health inside a run.
+
+**Code that must change**
+
+- chain: `sheetOf(account)` in `server/src/chain/`, used by `beginDescent`, the character view and the metadata JSON.
+- sim: `Delver.from_sheet`, `Content.sheet_hash`, and `baselines.json` in this form.
+- net: `nfl.ts` `sheetHash(sheet)`; the relay stores `<run id>.sheets.json`.
+
+## C10. Character account and asset (new 2026-11-27)
+
+Each character is one `Character` account of the `noonfall` program, keyed by its asset address, and (the slice's stretch goal) one Metaplex Core asset at that address in the owner's wallet. The account is what the rules read; the asset is what the wallet shows.
+
+**Addresses**
+
+| Account | Seeds | Created by | Paid by | Closed |
+|---|---|---|---|---|
+| `WalletRecord` | `["wallet", wallet]` | the wallet's first `roll_character` | the wallet | never |
+| asset | `["asset", wallet, index u32]`, where `index` = `WalletRecord.characters` before the roll | `roll_character` (with `core-asset`) | the wallet | never |
+| `Character` | `["character", asset]` | `roll_character` | the wallet | never: a dead account is its epitaph |
+
+*Choice:* the asset address is a program address, so the program signs its creation and no extra keypair travels with the transaction, a wallet's characters can be found by counting, and the fallback without Core and the stretch with it share one character id.
+
+**`Character`, 440 bytes** (Borsh, no padding; offsets include Anchor's 8-byte discriminator)
+
+| Offset | Size | Field | Type | Meaning |
+|---|---|---|---|---|
+| 0 | 8 | discriminator | | |
+| 8 | 32 | `asset` | Pubkey | The character's id |
+| 40 | 32 | `owner` | Pubkey | The wallet that rolled it; never changes |
+| 72 | 4 | `index` | u32 | The wallet's n-th character, from 0 |
+| 76 | 1 | `state` | u8 | Below. The server's sweep filters on this byte |
+| 77 | 1 | `race` | u8 | 0 until dealt |
+| 78 | 1 | `class` | u8 | 0 until chosen |
+| 79 | 1 | `level` | u8 | 1 to 10 |
+| 80 | 4 | `xp` | u32 | Cumulative |
+| 84 | 2 | `training_unspent` | u16 | bp; carries over |
+| 86 | 2 | `training_spent` | u16 | bp; unspent + spent = 30 × (level − 1) |
+| 88 | 1 | `attuned` | u8 | Element; meaningless until dealt |
+| 89 | 1 | `warded` | u8 | Element |
+| 90 | 1 | `zone` | u8 | Zone |
+| 91 | 1 | `look` | u8 | 0 to 3 |
+| 92 | 24 | `name` | [u8; 24] | UTF-8, zero padded |
+| 116 | 48 | `stats` | [u8; 48] | Points per sub-stat, dealt plus trained, by index below; 37 used, the rest 0 for the extended sub-stats later |
+| 164 | 55 | `essences` | [EssenceSlot; 11] | Slot order |
+| 219 | 64 | `first_kills` | [u8; 64] | Bit n (byte n ÷ 8, bit n mod 8, least significant first) set = monster `number` n killed; numbers 1 to 511 |
+| 283 | 8 | `commit_slot` | u64 | Set by the roll and any re-commit |
+| 291 | 1 | `recommits` | u8 | Public count of re-commits |
+| 292 | 8 | `hash_slot` | u64 | The slot whose hash seeded the deal |
+| 300 | 32 | `creation_seed` | [u8; 32] | Zero until dealt; anyone can re-deal from it |
+| 332 | 8 | `rolled_ts` | i64 | |
+| 340 | 2 | `bells_entered` | u16 | The character's age: 12 are a year |
+| 342 | 2 | `descents` | u16 | Descents recorded |
+| 344 | 1 | `deepest_floor` | u8 | |
+| 345 | 8 | `descent_id` | u64 | The run id (its 8 bytes, little-endian) while locked, else 0 |
+| 353 | 8 | `descent_ts` | i64 | When the lock began |
+| 361 | 8 | `died_slot` | u64 | 0 while alive |
+| 369 | 32 | `death_input_hash` | [u8; 32] | The input hash of the run it died in (C3) |
+| 401 | 4 | `death_tick` | u32 | |
+| 405 | 2 | `death_cause` | u16 | A monster `number`; 32,768 + n for hazard n (later); 0 unknown |
+| 407 | 1 | `bump` | u8 | |
+| 408 | 32 | `reserved` | [u8; 32] | Zero; room for later fields (heir, Tithe year) without a resize |
+
+`EssenceSlot`, 5 bytes: `id` u16 (an `essences.json` number, 0 = empty), `grade` u8 (printed), `rated` u8, `colour` u8. **The rated grade** is written by the authority in `record_descent` from `essences.json`: a normal essence rates its printed grade, a warden essence two grades better and never better than 1 (Hoarfang, printed 8, rates 6, band II), a floor-lord essence 1 (band V). Pool checks read only `rated`.
+
+**`WalletRecord`, 81 bytes**: discriminator 8, `wallet` Pubkey at 8, `living` Pubkey at 40 (the asset of the wallet's living character, all zero when none), `characters` u32 at 72 (rolled so far), `deaths` u32 at 76, `bump` u8 at 80. A rolled, dealt, alive or descending character is living; only `record_descent` with a death empties `living`.
+
+**Enumerations**
+
+| Field | Values |
+|---|---|
+| `state` | 0 rolled, 1 dealt, 2 alive, 3 in descent, 4 dead |
+| `race` | 1 human, 2 barbarian, 3 dwarf, 4 beastfolk, 5 elf, 6 dragonkin (the draw order of the Races Overview note) |
+| `class` | 1 vanguard, 2 striker, 3 ranger, 4 mender, 5 caster |
+| element | 0 fire, 1 cold, 2 lightning, 3 earth, 4 poison, 5 holy, 6 dark |
+| `zone` | 0 north, 1 east, 2 south, 3 west |
+| `colour` | 0 empty, 1 red, 2 orange, 3 gold, 4 yellow, 5 green, 6 blue, 7 navy, 8 violet, 9 white, 10 grey, 11 brown, 12 black, 13 rainbow (a warden essence: every active) |
+| stat index | 0 STR, 1 AGI, 2 BON, 3 PR, 4 END, 5 REG, 6 WGT, 7 FLX, 8 VIS, 9 CUT, 10 PAIN, 11 COG, 12 MEN, 13 FSP, 14 SIX, 15 LCK, 16 CTL, 17 ADP, 18 SOUL, 19 SRG, 20 MR, 21 to 27 SEN_FIRE to SEN_DARK, 28 to 34 RES_FIRE to RES_DARK (element order), 35 MSN, 36 RST |
+
+**States**
+
+| State | Entered by | Allowed next |
+|---|---|---|
+| rolled | `roll_character`, `recommit_character` | `reveal_character`; `recommit_character` once the window has passed |
+| dealt | `reveal_character` | `choose_class` |
+| alive | `choose_class`, `record_descent` without a death, `abandon_descent` | `train`, `enter_party`, `join_party`, `begin_descent` |
+| in descent | `begin_descent` | `record_descent`, `abandon_descent` |
+| dead | `record_descent` with a death | nothing, for ever |
+
+**The reveal rule.** Let `target = commit_slot + 2`. The SlotHashes sysvar is read raw (a u64 count, then `(slot u64, hash [u8; 32])` entries, newest first). `RevealTooEarly` if the newest listed slot is below `target`; `RevealExpired` if the oldest listed slot is above `target` (some slot at or after it may have dropped out, about 512 slots or 3 minutes). Otherwise the chosen entry is the listed slot that is the smallest at or above `target` (skipped slots are not listed). `creation_seed = SHA-256("noonfall-create" ‖ asset (32 bytes) ‖ that slot's hash (32 bytes))`, the prefix being 15 ASCII bytes. Re-commit is the authority's alone: once the slot hash is public anyone can compute the deal before it is revealed, so an owner who could re-commit could reroll.
+
+**The deal** is the Character Creation note's, run in Rust in `reveal_character`. Streams `race`, `deal` and `zone`: `d = SHA-256(creation_seed ‖ name)` with the name in ASCII; the initial state is bytes 0 to 7 of `d` and the stream selector bytes 8 to 15, both u64 little-endian, seeded as `Rng.seeded(state, selector)` in `game/sim/rng.gd` (PCG-XSH-RR). `rand(n)` is the next output modulo n. The test vector `docs/vectors/deal.json` fixes several creation seeds and their whole deals; the Rust program and any GDScript port (the Margin Rule test deals 200 legal characters) must reproduce it.
+
+**The Core asset** (feature `core-asset`, the slice's stretch goal). Created in `roll_character` by CPI to Metaplex Core `create_v2`, signed by the asset PDA: owner the wallet; update authority the `Config` PDA; name `Unrevealed delver`, set to the chosen name by `choose_class`; `uri` = `METADATA_BASE` + asset + `/metadata.json` (C5); one plugin, **Permanent Freeze Delegate** `{frozen: true}` with the `Config` PDA as authority. With no transfer or burn delegate, and a permanent freeze that nothing thaws, the asset can never leave the wallet or be burnt: soulbound alive and dead, and the frozen asset is the epitaph. **Fallback without the feature:** no account exists at the asset address; the character is the program account only, shown in the game and by the metadata route, and a later instruction can mint the asset at the same address.
+
+**Rent** at (128 + bytes) × 6,960 lamports: `Character` 3,953,280; `WalletRecord` 1,454,640 on the first roll only; a Core asset of about 250 bytes about 2,630,880. A first roll without the asset is 5,407,920 lamports plus the fee, the canon's "about 0.005 SOL"; a later roll is about 0.004 SOL, and the asset adds about 0.0026.
+
+**Item assets** (design only; the slice mints at most the stretch relic and carries no asset in). Tier-2+ equipment, relics, riftkeys and essence phials (`items.json` `asset` 1) are Core assets at `["item", character asset, descents u16, n u8]` (the finder's character, its descent count, the item's place in the record), minted by `record_descent` to the holder's wallet in one Noonfall items collection, update authority the `Config` PDA, with **Permanent Freeze** (unfrozen at mint), **Permanent Burn** and **Permanent Transfer Delegates** held by the `Config` PDA, the Royalties plugin of the Trade Fee note (500 basis points) and an Attributes plugin (item number, tier, wear, origin). The rent comes from the holder's purse, a system-owned PDA `["purse", wallet]` the owner funds; when it is short the item is owed off chain and minted once it is funded, and a burnt item's rent returns to the purse. An item asset carried into a descent is listed in the sheet's `items` with its `asset` and frozen by `begin_descent`. `record_descent` settles each: carried out by its owner, thawed; left in remains, burnt; picked up from remains by another delver who carries it out, transferred to that delver's wallet and thawed. A new find left in remains never mints. A pool attempt refuses an item above the band's tier.
+
+**The Wallet autoload** (`game/autoload/wallet.gd`, chain lane). The client lane calls only these; every function that talks to the wallet or the server is a coroutine (`await`).
+
+```gdscript
+signal connected(public_key: String)
+signal disconnected()
+signal character_changed(asset: String)        # after any transaction or reveal that touched it
+
+var public_key: String = ""
+var session: String = ""                       # the C5 session, "" until sign_in()
+
+func is_available() -> bool
+func is_connected_to_wallet() -> bool
+func connect_wallet() -> void
+func sign_and_send(transaction_base64: String) -> String      # the signature, or "" if refused
+func sign_message(text: String) -> String                     # base58 ed25519 signature, or ""
+func sign_in() -> bool                                         # signs the C5 sign-in text, fills `session`
+func living_character() -> Dictionary                          # the C5 character view, or {} if none
+func character(asset: String) -> Dictionary                    # the C5 character view, or {}
+func roll_character() -> String                                # signs and sends the roll, nudges the reveal; the asset, or ""
+func await_deal(asset: String, timeout_s: int = 60) -> Dictionary   # the view once dealt, or {} on timeout
+func choose_class(asset: String, class_id: String, name: String, look: int) -> bool
+func train(asset: String, spend: Dictionary) -> bool          # spend = {"BON": 3}
+```
+
+**Code that must change**
+
+- chain: the program (C6), the server side (C5), and `wallet.gd` with this surface over the browser wallet bridge.
+- client: the roll, reveal, class, training and epitaph screens, built against this surface.
+
+## C11. Descent result (new 2026-11-27)
+
+What the simulation reports per delver when a run ends, how the verifier hands it to the chain hook, and what `record_descent` receives.
+
+**In `Sim.result()` and `result.json`**, `delvers` has one entry per slot:
+
+```json
+{ "slot": 0, "asset": "<base58>", "xpGained": 6, "xp": 9, "level": 3,
+  "firstKills": ["yeti"],
+  "essences": [ {"slot": 2, "id": "hoarfang", "colour": "rainbow", "grade": 8} ],
+  "alive": true, "death": null }
+```
+
+(A level-2 delver of the Rimehollow: the Yeti's first kill pays 3 and Hoarfang 3, level 3 opens a third slot, and the warden's orb is taken in the spoils window. A delver who fell has `"alive": false, "death": {"tick": 4512, "cause": "hoarfang"}`.)
+
+| Key | Meaning |
+|---|---|
+| `slot`, `asset` | From the config and the sheet |
+| `xpGained`, `xp`, `level` | XP earned in this run, the new total, the level at the end |
+| `firstKills` | Monster ids first killed in this run (none already in the sheet), ascending monster number |
+| `essences` | Essences absorbed in this run: the essence slot filled, id, colour, printed grade |
+| `alive` | True if standing when the run ended (a floor's timer returns the living to the city) |
+| `death` | `null`, or the tick of death and the content id of what killed it |
+
+And `items`, one entry per mintable item (`items.json` `asset` 1) in the run, in entity id order: `{"id", "asset": "<base58>" | null, "holder": slot | -1}`. `asset` is set for an item asset carried in and null for a new find; `holder` is the slot carrying it at the end, −1 in remains. In the slice the list holds at most Hoarfang's relic (the stretch); in a sealed rift items exist only through the spoils window, so a wipe or an enrage lists none.
+
+**From the verifier to the chain.** `verify.ts` reads `result.json` and, for a `verified` or `rejected` run that is not practice, calls `onRunVerified` with `delvers`, `items`, `clearTick`, the sheets and the rift. The chain hook builds one `DescentRecord` per delver, adding what the simulation does not know: the essence numbers and rated grades (`essences.json`), the monster numbers, and from `rifts.json` the floor and whether a Bell was entered. For a pool run that ranks, `post_clear` is sent first with `ticks` = `clearTick`; then one `record_descent` per character, several to a transaction where they fit. A retry after success fails with `NotInDescent`, which the hook reads as done.
+
+```rust
+pub struct DescentRecord {
+    pub descent_id: u64,               // the run id's 8 bytes, little-endian (begin_descent's)
+    pub input_hash: [u8; 32],          // C3
+    pub xp_gained: u32,
+    pub level: u8,                     // the program checks it against its own XP table
+    pub first_kills: Vec<u16>,         // monster numbers, new only, ascending; at most 64
+    pub essences: Vec<EssenceIn>,      // { slot: u8, id: u16, grade: u8, rated: u8, colour: u8 }; at most 11
+    pub bells: u8,                     // 1 when the rift's kind is "floor", else 0
+    pub floor: u8,                     // the rift's floor; kept as deepest_floor when larger
+    pub death: Option<DeathIn>,        // { tick: u32, cause: u16 }
+    pub items: Vec<ItemOut>,           // { id: u16, asset: Option<Pubkey> } carried out by this delver; at most 8; empty until item assets ship
+}
+```
+
+| C11 field | `DescentRecord` field |
+|---|---|
+| `xpGained`, `level` | `xp_gained`, `level` |
+| `firstKills` (ids) | `first_kills` (`monsters.json` numbers) |
+| `essences` | `essences`, with `id` → number and `rated` from `kind` and `grade` |
+| `death.tick`, `death.cause` | `death.tick`, `death.cause` (monster number) |
+| the rift | `bells`, `floor` |
+| `items` held by this slot and alive | `items` |
+
+A `void` run calls `onRunVoid`, which sends `abandon_descent` for every locked character: nothing gained, nothing lost. A practice run sends nothing.
+
+**Code that must change**
+
+- sim: the per-delver tracking, `result()` and `resim.gd` output as above.
+- net: `verify.ts` passes `delvers`, `items`, `clearTick`, the sheets and the rift on; `runs.ts` stores them.
+- chain: `onRunVerified` and `onRunVoid` build and send `post_clear`, `record_descent` and `abandon_descent`.

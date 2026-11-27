@@ -1,6 +1,6 @@
 # Noonfall
 
-A hardcore, 2D pixel-art, top-down co-op labyrinth game for parties of one to five. Your character is rolled, not chosen. Death is permanent. Experience comes only from the first kill of each monster, so what you know matters more than what you own. Every run is re-run by the server from the players' inputs and can be recorded on Solana, and parties can stake a rift pass into an on-chain pool that pays the best verified clears.
+A hardcore, 2D pixel-art, top-down co-op labyrinth game for parties of one to five. Your race and starting stats are rolled on chain; your class, training and essences are yours to choose, and levelling up and building your character is the core of the game. Every character is a Solana asset from its first breath, and death is permanent: a dead character stays on chain as its epitaph. Every run is re-run by the server from the players' inputs before anything is written to a character, and parties can stake a rift pass into an on-chain pool that pays the best verified clears.
 
 Working title. Private repository; all rights reserved.
 
@@ -9,11 +9,11 @@ Working title. Private repository; all rights reserved.
 Foundation. What works today:
 
 - A deterministic whole-number simulation at 30 ticks per second (`game/sim/`) with a test suite, a golden run and shared test vectors.
-- Offline play in the editor: a training yard, three kits, a first monster behaviour, bots in the other party slots.
+- Offline play in the editor: a training yard, three fixed kits (being replaced by rolled characters, tasks T-023 and T-038), a first monster behaviour, bots in the other party slots.
 - The input log format (`.nfl`), its hash chain and a headless re-run that reproduces any recorded run.
 - The contracts between the four workstreams and a coordination board for people and AI agents.
 
-The 48-hour slice we are building towards: a party of three to five joins in a browser, clears the Rimehollow rift, the server re-runs it, and the pool pays the wallets on devnet.
+The 48-hour slice we are building towards: roll a character on chain, choose its class, reach level 2 in the Lantern Caves, spend the training, then stake a band I pool with your party, clear the Rimehollow rift, and have the server's re-run write every character's experience, essences or death on chain while the pool pays the wallets on devnet.
 
 ## Start here
 
@@ -58,11 +58,11 @@ godot --headless --path game -s res://sim/resim.gd -- --in docs/vectors/training
 2. The relay orders the inputs per tick and never waits for a slow client. The ordered rows are the run's log.
 3. Every client steps the same simulation from the same rows and reports a state hash every 30 ticks.
 4. When the run ends, the server re-runs the log in headless Godot with the same scripts and compares outcome, tick count and every hash.
-5. A verified result (ticks, input hash, loadout hashes, seed) can be recorded on Solana, and the pool program pays out only when payouts plus the house share equal the stakes exactly.
+5. A verified result (ticks, input hash, sheet hashes, seed) is written to each character on Solana, and the pool program pays out only when payouts plus the house share equal the stakes exactly.
 
 ## Principles
 
 1. Real-time skill decides results. Owned things only widen margins, by a published bound that tests enforce.
 2. Results are verifiable.
 3. A free player can play everything and earn everything by playing. Nothing that adds power is ever sold.
-4. The staked event is skill-based and settled by a program, with a class of identical issued loadouts and a class for your own character.
+4. The staked event is skill-based and settled by a program. Entrants bring their own characters, and each pool admits only characters inside its band.

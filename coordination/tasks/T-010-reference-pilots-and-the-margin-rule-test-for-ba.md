@@ -1,21 +1,22 @@
 ---
 id: T-010
-title: "Reference pilots and the Margin Rule test for band I"
+title: "Margin Rule test for band I on the Baseline sheets, with training"
 lane: sim
 status: open
 owner: ""
 claimed: 
-touches: [game/sim/pilot.gd, game/sim/tests/]
-depends: []
+touches: [game/sim/tests/, game/sim/deal.gd]
+depends: [T-029, T-031, T-023]
 ---
 
 ## Goal
 
-Flawless, standard and never-dodges pilots, corner loadouts and 200 seeded random loadouts, asserting M1, M2 and M3 (design: The Margin Rule).
+Meets C7 (baselines.json) and C10 (the deal). test_margin.gd measures against the band I Baseline sheets (vanguard_b1, striker_b1, ranger_b1; Baseline HP 170): corner characters per class (max damage, max health, max speed) with 60 bp of training spent to match at level 3, and 200 legal characters dealt by game/sim/deal.gd, a GDScript port of the deal that reproduces docs/vectors/deal.json. Asserts M1 (8% per class), M2 (20%, and two to four heavy hits of 52) and M3 (the flawless pilot clears with the worst character, the never-dodges pilot fails with the best) using the pilots of T-029. If training breaks a bound, the fix is a per-band training cap in the canon, never a cut to the 30 bp. Plan - Andria S10, hours 36 to 38 (a test, so after the feature freeze).
 
 ## Definition of done
 
-- [ ] test_margin runs in the suite and fails when a kit is made too strong
+- [ ] test_margin runs in the suite and fails when a Baseline sheet or a corner character is made too strong; deal.gd reproduces every deal vector
 
 ## Notes
 
+- 2026-11-27 19:21 UTC: Rewritten by the lead for the change order of 2026-11-27 (SPEC cut; levelling and setup are the core; characters on chain from the roll; contracts C1, C3 to C8 amended and C9 to C11 added). Old title: Reference pilots and the Margin Rule test for band I. SPEC is cut: the Baseline replaces the kits as the reference. The pilots moved to T-029 (worked by Alex on loan) and training corners were added. Supersedes the sim inbox message about SPEC kits surviving three hits.

@@ -1,21 +1,22 @@
 ---
 id: T-017
-title: "Run HUD: hotbar, clock, party frames, death and result screens"
+title: "Run HUD and after-run screens: hotbar, XP, clock, party frames, death, verified and written"
 lane: client
 status: open
 owner: ""
 claimed: 
 touches: [game/scenes/hud/]
-depends: [T-005]
+depends: [T-005, T-027, T-040]
 ---
 
 ## Goal
 
-The final in-run overlay, including the verified screen that shows the server re-run matched.
+Meets C1 and C5 (run status and records). The in-run overlay (health, stamina, soul and XP bars; the hotbar with the class R active and the essence slots; clock; party frames; boss bar with phase marks; cold meter) and the after-run screens: clear, wipe, enrage, timeout, death (watch the party), VERIFIED with both hashes, then 'written to your character' with XP, level, first kills, essences and the transaction; a death hands over to the epitaph (T-045). Plan - Konstantine K6 (hours 21 to 22) and K8 (hours 28 to 29).
 
 ## Definition of done
 
-- [ ] Every state of a run has a finished-looking screen
+- [ ] Every state of a run has a finished-looking screen, including a pending write, a rejected run and a void run
 
 ## Notes
 
+- 2026-11-27 19:21 UTC: Rewritten by the lead for the change order of 2026-11-27 (SPEC cut; levelling and setup are the core; characters on chain from the roll; contracts C1, C3 to C8 amended and C9 to C11 added). Old title: Run HUD: hotbar, clock, party frames, death and result screens. The verified screen is no longer the end: results are written to the characters after it.
