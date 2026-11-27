@@ -2,7 +2,7 @@
 id: T-038
 title: "Kits and SPEC out of the relay, rooms, log and verifier; sheets in their place"
 lane: net
-status: review
+status: done
 owner: "alex+claude"
 claimed: 2026-11-27 20:24 UTC
 touches: [server/src/net/, server/src/index.ts, game/net/, server/test/net/]
