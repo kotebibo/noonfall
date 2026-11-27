@@ -50,7 +50,7 @@ export const INSTRUCTIONS: Record<string, InstructionDef> = {
     name: "enter_party",
     accounts: [
       acc("member", true, true), acc("authority", false, true), acc("config"), acc("pool", true),
-      acc("party", true), acc("membership", true), acc("character"), acc("system_program"),
+      acc("party", true), acc("membership", true), acc("system_program"), acc("character"),
     ],
     args: [{ name: "party_id", type: "u64" }],
   },
@@ -58,7 +58,7 @@ export const INSTRUCTIONS: Record<string, InstructionDef> = {
     name: "join_party",
     accounts: [
       acc("member", true, true), acc("authority", false, true), acc("config"), acc("pool", true),
-      acc("party", true), acc("membership", true), acc("character"), acc("system_program"),
+      acc("party", true), acc("membership", true), acc("system_program"), acc("character"),
     ],
     args: [],
   },
@@ -119,7 +119,7 @@ export const INSTRUCTIONS: Record<string, InstructionDef> = {
     name: "begin_descent",
     accounts: [
       acc("authority", false, true), acc("config"), acc("character", true),
-      acc("pool", false, false, true), acc("party", false, false, true),
+      acc("pool", false, false, true), acc("party", true, false, true), acc("membership", false, false, true),
     ],
     args: [{ name: "descent_id", type: "u64" }],
   },
@@ -203,11 +203,13 @@ export function trainIx(programId: PublicKey, owner: PublicKey, asset: PublicKey
   return buildInstruction(programId, INSTRUCTIONS.train, { owner, character: characterAddress(programId, asset) }, { spend });
 }
 
-export function beginDescentIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, descentId: bigint, pool?: PublicKey, party?: PublicKey): TransactionInstruction {
+/** `begin_descent`; a pool attempt also names the pool, the party and the member's Membership (CR-005). */
+export function beginDescentIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, descentId: bigint, pool?: PublicKey, party?: PublicKey, owner?: PublicKey): TransactionInstruction {
+  const membership = pool && owner ? memberAddress(programId, pool, owner) : undefined;
   return buildInstruction(
     programId,
     INSTRUCTIONS.begin_descent,
-    { authority, config: configAddress(programId), character: characterAddress(programId, asset), pool, party },
+    { authority, config: configAddress(programId), character: characterAddress(programId, asset), pool, party, membership },
     { descent_id: descentId },
   );
 }

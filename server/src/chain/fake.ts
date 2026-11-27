@@ -453,12 +453,21 @@ export class FakeChain implements ChainAdapter {
     this.#authorityOf(k.authority);
     const c = this.#get("Character", k.character);
     this.#playable(c);
-    if (k.pool || k.party) {
+    if (k.pool || k.party || k.membership) {
+      // A pool attempt names all three (CR-005); the band is checked again unless every descent
+      // since entry was an attempt of this party, counted per member slot (amended C6).
+      require_(!!(k.pool && k.party && k.membership), "NotPartyCharacter");
       const pool = this.#get("RiftPool", k.pool);
       const party = this.#get("PartyEntry", k.party);
-      if (!(party.pool as PublicKey).equals(k.pool!)) throw new Fault("party: has_one pool (Anchor 2001)");
-      require_((party.characters as PublicKey[]).some((a) => a.equals(c.asset)), "NotPartyCharacter");
-      this.#bandCheck(c, pool.band);
+      const membership = this.#get("Membership", k.membership);
+      require_((party.pool as PublicKey).equals(k.pool!), "NotPartyCharacter");
+      const slot = (party.characters as PublicKey[]).findIndex((a, i) => i < party.member_count && a.equals(c.asset));
+      require_(slot >= 0, "NotPartyCharacter");
+      require_((membership.party as PublicKey).equals(k.party!) && (membership.character as PublicKey).equals(c.asset) && membership.index === slot, "NotPartyCharacter");
+      const begun = (party.attempts_begun as number[])[slot];
+      if (c.descents !== membership.descents_at_entry + begun) this.#bandCheck(c, pool.band);
+      (party.attempts_begun as number[])[slot] = begun + 1;
+      this.#put(k.party!, "PartyEntry", party);
     }
     Object.assign(c, { state: 3, descent_id: args.descent_id, descent_ts: BigInt(this.clock) });
     this.#put(k.character!, "Character", c);
@@ -552,7 +561,7 @@ export class FakeChain implements ChainAdapter {
     this.#seeds(k.membership, memberAddress(this.programId, k.pool!, member), "membership");
     if (isNew) this.#create(k.party!, "PartyEntry", party, member);
     else this.#put(k.party!, "PartyEntry", party);
-    this.#create(k.membership!, "Membership", { party: k.party!, index, character: c.asset, bump: 255 }, member);
+    this.#create(k.membership!, "Membership", { party: k.party!, index, bump: 255, character: c.asset, descents_at_entry: c.descents }, member);
     this.#put(k.pool!, "RiftPool", pool);
     this.#move(member, k.pool!, pool.entry_lamports);
   }
@@ -580,7 +589,7 @@ export class FakeChain implements ChainAdapter {
     party.clears += 1;
     const better = (t: number, d: number, bt: number, bd: number) => t < bt || (t === bt && d < bd);
     if (party.clears === 1 || better(clear.ticks, clear.deaths, party.best_ticks, party.best_deaths)) {
-      Object.assign(party, { best_ticks: clear.ticks, best_deaths: clear.deaths, best_attempt: clear.attempt, best_seq: seq, best_input_hash: clear.input_hash, best_state_hash: clear.state_hash });
+      Object.assign(party, { best_ticks: clear.ticks, best_deaths: clear.deaths, best_attempt: clear.attempt, best_seq: seq, best_input_hash: clear.input_hash, best_state_hash: clear.state_hash, best_descent_id: clear.descent_id });
     }
     if (seq === 1 || better(clear.ticks, clear.deaths, pool.best_ticks, pool.best_deaths)) {
       Object.assign(pool, { best_party: k.party!, best_ticks: clear.ticks, best_deaths: clear.deaths });

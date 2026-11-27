@@ -431,7 +431,7 @@ export class CharacterService {
       } catch (err) {
         throw new ChainRefusal((err as ChainRefusal).status, `slot ${slot}: ${(err as Error).message}`);
       }
-      instructions.push(beginDescentIx(this.programId, this.adapter.authority, account.asset, descentId, poolKey, partyKey));
+      instructions.push(beginDescentIx(this.programId, this.adapter.authority, account.asset, descentId, poolKey, partyKey, account.owner as PublicKey));
     }
     if (instructions.length > 0) {
       await this.adapter.send(instructions).catch((err) => {
