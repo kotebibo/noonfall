@@ -43,7 +43,7 @@ func _init() -> void:
 		"doors_and_seal", "rimehollow_spoils", "rimehollow_walk", "hoarfang_health", "hoarfang_rotation",
 		"hoarfang_phases", "hoarfang_charge", "hoarfang_icefall", "hoarfang_howl", "hoarfang_enrage",
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
-		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "margin_hits", "mender", "taunt",
+		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "margin_hits", "mender", "taunt", "sheet_bar",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -2995,6 +2995,34 @@ func _test_taunt() -> void:
 		waited += 1
 	_eq(g.target, 1, "after the 90-tick pin the threat rule decides again")
 	_check(waited > 90 and waited <= 90 + 3 * 15 + 54, "within a few think ticks of the pin's end (%d)" % waited)
+
+
+## CR-002: a sheet may carry its hotbar arrangement, essence slots in place order; without it
+## the actives bind in slot order. The arrangement is part of the sheet hash.
+func _test_sheet_bar() -> void:
+	var base := Content.baseline("vanguard_b1").duplicate(true)
+	var plain := Delver.from_sheet(0, base)
+	_eq([String(plain.bar[0]["active"]["id"]), String(plain.bar[1]["active"]["id"])], ["frost_slam", "snare_trap"], "no bar: slot order")
+	var arranged := base.duplicate(true)
+	arranged["bar"] = [1, 0]
+	_eq(Sheet.check(arranged), "", "a bar of filled slots is a C9 sheet")
+	var d := Delver.from_sheet(0, arranged)
+	_eq([String(d.bar[0]["active"]["id"]), String(d.bar[1]["active"]["id"])], ["snare_trap", "frost_slam"], "Q is slot 1's Snare Trap, E slot 0's Frost Slam")
+	var partial := base.duplicate(true)
+	partial["bar"] = [1]
+	_eq(String(Delver.from_sheet(0, partial).bar[1]["active"]["id"]), "frost_slam", "slots not listed follow, in slot order")
+	_check(Content.sheet_hash(arranged, Sim.SIM_VERSION) != Content.sheet_hash(base, Sim.SIM_VERSION), "the arrangement is part of the sheet hash")
+	for bad: Array in [[5], [0, 0], [0, 1, 2, 3, 4, 5, 6], ["0"]]:
+		var s := base.duplicate(true)
+		s["bar"] = bad
+		_check(not Sheet.check(s).is_empty(), "refused: bar %s" % str(bad))
+	var rainbow := _holding("vanguard_b1", [["goblin", "green"], ["hoarfang", "rainbow"]])
+	rainbow["bar"] = [1]
+	var r := Delver.from_sheet(0, rainbow)
+	var ids: Array = []
+	for b: Dictionary in r.bar:
+		ids.append(String(b["active"]["id"]))
+	_eq(ids, ["winter_howl", "glacier_charge", "snare_trap"], "a rainbow slot binds both its actives to the next places")
 
 
 func _test_dodge_and_stamina() -> void:

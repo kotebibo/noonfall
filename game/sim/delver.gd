@@ -220,7 +220,18 @@ func rebind() -> void:
 		old_cd[String(bar[k]["active"]["id"])] = bar_cd[k]
 	bar.clear()
 	bar_cd.clear()
-	for e in held_essences():
+	# The sheet's own arrangement first (CR-002: essence slots in place order), then every other
+	# held essence in slot order, each to the lowest empty place.
+	var order: Array[Dictionary] = []
+	var held := held_essences()
+	for s: Variant in sheet.get("bar", []):
+		for e in held:
+			if int(e["slot"]) == int(s):
+				order.append(e)
+	for e in held:
+		if not order.has(e):
+			order.append(e)
+	for e in order:
 		var def := Content.essence(String(e["id"]))
 		var actives: Dictionary = def.get("actives", {})
 		for colour: String in actives:
