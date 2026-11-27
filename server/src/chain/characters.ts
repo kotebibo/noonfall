@@ -26,7 +26,7 @@ import {
   BAND_LEVEL_CAP,
   CHARACTER_SIZE,
   CHARACTER_STATE_OFFSET,
-  CLASS_AVAILABLE_MAX,
+  MAX_CLASS,
   NAME_BYTES,
   REVEAL_COMPUTE_UNITS,
   STATE,
@@ -206,7 +206,7 @@ export class CharacterService {
     const asset = key(assetText, "the asset");
     const cls = typeof body.class === "string" ? this.cat.classById.get(body.class) : undefined;
     if (!cls) throw new ChainRefusal(400, "class must be a class id of classes.json");
-    if (cls.number < 1 || cls.number > CLASS_AVAILABLE_MAX) throw new ChainRefusal(400, `the ${cls.name} is not available in this version`);
+    if (cls.number < 1 || cls.number > MAX_CLASS) throw new ChainRefusal(400, `the ${cls.name} is not available in this version`);
     const name = encodeName(body.name);
     const look = body.look;
     if (typeof look !== "number" || !Number.isInteger(look) || look < 0 || look > 3) throw new ChainRefusal(400, "look must be 0 to 3");

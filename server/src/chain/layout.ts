@@ -34,8 +34,8 @@ export const ABANDON_SECONDS = 7_200;
 export const STAT_COUNT = 37;
 export const STAT_BYTES = 48;
 export const NAME_BYTES = 24;
-/** Classes the program lets `choose_class` take in this version (C6): Vanguard, Striker, Ranger. */
-export const CLASS_AVAILABLE_MAX = 3;
+/** `choose_class` takes classes 1 to MAX_CLASS, every class of classes.json (CR-003: Mender and Caster too). */
+export const MAX_CLASS = 5;
 /** `reveal_character` asks for this many compute units (C6). */
 export const REVEAL_COMPUTE_UNITS = 400_000;
 
@@ -253,8 +253,9 @@ export const TYPES: Record<string, Field[]> = {
     { name: "best_seq", type: "u32" },
     { name: "best_input_hash", type: { array: ["u8", 32] } },
     { name: "best_state_hash", type: { array: ["u8", 32] } },
-    { name: "characters", type: { array: ["pubkey", MAX_PARTY_SIZE] } },
     { name: "bump", type: "u8" },
+    // Appended after bump by the program (T-034), so no earlier offset moved.
+    { name: "characters", type: { array: ["pubkey", MAX_PARTY_SIZE] } },
   ],
   Membership: [
     { name: "party", type: "pubkey" },

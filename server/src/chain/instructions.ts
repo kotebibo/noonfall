@@ -92,7 +92,8 @@ export const INSTRUCTIONS: Record<string, InstructionDef> = {
   },
   reveal_character: {
     name: "reveal_character",
-    accounts: [acc("payer", true, true), acc("character", true), acc("slot_hashes")],
+    // The payer is the fee payer, writable as the transaction's first key; the program does not mark it mut.
+    accounts: [acc("payer", false, true), acc("character", true), acc("slot_hashes")],
     args: [],
   },
   recommit_character: {

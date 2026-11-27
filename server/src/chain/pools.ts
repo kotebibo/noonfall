@@ -190,7 +190,7 @@ export class PoolService {
       .sort((a, b) => (a.party_id < b.party_id ? -1 : a.party_id > b.party_id ? 1 : 0));
   }
 
-  /** The pool a room's party entered (CR-002), or undefined for a room outside every pool. */
+  /** The pool a room's party entered (CR-004), or undefined for a room outside every pool. */
   roomPool(code: string): { poolId: string; band: number; partyId: string } | undefined {
     const entry = this.#state.rooms[code];
     return entry ? { poolId: entry.poolId, band: entry.band, partyId: entry.partyId } : undefined;

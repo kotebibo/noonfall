@@ -25,7 +25,7 @@ Route shapes (errors are always {"error": "<words>"} with the status):
 - GET /api/characters/:asset/portrait.png -> game/assets/sprites/ui/portrait_<race>_<class>.png, or a sealed door before the class (also when that portrait file is not in the build yet).
 - POST /api/characters/:asset/class {class: 'vanguard'|'striker'|'ranger', name: 1 to 24 bytes UTF-8 without control characters (trimmed), look: 0..3} -> 200 {transaction} for the owner | 400 (mender, caster, a bad name or look) | 404 | 409 (not dealt).
 - POST /api/characters/:asset/train {spend: {"BON": 3}} (points, not bp) -> 200 {transaction} | 400 (unknown code, points not 1..255) | 404 | 409 (not alive, in a descent, more bp than unspent, past the race ceiling).
-- POST /api/guest/fund {wallet} -> 200 {funded: true, lamports, signature} (CR-001; reachable once net routes /api/guest, CR-002).
+- POST /api/guest/fund {wallet} -> 200 {funded: true, lamports, signature} (CR-001; reachable once net routes /api/guest, CR-004).
 - GET /api/pools -> [{id, rift, class, band, entryLevel, levelCap, bestGrade, partySize, entryLamports, closesTs, parties, state: open|settling|closed}]; GET /api/pools/:id adds rakeBps, minParties, fullParties, clearsPosted, standings [{partyId, room, members, characters, full, rank, ticks, deaths, attempts, lamports, paid}], payouts {refund, totalLamports, rakeLamports, potLamports, paidPlaces, paidLamports, members}, seed and resultsHash once closed; POST /api/pools/:id/enter {room, wallet, character} -> {transaction (co-signed by the server), partyId, kind: enter|join} | 400 | 403 | 404 | 409.
 
 Questions to the chain inbox.

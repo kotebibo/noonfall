@@ -32,7 +32,7 @@ TODO
 
 - [x] sim (no sim code consumes C5 chain routes)
 - [ ] net
-- [x] chain (POST /api/guest/fund is in server/src/chain/routes.ts on chain/T-035-server-hooks: once per wallet, 3 per client address per hour, devnet and local clusters only, NOONFALL_GUEST_LAMPORTS default 10,000,000; reachable once index.ts routes /api/guest to handleCharacterRequest, CR-002)
+- [x] chain (POST /api/guest/fund is in server/src/chain/routes.ts on chain/T-035-server-hooks: once per wallet, 3 per client address per hour, devnet and local clusters only, NOONFALL_GUEST_LAMPORTS default 10,000,000; reachable once index.ts routes /api/guest to handleCharacterRequest, CR-004)
 - [ ] client
 
 When every consuming lane has ticked, the requester changes docs/CONTRACTS.md and the code in one pull request and sets status: closed.

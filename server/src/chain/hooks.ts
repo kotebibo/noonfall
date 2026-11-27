@@ -5,7 +5,7 @@
 //   handlePoolRequest(req, res, url)        /api/pools, /api/pools/:id, POST /api/pools/:id/enter
 //   handleCharacterRequest(req, res, url)   /api/session, /api/wallets/*, /api/characters/*, /api/guest/fund
 //   sessionWallet(req)                      the wallet of a valid session
-//   roomPool(code)                          the pool a room's party entered (CR-002)
+//   roomPool(code)                          the pool a room's party entered (CR-004)
 //   checkCharacter(wallet, asset, band?)    the view of a playable character, or a refusal
 //   beginDescent(lock)                      begin_descent for the party; the sheets after it
 //   onRunVerified(run)                      post_clear when it ranks, then record_descent
@@ -112,7 +112,7 @@ export function sessionWallet(req: IncomingMessage): string | undefined {
   return sessions.walletOf(req);
 }
 
-/** The pool a room's party entered, for the band check at admission and the lock (CR-002). */
+/** The pool a room's party entered, for the band check at admission and the lock (CR-004). */
 export function roomPool(code: string): { poolId: string; band: number; partyId: string } | undefined {
   if (!service) boot();
   return poolService?.roomPool(code);

@@ -121,7 +121,7 @@ test("roll, reveal, class and train over HTTP: each view matches the account", a
     assert.equal(Object.keys(view.stats).length, 37, "every sub-stat, zeros too");
     assert.equal(view.stats.STR >= 10, true, "the every-race floor");
 
-    assert.equal((await call("POST", `/api/characters/${asset}/class`, { class: "mender", name: "Brannoc", look: 2 })).status, 400, "not in this version");
+    assert.equal((await call("POST", `/api/characters/${asset}/class`, { class: "bard", name: "Brannoc", look: 2 })).status, 400, "not a class of classes.json");
     assert.equal((await call("POST", `/api/characters/${asset}/class`, { class: "vanguard", name: "", look: 2 })).status, 400);
     assert.equal((await call("POST", `/api/characters/${asset}/class`, { class: "vanguard", name: "x".repeat(25), look: 2 })).status, 400);
     assert.equal((await call("POST", `/api/characters/${asset}/class`, { class: "vanguard", name: "Bran\nnoc", look: 2 })).status, 400);

@@ -7,22 +7,22 @@
 // path, from the builder to the decoder, and a refusal arrives as it would from the program.
 //
 // What it simplifies: one block per transaction (every transaction moves the slot on by one),
-// SlotHashes lists every one of the last 512 slots, the deal is a stand-in (race by weight, the
-// floors and a few points; not the Character Creation deal), fees are not charged and rent is a
-// fixed debit. The program's own tests (programs/noonfall/tests, LiteSVM) are what hold the real
+// SlotHashes lists every one of the last 512 slots (each slot's hash is made up), fees are not
+// charged and rent is a fixed debit. The deal is the real one, by the TypeScript port (deal.ts). The program's own tests (programs/noonfall/tests, LiteSVM) are what hold the real
 // rules; this is a test double for the server.
 
 import { createHash, randomBytes } from "node:crypto";
 import { Keypair, PublicKey, SystemInstruction, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { ChainTxError, type ChainAdapter, type Memcmp, type ProgramAccount, type SendOptions } from "./adapter.ts";
 import { catalogue, type Catalogue } from "./catalogue.ts";
+import { creationSeed, dealCharacter, dealNumbers, loadTables, type Tables } from "./deal.ts";
 import { decodeInstruction, type InstructionDef } from "./instructions.ts";
 import {
   ABANDON_SECONDS,
   BAND_BEST_GRADE,
   BAND_ENTRY_LEVEL,
   BAND_LEVEL_CAP,
-  CLASS_AVAILABLE_MAX,
+  MAX_CLASS,
   CLASS_OPEN,
   ESSENCE_SLOTS,
   MAX_PARTY_SIZE,
@@ -109,6 +109,7 @@ export class FakeChain implements ChainAdapter {
   failNext?: Error;
   #accounts = new Map<string, Stored>();
   #cat: Catalogue;
+  #tables?: Tables;
 
   constructor(options: FakeChainOptions = {}) {
     this.programId = options.programId ?? Keypair.generate().publicKey;
@@ -331,30 +332,15 @@ export class FakeChain implements ChainAdapter {
     if (!actual || !actual.equals(expected)) throw new Fault(`${what}: seeds constraint (Anchor 2006)`);
   }
 
-  // ------------------------------------------------------------ the deal (a stand-in)
+  // ------------------------------------------------------------ the deal
 
+  /** The Character Creation deal, by the TypeScript port the program's test vectors check (deal.ts). */
   #deal(seed: Buffer): { race: number; stats: Buffer; attuned: number; warded: number; zone: number } {
-    const races = [...this.#cat.races.values()].sort((a, b) => a.number - b.number);
-    const weights = races.map((r) => r.weight);
-    const total = weights.reduce((a, b) => a + b, 0) || 1;
-    let draw = seed.readUInt32LE(0) % total;
-    let race = races[0];
-    for (let i = 0; i < races.length; i++) {
-      if (draw < weights[i]) {
-        race = races[i];
-        break;
-      }
-      draw -= weights[i];
-    }
+    this.#tables ??= loadTables();
+    const numbers = dealNumbers(dealCharacter(seed, this.#tables), this.#tables);
     const stats = Buffer.alloc(48);
-    for (const stat of this.#cat.stats) stats[stat.index] = Math.max(stat.floor, race.floors[stat.code] ?? 0);
-    // A few points more, from the seed, inside the creation caps and the race's ceilings.
-    for (let i = 0; i < 8; i++) {
-      const stat = this.#cat.stats[seed[4 + i] % STAT_COUNT];
-      const cap = Math.min(stat.cap, race.ceilings[stat.code] ?? 255);
-      if (stats[stat.index] < cap) stats[stat.index] += 1;
-    }
-    return { race: race.number, stats, attuned: seed[12] % 7, warded: seed[13] % 7, zone: seed[14] % 4 };
+    numbers.stats.forEach((points, i) => (stats[i] = points));
+    return { race: numbers.race, stats, attuned: numbers.attuned, warded: numbers.warded, zone: numbers.zone };
   }
 
   /** The reveal rule of C10 over the fake SlotHashes (every slot from slot − 512 to slot − 1 listed). */
@@ -415,7 +401,7 @@ export class FakeChain implements ChainAdapter {
     require_(window !== "early", "RevealTooEarly");
     require_(window !== "expired", "RevealExpired");
     const hashSlot = window as number;
-    const seed = sha256("noonfall-create", (c.asset as PublicKey).toBuffer(), this.slotHash(hashSlot));
+    const seed = creationSeed((c.asset as PublicKey).toBuffer(), this.slotHash(hashSlot));
     const deal = this.#deal(seed);
     Object.assign(c, { state: 1, race: deal.race, stats: deal.stats, attuned: deal.attuned, warded: deal.warded, zone: deal.zone, hash_slot: BigInt(hashSlot), creation_seed: seed });
     this.#put(k.character!, "Character", c);
@@ -435,7 +421,7 @@ export class FakeChain implements ChainAdapter {
     const c = this.#get("Character", k.character);
     require_((c.owner as PublicKey).equals(k.owner!), "NotOwner");
     require_(c.state === 1, "NotDealt");
-    require_(args.class >= 1 && args.class <= CLASS_AVAILABLE_MAX, "ClassNotAvailable");
+    require_(args.class >= 1 && args.class <= MAX_CLASS, "ClassNotAvailable");
     const name = args.name as Buffer;
     const end = name.indexOf(0) < 0 ? NAME_BYTES : name.indexOf(0);
     const text = name.subarray(0, end);

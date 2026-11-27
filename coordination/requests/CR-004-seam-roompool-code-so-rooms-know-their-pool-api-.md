@@ -1,5 +1,5 @@
 ---
-id: CR-002
+id: CR-004
 title: "Seam: roomPool(code) so rooms know their pool; /api/guest routed to the chain handler"
 from: chain (T-035 loan)
 contract: C5
