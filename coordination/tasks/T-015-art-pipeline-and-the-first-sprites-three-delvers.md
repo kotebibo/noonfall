@@ -2,9 +2,9 @@
 id: T-015
 title: "Art pipeline and the first sprites: delver layers baked to 18 race and class sheets and portraits, Goblin, cave tiles"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-27 20:04 UTC
 touches: [game/assets/, tools/art/, game/scenes/world/]
 depends: []
 ---

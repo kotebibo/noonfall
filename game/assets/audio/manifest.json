@@ -1,0 +1,634 @@
+{
+ "loops/brazier_crackle.ogg": {
+  "desc": "a burning brazier: fire roar, pops and sparks; position it on the lit prop",
+  "event": "attached to each brazier or lit lantern in view",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 14.0
+ },
+ "loops/cave_ambience.ogg": {
+  "desc": "Lantern Caves floor: low breath, cold draught, distant drips and stones",
+  "event": "floor 1 entered (play while on Floor 1)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/rimehollow_wind.ogg": {
+  "desc": "Rimehollow: wind with a whistle, gusts and blown snow",
+  "event": "inside the Rimehollow rift",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 28.0
+ },
+ "music/music_caves.ogg": {
+  "desc": "Lantern Caves: a D drone, sparse dulcimer ostinato, tapping ticks, a low horn and dripping bells; tension builds from bar 17",
+  "event": "Floor 1 run (cave_ambience plays beneath it, quietly)",
+  "group": "Music loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 68.57
+ },
+ "music/music_lobby.ogg": {
+  "desc": "Character screen, roll reveal and lobby: slow D minor, lantern bells over a bowed pad, a bass choir and a heartbeat arriving in the second half",
+  "event": "character screen and lobby scenes (stop when a run starts)",
+  "group": "Music loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 60.95
+ },
+ "music/music_rimehollow.ogg": {
+  "desc": "The Rimehollow boss fight: 140 BPM taiko and toms, ice-crack snares, pulsing bass, brass and choir, the lantern motif shouted by bells",
+  "event": "inside the Rimehollow from the warden's wake until clear or wipe",
+  "group": "Music loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 54.86
+ },
+ "sfx/arrow_hit.wav": {
+  "desc": "arrow_hit (Movement and combat)",
+  "event": "arrow hits (flesh, wood or ground)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.29
+ },
+ "sfx/axe_swing.wav": {
+  "desc": "axe_swing (Movement and combat)",
+  "event": "Vanguard axe swing",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.41
+ },
+ "sfx/bow_draw.wav": {
+  "desc": "bow_draw (Movement and combat)",
+  "event": "Ranger draws the bow (wood creak, string tension)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.56
+ },
+ "sfx/bow_release.wav": {
+  "desc": "bow_release (Movement and combat)",
+  "event": "Ranger looses the arrow",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.31
+ },
+ "sfx/character_reveal.wav": {
+  "desc": "character_reveal (UI)",
+  "event": "the reveal of a newly rolled character",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 4.55
+ },
+ "sfx/class_confirm.wav": {
+  "desc": "class_confirm (UI)",
+  "event": "a class is chosen (Vanguard, Striker or Ranger)",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.0
+ },
+ "sfx/death_sting.wav": {
+  "desc": "death_sting (Character moments)",
+  "event": "your character dies (death sting)",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 4.46
+ },
+ "sfx/dodge_roll.wav": {
+  "desc": "dodge_roll (Movement and combat)",
+  "event": "dodge roll starts",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.44
+ },
+ "sfx/enrage.wav": {
+  "desc": "enrage (End states)",
+  "event": "Hoarfang enrages (the fight turns lethal)",
+  "group": "End states",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 3.56
+ },
+ "sfx/essence_absorb.wav": {
+  "desc": "essence_absorb (Character moments)",
+  "event": "the orb is absorbed (taken into the character)",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 2.11
+ },
+ "sfx/essence_orb_appear.wav": {
+  "desc": "essence_orb_appear (Character moments)",
+  "event": "an essence orb appears from a kill",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 2.64
+ },
+ "sfx/first_kill.wav": {
+  "desc": "first_kill (Character moments)",
+  "event": "the first kill of a monster type (XP milestone)",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.89
+ },
+ "sfx/footstep_snow_1.wav": {
+  "desc": "footstep_snow_1 (Movement and combat)",
+  "event": "walking on snow in the Rimehollow (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.17
+ },
+ "sfx/footstep_snow_2.wav": {
+  "desc": "footstep_snow_2 (Movement and combat)",
+  "event": "walking on snow in the Rimehollow (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.18
+ },
+ "sfx/footstep_snow_3.wav": {
+  "desc": "footstep_snow_3 (Movement and combat)",
+  "event": "walking on snow in the Rimehollow (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.18
+ },
+ "sfx/footstep_stone_1.wav": {
+  "desc": "footstep_stone_1 (Movement and combat)",
+  "event": "delver or monster walks on stone (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.24
+ },
+ "sfx/footstep_stone_2.wav": {
+  "desc": "footstep_stone_2 (Movement and combat)",
+  "event": "delver or monster walks on stone (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.24
+ },
+ "sfx/footstep_stone_3.wav": {
+  "desc": "footstep_stone_3 (Movement and combat)",
+  "event": "delver or monster walks on stone (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.24
+ },
+ "sfx/frost_slam.wav": {
+  "desc": "frost_slam (Essence actives)",
+  "event": "Yeti essence: Frost Slam (white shock, 40 px)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.17
+ },
+ "sfx/glacier_charge.wav": {
+  "desc": "glacier_charge (Essence actives)",
+  "event": "Hoarfang essence: Glacier Charge (96 px dash, knockback)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.06
+ },
+ "sfx/goblin_alert.wav": {
+  "desc": "goblin_alert (Monsters)",
+  "event": "goblin notices a delver",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.53
+ },
+ "sfx/goblin_attack.wav": {
+  "desc": "goblin_attack (Monsters)",
+  "event": "goblin attacks (swing or stab)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.3
+ },
+ "sfx/goblin_death.wav": {
+  "desc": "goblin_death (Monsters)",
+  "event": "goblin dies",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.86
+ },
+ "sfx/goblin_hurt.wav": {
+  "desc": "goblin_hurt (Monsters)",
+  "event": "goblin is hurt",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.32
+ },
+ "sfx/guard_block.wav": {
+  "desc": "guard_block (Movement and combat)",
+  "event": "Guard blocks a hit (shield takes it)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/hit_armour.wav": {
+  "desc": "hit_armour (Movement and combat)",
+  "event": "a blow lands on armour (steel clang)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.71
+ },
+ "sfx/hit_flesh.wav": {
+  "desc": "hit_flesh (Movement and combat)",
+  "event": "a blow lands on flesh",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.27
+ },
+ "sfx/hoarfang_charge.wav": {
+  "desc": "hoarfang_charge (Hoarfang)",
+  "event": "Hoarfang Charge (line, crushing)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.72
+ },
+ "sfx/hoarfang_cleave.wav": {
+  "desc": "hoarfang_cleave (Hoarfang)",
+  "event": "Hoarfang Cleave (cone, heavy)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.96
+ },
+ "sfx/hoarfang_death.wav": {
+  "desc": "hoarfang_death (Hoarfang)",
+  "event": "Hoarfang dies (the rift is won)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 5.51
+ },
+ "sfx/hoarfang_icefall.wav": {
+  "desc": "hoarfang_icefall (Hoarfang)",
+  "event": "Hoarfang Icefall (ring and field, lethal)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 4.14
+ },
+ "sfx/hoarfang_roar.wav": {
+  "desc": "hoarfang_roar (Hoarfang)",
+  "event": "Hoarfang roars (phase start and aggro)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 3.53
+ },
+ "sfx/hoarfang_stagger.wav": {
+  "desc": "hoarfang_stagger (Hoarfang)",
+  "event": "Hoarfang is staggered (interrupted)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.43
+ },
+ "sfx/hoarfang_winter_howl.wav": {
+  "desc": "hoarfang_winter_howl (Hoarfang)",
+  "event": "Hoarfang Winter Howl (48 px lethal: interrupt it or leave)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 3.92
+ },
+ "sfx/level_up.wav": {
+  "desc": "level_up (Character moments)",
+  "event": "level up",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 3.01
+ },
+ "sfx/lunge.wav": {
+  "desc": "lunge (Essence actives)",
+  "event": "Razorhound essence: Lunge (red dash and slash)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/payout_coins.wav": {
+  "desc": "payout_coins (UI)",
+  "event": "pool pays out: coins into the wallet",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.26
+ },
+ "sfx/pinning_shot.wav": {
+  "desc": "pinning_shot (Class actives)",
+  "event": "Ranger Pinning Shot (shot that fixes a target)",
+  "group": "Class actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.65
+ },
+ "sfx/razorhound_alert.wav": {
+  "desc": "razorhound_alert (Monsters)",
+  "event": "razorhound notices a delver (growl into a bark)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.75
+ },
+ "sfx/razorhound_attack.wav": {
+  "desc": "razorhound_attack (Monsters)",
+  "event": "razorhound snaps or lunges",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.33
+ },
+ "sfx/razorhound_death.wav": {
+  "desc": "razorhound_death (Monsters)",
+  "event": "razorhound dies (a falling whine)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.01
+ },
+ "sfx/razorhound_hurt.wav": {
+  "desc": "razorhound_hurt (Monsters)",
+  "event": "razorhound is hurt (a yelp)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.3
+ },
+ "sfx/rift_clear.wav": {
+  "desc": "rift_clear (End states)",
+  "event": "the rift is cleared (victory)",
+  "group": "End states",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 4.48
+ },
+ "sfx/roll_seal.wav": {
+  "desc": "roll_seal (UI)",
+  "event": "the roll is sealed on chain (slot hash committed)",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 2.19
+ },
+ "sfx/shield_bash.wav": {
+  "desc": "shield_bash (Class actives)",
+  "event": "Vanguard Shield Bash",
+  "group": "Class actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.67
+ },
+ "sfx/sidestep.wav": {
+  "desc": "sidestep (Class actives)",
+  "event": "Striker Sidestep",
+  "group": "Class actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.23
+ },
+ "sfx/sling_stone.wav": {
+  "desc": "sling_stone (Movement and combat)",
+  "event": "sling stone released",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/slinger_alert.wav": {
+  "desc": "slinger_alert (Monsters)",
+  "event": "goblin slinger notices a delver",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.5
+ },
+ "sfx/slinger_attack.wav": {
+  "desc": "slinger_attack (Monsters)",
+  "event": "goblin slinger throws or slings",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.28
+ },
+ "sfx/slinger_death.wav": {
+  "desc": "slinger_death (Monsters)",
+  "event": "goblin slinger dies",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.81
+ },
+ "sfx/slinger_hurt.wav": {
+  "desc": "slinger_hurt (Monsters)",
+  "event": "goblin slinger is hurt",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.3
+ },
+ "sfx/snare_trap_arm.wav": {
+  "desc": "snare_trap_arm (Essence actives)",
+  "event": "Goblin essence: Snare Trap is set (arms after 30 ticks)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.56
+ },
+ "sfx/snare_trap_snap.wav": {
+  "desc": "snare_trap_snap (Essence actives)",
+  "event": "Snare Trap springs and roots an enemy",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.4
+ },
+ "sfx/soft_step.wav": {
+  "desc": "soft_step (Essence actives)",
+  "event": "Goblin Slinger essence: Soft Step (unseen)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.24
+ },
+ "sfx/spoils_open.wav": {
+  "desc": "spoils_open (Character moments)",
+  "event": "the spoils window opens (loot and results)",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.9
+ },
+ "sfx/stamp_verified.wav": {
+  "desc": "stamp_verified (UI)",
+  "event": "VERIFIED stamp lands: the server re-run agreed",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.07
+ },
+ "sfx/stamp_written.wav": {
+  "desc": "stamp_written (UI)",
+  "event": "WRITTEN stamp lands: the result is on the chain",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.94
+ },
+ "sfx/telegraph_crushing.wav": {
+  "desc": "telegraph_crushing (Movement and combat)",
+  "event": "telegraph cue, crushing hit: a two-note horn",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.25
+ },
+ "sfx/telegraph_heavy.wav": {
+  "desc": "telegraph_heavy (Movement and combat)",
+  "event": "telegraph cue, heavy hit: a rising tick",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.6
+ },
+ "sfx/telegraph_lethal.wav": {
+  "desc": "telegraph_lethal (Movement and combat)",
+  "event": "telegraph cue, lethal hit: a low rising drone",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.55
+ },
+ "sfx/training_point.wav": {
+  "desc": "training_point (UI)",
+  "event": "a training point is spent",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.42
+ },
+ "sfx/twinblade_swing.wav": {
+  "desc": "twinblade_swing (Movement and combat)",
+  "event": "Striker twin-blade swing (two quick cuts)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.21
+ },
+ "sfx/ui_back.wav": {
+  "desc": "ui_back (UI)",
+  "event": "back, cancel, close a window",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.3
+ },
+ "sfx/ui_click.wav": {
+  "desc": "ui_click (UI)",
+  "event": "any button pressed",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.06
+ },
+ "sfx/ui_confirm.wav": {
+  "desc": "ui_confirm (UI)",
+  "event": "a choice is accepted (Continue, Accept, Join)",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.58
+ },
+ "sfx/ui_error.wav": {
+  "desc": "ui_error (UI)",
+  "event": "refused action: wrong input, not enough, not allowed",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.33
+ },
+ "sfx/ui_hover.wav": {
+  "desc": "ui_hover (UI)",
+  "event": "pointer enters a button or list row",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.12
+ },
+ "sfx/winter_howl.wav": {
+  "desc": "winter_howl (Essence actives)",
+  "event": "Hoarfang essence: Winter Howl (48 px, stuns normal monsters)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 2.94
+ },
+ "sfx/wipe.wav": {
+  "desc": "wipe (End states)",
+  "event": "the party is wiped (defeat)",
+  "group": "End states",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 5.73
+ },
+ "sfx/yeti_alert.wav": {
+  "desc": "yeti_alert (Monsters)",
+  "event": "yeti notices a delver (low roar)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.45
+ },
+ "sfx/yeti_attack.wav": {
+  "desc": "yeti_attack (Monsters)",
+  "event": "yeti attacks (grunt and heavy swing)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.36
+ },
+ "sfx/yeti_death.wav": {
+  "desc": "yeti_death (Monsters)",
+  "event": "yeti dies (long fall and thud)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 2.16
+ },
+ "sfx/yeti_hurt.wav": {
+  "desc": "yeti_hurt (Monsters)",
+  "event": "yeti is hurt (a groan)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.5
+ }
+}

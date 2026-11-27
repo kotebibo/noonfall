@@ -1,0 +1,2144 @@
+{
+ "delver/barbarian_ranger_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_ranger_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_ranger_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/barbarian_ranger_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_ranger_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_ranger_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_ranger_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_striker_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_striker_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_striker_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/barbarian_striker_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_striker_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_striker_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_striker_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_vanguard_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_vanguard_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_vanguard_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/barbarian_vanguard_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_vanguard_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_vanguard_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/barbarian_vanguard_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_ranger_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_ranger_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_ranger_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/beastfolk_ranger_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_ranger_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_ranger_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_ranger_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_striker_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_striker_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_striker_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/beastfolk_striker_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_striker_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_striker_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_striker_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_vanguard_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_vanguard_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_vanguard_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/beastfolk_vanguard_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_vanguard_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_vanguard_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/beastfolk_vanguard_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_ranger_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_ranger_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_ranger_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/dragonkin_ranger_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_ranger_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_ranger_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_ranger_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_striker_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_striker_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_striker_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/dragonkin_striker_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_striker_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_striker_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_striker_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_vanguard_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_vanguard_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_vanguard_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/dragonkin_vanguard_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_vanguard_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_vanguard_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dragonkin_vanguard_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_ranger_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_ranger_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_ranger_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/dwarf_ranger_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_ranger_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_ranger_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_ranger_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_striker_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_striker_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_striker_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/dwarf_striker_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_striker_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_striker_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_striker_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_vanguard_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_vanguard_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_vanguard_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/dwarf_vanguard_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_vanguard_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_vanguard_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/dwarf_vanguard_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_ranger_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_ranger_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_ranger_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/elf_ranger_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_ranger_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_ranger_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_ranger_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_striker_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_striker_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_striker_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/elf_striker_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_striker_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_striker_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_striker_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_vanguard_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_vanguard_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_vanguard_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/elf_vanguard_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_vanguard_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_vanguard_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/elf_vanguard_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_ranger_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_ranger_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_ranger_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/human_ranger_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_ranger_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_ranger_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_ranger_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_striker_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_striker_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_striker_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/human_striker_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_striker_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_striker_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_striker_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_vanguard_attack": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_vanguard_cast": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_vanguard_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "delver/human_vanguard_heavy": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_vanguard_idle": {
+  "fps": 3,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_vanguard_roll": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "delver/human_vanguard_walk": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "looks": "delver/looks.json",
+  "loop": true,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 3
+ },
+ "ui/portrait_barbarian_ranger": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_barbarian_striker": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_barbarian_vanguard": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_beastfolk_ranger": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_beastfolk_striker": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_beastfolk_vanguard": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_dragonkin_ranger": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_dragonkin_striker": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_dragonkin_vanguard": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_dwarf_ranger": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_dwarf_striker": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_dwarf_vanguard": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_elf_ranger": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_elf_striker": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_elf_vanguard": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_human_ranger": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_human_striker": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ },
+ "ui/portrait_human_vanguard": {
+  "fps": 1,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 1
+ }
+}
