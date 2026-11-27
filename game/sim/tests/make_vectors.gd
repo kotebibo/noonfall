@@ -12,23 +12,25 @@ func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	var vectors: Array = []
 	var cases: Array = [
-		{"name": "training_solo", "kits": ["striker"], "seed_tag": 101},
-		{"name": "training_trio", "kits": ["vanguard", "striker", "ranger"], "seed_tag": 102},
-		{"name": "training_five", "kits": ["vanguard", "striker", "ranger", "striker", "vanguard"], "seed_tag": 103},
+		{"name": "training_solo", "sheets": ["striker_b1"], "seed_tag": 101},
+		{"name": "training_trio", "sheets": ["vanguard_b1", "striker_b1", "ranger_b1"], "seed_tag": 102},
+		{"name": "training_five", "sheets": ["vanguard_b1", "striker_b1", "ranger_b1", "striker_b1", "vanguard_b1"], "seed_tag": 103},
 	]
 	for c: Dictionary in cases:
-		var kits: Array[String] = []
-		kits.assign(c["kits"])
+		var ids: Array[String] = []
+		ids.assign(c["sheets"])
 		var seed := _seed(int(c["seed_tag"]))
+		var sheets: Array = []
 		var party: Array = []
-		for slot in kits.size():
-			party.append({"slot": slot, "kit": kits[slot]})
-		var sim := Sim.create({"seed": seed, "rift": 0, "class": 0, "party": party})
+		for slot in ids.size():
+			sheets.append(Content.baseline(ids[slot]))
+			party.append({"slot": slot, "sheet": sheets[slot]})
+		var sim := Sim.create({"seed": seed, "rift": 0, "party": party})
 		var log := Nfl.new()
 		log.sim_version = Sim.SIM_VERSION
-		log.players = kits.size()
+		log.players = ids.size()
 		log.seed = seed
-		log.loadout_hashes = sim.loadout_hashes()
+		log.sheet_hashes = sim.sheet_hashes()
 		while not sim.is_over() and sim.tick < 6000:
 			var row := Pilot.row(sim)
 			log.add_row(row)
@@ -37,24 +39,24 @@ func _init() -> void:
 		var f := FileAccess.open(out_dir.path_join(String(c["name"]) + ".nfl"), FileAccess.WRITE)
 		f.store_buffer(bytes)
 		f.close()
-		var result := Resim.replay(Nfl.from_bytes(bytes), PackedStringArray(kits))
-		var loadouts: Array[String] = []
-		for h in log.loadout_hashes:
-			loadouts.append(h.hex_encode())
+		var result := Resim.replay(Nfl.from_bytes(bytes), sheets)
+		var hashes: Array[String] = []
+		for h in log.sheet_hashes:
+			hashes.append(h.hex_encode())
 		vectors.append({
-			"file": String(c["name"]) + ".nfl", "kits": kits, "seed": seed.hex_encode(), "players": kits.size(),
+			"file": String(c["name"]) + ".nfl", "sheets": ids, "seed": seed.hex_encode(), "players": ids.size(),
 			"fileBytes": bytes.size(), "headerHash": Nfl._sha(log.header_bytes()).hex_encode(),
-			"loadoutHashes": loadouts, "result": result,
+			"sheetHashes": hashes, "result": result,
 		})
-	var kits_canonical := {}
-	var kit_ids := Content.table("kits").keys()
-	kit_ids.sort()
-	for id: String in kit_ids:
-		kits_canonical[id] = {
-			"canonicalJson": Content.canonical_json(Content.kit(id)),
-			"loadoutHash": Content.loadout_hash(id, Sim.SIM_VERSION).hex_encode(),
+	var sheets_canonical := {}
+	var sheet_ids := Content.table("baselines").keys()
+	sheet_ids.sort()
+	for id: String in sheet_ids:
+		sheets_canonical[id] = {
+			"canonicalJson": Content.canonical_json(Content.baseline(id)),
+			"sheetHash": Content.sheet_hash(Content.baseline(id), Sim.SIM_VERSION).hex_encode(),
 		}
-	var doc := {"simVersion": Sim.SIM_VERSION, "runs": vectors, "kits": kits_canonical}
+	var doc := {"simVersion": Sim.SIM_VERSION, "runs": vectors, "sheets": sheets_canonical}
 	var jf := FileAccess.open(out_dir.path_join("vectors.json"), FileAccess.WRITE)
 	jf.store_string(JSON.stringify(doc, "  ") + "\n")
 	jf.close()

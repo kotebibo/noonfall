@@ -3,21 +3,21 @@ class_name Nfl
 ##
 ## Header (44 + 32 * players bytes):
 ##   0  "NFL1"   4  sim version u16   6  tick rate u8   7  players u8
-##   8  seed[32]   40  rift id u16   42  class u8   43  reserved   44  loadout hash[32] per slot
+##   8  seed[32]   40  rift id u16   42  class u8, always 1 (OPEN)   43  reserved   44  sheet hash[32] per slot
 ## Body: groups of [count u8 1..255][row = players * 4 bytes].
 ## Input hash chain: h0 = SHA-256(header), hn = SHA-256(h(n-1) + row n).
 
 const MAGIC := "NFL1"
 const HEADER_FIXED := 44
 const MAX_TICKS := 30 * 60 * 30  # thirty minutes
+const CLASS_OPEN := 1           # the only class byte (C3); any other is refused
 
 var sim_version: int = 0
 var tick_rate: int = Fx.TICKS
 var players: int = 0
 var seed: PackedByteArray = PackedByteArray()
 var rift: int = 0
-var run_class: int = 0
-var loadout_hashes: Array[PackedByteArray] = []
+var sheet_hashes: Array[PackedByteArray] = []
 ## Expanded rows, one per tick, each players * 4 bytes, concatenated.
 var rows: PackedByteArray = PackedByteArray()
 var error: String = ""
@@ -51,10 +51,10 @@ func header_bytes() -> PackedByteArray:
 	for k in 32:
 		h[8 + k] = seed[k]
 	h.encode_u16(40, rift)
-	h[42] = run_class
+	h[42] = CLASS_OPEN
 	h[43] = 0
-	for lh in loadout_hashes:
-		h.append_array(lh)
+	for sh in sheet_hashes:
+		h.append_array(sh)
 	return h
 
 
@@ -95,13 +95,15 @@ static func from_bytes(data: PackedByteArray) -> Nfl:
 		return log
 	log.seed = data.slice(8, 40)
 	log.rift = data.decode_u16(40)
-	log.run_class = data[42]
+	if data[42] != CLASS_OPEN:
+		log.error = "class byte must be 1 (OPEN)"
+		return log
 	var at := HEADER_FIXED
 	if data.size() < at + 32 * log.players:
 		log.error = "truncated header"
 		return log
 	for _p in log.players:
-		log.loadout_hashes.append(data.slice(at, at + 32))
+		log.sheet_hashes.append(data.slice(at, at + 32))
 		at += 32
 	var size := log.row_size()
 	var total := 0

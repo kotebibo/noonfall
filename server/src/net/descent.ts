@@ -1,0 +1,142 @@
+// Net-side adapter to the chain seam. The chain lane owns server/src/chain/hooks.ts and the
+// shape of its exports; net never edits that file. This adapter translates between the two:
+//   - it defines the interface the net lane calls (ChainSeam below),
+//   - it provides a fail-closed default seam, and
+//   - it reads every chain export the net lane needs *only when it exists*, so a redesign that
+//     adds hooks to chain/hooks.ts lights up here without an edit in net code.
+//
+// Tests inject their own seam (setChainSeam) and the Baseline sheets they want behind it; the
+// production path never silently falls back to a fixture or a placeholder write.
+
+import type { IncomingMessage, ServerResponse } from "node:http";
+import * as chainHooks from "../chain/hooks.ts";
+import type { Sheet } from "./sheets.ts";
+
+/** What the verifier reports when it cannot replay the log (a void run). Net-side shape. */
+export interface VoidRun {
+  runId: string;
+  room: string;
+  practice: boolean;
+  poolId?: string;
+  rift: number;
+  players: { slot: number; character: string; wallet: string }[];
+  reason: string;
+}
+
+/** What the verifier reports for a verified or rejected run. Net-side shape. */
+export interface VerifiedRun {
+  runId: string;
+  room: string;
+  /** True for a run that ranks in a pool; a rejected run does not. */
+  ranks: boolean;
+  practice: boolean;
+  poolId?: string;
+  rift: number;
+  players: { slot: number; name: string; character: string; wallet: string }[];
+  sheets: Sheet[];
+  outcome: string;
+  ticks: number;
+  /** The tick the warden fell, 0 if it did not (contract C1). */
+  clearTick: number;
+  deaths: number;
+  inputHash: string;
+  stateHash: string;
+  seed: string;
+  delvers?: unknown[];
+  items?: unknown[];
+}
+
+/** Legacy alias kept so existing test helpers still compile. */
+export type VerifiedRunNet = VerifiedRun;
+
+/** The view checkCharacter returns when the character is playable. Subset of C5's character view. */
+export interface CharacterView {
+  asset: string;
+  owner: string;
+  state: "rolled" | "dealt" | "alive" | "descent" | "dead";
+  level: number;
+  sheet: Sheet;
+}
+
+/** The lock the relay places on every character before it sends `start` (contract C5). */
+export interface DescentLock {
+  runId: string;
+  rift: number;
+  poolId?: string;
+  practice: boolean;
+  characters: string[];
+}
+
+/** A refusal with its HTTP status. */
+export class ChainError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/**
+ * The shape the net lane calls. Each method is async so a seam can reach the program. A
+ * default seam below fails closed for anything the chain lane has not wired up yet.
+ */
+export interface ChainSeam {
+  /** The wallet of a valid session, or undefined when the request has none. */
+  sessionWallet(req: IncomingMessage): string | undefined;
+  /** The view if `wallet` owns `asset` and it is playable in `band`; throws ChainError otherwise. */
+  checkCharacter(wallet: string, asset: string, band?: number): Promise<CharacterView>;
+  /** Before `start`: locks every character with begin_descent. Returns the sheets in slot order. */
+  beginDescent(lock: DescentLock): Promise<Sheet[]>;
+  /** For a verified or rejected run. Returns the transaction signatures sent (empty when none). */
+  onRunVerified(run: VerifiedRun): Promise<string[]>;
+  /** For a void run. Returns the transaction signatures sent (empty when none). */
+  onRunVoid(run: VoidRun): Promise<string[]>;
+}
+
+// These exports arrive with T-035. Keep admission closed while the chain module
+// only supplies the original pool API.
+type CharacterRouter = (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<boolean>;
+const hooks = chainHooks as unknown as Partial<ChainSeam> & {handleCharacterRequest?: CharacterRouter};
+
+export async function routeCharacterRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  if (!hooks.handleCharacterRequest) throw new ChainError(503, "character service unavailable");
+  return hooks.handleCharacterRequest(req, res, url);
+}
+
+function requireHook<K extends keyof ChainSeam>(name: K): ChainSeam[K] {
+  const hook = hooks[name];
+  if (!hook) throw new ChainError(503, "character service unavailable");
+  return hook;
+}
+
+export const defaultSeam: ChainSeam = {
+  sessionWallet: (req) => hooks.sessionWallet?.(req),
+  checkCharacter: (wallet, asset, band) => requireHook("checkCharacter")(wallet, asset, band),
+  beginDescent(lock) {
+    requireHook("onRunVoid");
+    requireHook("onRunVerified");
+    return requireHook("beginDescent")(lock);
+  },
+  onRunVerified(run) {
+    requireHook("onRunVoid");
+    return requireHook("onRunVerified")(run);
+  },
+  onRunVoid: (run) => requireHook("onRunVoid")(run),
+};
+
+let current: ChainSeam = defaultSeam;
+
+/** The seam in use. */
+export function seam(): ChainSeam {
+  return current;
+}
+
+/** Replaces the seam. Tests use this to inject fixtures (Baseline sheets); the chain lane will too. */
+export function setChainSeam(next: ChainSeam): void {
+  current = next;
+}
+
+/** Restores the default seam. Tests call this in teardown. */
+export function resetChainSeam(): void {
+  current = defaultSeam;
+}

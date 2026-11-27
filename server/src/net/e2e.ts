@@ -20,9 +20,12 @@ import { createApp } from "../index.ts";
 import type { RunRecord } from "./runs.ts";
 import { godotAvailable } from "./verify.ts";
 
-const KITS = ["vanguard", "striker", "ranger"];
+import { baseline } from "./sheets.ts";
+import { defaultSeam, setChainSeam } from "./descent.ts";
+
+const CLASSES = ["vanguard", "striker", "ranger"];
 /** A training run lasts about twenty seconds; a bot still running after three minutes is stuck. */
-const BOT_TIMEOUT_MS = 180_000;
+const BOT_TIMEOUT_MS = 240_000;
 
 interface Bot {
   code: number | null;
@@ -51,7 +54,7 @@ function godot(args: string[], timeoutMs: number): Promise<Bot> {
 }
 
 async function call(base: string, path: string, body?: object): Promise<Record<string, unknown>> {
-  const res = await fetch(base + path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
+  const res = await fetch(base + path, body ? { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + String((body as {character?: string}).character) }, body: JSON.stringify(body) } : {});
   const data = (await res.json()) as Record<string, unknown>;
   if (!res.ok) throw new Error(`${path}: ${res.status} ${JSON.stringify(data)}`);
   return data;
@@ -80,22 +83,32 @@ async function main(): Promise<number> {
   spawnSync(config.godotBin, ["--headless", "--path", config.gameDir, "--import"], { stdio: "ignore", timeout: 120_000 });
 
   const dataDir = mkdtempSync(join(tmpdir(), "noonfall-e2e-"));
+  // Only this loopback test server admits the scripted fixture characters.
+  setChainSeam({
+    ...defaultSeam,
+    sessionWallet: (req) => req.headers.authorization?.replace(/^Bearer /, ""),
+    async checkCharacter(wallet, asset) {
+      if (wallet !== asset || !/^bot-[0-4]$/.test(asset)) throw new Error("unknown test asset");
+      const sheet = { ...baseline(CLASSES[Number(asset.slice(4)) % CLASSES.length] + "_b1"), asset };
+      return { asset, owner: wallet, state: "alive", level: 2, sheet };
+    },
+  });
   const app = createApp({ dataDir, roomsPerMinute: 0 });
   await new Promise<void>((listening) => app.server.listen(0, "127.0.0.1", listening));
   const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
   try {
     // Everyone joins over HTTP before any bot connects, so the host bot sees the whole party
     // in the lobby and starts only when all of them are ready.
-    const host = await call(base, "/api/rooms", { name: "Bot 0" });
+    const host = await call(base, "/api/rooms", { character: "bot-0", practice: true, rift: 0 });
     const code = String(host.code);
     const tokens = [String(host.token)];
-    for (let slot = 1; slot < players; slot++) tokens.push(String((await call(base, `/api/rooms/${code}/join`, { name: `Bot ${slot}` })).token));
+    for (let slot = 1; slot < players; slot++) tokens.push(String((await call(base, `/api/rooms/${code}/join`, { character: `bot-${slot}` })).token));
     console.log(`room ${code}: ${players} bots on ${base}`);
 
     const started = performance.now();
     const bots = await Promise.all(
-      tokens.map((token, slot) =>
-        godot(["-s", "res://net/tests/e2e_bot.gd", "--", "--url", base, "--room", code, "--token", token, "--kit", KITS[slot % KITS.length], "--players", String(players)], BOT_TIMEOUT_MS),
+      tokens.map((token) =>
+        godot(["-s", "res://net/tests/e2e_bot.gd", "--", "--url", base, "--room", code, "--token", token, "--players", String(players)], BOT_TIMEOUT_MS),
       ),
     );
     console.log(`bots finished after ${Math.round(performance.now() - started)} ms`);

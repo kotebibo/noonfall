@@ -1,15 +1,19 @@
 // Rooms: where a party of one to five gathers before a run (contracts C4 and C5).
 // A room is created and joined over HTTP, which hands each player a token; the token then
 // opens that player's WebSocket. This file knows nothing about sockets: the relay does.
+//
+// After the 2026-11-27 redesign a room row carries a wallet and a character asset instead of
+// a kit. The character's C9 sheet is fetched through the chain seam (server/src/chain/hooks.ts)
+// when the player joins; a "practice" room reads the sheet unlocked and skips the chain lock.
 
 import { randomBytes, randomInt } from "node:crypto";
-import { defaultKit, kits, riftNumbers } from "./content.ts";
+import { riftNumbers } from "./content.ts";
 import type { LobbyPlayer } from "./protocol.ts";
+import type { Sheet } from "./sheets.ts";
 
 export const MAX_SLOTS = 5;
 /** No I or O: read aloud or typed, they are mistaken for 1 and 0. */
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-const NAME_MAX = 16;
 const MAX_ROOMS = 2000;
 /** A lobby nobody touches for this long is forgotten. */
 export const LOBBY_IDLE_MS = 30 * 60_000;
@@ -21,8 +25,12 @@ export type RoomState = "lobby" | "running" | "ended";
 export interface Player {
   /** 0 to 4. Slots stay dense in a lobby: when a player leaves, later slots move down. */
   slot: number;
-  name: string;
-  kit: string;
+  /** The wallet on behalf of which this slot was taken; "" for a practice room. */
+  wallet: string;
+  /** The C10 asset address of the character in this slot; "" for a practice room. */
+  character: string;
+  /** The C9 sheet the chain hook returned when the player joined. */
+  sheet: Sheet;
   ready: boolean;
   token: string;
 }
@@ -31,6 +39,8 @@ export interface Room {
   code: string;
   state: RoomState;
   rift: number;
+  /** True for a room whose descents do not lock the characters and do not write on chain. */
+  practice: boolean;
   /** In slot order. */
   players: Player[];
   host: Player;
@@ -48,21 +58,41 @@ export class RoomError extends Error {
   }
 }
 
-function cleanName(name: unknown): string {
-  if (name === undefined) return "Delver";
-  if (typeof name !== "string") throw new RoomError(400, "name must be a string");
-  // Control characters would break lobby lists; the cut is by code point so no emoji is halved.
-  const text = [...name.replace(/[\u0000-\u001f\u007f]/g, "").trim()].slice(0, NAME_MAX).join("");
-  return text || "Delver";
+/** The name shown in the lobby and in the run record: the sheet's name, falling back to Delver. */
+function sheetName(sheet: Sheet): string {
+  const name = typeof sheet?.name === "string" ? sheet.name : "";
+  return name || "Delver";
 }
 
 export function lobbyPlayers(room: Room): LobbyPlayer[] {
-  return room.players.map(({ slot, name, kit, ready }) => ({ slot, name, kit, ready }));
+  return room.players.map(({ slot, character, sheet, ready }) => ({
+    slot,
+    name: sheetName(sheet),
+    character,
+    race: typeof sheet?.race === "string" ? sheet.race : "",
+    class: typeof sheet?.class === "string" ? sheet.class : "",
+    level: Number.isInteger(sheet?.level) ? (sheet.level as number) : 0,
+    ready,
+  }));
 }
 
-/** What `GET /api/rooms/:code` shows: never a token. */
+/** What `GET /api/rooms/:code` shows: never a token, never a wallet (owner-specific). */
 export function roomView(room: Room) {
-  return { code: room.code, state: room.state, rift: room.rift, players: lobbyPlayers(room), host: room.host.slot, runId: room.runId };
+  return {
+    code: room.code,
+    state: room.state,
+    rift: room.rift,
+    practice: room.practice,
+    players: lobbyPlayers(room),
+    host: room.host.slot,
+    runId: room.runId,
+  };
+}
+
+export interface JoinRequest {
+  wallet: string;
+  character: string;
+  sheet: Sheet;
 }
 
 export class Rooms {
@@ -82,25 +112,37 @@ export class Rooms {
     return this.#rooms.get(code.toUpperCase());
   }
 
-  create(name: unknown, rift: unknown = 0): { room: Room; player: Player } {
+  create(join: JoinRequest, rift: unknown = 0, practice: boolean = false): { room: Room; player: Player } {
     if (typeof rift !== "number" || !riftNumbers().includes(rift)) throw new RoomError(400, "unknown rift");
     if (this.#rooms.size >= MAX_ROOMS) throw new RoomError(503, "the server has no free rooms");
     let code: string;
     do {
       code = Array.from({ length: 4 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join("");
     } while (this.#rooms.has(code));
-    const player = this.#player(0, name);
-    const room: Room = { code, state: "lobby", rift, players: [player], host: player, runId: null, touched: this.#now() };
+    const player = this.#player(0, join);
+    const room: Room = {
+      code,
+      state: "lobby",
+      rift,
+      practice,
+      players: [player],
+      host: player,
+      runId: null,
+      touched: this.#now(),
+    };
     this.#rooms.set(code, room);
     return { room, player };
   }
 
-  join(code: string, name: unknown): { room: Room; player: Player } {
+  join(code: string, join: JoinRequest): { room: Room; player: Player } {
     const room = this.get(code);
     if (!room) throw new RoomError(404, "no such room");
     if (room.state !== "lobby") throw new RoomError(409, "the run has already started");
     if (room.players.length >= MAX_SLOTS) throw new RoomError(409, "the room is full");
-    const player = this.#player(room.players.length, name);
+    // One wallet, one slot in a room: the second slot would play the same character.
+    if (join.wallet && room.players.some((p) => p.wallet === join.wallet)) throw new RoomError(409, "wallet already in the room");
+    if (join.character && room.players.some((p) => p.character === join.character)) throw new RoomError(409, "character already in the room");
+    const player = this.#player(room.players.length, join);
     room.players.push(player);
     room.touched = this.#now();
     return { room, player };
@@ -111,14 +153,6 @@ export class Rooms {
     const room = this.get(code);
     const player = room?.players.find((p) => p.token === token);
     return room && player ? { room, player } : undefined;
-  }
-
-  /** Changes a player's kit while the room is a lobby. False when the kit does not exist. */
-  setKit(room: Room, player: Player, kit: string): boolean {
-    if (room.state !== "lobby" || !Object.hasOwn(kits(), kit)) return false;
-    player.kit = kit;
-    room.touched = this.#now();
-    return true;
   }
 
   setReady(room: Room, player: Player, ready: boolean): boolean {
@@ -169,7 +203,7 @@ export class Rooms {
     return gone;
   }
 
-  #player(slot: number, name: unknown): Player {
-    return { slot, name: cleanName(name), kit: defaultKit(), ready: false, token: randomBytes(16).toString("hex") };
+  #player(slot: number, { wallet, character, sheet }: JoinRequest): Player {
+    return { slot, wallet, character, sheet, ready: false, token: randomBytes(16).toString("hex") };
   }
 }

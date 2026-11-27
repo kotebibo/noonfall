@@ -1,10 +1,23 @@
-// Shared by the net tests: the vectors of docs/vectors, a clock the tests move by hand, and
-// a stand-in for a client's socket that records what the relay sent it.
+// Shared by the net tests: the vectors of docs/vectors, a clock the tests move by hand, a
+// stand-in for a client's socket, and a Baseline-sheet test seam (T-038).
 
 import { mkdtempSync, readFileSync } from "node:fs";
+import type { IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { config } from "../../src/config.ts";
+import { baseline, baselines, type Sheet } from "../../src/net/sheets.ts";
+import {
+  ChainError,
+  resetChainSeam,
+  setChainSeam,
+  type CharacterView,
+  type ChainSeam,
+  type DescentLock,
+  type VerifiedRunNet,
+  type VoidRun,
+} from "../../src/net/descent.ts";
 import { decodeTick, type ServerMessage, type TickFrame } from "../../src/net/protocol.ts";
 import type { Clock, Conn } from "../../src/net/relay.ts";
 import type { ResimResult } from "../../src/net/verify.ts";
@@ -15,8 +28,8 @@ export interface VectorRun {
   file: string;
   fileBytes: number;
   headerHash: string;
-  kits: string[];
-  loadoutHashes: string[];
+  sheets: string[];
+  sheetHashes: string[];
   players: number;
   result: ResimResult;
   seed: string;
@@ -24,7 +37,7 @@ export interface VectorRun {
 
 export const vectors = JSON.parse(readFileSync(join(VECTORS_DIR, "vectors.json"), "utf8")) as {
   simVersion: number;
-  kits: Record<string, { canonicalJson: string; loadoutHash: string }>;
+  sheets: Record<string, { canonicalJson: string; sheetHash: string }>;
   runs: VectorRun[];
 };
 
@@ -55,7 +68,6 @@ export class FakeClock implements Clock {
     this.#timers = this.#timers.filter((t) => t !== timer);
   }
 
-  /** Moves time forward, firing every timer at the moment it falls due. */
   advance(ms: number): void {
     const end = this.time + ms;
     for (;;) {
@@ -68,7 +80,6 @@ export class FakeClock implements Clock {
     this.time = end;
   }
 
-  /** Jumps forward as a stalled process would: nothing fires on the way, then whatever is due fires late. */
   stall(ms: number): void {
     this.time += ms;
     this.advance(0);
@@ -96,13 +107,80 @@ export class FakeClient implements Conn {
     this.closed = { code, reason };
   }
 
-  /** Every message of one type, oldest first. */
   all<T extends ServerMessage["t"]>(t: T): Extract<ServerMessage, { t: T }>[] {
     return this.messages.filter((m): m is Extract<ServerMessage, { t: T }> => m.t === t);
   }
 
-  /** The newest message of one type. */
   last<T extends ServerMessage["t"]>(t: T): Extract<ServerMessage, { t: T }> | undefined {
     return this.all(t).at(-1);
   }
+}
+
+/**
+ * The test seam: treats every Baseline sheet id as a playable character for any wallet (behind
+ * an optional authorization: Bearer wallet-<wallet> header). Behind it, beginDescent returns the
+ * sheet whose id matches each character asset. Nothing is written to the chain.
+ *
+ * Call installTestSeam() in a before() hook and resetTestSeam() in after(). Production code
+ * never silently falls back to a Baseline sheet.
+ */
+/** A fixed test secret. The T-013 relay refuses non-practice `start` without one. */
+export const TEST_SEED_SECRET = "test-seed-secret-noonfall-net";
+let savedSeedSecret: string | undefined;
+
+export function installTestSeam(overrides: Partial<ChainSeam> = {}): void {
+  if (savedSeedSecret === undefined) savedSeedSecret = config.seedSecret;
+  (config as unknown as { seedSecret: string }).seedSecret = TEST_SEED_SECRET;
+  const testSeam: ChainSeam = {
+    sessionWallet(req: IncomingMessage) {
+      const auth = req.headers["authorization"];
+      const text = Array.isArray(auth) ? auth[0] : auth;
+      if (typeof text === "string" && text.startsWith("Bearer wallet-")) return text.slice(14);
+      return undefined;
+    },
+
+    async checkCharacter(wallet: string, asset: string): Promise<CharacterView> {
+      const sheet = baseline(asset);
+      if (!sheet) throw new ChainError(404, `no such character ${asset}`);
+      return { asset, owner: wallet, state: "alive", level: Number(sheet.level ?? 1), sheet };
+    },
+
+    async beginDescent(lock: DescentLock): Promise<Sheet[]> {
+      const out: Sheet[] = [];
+      for (const asset of lock.characters) {
+        const sheet = baseline(asset);
+        if (!sheet) throw new ChainError(409, `no baseline sheet for ${asset}`);
+        out.push(sheet);
+      }
+      return out;
+    },
+
+    async onRunVerified(_run: VerifiedRunNet): Promise<string[]> {
+      return [];
+    },
+
+    async onRunVoid(_run: VoidRun): Promise<string[]> {
+      return [];
+    },
+
+    ...overrides,
+  };
+  setChainSeam(testSeam);
+}
+
+export function resetTestSeam(): void {
+  resetChainSeam();
+  if (savedSeedSecret !== undefined) {
+    (config as unknown as { seedSecret: string }).seedSecret = savedSeedSecret;
+    savedSeedSecret = undefined;
+  }
+}
+
+export { baseline, baselines };
+export const BASELINE_IDS = ["vanguard_b1", "striker_b1", "ranger_b1"] as const;
+
+export function testSheet(id: string = "vanguard_b1"): Sheet {
+  const sheet = baseline(id);
+  if (!sheet) throw new Error(`no baseline ${id}`);
+  return sheet;
 }
