@@ -74,14 +74,14 @@
  "ui/end_controls_card": {
   "fps": 1,
   "frame": [
-   136,
-   96
+   148,
+   120
   ],
   "frames": 1,
   "loop": false,
   "pivot": [
-   68,
-   48
+   74,
+   60
   ],
   "rows": 1
  },

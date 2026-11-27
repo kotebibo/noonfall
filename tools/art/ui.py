@@ -502,14 +502,17 @@ def reconnecting() -> np.ndarray:
 
 
 def controls_card() -> np.ndarray:
-    w, h = 136, 96
+    """The keyboard and mouse map, in the order of the game's InputCapture.CARD (the title draws
+    the same rows from the bindings; keep the two in step)."""
+    w, h = 148, 120
     img = raised(w, h)
     pixel.rect(img, 3, 3, w - 3, h - 3, INK)
     pixel.rect(img, 4, 4, w - 4, h - 4, DEEP)
     centre_text(img, "CONTROLS", ICE, 7)
     pixel.rect(img, 8, 19, w - 8, 20, SLATE)
-    rows = [("MOVE", "W A S D"), ("AIM", "MOUSE"), ("ATTACK", "LEFT CLICK"), ("HEAVY", "RIGHT CLICK"),
-            ("ROLL", "SPACE"), ("ACTIVE", "Q"), ("ESSENCE", "E R"), ("PING", "MIDDLE CLICK")]
+    rows = [("MOVE", "W A S D"), ("AIM", "MOUSE"), ("ATTACK", "LEFT CLICK"), ("HEAVY / GUARD", "RIGHT CLICK"),
+            ("ROLL", "SPACE"), ("ESSENCES", "Q E C"), ("CLASS ACTIVE", "R"), ("INTERACT", "F"),
+            ("PAGE", "SHIFT"), ("ITEMS", "1 2"), ("PING", "MIDDLE CLICK")]
     for i, (a, b) in enumerate(rows):
         y = 24 + i * 8
         font.draw(img, 10, y, a, ICE, small=True)

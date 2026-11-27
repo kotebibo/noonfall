@@ -52,7 +52,7 @@ def build() -> dict:
         "families": {k: sorted(set(v)) for k, v in sorted(families.items())},
         "bosses": {k: sorted(set(v)) for k, v in sorted(bosses.items())},
     }
-    OUT.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    OUT.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     return doc
 
 

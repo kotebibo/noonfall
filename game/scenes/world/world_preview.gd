@@ -9,7 +9,7 @@ extends Node
 ##        (--rift: 0 training yard, 1 the Rimehollow, 2 the Lantern Caves; --tier: draw the
 ##        party's gear at that tier; --fast: step the sim that many times faster; --bon: the
 ##        sheets' BON, for a party that lives long enough to watch a warden's whole pattern;
-##        --stats STR=300,BON=400: any sub-stats of the sheets)
+##        --stats STR=300,BON=400: any sub-stats of the sheets; --seed N: another run seed)
 ## Presentation only: the run is an ordinary Sim stepped by a LocalDriver.
 
 const PARTY: Array[Dictionary] = [
@@ -62,9 +62,13 @@ func _ready() -> void:
 	if fast >= 0 and fast + 1 < args.size():
 		Engine.physics_ticks_per_second = 30 * maxi(1, int(args[fast + 1]))
 		Engine.max_physics_steps_per_frame = 64
+	var seed_n := 0
+	var seed_at := args.find("--seed")
+	if seed_at >= 0 and seed_at + 1 < args.size():
+		seed_n = int(args[seed_at + 1])
 	var run_seed := PackedByteArray()
 	for k in 32:
-		run_seed.append((k * 37 + 11) & 0xFF)
+		run_seed.append((k * 37 + 11 + seed_n * 7) & 0xFF)
 	driver = LocalDriver.new()
 	driver.autopilot = true
 	add_child(driver)
