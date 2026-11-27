@@ -1,9 +1,11 @@
-"""Delver layers: one shared body, six race heads, three class gear sets and the portrait busts.
+"""Delver layers: one shared body, six race heads, five class gear sets (each at equipment tiers 1 to 5)
+and the portrait busts.
 
     python tools/art/build_all.py layers bake_delvers
 
 Writes tools/art/layers/*.png and tools/art/layers/manifest.json. bake_delvers.py reads them and
-writes the 126 game sheets and 18 portraits. Nothing here is random, so a rebuild gives the same bytes.
+writes the 210 game sheets, 30 portraits and 140 tier overlays (see tools/art/layers/README.md).
+Nothing here is random, so a rebuild gives the same bytes.
 
 Frames are 32x32, three-quarter top-down, light from the top-left, a 1 px Ink outline. Three rows per
 strip (down, side facing right, up); death has one row. The character stands with the soles on row 30
@@ -27,7 +29,8 @@ beard or a mane lies over it.
 
 Each body frame records where the head goes: "head" is the body-frame pixel that the head frame's neck
 point lands on (the neck points are in the manifest, (16, 20) for down, side and up; (20, 16) for the
-fallen head, which is the down head transposed), and "head_frame" is 0 down, 1 side, 2 up, 3 fallen.
+fallen head, which is the down head transposed), and "head_frame" is 0 down, 1 side, 2 up, 3 fallen,
+4 tucked (empty: the roll's upside-down frame hides the head).
 """
 
 from __future__ import annotations
@@ -545,13 +548,13 @@ def shade(g: np.ndarray) -> np.ndarray:
     for y in range(h):
         for x in range(w):
             if g[y, x] != ".":
-                z[y, x] = MATS[g[y, x]].z
+                z[y, x] = MATS[tmat(g[y, x])].z
     for y in range(h):
         for x in range(w):
             ch = g[y, x]
             if ch == ".":
                 continue
-            m = MATS[ch]
+            m = MATS[tmat(ch)]
             lvl = m.base
             if m.auto:
                 score = 0
@@ -1070,7 +1073,7 @@ def oriented(wp: Weapon, angle: int, mirror: bool = False) -> tuple[np.ndarray, 
 
 
 def weapon_piece(wp: Weapon, angle: int, hand: tuple, mirror: bool = False) -> np.ndarray:
-    a, (gx, gy) = oriented(wp, angle, mirror)
+    a, (gx, gy) = oriented(tiered(wp), angle, mirror)
     g = grid()
     for y in range(a.shape[0]):
         for x in range(a.shape[1]):
@@ -1128,7 +1131,7 @@ SHIELDS = {
 
 
 def shield_piece(kind: str, cx: int, cy: int) -> np.ndarray:
-    rows = SHIELDS[kind]
+    rows = tier_shield_rows(kind)
     g = grid()
     put_rows(g, rows, cx - len(rows[0]) // 2, cy - len(rows) // 2)
     return piece(g)
@@ -1166,6 +1169,16 @@ def bow_piece(view: str, grip: tuple, draw: int = 0, aim: bool = False, arrow: b
     for k in (0, 1):
         put(g, gx + (k if flat else 0), gy + (0 if flat else k), "g")
     tips = (pts[0], pts[-1])
+    if TIER >= 2:
+        for tip, sgn in ((tips[0], -1), (tips[1], 1)):
+            if flat:
+                hooks = [(tip[0] + sgn, tip[1] - face)] + ([(tip[0] + sgn, tip[1] - 2 * face)] if TIER >= 4 else [])
+            else:    # the tips curl away from the belly, so a carried bow's hook turns from the face
+                hooks = [(tip[0] - face, tip[1] + sgn)] + ([(tip[0] - 2 * face, tip[1] + sgn)] if TIER >= 4 else [])
+            for hx_, hy_ in hooks:
+                put(g, hx_, hy_, "G" if TIER >= 5 else "w")
+            if TIER >= 3:
+                put(g, tip[0], tip[1], "P")
     if flat:
         nock = (gx, tips[0][1] - face * draw)
         a, b = (tips[0][0] + 1, tips[0][1]), (tips[1][0] - 1, tips[1][1])
@@ -1337,6 +1350,8 @@ def add_hand(cell: GearCell, view: str, side: str, arm: Arm) -> None:
 def armour_from_tunic(body: np.ndarray, kind: str, view: str) -> np.ndarray:
     """Re-dress the body's tunic: every tunic pixel above the hem becomes mail or jerkin leather,
     so the armour fits every pose of the shared body (crouch, ball, kneel) without redrawing."""
+    if TIER > 1:
+        return tier_armour(body, kind)
     out = pixel.canvas(F, F)
     cloth = body[..., 3] == A_CLOTH
     ys, xs = np.nonzero(cloth)
@@ -2107,6 +2122,722 @@ def caster(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCe
     return cell
 
 
+
+# =====================================================================================
+# Equipment tiers (the vault's "Equipment Tiers": iron, steel, shardsteel, blacksteel, skysteel).
+# Tier 1 is the gear above, unchanged. For tiers 2 to 5 the same class functions run with TIER set:
+# metal, edge, accent and wood materials are swapped for the tier's (TIER_MATS), weapons and shields
+# take the tier's larger shapes (each contains the tier-1 shape, so an overlay never has to erase a
+# pixel), armour takes the tier's pattern, and the class adds pauldrons, studs or plates (tier_extras).
+# =====================================================================================
+
+TIER = 1
+TIERS = [1, 2, 3, 4, 5]
+TIER_NAMES = {1: "iron", 2: "steel", 3: "shardsteel", 4: "blacksteel", 5: "skysteel"}
+
+
+def set_tier(t: int) -> None:
+    global TIER
+    TIER = t
+
+
+def _tmat(key: str, tier: int, ramp: tuple, base: int, auto: bool = True) -> str:
+    """Register the tier's version of a material (same alpha role and depth) and return its key."""
+    m = MATS[key]
+    name = f"{key}~{tier}"
+    MATS[name] = Mat(ramp, base, m.alpha, m.z, auto)
+    return name
+
+
+TIER_RAMPS = {
+    # key: {tier: (ramp, base[, auto])}
+    "M": {2: ((STEEL, ICE, RIME), 1), 3: ((SLATE, STEEL, ICE), 1), 4: ((DEEP, SLATE, STEEL), 1),
+          5: ((ICE, RIME, WHITE), 1)},
+    "E": {2: ((ICE, RIME, WHITE), 1), 3: ((SOUL_DARK, SOUL_LIGHT, WHITE), 1), 4: ((SLATE, ICE, RIME), 1),
+          5: ((RIME, WHITE, WHITE), 1)},
+    "H": {2: ((SLATE, STEEL, ICE, RIME), 2), 3: ((DEEP, SLATE, STEEL, ICE), 2), 4: ((DEEP, SLATE, STEEL), 1),
+          5: ((STEEL, ICE, RIME, WHITE), 2)},
+    "h": {2: ((STEEL, ICE, RIME), 1), 3: ((SLATE, STEEL, ICE), 1), 4: ((DEEP, SLATE, STEEL), 1),
+          5: ((ICE, RIME, WHITE), 1)},
+    "R": {2: ((SLATE, STEEL, ICE, RIME), 2), 3: ((SOUL_DARK, SOUL_LIGHT, WHITE), 1), 4: ((DEEP, SLATE, STEEL), 1),
+          5: ((BRICK, EMBER, FLAME), 2)},
+    "Q": {2: ((STEEL, ICE, RIME), 1), 3: ((SOUL_DARK, SOUL_LIGHT, WHITE), 1), 4: ((BRICK, EMBER, FLAME), 1),
+          5: ((EMBER, FLAME, WHITE), 1)},
+    "P": {2: ((STEEL, ICE, WHITE), 1), 3: ((SOUL_DARK, SOUL_LIGHT, WHITE), 1), 4: ((SLATE, ICE, RIME), 1),
+          5: ((ICE, RIME, WHITE), 1)},
+    "G": {3: ((DEEP, SOUL_DARK, SOUL_LIGHT), 1), 4: ((MAROON, BRICK, EMBER), 1), 5: ((BRICK, EMBER, FLAME), 2)},
+    "Z": {2: ((STEEL, ICE, RIME), 1, False), 3: ((SOUL_DARK, SOUL_LIGHT), 1, False),
+          4: ((STEEL, ICE), 1, False), 5: ((EMBER, FLAME), 1, False)},
+    "a": {2: ((STEEL, IRON, ICE), 1), 3: ((SLATE, STEEL, ICE), 1), 4: ((DEEP, SLATE, STEEL), 1),
+          5: ((ICE, RIME, WHITE), 1)},
+    "p": {2: ((STEEL, ICE, RIME, WHITE), 1), 3: ((SLATE, STEEL, ICE, RIME), 2), 4: ((DEEP, SLATE, STEEL, ICE), 1),
+          5: ((ICE, RIME, WHITE), 1)},
+    "ma": {2: ((STEEL, IRON, ICE), 1), 3: ((SLATE, STEEL, ICE), 1), 4: ((DEEP, SLATE, STEEL), 1),
+           5: ((ICE, RIME, WHITE), 1)},
+    "w": {4: ((MAROON, BARK, LEATHER), 1), 5: ((LEATHER, TAN, FAIR), 1)},
+    "x": {2: ((SLATE, STEEL, ICE), 1), 3: ((SLATE, STEEL, ICE), 1), 4: ((DEEP, SLATE, STEEL), 1),
+          5: ((ICE, RIME, WHITE), 1)},
+    "U": {4: ((MAROON, BARK, LEATHER), 1), 5: ((LEATHER, TAN, FAIR), 1)},
+    "V": {3: ((SOUL_DARK, SOUL_LIGHT, WHITE), 1), 4: ((MAROON, BRICK, EMBER), 1), 5: ((ICE, RIME, WHITE), 1)},
+    "X": {4: ((DEEP, SOUL_DARK, SOUL_LIGHT), 1), 5: ((SOUL_LIGHT, RIME, WHITE), 1)},
+    "y": {4: ((DEEP, SOUL_DARK, SOUL_LIGHT), 2), 5: ((SOUL_LIGHT, RIME, WHITE), 2)},
+    "mt": {4: ((DEEP, SLATE, STEEL), 0), 5: ((ICE, RIME, WHITE), 1)},
+    "ut": {2: ((SLATE, STEEL, ICE), 1), 4: ((MAROON, BRICK, EMBER), 1), 5: ((BRICK, EMBER, FLAME), 2)},
+    "uT": {2: ((SLATE, STEEL, ICE), 1), 4: ((MAROON, BRICK, EMBER), 1), 5: ((BRICK, EMBER, FLAME), 2)},
+    "N": {3: ((DEEP, SOUL_DARK, SOUL_LIGHT), 1), 4: ((DEEP, SLATE, STEEL), 1), 5: ((BRICK, EMBER, FLAME), 2)},
+}
+TIER_MATS: dict[int, dict[str, str]] = {1: {}}
+for _t in TIERS[1:]:
+    TIER_MATS[_t] = {_k: _tmat(_k, _t, *_by[_t]) for _k, _by in TIER_RAMPS.items() if _t in _by}
+
+
+def tmat(ch: str) -> str:
+    """The material a grid character stands for at the current tier."""
+    return TIER_MATS[TIER].get(ch, ch) if TIER > 1 else ch
+
+
+# ---------------------------------------------------------------------------------- tiered weapons
+# Each tier's grids, pointing up and up-right, with their grips. Every tier contains tier 1 (checked).
+
+TIER_WEAPONS: dict[str, dict[int, Weapon]] = {
+    "axe": {
+        2: Weapon([
+            "....G..",
+            "..MMw..",
+            ".EMMw..",
+            "EEMMw..",
+            "EMMMw..",
+            "EMMMw..",
+            "EEM.w..",
+            ".E..w..",
+            "....w..",
+            "....w..",
+            "....g..",
+            "....g..",
+            "....w..",
+        ], [
+            "..........",
+            "...EE.....",
+            "..EMMM..G.",
+            ".EEMMMMw..",
+            ".EEMMMw...",
+            "...MMw....",
+            "....w.....",
+            "...w......",
+            "..g.......",
+            ".g........",
+            "w.........",
+        ], (4, 10), (2, 8)),
+        3: Weapon([
+            "....P..",
+            "..MMw..",
+            ".EMMwP.",
+            "EEMMwPP",
+            "EMMMwP.",
+            "EMMMw..",
+            "EEM.w..",
+            ".E..w..",
+            "....w..",
+            "....w..",
+            "....g..",
+            "....g..",
+            "....w..",
+        ], [
+            ".........P",
+            "...EE...P.",
+            "..EMMM..G.",
+            ".EEMMMMw..",
+            ".EEMMMwP..",
+            "...MMw..P.",
+            "....w.....",
+            "...w......",
+            "..g.......",
+            ".g........",
+            "w.........",
+        ], (4, 10), (2, 8)),
+        4: Weapon([
+            "....P..",
+            "..MMwM.",
+            ".EMMwME",
+            "EEMMwME",
+            "EMMMwME",
+            "EMMMwME",
+            "EEM.wEE",
+            ".E..w..",
+            "....w..",
+            "....w..",
+            "....g..",
+            "....g..",
+            "....w..",
+        ], [
+            ".........P",
+            "...EE...P.",
+            "..EMMM..G.",
+            ".EEMMMMw..",
+            ".EEMMMwMM.",
+            "...MMwMME.",
+            "....w.EE..",
+            "...w......",
+            "..g.......",
+            ".g........",
+            "w.........",
+        ], (4, 10), (2, 8)),
+        5: Weapon([
+            "...GPG.",
+            "..MMwM.",
+            ".EMMwME",
+            "EEMMGME",
+            "EMMMGME",
+            "EMMMwME",
+            "EEM.wEE",
+            ".E..wE.",
+            "....G..",
+            "....w..",
+            "....g..",
+            "....g..",
+            "....G..",
+        ], [
+            "........GP",
+            "...EE...P.",
+            "..EMMM..G.",
+            "EEEMMMMG..",
+            ".EEMMMGMM.",
+            "...MMGMME.",
+            "....w.EE..",
+            "...w......",
+            "..g.......",
+            ".g........",
+            "G.........",
+        ], (4, 10), (2, 8)),
+    },
+    "sword": {
+        2: Weapon([
+            "..E...",
+            "..E...",
+            "..EM..",
+            "..EM..",
+            "..EM..",
+            "..EM..",
+            "..EM..",
+            "GGGGGG",
+            "..gg..",
+            "..gg..",
+            "..GG..",
+        ], [
+            "........E",
+            ".......E.",
+            "......EM.",
+            ".....EM..",
+            ".G..EM...",
+            "..G.M....",
+            "...G.....",
+            "..g.G....",
+            ".g...G...",
+            ".........",
+        ], (2, 8), (2, 7)),
+        3: Weapon([
+            "..E...",
+            "..E...",
+            "..EMP.",
+            "..EM..",
+            "..EMP.",
+            "..EM..",
+            "..EM..",
+            "GGGGGG",
+            "..gg..",
+            "..gg..",
+            "..GG..",
+        ], [
+            "........E",
+            ".......E.",
+            "......EMP",
+            ".....EM..",
+            ".G..EMP..",
+            "..G.M....",
+            "...G.....",
+            "..g.G....",
+            ".g...G...",
+            ".........",
+        ], (2, 8), (2, 7)),
+        4: Weapon([
+            "..E...",
+            "..EM..",
+            "..EMM.",
+            "..EMM.",
+            "..EMM.",
+            "..EMM.",
+            "..EMM.",
+            "GGGGGG",
+            "G.gg.G",
+            "..gg..",
+            "..GG..",
+        ], [
+            "........E",
+            ".......EM",
+            "......EMM",
+            ".....EMM.",
+            ".G..EMM..",
+            "G.G.MM...",
+            "...G.....",
+            "..g.G....",
+            ".g...G...",
+            "......G..",
+        ], (2, 8), (2, 7)),
+        5: Weapon([
+            "..E...",
+            "..EM..",
+            "..EMM.",
+            "..EMM.",
+            "..EMM.",
+            "..EGM.",
+            "..EMM.",
+            "GGGGGG",
+            "G.gg.G",
+            "..gg..",
+            ".GGGG.",
+        ], [
+            "........E",
+            ".......EM",
+            "......EMM",
+            ".....EMM.",
+            ".G..EGM..",
+            "G.G.MM...",
+            "...G.....",
+            "..g.G....",
+            ".g...G...",
+            "G.....G..",
+        ], (2, 8), (2, 7)),
+    },
+    "maul": {
+        2: Weapon([
+            ".........",
+            "..HHGHH..",
+            "HHHHGHHHH",
+            "HHHHGHHHH",
+            "..HHGHH..",
+            "....h....",
+            "....h....",
+            "....h....",
+            "....g....",
+            "....g....",
+            "....g....",
+            "....G....",
+        ], [
+            "................",
+            "........HH......",
+            ".......HHHH.....",
+            "......HHHHHG....",
+            ".......HHHGHH...",
+            "........HGHHHH..",
+            ".......h.HHHH...",
+            "......h...HH....",
+            ".....h..........",
+            "....g...........",
+            "...g............",
+            "..G.............",
+        ], (4, 9), (4, 9)),
+        3: Weapon([
+            "....P....",
+            "..HHGHH..",
+            "HHHHGHHHH",
+            "HHHHGHHHH",
+            "..HHGHH..",
+            "....h....",
+            "....h....",
+            "....h....",
+            "....g....",
+            "....g....",
+            "....g....",
+            "....G....",
+        ], [
+            "............P...",
+            "........HH.P....",
+            ".......HHHH.....",
+            "......HHHHHG....",
+            ".......HHHGHH...",
+            "........HGHHHH..",
+            ".......h.HHHH...",
+            "......h...HH....",
+            ".....h..........",
+            "....g...........",
+            "...g............",
+            "..G.............",
+        ], (4, 9), (4, 9)),
+        4: Weapon([
+            "...HPH...",
+            ".HHHGHHH.",
+            "HHHHGHHHH",
+            "HHHHGHHHH",
+            ".HHHGHHH.",
+            "...HhH...",
+            "....h....",
+            "....h....",
+            "....g....",
+            "....g....",
+            "....g....",
+            "....G....",
+        ], [
+            "............P...",
+            "........HHHP....",
+            ".......HHHHH....",
+            "......HHHHHGH...",
+            "......HHHHGHHH..",
+            ".......HHGHHHH..",
+            ".......hHHHHH...",
+            "......h..HHH....",
+            ".....h..........",
+            "....g...........",
+            "...g............",
+            "..G.............",
+        ], (4, 9), (4, 9)),
+        5: Weapon([
+            "..GHPHG..",
+            ".HHHGHHH.",
+            "HHHHGHHHH",
+            "HHHHGHHHH",
+            ".HHHGHHH.",
+            "...GhG...",
+            "....h....",
+            "....h....",
+            "....g....",
+            "....g....",
+            "....g....",
+            "...GGG...",
+        ], [
+            "...........GP...",
+            "........HHHP....",
+            ".......HHHHH....",
+            "......HHHHHGG...",
+            "......HHHHGHHH..",
+            ".......GHGHHHH..",
+            ".......hHHHHH...",
+            "......G..HHH....",
+            ".....h..........",
+            "....g...........",
+            "...g............",
+            ".GG.............",
+        ], (4, 9), (4, 9)),
+    },
+    "focus": {
+        2: Weapon([
+            ".......",
+            "...X...",
+            "..IXX..",
+            "GXXXXXG",
+            "G.XXX.G",
+            ".G.X.G.",
+            "..GGG..",
+            "...g...",
+            "...g...",
+            "...G...",
+        ], [
+            "..........",
+            "......XX..",
+            ".....IXXX.",
+            "....GXXXX.",
+            "......XG..",
+            ".....G....",
+            "....G.....",
+            "...g......",
+            "..G.......",
+            "..........",
+        ], (3, 8), (3, 7)),
+        3: Weapon([
+            "...X...",
+            ".X.X.X.",
+            "..IXX..",
+            "GXXXXXG",
+            "G.XXX.G",
+            ".G.X.G.",
+            "..GGG..",
+            "...g...",
+            "...g...",
+            "...G...",
+        ], [
+            ".........X",
+            "......XX..",
+            "....XIXXXX",
+            "....GXXXX.",
+            "......XG..",
+            ".....G....",
+            "....G.....",
+            "...g......",
+            "..G.......",
+            "..........",
+        ], (3, 8), (3, 7)),
+        4: Weapon([
+            "...X...",
+            ".X.X.X.",
+            "G.IXX.G",
+            "GXXXXXG",
+            "G.XXX.G",
+            ".G.X.G.",
+            "..GGG..",
+            "...g...",
+            "...g...",
+            "..GGG..",
+        ], [
+            ".........X",
+            "....G.XX..",
+            "....XIXXXX",
+            "....GXXXX.",
+            "......XG..",
+            ".....G.G..",
+            "....G.....",
+            "...g......",
+            "..G.......",
+            ".G........",
+        ], (3, 8), (3, 7)),
+        5: Weapon([
+            "..GXG..",
+            ".X.X.X.",
+            "G.IXX.G",
+            "GXXXXXG",
+            "G.XXX.G",
+            ".G.X.G.",
+            "..GGG..",
+            "...g...",
+            "...G...",
+            "..GGG..",
+        ], [
+            "........GX",
+            "....G.XX.G",
+            "....XIXXXX",
+            "....GXXXX.",
+            "......XG..",
+            ".....G.G..",
+            "....G.....",
+            "...G......",
+            "..G.......",
+            ".G........",
+        ], (3, 8), (3, 7)),
+    },
+}
+_BASE_WEAPONS = {"axe": AXE, "sword": SWORD, "maul": MAUL, "focus": FOCUS}
+
+
+def _contains(big: list, gb: tuple, small: list, gs: tuple) -> list:
+    """Pixels of `small` (aligned by grip) that `big` does not cover."""
+    miss = []
+    for y, row in enumerate(small):
+        for x, ch in enumerate(row):
+            if ch == ".":
+                continue
+            X, Y = x - gs[0] + gb[0], y - gs[1] + gb[1]
+            if not (0 <= Y < len(big) and 0 <= X < len(big[Y]) and big[Y][X] != "."):
+                miss.append((x, y))
+    return miss
+
+
+for _name, _by in TIER_WEAPONS.items():
+    _b = _BASE_WEAPONS[_name]
+    for _t, _w in _by.items():
+        for _g, _gp, _bg, _bgp in ((_w.g0, _w.grip0, _b.g0, _b.grip0), (_w.g45, _w.grip45, _b.g45, _b.grip45)):
+            _miss = _contains(_g, _gp, _bg, _bgp)
+            if _miss:
+                raise ValueError(f"tier {_t} {_name} does not contain tier 1 at {_miss[:4]}")
+
+
+def tiered(wp: Weapon) -> Weapon:
+    """The current tier's version of a slice weapon (with the same material swaps, such as a flare)."""
+    if TIER == 1:
+        return wp
+    for name, base in _BASE_WEAPONS.items():
+        if (wp.g0, wp.grip0) == (base.g0, base.grip0):
+            return TIER_WEAPONS[name][TIER]
+    # a remapped weapon: find its base by shape, then apply the same swaps to the tier's grids
+    for name, base in _BASE_WEAPONS.items():
+        if len(wp.g0) == len(base.g0) and all(len(a) == len(b) for a, b in zip(wp.g0, base.g0)) \
+                and wp.grip0 == base.grip0:
+            table = {}
+            for ra, rb in zip(base.g0, wp.g0):
+                for ca, cb in zip(ra, rb):
+                    if ca != cb:
+                        table[ca] = cb
+            return remapped(TIER_WEAPONS[name][TIER], table)
+    return wp
+
+
+# ---------------------------------------------------------------------------------- tiered shields
+
+def tier_shield_rows(kind: str) -> list[str]:
+    """The tier's shield: tier 1 inside, rivets (2), a shard boss (3), rim spikes (4), a gold sun boss (5)."""
+    rows = SHIELDS[kind]
+    if TIER == 1:
+        return rows
+    h, w = len(rows), len(rows[0])
+    g = [["."] * (w + 2) for _ in range(h + 2)]
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            g[y + 1][x + 1] = ch
+    cy, cx = h // 2 + 1, w // 2 + 1
+    rim = [(x, y) for y in range(h + 2) for x in range(w + 2) if g[y][x] == "R"]
+    if TIER >= 2:
+        for (x, y) in rim:
+            if (x == cx or y == cy) and kind != "edge":
+                g[y][x] = "Z"
+    if TIER >= 3 and kind in ("front", "tilt"):
+        for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
+            if g[cy + dy][cx + dx] in ("F", "f"):
+                g[cy + dy][cx + dx] = "Q"
+    if TIER >= 4:                      # spikes at the sides and the foot, none up towards a face
+        bot = max(y for (x, y) in rim)
+        g[bot + 1][cx] = "P"
+        if kind != "edge":
+            lx = min(x for (x, y) in rim)
+            rx = max(x for (x, y) in rim)
+            g[cy][lx - 1] = "P"
+            g[cy][rx + 1] = "P"
+    if TIER >= 5 and kind in ("front", "tilt"):
+        for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            if g[cy + dy][cx + dx] in ("F", "f"):
+                g[cy + dy][cx + dx] = "G"
+    return ["".join(r) for r in g]
+
+
+# ---------------------------------------------------------------------------------- tiered armour
+
+MAIL_TIERS = {    # mail: (light ring, light, dark ring, dark)
+    1: (STEEL, IRON, SLATE, STEEL),
+    2: (STEEL, ICE, SLATE, STEEL),
+}
+
+
+def tier_armour(body: np.ndarray, kind: str) -> np.ndarray:
+    """The tier's body armour on the tunic (tier 1 is armour_from_tunic): mail grows brighter at tier 2,
+    becomes shard-inlaid scale at 3, blackened plate with blood-red trim at 4 and skysteel plate with
+    gold trim at 5; leather grows studs (2), lamellar bands (3), black (4) and white with gold (5)."""
+    out = pixel.canvas(F, F)
+    cloth = body[..., 3] == A_CLOTH
+    ys, xs = np.nonzero(cloth)
+    if len(ys) == 0:
+        return out
+    hem, top = ys.max(), ys.min()
+    for y, x in zip(ys, xs):
+        light = tuple(body[y, x, :3]) == TAN[:3]
+        if y == hem:
+            continue
+        r = y - top
+        if kind == "mail":
+            if TIER <= 2:
+                lr, li, dr, dk = MAIL_TIERS[TIER]
+                ring = y % 2 == 0 and (x + y // 2) % 2 == 0
+                c = (lr if ring else li) if light else (dr if ring else dk)
+            elif TIER == 3:
+                band = (r + (x // 2) % 2) % 2 == 0
+                c = (ICE if band else STEEL) if light else (STEEL if band else SLATE)
+                if light and (x + 2 * y) % 7 == 0:
+                    c = SOUL_LIGHT
+            elif TIER == 4:
+                seam = r % 3 == 2
+                c = (DEEP if seam else SLATE) if light else DEEP
+                if y == hem - 1:
+                    c = BRICK
+            else:
+                seam = r % 3 == 2
+                c = (ICE if seam else RIME) if light else (STEEL if seam else ICE)
+                if y == hem - 1:
+                    c = FLAME
+        else:
+            if TIER == 2:
+                c = LEATHER if light else BARK
+                if r % 2 == 1 and (x + r) % 3 == 0:
+                    c = IRON
+            elif TIER == 3:
+                band = r % 2 == 0
+                c = (STEEL if band else LEATHER) if light else (SLATE if band else BARK)
+            elif TIER == 4:
+                c = BARK if light else MAROON
+                if r % 2 == 1 and (x + r) % 3 == 0:
+                    c = STEEL
+            else:
+                c = RIME if light else ICE
+                if r % 2 == 1 and (x + r) % 3 == 0:
+                    c = FLAME
+        out[y, x] = (*c[:3], A_PLAIN)
+    return out
+
+
+def pauldron(cell: GearCell, view: str, pose: Pose, side: str, size: int = 1, spike: bool = False) -> None:
+    """A shoulder plate over the top of the arm (held, so it sits on the sleeve)."""
+    if not is_near(view, side) or pose.kind in ("lying", "inv"):
+        return
+    sx, sy = shoulder(view, pose, side)
+    g = grid()
+    out_dir = -1 if (view == "down") == (side == "R") else 1
+    # a cap over the top of the sleeve, set on the shoulder and leaning outward, never up at the chin
+    if view == "side":
+        rows = ["pp", "ppp"] if size == 1 else ["ppp", "pppp", ".pp"]
+        put_rows(g, rows, sx - 2, sy)
+        if spike:
+            put(g, sx - 3, sy + 1, "P")
+    else:
+        rows = ["ppp", ".pp"] if size == 1 else ["pppp", "pppp", ".ppp"]
+        w = len(rows[0])
+        if out_dir < 0:
+            rows = [r[::-1] for r in rows]
+            put_rows(g, rows, sx + 1 - w + 1, sy)
+            if spike:
+                put(g, sx + 1 - w, sy + 1, "P")
+        else:
+            put_rows(g, rows, sx, sy)
+            if spike:
+                put(g, sx + w, sy + 1, "P")
+    cell.add(piece(g), "held")
+
+
+def tier_extras(cls: str, cell: GearCell, anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> None:
+    """What a class adds beyond tier 1 that is not a material swap: pauldrons, plates, crystals."""
+    if TIER == 1:
+        return
+    if cls in ("ranger", "mender") and pose.kind not in ("inv",):
+        # body armour under the class's own dress (the cloak and mantle, the capelet, stole and vestment)
+        if cls == "ranger" or TIER >= 3:
+            arm = tier_armour(body, "mail")
+            if pose.kind == "lying":
+                arm[:, LYING_NECK[0] + 6:] = 0
+            cell.pieces.insert(0, (arm, "worn"))
+    if pose.kind in ("lying", "inv", "ball"):
+        return
+    if cls == "vanguard":
+        for side in ("R", "L"):
+            pauldron(cell, view, pose, side, 1 if TIER < 4 else 2, spike=TIER >= 4)
+    elif cls == "striker":
+        if TIER >= 4:
+            pauldron(cell, view, pose, "L" if view != "side" else "R", 2, spike=True)
+        if TIER >= 5:
+            pauldron(cell, view, pose, "R" if view != "side" else "R", 1)
+    elif cls == "mender":
+        if TIER >= 3:
+            for side in ("R", "L"):
+                pauldron(cell, view, pose, side, 1 if TIER < 5 else 2)
+    elif cls == "ranger":
+        if TIER >= 3:              # a spaulder on the bow arm, then on both
+            pauldron(cell, view, pose, "L" if view != "side" else "R", 1 if TIER < 5 else 2)
+        if TIER >= 4:
+            pauldron(cell, view, pose, "R" if view != "side" else "R", 1)
+        if TIER >= 5 and pose.kind == "std" and view != "side":
+            g = grid()
+            y = 20 + pose.dy
+            for x in range(11, 21):
+                put(g, x, y, "G")
+            cell.add(shade(g), "worn")
+    elif cls == "caster" and TIER >= 3 and pose.kind == "std":
+        # shard crystals rising from the mantle's shoulders
+        g = grid()
+        top = tunic_top(body, 1)
+        xs = np.nonzero(top.any(axis=0))[0]
+        y0 = int(np.nonzero(top.any(axis=1))[0].min()) if len(xs) else 18
+        if len(xs) and view != "side":
+            for x0 in (int(xs.min()), int(xs.max())):
+                put(g, x0, y0 - 1, "X")
+                if TIER >= 5:
+                    put(g, x0, y0 - 2, "X")
+        elif len(xs):
+            put(g, int(xs.min()) + 1, y0 - 1, "X")
+        cell.add(piece(g), "worn")
+
+
 GEAR = {"vanguard": vanguard, "striker": striker, "ranger": ranger, "mender": mender, "caster": caster}
 # The full game's five classes. style.CLASSES lists the slice's three; the two that ship later are
 # added here so the shared list does not change under the slice.
@@ -2391,7 +3122,15 @@ def build_body() -> tuple[dict, dict]:
     return strips, meta
 
 
-def build_gear(cls: str, body: dict) -> dict:
+def build_gear(cls: str, body: dict, tier: int = 1) -> dict:
+    set_tier(tier)
+    try:
+        return _build_gear(cls, body)
+    finally:
+        set_tier(1)
+
+
+def _build_gear(cls: str, body: dict) -> dict:
     out = {}
     for anim, n in ANIMS:
         rows = []
@@ -2400,7 +3139,9 @@ def build_gear(cls: str, body: dict) -> dict:
             for f in range(n):
                 pose = body_pose(anim, view, f)
                 bcell = body[anim][r * F:(r + 1) * F, f * F:(f + 1) * F]
-                cells.append(GEAR[cls](anim, view, f, pose, bcell).render())
+                cell = GEAR[cls](anim, view, f, pose, bcell)
+                tier_extras(cls, cell, anim, view, f, pose, bcell)
+                cells.append(cell.render())
             rows.append(style.strip(cells))
         out[anim] = style.rows(rows)
     return out
@@ -2418,6 +3159,9 @@ def build() -> None:
         for anim, img in build_gear(cls, body).items():
             pixel.save(img, LAYERS / f"gear_{cls}_{anim}.png")
         pixel.save(bust_gear(cls), LAYERS / f"bust_gear_{cls}.png")
+        for t in TIERS[1:]:
+            for anim, img in build_gear(cls, body, t).items():
+                pixel.save(img, LAYERS / f"gear_{cls}_t{t}_{anim}.png")
     manifest = {
         "frame": [F, F],
         "pivot": list(PIVOT),
@@ -2430,6 +3174,7 @@ def build() -> None:
         "head_neck": [list(NECK[i]) for i in range(len(HEAD_FRAMES))],
         "races": style.RACES,
         "classes": CLASSES,
+        "tiers": {str(t): TIER_NAMES[t] for t in TIERS},
         "body": body_meta,
         "bust": {"size": [64, 64]},
     }
@@ -2448,11 +3193,29 @@ def review_sheet(body: dict) -> None:
     for anim, img in body.items():
         s.add(img, anim, k=2)
     s.title("Weapons")
-    for wp, name in ((AXE, "axe"), (SWORD, "sword")):
+    for wp, name in ((AXE, "axe"), (SWORD, "sword"), (MAUL, "maul"), (FOCUS, "focus")):
         cells = []
         for a in range(8):
             cells.append(weapon_piece(wp, a, (16, 16))[4:28, 4:28].copy())
         s.add(style.strip(cells), name)
+    s.title("Weapons and shields by tier: 1 iron, 2 steel, 3 shardsteel, 4 blacksteel, 5 skysteel")
+    for wp, name in ((AXE, "axe"), (SWORD, "sword"), (MAUL, "maul"), (FOCUS, "focus")):
+        cells = []
+        for t in TIERS:
+            set_tier(t)
+            for a in (0, 1, 3):
+                cells.append(weapon_piece(wp, a, (16, 16))[2:30, 2:30].copy())
+        set_tier(1)
+        s.add(style.strip(cells), name, k=2)
+    cells = []
+    for t in TIERS:
+        set_tier(t)
+        for kind in ("front", "tilt", "back"):
+            cells.append(shield_piece(kind, 12, 12)[0:24, 0:24].copy())
+        bow, _ = bow_piece("down", (12, 12), face=-1)
+        cells.append(bow[0:24, 0:24].copy())
+    set_tier(1)
+    s.add(style.strip(cells), "shields and bow", k=2)
     s.save()
 
 

@@ -253,6 +253,72 @@ def hoarfang_frame(facing: str, P: dict) -> np.ndarray:
     return r.render()
 
 
+# ---------------------------------------------------------------- the fallen body (built with bosskit)
+_FALLEN = None
+
+
+def hoarfang_fallen(P: dict) -> np.ndarray:
+    """Hoarfang lying face down across the frame, posed as a real skeleton with bosskit: legs out
+    behind, arms sprawled ahead, the ice spines of his back standing up, the crown cracked."""
+    global _FALLEN
+    if _FALLEN is None:
+        from bosskit import B_ARM, B_HEAD, B_LEG, B_TORSO, Boss, Spec
+
+        class _Fallen(Boss):
+            W, H, base, cx = W, H_, BASE, CX
+            spec = Spec(hip=14.0, hip_u=7.0, thigh=8.0, shin=7.6, foot_u=8.0, chest_v=12.0, sh_v=17.0, sh_u=13.0,
+                        neck_v=19.0, head_v=4.2, upper=11.0, fore=11.0, r_thigh=5.0, r_knee=4.4, r_ankle=4.0,
+                        r_upper=5.6, r_elbow=4.6, r_wrist=4.0, r_hand=4.0, foot=(5.0, 2.2, 5.4))
+
+            def draw(self, F):
+                P_ = F.P
+                for side in ("r", "l"):
+                    F.leg(side, FUR, boot=FACE)
+                F.shag(FUR, F.tp((0, 7.0, 1.0)), F.axes("t", 11.6, 8.0, 10.0), B_TORSO, tufts=10, depth=0.12)
+                F.shag(FUR, F.tp((0, 13.0, 0.0)), F.axes("t", 13.0, 7.0, 9.6), B_TORSO + 0.1, tufts=10, depth=0.12)
+                for u, ln in ((-3.0, 6.0), (0.0, 7.0), (3.0, 6.0), (-1.5, 5.0), (1.5, 5.0)):
+                    v = 16.0 if abs(u) > 2 else (12.0 if abs(u) > 1 else 17.0)
+                    F.blade(ICE_M, F.tp((u, v, -8.0)), F.tn((u * 0.1, 0.4, -1.0)), ln, 1.6, B_TORSO + 0.3)
+                for side in ("r", "l"):
+                    F.arm(side, FUR, hand_mat=FACE)
+                    h = F.sk["hand_" + side]
+                    d = norm3(sub3(h, F.sk["el_" + side]))
+                    for k in (-1, 0, 1):
+                        F.blade(CLAW, add3(h, (k * 1.6, 0.0, 0.0)), add3(d, (k * 0.3, 0.0, 0.0)), 3.4, 0.75, B_ARM + 0.2)
+                F.shag(MANE, F.tp((0, 17.0, -1.0)), F.axes("t", 14.0, 5.0, 8.4), B_ARM + 0.6, tufts=12, depth=0.25)
+                nf = F.hn((0, 0, 1))
+                F.shag(MANE, F.hp((0, 0.4, -1.0)), F.axes("h", 8.0, 7.0, 7.0), B_HEAD - 0.2, tufts=12, depth=0.2)
+                F.ell(FUR, F.hp((0, 0, 0)), F.axes("h", 6.0, 5.6, 6.0), B_HEAD)
+                F.ell(FACE, F.hp((0, -1.0, 4.6)), F.axes("h", 4.2, 3.2, 4.0), B_HEAD + 0.1)
+                F.ell(MUZZLE, F.hp((0, 0.4, 5.6)), F.axes("h", 2.8, 1.6, 2.6), B_HEAD + 0.15)
+                for sx in (-1, 1):
+                    F.blade(FANG, F.hp((sx * 2.4, -2.6, 6.2)), F.hn((sx * 0.05, -1.0, 0.25)), 6.6, 1.2, B_HEAD + 0.3)
+                    F.line(INK, F.hp((sx * 2.0, 1.6, 5.0)), F.hp((sx * 3.4, 1.4, 4.6)), B_HEAD + 0.35, n=nf, th=-0.3)
+                for k, (u, ln) in enumerate(((-4.6, 5.0), (-2.4, 7.0), (0.0, 9.0), (2.4, 3.6), (4.6, 4.0))):
+                    if P_.get("crown_broken") and k in (0, 2):
+                        ln *= 0.45
+                    F.blade(ICE_M, F.hp((u, 4.6, -0.5)), F.hn((u * 0.1, 1.0, -0.2)), ln, 1.6, B_HEAD + 0.2)
+                if P_.get("settle"):  # the broken crown spike lying on the floor beside him
+                    hd = F.sk["head"]
+                    F.blade(ICE_M, (hd[0] + 7.0, 1.0, hd[2] + 3.0), (0.8, 0.0, 0.6), 4.0, 1.4, B_LEG)
+
+        _FALLEN = _Fallen()
+    return _FALLEN.fitted("down", P)
+
+
+def add3(a, b):
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+
+
+def sub3(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def norm3(a):
+    n = math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) or 1.0
+    return (a[0] / n, a[1] / n, a[2] / n)
+
+
 # ---------------------------------------------------------------- poses
 def _walk_down():
     lifts = [(-2.2, 0), (-1.0, 0), (0, 0), (0, -2.2), (0, -1.0), (0, 0)]
@@ -342,14 +408,15 @@ def poses(anim: str, facing: str):
                 dict(by=2.8, hy=3.6, crown=1.0, ra=(48.0, 46.0), la=(16.0, 47.0), lf=(0, -2.0), rz=1.5, lz=1.5,
                      mane=0.9, rca=-1.2, lca=-1.9)]
     if anim == "icefall":
-        return [dict(by=-1.6, hy=-1.4, jaw=1.0, ra=(14.0, 6.0), la=(50.0, 6.0), rca=-1.6, lca=-1.6),
-                dict(by=-2.2, hy=-1.8, jaw=1.0, ra=(17.0, 3.0), la=(47.0, 3.0), rca=-1.6, lca=-1.6, mane=0.3),
+        return [dict(by=-1.6, hy=-1.4, jaw=0.6, ra=(27.0, 9.5), la=(37.0, 9.5), rca=-1.57, lca=-1.57),
+                dict(by=-2.2, hy=-1.8, jaw=0.8, ra=(28.0, 9.5), la=(36.0, 9.5), rca=-1.57, lca=-1.57, mane=0.3),
                 dict(by=4.0, hy=3.0, jaw=0.6, ra=(22.0, 59.0), la=(42.0, 59.0), rz=8.0, lz=8.0, lf=(-1.4, 0),
                      rf=(1.4, 0), rca=1.57, lca=1.57),
                 dict(by=3.4, hy=2.4, jaw=0.2, ra=(22.0, 59.0), la=(42.0, 59.0), rz=8.0, lz=8.0, lf=(-1.4, 0),
                      rf=(1.4, 0), rca=1.57, lca=1.57)]
     if anim == "howl":
-        return [dict(by=0.6, hy=-1.0, ra=(5.0, 40.0), la=(59.0, 40.0), rca=3.1, lca=0.0),
+        return [dict(by=4.0, hy=-1.0, jaw=0.8, ra=(9.5, 56.0), la=(54.5, 56.0), rca=2.6, lca=0.5, lf=(-1.6, 0),
+                     rf=(1.6, 0)),
                 dict(by=0.0, hy=-2.0, jaw=0.5, ra=(5.0, 35.0), la=(59.0, 35.0), rca=-2.8, lca=-0.3),
                 dict(by=-0.4, hy=-2.6, jaw=1.0, ra=(6.0, 46.0), la=(58.0, 46.0), rca=2.8, lca=0.3),
                 dict(bx=1.0, by=-0.4, hy=-2.6, jaw=1.0, ra=(7.0, 46.0), la=(59.0, 46.0), rca=2.8, lca=0.3, mane=0.3),
@@ -366,13 +433,16 @@ def poses(anim: str, facing: str):
                 dict(by=2.4, hy=1.0, jaw=0.6, ra=(10.0, 50.0), la=(54.0, 50.0)),
                 dict(by=5.0, hy=2.0, jaw=0.4, ra=(14.0, 60.0), la=(50.0, 59.0), lf=(0, -1.0)),
                 dict(by=8.0, hy=3.4, jaw=0.2, eyes="daze", ra=(16.0, 61.0), la=(48.0, 61.0), off=(0.0, -1.0)),
-                dict(rot=-0.3, off=(1.5, -3.6), by=8.0, hy=3.4, eyes="daze", ra=(18.0, 61.0), la=(47.0, 61.0)),
-                dict(rot=-0.85, psy=0.86, off=(6.0, -9.6), by=7.0, hy=2.0, eyes="shut", ra=(24.0, 54.0),
-                     la=(44.0, 56.0), rz=1.5),
-                dict(rot=-1.45, psy=0.68, off=(15.0, -15.0), by=6.0, eyes="shut", crown_broken=True, ra=(24.0, 50.0),
-                     la=(42.0, 52.0), rz=1.5),
-                dict(rot=-1.5708, psy=0.6, off=(15.0, -13.6), by=6.0, eyes="shut", crown_broken=True,
-                     ra=(25.0, 52.0), la=(42.0, 53.0), rz=1.5)]
+                dict(fallen=dict(lean=0.95, drop=9.0, yaw=-0.5, rf=(8.0, 0.0, -8.0), lf=(-8.0, 0.0, -7.0),
+                                 rh=(14.0, 4.0, 15.0), lh=(-13.0, 4.0, 15.0), autofit=True)),
+                dict(fallen=dict(lean=1.3, drop=10.6, yaw=-1.0, rf=(8.0, 0.6, -13.0), lf=(-8.0, 0.6, -12.0),
+                                 rh=(16.0, 2.0, 14.0), lh=(-12.0, 2.0, 19.0), autofit=True)),
+                dict(fallen=dict(lean=1.5, drop=11.0, yaw=-1.35, rf=(8.0, 0.8, -14.0), lf=(-8.0, 0.8, -13.0),
+                                 rh=(17.0, 2.0, 10.0), lh=(-11.0, 2.0, 21.0), hyaw=-0.7, autofit=True,
+                                 crown_broken=True)),
+                dict(fallen=dict(lean=1.52, drop=11.2, yaw=-1.35, rf=(8.0, 0.8, -14.5), lf=(-8.0, 0.8, -13.0),
+                                 rh=(17.5, 1.8, 10.0), lh=(-11.0, 1.8, 21.5), hyaw=-0.8, autofit=True,
+                                 crown_broken=True, settle=True))]
     raise KeyError(anim)
 
 
@@ -390,7 +460,7 @@ def strip_for(anim: str, nrows: int) -> np.ndarray:
         frames = []
         for P in poses(anim, f):
             P = {k: v for k, v in P.items() if v is not None}
-            frames.append(hoarfang_frame(f, P))
+            frames.append(hoarfang_fallen(P["fallen"]) if "fallen" in P else hoarfang_frame(f, P))
         out.append(style.strip(frames))
     return style.rows(out)
 
