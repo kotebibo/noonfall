@@ -2,7 +2,7 @@
 id: T-008
 title: "The Rimehollow: rooms, braziers, hypothermia, the Yeti and the spoils window"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 21:14 UTC
 touches: [game/sim/, game/data/rifts.json]

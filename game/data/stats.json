@@ -37,5 +37,16 @@
     {"index": 34, "code": "RES_DARK", "name": "Dark resistance", "group": "spirit", "bp": 5, "cap": 40, "floor": 0},
     {"index": 35, "code": "MSN", "name": "Mana sensitivity", "group": "spirit", "bp": 5, "cap": 40, "floor": 0},
     {"index": 36, "code": "RST", "name": "Restoration", "group": "spirit", "bp": 10, "cap": 24, "floor": 0}
-  ]
+  ],
+  "deal": {
+    "chips": 90, "chip_bp": 10, "edge_max": 19,
+    "elements": ["fire", "cold", "lightning", "earth", "poison", "holy", "dark"],
+    "zones": ["north", "east", "south", "west"],
+    "groups": ["body", "mind", "spirit"],
+    "tables": {
+      "body": [["STR", 16], ["AGI", 14], ["BON", 14], ["PR", 6], ["END", 10], ["REG", 4], ["WGT", 8], ["FLX", 6], ["VIS", 6], ["CUT", 10], ["PAIN", 6]],
+      "mind": [["COG", 18], ["MEN", 14], ["FSP", 12], ["SIX", 14], ["LCK", 14], ["CTL", 12], ["ADP", 16]],
+      "spirit": [["SOUL", 14], ["SRG", 6], ["MR", 10], ["SEN", 24], ["RES", 24], ["MSN", 10], ["RST", 12]]
+    }
+  }
 }
