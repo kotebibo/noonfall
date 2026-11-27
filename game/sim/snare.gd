@@ -1,0 +1,49 @@
+class_name Snare
+## The goblin snare (Family - Goblins rule 3, Hazards): it arms 30 ticks after it is placed,
+## springs when a delver comes within 16 px and roots them for 60 ticks, lasts 900 ticks
+## unsprung, and can be disarmed by holding Interact for 45 ticks from beside it.
+## Every field that affects results is written in write_state(), in declaration order.
+
+const BESIDE_PX := 24            # "from beside it": within 24 px, but not within the trigger radius
+
+var id: int = 0
+var by: String = ""              # content id of the monster that laid it
+var x: int = 0                   # 16.16 pixels
+var y: int = 0
+var arm_left: int = 30
+var life_left: int = 900
+var radius: int = 16
+var root: int = 60
+var disarm: int = 45
+var disarm_slot: int = -1        # the delver disarming it
+var disarm_ticks: int = 0
+var alive: bool = true
+
+
+static func lay(entity_id: int, m: Monster, def: Dictionary) -> Snare:
+	var s := Snare.new()
+	s.id = entity_id
+	s.by = m.kind
+	s.x = m.x
+	s.y = m.y
+	s.arm_left = int(def.get("arm", 30))
+	s.life_left = int(def.get("lasts", 900))
+	s.radius = int(def.get("radius", 16))
+	s.root = int(def.get("root", 60))
+	s.disarm = int(def.get("disarm", 45))
+	return s
+
+
+func armed() -> bool:
+	return alive and arm_left == 0
+
+
+func write_state(w: StateWriter) -> void:
+	w.i(id)
+	w.i(x)
+	w.i(y)
+	w.i(arm_left)
+	w.i(life_left)
+	w.i(disarm_slot)
+	w.i(disarm_ticks)
+	w.b(alive)
