@@ -27,6 +27,76 @@
   ],
   "rows": 1
  },
+ "fx/dawnkeeper_gloria": {
+  "fps": 12,
+  "frame": [
+   266,
+   266
+  ],
+  "frames": 7,
+  "loop": false,
+  "pivot": [
+   133,
+   133
+  ],
+  "rows": 1
+ },
+ "fx/dawnkeeper_lance_impact": {
+  "fps": 14,
+  "frame": [
+   58,
+   58
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   29,
+   29
+  ],
+  "rows": 1
+ },
+ "fx/dawnkeeper_lance_of_morning": {
+  "fps": 16,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   0,
+   12
+  ],
+  "rows": 1
+ },
+ "fx/dawnkeeper_noonfall": {
+  "fps": 10,
+  "frame": [
+   362,
+   362
+  ],
+  "frames": 9,
+  "loop": false,
+  "pivot": [
+   181,
+   181
+  ],
+  "rows": 1
+ },
+ "fx/dawnkeeper_second_sun": {
+  "fps": 8,
+  "frame": [
+   190,
+   134
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   3,
+   67
+  ],
+  "rows": 1
+ },
  "fx/ferrun_forge_brand": {
   "fps": 12,
   "frame": [
@@ -643,6 +713,48 @@
   ],
   "rows": 1
  },
+ "fx/leagueswallow_spout": {
+  "fps": 12,
+  "frame": [
+   56,
+   64
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   28,
+   52
+  ],
+  "rows": 1
+ },
+ "fx/leagueswallow_tail_sweep": {
+  "fps": 14,
+  "frame": [
+   200,
+   44
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   0,
+   22
+  ],
+  "rows": 1
+ },
+ "fx/leagueswallow_undertow": {
+  "fps": 10,
+  "frame": [
+   250,
+   250
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   125,
+   125
+  ],
+  "rows": 1
+ },
  "fx/likeness_crystallise": {
   "fps": 12,
   "frame": [
@@ -822,6 +934,90 @@
   "pivot": [
    20,
    20
+  ],
+  "rows": 1
+ },
+ "fx/nightfather_discord_swap": {
+  "fps": 14,
+  "frame": [
+   40,
+   40
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   20,
+   20
+  ],
+  "rows": 1
+ },
+ "fx/nightfather_discord_thread": {
+  "fps": 12,
+  "frame": [
+   64,
+   16
+  ],
+  "frames": 5,
+  "loop": true,
+  "pivot": [
+   0,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/nightfather_long_dark": {
+  "fps": 10,
+  "frame": [
+   250,
+   250
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   125,
+   125
+  ],
+  "rows": 1
+ },
+ "fx/nightfather_reaping_arm": {
+  "fps": 16,
+  "frame": [
+   81,
+   147
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   3,
+   73
+  ],
+  "rows": 1
+ },
+ "fx/nightfather_snuff": {
+  "fps": 12,
+  "frame": [
+   40,
+   44
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   20,
+   34
+  ],
+  "rows": 1
+ },
+ "fx/nightfather_total_night": {
+  "fps": 10,
+  "frame": [
+   266,
+   266
+  ],
+  "frames": 9,
+  "loop": false,
+  "pivot": [
+   133,
+   133
   ],
   "rows": 1
  },
@@ -1206,14 +1402,14 @@
  "fx/world_noonfall_close": {
   "fps": 10,
   "frame": [
-   160,
-   112
+   128,
+   128
   ],
   "frames": 8,
   "loop": false,
   "pivot": [
-   80,
-   56
+   64,
+   64
   ],
   "rows": 1
  },

@@ -1220,17 +1220,7 @@ def lords():
     add("leagueswallow_spout", fr, 12, pivot=(28, 52))
     key("boss:leagueswallow:spout", impact=fxid("leagueswallow_spout"), anchor="ground", note="circle 24 px on a station: drenched")
 
-    fr = []
-    W, H = 80, 28
-    for f in range(5):
-        a = canvas(W, H)
-        n = 3 + f * 2
-        for k in range(n):
-            x = 6 + k * (68 / max(1, n - 1))
-            blob(a, x, 14 + math.sin(k * 1.3 + f) * 4, 5.0, SEA, 1)
-        fr.append(finish(a))
-    add("leagueswallow_coil", fr, 10, pivot=(W // 2, H // 2))
-    key("boss:leagueswallow:boarding_coil", impact=fxid("leagueswallow_coil"), anchor="ground", note="64 x 16 px across the deck")
+    key("boss:leagueswallow:boarding_coil", reuse="fx/leagueswallow_coil", anchor="ground", note="64 x 16 px across the deck; drawn in fam_lords")
 
     fr, pv = wave_frames(8, 20, 120, SEA, band=24, disc0=False, shadow=False)
     add("leagueswallow_undertow", fr, 10, pivot=pv)
@@ -1243,25 +1233,7 @@ def lords():
     add("nightfather_reaping_arm", fr, 16, pivot=pv)
     key("boss:nightfather:reaping_arm", cast=fxid("nightfather_reaping_arm"), anchor="caster", rotate=True)
 
-    fr = []
-    for f in range(6):
-        a = canvas(72, 72)
-        c = 36
-        up = [4, 12, 18, 18, 12, 6][f]
-        for k in range(7):
-            ang = 2 * math.pi * k / 7 + 0.3
-            x0, y0 = c + math.cos(ang) * 22, c + math.sin(ang) * 22
-            tx, ty = c + math.cos(ang) * (22 - up * 0.5), c + math.sin(ang) * (22 - up * 0.5)
-            m = np.zeros((72, 72), bool)
-            for s_ in range(int(up) + 1):
-                t = s_ / max(1, up)
-                m |= disc_mask(72, 72, x0 + (tx - x0) * t, y0 + (ty - y0) * t, max(1, int(round(2.4 * (1 - t)))))
-            paint(a, m, PAL["shadow"], 1)
-        rr_, _, _, _ = grid(72, 72, c, c)
-        paint(a, (rr_ <= 24) & (rr_ >= 22), PAL["shadow"], 1)
-        fr.append(finish(a))
-    add("nightfather_grasp", fr, 12, pivot=(36, 36))
-    key("boss:nightfather:grasp", impact=fxid("nightfather_grasp"), anchor="target", note="circle 28 px: dark hands close, Root 45 ticks")
+    key("boss:nightfather:grasp", reuse="fx/nightfather_grasp", anchor="target", note="circle 28 px, Root 45 ticks; drawn in fam_lords")
 
     fr = []
     for f in range(6):
@@ -1275,7 +1247,7 @@ def lords():
     add("nightfather_snuff", fr, 12, pivot=(20, 34))
     key("boss:nightfather:snuff", impact=fxid("nightfather_snuff"), anchor="ground", note="on the brazier")
 
-    fr, pv = wave_frames(8, 10, 120, PAL["shadow"], band=30, disc0=False, sparks=(8, ICE))
+    fr, pv = wave_frames(8, 10, 120, PAL["ash"], band=30, disc0=False, sparks=(8, ICE))
     add("nightfather_long_dark", fr, 10, pivot=pv)
     key("boss:nightfather:long_dark", cast=fxid("nightfather_long_dark"), anchor="caster", note="the whole bowl (224 px): scale to it")
 
@@ -1300,12 +1272,12 @@ def lords():
     add("nightfather_discord_swap", fr, 14, pivot=(20, 20))
     key("boss:nightfather:discord", travel=fxid("nightfather_discord_thread"), impact=fxid("nightfather_discord_swap"), anchor="line",
         note="thread between the two delvers; swap burst on each end")
-    fr, pv = wave_frames(9, 20, 128, PAL["shadow"], band=40, disc0=False)
+    fr, pv = wave_frames(9, 20, 128, PAL["ash"], band=40, disc0=False)
     add("nightfather_total_night", fr, 10, pivot=pv)
     key("boss:nightfather:total_night", cast=fxid("nightfather_total_night"), anchor="caster", note="whole bowl outside lit circles; scale to 224 px")
 
     # Dawnkeeper
-    SUN = (WHITE, WHITE, FAIR, TAN)
+    SUN = (WHITE, LANTERN, FAIR, TAN)
     GOLD = (WHITE, FLAME, TAN, LEATHER)
     fr, pv = beam_frames(4, 32, 24, SUN, wobble=0.8)
     add("dawnkeeper_lance_of_morning", fr, 16, loop=True, pivot=pv)
@@ -1323,27 +1295,7 @@ def lords():
     add("dawnkeeper_gloria", fr, 12, pivot=pv)
     key("boss:dawnkeeper:gloria", cast=fxid("dawnkeeper_gloria"), anchor="caster", note="ring 64 to 128 px")
 
-    fr = []
-    for f in range(8):
-        a = canvas(80, 80)
-        c = 40
-        r, th, _, _ = grid(80, 80, c, c)
-        if f < 5:
-            rad = 28 + (f % 2)
-            m = (r <= rad) & (r >= rad - 3)
-            m &= (np.floor((th + math.pi) / (2 * math.pi) * 16 + f).astype(int) % 2) == 0
-            paint(a, m, SUN, 1)
-            for k in range(5):
-                put(a, c - 12 + k * 6, c + 8 - ((f * 3 + k * 5) % 18), WHITE)
-                put(a, c - 12 + k * 6, c + 9 - ((f * 3 + k * 5) % 18), FAIR)
-        else:
-            q = f - 5
-            paint(a, r <= 12 + q * 10, GOLD, 2)
-            shards(a, c, c, 10, 8, 18 + q * 8, GOLD, 3200 + f, 2.0)
-        fr.append(finish(a))
-    add("dawnkeeper_mercy", fr, 10, pivot=(40, 40))
-    key("boss:dawnkeeper:mercy", cast=fxid("dawnkeeper_mercy"), anchor="ground",
-        note="frames 0-4 the gift (loop), 5-7 the burst 60 ticks later; circle 32 px")
+    key("boss:dawnkeeper:mercy", reuse="fx/dawnkeeper_mercy", anchor="ground", note="circle 32 px: the gift then the burst; drawn in fam_lords")
 
     fr = []
     R, hw = 176, math.radians(20)

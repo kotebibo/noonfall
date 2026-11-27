@@ -28,6 +28,34 @@
   "anchor": "caster",
   "reuse": "fx/howl_ring"
  },
+ "boss:dawnkeeper:gloria": {
+  "anchor": "caster",
+  "cast": "fx/dawnkeeper_gloria",
+  "note": "ring 64 to 128 px"
+ },
+ "boss:dawnkeeper:lance_of_morning": {
+  "anchor": "line",
+  "impact": "fx/dawnkeeper_lance_impact",
+  "note": "24 px wide, gnomon to the rim",
+  "travel": "fx/dawnkeeper_lance_of_morning"
+ },
+ "boss:dawnkeeper:mercy": {
+  "anchor": "ground",
+  "note": "circle 32 px: the gift then the burst; drawn in fam_lords",
+  "reuse": "fx/dawnkeeper_mercy"
+ },
+ "boss:dawnkeeper:noonfall": {
+  "anchor": "caster",
+  "cast": "fx/dawnkeeper_noonfall",
+  "impact": "fx/world_noonfall_close",
+  "note": "whole dial: build-up then a 60-tick flash; scale to 176 px"
+ },
+ "boss:dawnkeeper:second_sun": {
+  "anchor": "caster",
+  "cast": "fx/dawnkeeper_second_sun",
+  "note": "40 deg wedge, loops while it turns",
+  "rotate": true
+ },
  "boss:ferrun:forge_brand": {
   "anchor": "caster",
   "cast": "fx/ferrun_forge_brand",
@@ -240,6 +268,37 @@
   "anchor": "caster",
   "reuse": "fx/orc_ward"
  },
+ "boss:leagueswallow:boarding_coil": {
+  "anchor": "ground",
+  "note": "64 x 16 px across the deck; drawn in fam_lords",
+  "reuse": "fx/leagueswallow_coil"
+ },
+ "boss:leagueswallow:ram": {
+  "anchor": "ground",
+  "note": "hull impact at the bow; scale up",
+  "reuse": "fx/hit_heavy"
+ },
+ "boss:leagueswallow:spout": {
+  "anchor": "ground",
+  "impact": "fx/leagueswallow_spout",
+  "note": "circle 24 px on a station: drenched"
+ },
+ "boss:leagueswallow:swallow": {
+  "anchor": "ground",
+  "cast": "fx/leagueswallow_undertow",
+  "note": "inner and middle lanes; scale up"
+ },
+ "boss:leagueswallow:tail_sweep": {
+  "anchor": "caster",
+  "cast": "fx/leagueswallow_tail_sweep",
+  "note": "192 x 32 px over the facing half of the deck",
+  "rotate": true
+ },
+ "boss:leagueswallow:undertow": {
+  "anchor": "ground",
+  "cast": "fx/leagueswallow_undertow",
+  "note": "whole ship; scale to the ship"
+ },
  "boss:likeness:crystallise": {
   "anchor": "caster",
   "cast": "fx/likeness_crystallise",
@@ -308,6 +367,37 @@
   "anchor": "caster",
   "cast": "fx/mute_sovereign_sceptre_arc",
   "rotate": true
+ },
+ "boss:nightfather:discord": {
+  "anchor": "line",
+  "impact": "fx/nightfather_discord_swap",
+  "note": "thread between the two delvers; swap burst on each end",
+  "travel": "fx/nightfather_discord_thread"
+ },
+ "boss:nightfather:grasp": {
+  "anchor": "target",
+  "note": "circle 28 px, Root 45 ticks; drawn in fam_lords",
+  "reuse": "fx/nightfather_grasp"
+ },
+ "boss:nightfather:long_dark": {
+  "anchor": "caster",
+  "cast": "fx/nightfather_long_dark",
+  "note": "the whole bowl (224 px): scale to it"
+ },
+ "boss:nightfather:reaping_arm": {
+  "anchor": "caster",
+  "cast": "fx/nightfather_reaping_arm",
+  "rotate": true
+ },
+ "boss:nightfather:snuff": {
+  "anchor": "ground",
+  "impact": "fx/nightfather_snuff",
+  "note": "on the brazier"
+ },
+ "boss:nightfather:total_night": {
+  "anchor": "caster",
+  "cast": "fx/nightfather_total_night",
+  "note": "whole bowl outside lit circles; scale to 224 px"
  },
  "boss:ocul:blinking": {
   "anchor": "ground",
