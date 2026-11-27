@@ -16,13 +16,12 @@ extends SceneTree
 ## with no desync. Errors are written to stderr with every session, token and signature redacted
 ## so a crash dump of a soak run gives nothing away.
 
-const TIMEOUT_S := 300.0
+const TIMEOUT_S: float = 32.0 * 60.0
 const SIGN_HELPER := "res://../server/src/net/bot_sign.ts"
 
 ## Loaded through a Variant so the parser does no static check on Pilot: on branches where
 ## T-029 (Pilot.decide) has not merged yet, the script still parses and the fall-back is
 ## Pilot.record (the simple pilot, no patience).
-var _pilot_script: Variant = load("res://sim/pilot.gd")
 
 var _client: LockstepClient = null
 var _opts: Dictionary = {}
@@ -111,7 +110,7 @@ func _run() -> void:
 	_client.ended.connect(func(result: Dictionary) -> void: _result = result)
 	_client.lobby_changed.connect(_on_lobby)
 	_client.desynced.connect(func(tick: int) -> void: _desync_tick = tick)
-	_client.failed.connect(func(reason: String) -> void: _finish_err(1, "client failed: " + reason))
+	_client.failed.connect(func(_reason: String) -> void: _finish_err(1, "relay connection failed"))
 	_client.run_closed.connect(_on_closed)
 	# https -> wss, http -> ws. The token stays inside the URL the socket opens; never logged.
 	_client.open(code, token, "ws" + url.trim_prefix("http"))
@@ -134,12 +133,7 @@ func _on_ticked(sim: Sim) -> void:
 
 
 func _pilot_input(sim: Sim, slot: int) -> PackedByteArray:
-	# Prefer Pilot.decide (T-029). Until it lands on this branch the simple pilot is used; the
-	# --patience value is validated and threaded so the switch is one line at merge.
-	for m in (_pilot_script as GDScript).get_script_method_list():
-		if str(m.get("name", "")) == "decide":
-			return _pilot_script.decide(sim, slot, _patience)
-	return _pilot_script.record(sim, slot)
+	return Pilot.decide(sim, slot, _patience)
 
 
 func _on_closed(_run_id: String, relay_ticks: int, reason: String) -> void:

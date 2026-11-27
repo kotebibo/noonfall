@@ -107,7 +107,7 @@ function main(): number {
     keypair = readWallet(walletPath);
   } catch (err) {
     // Redact the file content; only the shape error is reported.
-    process.stderr.write(`cannot read wallet: ${(err as Error).message}\n`);
+    process.stderr.write("cannot read a valid wallet file\n");
     return 1;
   }
   const wallet = base58Encode(keypair.publicKey);
