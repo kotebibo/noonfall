@@ -210,6 +210,7 @@ func _begin_run(driver: RunDriver, online: bool = false, practice: bool = true, 
 	hud.mock_write = mock_write
 	_run.add_child(hud)
 	hud.bind(driver)
+	hud.bind_world(world)
 	hud.after_run_closed.connect(func(target: String) -> void:
 		if target == "character":
 			_open_character()

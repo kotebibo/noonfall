@@ -10,7 +10,6 @@ signal after_run_closed(target: String)   ## "character" or "menu"
 
 const ESSENCE_KEYS: Array[String] = ["Q", "E", "C"]
 const COLD_MAX := 1200
-const COLD_STAGES: Array[String] = ["WARM", "SHIVERING", "STIFF", "FROSTBITTEN", "FROZEN"]
 ## Hoarfang's phase thresholds (Boss - Hoarfang the Tyrant: 70% and 35%), used until
 ## monsters.json carries a warden's "phases".
 const DEFAULT_PHASES := {"hoarfang": [70, 35]}
@@ -55,6 +54,7 @@ var _flags: Label
 var _after: AfterRun = null
 var _last_hit: Dictionary = {}           # the last hit on the local delver: amount, by, hp before
 var _telegraph_at: Dictionary = {}       # monster id -> tick its last telegraph started
+var _moments: Array[Dictionary] = []     # WorldView moments not yet shown: {kind, info}
 
 
 func bind(run_driver: RunDriver) -> void:
@@ -67,6 +67,13 @@ func bind(run_driver: RunDriver) -> void:
 		driver.connect("desynced", _on_desynced)
 	if driver.sim != null:
 		_on_started(driver.sim)
+
+
+## The character moments come from the world view (WorldView.moment), which has already picked
+## the ones the local slot may see; the HUD draws their toasts, so the world's own are switched off.
+func bind_world(world: WorldView) -> void:
+	world.world_toasts = false
+	world.moment.connect(func(kind: String, info: Dictionary) -> void: _moments.append({"kind": kind, "info": info}))
 
 
 func _ready() -> void:
@@ -217,7 +224,7 @@ func _on_started(sim: Sim) -> void:
 		_frames.append(f)
 	var rift_name := String(sim.rift.get("name", ""))
 	_rift_text.text = rift_name.to_upper()
-	_cold.visible = sim.rift.has("cold") or String(sim.rift.get("kind", "")) == "sealed"
+	_cold.visible = sim.rift.has("cold")
 	_on_ticked(sim)
 
 
@@ -226,6 +233,12 @@ func _on_ticked(sim: Sim) -> void:
 		return
 	for e: Dictionary in sim.events:
 		_on_event(sim, e)
+	# Moments after the tick's hits, so a death reads the hit that caused it whichever of the
+	# world view and the HUD hears the tick first.
+	var moments := _moments
+	_moments = []
+	for m: Dictionary in moments:
+		_on_moment(sim, String(m["kind"]), m["info"])
 	for i in mini(_frames.size(), sim.delvers.size()):
 		_frames[i].refresh(sim.delvers[i])
 	if driver.local_slot < sim.delvers.size():
@@ -263,35 +276,31 @@ func _show_local(sim: Sim, d: Delver) -> void:
 	if d.root_ticks > 0:
 		tags.append("ROOTED")
 	_status_text.text = "  ".join(tags)
-	_show_hotbar(sim, d)
-	_show_cold(d)
+	_show_hotbar(d)
+	_show_cold(sim, d)
 
 
-func _show_hotbar(sim: Sim, d: Delver) -> void:
-	# Essence slots: the sheet's essences and the ones absorbed in this run, by slot index.
-	var held := {}
-	for e: Dictionary in d.sheet.get("essences", []):
-		held[int(e["slot"])] = e
-	for e: Dictionary in d.absorbed:
-		held[int(e["slot"])] = e
-	var cds: Variant = d.get("essence_cd")   # per-slot cooldowns, when the sim provides them (T-006)
+func _show_hotbar(d: Delver) -> void:
+	# The sim's bound essence actives (Delver.bar, in place order) and their cooldowns
+	# (Delver.bar_cd): Q, E and C show places 1 to 3, or 4 to 6 while the page key is held.
+	# Essence actives cost soul power. A place with nothing bound is shut until its slot opens.
+	var page := Delver.BAR_KEYS.size() if Input.is_action_pressed("skill_page") else 0
+	var colours := {}
+	for e: Dictionary in d.held_essences():
+		colours[String(e["id"])] = String(e["colour"])
 	for i in _slots.size():
-		var open := i < d.level
-		if not open:
-			_slots[i].show_state("", "", 0, 0, true, false, Color(0, 0, 0, 0))
+		var place := page + i
+		if place >= d.bar.size():
+			_slots[i].show_state("", "", 0, 0, place >= d.level, false, Color(0, 0, 0, 0))
 			continue
-		if not held.has(i):
-			_slots[i].show_state("", "", 0, 0, false, false, Color(0, 0, 0, 0))
-			continue
-		var e: Dictionary = held[i]
-		var act := _essence_active(String(e["id"]), String(e["colour"]))
-		var left := 0
-		if cds is Array and i < (cds as Array).size():
-			left = int((cds as Array)[i])
+		var bound: Dictionary = d.bar[place]
+		var act: Dictionary = bound.get("active", {})
 		var cost := int(act.get("cost", 0))
-		_slots[i].show_state("icons/" + String(act.get("id", e["id"])), str(cost) if cost > 0 else "", left,
-				int(act.get("cooldown", 0)), false, d.winded or d.stamina() < cost,
-				UiKit.ESSENCE_COLOURS.get(String(e["colour"]), UiKit.WHITE))
+		var left := d.bar_cd[place] if place < d.bar_cd.size() else 0
+		var colour := String(colours.get(String(bound.get("essence", "")), ""))
+		_slots[i].show_state("icons/" + String(act.get("id", bound.get("essence", ""))), str(cost) if cost > 0 else "", left,
+				int(act.get("cooldown", 0)), false, d.soul < cost or not d.alive(),
+				UiKit.ESSENCE_COLOURS.get(colour, UiKit.WHITE))
 	var a := d.active
 	var acost := int(a.get("cost", 0))
 	var pay := d.stamina() if String(a.get("resource", "stamina")) == "stamina" else d.soul
@@ -299,21 +308,14 @@ func _show_hotbar(sim: Sim, d: Delver) -> void:
 			d.winded or pay < acost or not d.alive(), Color(0, 0, 0, 0))
 
 
-## The first active of an essence in its colour (essences.json).
-static func _essence_active(id: String, colour: String) -> Dictionary:
-	var actives: Dictionary = Content.essence(id).get("actives", {})
-	var list: Array = actives.get(colour, [])
-	return list[0] if not list.is_empty() else {}
-
-
-func _show_cold(d: Delver) -> void:
-	var cold: Variant = d.get("cold")      # hypothermia stacks 0 to 1,200, when the sim provides them (T-008)
-	if not cold is int:
+## Hypothermia, only where the rift has a cold table (the Rimehollow): the stacks and the stage.
+func _show_cold(sim: Sim, d: Delver) -> void:
+	var table: Dictionary = sim.rift.get("cold", {})
+	_cold.visible = not table.is_empty()
+	if table.is_empty():
 		return
-	_cold.visible = true
-	var stacks: int = cold
-	_cold_fill.set_value(stacks, COLD_MAX)
-	_cold_text.text = COLD_STAGES[mini(stacks / 300, 4)]
+	_cold_fill.set_value(d.cold, int(table.get("max", COLD_MAX)))
+	_cold_text.text = String(sim.cold_stage(d).get("name", "warm")).to_upper()
 
 
 func _show_boss(sim: Sim) -> void:
@@ -357,6 +359,7 @@ func _show_clock(sim: Sim) -> void:
 
 # ---------------------------------------------------------------- events: the character moments
 
+## What the death banner needs from the tick's events: the telegraphs and the hits on the local delver.
 func _on_event(sim: Sim, e: Dictionary) -> void:
 	var local := driver.local_slot
 	match String(e.get("type", "")):
@@ -367,10 +370,16 @@ func _on_event(sim: Sim, e: Dictionary) -> void:
 				var me := sim.delvers[local]
 				_last_hit = {"amount": int(e.get("amount", 0)), "by": int(e.get("by", -1)), "before": me.hp + int(e.get("amount", 0)),
 					"tick": int(e.get("tick", sim.tick)), "fixed": bool(e.get("fixed", false))}
+
+
+## A character moment from the world view: kind is the event type and e the event.
+func _on_moment(sim: Sim, kind: String, e: Dictionary) -> void:
+	var local := driver.local_slot
+	match kind:
 		"first_kill":
 			if int(e.get("slot", -1)) == local:
-				var kind := String(Content.monster(String(e.get("monster", ""))).get("name", "")).to_upper()
-				_toast("ui/hud_first_kill", kind, UiKit.LANTERN)
+				var monster_name := String(Content.monster(String(e.get("monster", ""))).get("name", "")).to_upper()
+				_toast("ui/hud_first_kill", monster_name, UiKit.LANTERN)
 		"xp":
 			if int(e.get("slot", -1)) == local:
 				_toast("", "+%d XP  %s" % [int(e.get("amount", 0)), String(e.get("why", "")).replace("_", " ").to_upper()], UiKit.RIME)

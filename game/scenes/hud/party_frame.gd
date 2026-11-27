@@ -32,12 +32,23 @@ func _ready() -> void:
 func setup(d: Delver, local: bool) -> void:
 	slot = d.slot
 	is_local = local
-	_name = d.name.to_upper() if not d.name.is_empty() else "SLOT %d" % (d.slot + 1)
+	_name = fit(d.name.to_upper() if not d.name.is_empty() else "SLOT %d" % (d.slot + 1), W - 34)
 	_sub = "LV %d %s" % [d.level, String(Content.class_def(d.class_id).get("name", d.class_id)).to_upper()]
 	var look := int(d.sheet.get("look", 0))
 	_face = UiKit.face(d.race_id, d.class_id, look)
 	_class_icon = UiKit.tex("icons/" + d.class_id)
 	queue_redraw()
+
+
+## The text cut to fit `width` in the small font, ending in ".." when cut ("VANGUARD BASEL..").
+static func fit(text: String, width: float) -> String:
+	var f := UiKit.font_small()
+	if f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.FONT_SMALL_SIZE).x <= width:
+		return text
+	var cut := text
+	while cut.length() > 1 and f.get_string_size(cut + "..", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.FONT_SMALL_SIZE).x > width:
+		cut = cut.substr(0, cut.length() - 1)
+	return cut.strip_edges() + ".."
 
 
 func refresh(d: Delver) -> void:
