@@ -11,6 +11,9 @@ import { characterAddress, type Decoded } from "../../src/chain/layout.ts";
 import { signInText } from "../../src/chain/sessions.ts";
 import { base58 } from "../../src/chain/adapter.ts";
 import { createPrivateKey, randomBytes, sign } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 export interface World {
   fake: FakeChain;
@@ -21,7 +24,8 @@ export interface World {
 export function world(): World {
   const fake = new FakeChain();
   const logs: string[] = [];
-  const svc = useChain(fake, { revealWaitMs: 0, log: (m) => logs.push(m) })!;
+  const stateFile = join(mkdtempSync(join(tmpdir(), "noonfall-chain-")), "pools.json");
+  const svc = useChain(fake, { revealWaitMs: 0, log: (m) => logs.push(m), pools: { stateFile, secret: Buffer.from("test pool secret") } })!;
   return { fake, svc, logs };
 }
 

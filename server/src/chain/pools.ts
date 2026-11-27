@@ -1,209 +1,487 @@
-// The server's own picture of the rift-pass pools: who is in which party, and each party's best
-// verified clear. It lives in memory and sends nothing to the chain; building, signing and sending
-// the transactions is a later task. The rules it applies are the program's (programs/noonfall), so
-// whatever is accepted here would also be accepted on-chain, and the standings it reports come
-// from the same `computePayouts` that will settle the pool.
+// Rift-pass pools on chain, driven by the server (contracts C5 and C6): the server's authority
+// opens a pool (`create_pool`, class 1), co-signs each member's stake (`enter_party` for a room's
+// first member, `join_party` for the rest, with the member's Character), posts verified clears
+// (`post_clear`, characters.ts), and settles: `pay_out` per member in the order the program
+// accepts, then `close_pool`, which fails unless paid + rake equals the stakes exactly.
+//
+// Everything a standing or a payout is computed from is read from the chain (`RiftPool` and
+// `PartyEntry`), with the published rule of payout.ts, so anyone can recompute them. The server
+// keeps two things of its own, in <data dir>/chain/pools.json: which room plays which party, and
+// each pool's seed until it is revealed at the close.
 
-import { computePayouts, MAX_PARTY_SIZE, MAX_RAKE_BPS, type Payouts, type PoolRules } from "./payout.ts";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { dirname, join } from "node:path";
+import { PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
+import { config } from "../config.ts";
+import { canonicalJson } from "../net/nfl.ts";
+import { ChainRefusal, type CharacterService } from "./characters.ts";
+import { closePoolIx, createPoolIx, entryIx, payOutIx } from "./instructions.ts";
+import {
+  BAND_BEST_GRADE,
+  BAND_ENTRY_LEVEL,
+  BAND_LEVEL_CAP,
+  CLASS_OPEN,
+  MAX_PARTY_SIZE,
+  accountDiscriminator,
+  decodeAccount,
+  memberAddress,
+  partyAddress,
+  poolAddress,
+  type Decoded,
+} from "./layout.ts";
+import { computePayouts, payoutOrder, type PartyStanding, type Payouts } from "./payout.ts";
+import { readJson, sendJson } from "./routes.ts";
 
-/** A party may make three attempts while the pool is open; the best one counts. */
+/** A party may post three clears; the best counts. */
 export const MAX_ATTEMPTS = 3;
 /** The program's limits for a new pool (programs/noonfall/src/constants.rs). */
 export const MIN_PARTIES = 4;
 export const MIN_ENTRY_LAMPORTS = 1_000_000n;
-export const MAX_BAND = 5;
-/** Clears may still be posted this long after entries stop, as on-chain. */
+export const MAX_RAKE_BPS = 2_000;
+/** Clears may still be posted this long after entries stop, so settlement waits for it. */
 export const CLEAR_WINDOW_SECONDS = 600;
 
-export interface PoolSpec extends PoolRules {
-  /** The on-chain pool id (a u64), as decimal text. */
-  id: string;
-  rift: number;
-  /** 0 = SPEC, 1 = OPEN. */
+export interface PoolAccount extends Decoded {
+  address: PublicKey;
+  pool_id: bigint;
+  rift_id: number;
   class: number;
-  /** 1 to 5. */
   band: number;
+  party_size: number;
+  entry_lamports: bigint;
+  closes_ts: bigint;
+  rake_bps: number;
+  min_parties: number;
+  seed_commitment: Buffer;
+  parties: number;
+  full_parties: number;
+  clears_posted: number;
+  paid_lamports: bigint;
+  total_lamports: bigint;
+  closed: boolean;
+}
+
+export interface PartyAccount extends Decoded {
+  address: PublicKey;
+  pool: PublicKey;
+  party_id: bigint;
+  members: PublicKey[];
+  member_count: number;
+  paid: boolean[];
+  payouts: bigint[];
+  clears: number;
+  best_ticks: number;
+  best_deaths: number;
+  best_seq: number;
+  characters: PublicKey[];
+}
+
+export interface PoolSpec {
+  /** A u64; default one above the largest pool id on chain. */
+  poolId?: bigint;
+  rift: number;
+  band: number;
+  partySize: number;
+  entryLamports: bigint;
   /** Unix seconds: entries stop here. */
   closesTs: number;
+  rakeBps?: number;
+  minParties?: number;
 }
 
-export interface BestClear {
-  ticks: number;
-  deaths: number;
-  /** Which of the party's attempts this was, 1 to 3. */
-  attempt: number;
-  inputHash: string;
-  stateHash: string;
-  /** The clear's place in the pool's order of verification, from 1 (`best_seq` on-chain). */
-  seq: number;
+interface RoomEntry {
+  poolId: string;
+  partyId: string;
+  band: number;
+  /** The wallet handed the `enter_party` that creates the party, until the party exists. */
+  first: string;
 }
 
-export interface Party {
-  partyId: bigint;
-  /** The room the party plays from. */
-  room: string;
-  /** Wallets in the order they staked: the program's member order. */
-  members: string[];
-  /** Verified clears recorded so far. */
-  attempts: number;
-  clear?: BestClear;
+interface State {
+  rooms: Record<string, RoomEntry>;
+  seeds: Record<string, string>;
 }
 
-export interface Pool extends PoolSpec {
-  /** By room code, in the order the parties were created. */
-  parties: Map<string, Party>;
-  /** Clears counted so far; the next one gets this plus one as its sequence number. */
-  clearsPosted: number;
+export interface SettleResult {
+  poolId: string;
+  state: "open" | "posting" | "closed";
+  signatures: string[];
+  paid: { partyId: string; memberIndex: number; wallet: string; lamports: string }[];
+  refund?: boolean;
+  reason?: string;
 }
 
-const pools = new Map<string, Pool>();
-const nowSeconds = () => Math.floor(Date.now() / 1000);
-const HASH = /^[0-9a-f]{64}$/;
-
-/** Registers a pool. The checks are those of the program's `create_pool` (bar the seed commitment). */
-export function openPool(spec: PoolSpec, now = nowSeconds()): Pool {
-  if (!/^\d+$/.test(spec.id) || BigInt(spec.id) >= 1n << 64n) throw new Error("the pool id must be a u64 in decimal");
-  if (pools.has(spec.id)) throw new Error(`pool ${spec.id} already exists`);
-  const valid =
-    (spec.class === 0 || spec.class === 1) &&
-    Number.isInteger(spec.band) && spec.band >= 1 && spec.band <= MAX_BAND &&
-    Number.isInteger(spec.partySize) && spec.partySize >= 1 && spec.partySize <= MAX_PARTY_SIZE &&
-    spec.entryLamports >= MIN_ENTRY_LAMPORTS &&
-    Number.isInteger(spec.rakeBps) && spec.rakeBps >= 0 && spec.rakeBps <= MAX_RAKE_BPS &&
-    Number.isInteger(spec.minParties) && spec.minParties >= MIN_PARTIES && spec.minParties <= 255;
-  if (!valid) throw new Error("invalid pool parameters");
-  if (!(spec.closesTs > now)) throw new Error("the closing time must be in the future");
-  const pool: Pool = { ...spec, parties: new Map(), clearsPosted: 0 };
-  pools.set(pool.id, pool);
-  return pool;
+export interface PoolServiceOptions {
+  /** Where the room map and the seeds are kept. Default <data dir>/chain/pools.json. */
+  stateFile?: string;
+  /** Pool seeds are HMAC(secret, pool id) when set (NOONFALL_POOL_SECRET, hex); random otherwise. */
+  secret?: Buffer;
+  log?: (message: string) => void;
 }
 
-export const listPools = (): Pool[] => [...pools.values()];
-export const findPool = (id: string): Pool | undefined => pools.get(id);
-/** For tests. */
-export const resetPools = (): void => pools.clear();
+const ROOM = /^[A-Z0-9]{4,8}$/;
 
-/**
- * Seats a wallet in the party of a room, creating the party for its first member
- * (the program's `enter_party` and `join_party`). Throws when the program would refuse.
- */
-export function seatMember(poolId: string, room: string, wallet: string, now = nowSeconds()): Party {
-  const pool = pools.get(poolId);
-  if (!pool) throw new Error("no such pool");
-  if (now >= pool.closesTs) throw new Error("entries for this pool have closed");
-  for (const other of pool.parties.values()) {
-    if (other.members.includes(wallet)) throw new Error("this wallet is already in a party of this pool");
-  }
-  let party = pool.parties.get(room);
-  if (!party) {
-    party = { partyId: BigInt(pool.parties.size + 1), room, members: [], attempts: 0 };
-    pool.parties.set(room, party);
-  }
-  if (party.members.length >= pool.partySize) throw new Error("this party is already full");
-  party.members.push(wallet);
-  return party;
-}
-
-export interface ClearReport {
-  ticks: number;
-  deaths: number;
-  inputHash: string;
-  stateHash: string;
-  /** The wallets that played the run; they must be exactly the party's members. */
-  wallets: string[];
-}
-
-/**
- * Records a verified clear for the party of a room and keeps its best (the program's `post_clear`).
- * Returns why a clear was not counted instead of throwing: a run that does not belong to a pool
- * is an ordinary thing, not an error.
- */
-export function recordClear(poolId: string, room: string, report: ClearReport, now = nowSeconds()): { counted: boolean; best: boolean; reason?: string } {
-  const skip = (reason: string) => ({ counted: false, best: false, reason });
-  const pool = pools.get(poolId);
-  if (!pool) return skip("no such pool");
-  if (now >= pool.closesTs + CLEAR_WINDOW_SECONDS) return skip("the posting window has closed");
-  const party = pool.parties.get(room);
-  if (!party) return skip("this room has no party in the pool");
-  if (party.members.length !== pool.partySize) return skip("the party never filled");
-  const played = new Set(report.wallets);
-  if (played.size !== party.members.length || !party.members.every((wallet) => played.has(wallet))) return skip("the run was not played by the party's members");
-  if (!Number.isSafeInteger(report.ticks) || report.ticks <= 0 || !Number.isInteger(report.deaths) || report.deaths < 0 || report.deaths > 255) return skip("invalid clear");
-  if (!HASH.test(report.inputHash) || !HASH.test(report.stateHash)) return skip("invalid hash");
-  if (party.attempts >= MAX_ATTEMPTS) return skip("the party has used its three attempts");
-
-  party.attempts += 1;
-  // Every counted clear takes the pool's next sequence number, whether or not it is the best.
-  pool.clearsPosted += 1;
-  // Better means fewer ticks, then fewer deaths; an equal clear leaves the earlier one in place.
-  const old = party.clear;
-  const best = !old || report.ticks < old.ticks || (report.ticks === old.ticks && report.deaths < old.deaths);
-  if (best) {
-    party.clear = { ticks: report.ticks, deaths: report.deaths, attempt: party.attempts, inputHash: report.inputHash, stateHash: report.stateHash, seq: pool.clearsPosted };
-  }
-  return { counted: true, best };
-}
-
-/** What the pool would pay if it closed now. */
-export function poolPayouts(pool: Pool): Payouts {
-  return computePayouts(pool, [...pool.parties.values()]);
-}
-
-/** Lamports as a JSON number. Exact up to 2^53 lamports, about nine million SOL. */
-function lamports(value: bigint): number {
+function lamportsNumber(value: bigint): number {
   if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("too many lamports for a JSON number");
   return Number(value);
 }
 
-/** One entry of `GET /api/pools` (contract C5). */
-export function poolSummary(pool: Pool, now = nowSeconds()) {
-  return {
-    id: pool.id,
-    rift: pool.rift,
-    class: pool.class,
-    band: pool.band,
-    partySize: pool.partySize,
-    entryLamports: lamports(pool.entryLamports),
-    closesTs: pool.closesTs,
-    parties: pool.parties.size,
-    // "closed" will follow once pools are settled on-chain.
-    state: now < pool.closesTs ? "open" : "settling",
-  };
-}
+export class PoolService {
+  readonly characters: CharacterService;
+  #stateFile: string;
+  #secret?: Buffer;
+  #log: (message: string) => void;
+  #state: State = { rooms: {}, seeds: {} };
+  #reserved = new Map<string, bigint>();
+  #settling = new Set<string>();
+  #timer?: ReturnType<typeof setInterval>;
 
-/** `GET /api/pools/:id` (contract C5): the pool, its standings, and the payouts as they stand. */
-export function poolDetail(pool: Pool, now = nowSeconds()) {
-  const payouts = poolPayouts(pool);
-  const lineOf = new Map(payouts.parties.map((line) => [line.partyId, line]));
-  const standings = [...pool.parties.values()]
-    .map((party) => {
-      const line = lineOf.get(party.partyId)!;
-      return {
-        partyId: party.partyId.toString(),
-        room: party.room,
-        members: party.members,
-        full: line.full,
-        rank: line.rank,
-        ticks: party.clear?.ticks ?? null,
-        deaths: party.clear?.deaths ?? null,
-        attempts: party.attempts,
-        lamports: lamports(line.lamports),
-      };
-    })
-    // Ranked parties first, best first; the rest in the order they entered.
-    .sort((a, b) => (a.rank || Infinity) - (b.rank || Infinity) || Number(BigInt(a.partyId) - BigInt(b.partyId)));
-  return {
-    ...poolSummary(pool, now),
-    rakeBps: pool.rakeBps,
-    minParties: pool.minParties,
-    standings,
-    payouts: {
+  constructor(characters: CharacterService, options: PoolServiceOptions = {}) {
+    this.characters = characters;
+    this.#stateFile = options.stateFile ?? join(config.dataDir, "chain", "pools.json");
+    const secret = options.secret ?? (process.env.NOONFALL_POOL_SECRET ? Buffer.from(process.env.NOONFALL_POOL_SECRET, "hex") : undefined);
+    this.#secret = secret && secret.length > 0 ? secret : undefined;
+    this.#log = options.log ?? ((message) => console.log(`pools: ${message}`));
+    if (existsSync(this.#stateFile)) {
+      const saved = JSON.parse(readFileSync(this.#stateFile, "utf8")) as Partial<State>;
+      this.#state = { rooms: saved.rooms ?? {}, seeds: saved.seeds ?? {} };
+    }
+  }
+
+  get #adapter() {
+    return this.characters.adapter;
+  }
+
+  get #programId() {
+    return this.characters.adapter.programId;
+  }
+
+  #save(): void {
+    mkdirSync(dirname(this.#stateFile), { recursive: true });
+    const tmp = `${this.#stateFile}.${randomBytes(4).toString("hex")}.tmp`;
+    writeFileSync(tmp, JSON.stringify(this.#state, null, 1));
+    renameSync(tmp, this.#stateFile);
+  }
+
+  // ------------------------------------------------------------ reads
+
+  async pool(poolId: bigint): Promise<PoolAccount | null> {
+    const address = poolAddress(this.#programId, poolId);
+    const data = await this.#adapter.getAccount(address);
+    return data ? { ...(decodeAccount("RiftPool", data) as PoolAccount), address } : null;
+  }
+
+  async pools(): Promise<PoolAccount[]> {
+    const found = await this.#adapter.programAccounts(undefined, [{ offset: 0, bytes: accountDiscriminator("RiftPool") }]);
+    return found
+      .map(({ address, data }) => ({ ...(decodeAccount("RiftPool", data) as PoolAccount), address }))
+      .sort((a, b) => (a.pool_id < b.pool_id ? -1 : a.pool_id > b.pool_id ? 1 : 0));
+  }
+
+  async parties(pool: PoolAccount): Promise<PartyAccount[]> {
+    const found = await this.#adapter.programAccounts(undefined, [
+      { offset: 0, bytes: accountDiscriminator("PartyEntry") },
+      { offset: 8, bytes: pool.address.toBuffer() },
+    ]);
+    return found
+      .map(({ address, data }) => ({ ...(decodeAccount("PartyEntry", data) as PartyAccount), address }))
+      .sort((a, b) => (a.party_id < b.party_id ? -1 : a.party_id > b.party_id ? 1 : 0));
+  }
+
+  /** The pool a room's party entered (CR-002), or undefined for a room outside every pool. */
+  roomPool(code: string): { poolId: string; band: number; partyId: string } | undefined {
+    const entry = this.#state.rooms[code];
+    return entry ? { poolId: entry.poolId, band: entry.band, partyId: entry.partyId } : undefined;
+  }
+
+  #roomOf(poolId: bigint, partyId: bigint): string | null {
+    for (const [room, entry] of Object.entries(this.#state.rooms)) if (entry.poolId === String(poolId) && entry.partyId === String(partyId)) return room;
+    return null;
+  }
+
+  // ------------------------------------------------------------ opening a pool
+
+  /** The pool's layout seed: HMAC of the secret when there is one, else random and kept. */
+  seedOf(poolId: bigint): Buffer {
+    const kept = this.#state.seeds[String(poolId)];
+    if (kept) return Buffer.from(kept, "hex");
+    return this.#secret ? createHmac("sha256", this.#secret).update(`noonfall pool seed ${poolId}`).digest() : randomBytes(32);
+  }
+
+  /** `create_pool` (class 1, the band's rules). Returns the pool id and the signature. */
+  async create(spec: PoolSpec): Promise<{ poolId: string; signature: string; seedCommitment: string }> {
+    const existing = spec.poolId === undefined ? await this.pools() : [];
+    const poolId = spec.poolId ?? (existing.length ? existing[existing.length - 1].pool_id + 1n : 1n);
+    const valid =
+      Number.isInteger(spec.band) && spec.band >= 1 && spec.band <= BAND_ENTRY_LEVEL.length &&
+      Number.isInteger(spec.partySize) && spec.partySize >= 1 && spec.partySize <= MAX_PARTY_SIZE &&
+      spec.entryLamports >= MIN_ENTRY_LAMPORTS && (spec.rakeBps ?? 1_000) <= MAX_RAKE_BPS && (spec.minParties ?? MIN_PARTIES) >= MIN_PARTIES;
+    if (!valid) throw new ChainRefusal(400, "invalid pool parameters");
+    const seed = this.seedOf(poolId);
+    // The seed is kept before the pool exists, so a crash after create_pool cannot lose it.
+    this.#state.seeds[String(poolId)] = seed.toString("hex");
+    this.#save();
+    const commitment = createHash("sha256").update(seed).digest();
+    const signature = await this.#adapter.send([
+      createPoolIx(this.#programId, this.#adapter.authority, poolId, {
+        rift_id: spec.rift, class: CLASS_OPEN, band: spec.band, party_size: spec.partySize, entry_lamports: spec.entryLamports,
+        closes_ts: BigInt(spec.closesTs), rake_bps: spec.rakeBps ?? 1_000, min_parties: spec.minParties ?? MIN_PARTIES, seed_commitment: commitment,
+      }),
+    ]);
+    this.#log(`opened pool ${poolId} (rift ${spec.rift}, band ${spec.band}, ${spec.partySize} a party) in ${signature}`);
+    return { poolId: String(poolId), signature, seedCommitment: commitment.toString("hex") };
+  }
+
+  // ------------------------------------------------------------ entries
+
+  /**
+   * `POST /api/pools/:id/enter`: the stake for the wallet to sign, already co-signed by the
+   * authority. A room's first member gets `enter_party` (a new party), the others `join_party`.
+   * Refused with 409 where the program would refuse it: entries closed, a character that is not
+   * the wallet's or not playable or outside the band, a wallet already in the pool, a full party.
+   */
+  async entryTransaction(poolIdText: string, body: Decoded): Promise<{ transaction: string; partyId: string; kind: "enter" | "join" }> {
+    if (!/^\d{1,20}$/.test(poolIdText)) throw new ChainRefusal(400, "a pool id is a u64");
+    const poolId = BigInt(poolIdText);
+    const room = typeof body.room === "string" ? body.room.toUpperCase() : "";
+    if (!ROOM.test(room)) throw new ChainRefusal(400, "room must be a room code");
+    if (typeof body.wallet !== "string" || typeof body.character !== "string") throw new ChainRefusal(400, "wallet and character are required");
+    const pool = await this.pool(poolId);
+    if (!pool) throw new ChainRefusal(404, "no such pool");
+    const now = await this.#adapter.now();
+    if (pool.closed || BigInt(now) >= pool.closes_ts) throw new ChainRefusal(409, "entries for this pool have closed");
+    const view = await this.characters.checkCharacter(body.wallet, body.character, pool.band);
+    const wallet = new PublicKey(view.owner);
+    const asset = new PublicKey(view.asset);
+    if (await this.#adapter.getAccount(memberAddress(this.#programId, pool.address, wallet))) throw new ChainRefusal(409, "this wallet is already in a party of this pool");
+
+    const known = this.#state.rooms[room];
+    if (known && known.poolId !== String(poolId)) throw new ChainRefusal(409, `room ${room} plays pool ${known.poolId}`);
+    let kind: "enter" | "join";
+    let partyId: bigint;
+    if (known) {
+      partyId = BigInt(known.partyId);
+      const data = await this.#adapter.getAccount(partyAddress(this.#programId, pool.address, partyId));
+      if (data) {
+        const party = decodeAccount("PartyEntry", data) as PartyAccount;
+        if (party.member_count >= pool.party_size) throw new ChainRefusal(409, "this party is already full");
+        kind = "join";
+      } else if (known.first === wallet.toBase58()) {
+        kind = "enter"; // the first member asks again before its stake landed
+      } else {
+        throw new ChainRefusal(409, "the party's first member has not staked yet");
+      }
+    } else {
+      const last = this.#reserved.get(String(poolId)) ?? 0n;
+      const taken = Object.values(this.#state.rooms).filter((e) => e.poolId === String(poolId)).map((e) => BigInt(e.partyId));
+      partyId = [BigInt(pool.parties), last, ...taken].reduce((a, b) => (a > b ? a : b), 0n) + 1n;
+      this.#reserved.set(String(poolId), partyId);
+      this.#state.rooms[room] = { poolId: String(poolId), partyId: String(partyId), band: pool.band, first: wallet.toBase58() };
+      this.#save();
+      kind = "enter";
+    }
+    const tx = new Transaction({ feePayer: wallet, recentBlockhash: await this.#adapter.recentBlockhash() }).add(
+      entryIx(this.#programId, kind, this.#adapter.authority, poolId, partyId, wallet, asset),
+    );
+    this.#adapter.cosign(tx);
+    return { transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"), partyId: String(partyId), kind };
+  }
+
+  // ------------------------------------------------------------ views
+
+  #standings(pool: PoolAccount, parties: PartyAccount[]): PartyStanding[] {
+    return parties.map((p) => ({
+      partyId: p.party_id,
+      members: p.members.slice(0, p.member_count).map((m) => m.toBase58()),
+      clear: p.clears > 0 ? { ticks: p.best_ticks, deaths: p.best_deaths, seq: p.best_seq } : undefined,
+    }));
+  }
+
+  payouts(pool: PoolAccount, parties: PartyAccount[]): Payouts {
+    return computePayouts(
+      { partySize: pool.party_size, entryLamports: pool.entry_lamports, rakeBps: pool.rake_bps, minParties: pool.min_parties },
+      this.#standings(pool, parties),
+    );
+  }
+
+  /** One entry of `GET /api/pools` (C5). */
+  summary(pool: PoolAccount, now: number): Decoded {
+    const b = pool.band - 1;
+    return {
+      id: String(pool.pool_id),
+      rift: pool.rift_id,
+      class: pool.class,
+      band: pool.band,
+      entryLevel: BAND_ENTRY_LEVEL[b] ?? null,
+      levelCap: BAND_LEVEL_CAP[b] ?? null,
+      bestGrade: BAND_BEST_GRADE[b] ?? null,
+      partySize: pool.party_size,
+      entryLamports: lamportsNumber(pool.entry_lamports),
+      closesTs: Number(pool.closes_ts),
+      parties: pool.parties,
+      state: pool.closed ? "closed" : BigInt(now) < pool.closes_ts ? "open" : "settling",
+    };
+  }
+
+  /** `GET /api/pools/:id` (C5): the pool, its standings and the payouts as they stand. */
+  async detail(pool: PoolAccount, now: number): Promise<Decoded> {
+    const parties = await this.parties(pool);
+    const payouts = this.payouts(pool, parties);
+    const lineOf = new Map(payouts.parties.map((line) => [line.partyId, line]));
+    const standings = parties
+      .map((party) => {
+        const line = lineOf.get(party.party_id)!;
+        return {
+          partyId: String(party.party_id),
+          room: this.#roomOf(pool.pool_id, party.party_id),
+          members: party.members.slice(0, party.member_count).map((m) => m.toBase58()),
+          characters: party.characters.slice(0, party.member_count).map((c) => c.toBase58()),
+          full: line.full,
+          rank: line.rank,
+          ticks: party.clears > 0 ? party.best_ticks : null,
+          deaths: party.clears > 0 ? party.best_deaths : null,
+          attempts: party.clears,
+          lamports: lamportsNumber(line.lamports),
+          paid: party.paid.slice(0, party.member_count),
+        };
+      })
+      .sort((a, b) => (a.rank || Infinity) - (b.rank || Infinity) || Number(BigInt(a.partyId) - BigInt(b.partyId)));
+    return {
+      ...this.summary(pool, now),
+      rakeBps: pool.rake_bps,
+      minParties: pool.min_parties,
+      fullParties: pool.full_parties,
+      clearsPosted: pool.clears_posted,
+      standings,
+      payouts: {
+        refund: payouts.refund,
+        totalLamports: lamportsNumber(payouts.totalLamports),
+        rakeLamports: lamportsNumber(payouts.rakeLamports),
+        potLamports: lamportsNumber(payouts.potLamports),
+        paidPlaces: payouts.paidPlaces,
+        paidLamports: lamportsNumber(pool.paid_lamports),
+        members: payouts.members.map((m) => ({ partyId: String(m.partyId), memberIndex: m.memberIndex, wallet: m.wallet, lamports: lamportsNumber(m.lamports) })),
+      },
+      seed: pool.closed ? (pool.seed as Buffer).toString("hex") : null,
+      resultsHash: pool.closed ? (pool.results_hash as Buffer).toString("hex") : null,
+    };
+  }
+
+  // ------------------------------------------------------------ settlement
+
+  /** SHA-256 of the published standings and payouts, which `close_pool` records. */
+  resultsHash(pool: PoolAccount, payouts: Payouts): Buffer {
+    const published = {
+      pool: String(pool.pool_id),
       refund: payouts.refund,
-      totalLamports: lamports(payouts.totalLamports),
-      rakeLamports: lamports(payouts.rakeLamports),
-      potLamports: lamports(payouts.potLamports),
-      paidPlaces: payouts.paidPlaces,
-      members: payouts.members.map((m) => ({ partyId: m.partyId.toString(), memberIndex: m.memberIndex, wallet: m.wallet, lamports: lamports(m.lamports) })),
-    },
-  };
+      rake: String(payouts.rakeLamports),
+      parties: payouts.parties.map((p) => ({ partyId: String(p.partyId), rank: p.rank, full: p.full, lamports: String(p.lamports) })),
+      members: payouts.members.map((m) => ({ partyId: String(m.partyId), memberIndex: m.memberIndex, wallet: m.wallet, lamports: String(m.lamports) })),
+    };
+    return createHash("sha256").update(canonicalJson(published), "utf8").digest();
+  }
+
+  /**
+   * Settles a pool once its posting window is over (or at once with `force`, as soon as entries
+   * have stopped): every member owed something and not yet paid is paid, first place in full
+   * first, then the pool is closed with its seed. Safe to run any number of times: a member the
+   * chain shows as paid is never paid again, and a closed pool is left alone.
+   */
+  async settle(poolIdText: string, options: { force?: boolean } = {}): Promise<SettleResult> {
+    const poolId = BigInt(poolIdText);
+    const result: SettleResult = { poolId: String(poolId), state: "open", signatures: [], paid: [] };
+    if (this.#settling.has(result.poolId)) return { ...result, reason: "a settlement of this pool is running" };
+    this.#settling.add(result.poolId);
+    try {
+      const pool = await this.pool(poolId);
+      if (!pool) throw new ChainRefusal(404, "no such pool");
+      if (pool.closed) return { ...result, state: "closed", reason: "already closed" };
+      const now = BigInt(await this.#adapter.now());
+      if (now < pool.closes_ts) return { ...result, reason: "entries are still open" };
+      if (!options.force && now < pool.closes_ts + BigInt(CLEAR_WINDOW_SECONDS) && pool.paid_lamports === 0n) {
+        return { ...result, state: "posting", reason: "clears may still be posted" };
+      }
+      const parties = await this.parties(pool);
+      const payouts = this.payouts(pool, parties);
+      const partyOf = new Map(parties.map((p) => [p.party_id, p]));
+      const steps: TransactionInstruction[] = [];
+      for (const line of payoutOrder(payouts)) {
+        const party = partyOf.get(line.partyId)!;
+        if (party.paid[line.memberIndex]) {
+          if (party.payouts[line.memberIndex] !== line.lamports) {
+            throw new Error(`pool ${poolId} party ${line.partyId} slot ${line.memberIndex} was paid ${party.payouts[line.memberIndex]}, the rule gives ${line.lamports}`);
+          }
+          continue;
+        }
+        steps.push(payOutIx(this.#programId, this.#adapter.authority, poolId, line.partyId, new PublicKey(line.wallet), line.lamports));
+        result.paid.push({ partyId: String(line.partyId), memberIndex: line.memberIndex, wallet: line.wallet, lamports: String(line.lamports) });
+      }
+      // Payouts are sent in order; a batch never splits first place from what must follow it.
+      for (const batch of this.characters.pack(steps)) result.signatures.push(await this.#adapter.send(batch));
+      const seed = this.seedOf(poolId);
+      if (!createHash("sha256").update(seed).digest().equals(pool.seed_commitment)) throw new Error(`pool ${poolId}: the kept seed does not match the commitment; it cannot be closed`);
+      result.signatures.push(await this.#adapter.send([closePoolIx(this.#programId, this.#adapter.authority, poolId, this.resultsHash(pool, payouts), seed, payouts.refund)]));
+      this.#log(`settled pool ${poolId}: ${result.paid.length} payouts, ${payouts.refund ? "refunded" : `rake ${payouts.rakeLamports}`}`);
+      return { ...result, state: "closed", refund: payouts.refund };
+    } finally {
+      this.#settling.delete(result.poolId);
+    }
+  }
+
+  /** Settles every pool whose posting window has passed. Returns what each settlement did. */
+  async settleDue(): Promise<SettleResult[]> {
+    const now = BigInt(await this.#adapter.now());
+    const due = (await this.pools()).filter((p) => !p.closed && now >= p.closes_ts + BigInt(CLEAR_WINDOW_SECONDS));
+    const results: SettleResult[] = [];
+    for (const pool of due) {
+      try {
+        results.push(await this.settle(String(pool.pool_id)));
+      } catch (err) {
+        this.#log(`settling pool ${pool.pool_id} failed, retrying on the next round: ${(err as Error).message}`);
+      }
+    }
+    return results;
+  }
+
+  /** The settlement timer (every 30 s). It does not keep the process alive. */
+  startSettlement(intervalMs = 30_000): void {
+    if (this.#timer) return;
+    this.#timer = setInterval(() => void this.settleDue().catch((err) => this.#log(`settlement round failed: ${(err as Error).message}`)), intervalMs);
+    this.#timer.unref();
+  }
+
+  stopSettlement(): void {
+    if (this.#timer) clearInterval(this.#timer);
+    this.#timer = undefined;
+  }
+
+  // ------------------------------------------------------------ HTTP
+
+  /** `GET /api/pools`, `GET /api/pools/:id`, `POST /api/pools/:id/enter`. */
+  async handle(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (parts[0] !== "api" || parts[1] !== "pools") return false;
+    try {
+      if (req.method === "GET" && parts.length === 2) {
+        const now = await this.#adapter.now();
+        return sendJson(res, 200, (await this.pools()).map((pool) => this.summary(pool, now)));
+      }
+      if (req.method === "GET" && parts.length === 3 && /^\d{1,20}$/.test(parts[2])) {
+        const pool = await this.pool(BigInt(parts[2]));
+        if (!pool) return sendJson(res, 404, { error: "no such pool" });
+        return sendJson(res, 200, await this.detail(pool, await this.#adapter.now()));
+      }
+      if (req.method === "POST" && parts.length === 4 && parts[3] === "enter") {
+        return sendJson(res, 200, await this.entryTransaction(parts[2], await readJson(req)));
+      }
+      return false;
+    } catch (err) {
+      const status = (err as { status?: unknown }).status;
+      if (typeof status === "number") return sendJson(res, status, { error: (err as Error).message });
+      console.error("pool route failed:", err);
+      return sendJson(res, 500, { error: "internal error" });
+    }
+  }
 }

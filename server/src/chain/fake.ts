@@ -136,10 +136,10 @@ export class FakeChain implements ChainAdapter {
     return Promise.all(addresses.map((a) => this.getAccount(a)));
   }
 
-  async programAccounts(dataSize: number, filters: Memcmp[]): Promise<ProgramAccount[]> {
+  async programAccounts(dataSize: number | undefined, filters: Memcmp[]): Promise<ProgramAccount[]> {
     const out: ProgramAccount[] = [];
     for (const [key, a] of this.#accounts) {
-      if (!a.owner.equals(this.programId) || a.data.length !== dataSize) continue;
+      if (!a.owner.equals(this.programId) || (dataSize !== undefined && a.data.length !== dataSize)) continue;
       if (filters.every((f) => a.data.subarray(f.offset, f.offset + f.bytes.length).equals(f.bytes))) out.push({ address: new PublicKey(key), data: Buffer.from(a.data) });
     }
     return out;

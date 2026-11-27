@@ -2,9 +2,10 @@
 // chain). index.ts and the net lane's descent adapter (server/src/net/descent.ts) call the
 // functions exported here; everything behind them lives in server/src/chain/.
 //
-//   handlePoolRequest(req, res, url)        /api/pools
-//   handleCharacterRequest(req, res, url)   /api/session, /api/wallets/*, /api/characters/*
+//   handlePoolRequest(req, res, url)        /api/pools, /api/pools/:id, POST /api/pools/:id/enter
+//   handleCharacterRequest(req, res, url)   /api/session, /api/wallets/*, /api/characters/*, /api/guest/fund
 //   sessionWallet(req)                      the wallet of a valid session
+//   roomPool(code)                          the pool a room's party entered (CR-002)
 //   checkCharacter(wallet, asset, band?)    the view of a playable character, or a refusal
 //   beginDescent(lock)                      begin_descent for the party; the sheets after it
 //   onRunVerified(run)                      post_clear when it ranks, then record_descent
@@ -19,7 +20,7 @@ import type { Sheet } from "../net/sheets.ts";
 import { Web3Adapter, type ChainAdapter } from "./adapter.ts";
 import { ChainRefusal, CharacterService, type CharacterServiceOptions, type DescentLock, type RunForChain, type VoidRunForChain } from "./characters.ts";
 import { chainEnv } from "./env.ts";
-import { findPool, listPools, poolDetail, poolSummary } from "./pools.ts";
+import { PoolService, type PoolServiceOptions } from "./pools.ts";
 import { GuestPurse, routeCharacters, sendJson } from "./routes.ts";
 import { Sessions } from "./sessions.ts";
 
@@ -30,6 +31,7 @@ export type VerifiedRun = RunForChain;
 const sessions = new Sessions();
 const guest = new GuestPurse();
 let service: CharacterService | undefined;
+let poolService: PoolService | undefined;
 let booted = false;
 let bootError: string | undefined;
 
@@ -40,7 +42,9 @@ function boot(): void {
     const env = chainEnv();
     if (!env) return;
     service = new CharacterService(new Web3Adapter({ rpcUrl: env.rpcUrl, programId: env.programId, authority: env.authority, cluster: env.cluster }));
+    poolService = new PoolService(service);
     if (env.crank) service.startCrank();
+    if (env.crank) poolService.startSettlement();
     console.log(`chain: ${env.cluster} at ${env.rpcUrl}, program ${env.programId.toBase58()}, authority ${env.authority.publicKey.toBase58()}`);
   } catch (err) {
     bootError = (err as Error).message;
@@ -55,15 +59,23 @@ export function chain(): CharacterService {
   return service;
 }
 
+/** The pool service, or a 503 refusal when no chain is configured. */
+export function pools(): PoolService {
+  chain();
+  return poolService!;
+}
+
 /**
  * Installs a chain (tests install a FakeChain; scripts may install their own adapter). Returns
- * the service. `undefined` removes it, so every chain call refuses again.
+ * the character service. `undefined` removes it, so every chain call refuses again.
  */
-export function useChain(adapter: ChainAdapter | undefined, options: CharacterServiceOptions = {}): CharacterService | undefined {
+export function useChain(adapter: ChainAdapter | undefined, options: CharacterServiceOptions & { pools?: PoolServiceOptions } = {}): CharacterService | undefined {
   booted = true;
   bootError = undefined;
   service?.stopCrank();
+  poolService?.stopSettlement();
   service = adapter ? new CharacterService(adapter, options) : undefined;
+  poolService = service ? new PoolService(service, { log: options.log, ...options.pools }) : undefined;
   return service;
 }
 
@@ -75,16 +87,17 @@ export function sessionStore(): Sessions {
 // ---------------------------------------------------------------- HTTP
 
 /**
- * Handles requests under /api/pools. Returns true when the request was answered.
- * Answers GET /api/pools (the list) and GET /api/pools/:id.
+ * Handles requests under /api/pools. Returns true when the request was answered. With no chain
+ * configured the list is empty and everything else refuses with 503.
  */
 export async function handlePoolRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
-  if (req.method !== "GET") return false;
-  if (url.pathname === "/api/pools") return sendJson(res, 200, listPools().map((pool) => poolSummary(pool)));
-  const id = /^\/api\/pools\/(\d+)$/.exec(url.pathname)?.[1];
-  if (id === undefined) return false;
-  const pool = findPool(id);
-  return pool ? sendJson(res, 200, poolDetail(pool)) : sendJson(res, 404, { error: "no such pool" });
+  if (!service) boot();
+  if (!poolService) {
+    if (req.method === "GET" && url.pathname === "/api/pools") return sendJson(res, 200, []);
+    if (!url.pathname.startsWith("/api/pools/")) return false;
+    return sendJson(res, 503, { error: `pool service unavailable: ${bootError ?? "no chain is configured (set NOONFALL_RPC_URL)"}` });
+  }
+  return poolService.handle(req, res, url);
 }
 
 /** Answers /api/session, /api/wallets/* and /api/characters/* (and /api/guest/fund). */
@@ -97,6 +110,12 @@ export async function handleCharacterRequest(req: IncomingMessage, res: ServerRe
 /** The wallet of the request's session (`authorization: Bearer <session>`), or undefined. */
 export function sessionWallet(req: IncomingMessage): string | undefined {
   return sessions.walletOf(req);
+}
+
+/** The pool a room's party entered, for the band check at admission and the lock (CR-002). */
+export function roomPool(code: string): { poolId: string; band: number; partyId: string } | undefined {
+  if (!service) boot();
+  return poolService?.roomPool(code);
 }
 
 /** The C5 view if `wallet` owns a playable character (in `band` when given); a refusal otherwise. */

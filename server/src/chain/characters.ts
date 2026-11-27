@@ -30,6 +30,7 @@ import {
   NAME_BYTES,
   REVEAL_COMPUTE_UNITS,
   STATE,
+  accountDiscriminator,
   assetAddress,
   characterAddress,
   decodeAccount,
@@ -296,7 +297,10 @@ export class CharacterService {
     if (this.#sweeping) return done;
     this.#sweeping = true;
     try {
-      const rolled = await this.adapter.programAccounts(CHARACTER_SIZE, [{ offset: CHARACTER_STATE_OFFSET, bytes: Buffer.from([STATE.rolled]) }]);
+      const rolled = await this.adapter.programAccounts(CHARACTER_SIZE, [
+        { offset: 0, bytes: accountDiscriminator("Character") },
+        { offset: CHARACTER_STATE_OFFSET, bytes: Buffer.from([STATE.rolled]) },
+      ]);
       for (const { data } of rolled) {
         let account: CharacterAccount;
         try {

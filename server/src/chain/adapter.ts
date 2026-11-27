@@ -55,8 +55,8 @@ export interface ChainAdapter {
   readonly cluster: string;
   getAccount(address: PublicKey): Promise<Buffer | null>;
   getAccounts(addresses: PublicKey[]): Promise<(Buffer | null)[]>;
-  /** The program's accounts of one size whose bytes match every filter. */
-  programAccounts(dataSize: number, filters: Memcmp[]): Promise<ProgramAccount[]>;
+  /** The program's accounts whose bytes match every filter, of one size when `dataSize` is given. */
+  programAccounts(dataSize: number | undefined, filters: Memcmp[]): Promise<ProgramAccount[]>;
   balance(address: PublicKey): Promise<bigint>;
   /** A blockhash for a transaction someone else signs. */
   recentBlockhash(): Promise<string>;
@@ -116,10 +116,11 @@ export class Web3Adapter implements ChainAdapter {
     return out;
   }
 
-  async programAccounts(dataSize: number, filters: Memcmp[]): Promise<ProgramAccount[]> {
+  async programAccounts(dataSize: number | undefined, filters: Memcmp[]): Promise<ProgramAccount[]> {
+    const memcmps = filters.map((f) => ({ memcmp: { offset: f.offset, bytes: base58(f.bytes) } }));
     const found = await this.connection.getProgramAccounts(this.programId, {
       commitment: "confirmed",
-      filters: [{ dataSize }, ...filters.map((f) => ({ memcmp: { offset: f.offset, bytes: base58(f.bytes) } }))],
+      filters: dataSize === undefined ? memcmps : [{ dataSize }, ...memcmps],
     });
     return found.map((a) => ({ address: a.pubkey, data: Buffer.from(a.account.data) }));
   }
