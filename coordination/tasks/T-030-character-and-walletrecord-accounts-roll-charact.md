@@ -2,9 +2,9 @@
 id: T-030
 title: "Character and WalletRecord accounts, roll_character, one living character per wallet"
 lane: chain
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "Konstantine+claude (loan for Nutsa)"
+claimed: 2026-11-27 22:54 UTC
 touches: [programs/, Anchor.toml]
 depends: [T-004]
 ---
@@ -15,7 +15,13 @@ Meets C6 and C10. Character (440 bytes) and WalletRecord (81 bytes) exactly at t
 
 ## Definition of done
 
-- [ ] anchor build --arch v0 && cargo test -p noonfall: a roll creates both accounts at the C10 offsets; a second roll while living is refused; a first roll's rent is 5,407,920 lamports; the 22 pool tests still pass
+- [x] anchor build --arch v0 && cargo test -p noonfall: a roll creates both accounts at the C10 offsets; a second roll while living is refused; a first roll's rent is 5,407,920 lamports; the 22 pool tests still pass
 
 ## Notes
+
+- 2026-11-28 (Konstantine+claude, on loan for Nutsa): built on branch chain/T-030-characters (from net/T-038-integration).
+  - `Character` (440 bytes) and `WalletRecord` (81 bytes) in state.rs, Borsh with the field order of C10; `account_layouts` writes every field with a value of its own and reads it back at its C10 offset. `EssenceSlot` is 5 bytes.
+  - `roll_character`: accounts owner (signer, pays), config, wallet record (`init_if_needed`, so the crate now enables anchor-lang's `init-if-needed` feature), asset (unchecked, fixed by the seeds `["asset", owner, characters u32]`), character (`init`, `["character", asset]`), system program. Without `core-asset` nothing is created at the asset address. A wallet's second roll while `living` is set fails with `HasLivingCharacter` and creates nothing.
+  - All the C6 constants (bands, XP table, stat tables, race table, deal tables, seeds, states) and the 26 new errors 6028 to 6053 are in. `CLASS_SPEC` stays until T-034 changes `create_pool`.
+  - Tests: tests/characters.rs (4 new) and the shared harness tests/common/mod.rs (the pool tests' `World`, moved out of pools.rs unchanged). 22 pool tests still pass.
 

@@ -1,0 +1,455 @@
+//! The LiteSVM harness shared by the program's tests. Each test file compiles its own copy, so
+//! helpers one file does not use are allowed to be dead there.
+#![allow(dead_code, unused_imports)]
+
+pub use {
+    anchor_lang::{
+        prelude::{Clock, Pubkey},
+        solana_program::{
+            instruction::{AccountMeta, Instruction},
+            system_program,
+        },
+        AccountDeserialize, AccountSerialize, InstructionData, Space, ToAccountMetas,
+    },
+    litesvm::LiteSVM,
+    noonfall::{
+        constants::*,
+        error::NoonfallError,
+        instruction as ix,
+        state::{Character, Config, Membership, PartyEntry, RiftPool, WalletRecord},
+        ClearParams, PoolParams,
+    },
+    solana_keypair::Keypair,
+    solana_message::{Message, VersionedMessage},
+    solana_signer::Signer,
+    solana_transaction::versioned::VersionedTransaction,
+};
+
+pub const POOL: u64 = 7;
+pub const ENTRY: u64 = 50_000_000; // 0.05 SOL per member, the Silver entry of "Payout Examples"
+pub const RAKE_BPS: u16 = 1_000; // 10%
+pub const SEED: [u8; 32] = [7; 32];
+pub const RESULTS: [u8; 32] = [9; 32];
+pub const OPEN_FOR: i64 = 3_600;
+/// Anchor's own error for an account that should have signed and did not.
+pub const ACCOUNT_NOT_SIGNER: u32 = 3010;
+/// Anchor's own error for an account whose address is not the PDA of its seeds.
+pub const CONSTRAINT_SEEDS: u32 = 2006;
+/// The compute units a reveal asks for (C6).
+pub const REVEAL_UNITS: u32 = 400_000;
+
+/// Ok carries the transaction's logs, Err the error followed by the logs.
+pub type Sent = Result<Vec<String>, String>;
+
+pub struct World {
+    pub svm: LiteSVM,
+    pub authority: Keypair,
+    /// Pays the fees of the authority's transactions, so the authority's balance moves only by
+    /// rent and the rake and a test can check the rake to the lamport.
+    pub fees: Keypair,
+    pub config: Pubkey,
+    /// Compute units used by the last transaction that succeeded.
+    pub last_units: u64,
+}
+
+pub fn pda(seeds: &[&[u8]]) -> Pubkey {
+    Pubkey::find_program_address(seeds, &noonfall::id()).0
+}
+pub fn pool_pda(pool_id: u64) -> Pubkey {
+    pda(&[POOL_SEED, &pool_id.to_le_bytes()])
+}
+pub fn party_pda(pool_id: u64, party_id: u64) -> Pubkey {
+    pda(&[PARTY_SEED, pool_pda(pool_id).as_ref(), &party_id.to_le_bytes()])
+}
+pub fn member_pda(pool_id: u64, wallet: &Pubkey) -> Pubkey {
+    pda(&[MEMBER_SEED, pool_pda(pool_id).as_ref(), wallet.as_ref()])
+}
+pub fn wallet_pda(wallet: &Pubkey) -> Pubkey {
+    pda(&[WALLET_SEED, wallet.as_ref()])
+}
+pub fn asset_pda(wallet: &Pubkey, index: u32) -> Pubkey {
+    pda(&[ASSET_SEED, wallet.as_ref(), &index.to_le_bytes()])
+}
+pub fn character_pda(asset: &Pubkey) -> Pubkey {
+    pda(&[CHARACTER_SEED, asset.as_ref()])
+}
+pub fn commitment(seed: &[u8; 32]) -> [u8; 32] {
+    solana_sha256_hasher::hash(seed).to_bytes()
+}
+/// The creation seed of C10: SHA-256("noonfall-create" ‖ asset ‖ slot hash).
+pub fn creation_seed(asset: &Pubkey, slot_hash: &[u8; 32]) -> [u8; 32] {
+    solana_sha256_hasher::hashv(&[CREATE_PREFIX, asset.as_ref(), slot_hash]).to_bytes()
+}
+/// A slot hash that is easy to tell apart in a test.
+pub fn hash_of_slot(slot: u64) -> [u8; 32] {
+    solana_sha256_hasher::hashv(&[b"test slot", &slot.to_le_bytes()]).to_bytes()
+}
+/// `SetComputeUnitLimit`, written out so the tests need no compute-budget crate.
+pub fn compute_limit(units: u32) -> Instruction {
+    let mut data = vec![2u8];
+    data.extend_from_slice(&units.to_le_bytes());
+    Instruction::new_with_bytes("ComputeBudget111111111111111111111111111111".parse().unwrap(), &data, vec![])
+}
+
+/// Asserts that a transaction failed with exactly this error code.
+#[track_caller]
+pub fn refused_code(sent: Sent, code: u32) {
+    let wanted = format!("Custom({code})");
+    match sent {
+        Ok(_) => panic!("expected {wanted}, but the transaction succeeded"),
+        Err(e) => assert!(e.contains(&wanted), "expected {wanted}, got: {e}"),
+    }
+}
+
+/// Asserts that a transaction failed with exactly this program error.
+#[track_caller]
+pub fn refused(sent: Sent, error: NoonfallError) {
+    refused_code(sent, u32::from(error));
+}
+
+/// Events are written to the log as "Program data: <base64>".
+pub fn events(logs: &[String]) -> usize {
+    logs.iter().filter(|line| line.starts_with("Program data: ")).count()
+}
+
+/// A party's payout split as the published rule splits it: equal shares, the rest to slot 0.
+pub fn split(total: u64, members: usize) -> Vec<u64> {
+    let n = members as u64;
+    let mut shares = vec![total / n; members];
+    shares[0] += total % n;
+    shares
+}
+
+impl World {
+    pub fn new() -> Self {
+        let mut svm = LiteSVM::new();
+        let bytes = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/deploy/noonfall.so"));
+        svm.add_program(noonfall::id(), bytes).unwrap();
+        let authority = Keypair::new();
+        let fees = Keypair::new();
+        svm.airdrop(&authority.pubkey(), 10_000_000_000).unwrap();
+        svm.airdrop(&fees.pubkey(), 10_000_000_000).unwrap();
+        let config = pda(&[CONFIG_SEED]);
+        let mut w = World { svm, authority, fees, config, last_units: 0 };
+        let init = Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::Initialize { authority: w.authority.pubkey() }.data(),
+            noonfall::accounts::Initialize { payer: w.authority.pubkey(), config, system_program: system_program::ID }
+                .to_account_metas(None),
+        );
+        let authority = w.authority.insecure_clone();
+        w.send(init, &authority, &[]).unwrap();
+        w
+    }
+
+    /// Sends one instruction; `payer` pays the fee and signs, and so does everyone in `others`.
+    pub fn send(&mut self, instruction: Instruction, payer: &Keypair, others: &[&Keypair]) -> Sent {
+        self.send_all(&[instruction], payer, others)
+    }
+
+    /// Sends several instructions in one transaction.
+    pub fn send_all(&mut self, instructions: &[Instruction], payer: &Keypair, others: &[&Keypair]) -> Sent {
+        // A fresh blockhash per transaction, so two identical instructions are not one duplicate.
+        self.svm.expire_blockhash();
+        let msg = Message::new_with_blockhash(instructions, Some(&payer.pubkey()), &self.svm.latest_blockhash());
+        let mut signers: Vec<&Keypair> = vec![payer];
+        signers.extend_from_slice(others);
+        let tx = VersionedTransaction::try_new(VersionedMessage::Legacy(msg), &signers[..]).unwrap();
+        match self.svm.send_transaction(tx) {
+            Ok(meta) => {
+                self.last_units = meta.compute_units_consumed;
+                Ok(meta.logs)
+            }
+            Err(e) => Err(format!("{:?}\n{}", e.err, e.meta.logs.join("\n"))),
+        }
+    }
+
+    /// Sends as `signer` in the authority's seat, with the fee paid by `fees`.
+    pub fn send_as(&mut self, instruction: Instruction, signer: &Keypair) -> Sent {
+        let fees = self.fees.insecure_clone();
+        self.send(instruction, &fees, &[signer])
+    }
+
+    pub fn now(&self) -> i64 {
+        self.svm.get_sysvar::<Clock>().unix_timestamp
+    }
+
+    pub fn advance(&mut self, seconds: i64) {
+        let mut clock = self.svm.get_sysvar::<Clock>();
+        clock.unix_timestamp += seconds;
+        self.svm.set_sysvar::<Clock>(&clock);
+    }
+
+    pub fn slot(&self) -> u64 {
+        self.svm.get_sysvar::<Clock>().slot
+    }
+
+    pub fn warp(&mut self, slot: u64) {
+        self.svm.warp_to_slot(slot);
+    }
+
+    /// Lists exactly these slots in the SlotHashes sysvar (it sorts them newest first), each with
+    /// `hash_of_slot` unless a hash is given.
+    pub fn set_slot_hashes(&mut self, slots: &[(u64, Option<[u8; 32]>)]) {
+        let entries: Vec<(u64, solana_hash::Hash)> = slots
+            .iter()
+            .map(|&(slot, hash)| (slot, solana_hash::Hash::new_from_array(hash.unwrap_or_else(|| hash_of_slot(slot)))))
+            .collect();
+        self.svm.set_sysvar(&solana_slot_hashes::SlotHashes::new(&entries));
+    }
+
+    /// SlotHashes as a cluster that has reached `newest` would list it: every slot from
+    /// `newest` back to `oldest`, except those in `skipped`.
+    pub fn slot_window(&mut self, oldest: u64, newest: u64, skipped: &[u64]) {
+        let slots: Vec<(u64, Option<[u8; 32]>)> =
+            (oldest..=newest).filter(|s| !skipped.contains(s)).map(|s| (s, None)).collect();
+        self.set_slot_hashes(&slots);
+    }
+
+    pub fn account<T: AccountDeserialize>(&self, key: &Pubkey) -> T {
+        let acc = self.svm.get_account(key).unwrap();
+        T::try_deserialize(&mut acc.data.as_slice()).unwrap()
+    }
+    pub fn raw(&self, key: &Pubkey) -> Vec<u8> {
+        self.svm.get_account(key).unwrap().data
+    }
+    pub fn pool(&self, pool_id: u64) -> RiftPool {
+        self.account(&pool_pda(pool_id))
+    }
+    pub fn party(&self, pool_id: u64, party_id: u64) -> PartyEntry {
+        self.account(&party_pda(pool_id, party_id))
+    }
+    pub fn character(&self, asset: &Pubkey) -> Character {
+        self.account(&character_pda(asset))
+    }
+    pub fn wallet_record(&self, wallet: &Pubkey) -> WalletRecord {
+        self.account(&wallet_pda(wallet))
+    }
+
+    pub fn lamports(&self, key: &Pubkey) -> u64 {
+        self.svm.get_account(key).map(|a| a.lamports).unwrap_or(0)
+    }
+    pub fn authority_lamports(&self) -> u64 {
+        self.lamports(&self.authority.pubkey())
+    }
+
+    /// The lamports in the pool account above its rent: the stakes it still holds.
+    pub fn held(&self, pool_id: u64) -> u64 {
+        self.lamports(&pool_pda(pool_id)) - self.svm.minimum_balance_for_rent_exemption(8 + RiftPool::INIT_SPACE)
+    }
+
+    pub fn wallet(&mut self) -> Keypair {
+        let k = Keypair::new();
+        self.svm.airdrop(&k.pubkey(), 1_000_000_000).unwrap();
+        k
+    }
+
+    // --------------------------------------------------------------------------------------------
+    // Pools
+
+    pub fn params(&self, party_size: u8, min_parties: u8) -> PoolParams {
+        PoolParams {
+            rift_id: 1,
+            class: CLASS_SPEC,
+            band: 1,
+            party_size,
+            entry_lamports: ENTRY,
+            closes_ts: self.now() + OPEN_FOR,
+            rake_bps: RAKE_BPS,
+            min_parties,
+            seed_commitment: commitment(&SEED),
+        }
+    }
+
+    pub fn create_pool_as(&mut self, signer: &Keypair, pool_id: u64, params: PoolParams) -> Sent {
+        let i = Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::CreatePool { pool_id, params }.data(),
+            noonfall::accounts::CreatePool {
+                authority: signer.pubkey(),
+                config: self.config,
+                pool: pool_pda(pool_id),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        );
+        self.send(i, signer, &[])
+    }
+
+    pub fn create_pool_with(&mut self, pool_id: u64, params: PoolParams) {
+        let authority = self.authority.insecure_clone();
+        self.create_pool_as(&authority, pool_id, params).unwrap();
+    }
+
+    /// A pool that is open for an hour, with the Silver entry and a 10% rake.
+    pub fn create_pool(&mut self, pool_id: u64, party_size: u8, min_parties: u8) {
+        let params = self.params(party_size, min_parties);
+        self.create_pool_with(pool_id, params);
+    }
+
+    pub fn enter_ix(&self, pool_id: u64, party_id: u64, member: &Pubkey, cosigner: &Pubkey) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::EnterParty { party_id }.data(),
+            noonfall::accounts::EnterParty {
+                member: *member,
+                authority: *cosigner,
+                config: self.config,
+                pool: pool_pda(pool_id),
+                party: party_pda(pool_id, party_id),
+                membership: member_pda(pool_id, member),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    pub fn join_ix(&self, pool_id: u64, party_id: u64, member: &Pubkey, cosigner: &Pubkey) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::JoinParty {}.data(),
+            noonfall::accounts::JoinParty {
+                member: *member,
+                authority: *cosigner,
+                config: self.config,
+                pool: pool_pda(pool_id),
+                party: party_pda(pool_id, party_id),
+                membership: member_pda(pool_id, member),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    /// The member signs and pays; the authority co-signs.
+    pub fn enter(&mut self, pool_id: u64, party_id: u64, member: &Keypair) -> Sent {
+        let authority = self.authority.insecure_clone();
+        let i = self.enter_ix(pool_id, party_id, &member.pubkey(), &authority.pubkey());
+        self.send(i, member, &[&authority])
+    }
+
+    pub fn join(&mut self, pool_id: u64, party_id: u64, member: &Keypair) -> Sent {
+        let authority = self.authority.insecure_clone();
+        let i = self.join_ix(pool_id, party_id, &member.pubkey(), &authority.pubkey());
+        self.send(i, member, &[&authority])
+    }
+
+    /// A party of `size` fresh wallets: the first enters, the rest join.
+    pub fn seat_party(&mut self, pool_id: u64, party_id: u64, size: usize) -> Vec<Keypair> {
+        let members: Vec<Keypair> = (0..size).map(|_| self.wallet()).collect();
+        self.enter(pool_id, party_id, &members[0]).unwrap();
+        for member in &members[1..] {
+            self.join(pool_id, party_id, member).unwrap();
+        }
+        members
+    }
+
+    pub fn post_clear_as(&mut self, signer: &Keypair, pool_id: u64, party_id: u64, clear: ClearParams) -> Sent {
+        let i = Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::PostClear { clear }.data(),
+            noonfall::accounts::PostClear {
+                authority: signer.pubkey(),
+                config: self.config,
+                pool: pool_pda(pool_id),
+                party: party_pda(pool_id, party_id),
+            }
+            .to_account_metas(None),
+        );
+        self.send_as(i, signer)
+    }
+
+    pub fn post_clear(&mut self, pool_id: u64, party_id: u64, ticks: u32, deaths: u8, attempt: u8) -> Sent {
+        let authority = self.authority.insecure_clone();
+        // Distinct hashes per clear, so a test can tell which clear is stored.
+        let clear = ClearParams { ticks, deaths, attempt, input_hash: [attempt; 32], state_hash: [deaths; 32] };
+        self.post_clear_as(&authority, pool_id, party_id, clear)
+    }
+
+    pub fn pay_as(&mut self, signer: &Keypair, pool_id: u64, party_id: u64, member: &Pubkey, amount: u64) -> Sent {
+        let i = Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::PayOut { amount }.data(),
+            noonfall::accounts::PayOut {
+                authority: signer.pubkey(),
+                config: self.config,
+                pool: pool_pda(pool_id),
+                party: party_pda(pool_id, party_id),
+                member: *member,
+            }
+            .to_account_metas(None),
+        );
+        self.send_as(i, signer)
+    }
+
+    pub fn pay(&mut self, pool_id: u64, party_id: u64, member: &Pubkey, amount: u64) -> Sent {
+        let authority = self.authority.insecure_clone();
+        self.pay_as(&authority, pool_id, party_id, member, amount)
+    }
+
+    /// Pays a party `total` in all, split as the rule splits it, slot 0 first.
+    pub fn pay_party(&mut self, pool_id: u64, party_id: u64, members: &[Keypair], total: u64) {
+        for (member, share) in members.iter().zip(split(total, members.len())) {
+            self.pay(pool_id, party_id, &member.pubkey(), share).unwrap();
+        }
+    }
+
+    pub fn close_as(&mut self, signer: &Keypair, pool_id: u64, seed: [u8; 32], refund: bool) -> Sent {
+        let i = Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::ClosePool { results_hash: RESULTS, seed, refund }.data(),
+            noonfall::accounts::ClosePool { authority: signer.pubkey(), config: self.config, pool: pool_pda(pool_id) }
+                .to_account_metas(None),
+        );
+        self.send_as(i, signer)
+    }
+
+    pub fn close(&mut self, pool_id: u64, refund: bool) -> Sent {
+        let authority = self.authority.insecure_clone();
+        self.close_as(&authority, pool_id, SEED, refund)
+    }
+
+    /// Closes a pool and returns what the authority gained by it, to the lamport.
+    pub fn close_and_count(&mut self, pool_id: u64, refund: bool) -> u64 {
+        let before = self.authority_lamports();
+        self.close(pool_id, refund).unwrap();
+        self.authority_lamports() - before
+    }
+
+    // --------------------------------------------------------------------------------------------
+    // Characters
+
+    /// The index the wallet's next roll will get.
+    pub fn next_index(&self, wallet: &Pubkey) -> u32 {
+        match self.svm.get_account(&wallet_pda(wallet)) {
+            Some(acc) if !acc.data.is_empty() => {
+                WalletRecord::try_deserialize(&mut acc.data.as_slice()).unwrap().characters
+            }
+            _ => 0,
+        }
+    }
+
+    pub fn roll_ix(&self, owner: &Pubkey, index: u32) -> Instruction {
+        let asset = asset_pda(owner, index);
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::RollCharacter {}.data(),
+            noonfall::accounts::RollCharacter {
+                owner: *owner,
+                config: self.config,
+                wallet_record: wallet_pda(owner),
+                asset,
+                character: character_pda(&asset),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    /// The owner rolls (and pays the fee). Ok carries the new asset.
+    pub fn roll(&mut self, owner: &Keypair) -> Result<Pubkey, String> {
+        let index = self.next_index(&owner.pubkey());
+        let i = self.roll_ix(&owner.pubkey(), index);
+        self.send(i, owner, &[]).map(|_| asset_pda(&owner.pubkey(), index))
+    }
+}

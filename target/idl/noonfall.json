@@ -7,9 +7,14 @@
     "description": "Noonfall: sealed-rift party pools that only close when the payouts sum exactly"
   },
   "docs": [
-    "Noonfall: prize pools for sealed rifts. Parties of one to five stake an entry each, the",
-    "server posts their verified clears, and the pool pays the members out. The program holds",
-    "the stakes and refuses to close unless paid + rake equals them exactly (contract C6)."
+    "Noonfall: characters and the prize pools of sealed rifts (contracts C6 and C10).",
+    "",
+    "Every character is a program account from its roll: dealt on chain from a slot hash nobody",
+    "could see when it was committed, then given a class, trained, locked for each descent and",
+    "written by the server's verified re-runs, until it dies for ever. Parties of one to five",
+    "characters stake an entry each in a pool, the server posts their verified clears, and the pool",
+    "pays the members out. The program holds the stakes and refuses to close unless paid + rake",
+    "equals them exactly."
   ],
   "instructions": [
     {
@@ -731,9 +736,154 @@
           }
         }
       ]
+    },
+    {
+      "name": "roll_character",
+      "docs": [
+        "Rolls a new character for the signing wallet, which must hold no living character."
+      ],
+      "discriminator": [
+        103,
+        232,
+        234,
+        137,
+        54,
+        29,
+        129,
+        160
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "docs": [
+            "The wallet that rolls. It signs and pays the rent of the new accounts."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "wallet_record",
+          "docs": [
+            "Created by the wallet's first roll and kept for ever after."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  97,
+                  108,
+                  108,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "asset",
+          "docs": [
+            "The character's id: the PDA `[\"asset\", owner, index]` of the wallet's count. Without the",
+            "`core-asset` feature nothing is created here (C10's fallback); a later instruction can mint",
+            "the asset at this address."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "wallet_record.characters",
+                "account": "WalletRecord"
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "asset"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
     }
   ],
   "accounts": [
+    {
+      "name": "Character",
+      "discriminator": [
+        140,
+        115,
+        165,
+        36,
+        241,
+        153,
+        102,
+        84
+      ]
+    },
     {
       "name": "Config",
       "discriminator": [
@@ -785,9 +935,35 @@
         106,
         222
       ]
+    },
+    {
+      "name": "WalletRecord",
+      "discriminator": [
+        146,
+        10,
+        246,
+        18,
+        155,
+        66,
+        81,
+        49
+      ]
     }
   ],
   "events": [
+    {
+      "name": "CharacterRolled",
+      "discriminator": [
+        188,
+        139,
+        219,
+        148,
+        178,
+        209,
+        42,
+        191
+      ]
+    },
     {
       "name": "ClearPosted",
       "discriminator": [
@@ -1007,9 +1183,451 @@
       "code": 6027,
       "name": "UnevenSplit",
       "msg": "A party's members are paid equal shares; only slot 0 may hold the lamports that do not divide"
+    },
+    {
+      "code": 6028,
+      "name": "NotOwner",
+      "msg": "Only the character's owner can do this"
+    },
+    {
+      "code": 6029,
+      "name": "HasLivingCharacter",
+      "msg": "This wallet already has a living character"
+    },
+    {
+      "code": 6030,
+      "name": "NotRolled",
+      "msg": "This character is not waiting to be revealed"
+    },
+    {
+      "code": 6031,
+      "name": "RevealTooEarly",
+      "msg": "The slot that seeds this character has not been reached yet"
+    },
+    {
+      "code": 6032,
+      "name": "RevealExpired",
+      "msg": "The slot that seeds this character has left SlotHashes: it must be re-committed"
+    },
+    {
+      "code": 6033,
+      "name": "NotExpired",
+      "msg": "This roll can still be revealed"
+    },
+    {
+      "code": 6034,
+      "name": "NotDealt",
+      "msg": "This character is not waiting for its class"
+    },
+    {
+      "code": 6035,
+      "name": "ClassNotAvailable",
+      "msg": "That class is not available"
+    },
+    {
+      "code": 6036,
+      "name": "InvalidChoice",
+      "msg": "A name is 1 to 24 bytes of UTF-8 without control characters, and a look is 0 to 3"
+    },
+    {
+      "code": 6037,
+      "name": "NotAlive",
+      "msg": "This character is not alive"
+    },
+    {
+      "code": 6038,
+      "name": "InDescent",
+      "msg": "This character is in a descent"
+    },
+    {
+      "code": 6039,
+      "name": "NotInDescent",
+      "msg": "This character is not in a descent"
+    },
+    {
+      "code": 6040,
+      "name": "WrongDescent",
+      "msg": "This is not the character's descent"
+    },
+    {
+      "code": 6041,
+      "name": "TooEarlyToAbandon",
+      "msg": "Only the authority can abandon a descent this soon"
+    },
+    {
+      "code": 6042,
+      "name": "InvalidStat",
+      "msg": "Each training entry needs a sub-stat below 37 and points above zero"
+    },
+    {
+      "code": 6043,
+      "name": "AboveCeiling",
+      "msg": "Training would take a sub-stat above the race's ceiling"
+    },
+    {
+      "code": 6044,
+      "name": "NotEnoughTraining",
+      "msg": "Not enough unspent training"
+    },
+    {
+      "code": 6045,
+      "name": "LevelMismatch",
+      "msg": "The level does not match the experience"
+    },
+    {
+      "code": 6046,
+      "name": "AlreadyKilled",
+      "msg": "A first kill is not a monster number from 1 to 511, or it is already recorded"
+    },
+    {
+      "code": 6047,
+      "name": "InvalidEssence",
+      "msg": "An essence needs a slot below the level, an id, a grade from 1 to 9, a rated grade from 1 to its grade and a colour"
+    },
+    {
+      "code": 6048,
+      "name": "SlotTaken",
+      "msg": "That essence slot is already filled"
+    },
+    {
+      "code": 6049,
+      "name": "BelowBand",
+      "msg": "This character is below the band's entry level"
+    },
+    {
+      "code": 6050,
+      "name": "AboveBand",
+      "msg": "This character is above the band's level cap"
+    },
+    {
+      "code": 6051,
+      "name": "EssenceAboveBand",
+      "msg": "An essence of this character rates better than the band's best grade"
+    },
+    {
+      "code": 6052,
+      "name": "NotPartyCharacter",
+      "msg": "This character is not in that party"
+    },
+    {
+      "code": 6053,
+      "name": "ItemsNotEnabled",
+      "msg": "Item assets are not enabled yet"
     }
   ],
   "types": [
+    {
+      "name": "Character",
+      "docs": [
+        "A character: 440 bytes with the discriminator. Never closed: a dead account is its epitaph."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "docs": [
+              "8: the character's id, the PDA `[\"asset\", owner, index]`."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "docs": [
+              "40: the wallet that rolled it; never changes."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "docs": [
+              "72: the wallet's n-th character, from 0."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "state",
+            "docs": [
+              "76: 0 rolled, 1 dealt, 2 alive, 3 in descent, 4 dead. The server's sweep filters on this byte."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "race",
+            "docs": [
+              "77: 1 to 6; 0 until dealt."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "class",
+            "docs": [
+              "78: 1 to 5; 0 until chosen."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "level",
+            "docs": [
+              "79: 1 to 10."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "xp",
+            "docs": [
+              "80: cumulative."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "training_unspent",
+            "docs": [
+              "84: bp; carries over."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "training_spent",
+            "docs": [
+              "86: bp; unspent + spent = 30 × (level − 1)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "attuned",
+            "docs": [
+              "88: element; meaningless until dealt."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "warded",
+            "docs": [
+              "89: element."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "zone",
+            "docs": [
+              "90: zone."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "look",
+            "docs": [
+              "91: 0 to 3."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "name",
+            "docs": [
+              "92: UTF-8, zero padded."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                24
+              ]
+            }
+          },
+          {
+            "name": "stats",
+            "docs": [
+              "116: points per sub-stat, dealt plus trained, by C10 index; 37 used."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                48
+              ]
+            }
+          },
+          {
+            "name": "essences",
+            "docs": [
+              "164: slot order."
+            ],
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "EssenceSlot"
+                  }
+                },
+                11
+              ]
+            }
+          },
+          {
+            "name": "first_kills",
+            "docs": [
+              "219: bit n (byte n ÷ 8, bit n mod 8) set = monster `number` n killed."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          },
+          {
+            "name": "commit_slot",
+            "docs": [
+              "283: set by the roll and any re-commit."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "recommits",
+            "docs": [
+              "291: public count of re-commits."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "hash_slot",
+            "docs": [
+              "292: the slot whose hash seeded the deal."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "creation_seed",
+            "docs": [
+              "300: zero until dealt; anyone can re-deal from it."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "rolled_ts",
+            "docs": [
+              "332"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bells_entered",
+            "docs": [
+              "340: the character's age: 12 are a year."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "descents",
+            "docs": [
+              "342: descents recorded."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "deepest_floor",
+            "docs": [
+              "344"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "descent_id",
+            "docs": [
+              "345: the run id while locked, else 0."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "descent_ts",
+            "docs": [
+              "353: when the lock began."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "died_slot",
+            "docs": [
+              "361: 0 while alive."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "death_input_hash",
+            "docs": [
+              "369: the input hash of the run it died in (C3)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "death_tick",
+            "docs": [
+              "401"
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "death_cause",
+            "docs": [
+              "405: a monster number; 32,768 + n for hazard n (later); 0 unknown."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "407"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "reserved",
+            "docs": [
+              "408: zero; room for later fields without a resize."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CharacterRolled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u32"
+          },
+          {
+            "name": "commit_slot",
+            "type": "u64"
+          }
+        ]
+      }
+    },
     {
       "name": "ClearParams",
       "type": {
@@ -1141,6 +1759,42 @@
           },
           {
             "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EssenceSlot",
+      "docs": [
+        "One essence slot, 5 bytes. `id` is an `essences.json` number (0 = empty)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u16"
+          },
+          {
+            "name": "grade",
+            "docs": [
+              "The printed grade, 1 (best) to 9."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "rated",
+            "docs": [
+              "The rated grade the pool checks read: written by the authority from `essences.json`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "colour",
+            "docs": [
+              "Colour 1 to 13 (13 = rainbow, a warden essence)."
+            ],
             "type": "u8"
           }
         ]
@@ -1746,9 +2400,73 @@
           }
         ]
       }
+    },
+    {
+      "name": "WalletRecord",
+      "docs": [
+        "One per wallet, from its first roll; never closed. 81 bytes with the discriminator."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "docs": [
+              "8"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "living",
+            "docs": [
+              "40: the asset of the wallet's living character (rolled, dealt, alive or in a descent),",
+              "all zero when none. Only a recorded death empties it."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "characters",
+            "docs": [
+              "72: characters rolled so far; the next one's index."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "deaths",
+            "docs": [
+              "76"
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "80"
+            ],
+            "type": "u8"
+          }
+        ]
+      }
     }
   ],
   "constants": [
+    {
+      "name": "ASSET_SEED",
+      "docs": [
+        "The asset address of a character: `[\"asset\", wallet, index u32]`, where `index` is the",
+        "wallet's `WalletRecord::characters` before the roll (contract C10)."
+      ],
+      "type": "bytes",
+      "value": "[97, 115, 115, 101, 116]"
+    },
+    {
+      "name": "CHARACTER_SEED",
+      "docs": [
+        "`Character` accounts: `[\"character\", asset]` (contract C10)."
+      ],
+      "type": "bytes",
+      "value": "[99, 104, 97, 114, 97, 99, 116, 101, 114]"
+    },
     {
       "name": "CONFIG_SEED",
       "type": "bytes",
@@ -1768,6 +2486,14 @@
       "name": "POOL_SEED",
       "type": "bytes",
       "value": "[112, 111, 111, 108]"
+    },
+    {
+      "name": "WALLET_SEED",
+      "docs": [
+        "`WalletRecord` accounts: `[\"wallet\", wallet]` (contract C10)."
+      ],
+      "type": "bytes",
+      "value": "[119, 97, 108, 108, 101, 116]"
     }
   ]
 }

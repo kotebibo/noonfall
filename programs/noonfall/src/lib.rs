@@ -11,9 +11,14 @@ pub use state::*;
 
 declare_id!("7em2fD2i3AXCf7Ed3tPe4iKnNi8HvFgfKL6T4ZgyjJ46");
 
-/// Noonfall: prize pools for sealed rifts. Parties of one to five stake an entry each, the
-/// server posts their verified clears, and the pool pays the members out. The program holds
-/// the stakes and refuses to close unless paid + rake equals them exactly (contract C6).
+/// Noonfall: characters and the prize pools of sealed rifts (contracts C6 and C10).
+///
+/// Every character is a program account from its roll: dealt on chain from a slot hash nobody
+/// could see when it was committed, then given a class, trained, locked for each descent and
+/// written by the server's verified re-runs, until it dies for ever. Parties of one to five
+/// characters stake an entry each in a pool, the server posts their verified clears, and the pool
+/// pays the members out. The program holds the stakes and refuses to close unless paid + rake
+/// equals them exactly.
 #[program]
 pub mod noonfall {
     use super::*;
@@ -52,5 +57,10 @@ pub mod noonfall {
     /// unless `refund` is what the program derives from its own counters.
     pub fn close_pool(ctx: Context<ClosePool>, results_hash: [u8; 32], seed: [u8; 32], refund: bool) -> Result<()> {
         instructions::close_pool::handle_close_pool(ctx, results_hash, seed, refund)
+    }
+
+    /// Rolls a new character for the signing wallet, which must hold no living character.
+    pub fn roll_character(ctx: Context<RollCharacter>) -> Result<()> {
+        instructions::roll_character::handle_roll_character(ctx)
     }
 }
