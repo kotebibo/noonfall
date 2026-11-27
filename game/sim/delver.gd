@@ -69,6 +69,7 @@ const BAR_KEYS: Array[int] = [SimInput.SKILL_1, SimInput.SKILL_2, SimInput.SKILL
 const BAR_PLACES := 6
 const SOUL_REGEN_EVERY := 60     # every 60 ticks: max x (100 + SRG) / 100 hundredths
 const VIS_CAP := 48
+const RST_CAP := 50              # Restoration: +1% healing received a point, at most +50%
 const RADIUS := 6                # collision radius in pixels
 
 # identity (fixed at creation, pinned by the sheet hash)

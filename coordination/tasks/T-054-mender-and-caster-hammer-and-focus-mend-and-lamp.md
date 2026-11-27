@@ -2,9 +2,9 @@
 id: T-054
 title: "Mender and Caster: hammer and focus, Mend and Lampbearer, Spark and Attuned, healing received and healing threat"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "andria+claude"
+claimed: 2026-11-27 23:00 UTC
 touches: [game/sim/delver.gd, game/sim/combat.gd, game/sim/ai.gd, game/data/classes.json, game/data/items.json, game/data/baselines.json]
 depends: [T-024, T-047]
 ---
@@ -21,3 +21,4 @@ Meets C7 (classes.json: mender and caster playable; baselines mender_b1 and cast
 ## Notes
 
 Milestone M2. Design: Classes, Party Roles, Threat. The Triune Lamp vows and priests are M6; here the Mender is open to every race.
+- 2026-11-27 23:03 UTC: The Mender half is on main via this PR (Mend as a heal kind, Lampbearer, RST, healing threat, the taunt rule). Left: the Caster (focus and its base wait on T-047's decision), Spark and Attuned, and the mender_b1 and caster_b1 Baselines keeping the five-class mean HP at 170.

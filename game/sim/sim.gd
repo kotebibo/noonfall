@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 11          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon)
+const SIM_VERSION := 12          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]
 const MEMBER_KEYS: Array[String] = ["sheet", "slot"]
@@ -1164,9 +1164,53 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 						emit({"type": "interrupt", "monster": m.id, "by": d.slot})
 				else:
 					_monster_status(m, String(a.get("status", "stun")), int(a.get("ticks", 60)), d.slot, int(a.get("half_ticks", 0)))
+		"heal":
+			var who := _heal_target(d, a, aim)
+			if who < 0:
+				return false
+			heal(delvers[who], int(a.get("heal", 0)), d)
 		_:
-			return false              # a kind not built yet (the Mender's heal, the Caster's bolt: T-054)
+			return false              # a kind not built yet (the Caster's bolt: T-054)
 	return true
+
+
+## The ally a heal lands on: a living party member other than the healer within the active's
+## range, the one nearest the aim (ties: lowest slot); -1 when there is none.
+func _heal_target(d: Delver, a: Dictionary, aim: int) -> int:
+	var r := int(a.get("range", 64))
+	var best := -1
+	var best_diff := 0
+	for o in delvers:
+		if o == d or not o.alive() or Geo.dist2_px(d.x, d.y, o.x, o.y) > r * r:
+			continue
+		var diff := Geo.angle_diff(aim, Geo.heading(d.x, d.y, o.x, o.y))
+		if best < 0 or diff < best_diff:
+			best = o.slot
+			best_diff = diff
+	return best
+
+
+## Healing (Non-essence Powers, Threat rule 3): the amount, raised by the healer's
+## healing_given passives (Lampbearer +20%), then by the receiver's RST (+1% a point, at most
+## +50%), up to the receiver's maximum. Healing another delver adds healed / 2 / engaged threat
+## for the healer on every engaged monster (one whose table holds anyone), in that order.
+func heal(target: Delver, amount: int, healer: Delver) -> int:
+	if not target.alive():
+		return 0
+	for p in healer.passives_of("healing_given"):
+		amount = amount * int(p.get("heal_pct", 100)) / 100
+	amount = amount * (100 + clampi(target.stat("RST"), 0, Delver.RST_CAP)) / 100
+	var healed := mini(amount, target.max_hp - target.hp)
+	target.hp += healed
+	emit({"type": "heal", "slot": target.slot, "by": healer.slot, "amount": healed})
+	if healer != target and healed > 0:
+		var engaged: Array[Monster] = []
+		for m in monsters:
+			if m.alive() and m.table != 0:
+				engaged.append(m)
+		for m in engaged:
+			m.threat[healer.slot] += healed / 2 / engaged.size()
+	return healed
 
 
 ## A status on a monster by name, with its event (numb, chill, poison, root, stun).
