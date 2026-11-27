@@ -1,0 +1,646 @@
+{
+ "fx/blank_idol_bolt_cold": {
+  "fps": 12,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/blank_idol_bolt_dark": {
+  "fps": 12,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/blank_idol_bolt_earth": {
+  "fps": 12,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/blank_idol_bolt_fire": {
+  "fps": 12,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/blank_idol_bolt_holy": {
+  "fps": 12,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/blank_idol_bolt_lightning": {
+  "fps": 12,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/hollow_mail_rewind": {
+  "fps": 12,
+  "frame": [
+   40,
+   40
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   20,
+   30
+  ],
+  "rows": 1
+ },
+ "fx/homunculus_fire_field": {
+  "fps": 8,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 1
+ },
+ "fx/homunculus_flask": {
+  "fps": 12,
+  "frame": [
+   12,
+   12
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   6,
+   6
+  ],
+  "rows": 1
+ },
+ "fx/mimic_tongue": {
+  "fps": 14,
+  "frame": [
+   64,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   0,
+   8
+  ],
+  "rows": 1
+ },
+ "monster/blank_idol_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/blank_idol_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 1
+ },
+ "monster/blank_idol_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/blank_idol_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/cairn_golem_attack": {
+  "fps": 10,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ },
+ "monster/cairn_golem_attack2": {
+  "fps": 10,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ },
+ "monster/cairn_golem_death": {
+  "fps": 8,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 1
+ },
+ "monster/cairn_golem_idle": {
+  "fps": 6,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ },
+ "monster/cairn_golem_move": {
+  "fps": 8,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   24,
+   44
+  ],
+  "rows": 3
+ },
+ "monster/hollow_mail_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/hollow_mail_attack2": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/hollow_mail_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 1
+ },
+ "monster/hollow_mail_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/hollow_mail_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/homunculus_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/homunculus_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/homunculus_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/homunculus_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/marionettist_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/marionettist_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 1
+ },
+ "monster/marionettist_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/marionettist_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/mimic_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/mimic_attack2": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/mimic_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 1
+ },
+ "monster/mimic_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/mimic_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/oathbinder_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/oathbinder_attack2": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/oathbinder_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 1
+ },
+ "monster/oathbinder_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/oathbinder_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   28
+  ],
+  "rows": 3
+ },
+ "monster/puppet_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/puppet_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/puppet_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/puppet_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ }
+}

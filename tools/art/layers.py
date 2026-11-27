@@ -501,6 +501,18 @@ MATS: dict[str, Mat] = {
     "N": Mat((MAROON, BRICK, EMBER), 1, A_PLAIN, 2),    # sash
     "Z": Mat((STEEL, IRON, RIME), 1, A_PLAIN, 3, False),  # studs, clasp
     "U": Mat((BARK, LEATHER, TAN), 1, A_PLAIN, 1),      # quiver
+    # Mender: maul, lamp, stole
+    "H": Mat((DEEP, SLATE, IRON, RIME), 2, A_PLAIN, 2),  # maul head (iron)
+    "lg": Mat((DEEP, SLATE, ICE), 1, A_PLAIN, 3),       # lamp glass (unlit: the game draws the light)
+    "sl": Mat((ICE, RIME, WHITE), 1, A_PLAIN, 2),       # stole
+    "ma": Mat((SLATE, STEEL, IRON), 1, A_PLAIN, 2),     # mail capelet
+    "K2": Mat((LEATHER, TAN), 1, A_CLOTH, 2, False),    # vestment, lit
+    "k2": Mat((LEATHER, TAN), 0, A_CLOTH, 2, False),    # vestment, shaded
+    # Caster: focus, robe, soul trim
+    "X": Mat((SOUL_DARK, SOUL_LIGHT, WHITE), 1, A_PLAIN, 3),   # focus crystal
+    "y": Mat((SOUL_DARK, SOUL_LIGHT, WHITE), 2, A_PLAIN, 3),   # focus crystal, flaring
+    "ut": Mat((DEEP, SOUL_DARK, SOUL_LIGHT), 1, A_PLAIN, 3),   # soul trim
+    "uT": Mat((DEEP, SOUL_DARK, SOUL_LIGHT), 1, A_PLAIN, 2),   # soul sleeve cuff
 }
 
 
@@ -897,6 +909,66 @@ class Weapon:
 
 AXE = Weapon(AXE0, AXE45, (4, 9), (2, 7))
 SWORD = Weapon(SWORD0, SWORD45, (1, 7), (1, 6))
+
+MAUL0 = [           # the Mender's two-handed maul, pointing up; lower hand (3, 8), upper hand 3 up the haft
+    ".HHGHH.",
+    "HHHGHHH",
+    "HHHGHHH",
+    ".HHGHH.",
+    "...g...",
+    "...g...",
+    "...g...",
+    "...g...",
+    "...g...",
+    "...g...",
+    "...G...",
+]
+MAUL45 = [          # pointing up-right: the 7 x 4 head turned 45 degrees; lower hand (3, 8)
+    ".......HH.....",
+    "......HHHH....",
+    ".....HHHHHG...",
+    "......HHHGHH..",
+    ".......HGHHHH.",
+    "......g.HHHH..",
+    ".....g...HH...",
+    "....g.........",
+    "...g..........",
+    "..g...........",
+    ".G............",
+]
+FOCUS0 = [          # the Caster's focus: a soul crystal on a short brass-bound rod; grip (1, 7)
+    ".X.",
+    "XXX",
+    "XXX",
+    "XXX",
+    ".X.",
+    "GGG",
+    ".w.",
+    ".g.",
+    ".g.",
+    ".G.",
+]
+FOCUS45 = [         # pointing up-right; grip (1, 7)
+    "......XX.",
+    ".....XXXX",
+    "....XXXX.",
+    "....XXX..",
+    "...G.....",
+    "..G......",
+    "..w......",
+    ".g.......",
+    "G........",
+]
+
+MAUL = Weapon(MAUL0, MAUL45, (3, 8), (3, 8))
+FOCUS = Weapon(FOCUS0, FOCUS45, (1, 7), (1, 7))
+DIR8 = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]
+
+
+def up_haft(hand: tuple, angle: int, n: int) -> tuple:
+    """The point n haft steps from `hand` towards the head of a weapon held at `angle` (second hand)."""
+    dx, dy = DIR8[angle % 8]
+    return (hand[0] + dx * n, hand[1] + dy * n)
 
 
 def _as_arr(rows: list[str]) -> np.ndarray:
@@ -1521,7 +1593,303 @@ def ranger(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCe
     return cell
 
 
-GEAR = {"vanguard": vanguard, "striker": striker, "ranger": ranger}
+def remapped(wp: Weapon, table: dict) -> Weapon:
+    """The same weapon with some material characters swapped (a flaring crystal, a tier's metal)."""
+    def sub(rows):
+        return ["".join(table.get(ch, ch) for ch in r) for r in rows]
+    return Weapon(sub(wp.g0), sub(wp.g45), wp.grip0, wp.grip45)
+
+
+def body_fill(body: np.ndarray) -> np.ndarray:
+    """The body's painted pixels (its own Ink outline excluded)."""
+    return (body[..., 3] > 0) & ~np.all(body[..., :3] == np.array(INK[:3]), axis=-1)
+
+
+def garment(g: np.ndarray, body: np.ndarray) -> np.ndarray:
+    """Shade a worn garment grid and outline it only where it stands out past the body, so a robe or a
+    tabard laid over the tunic gets no Ink line across the belt."""
+    img = shade(g)
+    m = img[..., 3] > 0
+    ring = pixel.dilate(m) & ~m
+    img[ring & ~body_fill(body)] = (*INK[:3], A_PLAIN)
+    return img
+
+
+def skirt_grid(body: np.ndarray, pose: Pose, hem: int, flare: int = 1, sway: int = 0) -> np.ndarray:
+    """A garment over the legs: each row from the hip down to `hem` is filled between the outermost
+    body pixels seen so far, so it covers both legs and the gap and widens with the stride. The hem
+    row flares by `flare` px and `sway` moves it sideways (walk). Lit on the left, shaded on the right."""
+    g = grid()
+    fill = body_fill(body)
+    hip = 24 + pose.dy
+    x0, x1 = F, -1
+    for y in range(hip, min(hem, F - 2) + 1):
+        xs = np.nonzero(fill[y])[0]
+        if len(xs):
+            x0, x1 = min(x0, int(xs.min())), max(x1, int(xs.max()))
+        if x1 < 0:
+            continue
+        a, b = x0, x1
+        if y == hem:
+            a, b = a - flare + sway, b + flare + sway
+        split = a + (2 * (b - a + 1)) // 3
+        for xx in range(a, b + 1):
+            put(g, xx, y, "K2" if xx < split else "k2")
+    return g
+
+
+def tunic_top(body: np.ndarray, rows: int) -> np.ndarray:
+    """Mask of the tunic's top `rows` rows (a capelet or a collar follows the body's pose)."""
+    cloth = body[..., 3] == A_CLOTH
+    ys = np.nonzero(cloth)[0]
+    m = np.zeros(cloth.shape, bool)
+    if len(ys):
+        top = ys.min()
+        m[top:top + rows] = cloth[top:top + rows]
+    return m
+
+
+def lamp_piece(at: tuple) -> np.ndarray:
+    """The Mender's small brass lamp, hung from its ring at `at`. Unlit: the game draws its light."""
+    g = grid()
+    put_rows(g, [".G.", "GGG"], at[0] - 1, at[1])
+    for yy in (2, 3):
+        for xx in (-1, 0, 1):
+            put(g, at[0] + xx, at[1] + yy, "lg")
+    put_rows(g, ["GGG"], at[0] - 1, at[1] + 4)
+    return piece(g)
+
+
+# ---- Mender: two-handed maul, mail capelet, white tabard, the lamp ----------------------------
+# Light attack is a sweep across the front (the maul's 120 degree arc); heavy is an overhead slam.
+# Cast lifts the lamp (Mend and the essence actives); the maul rests on its head.
+
+def mender_dress(cell: GearCell, body: np.ndarray, view: str, pose: Pose, lamp: bool, sway: int = 0) -> None:
+    d, x = pose.dy, pose.dx
+    cap = armour_from_tunic(body, "mail", view)
+    cap[~tunic_top(body, 3)] = 0
+    cell.add(cap, "worn")
+    if pose.kind != "std":
+        return
+    cell.add(garment(skirt_grid(body, pose, 26 + d, 1, sway), body), "worn")
+    tg = grid()
+    if view == "down":
+        # the white stole down the front, with the brass lamp badge on the chest
+        for y in range(18 + d, 28 + d):
+            put(tg, 15, y, "sl")
+            put(tg, 16, y, "sl")
+        put(tg, 15, 20 + d, "G")
+        put(tg, 16, 20 + d, "G")
+    elif view == "side":
+        for y in range(18 + d, 28 + d):
+            put(tg, 17 + x + (1 if y > 24 + d else 0), y, "sl")
+    if view != "up":
+        cell.add(garment(tg, body), "worn")
+    if lamp and view != "side":
+        cell.add(lamp_piece((21 if view == "down" else 10, 23 + d)), "worn")
+
+
+# Maul angles per frame: (lower-hand position, angle). The upper hand sits up the haft.
+MENDER_ATTACK = {      # a sweep across the front, right to left
+    "down": [((9, 19), 7), ((11, 21), 5), ((19, 21), 3), ((20, 22), 2)],
+    "up": [((20, 22), 3), ((21, 17), 1), ((12, 17), 7), ((11, 20), 6)],
+    "side": [((14, 21), 6), ((17, 22), 5), ((20, 20), 2), ((20, 22), 3)],
+}
+MENDER_HEAVY = {       # an overhead slam into the floor
+    "down": [((10, 23), 5), ((8, 18), 7), ((15, 21), 4), ((15, 22), 4)],
+    "up": [((21, 23), 3), ((22, 17), 0), ((19, 16), 1), ((19, 17), 1)],
+    "side": [((13, 23), 5), ((12, 19), 7), ((21, 22), 3), ((21, 23), 3)],
+}
+
+
+def mender(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCell:
+    cell = GearCell(view, body)
+    if pose.kind == "lying":
+        return cell
+    d, x = pose.dy, pose.dx
+    mender_dress(cell, body, view, pose, lamp=(anim != "cast"), sway=[0, 1, 0, -1][f] if anim == "walk" else 0)
+    R, L = swing_hands(view, pose, anim, f)
+    two = False                       # L hand on the haft as well
+    lamp_at = None
+    # idle and cast: the maul rests on its head beside the right foot, the hand on the pommel;
+    # walk: shouldered (down, up), carried low and forward (side)
+    maul = 4
+    if view == "down":
+        if anim == "cast":
+            R = Arm((8, 21))
+        elif anim in ("idle", "walk"):
+            R, maul = Arm(off((10, 21), 0, d)), 7
+    elif view == "up":
+        if anim == "cast":
+            R = Arm((24, 21))
+        elif anim in ("idle", "walk"):
+            R, maul = Arm(off((21, 21), 0, d)), 1
+    else:
+        if anim == "cast":
+            R = Arm((22, 21))
+        elif anim in ("idle", "walk"):
+            R, maul = Arm(off((19, 22), x, d)), 3
+            if anim == "walk":
+                L = Arm(off(L.hand, 3, -1))
+            else:
+                L = Arm(off((17, 22), x, d))
+
+    if anim == "cast":
+        lamp_at = L.hand
+    elif anim in ("attack", "heavy"):
+        two = True
+        hand, maul = pick((MENDER_ATTACK if anim == "attack" else MENDER_HEAVY)[view], f)
+        R = Arm(off(hand, x, 0))
+    elif anim == "roll":
+        if pose.kind in ("ball", "ball2"):
+            two = True
+            R, maul = (Arm((12, 27)), 2) if view != "side" else (Arm((15, 27)), 2)
+        else:
+            maul = 7 if view != "up" else 1
+            R = Arm(off(R.hand, 0, -2))
+    elif anim == "death":
+        maul = pick([5, 6, 6], f)
+        if f == 0:
+            R = Arm((8, 22))
+
+    if two:
+        h2 = up_haft(R.hand, maul, 3 if maul % 2 == 0 else 2)
+        sh = SHOULDER[view]["L"]
+        elbow = None
+        if view != "side" and abs(h2[0] - sh[0]) > 6 and h2[1] < 22:
+            # the far hand crosses the chest: bend the arm under the chin, never across the face
+            elbow = ((sh[0] + h2[0]) // 2, max(22, h2[1] + 3) + d)
+        L = Arm(h2, elbow)
+    mp = weapon_piece(MAUL, maul, R.hand)
+    if view == "side":
+        add_arm(cell, view, pose, "L", L, "c", "x")
+        if lamp_at is not None:
+            cell.add(lamp_piece(off(lamp_at, 0, 2)), "held")
+        cell.add(mp, "held")
+        add_arm(cell, view, pose, "R", R, "c", "x")
+        add_hand(cell, view, "R", R)
+        if two:
+            add_hand(cell, view, "L", L)
+    else:
+        cell.add(mp, "held")
+        add_arm(cell, view, pose, "R", R, "c", "x")
+        add_hand(cell, view, "R", R)
+        add_arm(cell, view, pose, "L", L, "c", "x")
+        add_hand(cell, view, "L", L)
+        if lamp_at is not None:
+            cell.add(lamp_piece(off(lamp_at, 0, 2)), "held")
+    return cell
+
+
+# ---- Caster: focus, robe with soul trim ------------------------------------------------------
+# Attack throws Spark (a thrust of the focus); heavy gathers with both hands and releases.
+
+def caster_dress(cell: GearCell, body: np.ndarray, view: str, pose: Pose, sway: int = 0) -> None:
+    d, x = pose.dy, pose.dx
+    if pose.kind == "std":
+        hem = 28 + d
+        cell.add(garment(skirt_grid(body, pose, hem, 1, sway), body), "worn")
+        tg = grid()
+        fill = body_fill(body)
+        # sash over the belt, its tails, the collar and the robe's front opening
+        belt = 23 + d
+        for xx in range(F):
+            if fill[belt, xx]:
+                put(tg, xx, belt, "ut")
+        if view == "down":
+            for y in range(belt + 1, belt + 4):
+                put(tg, 13, y, "ut")
+            for y in range(18 + d, hem):
+                if y != belt:
+                    put(tg, 16, y, "ut")
+        elif view == "side":
+            for y in range(belt + 1, belt + 4):
+                put(tg, 12 + x, y, "ut")
+        cell.add(garment(tg, body), "worn")
+        hg = grid()
+        sk = garment(skirt_grid(body, pose, hem, 1, sway), body)
+        ys, xs = np.nonzero(sk[..., 3] > 0)
+        for yy, xx in zip(ys, xs):
+            if yy == hem and not np.all(sk[yy, xx, :3] == np.array(INK[:3])):
+                put(hg, int(xx), int(yy), "ut")
+        cell.add(shade(hg), "worn")
+    col = tunic_top(body, 1)
+    cg = grid()
+    for yy, xx in zip(*np.nonzero(col)):
+        put(cg, int(xx), int(yy), "ut")
+    cell.add(shade(cg), "worn")
+
+
+def caster(anim: str, view: str, f: int, pose: Pose, body: np.ndarray) -> GearCell:
+    cell = GearCell(view, body)
+    if pose.kind == "lying":
+        return cell
+    d, x = pose.dy, pose.dx
+    caster_dress(cell, body, view, pose, sway=[0, 1, 0, -1][f] if anim == "walk" else 0)
+    R, L = swing_hands(view, pose, anim, f)
+    ang = 0
+    flare = anim == "idle" and f == 1
+    both = False
+    if view == "side" and anim in ("idle", "walk", "roll"):
+        L = Arm(off((17, 22), x, d) if anim != "walk" else off(L.hand, 3, -1))
+        ang = 3                       # carried low and forward, the crystal clear of the face
+    if anim == "attack":
+        flare = f in (1, 2)
+        if view == "down":
+            R, ang = pick([(Arm((7, 16), (7, 19)), 7), (Arm((12, 25)), 4), (Arm((12, 25)), 4), (Arm((10, 23)), 5)], f)
+            L = pick([Arm((21, 21)), Arm((21, 23)), Arm((21, 23)), L], f)
+        elif view == "up":
+            R, ang = pick([(Arm((24, 15), (23, 18)), 1), (Arm((21, 13)), 1), (Arm((21, 13)), 1), (Arm((22, 17)), 1)], f)
+        else:
+            R, ang = pick([(Arm((12, 17), (13, 19)), 7), (Arm((23, 20)), 2), (Arm((23, 20)), 2), (Arm((20, 22)), 2)], f)
+            R = Arm(off(R.hand, x, 0), R.elbow and off(R.elbow, x, 0))
+    elif anim == "heavy":
+        both = True
+        flare = f >= 1
+        # gather at the right hip with both hands, then thrust it out
+        if view == "down":
+            R, ang = pick([(Arm((9, 24)), 7), (Arm((8, 23)), 7), (Arm((14, 25)), 4), (Arm((14, 25)), 4)], f)
+            L = pick([Arm((12, 25), (17, 25)), Arm((11, 24), (16, 25)), Arm((17, 25)), Arm((17, 25))], f)
+        elif view == "up":
+            R, ang = pick([(Arm((22, 24)), 1), (Arm((23, 23)), 1), (Arm((21, 13)), 1), (Arm((21, 13)), 1)], f)
+            L = pick([Arm((19, 25), (14, 25)), Arm((20, 24), (15, 25)), Arm((19, 15)), Arm((19, 15))], f)
+        else:
+            R, ang = pick([(Arm((13, 24)), 6), (Arm((12, 23)), 6), (Arm((23, 20)), 2), (Arm((23, 20)), 2)], f)
+            L = pick([Arm((15, 24)), Arm((14, 23)), Arm((22, 21)), Arm((22, 21))], f)
+    elif anim == "cast":
+        flare = f == 1
+        if view == "side":
+            ang = 2
+    elif anim == "roll" and pose.kind in ("ball", "ball2"):
+        ang = 2
+    elif anim == "death":
+        ang = pick([5, 6, 6], f)
+
+    if view == "down" and anim in ("idle", "walk"):
+        R = Arm(off(R.hand, -1, 1))       # held out at the side, the crystal clear of the sleeve
+    wp = remapped(FOCUS, {"X": "y"}) if flare else FOCUS
+    fp = weapon_piece(wp, ang, R.hand)
+    # the focus goes over the sleeve and under the fingers, so the crystal always shows
+    if view == "side":
+        add_arm(cell, view, pose, "L", L, "c", "uT", 2)
+        add_arm(cell, view, pose, "R", R, "c", "uT", 2)
+        cell.add(fp, "held")
+        add_hand(cell, view, "R", R)
+        if both:
+            add_hand(cell, view, "L", L)
+    else:
+        add_arm(cell, view, pose, "R", R, "c", "uT", 2)
+        cell.add(fp, "held")
+        add_hand(cell, view, "R", R)
+        add_arm(cell, view, pose, "L", L, "c", "uT", 2)
+        add_hand(cell, view, "L", L)
+    return cell
+
+
+GEAR = {"vanguard": vanguard, "striker": striker, "ranger": ranger, "mender": mender, "caster": caster}
+# The full game's five classes. style.CLASSES lists the slice's three; the two that ship later are
+# added here so the shared list does not change under the slice.
+CLASSES = list(style.CLASSES) + [c for c in ("mender", "caster") if c not in style.CLASSES]
 
 
 # =====================================================================================
@@ -1668,6 +2036,10 @@ def bust_gear(cls: str) -> np.ndarray:
         for (sx, sy) in ((26, 50), (37, 50), (28, 54), (35, 54)):
             put(torso, sx, sy, "Z")
         cell.add(outlined(shade_bust(torso)), "worn")
+    elif cls == "mender":
+        bust_mender(cell, torso)
+    elif cls == "caster":
+        bust_caster(cell, torso)
     else:
         qg = grid(B, B)
         for i, qx in enumerate((6, 9, 12)):
@@ -1692,6 +2064,60 @@ def bust_gear(cls: str) -> np.ndarray:
     return cell.render()
 
 
+def bust_mender(cell: BustCell, torso: np.ndarray) -> None:
+    """Tunic, a mail capelet over the shoulders, the white tabard with its brass lamp badge, and the
+    maul's head over the right shoulder."""
+    cell.add(outlined(shade_bust(torso)), "worn")
+    cap = grid(B, B)
+    m = pixel.polygon_mask(B, B, [(9, 56), (12, 50), (20, 46.5), (44, 46.5), (52, 50), (55, 56), (46, 54),
+                                  (32, 53), (18, 54)], ss=4)
+    for y, x in zip(*np.nonzero(m)):
+        ring = (y // 2) % 2 == 0 and ((x // 2) + (y // 4)) % 2 == 0
+        light = x < 40
+        cap[y, x] = ("Ms" if ring else "Ml") if light else ("Md" if ring else "Ms")
+    cell.add(outlined(shade_bust(cap)), "worn")
+    tab = grid(B, B)
+    for y in range(47, 64):
+        for x in range(27, 37):
+            tab[y, x] = "Sl" if x < 34 else "Sd"
+    for y, x in ((55, 31), (55, 32), (56, 30), (56, 31), (56, 32), (56, 33), (57, 30), (57, 33),
+                 (58, 30), (58, 33), (59, 30), (59, 31), (59, 32), (59, 33)):
+        tab[y, x] = "Gb"
+    cell.add(outlined(shade_bust(tab)), "worn")
+    a, _ = oriented(MAUL, 7)
+    rows = ["".join(r) for r in a]
+    cell.add(place64(scaled_piece(small_grid(rows)), -3, 14), "worn")      # over the shoulder, behind the head
+
+
+BUST_FOCUS = [      # the portrait's focus, drawn larger than the sprite's (doubled with Scale2x)
+    "..y..",
+    ".yyy.",
+    "yyyyy",
+    "yyyyy",
+    ".yyy.",
+    "..y..",
+    ".GGG.",
+    "..g..",
+    "..g..",
+    "..G..",
+]
+
+
+def bust_caster(cell: BustCell, torso: np.ndarray) -> None:
+    """The robe with its soul-trimmed collar and front, and the focus held up at the right."""
+    cell.add(outlined(shade_bust(torso)), "worn")
+    # the soul-trimmed shoulders of the robe: a band from each shoulder down to the opening
+    tg = grid(B, B)
+    for side in (-1, 1):
+        pts = [(32 + side * 2, 64), (32 + side * 2, 52), (32 + side * 9, 47), (32 + side * 13, 47),
+               (32 + side * 5, 53), (32 + side * 5, 64)]
+        m = pixel.polygon_mask(B, B, pts, ss=4)
+        for y, x in zip(*np.nonzero(m)):
+            tg[y, x] = "Tu"
+    cell.add(outlined(shade_bust(tg)), "worn")
+    cell.add(place64(scaled_piece(small_grid([r.replace("y", "X") for r in BUST_FOCUS])), 44, 30), "held")
+
+
 def place64(img: np.ndarray, x: int, y: int) -> np.ndarray:
     out = pixel.canvas(B, B)
     style.stamp(out, img, x, y)
@@ -1703,6 +2129,7 @@ BUST_MATS = {
     "Ml": (IRON, A_PLAIN), "Ms": (STEEL, A_PLAIN), "Md": (SLATE, A_PLAIN),
     "J": (LEATHER, A_PLAIN), "j": (BARK, A_PLAIN), "Z": (RIME, A_PLAIN),
     "C": (TAN, A_CLOTH), "c2": (LEATHER, A_CLOTH),
+    "Sl": (RIME, A_PLAIN), "Sd": (ICE, A_PLAIN), "Gb": (EMBER, A_PLAIN), "Tu": (SOUL_DARK, A_PLAIN),
 }
 
 
@@ -1777,7 +2204,7 @@ def build() -> None:
     for race in style.RACES:
         pixel.save(style.strip(head_cells(race)), LAYERS / f"head_{race}.png")
         pixel.save(bust_head(race), LAYERS / f"bust_{race}.png")
-    for cls in style.CLASSES:
+    for cls in CLASSES:
         for anim, img in build_gear(cls, body).items():
             pixel.save(img, LAYERS / f"gear_{cls}_{anim}.png")
         pixel.save(bust_gear(cls), LAYERS / f"bust_gear_{cls}.png")
@@ -1792,7 +2219,7 @@ def build() -> None:
         "head_frames": HEAD_FRAMES,
         "head_neck": [list(NECK[i]) for i in range(4)],
         "races": style.RACES,
-        "classes": style.CLASSES,
+        "classes": CLASSES,
         "body": body_meta,
         "bust": {"size": [64, 64]},
     }

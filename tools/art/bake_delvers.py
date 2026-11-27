@@ -25,7 +25,7 @@ import numpy as np
 
 import pixel
 import style
-from layers import ANIMS, LAYERS, PIVOT, A_CLOTH, A_HAIR, A_PLAIN, A_SKIN, UNWORN, WORN
+from layers import ANIMS, CLASSES, LAYERS, PIVOT, A_CLOTH, A_HAIR, A_PLAIN, A_SKIN, UNWORN, WORN
 
 F = 32
 FPS = {"idle": 3, "walk": 8, "attack": 12, "heavy": 10, "roll": 12, "cast": 8, "death": 8}
@@ -37,6 +37,8 @@ BACKDROP = {
     "vanguard": (style.DEEP, style.SLATE, style.STEEL),
     "striker": (style.DEEP, style.MAROON, style.BRICK),
     "ranger": (style.DEEP, style.PINE, style.GOBLIN),
+    "mender": (style.DEEP, style.ICE, style.RIME),
+    "caster": (style.DEEP, style.SOUL_DARK, style.SOUL_LIGHT),
 }
 
 
@@ -211,7 +213,7 @@ def build() -> None:
     cache: dict[str, np.ndarray] = {}
     for anim, _ in ANIMS:
         cache[f"body_{anim}"] = load(f"body_{anim}")
-        for cls in style.CLASSES:
+        for cls in CLASSES:
             cache[f"gear_{cls}_{anim}"] = load(f"gear_{cls}_{anim}")
     for race in style.RACES:
         cache[f"head_{race}"] = load(f"head_{race}")
@@ -220,7 +222,7 @@ def build() -> None:
     baked: dict[tuple, np.ndarray] = {}
     report: list[str] = []
     for race in style.RACES:
-        for cls in style.CLASSES:
+        for cls in CLASSES:
             for anim, n in ANIMS:
                 img = bake_sheet(race, cls, anim, man, cache, report)
                 for name in style.RESERVED:
@@ -267,10 +269,41 @@ def mock_scene(baked: dict, atlas: str, fallback, pairs: list, look: int = 0) ->
     return img
 
 
+def class_sheet(cls: str, baked: dict, samples: tuple = ("human", "dwarf")) -> str:
+    """One class on its own: every race in every view, every animation of two races, the portraits."""
+    import sheet
+
+    s = sheet.Sheet(f"delvers_{cls}", width=1400)
+    s.title(f"{cls}: every race, idle in three rows, 3x")
+    for race in style.RACES:
+        s.add(apply_look(baked[(race, cls, "idle")], 0), race)
+    for race in samples:
+        s.title(f"{cls}: every animation, {race}, 3x")
+        for anim, _ in ANIMS:
+            s.add(apply_look(baked[(race, cls, anim)], 0), anim)
+    s.title(f"{cls}: walk down, side, up at 1x (cave and snow), looks 0 to 3 at 2x")
+    pairs = [(r, cls) for r in style.RACES]
+    for r in range(3):
+        row = style.strip([apply_look(baked[p + ("walk",)][r * F:(r + 1) * F, 0:F], 0) for p in pairs])
+        s.add(row, ["down", "side", "up"][r], k=1)
+        s.add(row, "snow", k=1, bg=sheet.BG_SNOW)
+    for lk in range(4):
+        s.add(apply_look(baked[("elf", cls, "walk")], lk), style.LOOKS[lk]["name"], k=2)
+    s.title(f"{cls}: portraits, 2x")
+    for race in style.RACES:
+        s.add(pixel.load(style.SPRITES / "ui" / f"portrait_{race}_{cls}.png"), race, k=2)
+    s.title("In place beside the other classes, 2x")
+    s.add(mock_scene(baked, "lantern_caves_atlas", style.DEEP,
+                     [("human", c) for c in CLASSES] + [("dwarf", cls)]), "cave", k=2)
+    return s.save()
+
+
 def contact_sheets(baked: dict) -> None:
     import sheet
 
-    pairs = [(r, c) for r in style.RACES for c in style.CLASSES]
+    pairs = [(r, c) for r in style.RACES for c in CLASSES]
+    for cls in CLASSES[3:]:
+        print(class_sheet(cls, baked))
     s = sheet.Sheet("delvers", width=1400)
     s.title("All pairs walking down, 3x")
     for race, cls in pairs:
