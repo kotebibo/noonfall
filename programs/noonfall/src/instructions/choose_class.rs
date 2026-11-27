@@ -31,8 +31,8 @@ pub fn valid_name(name: &[u8; NAME_LEN]) -> bool {
 pub fn handle_choose_class(ctx: Context<ChooseClass>, class: u8, name: [u8; NAME_LEN], look: u8) -> Result<()> {
     let character = &mut ctx.accounts.character;
     require!(character.state == STATE_DEALT, NoonfallError::NotDealt);
-    // Mender (4) and Caster (5) come later.
-    require!((CLASS_FIRST..=CLASS_LAST_AVAILABLE).contains(&class), NoonfallError::ClassNotAvailable);
+    // Every class classes.json defines; the slice plays 1 to 3, Mender (4) and Caster (5) follow.
+    require!((CLASS_FIRST..=MAX_CLASS).contains(&class), NoonfallError::ClassNotAvailable);
     require!(valid_name(&name) && look < LOOK_COUNT, NoonfallError::InvalidChoice);
 
     character.class = class;

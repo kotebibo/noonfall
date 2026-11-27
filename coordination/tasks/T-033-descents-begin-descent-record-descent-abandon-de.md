@@ -2,9 +2,9 @@
 id: T-033
 title: "Descents: begin_descent, record_descent, abandon_descent and death for ever"
 lane: chain
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude (loan for Nutsa)"
+claimed: 2026-11-27 23:15 UTC
 touches: [programs/]
 depends: [T-032]
 ---

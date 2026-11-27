@@ -249,6 +249,10 @@ fn constants_match_game_data() {
     for (id, number) in [("vanguard", 1), ("striker", 2), ("ranger", 3), ("mender", 4), ("caster", 5)] {
         assert_eq!(classes[id]["number"].as_u64(), Some(number), "{id}");
     }
+    // choose_class accepts exactly the numbers classes.json defines: 1 to MAX_CLASS, no gaps.
+    let mut numbers: Vec<u64> = classes.as_object().unwrap().values().map(|c| c["number"].as_u64().unwrap()).collect();
+    numbers.sort();
+    assert_eq!(numbers, (CLASS_FIRST as u64..=MAX_CLASS as u64).collect::<Vec<_>>(), "MAX_CLASS against classes.json");
     // The bands, once game/data has them (sim/T-010 adds bands.json).
     if let Ok(text) = std::fs::read_to_string(game_data("bands.json")) {
         let bands: Value = serde_json::from_str(&text).unwrap();

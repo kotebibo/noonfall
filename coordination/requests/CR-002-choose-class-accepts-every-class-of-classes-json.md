@@ -1,0 +1,28 @@
+---
+id: CR-002
+title: "choose_class accepts every class of classes.json (1 to MAX_CLASS = 5), not 1 to 3"
+from: chain
+contract: C6
+status: open
+opened: 2026-11-27 23:16 UTC
+---
+
+## What should change
+
+Asked by the lead through the coordinator on 2026-11-28 (full game: Mender and Caster are milestone 2, their art is done). C6 says 'class 1 to 3 in this version, Mender (4) and Caster (5) later (ClassNotAvailable)'. The program on chain/T-030-characters now accepts 1 to MAX_CLASS (constants.rs, one line, now 5) and refuses 0 and anything above with ClassNotAvailable; a cargo test fails if MAX_CLASS stops matching the numbers in game/data/classes.json.
+
+Proposed C6 text for the choose_class check: 'class 1 to MAX_CLASS, every number classes.json defines (5: vanguard, striker, ranger, mender, caster) (ClassNotAvailable)'.
+
+Consumers: net and client see no shape change (same instruction, same error). The sim lane should know a character of class 4 or 5 can now exist on chain: Sim.create / Delver.from_sheet must accept their sheets (classes.json has them; slice 0) or the server must refuse them in rooms until milestone 2. Client: the class screen (T-043) may offer all five.
+
+## Why
+
+TODO
+
+## Acknowledged by (tick your lane when your side is ready)
+
+- [ ] sim
+- [ ] net
+- [ ] client
+
+When every consuming lane has ticked, the requester changes docs/CONTRACTS.md and the code in one pull request and sets status: closed.

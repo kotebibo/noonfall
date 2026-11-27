@@ -403,7 +403,7 @@ fn choose_class_once_after_the_reveal() {
     w.reveal(&asset).unwrap();
 
     refused(w.choose(&stranger, &asset, 1, name("Brannoc"), 2), NoonfallError::NotOwner);
-    for class in [0, 4, 5, 6, 255] {
+    for class in [0, MAX_CLASS + 1, 255] {
         refused(w.choose(&owner, &asset, class, name("Brannoc"), 2), NoonfallError::ClassNotAvailable);
     }
     refused(w.choose(&owner, &asset, 1, name("Brannoc"), LOOK_COUNT), NoonfallError::InvalidChoice);
@@ -420,8 +420,8 @@ fn choose_class_once_after_the_reveal() {
     refused(w.choose(&owner, &asset, 2, name("Brannoc"), 3), NoonfallError::NotDealt);
     assert_eq!(w.character(&asset).class, 1);
 
-    // Each of the three classes of this version can be chosen.
-    for class in [2, 3] {
+    // Every class of classes.json can be chosen: Mender (4) and Caster (5) too.
+    for class in 2..=MAX_CLASS {
         let other = w.wallet();
         let asset = w.roll_and_reveal(&other);
         w.choose(&other, &asset, class, name("Ilse"), 0).unwrap();
