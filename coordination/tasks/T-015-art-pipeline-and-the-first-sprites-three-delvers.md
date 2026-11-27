@@ -2,7 +2,7 @@
 id: T-015
 title: "Art pipeline and the first sprites: delver layers baked to 18 race and class sheets and portraits, Goblin, cave tiles"
 lane: client
-status: in-progress
+status: review
 owner: "Konstantine+claude"
 claimed: 2026-11-27 20:04 UTC
 touches: [game/assets/, tools/art/, game/scenes/world/]
@@ -20,3 +20,4 @@ Meets C8 as amended (a delver's id is <race>_<class>, the look is a palette, ui/
 ## Notes
 
 - 2026-11-27 19:21 UTC: Rewritten by the lead for the change order of 2026-11-27 (SPEC cut; levelling and setup are the core; characters on chain from the roll; contracts C1, C3 to C8 amended and C9 to C11 added). Old title: Art pipeline and the first sprites: three delvers, Goblin, cave tiles. Three fixed delvers (one per kit) become six races by three classes.
+- 2026-11-27 21:47 UTC: Renderer on client/T-016-world: delvers by race_class with the look swapped in sprites/sprite.gdshader from looks.json, facing rows, state animation with the attack's first frame held through the wind-up, white hit flash, Ink 40% shadows, autotiled atlases, interpolation kept. art_preview.tscn shows the 18 pairs walking through four facings, the four looks, every strip, the monsters, Hoarfang and both atlases; world_checks.gd confirms every strip and portrait.
