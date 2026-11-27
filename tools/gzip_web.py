@@ -1,9 +1,16 @@
 """Writes .gz copies of the web build's big files (wasm, pck, js) for the server."""
 import gzip
 from pathlib import Path
+import shutil
 
-web = Path(__file__).resolve().parent.parent / "build" / "web"
-for f in web.iterdir():
+root = Path(__file__).resolve().parent.parent
+web = root / "build" / "web"
+# The wallet bridge loads the same locked Solana library as the server.
+vendor = web / "vendor"
+vendor.mkdir(exist_ok=True)
+shutil.copyfile(root / "server/node_modules/@solana/web3.js/lib/index.iife.min.js",
+                vendor / "solana-web3.iife.min.js")
+for f in web.rglob("*"):
     if f.suffix in (".wasm", ".pck", ".js", ".html") and not f.name.endswith(".gz"):
         data = f.read_bytes()
         out = gzip.compress(data, compresslevel=9, mtime=0)
