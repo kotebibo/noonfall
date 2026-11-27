@@ -110,6 +110,8 @@ interface Slot {
   claim: { tick: number; outcome: Outcome } | null;
   /** The tick of the slot's newest HASH; a slot reports each tick at most once, in order. */
   hashedTo: number;
+  /** The first hash per checkpoint, or null once conflicting evidence has also been kept. */
+  checkpoints: Map<number, string | null>;
   /** The newest tick the current socket has been streamed. Reset to 0 on a fresh open; advanced on every live or catch-up TICK sent. */
   streamedTo: number;
   /** True after ABSENT_TICKS silent closes: the relay stops streaming to the slot. Cleared by an INPUT or a fresh open. */
@@ -320,6 +322,9 @@ export class Relay {
     // tick that need not be a 30th. This also bounds what a client can make the relay store.
     if (frame.tick > run.tick || frame.tick <= slot.hashedTo || slot.hashedTo % HASH_EVERY !== 0) throw new ProtocolError("unexpected HASH tick");
     slot.hashedTo = frame.tick;
+    const previous = slot.checkpoints.get(frame.tick);
+    if (previous === frame.hash || previous === null) return;
+    slot.checkpoints.set(frame.tick, previous === undefined ? frame.hash : null);
     run.hashes.push({ slot: player.slot, tick: frame.tick, hash: frame.hash });
     const first = run.firstHash.get(frame.tick);
     if (first === undefined) {
@@ -425,6 +430,7 @@ export class Relay {
           missed: 0,
           claim: null,
           hashedTo: 0,
+          checkpoints: new Map(),
           streamedTo: 0,
           absent: false,
           dropped: false,

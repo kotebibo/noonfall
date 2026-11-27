@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { baseline } from "../../src/net/sheets.ts";
-import { encodeInput, FRAME_TICK } from "../../src/net/protocol.ts";
+import { encodeHash, encodeInput, FRAME_TICK } from "../../src/net/protocol.ts";
 import {
   ABSENT_TICKS,
   CLOSE_DROPPED,
@@ -223,4 +223,23 @@ test("catch-up is paced in bursts, not all at once: bounded network use", async 
 // Sanity: the FRAME_TICK constant exists, so the binary-frame exports are the ones we rely on.
 test("binary TICK frames are what catch-up resends (not a new message type)", async () => {
   assert.equal(FRAME_TICK, 0x03, "catch-up reuses the existing TICK frame, no new protocol message");
+});
+
+test("replayed checkpoints retain only the first hash and one conflicting report", async () => {
+  const { relay, room, other, clients, clock, toTick, finished } = await running();
+  const firstHash = "11".repeat(8);
+  const conflict = "22".repeat(8);
+  toTick(30);
+  relay.receive(clients[1], encodeHash(30, firstHash), true);
+  let back = clients[1];
+  for (const value of [firstHash, conflict, conflict, firstHash]) {
+    back = new FakeClient();
+    relay.open(room.code, other.token, back);
+    clock.advance(80);
+    relay.receive(back, encodeHash(30, value), true);
+  }
+  const over = Buffer.from(JSON.stringify({ t: "over", tick: 30, outcome: "clear" }));
+  relay.receive(clients[0], over, false);
+  relay.receive(back, over, false);
+  assert.deepEqual(finished[0].hashes.map((report) => report.hash), [firstHash, conflict]);
 });
