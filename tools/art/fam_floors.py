@@ -1654,16 +1654,15 @@ def rimerock():
         return img
 
     def tdet(th, seed, top):
-        img = top.copy()
+        img = top.copy()  # a thin dusting of frost, not a white cap: Steel with Ice on its lit edge
         m = fbm_mask(seed)
-        img[m] = RIME
-        img[m & ~shift(m, 1, 1)] = WHITE
-        img[m & ~shift(m, -1, -1) & ~(m & ~shift(m, 1, 1))] = ICE
+        img[m] = STEEL
+        img[m & ~shift(m, 1, 1)] = ICE
         return img
 
     def fbm_mask(seed):
         f = pixel.fbm(T, T, [8, 4, 2], [1.0, 0.6, 0.3], seed + 5)
-        m = f > 0.64
+        m = f > 0.72
         return ~pixel.clean_orphans((~m).astype(int), True, 2).astype(bool)
 
     def fdet(th, seed, face):
@@ -2327,7 +2326,7 @@ def last_door():
         return finish(l)
 
     th = theme(key="last_door", label="The Last Door", region="The Threshold", where="Floor 10, one room and the Door",
-               seed=101000, fstyle="tile", panel=8, deep_seam=True, floor=[INK, INK, DEEP, SLATE, STEEL],
+               seed=101000, fstyle="tile", panel=8, deep_seam=True, floor=[INK, DEEP, DEEP, SLATE, STEEL],
                fkinds=["plain", "speck", "crack", "patchy"],
                top=[INK, INK, INK, DEEP], tstyle="slab", face=[INK, DEEP, SLATE, STEEL], lip=STEEL, wstyle="slab",
                rock=OB, gate=("slab", (STEEL, SLATE, DEEP)), d0=d0, d1=d1, tdet=tdet, fdet=fdet,

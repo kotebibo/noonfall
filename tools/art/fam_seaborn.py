@@ -271,6 +271,27 @@ def colossus_legs(C):
 
 def colossus_torso(C):
     r, u, B = C.r, C.u, C.B
+    # a wading giant: broad shoulders, a chest in two plates, ribs, a belt of weed at the waterline
+    if not C.side:
+        for sx in (-1, 1):
+            r.ellipse("sea", B[0] + sx * 4.6 * u, B[1] - 3.6 * u, 3.4 * u, 2.6 * u, 2.1, a=sx * 0.35, sep=True)
+        if C.front:
+            for sx in (-1, 1):
+                r.ellipse("sea", B[0] + sx * 2.2 * u, B[1] - 1.4 * u, 2.8 * u, 2.4 * u, 2.2, sep=True)
+            for k in range(3):
+                r.line(DEEP, B[0] - 2.4 * u, B[1] + 1.8 * u + k * 1.4 * u, B[0] + 2.4 * u, B[1] + 1.8 * u + k * 1.4 * u, 2.3)
+            r.line(DEEP, B[0], B[1] - 3.0 * u, B[0], B[1] + 5.0 * u, 2.3)
+        else:
+            r.line(SLATE, B[0], B[1] - 4.0 * u, B[0], B[1] + 5.0 * u, 2.3)
+            for k in range(3):
+                r.line(DEEP, B[0] - 4.0 * u, B[1] - 2.0 * u + k * 2.2 * u, B[0] - 1.0 * u, B[1] - 1.4 * u + k * 2.2 * u, 2.3)
+                r.line(DEEP, B[0] + 4.0 * u, B[1] - 2.0 * u + k * 2.2 * u, B[0] + 1.0 * u, B[1] - 1.4 * u + k * 2.2 * u, 2.3)
+    else:
+        r.ellipse("sea", B[0] + 1.6 * u, B[1] - 1.2 * u, 3.4 * u, 3.4 * u, 2.2, sep=True)
+        for k in range(3):
+            r.line(DEEP, B[0] - 1.0 * u, B[1] + 1.8 * u + k * 1.4 * u, B[0] + 3.0 * u, B[1] + 1.8 * u + k * 1.4 * u, 2.3)
+    for k in range(7):
+        r.dot(PINE if k % 2 else GOBLIN, B[0] - 6.0 * u + k * 2.0 * u, B[1] + 5.4 * u, 2.9)
     # barnacle crusts and a coral growth
     spots = ((-3.4, -3.6), (3.0, -2.4), (-1.0, 1.4), (3.6, 3.0), (-3.8, 2.4)) if not C.side else ((-2.4, -3.6), (1.6, -2.0), (-1.0, 2.0))
     for dx, dy in spots:
@@ -284,7 +305,13 @@ def colossus_torso(C):
 
 def colossus_head(C):
     r, u, H = C.r, C.u, C.H
-    r.ellipse("sea", *H, 3.6 * u, 3.2 * u, 5.0, sep=True)
+    r.ellipse("sea_dark", H[0], H[1] + 3.2 * u, 3.0 * u, 2.2 * u, 4.9)  # the neck, so the head stands clear of the shoulders
+    r.ellipse("sea", *H, 3.4 * u, 3.1 * u, 5.0, sep=True)
+    if C.facing != "up":  # a heavy brow shelf and a weed beard
+        bx = H[0] + (1.0 * u if C.side else 0.0)
+        r.line(DEEP, bx - 3.0 * u, H[1] - 1.2 * u, bx + 3.0 * u, H[1] - 1.2 * u, 5.3)
+        for k in range(5):
+            r.dot(PINE if k % 2 else GOBLIN, bx - 2.4 * u + k * 1.2 * u, H[1] + 3.0 * u + (k % 2), 5.3)
     # a brow ridge of barnacles, weed for hair
     for k in range(4):
         r.dot(PINE if k % 2 else GOBLIN, H[0] - 3.0 * u + k * 2.0 * u, H[1] - 3.4 * u, 5.3)
@@ -300,7 +327,7 @@ def colossus_head(C):
 
 
 def anchor(r, hand, ang, z, u):
-    ln = fit_len(r, hand, ang, 11.0 * u, margin=8.0)
+    ln = fit_len(r, hand, ang, 13.0 * u, margin=6.0)
     tip = polar(hand, ang, ln)
     r.capsule("se_iron", *polar(hand, ang + math.pi, 2.0 * u), *tip, 0.8 * u, 0.8 * u, z, cast=False)
     nx, ny = -math.sin(ang), math.cos(ang)
@@ -320,12 +347,12 @@ def colossus_hand(C, hand, kind, z, sx):
 
 
 def colossus_pad(C, sh, z, kind):
-    C.r.ellipse("sea", sh[0], sh[1] - 0.4 * C.u, 3.2 * C.u, 2.8 * C.u, z, sep=True)
+    C.r.ellipse("sea_dark", sh[0], sh[1] - 0.4 * C.u, 2.6 * C.u, 2.2 * C.u, z, sep=True)
     C.r.dot(RIME, sh[0] - 1.0 * C.u, sh[1] - 1.6 * C.u, z + 0.1)
 
 
-COLOSSUS = dict(W=48, H=48, base=45, u=1.5, skin="sea", dark="sea_dark", arm="sea_dark", ty=-11.0, trx=6.6, try_=6.0, hy0=-20.0,
-                hrx=3.6, hry=3.2, sw=7.0, sy0=-15.4, nolegs=True, hand_ymin=10.0, arm_l1=4.4, arm_l2=4.8, arm_r=2.2,
+COLOSSUS = dict(W=48, H=48, base=45, u=1.5, skin="sea", dark="sea_dark", arm="sea", ty=-11.0, trx=5.4, try_=6.0, hy0=-21.0,
+                hrx=3.6, hry=3.2, sw=6.4, sy0=-15.4, nolegs=True, hand_ymin=10.0, arm_l1=5.2, arm_l2=5.6, arm_r=1.9,
                 head_fwd=1.6, legs=colossus_legs, torso=colossus_torso, head=colossus_head, hand=colossus_hand,
                 shoulder_pad=colossus_pad, hgt=22.0)
 
@@ -336,7 +363,7 @@ def colossus_frame(facing, P):
 
 def colossus_poses(anim, facing):
     u = 1.5
-    rest = dict(wh=(3.6, 6.2), oh=(3.6, 6.2))
+    rest = dict(wh=(3.2, -2.6), oh=(3.6, 6.2))  # the anchor-hammer propped upright at the shoulder
     if anim == "idle":
         return [dict(rest, ripple=0), dict(rest, ripple=2, by=0.5 * u, hy=0.3 * u)]
     if anim == "move":  # he never walks: he sways in the swell
@@ -350,88 +377,151 @@ def colossus_poses(anim, facing):
 
 
 # ================================================================ Rotgull Serpent (48 x 48)
+def _scales(r, pts, rad, z, step=2.2):
+    """Scale marks along a chain: staggered dark crescents with a pale glint, so the hide reads as scaled."""
+    k = 0
+    for (x0, y0), (x1, y1), r0, r1 in zip(pts, pts[1:], rad, rad[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / step))
+        nx, ny = -(y1 - y0), (x1 - x0)
+        ln = math.hypot(nx, ny) or 1.0
+        nx, ny = nx / ln, ny / ln
+        for i in range(n):
+            f = i / n
+            x, y, ra = x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, r0 + (r1 - r0) * f
+            off = (0.45 if (k + i) % 2 else -0.15) * ra
+            r.dot(SLATE, x + nx * off, y + ny * off, z)
+            r.dot(ICE, x + nx * (off + 0.9) - 1.0, y + ny * (off + 0.9) - 1.0, z)
+        k += 1
+
+
 def serpent_frame(facing: str, P: dict) -> np.ndarray:
-    """Pose keys: sway (-1..1), rise (px), head (hx, hy px), beak (0..1 open), wing (0..1 flared), spit (px, bile),
-    rot/off for the fall."""
+    """A sea serpent rising from the water in long scaled coils. Pose keys: sway (-1..1), rise (px), head (hx, hy px),
+    beak (jaws open 0..1), wing (gull feathers flared 0..1), spit (px, bile), rot/off for the fall, sink."""
     r = Rig(48, 48, pivot=(24.0, 44.0))
     r.rot = P.get("rot", 0.0)
     r.off = P.get("off", (0.0, 0.0))
     sway = P.get("sway", 0.0)
     rise = P.get("rise", 0.0)
     hx, hy = P.get("head", (0.0, 0.0))
-    beak = P.get("beak", 0.0)
+    jaw = P.get("beak", 0.0)
     wing = P.get("wing", 0.0)
     spit = P.get("spit", 0.0)
     side = facing == "side"
     front = facing == "down"
     sink = P.get("sink", 0.0)
-    # the sea stack: a grey rock the coil rests on
-    r.poly("rock_dark", [(8.0, 45.0), (40.0, 45.0), (36.0, 38.0 + sink), (12.0, 38.0 + sink)], 0.3, mode="dome", sep=True)
-    r.poly("rock", [(11.0, 39.0 + sink), (37.0, 39.0 + sink), (34.0, 36.0 + sink), (14.0, 36.0 + sink)], 0.4, mode="dome", sep=True)
-    for dx, dy in ((14, 40), (30, 42), (22, 43)):
-        r.dot(RIME, dx, dy + sink * 0.0, 0.6)  # guano
-    # the coil: two rings, then the neck rising
-    cy = 35.0 + sink
+    wy = 41.0 + sink * 0.35  # the waterline
+    ph = int(sway * 2) + 2
+
+    def water():
+        r.ellipse("sea_deep", 24.0, wy + 1.0, 22.0, 5.4, 3.0)
+        r.ellipse("sea_dark", 24.0, wy + 0.4, 20.0, 4.0, 3.1)
+        waterline(r, wy - 2.0, 19, 24.0, 9.0, ph, rows=1)
+        waterline(r, wy + 2.5, 15, 24.0, 9.0, ph + 2, rows=1)
+
     if side:
-        r.ellipse("sea", 20.0, cy, 11.0, 4.6, 1.0, sep=True)
-        r.ellipse("belly", 20.0, cy + 1.6, 8.0, 2.4, 1.05)
-        r.ellipse("sea", 25.0, cy - 4.2, 8.0, 4.0, 1.4, sep=True)
-        p = [(25.0, cy - 6.0), (29.0 + sway, 24.0 - rise * 0.3), (22.0 + sway * 2, 17.0 - rise * 0.6), (27.0 + hx * 0.7 + sway, 11.0 - rise + hy * 0.6)]
-        H = (30.0 + hx + sway, 8.0 - rise + hy)
-    else:
-        r.ellipse("sea", 24.0, cy, 14.0, 4.6, 1.0, sep=True)
-        r.ellipse("belly", 24.0, cy + 1.8, 10.0, 2.4, 1.05)
-        r.ellipse("sea", 24.0, cy - 4.4, 9.0, 4.0, 1.4, sep=True)
-        p = [(24.0, cy - 6.0), (22.0 + sway * 2, 25.0 - rise * 0.3), (26.0 + sway * 2, 18.0 - rise * 0.6), (24.0 + hx * 0.7 + sway, 12.0 - rise + hy * 0.6)]
-        H = (24.0 + hx + sway, 9.0 - rise + hy)
-    # wings: ragged grey-white feathers on the shoulders of the neck
-    if front or not side:
-        for sx in (-1, 1):
-            w0 = (p[1][0] + sx * 2.0, p[1][1] + 1.0)
-            for k in range(4):
-                a = -math.pi / 2 + sx * (0.5 + 0.28 * k + 0.45 * wing)
-                tip = polar(w0, a, 6.5 + k * 0.4 + 2.0 * wing)
-                r.poly("belly", [(w0[0], w0[1] - 1.0), (w0[0] + sx * 1.2, w0[1] + 1.0), tip], 1.6 if not front else 3.0, mode="edge")
-    else:
-        w0 = (p[1][0] - 2.0, p[1][1] + 1.0)
+        # two arched coils behind the neck, and a tail tip breaking the water at the left
+        arches = [[(7.0, wy), (9.5, wy - 8.0), (13.5, wy - 10.0), (18.0, wy - 5.0), (19.0, wy + 1.0)],
+                  [(17.0, wy), (21.0, wy - 11.0), (27.0, wy - 13.0), (32.0, wy - 6.0), (33.0, wy + 1.0)]]
+        for i, pts in enumerate(arches):
+            rad = [2.6, 3.8, 4.0, 3.6, 3.0]
+            r.limb("sea" if i else "sea_dark", pts, rad, 1.0 + i * 0.3, sep=True)
+            _scales(r, pts, rad, 1.5 + i * 0.3)
+        tail = [(5.5, wy - 1.0), (4.5, wy - 7.0), (6.5, wy - 12.0), (4.5, wy - 15.0)]
+        r.limb("sea_dark", tail, [2.4, 1.8, 1.2, 0.5], 0.8)
+        p = [(36.0, wy + 1.0), (37.0 + sway, 33.0), (32.0 + sway * 2, 24.0 - rise * 0.3), (31.0 + hx * 0.4 + sway, 17.0 - rise * 0.6 + hy * 0.4)]
+        H = (32.0 + hx + sway, 12.5 - rise + hy)
+        rad = [4.8, 4.4, 3.6, 3.0]
+        # gull feathers: a fan of grey-white plumes along the back of the neck
+        for k in range(5):
+            q = (lerp(p[1][0], p[3][0], k / 4.0) - 3.0, lerp(p[1][1], p[3][1], k / 4.0) - 1.0)
+            a = math.pi + 0.5 + 0.18 * k - 0.5 * wing
+            r.poly("belly", [(q[0] + 2.0, q[1] - 1.2), (q[0] + 2.0, q[1] + 1.4), polar(q, a, 5.0 + 2.0 * wing - 0.4 * k)], 0.9, mode="edge")
+        r.limb("sea", p, rad, 2.0, sep=True)
+        _scales(r, p, rad, 2.5)
+        for q in p[1:]:  # the pale belly along the front of the neck
+            r.dot(RIME, q[0] + 2.2, q[1], 2.6)
+            r.dot(ICE, q[0] + 2.2, q[1] + 1.4, 2.6)
+        water()
+        zh = 5.0
+        # serpent head: a long wedge, brow ridge, slit eye, fangs, forked tongue
+        r.ellipse("sea", *H, 3.6, 3.0, zh, sep=True)
+        r.capsule("sea", H[0] + 1.6, H[1] + 0.2, H[0] + 8.0, H[1] + 1.2, 2.4, 1.3, zh + 0.1)
+        jo = 0.4 + jaw * 3.2
+        r.capsule("belly", H[0] + 1.2, H[1] + 2.0, H[0] + 7.2, H[1] + 2.4 + jo, 1.5, 0.8, zh - 0.1)
+        if jaw > 0.2:
+            r.capsule("mouth", H[0] + 2.0, H[1] + 1.6, H[0] + 7.0, H[1] + 1.8 + jo * 0.9, 1.0, 0.8, zh + 0.05)
+            r.dot(WHITE, H[0] + 4.0, H[1] + 2.0, zh + 0.6)
+            r.dot(WHITE, H[0] + 6.4, H[1] + 2.0, zh + 0.6)
+            r.dot(WHITE, H[0] + 5.0, H[1] + 2.6 + jo * 0.7, zh + 0.6)
+            r.line(EMBER, H[0] + 7.4, H[1] + 2.2 + jo * 0.5, H[0] + 10.6, H[1] + 2.0 + jo * 0.3, zh + 0.5)
+            r.dot(EMBER, H[0] + 10.8, H[1] + 1.2 + jo * 0.2, zh + 0.5)
+            r.dot(EMBER, H[0] + 10.8, H[1] + 2.8 + jo * 0.4, zh + 0.5)
+        r.dot(EMBER, H[0] + 7.0, H[1] + 2.4 + jo, zh + 0.6)  # the gull's red bill spot, on the lower jaw
+        r.dot(INK, H[0] + 8.0, H[1] + 0.4, zh + 0.6)
+        r.line(DEEP, H[0] + 0.4, H[1] - 1.6, H[0] + 3.6, H[1] - 0.8, zh + 0.5)  # brow
+        r.dot(FLAME, H[0] + 1.6, H[1] - 0.6, zh + 0.7)
+        r.dot(INK, H[0] + 2.2, H[1] - 0.6, zh + 0.75)
+        for k in range(3):  # a crest of white feathers swept back from the skull
+            r.poly("belly", [(H[0] - 1.0 + k * 0.4, H[1] - 2.4), (H[0] + 0.8 + k * 0.4, H[1] - 2.8), (H[0] - 5.0 - k * 0.6, H[1] - 4.8 + k * 1.8)], zh + 0.3, mode="edge")
+        if spit > 0:
+            r.ellipse("weed_lt", H[0] + 10.6 + spit * 0.6, H[1] + 2.4, 1.8, 1.6, 9.0)
+            r.dot(VENOM, H[0] + 10.6 + spit * 0.6, H[1] + 2.0, 9.5)
+        return r.render()
+    # down / up: coils seen from the front, the neck rising from them, the tail tip curling out at the right
+    for i, (cy, rx, ry, m) in enumerate(((wy - 3.0, 17.0, 5.4, "sea_dark"), (wy - 7.0, 11.5, 4.6, "sea"))):
+        r.ellipse(m, 24.0, cy, rx, ry, 1.0 + i * 0.4, sep=True)
+        for j in range(-1, 2):
+            for q in range(-3, 4):
+                x = 24.0 + q * rx * 0.28 + (rx * 0.14 if j % 2 else 0)
+                y = cy + j * ry * 0.45
+                if abs(x - 24.0) < rx * 0.92:
+                    r.dot(SLATE, x, y, 1.6 + i * 0.4)
+                    r.dot(ICE, x - 1.0, y - 1.0, 1.6 + i * 0.4)
+    tail = [(36.0, wy - 5.0), (41.0, wy - 8.0), (43.0, wy - 14.0), (40.0, wy - 19.0)]
+    r.limb("sea_dark", tail, [3.0, 2.4, 1.6, 0.6], 0.8)
+    p = [(24.0, wy - 8.0), (23.0 + sway * 2, 28.0 - rise * 0.3), (25.0 + sway * 2, 21.0 - rise * 0.6), (24.0 + hx * 0.4 + sway, 15.0 - rise * 0.8 + hy * 0.4)]
+    H = (24.0 + hx + sway, 11.0 - rise + hy)
+    rad = [5.0, 4.4, 3.8, 3.2]
+    for sx in (-1, 1):  # gull feathers flared either side of the neck
+        w0 = (p[1][0] + sx * 2.5, p[1][1] - 1.0)
         for k in range(4):
-            a = -math.pi - 0.2 + 0.3 * k - 0.6 * wing
-            tip = polar(w0, a, 7.0 + k * 0.4 + 2.0 * wing)
-            r.poly("belly", [(w0[0], w0[1] - 1.2), (w0[0], w0[1] + 1.2), tip], 0.8, mode="edge")
-    rad = [4.8, 4.2, 3.4, 2.8]
-    r.limb("sea", p, rad[:len(p)], 1.6 if side else 2.0)
-    # a pale belly stripe along the front of the neck
-    for q, ra in zip(p[1:], rad[1:]):
-        r.dot(RIME, q[0] + (1.0 if side else 0.0), q[1], 2.5)
-        r.dot(GOBLIN, q[0] - 2.0, q[1] + 1.0, 2.5)
-        r.dot(PINE, q[0] + 1.5, q[1] - 1.0, 2.5)
-    # the head: a gull's, with a long hooked beak
+            a = -math.pi / 2 + sx * (0.7 + 0.3 * k + 0.4 * wing)
+            tip = polar(w0, a, 6.5 + k * 0.4 + 2.0 * wing)
+            r.poly("belly", [(w0[0], w0[1] - 1.0), (w0[0] + sx * 1.2, w0[1] + 1.0), tip], 1.6 if not front else 2.6, mode="edge")
+    r.limb("sea", p, rad, 2.0, sep=True)
+    _scales(r, p, rad, 2.6)
+    if front:
+        for q in p[1:]:
+            r.dot(RIME, q[0], q[1] + 0.5, 2.7)
+    water()
     zh = 5.0
     if front:
-        r.ellipse("belly", *H, 4.4, 3.8, zh, sep=True)
-        r.poly("se_gold" if False else "coral", [(H[0] - 1.8, H[1] + 0.4), (H[0] + 1.8, H[1] + 0.4), (H[0] + 0.0, H[1] + 6.0 + beak * 2.0)], zh + 0.3, mode="edge")
-        if beak > 0.2:
-            r.dot(INK, H[0], H[1] + 2.6 + beak, zh + 0.5)
-        r.dot(FLAME, H[0] - 2.2, H[1] - 0.8, zh + 0.6)
-        r.dot(FLAME, H[0] + 2.2, H[1] - 0.8, zh + 0.6)
-        r.line(PINE, H[0] - 3.4, H[1] - 2.0, H[0] - 1.2, H[1] - 1.4, zh + 0.5)
-        r.line(PINE, H[0] + 3.4, H[1] - 2.0, H[0] + 1.2, H[1] - 1.4, zh + 0.5)
+        r.ellipse("sea", *H, 4.4, 3.6, zh, sep=True)
+        r.ellipse("sea", H[0], H[1] + 3.4, 2.8, 3.0, zh + 0.1, sep=True)  # the snout, coming at the viewer
+        for sx in (-1, 1):
+            r.poly("sea", [(H[0] + sx * 3.4, H[1] - 1.4), (H[0] + sx * 5.6, H[1] - 0.4), (H[0] + sx * 3.6, H[1] + 1.4)], zh - 0.1, mode="edge")
+            r.dot(FLAME, H[0] + sx * 2.4, H[1] - 0.6, zh + 0.7)
+            r.dot(INK, H[0] + sx * 2.4, H[1] - 0.6 + 1, zh + 0.75)
+            r.line(DEEP, H[0] + sx * 1.0, H[1] - 1.8, H[0] + sx * 3.8, H[1] - 1.2, zh + 0.5)
+            r.dot(INK, H[0] + sx * 0.9, H[1] + 3.2, zh + 0.7)  # nostrils
+        if jaw > 0.2:
+            r.ellipse("mouth", H[0], H[1] + 5.4 + jaw, 2.0, 0.8 + jaw * 1.2, zh + 0.2)
+            r.dot(WHITE, H[0] - 1.6, H[1] + 4.6, zh + 0.6)
+            r.dot(WHITE, H[0] + 1.4, H[1] + 4.6, zh + 0.6)
+            r.line(EMBER, H[0], H[1] + 7.0 + jaw, H[0], H[1] + 9.0 + jaw, zh + 0.5)
+        else:
+            r.line(DEEP, H[0] - 1.8, H[1] + 5.2, H[0] + 1.8, H[1] + 5.2, zh + 0.5)
+        r.dot(EMBER, H[0], H[1] + 5.8 + jaw * 0.6, zh + 0.6)
+        for k in (-1, 0, 1):  # crest feathers over the brow
+            r.poly("belly", [(H[0] + k * 1.8 - 1.0, H[1] - 2.8), (H[0] + k * 1.8 + 1.0, H[1] - 2.8), (H[0] + k * 2.6, H[1] - 6.6 + abs(k))], zh + 0.3, mode="edge")
         if spit > 0:
-            r.ellipse("weed_lt", H[0], H[1] + 7.0 + spit, 1.8, 1.8, 9.0)
-    elif facing == "up":
-        r.ellipse("sea", *H, 4.2, 3.6, zh, sep=True)
-        r.poly("belly", [(H[0] - 3.0, H[1] - 1.0), (H[0] + 3.0, H[1] - 1.0), (H[0] + 0.0, H[1] + 3.0)], zh + 0.2, mode="edge")
+            r.ellipse("weed_lt", H[0], H[1] + 9.0 + spit, 1.8, 1.8, 9.0)
     else:
-        r.ellipse("belly", *H, 4.2, 3.6, zh, sep=True)
-        up = H[0] + 3.0, H[1] + 0.4
-        r.poly("coral", [(H[0] + 2.4, H[1] - 1.2), (H[0] + 9.0 + beak * 0.4, H[1] + 0.6 - beak * 0.4), (H[0] + 2.4, H[1] + 0.8)], zh + 0.3, mode="edge")
-        r.poly("coral", [(H[0] + 2.4, H[1] + 1.0 + beak * 1.0), (H[0] + 8.0, H[1] + 2.2 + beak * 3.0), (H[0] + 2.4, H[1] + 2.6 + beak * 1.6)], zh + 0.25, mode="edge")
-        r.dot(INK, H[0] + 8.4, H[1] + 0.2 - beak * 0.4, zh + 0.6)
-        r.dot(FLAME, H[0] + 1.0, H[1] - 0.8, zh + 0.6)
-        r.line(PINE, H[0] - 0.6, H[1] - 2.0, H[0] + 2.0, H[1] - 1.4, zh + 0.5)
-        if spit > 0:
-            r.ellipse("weed_lt", H[0] + 9.0 + spit, H[1] + 2.4, 1.8, 1.6, 9.0)
-            r.dot(VENOM, H[0] + 9.0 + spit, H[1] + 2.0, 9.5)
+        r.ellipse("sea", *H, 4.4, 3.6, zh, sep=True)
+        r.poly("sea", [(H[0] - 2.0, H[1] - 1.0), (H[0] + 2.0, H[1] - 1.0), (H[0], H[1] - 6.0)], zh - 0.1, mode="edge")
+        for k in range(5):  # crest and dorsal plumes
+            r.poly("belly", [(H[0] - 2.4 + k * 1.2, H[1] - 0.4), (H[0] - 1.4 + k * 1.2, H[1] - 0.4), (H[0] - 2.0 + k * 1.0, H[1] + 4.0 - abs(k - 2) * 0.6)], zh + 0.3, mode="edge")
+        r.line(SLATE, H[0], H[1] + 2.0, H[0], p[1][1] + 4.0, 2.7)
     return r.render()
 
 

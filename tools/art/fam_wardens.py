@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pixel  # noqa: E402
 import style  # noqa: E402
-from bosskit import (B_ARM, B_HEAD, B_LEG, B_TORSO, B_WEAP, MAT, Boss, Fr, Spec, add, blend, idle_poses,  # noqa: E402
+from bosskit import (B_ARM, B_HEAD, B_LEG, B_TORSO, B_WEAP, MAT, Boss, Fr, Spec, add, blend, cross, idle_poses,  # noqa: E402
                      lerp3, mul, norm, perp_to, run_group, show_face, sub, walk_poses)
 from monsters import Mat  # noqa: E402
 from style import (BARK, BRICK, DEEP, EMBER, FAIR, FLAME, GOBLIN, ICE, INK, IRON, LEATHER, MAROON, PINE,  # noqa: E402
@@ -342,6 +342,1145 @@ class OrcWarchief(Boss):
         return [("war_banner", img, (32, 48), 4, 1, 6, True, (16, 45))]
 
 
+# ================================================================ Grusk the Unthawed
+SKIN_T = Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.68, mid=0.14)
+SKIN_T_L = Mat([BARK, LEATHER, TAN, FAIR], 1, lit=0.6, mid=0.0)
+MOSS = Mat([INK, PINE, GOBLIN, VENOM], 1, lit=0.72, mid=0.0)
+FURLOIN = Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.7, mid=0.1)
+ICE_T = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.62, mid=0.08, hi=0.93)
+PUFF = Mat([ICE, RIME, WHITE], 1, lit=0.4, mid=-0.4)
+
+
+def club(F: Fr, grip, d, L=19.0, bias=B_WEAP):
+    """A frozen log: thin at the grip, swelling to a knotted, ice-crusted head."""
+    d = norm(d)
+    L *= F.fit
+    a, m, e = sub(grip, mul(d, 2.5)), add(grip, mul(d, L * 0.5)), add(grip, mul(d, L))
+    g = F.r.group()
+    F.cap("bark", a, m, 2.0, 2.6, bias, grp=g, cast=False)
+    F.cap("bark", m, e, 2.6, 3.6, bias, grp=g, cast=False)
+    side = perp_to(d, (1.0, 0.0, 0.0))
+    up = cross(d, side)
+    F.sph("bark", add(m, mul(side, 2.2)), 1.3, bias + 0.05, grp=g)
+    F.ell(ICE_T, add(grip, mul(d, L * 0.86)), [(d, 3.6), (side, 4.0), (up, 4.0)], bias + 0.1)
+    for k, (a_, b_) in enumerate(((0.7, 1.0), (-0.8, 0.6), (0.2, -1.0))):
+        n = norm(add(mul(side, a_), mul(up, b_)))
+        F.blade(ICE_T, add(add(grip, mul(d, L * 0.8 + k)), mul(n, 3.0)), add(n, mul(d, 0.4)), 3.4, 1.2, bias + 0.12)
+
+
+class Grusk(Boss):
+    id = "grusk"
+    title = "Grusk the Unthawed (Rimehollow variant warden)"
+    base = 57.0
+    home = RIME
+    home_name = "snow"
+    spec = Spec(hip=19.0, hip_u=5.6, thigh=10.0, shin=9.6, foot_u=6.6, chest_v=12.0, sh_v=17.0, sh_u=11.5,
+                neck_v=18.5, head_v=3.6, upper=11.6, fore=11.2, r_thigh=5.0, r_knee=4.0, r_ankle=3.4,
+                r_upper=4.6, r_elbow=3.9, r_wrist=3.6, r_hand=3.8, foot=(4.0, 1.9, 5.4), hoff=(0.0, -3.0, 6.0))
+    anims = [("idle", 3, 6, True), ("walk", 3, 7, True), ("sweep", 3, 10, False), ("breath", 3, 8, False),
+             ("smother", 1, 8, False), ("floe_toss", 3, 8, False), ("deep_cold", 1, 6, False),
+             ("stagger", 1, 6, True), ("death", 1, 8, False)]
+    attacks = ["sweep", "breath", "smother", "floe_toss", "deep_cold"]
+
+    DRAG = dict(rh=(13.0, 14.0, 2.0), wd=(0.15, -0.42, -0.9))
+
+    def draw(self, F: Fr):
+        P, sk, sp = F.P, F.sk, F.sp
+        ph = P.get("ph", 0.0)
+        for side in ("r", "l"):
+            F.leg(side, SKIN_T)
+        F.ell(ICE_T, lerp3(sk["hip_l"], sk["knee_l"], 0.55), F.axes("p", 4.6, 4.2, 4.0), B_LEG + 0.2)
+        # torso: pot belly, deep chest, the hump of the back
+        F.ell(SKIN_T, F.pp((0, 1.4, 0.4)), F.axes("p", 7.6, 5.2, 6.8), B_TORSO - 0.2)
+        F.ell(SKIN_T, F.tp((0, 6.8, 2.0)), F.axes("t", 9.6, 7.0, 9.0), B_TORSO - 0.1)
+        F.ell(SKIN_T, F.tp((0, 13.0, 0.2)), F.axes("t", 12.0, 7.4, 8.2), B_TORSO)
+        F.ell(SKIN_T, F.tp((0, 17.4, -4.6)), F.axes("t", 10.0, 5.2, 5.8), B_TORSO - 0.3)
+        n = F.tn((0, 0, 1))
+        F.line(BARK, F.tp((-1.0, 9.8, 9.6)), F.tp((-7.0, 11.0, 7.4)), 0.25, n=n)
+        F.line(BARK, F.tp((1.0, 9.8, 9.6)), F.tp((6.6, 11.2, 7.6)), 0.25, n=n)
+        F.dot(BARK, F.tp((0.0, 4.6, 11.0)), 0.3, n=n)  # navel
+        # the ice he has not thawed out of: his left flank, shoulder and back
+        F.ell(ICE_T, F.tp((-8.4, 11.6, 1.0)), F.axes("t", 4.6, 7.0, 6.6), B_TORSO + 0.2)
+        spikes = P.get("spikes", 0.0)
+        for (u, v, f, du, dv, df, ln) in (
+                (-11.0, 19.0, -1.0, -0.7, 1.0, -0.1, 6.0), (-7.4, 21.0, -3.0, -0.3, 1.0, -0.3, 7.0),
+                (-3.0, 21.4, -5.0, 0.0, 1.0, -0.5, 5.4), (-12.6, 15.0, 1.0, -1.0, 0.6, 0.2, 4.6),
+                (2.6, 20.6, -6.0, 0.3, 1.0, -0.6, 3.6 + 3.0 * spikes),
+                (6.6, 19.6, -5.0, 0.6, 1.0, -0.5, 2.0 + 3.6 * spikes)):
+            F.blade(ICE_T, F.tp((u, v, f)), F.tn((du, dv, df)), ln, 1.7, B_ARM + 0.7 if u < -9 else B_TORSO + 0.6)
+        # moss along the spine and a hide loincloth
+        F.shag(MOSS, F.tp((0.0, 18.4, -6.0)), F.axes("t", 5.4, 3.0, 2.6), B_TORSO + 0.3, tufts=6, depth=0.3,
+               a0=0.4, a1=2.7, phase=ph)
+        F.shag(FURLOIN, F.pp((0, -0.6, 0.6)), F.axes("p", 8.6, 4.6, 7.6), B_TORSO + 0.05, tufts=9, depth=0.18,
+               a0=0.35, a1=2.8, phase=ph)
+        # arms: the right bare, the left still cased in ice to a great frozen fist
+        F.arm("r", SKIN_T)
+        g = F.arm("l", SKIN_T)
+        el, ha = sk["el_l"], sk["hand_l"]
+        F.cap(ICE_T, lerp3(el, ha, 0.15), ha, sp.r_elbow * 1.3, sp.r_wrist * 1.5, B_ARM + 0.08, grp=g)
+        F.ell(ICE_T, ha, F.axes("t", 5.2, 4.6, 5.0), B_ARM + 0.15)
+        F.line(STEEL, lerp3(el, ha, 0.3), lerp3(el, ha, 0.75), B_ARM + 0.6, n=F.tn((0, 0.4, 1)))
+        F.line(STEEL, add(ha, (-2.0, 1.4, 4.0)), add(ha, (1.6, -1.0, 4.4)), B_ARM + 0.6, n=F.tn((0, 0.3, 1)))
+        for (a_, b_, c_) in ((-0.8, 0.6, 0.3), (0.2, 1.0, -0.4), (-0.4, -0.2, 1.0)):
+            F.blade(ICE_T, add(ha, mul(norm((a_, b_, c_)), 3.6)), (a_, b_, c_), 3.2, 1.3, B_ARM + 0.2)
+        self.head(F)
+        if P.get("club") == "ground":
+            club(F, P["club_at"], P["wd"], bias=B_LEG)
+        elif P.get("club") != "none":
+            club(F, sk["hand_r"], P.get("wd", self.DRAG["wd"]))
+        if P.get("floe"):
+            self.floe(F, P["floe"])
+        if P.get("puff"):
+            self.puff(F, P["puff"])
+
+    def head(self, F: Fr):
+        P = F.P
+        jaw, eyes = P.get("jaw", 0.0), P.get("eyes", "open")
+        nf = F.hn((0, 0, 1))
+        F.ell(SKIN_T, F.hp((0, 0, 0)), F.axes("h", 5.2, 4.6, 5.2), B_HEAD)
+        F.ell(SKIN_T, F.hp((0, -3.4 - jaw * 1.6, 2.6)), F.axes("h", 5.6, 2.8, 4.4), B_HEAD + 0.05)  # wide jaw
+        F.ell(SKIN_T, F.hp((0, 1.6, 4.0)), F.axes("h", 5.0, 1.5, 1.6), B_HEAD + 0.1)  # brow ridge
+        if jaw > 0.05:
+            F.ell("mouth", F.hp((0, -2.6 - jaw * 0.8, 5.6)), F.axes("h", 3.6, 0.6 + jaw * 1.4, 1.2), B_HEAD + 0.12)
+        F.ell(SKIN_T_L, F.hp((0, -0.4, 5.8)), F.axes("h", 2.0, 2.6, 2.4), B_HEAD + 0.25)  # the great nose
+        for sx in (-1, 1):  # underbite tusks and drooping ears
+            F.blade("ivory", F.hp((sx * 2.8, -3.6 - jaw * 1.6, 5.6)), F.hn((sx * 0.2, 1.0, 0.2)), 2.8, 0.9,
+                    B_HEAD + 0.2)
+            F.blade(SKIN_T, F.hp((sx * 5.0, 0.0, 0.0)), F.hn((sx * 1.0, -0.3, -0.5)), 3.4, 1.4, B_HEAD - 0.05)
+        col = {"open": RIME, "daze": STEEL}.get(eyes, BARK)
+        for sx in (-1, 1):
+            F.dot(col, F.hp((sx * 2.4, 0.8, 4.8)), B_HEAD + 0.3, n=nf, th=-0.2)
+        F.shag(MOSS, F.hp((0.6, 3.4, -2.4)), F.axes("h", 3.2, 1.9, 3.2), B_HEAD + 0.05, tufts=5, depth=0.35,
+               a0=3.3, a1=6.1)
+        F.ell(ICE_T, F.hp((-4.0, 1.6, -0.6)), F.axes("h", 2.4, 3.2, 3.4), B_HEAD + 0.1)  # ice on his left temple
+        for u in (-2.4, 0.0, 2.4):  # an icicle beard
+            F.blade(ICE_T, F.hp((u, -5.6 - jaw * 1.6, 4.4)), F.hn((u * 0.06, -1.0, 0.1)), 3.6 - abs(u) * 0.3, 1.1,
+                    B_HEAD + 0.3)
+
+    def floe(self, F: Fr, c):
+        """A slab of lake ice: a flat block with jagged shards on its rim."""
+        F.ell(ICE_T, c, [((1, 0, 0), 7.6), ((0, 1, 0), 3.8), ((0, 0, 1), 6.4)], B_WEAP + 0.3)
+        for k in range(5):
+            a = TAU * (k + 0.3) / 5
+            n = (math.cos(a), 0.15, math.sin(a))
+            F.blade(ICE_T, add(c, (6.0 * n[0], 1.6, 5.0 * n[2])), n, 3.4, 1.6, B_WEAP + 0.32)
+        F.line(WHITE, add(c, (-4.0, 2.6, 2.0)), add(c, (1.0, 3.4, 0.0)), B_WEAP + 0.4)
+
+    def puff(self, F: Fr, k):
+        """Frost breath leaving the mouth (white and rime only; the cone itself is the telegraph)."""
+        m = F.hp((0, -2.4, 7.0))
+        d = F.hn((0, -0.25, 1.0))
+        for i in range(3):
+            F.sph(PUFF, add(m, mul(d, 3.0 + i * 3.4 * k)), 1.6 + i * 0.9 * k, B_HEAD + 1.0 + i * 0.1)
+
+    # ---------------------------------------------------------- poses
+    def poses(self, anim, facing):
+        sp, D = self.spec, self.DRAG
+        if anim == "idle":
+            return idle_poses(4, bob=1.0, extra=lambda i, n: dict(D, lean=0.28 + 0.03 * (i % 2), jaw=0.15 * (i % 2)))
+        if anim == "walk":
+            def ex(i, n):
+                a = TAU * i / n
+                return dict(lean=0.3, rh=add(D["rh"], (0.0, 0.8 * math.cos(2 * a), 1.4 * math.cos(a))), wd=D["wd"],
+                            roll=0.07 * math.cos(a))
+            return walk_poses(sp, 6, stride=5.4, lift=2.2, bob=1.3, swing=5.0, arms="l", extra=ex)
+        if anim == "sweep":
+            st = dict(rf=(7.5, 0, -3.0), lf=(-7.0, 0, 5.0))
+            return [
+                dict(st, twist=0.9, lean=0.2, drop=3.0, jaw=0.6, rh=(15.0, 26.0, -8.0), wd=(0.35, 0.6, -0.7),
+                     lh=(-14.0, 18.0, 9.0)),
+                dict(st, twist=0.25, lean=0.25, drop=3.0, jaw=0.9, rh=(14.0, 22.0, 8.0), wd=(0.85, 0.1, 0.55),
+                     lh=(-13.0, 18.0, 4.0)),
+                dict(st, twist=-0.6, lean=0.35, drop=4.0, jaw=1.0, rh=(0.0, 20.0, 13.0), wd=(-0.55, -0.1, 0.85),
+                     lh=(-13.0, 18.0, -2.0), **{"@down": dict(rh=(2.0, 22.0, 8.0), wd=(-0.75, -0.1, 0.65))}),
+                dict(st, twist=-0.9, lean=0.3, drop=3.4, jaw=0.5, rh=(-12.0, 18.0, 6.0), wd=(-0.85, -0.3, -0.3),
+                     lh=(-12.0, 18.0, -6.0)),
+            ]
+        if anim == "breath":
+            back = dict(rh=(13.0, 22.0, -8.0), wd=(0.2, -0.5, -0.85), lh=(-14.0, 22.0, -7.0))
+            return [
+                dict(back, lean=-0.3, hpitch=-0.5, drop=0.0, jaw=0.15),
+                dict(back, lean=0.42, hpitch=0.12, drop=3.0, jaw=1.2, puff=0.4),
+                dict(back, lean=0.46, hpitch=0.14, drop=3.2, jaw=1.3, puff=1.0),
+                dict(D, lean=0.3, drop=1.0, jaw=0.4),
+            ]
+        if anim == "smother":
+            return [
+                dict(D, lean=-0.12, hpitch=-0.25, jaw=0.8, lh=(-7.0, 47.0, 2.0), rf=(7.0, 0, 2.0), lf=(-7.0, 0, -2.0)),
+                dict(D, lean=0.25, jaw=1.0, drop=2.0, lh=(-5.0, 34.0, 11.0)),
+                dict(D, lean=0.6, hpitch=0.2, jaw=0.8, drop=6.0, lh=(-4.0, 8.0, 11.0), lf=(-7.0, 0, 3.0)),
+                dict(D, lean=0.55, hpitch=0.2, jaw=0.4, drop=5.6, lh=(-4.0, 8.0, 11.0), lf=(-7.0, 0, 3.0)),
+            ]
+        if anim == "floe_toss":
+            gc = dict(club="ground", club_at=(12.0, 21.0, -3.0), wd=(0.05, -1.0, 0.0))  # planted beside him
+            return [
+                dict(gc, lean=-0.1, hpitch=-0.35, jaw=0.7, drop=1.0, rh=(6.0, 43.0, 1.0), lh=(-6.0, 43.0, 1.0),
+                     floe=(0.0, 47.0, 1.0)),
+                dict(gc, lean=-0.32, hpitch=-0.2, jaw=0.9, drop=0.5, rh=(5.0, 42.0, -5.0), lh=(-5.0, 42.0, -5.0),
+                     floe=(0.0, 45.0, -7.0)),
+                dict(gc, lean=0.35, jaw=1.2, drop=3.0, rh=(5.0, 32.0, 13.0), lh=(-5.0, 32.0, 13.0),
+                     floe=(0.0, 34.0, 20.0), **{"@down": dict(floe=(0.0, 36.0, 14.0))}),
+                dict(gc, lean=0.45, jaw=0.6, drop=3.5, rh=(6.0, 18.0, 12.0), lh=(-6.0, 18.0, 12.0)),
+            ]
+        if anim == "deep_cold":
+            gc = dict(club="ground", club_at=(16.0, 1.6, -10.0), wd=(0.3, 0.0, 1.0), rf=(8.0, 0, -2.0),
+                      lf=(-8.0, 0, -2.0))
+            return [
+                dict(gc, lean=0.55, drop=7.0, hpitch=0.3, jaw=0.3, rh=(9.0, 2.0, 11.0), lh=(-9.0, 2.0, 11.0),
+                     spikes=0.4),
+                dict(gc, lean=0.45, drop=6.0, hpitch=-0.2, jaw=0.9, rh=(9.0, 2.0, 10.0), lh=(-9.0, 2.0, 10.0),
+                     spikes=0.8, puff=0.5),
+                dict(gc, lean=0.3, drop=5.0, hpitch=-0.5, jaw=1.3, rh=(9.0, 3.0, 9.0), lh=(-9.0, 3.0, 9.0),
+                     spikes=1.0, puff=1.0),
+                dict(gc, lean=0.32, drop=5.0, hpitch=-0.45, jaw=1.2, rh=(9.0, 3.0, 9.0), lh=(-9.0, 3.0, 9.0),
+                     spikes=1.0, puff=0.8),
+            ]
+        if anim == "stagger":
+            return [dict(D, lean=0.55, drop=4.5, roll=0.1, hpitch=0.35, hroll=0.25, eyes="daze", jaw=0.5,
+                         lh=(-11.0, 6.0, 8.0)),
+                    dict(D, lean=0.5, drop=4.0, roll=-0.06, hpitch=0.3, hroll=-0.1, eyes="daze", jaw=0.4,
+                         lh=(-10.0, 7.0, 9.0))]
+        if anim == "death":
+            gc = dict(club="ground", club_at=(14.0, 1.6, -11.0), wd=(0.3, 0.0, 1.0))
+            return [
+                dict(D, lean=-0.3, hpitch=-0.5, jaw=1.2, drop=0.5, lh=(-16.0, 34.0, 4.0)),
+                dict(D, lean=0.2, drop=4.0, jaw=0.8, eyes="daze", lh=(-12.0, 16.0, 8.0)),
+                dict(gc, lean=0.4, drop=9.0, jaw=0.6, eyes="daze", rh=(10.0, 3.0, 10.0), lh=(-10.0, 3.0, 10.0),
+                     rf=(7.0, 0, -4.0), lf=(-7.0, 0, -3.0)),
+                dict(gc, lean=0.9, drop=12.0, jaw=0.4, eyes="shut", rh=(12.0, 3.0, 16.0), lh=(-10.0, 3.0, 18.0),
+                     rf=(7.0, 0, -7.0), lf=(-7.0, 0, -6.0), yaw=-0.5, autofit=True),
+                dict(gc, lean=1.3, drop=13.6, jaw=0.3, eyes="shut", rh=(12.0, 2.0, 14.0), lh=(-8.0, 2.0, 22.0),
+                     rf=(6.0, 0.5, -14.0), lf=(-6.0, 0.5, -13.0), yaw=-1.2, autofit=True),
+                self._fallen(0.0), self._fallen(1.0), self._fallen(1.0, shed=True),
+            ]
+        raise KeyError(anim)
+
+    def _fallen(self, t, shed=False):
+        """Face down across the frame, the iced arm flung out past his head, the club behind him."""
+        return dict(lean=1.48, drop=14.0 + 0.4 * t, yaw=-1.5708, hyaw=-0.6, eyes="shut", jaw=0.3, autofit=True,
+                    rf=(5.0, 0.6, -19.0), lf=(-6.0, 0.6, -18.0 + t), rh=(13.0, 2.0, 6.0), lh=(-6.0, 2.0, 25.0),
+                    club="ground", club_at=(16.0, 1.6, -10.0), wd=(0.4, 0.0, 1.0), spikes=0.0 if shed else 0.6)
+
+    def fx(self):
+        out = []
+        frames = []
+        for i in range(4):
+            F = Fr(_Mini(24, 24, base=17.0), "down", {})
+            with F.r.local(i * TAU / 16, (12.0, 12.0)):
+                self.floe(F, (0.0, 5.0, 0.0))
+            frames.append(F.r.render())
+        out.append(("floe", style.strip(frames), (24, 24), 4, 1, 12, True, (12, 12)))
+        frames = []
+        cloud = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.4, mid=-0.3)
+        for i in range(4):
+            F = Fr(_Mini(32, 24), "down", {})
+            k = (i + 1) / 4
+            for j in range(4):
+                F.r.ellipse(cloud, 4.0 + j * 6.4 * k, 12.0 + 1.4 * math.sin(j * 2.1 + i), 2.4 + j * 1.2 * k,
+                            2.0 + j * 1.0 * k, j * 0.1)
+            if i < 3:
+                F.r.dot(style.FROST, 4.0 + 6.4 * k, 12.0, 9.0)
+                F.r.dot(style.FROST, 4.0 + 12.8 * k, 11.0, 9.0)
+            frames.append(F.r.render())
+        out.append(("breath", style.strip(frames), (32, 24), 4, 1, 10, False, (4, 12)))
+        return out
+
+
+# ================================================================ knights: shared armour, helms, swords, capes
+def sword(F: Fr, grip, d, L=21.0, w=1.7, guard=4.2, blade="blade", hilt="iron", grip_mat="haft", bias=B_WEAP,
+          flat=None, fuller=IRON):
+    """A longsword from the fist along d: pommel, grip, crossguard, a blade that shows its flat."""
+    d = norm(d)
+    L *= F.fit
+    b = show_face(F.V, d, perp_to(d, flat or (1.0, 0.0, 0.0)), lim=1.2)
+    F.sph(hilt, sub(grip, mul(d, 4.0)), 1.4, z=F.z(grip) + bias - 0.05)
+    F.cap(grip_mat, sub(grip, mul(d, 3.4)), add(grip, mul(d, 1.6)), 0.95, 0.95, bias - 0.06, cast=False)
+    g0 = add(grip, mul(d, 2.2))
+    F.cap(hilt, add(g0, mul(b, guard)), sub(g0, mul(b, guard)), 0.95, 0.95, bias + 0.02, cast=False)
+    base = add(grip, mul(d, 3.0))
+    tip = add(grip, mul(d, L))
+    sh = add(grip, mul(d, L - 4.0))
+    pts = [add(base, mul(b, w)), add(sh, mul(b, w * 0.9)), tip, sub(sh, mul(b, w * 0.9)), sub(base, mul(b, w))]
+    F.poly(blade, pts, bias, mode="edge", cast=False)
+    F.line(fuller, add(base, mul(d, 1.0)), add(base, mul(d, (L - 6.0))), bias + 0.01)  # the fuller
+    return tip
+
+
+def cape(F: Fr, mat, ph=0.0, top_w=8.0, hem_w=11.0, length=None, back=5.0, flare=4.0, tatter=True, bias=-0.6):
+    """A cloak hung from the shoulders, falling behind the body to a ragged hem near the ground."""
+    sp = F.sp
+    length = length if length is not None else sp.hip + sp.sh_v - 4.0
+    top = [F.tp((-top_w, sp.sh_v + 0.5, -back)), F.tp((top_w, sp.sh_v + 0.5, -back))]
+    lean = max(0.0, F.sk["rot"][1])
+    top_v = F.sk["pel"][1] + sp.sh_v + 0.5
+    hem = []
+    n = 7
+    for i in range(n + 1):
+        t = i / n
+        wav = math.sin(TAU * (ph + t * 0.9))
+        h = F.pp((hem_w * (2 * t - 1), 0.0, -back - flare - 1.2 * wav - 8.0 * lean))
+        v = max(2.0 + 0.45 * (back + flare), top_v - length - (1.6 if (tatter and i % 2) else 0.0))
+        hem.append((h[0], v, h[2]))
+    pts = [top[0], top[1]] + list(reversed(hem))
+    zc = F.z(F.tp((0, sp.chest_v, -back - 3.0)))
+    F.poly(mat, pts, z=zc + bias, mode="dome")
+
+
+def tabard(F: Fr, mat, w=5.0, top=11.0, drop=13.0, f=None, emblem=None, ph=0.0):
+    """Front and back panels of cloth from the chest to below the knees."""
+    for fs in (1, -1):
+        ff = (f or 6.2) * fs
+        sw = 0.8 * math.sin(TAU * ph) * fs
+        pts = [F.tp((-w, top, ff)), F.tp((w, top, ff)), F.pp((w + 0.6 + sw, -drop, ff * 0.95)),
+               F.pp((sw, -drop - 1.6, ff * 0.95)), F.pp((-w - 0.6 + sw, -drop, ff * 0.95))]
+        z = F.poly(mat, pts, B_TORSO + 0.15)
+        if emblem and fs == 1:
+            emblem(F, z)
+
+
+def greathelm(F: Fr, metal, eye=SOUL_LIGHT, plume=None, ph=0.0, crest=True):
+    """A flat-topped great helm with a cross of eye slits; an optional plume of horsehair."""
+    nf = F.hn((0, 0, 1))
+    F.ell(metal, F.hp((0, 0, 0)), F.axes("h", 4.8, 5.6, 4.9), B_HEAD)
+    F.ell(metal, F.hp((0, -1.6, 1.8)), F.axes("h", 4.4, 3.6, 3.6), B_HEAD + 0.05)  # the face plate
+    if F.sees(nf, -0.3):
+        F.line(INK, F.hp((-3.6, 0.8, 4.6)), F.hp((3.6, 0.8, 4.6)), B_HEAD + 0.2, n=nf, th=-0.3)
+        F.line(INK, F.hp((0, 0.8, 5.0)), F.hp((0, -3.6, 5.2)), B_HEAD + 0.2, n=nf, th=-0.3)
+        for sx in (-1, 1):
+            F.dot(eye, F.hp((sx * 1.8, 0.8, 4.9)), B_HEAD + 0.3, n=nf, th=-0.3)
+        for k in range(3):
+            F.dot(SLATE, F.hp((2.2, -1.6 - k * 1.1, 4.6)), B_HEAD + 0.25, n=nf, th=-0.2)  # breaths
+    F.ell(metal, F.hp((0, 4.6, 0)), F.axes("h", 4.0, 1.0, 4.1), B_HEAD + 0.1)  # the flat crown
+    if plume:
+        F.shag(plume, F.hp((0, 6.0, -1.4)), F.axes("h", 1.8, 2.6, 4.4), B_HEAD + 0.15, tufts=5, depth=0.3,
+               a0=0.4, a1=3.0, phase=ph)
+        F.cap(plume, F.hp((0, 5.6, -3.0)), F.hp((0.4, 1.0, -8.0 - 1.0 * math.sin(TAU * ph))), 1.6, 0.8,
+              B_HEAD - 1.2, cast=False)
+
+
+def plate_body(F: Fr, metal, under, cloth=None, ph=0.0, pauldron=5.0, gut=0.0):
+    """Armoured legs, cuirass, fauld and pauldrons over a mail undercoat."""
+    sp, sk = F.sp, F.sk
+    for side in ("r", "l"):
+        g = F.leg(side, under, boot=metal)
+        F.cap(metal, lerp3(sk["knee_" + side], sk["ankle_" + side], 0.15), sk["ankle_" + side], sp.r_knee * 1.12,
+              sp.r_ankle * 1.18, B_LEG + 0.05, grp=g)
+        F.sph(metal, sk["knee_" + side], sp.r_knee * 1.2, B_LEG + 0.1, grp=g)
+        F.cap(metal, lerp3(sk["hip_" + side], sk["knee_" + side], 0.25), lerp3(sk["hip_" + side], sk["knee_" + side], 0.85),
+              sp.r_thigh * 1.08, sp.r_knee * 1.1, B_LEG + 0.05, grp=g)
+    F.ell(under, F.pp((0, 0.6, 0)), F.axes("p", sp.hip_u + 2.6, 4.4, 5.0), B_TORSO - 0.2)
+    F.frustum(metal, F.pp((0, 3.6, 0.0)), (sp.hip_u + 2.8, 5.0), F.pp((0, -3.0, 0.0)),
+              (sp.hip_u + 3.8, 6.0), B_TORSO + 0.05)  # the fauld
+    F.ell(metal, F.tp((0, 6.4, 0.6 + gut)), F.axes("t", sp.sh_u - 2.4, 5.6, 5.4 + gut), B_TORSO - 0.1)
+    F.ell(metal, F.tp((0, sp.chest_v + 1.0, 0.4)), F.axes("t", sp.sh_u - 0.6, 6.4, 6.0), B_TORSO)
+    n = F.tn((0, 0, 1))
+    F.line(SLATE, F.tp((0, sp.chest_v + 5.0, 6.2)), F.tp((0, 3.0, 6.0 + gut)), 0.25, n=n)  # the cuirass ridge
+    if cloth is not None:
+        cloth(F)
+    for side in ("r", "l"):
+        g = F.arm(side, under, hand_mat=metal)
+        el, ha = sk["el_" + side], sk["hand_" + side]
+        F.cap(metal, lerp3(el, ha, 0.15), lerp3(el, ha, 0.85), sp.r_elbow * 1.12, sp.r_wrist * 1.2, B_ARM + 0.05,
+              grp=g)
+        F.sph(metal, el, sp.r_elbow * 1.15, B_ARM + 0.08, grp=g)
+    for side, sx in (("r", 1), ("l", -1)):
+        c = add(sk["sh_" + side], F.tn((sx * 1.2, 1.2, -0.4)))
+        F.ell(metal, c, F.axes("t", pauldron, pauldron * 0.7, pauldron), B_ARM + 0.6, sep=True)
+        F.ell(metal, add(c, F.tn((sx * 1.0, -2.6, 0.0))), F.axes("t", pauldron * 0.8, pauldron * 0.45, pauldron * 0.9),
+              B_ARM + 0.55)
+    F.ell(metal, F.tp((0, sp.neck_v - 0.6, -0.4)), F.axes("t", 4.4, 2.0, 4.2), B_TORSO + 0.5)  # gorget
+
+
+# ================================================================ The Last Vigil
+PALE = Mat([DEEP, SLATE, IRON, RIME, WHITE], 2, lit=0.72, mid=0.18, hi=0.96)
+MAIL = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.75, mid=0.0)
+VIOLET = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT], 2, lit=0.72, mid=0.08)
+SHROUD = Mat([INK, DEEP, SLATE, STEEL], 2, lit=0.66, mid=0.1)
+WAX = Mat([TAN, FAIR, RIME, WHITE], 2, lit=0.5, mid=-0.1)
+GRAVE = Mat([DEEP, SLATE, STEEL, ICE, WHITE], 2, lit=0.45, mid=-0.1, hi=0.92)
+
+
+class LastVigil(Boss):
+    id = "last_vigil"
+    title = "The Last Vigil (Pale Sanctum warden, band II)"
+    base = 57.0
+    home = RIME
+    home_name = "sanctum"
+    spec = Spec(hip=20.5, hip_u=4.8, thigh=11.0, shin=10.4, foot_u=5.6, chest_v=11.5, sh_v=16.5, sh_u=10.0,
+                neck_v=19.0, head_v=5.2, upper=10.0, fore=9.6, r_thigh=4.0, r_knee=3.2, r_ankle=2.7,
+                r_upper=3.6, r_elbow=3.1, r_wrist=2.7, r_hand=2.8, foot=(3.0, 1.7, 4.4))
+    anims = [("idle", 3, 5, True), ("walk", 3, 8, True), ("cut", 3, 10, False), ("hilt", 3, 10, False),
+             ("lunge", 3, 10, False), ("lance", 3, 8, False), ("toll", 1, 8, False), ("ward", 1, 6, False),
+             ("stagger", 1, 6, True), ("death", 1, 8, False)]
+    attacks = ["cut", "hilt", "lunge", "lance", "toll", "ward"]
+
+    REST = dict(rh=(1.0, 23.0, 8.0), lh=(-1.0, 25.0, 8.0), wd=(0.0, -1.0, 0.06))
+
+    def emblem(self, F, z):
+        c = F.tp((0, 7.0, 6.6))
+        F.line(RIME, add(c, F.tn((0, 3.0, 0))), add(c, F.tn((0, -3.6, 0))), z=z + 0.05)
+        F.line(RIME, add(c, F.tn((-2.0, 1.0, 0))), add(c, F.tn((2.0, 1.0, 0))), z=z + 0.05)
+
+    def draw(self, F: Fr):
+        P, sk = F.P, F.sk
+        ph = P.get("ph", 0.0)
+        cape(F, SHROUD, ph, hem_w=10.0, back=5.0, flare=5.0)
+        for u in (-4.0, 3.0):  # folds down the back of the shroud
+            F.line(DEEP, F.tp((u, 14.0, -7.0)), F.pp((u * 1.5, -14.0, -11.0)), -0.3, n=F.tn((0, 0, -1)))
+        plate_body(F, PALE, MAIL, cloth=lambda F_: tabard(F_, VIOLET, w=4.6, ph=ph, emblem=self.emblem), ph=ph)
+        for sx, k in ((1, 0), (-1, 1)):  # unlit candle stubs set in wax on the pauldrons
+            base = add(sk["sh_r" if sx > 0 else "sh_l"], F.tn((sx * 1.6, 4.4, -1.0 + k)))
+            F.cap(WAX, base, add(base, (0, 3.0 - k, 0)), 0.9, 0.9, B_ARM + 0.7, cast=False)
+            F.dot(INK, add(base, (0, 3.4 - k, 0)), B_ARM + 0.8)
+        greathelm(F, PALE, eye=SOUL_LIGHT, plume=Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.6, mid=0.0), ph=ph)
+        if P.get("sword") == "ground":
+            sword(F, P["sword_at"], P["wd"], bias=B_LEG, blade=GRAVE, fuller=SOUL_LIGHT, hilt=PALE)
+        else:
+            sword(F, sk["hand_r"], P.get("wd", self.REST["wd"]), L=22.0, w=1.9, blade=GRAVE, fuller=SOUL_LIGHT,
+                  hilt=PALE)
+
+    def poses(self, anim, facing):
+        sp, R = self.spec, self.REST
+        if anim == "idle":
+            return idle_poses(4, bob=0.6, extra=lambda i, n: dict(R, hpitch=0.12))
+        if anim == "walk":
+            def ex(i, n):
+                a = TAU * i / n
+                return dict(rh=(8.0, 24.0 + 0.6 * math.cos(2 * a), 6.0), wd=(0.22, 0.85, -0.45))
+            return walk_poses(sp, 6, stride=5.4, lift=2.6, bob=0.8, swing=4.0, arms="l", extra=ex)
+        if anim == "cut":
+            f = [dict(twist=0.7, lean=-0.05, drop=1.5, rf=(6.0, 0, -3.0), lf=(-6.0, 0, 4.0),
+                      rh=(9.0, 40.0, -2.0), wd=(0.3, 0.55, -0.78)),
+                 dict(twist=0.2, lean=0.12, drop=1.5, rf=(6.0, 0, -3.0), lf=(-6.0, 0, 4.0),
+                      rh=(6.0, 35.0, 9.0), wd=(-0.1, 0.35, 1.0)),
+                 dict(twist=-0.5, lean=0.3, drop=3.5, rf=(6.0, 0, -3.0), lf=(-6.0, 0, 5.0),
+                      rh=(-4.0, 22.0, 10.0), wd=(-0.6, -0.45, 0.65)),
+                 dict(twist=-0.3, lean=0.15, drop=2.0, rh=(-3.0, 24.0, 8.0), wd=(-0.5, -0.6, 0.6))]
+            for P in f:
+                two_hand(P, 4.0)
+            return f
+        if anim == "hilt":
+            f = [dict(lean=0.2, drop=2.0, twist=-0.2, rf=(6.0, 0, -4.0), lf=(-6.0, 0, 3.0), rh=(3.0, 31.0, 4.0),
+                      wd=(0.25, 0.25, -0.95)),
+                 dict(lean=0.35, drop=3.0, root=(0.0, 3.0), rf=(6.0, 0, -2.0), lf=(-6.0, 0, 7.0),
+                      rh=(1.0, 31.0, 15.0), wd=(0.1, 0.25, -1.0)),
+                 dict(lean=0.1, drop=1.5, rh=(2.0, 28.0, 8.0), wd=(0.2, 0.3, -0.95))]
+            for P in f:
+                two_hand(P, 3.6)
+            return f
+        if anim == "lunge":
+            f = [dict(lean=0.45, drop=6.0, rf=(5.0, 0, -9.0), lf=(-5.0, 0, 6.0), twist=0.35, rh=(8.0, 19.0, -2.0),
+                      wd=(-0.1, 0.12, 1.0), lh=(-12.0, 28.0, 8.0)),
+                 dict(lean=0.55, drop=5.0, root=(0.0, 6.0), rf=(5.0, 0, -4.0), lf=(-5.0, 0, 13.0), twist=-0.1,
+                      rh=(3.0, 26.0, 20.0), wd=(-0.05, 0.0, 1.0), lh=(-12.0, 26.0, -4.0)),
+                 dict(lean=0.5, drop=5.0, root=(0.0, 7.0), rf=(5.0, 0, -3.0), lf=(-5.0, 0, 14.0), twist=-0.15,
+                      rh=(3.0, 25.0, 21.0), wd=(-0.05, -0.1, 1.0), lh=(-12.0, 26.0, -5.0)),
+                 dict(lean=0.2, drop=2.0, root=(0.0, 3.0), rf=(5.0, 0, 0.0), lf=(-5.0, 0, 6.0),
+                      rh=(6.0, 22.0, 9.0), wd=(0.0, -0.5, 0.85))]
+            for P in f:
+                r0 = P.get("root", (0.0, 0.0))
+                P["root"] = (r0[0], min(r0[1], 2.5))
+                P["@down"] = dict(root=(r0[0], min(r0[1], 1.0)), lf=(-5.0, 0, min(P.get("lf", (0, 0, 6.0))[2], 6.0)),
+                                  rf=(5.0, 0, max(P.get("rf", (0, 0, -6.0))[2], -6.0)))
+                if "wd" in P and P["wd"][2] > 0.9:
+                    P["@down"]["wd"] = (P["wd"][0], -0.4, 0.92)
+                    P["@down"]["rh"] = (P["rh"][0], P["rh"][1], min(P["rh"][2], 10.0))
+                    P["@side"] = dict(wd=(P["wd"][0], -0.55, 0.84), rh=(P["rh"][0], P["rh"][1], min(P["rh"][2], 12.0)))
+            return f
+        if anim == "lance":
+            f = [dict(lean=-0.05, drop=0.5, hpitch=-0.1, rh=(0.6, 31.0, 7.0), wd=(0.0, 1.0, 0.08)),
+                 dict(lean=0.25, drop=2.5, rf=(6.0, 0, -3.0), lf=(-6.0, 0, 5.0), rh=(1.0, 30.0, 13.0),
+                      wd=(0.0, 0.05, 1.0), **{"@down": dict(wd=(0.0, -0.3, 0.95))}),
+                 dict(lean=0.3, drop=3.0, rf=(6.0, 0, -3.0), lf=(-6.0, 0, 5.0), rh=(1.0, 29.0, 14.0),
+                      wd=(0.0, 0.0, 1.0), **{"@down": dict(wd=(0.0, -0.35, 0.94))}),
+                 dict(lean=0.1, drop=1.0, rh=(2.0, 26.0, 9.0), wd=(0.0, -0.6, 0.8))]
+            for P in f:
+                two_hand(P, 3.8)
+                if "@down" in P:
+                    P["@down"]["lh"] = add(P["rh"], mul(norm(P["@down"]["wd"]), 3.8))
+            return f
+        if anim == "toll":
+            f = [dict(lean=-0.12, hpitch=-0.3, drop=0.5, rh=(0.6, 45.0, 4.0), wd=(0.0, -1.0, 0.05)),
+                 dict(lean=0.3, drop=6.0, rh=(0.6, 24.0, 8.0), wd=(0.0, -1.0, 0.1)),
+                 dict(lean=0.4, drop=7.0, hpitch=0.25, rh=(0.6, 21.0, 8.0), wd=(0.0, -1.0, 0.1)),
+                 dict(lean=0.3, drop=5.0, hpitch=0.2, rh=(0.6, 22.0, 8.0), wd=(0.0, -1.0, 0.1))]
+            for P in f:
+                two_hand(P, -3.6)
+            return f
+        if anim == "ward":
+            kneel = dict(drop=9.5, rf=(5.0, 0.0, -9.5), lf=(-5.0, 0.0, 4.0), lean=0.12, hpitch=0.45,
+                         rh=(0.8, 23.0, 6.0), lh=(-0.8, 25.0, 6.0), wd=(0.0, -1.0, 0.04))
+            return [dict(kneel, ph=0.0), dict(kneel, ph=0.25, hpitch=0.5), dict(kneel, ph=0.5, hpitch=0.42),
+                    dict(kneel, ph=0.75, hpitch=0.35, drop=9.0)]
+        if anim == "stagger":
+            return [dict(R, lean=0.35, drop=3.5, roll=0.1, hpitch=0.4, hroll=0.2, ph=0.2),
+                    dict(R, lean=0.3, drop=3.0, roll=-0.06, hpitch=0.3, hroll=-0.1, ph=0.6)]
+        if anim == "death":
+            ground = dict(sword="ground", sword_at=(13.0, 1.4, 2.0), wd=(0.15, 0.0, -1.0))
+            return [
+                dict(R, lean=-0.25, hpitch=-0.5, drop=0.5, rh=(12.0, 30.0, 8.0), lh=(-12.0, 32.0, 6.0),
+                     wd=(0.3, 0.3, 0.9)),
+                dict(lean=0.15, drop=9.5, rf=(5.0, 0.0, -9.5), lf=(-5.0, 0.0, 4.0), hpitch=0.5, rh=(0.8, 23.0, 6.0),
+                     lh=(-0.8, 25.0, 6.0), wd=(0.0, -1.0, 0.04)),
+                dict(lean=0.3, drop=11.0, rf=(5.0, 0.0, -9.5), lf=(-5.0, 0.0, -6.0), hpitch=0.6, rh=(1.0, 20.0, 6.0),
+                     lh=(-1.0, 21.0, 6.0), wd=(0.35, -0.9, 0.2), autofit=True),
+                dict(ground, autofit=True, lean=0.25, roll=-0.35, drop=12.0, rf=(5.0, 0.0, -9.5), lf=(-5.0, 0.0, -6.0),
+                     hpitch=0.6, rh=(8.0, 10.0, 6.0), lh=(-9.0, 4.0, 6.0)),
+                dict(ground, lean=-0.7, roll=-0.6, drop=14.0, yaw=-0.6, rf=(5.0, 0.4, 2.0), lf=(-5.0, 0.4, -2.0),
+                     hpitch=0.2, rh=(10.0, 4.0, -6.0), lh=(-12.0, 2.0, -2.0), autofit=True),
+                self._fallen(0.0), self._fallen(1.0), self._fallen(1.0, plume=True),
+            ]
+        raise KeyError(anim)
+
+    def _fallen(self, t, plume=False):
+        """On his back, head to the right, gauntlets crossed on his chest as if laid in state, sword beside."""
+        return dict(lean=-1.5, drop=sp_hip(self) - 4.4 + 0.3 * t, yaw=-1.5708, hyaw=-0.5, autofit=True,
+                    rf=(4.0, 0.6, 18.0), lf=(-4.0, 0.6, 18.0 - t), rh=(-2.0, 7.0, -10.0), lh=(2.0, 7.0, -12.0),
+                    sword="ground", sword_at=(9.0, 1.4, -4.0), wd=(0.05, 0.0, 1.0), ph=0.4 if plume else 0.0)
+
+    def fx(self):
+        out = []
+        frames = []
+        for i, lit in enumerate((True, True, True, False)):
+            F = Fr(_Mini(12, 20, base=19.0), "down", {})
+            F.cap(WAX, (0.0, 1.0, 0.0), (0.0, 9.0, 0.0), 2.2, 2.0, 0.0)
+            F.r.line(INK, 6.0, 8.0 - 1.0, 6.0, 9.0, 2.0)
+            if lit:
+                fl = 2.4 + 0.6 * math.sin(i * 2.1)
+                F.r.ellipse(Mat([EMBER, FLAME, style.LANTERN], 1, lit=0.3, mid=-0.3), 6.0, 7.0 - fl, 1.3, fl, 3.0)
+                F.r.dot(WHITE, 6.0, 7.0 - fl * 0.6, 4.0)
+            else:
+                F.r.line(STEEL, 6.0, 7.0, 7.0, 3.0, 3.0)
+            frames.append(F.r.render())
+        out.append(("candle", style.strip(frames), (12, 20), 4, 1, 6, False, (6, 18)))
+        frames = []
+        lance = Mat([INK, SOUL_DARK, SOUL_LIGHT, WHITE], 1, lit=0.5, mid=-0.2)
+        for i in range(3):
+            F = Fr(_Mini(32, 16, base=8.0, cx=0.0), "down", {})
+            w = (1.6, 2.8, 2.2)[i]
+            F.r.capsule(lance, 1.0, 8.0, 30.0, 8.0, w, w * 0.8, 0.0)
+            for k in range(4):
+                F.r.dot(WHITE, 4.0 + k * 7.0 + i * 2.0, 8.0 + (1 if (k + i) % 2 else -1), 1.0)
+            frames.append(F.r.render())
+        out.append(("lance", style.strip(frames), (32, 16), 3, 1, 12, True, (0, 8)))
+        return out
+
+
+def sp_hip(b):
+    return b.spec.hip
+
+
+# ================================================================ The Likeness
+GOLD = Mat([BARK, LEATHER, TAN, FAIR, WHITE], 2, lit=0.6, mid=0.05, hi=0.9)
+GOLD_D = Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.7, mid=0.1)
+MIRROR = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.35, mid=-0.25, hi=0.75)
+
+
+def dissolve(img: np.ndarray, t: float) -> np.ndarray:
+    """Remove a growing share of the pixels in an ordered pattern (a body thinning into nothing)."""
+    out = img.copy()
+    h, w = img.shape[:2]
+    m = pixel.bayer(w, h, 4) < t
+    out[m] = 0
+    return out
+
+
+class Likeness(Boss):
+    id = "likeness"
+    title = "The Likeness (Gilded Ruin warden, band II)"
+    base = 58.0
+    home = BARK
+    home_name = "gilt"
+    spec = Spec(hip=22.0, hip_u=4.2, thigh=11.8, shin=11.2, foot_u=4.8, chest_v=12.2, sh_v=17.0, sh_u=9.6,
+                neck_v=19.0, head_v=5.2, upper=10.8, fore=10.4, r_thigh=3.7, r_knee=2.8, r_ankle=2.3,
+                r_upper=3.0, r_elbow=2.6, r_wrist=2.2, r_hand=2.5, foot=(2.5, 1.5, 3.9))
+    anims = [("idle", 3, 5, True), ("walk", 3, 7, True), ("bash", 3, 10, False), ("cut", 3, 10, False),
+             ("volley", 3, 8, False), ("dash", 3, 10, False), ("face_turn", 1, 8, False), ("burst", 1, 8, False),
+             ("placed", 1, 8, False), ("vanish", 1, 8, False), ("crystallise", 1, 6, False),
+             ("shatterglass", 1, 10, False), ("stagger", 1, 6, True), ("death", 1, 8, False)]
+    attacks = ["bash", "cut", "volley", "dash", "face_turn", "burst", "placed", "vanish", "crystallise", "shatterglass"]
+
+    def draw(self, F: Fr):
+        P, sk, sp = F.P, F.sk, F.sp
+        ph = P.get("ph", 0.0)
+        for side in ("r", "l"):
+            g = F.leg(side, GOLD, boot=GOLD_D)
+            F.cap(MIRROR, lerp3(sk["knee_" + side], sk["ankle_" + side], 0.2),
+                  lerp3(sk["knee_" + side], sk["ankle_" + side], 0.8), 2.2, 1.8, B_LEG + 0.05, grp=g)
+            F.sph(GOLD_D, sk["knee_" + side], 2.4, B_LEG + 0.1, grp=g)
+        F.ell(GOLD, F.pp((0, 0.8, 0)), F.axes("p", 5.2, 3.6, 4.0), B_TORSO - 0.2)
+        F.ell(GOLD_D, F.tp((0, 5.6, 0)), F.axes("t", 3.8, 4.0, 3.4), B_TORSO - 0.1)  # the wasp waist
+        F.ell(GOLD, F.tp((0, 12.2, 0)), F.axes("t", 8.2, 6.0, 5.2), B_TORSO)
+        n = F.tn((0, 0, 1))
+        F.ell(MIRROR, F.tp((0, 12.0, 3.6)), F.axes("t", 4.4, 3.8, 1.8), B_TORSO + 0.1)  # the breast mirror
+        F.line(STEEL, F.tp((-2.6, 14.0, 5.0)), F.tp((1.6, 10.0, 5.2)), 0.3, n=n)  # a crack across it
+        F.ell(MIRROR, F.tp((0, 12.0, -3.4)), F.axes("t", 4.6, 4.0, 1.8), B_TORSO + 0.1)  # and one on the back
+        F.ell(GOLD, F.tp((0, sp.neck_v - 1.2, 0)), F.axes("t", 2.0, 2.2, 2.0), B_TORSO + 0.4)
+        form = P.get("form")
+        for side, sx in (("r", 1), ("l", -1)):
+            g = F.arm(side, GOLD, hand_mat=GOLD_D)
+            el, ha = sk["el_" + side], sk["hand_" + side]
+            F.cap(MIRROR, lerp3(el, ha, 0.2), lerp3(el, ha, 0.8), 2.0, 1.7, B_ARM + 0.05, grp=g)
+            F.sph(GOLD_D, sk["sh_" + side], 3.0, B_ARM + 0.5, sep=True)
+        if form == "shield":
+            ha = sk["hand_l"]
+            d = norm(P.get("sd", (0.0, 0.0, 1.0)))
+            F.ell(MIRROR, add(ha, mul(d, 2.0)), [(d, 1.4), (perp_to(d, (1, 0, 0)), 7.6), (perp_to(d, (0, 1, 0)), 8.6)],
+                  B_ARM + 0.4)
+            F.ell(GOLD_D, add(ha, mul(d, 2.6)), [(d, 0.8), (perp_to(d, (1, 0, 0)), 1.8), (perp_to(d, (0, 1, 0)), 1.8)],
+                  B_ARM + 0.5)
+        if form in ("blade", "dash"):
+            ha, el = sk["hand_r"], sk["el_r"]
+            d = norm(P.get("bd", sub(ha, el)))
+            b = show_face(F.V, d, perp_to(d, (1.0, 0.0, 0.0)))
+            L = 15.0 * F.fit
+            pts = [add(ha, mul(b, 2.0)), add(add(ha, mul(d, L * 0.7)), mul(b, 1.8)), add(ha, mul(d, L)),
+                   add(add(ha, mul(d, L * 0.6)), mul(b, -1.2)), add(ha, mul(b, -1.6))]
+            F.poly(MIRROR, pts, B_WEAP + 0.2, mode="edge", cast=False)
+        if form == "bow":
+            ha = sk["hand_l"]
+            aim = norm(P.get("aim", (0.0, 0.0, 1.0)))
+            up = perp_to((0.0, 1.0, 0.0), aim)
+            tips = [add(add(ha, mul(up, s_ * 9.0)), mul(aim, -3.0)) for s_ in (1, -1)]
+            F.cap(MIRROR, tips[0], add(ha, mul(aim, 1.2)), 1.2, 1.4, B_WEAP + 0.2, cast=False)
+            F.cap(MIRROR, add(ha, mul(aim, 1.2)), tips[1], 1.4, 1.2, B_WEAP + 0.2, cast=False)
+            nock = sk["hand_r"]
+            F.line(RIME, tips[0], nock, B_WEAP + 0.25)
+            F.line(RIME, nock, tips[1], B_WEAP + 0.25)
+            if P.get("arrow", True):
+                F.line(WHITE, nock, add(ha, mul(aim, 5.0)), B_WEAP + 0.3)
+        self.head(F)
+        sh = P.get("shell", 0.0)
+        if sh > 0:
+            self.shell(F, sh, P.get("burst", 0.0))
+
+    def head(self, F: Fr):
+        nf = F.hn((0, 0, 1))
+        P = F.P
+        # a thin gilt ring behind the head, standing up like a halo
+        ring = [F.hp((math.cos(a) * 7.4, 1.0 + math.sin(a) * 7.4, -2.6)) for a in np.linspace(0, TAU, 25)[:-1]]
+        F.poly(GOLD, ring, B_HEAD - 1.4, mode="edge")
+        F.ell(GOLD_D, F.hp((0, 0, 0)), F.axes("h", 4.2, 5.4, 4.0), B_HEAD)  # the gilt rim of the face
+        if F.sees(nf, -0.15):
+            F.ell(MIRROR, F.hp((0, 0, 1.2)), F.axes("h", 3.6, 4.8, 3.0), B_HEAD + 0.1)  # no face: a mirror
+            F.line(WHITE, F.hp((-1.8, 2.4, 4.0)), F.hp((0.6, -1.6, 4.1)), B_HEAD + 0.3, n=nf, th=-0.15)
+        F.blade(GOLD, F.hp((0, 5.0, 0)), F.hn((0, 1, -0.1)), 3.0, 1.0, B_HEAD + 0.1)
+        if P.get("shards"):  # the face mirror broken across the floor beside the head
+            h = F.sk["head"]
+            for k, (du, df, a) in enumerate(((5.0, 3.0, 0.4), (-3.0, 6.0, 2.0), (7.0, -2.0, 3.9), (1.0, 8.0, 5.1))):
+                F.blade(MIRROR, (h[0] + du, 0.8, h[2] + df), (math.cos(a), 0.0, math.sin(a)), 3.0, 1.2, B_LEG)
+
+    def shell(self, F: Fr, k, burst=0.0):
+        """The crystal shell: mirror shards standing round the body; burst throws them outward."""
+        c = F.tp((0, 6.0, 0))
+        for i in range(9):
+            a = TAU * (i + 0.5) / 9
+            r_ = 11.0 + 9.0 * burst
+            base = add(c, (math.cos(a) * r_, -10.0 + 7.0 * (i % 3) + 6.0 * burst * math.sin(a * 2), math.sin(a) * r_ * 0.8))
+            ln = (6.0 + 3.0 * (i % 2)) * k * (1.0 - 0.4 * burst)
+            d = norm((math.cos(a) * (0.3 + burst), 1.0 - burst * 0.8, math.sin(a) * (0.3 + burst)))
+            F.blade(MIRROR, base, d, ln, 2.0, z=F.z(base) + 2.0)
+
+    # ---------------------------------------------------------- poses
+    def poses(self, anim, facing):
+        sp = self.spec
+        if anim == "idle":
+            return idle_poses(4, bob=0.6, extra=lambda i, n: dict(lift=0.6 * math.sin(TAU * i / n),
+                                                                     rf=(4.0, 0.6, 0.0), lf=(-4.0, 0.6, 0.0)))
+        if anim == "walk":  # a glide: the feet barely leave the ground
+            return walk_poses(sp, 4, stride=4.2, lift=1.0, bob=0.4, swing=2.5)
+        if anim == "bash":
+            return [dict(form="shield", lean=0.25, drop=3.5, rf=(5.0, 0, -5.0), lf=(-5.0, 0, 4.0), twist=-0.3,
+                         lh=(-3.0, 27.0, 9.0), rh=(6.0, 24.0, -3.0)),
+                    dict(form="shield", lean=0.4, drop=3.0, root=(0.0, 3.0), rf=(5.0, 0, -2.0), lf=(-5.0, 0, 8.0),
+                         twist=-0.45, lh=(-1.0, 28.0, 16.0), rh=(6.0, 24.0, -4.0)),
+                    dict(form="shield", lean=0.15, drop=1.5, lh=(-4.0, 26.0, 9.0), rh=(6.0, 24.0, 0.0))]
+        if anim == "cut":
+            return [dict(form="blade", twist=0.6, lean=-0.05, drop=1.0, rh=(8.0, 40.0, -3.0), bd=(0.2, 0.5, -0.85),
+                         lh=(-10.0, 30.0, 6.0), rf=(5.0, 0, -3.0), lf=(-5.0, 0, 4.0)),
+                    dict(form="blade", twist=-0.3, lean=0.25, drop=2.5, rh=(-2.0, 28.0, 12.0), bd=(-0.4, -0.3, 0.86),
+                         lh=(-10.0, 26.0, -2.0), rf=(5.0, 0, -3.0), lf=(-5.0, 0, 4.0)),
+                    dict(form="blade", twist=-0.6, lean=0.2, drop=2.0, rh=(-8.0, 22.0, 8.0), bd=(-0.8, -0.4, 0.3),
+                         lh=(-10.0, 24.0, -4.0))]
+        if anim == "volley":
+            return [dict(form="bow", twist=-0.7, lean=-0.05, drop=0.5, rf=(4.0, 0, -4.0), lf=(-4.0, 0, 5.0),
+                         lh=(-2.0, 32.0, 14.0), rh=(4.0, 33.0, -1.0), aim=(0.0, 0.0, 1.0)),
+                    dict(form="bow", twist=-0.7, lean=0.0, drop=0.5, rf=(4.0, 0, -4.0), lf=(-4.0, 0, 5.0),
+                         lh=(-2.0, 32.0, 14.0), rh=(3.0, 33.0, 8.0), aim=(0.0, 0.0, 1.0), arrow=False),
+                    dict(form="bow", twist=-0.5, drop=0.3, lh=(-4.0, 30.0, 12.0), rh=(5.0, 28.0, 4.0),
+                         aim=(0.0, 0.0, 1.0), arrow=False)]
+        if anim == "dash":
+            return [dict(form="dash", lean=0.6, drop=7.0, rf=(4.5, 0, -9.0), lf=(-4.5, 0, 5.0), rh=(8.0, 22.0, -10.0),
+                         lh=(-8.0, 22.0, -10.0), bd=(0.1, 0.0, -1.0)),
+                    dict(form="dash", lean=0.7, drop=6.0, root=(0.0, 3.0), rf=(4.5, 1.5, -8.0), lf=(-4.5, 0, 9.0),
+                         rh=(4.0, 26.0, 16.0), lh=(-8.0, 22.0, -10.0), bd=(-0.05, -0.2, 1.0),
+                         **{"@down": dict(root=(0.0, 0.0), lf=(-4.5, 0, 5.0), rh=(4.0, 26.0, 10.0))}),
+                    dict(form="dash", lean=0.3, drop=3.0, rh=(6.0, 22.0, 6.0), lh=(-6.0, 22.0, -2.0),
+                         bd=(0.0, -0.6, 0.8))]
+        if anim == "face_turn":
+            return [dict(rh=(3.0, 39.0, 6.0), lh=(-3.0, 39.0, 6.0), hroll=0.25, drop=0.5),
+                    dict(rh=(4.0, 38.0, 5.0), lh=(-2.0, 40.0, 5.0), hroll=-0.2, hyaw=0.9, drop=0.5),
+                    dict(hyaw=0.0, drop=0.3, rh=(9.0, 22.0, 4.0), lh=(-9.0, 22.0, 4.0))]
+        if anim == "burst":
+            return [dict(lean=0.3, drop=4.0, hpitch=0.3, rh=(-4.0, 31.0, 6.0), lh=(4.0, 31.0, 6.0),
+                         rf=(5.0, 0, 0.0), lf=(-5.0, 0, 0.0)),
+                    dict(lean=-0.05, drop=0.5, hpitch=-0.1, rh=(16.0, 36.0, 2.0), lh=(-16.0, 36.0, 2.0),
+                         rf=(6.0, 0, 0.0), lf=(-6.0, 0, 0.0)),
+                    dict(lean=-0.1, drop=0.5, rh=(14.0, 28.0, 3.0), lh=(-14.0, 28.0, 3.0))]
+        if anim == "placed":
+            return [dict(lean=-0.1, rh=(4.0, 46.0, 3.0), lh=(-9.0, 22.0, 6.0), hpitch=-0.3, roll=-0.08),
+                    dict(lean=0.3, drop=2.0, rh=(3.0, 22.0, 13.0), lh=(-9.0, 22.0, 2.0), hpitch=0.1,
+                         **{"@down": dict(rh=(3.0, 24.0, 9.0))}),
+                    dict(lean=0.1, drop=1.0, rh=(7.0, 21.0, 6.0), lh=(-8.0, 22.0, 3.0))]
+        if anim == "vanish":
+            wrap = dict(yaw=0.7, lean=0.1, rh=(-5.0, 31.0, 5.0), lh=(5.0, 29.0, 5.0), hpitch=0.3, drop=1.0)
+            return [dict(wrap), dict(wrap, dissolve=0.35), dict(wrap, dissolve=0.7)]
+        if anim == "crystallise":
+            v = dict(rh=(10.0, 44.0, 0.0), lh=(-10.0, 44.0, 0.0), hpitch=-0.35, lean=-0.1)
+            return [dict(v, shell=0.25), dict(v, shell=0.55), dict(v, shell=0.85), dict(v, shell=1.0, drop=0.6)]
+        if anim == "shatterglass":
+            tight = dict(lean=0.25, drop=4.0, hpitch=0.4, rh=(3.0, 26.0, 5.0), lh=(-3.0, 26.0, 5.0),
+                         rf=(4.0, 0, 0.0), lf=(-4.0, 0, 0.0))
+            return [dict(tight, shell=1.0), dict(tight, shell=1.0, burst=0.5, lean=-0.1, drop=1.0,
+                                                 rh=(15.0, 32.0, 2.0), lh=(-15.0, 32.0, 2.0)),
+                    dict(tight, shell=0.8, burst=1.0, lean=-0.15, drop=0.5, rh=(15.0, 30.0, 2.0),
+                         lh=(-15.0, 30.0, 2.0))]
+        if anim == "stagger":
+            return [dict(lean=0.3, drop=3.0, roll=0.12, hroll=0.35, hpitch=0.3, rh=(8.0, 14.0, 6.0)),
+                    dict(lean=0.25, drop=2.6, roll=-0.08, hroll=-0.25, hpitch=0.25, lh=(-8.0, 15.0, 6.0))]
+        if anim == "death":
+            return [
+                dict(lean=-0.3, hpitch=-0.5, rh=(14.0, 36.0, 4.0), lh=(-14.0, 34.0, 4.0), shell=0.4, burst=1.0),
+                dict(lean=0.2, drop=6.0, hpitch=0.4, hroll=0.3, rh=(8.0, 12.0, 6.0), lh=(-8.0, 12.0, 6.0)),
+                dict(lean=0.3, drop=11.0, rf=(4.0, 0, -9.0), lf=(-4.0, 0, -8.0), hpitch=0.5, rh=(7.0, 4.0, 7.0),
+                     lh=(-7.0, 4.0, 7.0)),
+                dict(lean=-0.6, drop=13.0, yaw=0.6, rf=(4.0, 0.5, 6.0), lf=(-4.0, 0.5, 4.0), hpitch=-0.2,
+                     rh=(10.0, 6.0, -4.0), lh=(-10.0, 6.0, -4.0), autofit=True),
+                dict(lean=-1.2, drop=15.0, yaw=1.2, rf=(4.0, 0.5, 13.0), lf=(-4.0, 0.5, 11.0),
+                     rh=(11.0, 2.0, -6.0), lh=(-11.0, 2.0, -6.0), autofit=True),
+                self._fallen(0.0), self._fallen(1.0), self._fallen(1.0, cracked=True),
+            ]
+        raise KeyError(anim)
+
+    def _fallen(self, t, cracked=False):
+        return dict(lean=-1.52, drop=self.spec.hip - 3.4 + 0.3 * t, yaw=1.5708, hyaw=0.7, autofit=True,
+                    rf=(3.5, 0.6, 17.0), lf=(-4.0, 0.6, 15.5 + t), rh=(10.0, 1.6, -6.0), lh=(-6.0, 1.6, -26.0),
+                    shards=cracked)
+
+    def frame(self, facing, P):
+        img = Boss.frame(self, facing, P)
+        k = P.get("dissolve", 0.0)
+        return dissolve(img, k) if k else img
+
+    def fx(self):
+        out = []
+        # the mask: drawn in greys so the game can tint it with the owner's slot colour (multiply)
+        F = Fr(_Mini(14, 16, base=8.0, cx=7.0), "down", {})
+        F.r.ellipse(Mat([STEEL, IRON, RIME, WHITE], 2, lit=0.4, mid=-0.2), 7.0, 8.0, 5.2, 6.4, 0.0)
+        for sx in (-1, 1):
+            F.r.line(INK, 7.0 + sx * 2.6 - 1.0, 7.0, 7.0 + sx * 2.6 + 0.6, 7.0, 1.0)
+        F.r.line(STEEL, 6.0, 11.0, 8.0, 11.0, 1.0)
+        out.append(("mask", F.r.render(), (14, 16), 1, 1, 1, False, (7, 8)))
+        frames = []
+        for k, burst in ((1.0, 0.0), (1.0, 0.0), (0.8, 0.45)):
+            F = Fr(self, "down", dict(shell=k))
+            F.sk = __import__("bosskit").skeleton(self.spec, {})
+            self.shell(F, k, burst)
+            img = F.r.render()
+            if len(frames) == 1:  # cracked: dark seams through every shard
+                m = img[..., 3] > 0
+                cr = (np.indices(m.shape).sum(axis=0) % 7 == 0) & m & ~((img[..., 0] == INK[0]) & (img[..., 1] == INK[1]))
+                img[cr] = SLATE
+            frames.append(img)
+        out.append(("shell", style.strip(frames), (64, 64), 3, 1, 6, False, (32, 56)))
+        return out
+
+
+# ================================================================ Ser Halrec the Forsworn
+BLACKPLATE = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.66, mid=0.12, hi=0.95)
+WINE = Mat([INK, MAROON, BRICK, EMBER], 2, lit=0.72, mid=0.1)
+CHAIN_C = IRON
+
+
+def chain(F: Fr, a, b, n=6, bias=B_ARM + 0.3, sag=0.0):
+    """A chain of links from a to b: alternating Iron and Slate pixels, sagging by `sag`."""
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        p = lerp3(a, b, t)
+        pts.append((p[0], p[1] - sag * 4 * t * (1 - t), p[2]))
+    for i in range(n):
+        F.line(IRON if i % 2 == 0 else SLATE, pts[i], pts[i + 1], bias)
+        F.dot(RIME, pts[i], bias + 0.01)
+
+
+class Halrec(Boss):
+    id = "halrec"
+    title = "Ser Halrec the Forsworn (Sanguine Bastion warden, band I)"
+    base = 57.0
+    home = MAROON
+    home_name = "keep"
+    spec = Spec(hip=20.5, hip_u=4.8, thigh=11.0, shin=10.4, foot_u=5.6, chest_v=11.5, sh_v=16.5, sh_u=10.2,
+                neck_v=19.0, head_v=5.0, upper=10.0, fore=9.6, r_thigh=4.0, r_knee=3.2, r_ankle=2.7,
+                r_upper=3.6, r_elbow=3.1, r_wrist=2.7, r_hand=2.8, foot=(3.0, 1.7, 4.4))
+    anims = [("idle", 3, 5, True), ("walk", 3, 8, True), ("cut", 3, 10, False), ("lunge", 3, 10, False),
+             ("shackle_ring", 1, 10, False), ("oath", 1, 6, False), ("stagger", 1, 6, True), ("death", 1, 8, False)]
+    attacks = ["cut", "lunge", "shackle_ring", "oath"]
+
+    CARRY = dict(rh=(10.0, 16.0, 4.0), wd=(0.1, -0.55, 0.83))
+
+    def row_facing(self, anim):
+        return "up" if anim == "oath" else "down"  # he kneels facing the altar, his branded back to the hall
+
+    def emblem(self, F, z):
+        c = F.tp((0, 7.4, 6.8))  # a broken sword: the oath he forswore
+        F.line(INK, add(c, F.tn((0, 3.6, 0))), add(c, F.tn((0, 0.6, 0))), z=z + 0.05)
+        F.line(INK, add(c, F.tn((0.6, -0.6, 0))), add(c, F.tn((0.6, -3.6, 0))), z=z + 0.05)
+        F.line(INK, add(c, F.tn((-2.0, 2.0, 0))), add(c, F.tn((2.0, 2.0, 0))), z=z + 0.05)
+
+    def draw(self, F: Fr):
+        P, sk = F.P, F.sk
+        ph = P.get("ph", 0.0)
+        cape(F, WINE, ph, hem_w=10.0, back=5.0, flare=5.0)
+        plate_body(F, BLACKPLATE, MAIL, cloth=lambda F_: tabard(F_, WINE, w=4.8, ph=ph, emblem=self.emblem), ph=ph,
+                   pauldron=5.4)
+        # the oath brand on his back: dull ember, white-hot in the break window
+        bk = F.tn((0, 0, -1))
+        brand = P.get("brand", 0)
+        if F.sees(bk, 0.0):
+            col = (BRICK, EMBER, WHITE)[brand]
+            c = F.tp((0, 12.6, -6.4))
+            for a3, b3 in (((-2.6, 2.6, 0), (2.6, -2.6, 0)), ((2.6, 2.6, 0), (-2.6, -2.6, 0)), ((0, 3.4, 0), (0, -3.4, 0))):
+                F.line(col, add(c, F.tn(a3)), add(c, F.tn(b3)), 0.6, n=bk)
+            if brand == 2:
+                for a3 in ((-3.4, 0, 0), (3.4, 0, 0), (0, 4.2, 0)):
+                    F.dot(RIME, add(c, F.tn(a3)), 0.6, n=bk)
+        # manacles and their broken chains
+        for side in ("r", "l"):
+            el, ha = sk["el_" + side], sk["hand_" + side]
+            cuff = lerp3(el, ha, 0.72)
+            F.cap("iron", lerp3(el, ha, 0.62), lerp3(el, ha, 0.82), 3.2, 3.2, B_ARM + 0.2)
+            swing = P.get("chains")
+            if swing is None:
+                chain(F, cuff, add(cuff, (0.6, -7.0, 0.6)), n=4, sag=0.0)
+            else:
+                d = norm(sub(cuff, F.tp((0, 10, 0))))
+                d = norm((d[0], 0.15, d[2]))
+                chain(F, cuff, add(cuff, mul(d, swing)), n=6)
+        # helm: a great helm with a split crest
+        greathelm(F, BLACKPLATE, eye=EMBER, plume=None)
+        for sx in (-1, 1):
+            F.blade(BLACKPLATE, F.hp((sx * 1.0, 5.0, -0.6)), F.hn((sx * 0.5, 1.0, -0.4)), 4.4, 1.3, B_HEAD + 0.15)
+        if P.get("sword") == "ground":
+            sword(F, P["sword_at"], P["wd"], bias=B_LEG, L=20.0)
+        else:
+            sword(F, sk["hand_r"], P.get("wd", self.CARRY["wd"]), L=20.0, w=1.7)
+
+    def poses(self, anim, facing):
+        sp, C = self.spec, self.CARRY
+        if anim == "idle":
+            return idle_poses(4, bob=0.6, extra=lambda i, n: dict(C, hpitch=0.05))
+        if anim == "walk":
+            def ex(i, n):
+                a = TAU * i / n
+                return dict(rh=add(C["rh"], (0.0, 0.6 * math.cos(2 * a), 1.2 * math.cos(a))), wd=C["wd"])
+            return walk_poses(sp, 6, stride=5.2, lift=2.6, bob=0.8, swing=4.0, arms="l", extra=ex)
+        if anim == "cut":  # a backhand draw from his left hip across the front
+            return [dict(twist=-0.75, lean=0.15, drop=2.5, rf=(6.0, 0, 4.0), lf=(-6.0, 0, -3.0), rh=(-9.0, 22.0, 3.0),
+                         wd=(-0.55, -0.15, -0.8), lh=(-12.0, 22.0, -2.0)),
+                    dict(twist=-0.1, lean=0.2, drop=2.5, rf=(6.0, 0, 4.0), lf=(-6.0, 0, -3.0), rh=(4.0, 27.0, 11.0),
+                         wd=(0.3, 0.1, 0.95), lh=(-10.0, 24.0, 0.0)),
+                    dict(twist=0.6, lean=0.25, drop=3.0, rf=(6.0, 0, 4.0), lf=(-6.0, 0, -3.0), rh=(12.0, 28.0, 5.0),
+                         wd=(0.85, 0.2, -0.45), lh=(-10.0, 24.0, 4.0)),
+                    dict(twist=0.3, lean=0.1, drop=1.5, rh=(11.0, 22.0, 4.0), wd=(0.4, -0.6, 0.6))]
+        if anim == "lunge":
+            f = [dict(twist=0.5, lean=0.35, drop=6.0, rf=(5.0, 0, -9.0), lf=(-5.0, 0, 6.0), rh=(9.0, 33.0, -2.0),
+                      wd=(-0.1, 0.0, 1.0), lh=(-10.0, 31.0, 12.0)),
+                 dict(twist=-0.2, lean=0.55, drop=5.0, root=(0.0, 2.5), rf=(5.0, 0, -5.0), lf=(-5.0, 0, 9.0),
+                      rh=(3.0, 28.0, 13.0), wd=(-0.05, -0.15, 1.0), lh=(-12.0, 26.0, -6.0)),
+                 dict(twist=-0.25, lean=0.55, drop=5.0, root=(0.0, 2.5), rf=(5.0, 0, -5.0), lf=(-5.0, 0, 9.0),
+                      rh=(3.0, 27.0, 13.0), wd=(-0.05, -0.2, 1.0), lh=(-12.0, 26.0, -6.0)),
+                 dict(lean=0.15, drop=2.0, rh=(8.0, 20.0, 7.0), wd=(0.1, -0.6, 0.8))]
+            for P in f:
+                P["@down"] = dict(root=(0.0, 0.0), lf=(-5.0, 0, 5.0), rh=(P["rh"][0], P["rh"][1], min(P["rh"][2], 9.0)),
+                                  wd=(P["wd"][0], -0.45, 0.9))
+                P["@side"] = dict(wd=(P["wd"][0], -0.5, 0.86), rh=(P["rh"][0], P["rh"][1], min(P["rh"][2], 10.0)))
+            return f
+        if anim == "shackle_ring":
+            return [dict(C, lean=0.1, drop=2.0, rh=(14.0, 18.0, 2.0), lh=(-14.0, 18.0, 2.0), wd=(0.4, -0.7, 0.5),
+                         chains=None),
+                    dict(C, twist=0.5, drop=2.5, rh=(15.0, 26.0, -3.0), lh=(-15.0, 26.0, 3.0), wd=(0.8, 0.0, -0.5),
+                         chains=13.0),
+                    dict(C, twist=-0.4, drop=2.5, rh=(15.0, 26.0, 3.0), lh=(-15.0, 26.0, -3.0), wd=(0.8, 0.0, 0.5),
+                         chains=16.0),
+                    dict(C, twist=0.2, drop=2.5, rh=(15.5, 27.0, 0.0), lh=(-15.5, 27.0, 0.0), wd=(0.9, 0.0, 0.0),
+                         chains=16.0),
+                    dict(C, drop=1.0, rh=(12.0, 18.0, 4.0), lh=(-12.0, 18.0, 4.0), wd=C["wd"])]
+        if anim == "oath":
+            kneel = dict(drop=9.5, rf=(5.0, 0.0, -9.5), lf=(-5.0, 0.0, 4.0), lean=0.2, hpitch=0.5,
+                         rh=(0.8, 23.0, 7.0), lh=(-0.8, 25.0, 7.0), wd=(0.0, -1.0, 0.04))
+            return [dict(kneel, brand=0), dict(kneel, brand=1, ph=0.2), dict(kneel, brand=2, ph=0.4, hpitch=0.55),
+                    dict(kneel, brand=2, ph=0.6, hpitch=0.55), dict(kneel, brand=1, lean=0.0, hpitch=-0.2, ph=0.8)]
+        if anim == "stagger":
+            return [dict(C, lean=0.35, drop=3.5, roll=0.1, hpitch=0.4, hroll=0.2, ph=0.2),
+                    dict(C, lean=0.3, drop=3.0, roll=-0.06, hpitch=0.3, hroll=-0.1, ph=0.6)]
+        if anim == "death":
+            ground = dict(sword="ground", sword_at=(-12.0, 1.4, 4.0), wd=(0.2, 0.0, -1.0))
+            return [
+                dict(C, lean=-0.3, hpitch=-0.5, drop=0.5, rh=(13.0, 30.0, 6.0), lh=(-13.0, 32.0, 6.0),
+                     wd=(0.3, 0.4, 0.86)),
+                dict(C, lean=0.3, drop=6.0, hpitch=0.4, rh=(10.0, 14.0, 8.0), wd=(0.2, -0.7, 0.7)),
+                dict(ground, lean=0.35, drop=10.5, rf=(5.0, 0.0, -9.5), lf=(-5.0, 0.0, -8.0), hpitch=0.6,
+                     rh=(8.0, 6.0, 8.0), lh=(-8.0, 6.0, 8.0)),
+                dict(ground, lean=0.9, drop=13.0, rf=(5.0, 0.0, -11.0), lf=(-5.0, 0.0, -10.0), hpitch=0.3,
+                     rh=(10.0, 3.0, 14.0), lh=(-10.0, 3.0, 14.0), yaw=-0.4, autofit=True),
+                dict(ground, lean=1.3, drop=14.5, rf=(5.0, 0.5, -15.0), lf=(-5.0, 0.5, -14.0), rh=(12.0, 2.0, 12.0),
+                     lh=(-10.0, 2.0, 16.0), yaw=-1.1, autofit=True),
+                self._fallen(0.0), self._fallen(1.0), self._fallen(1.0, cold=True),
+            ]
+        raise KeyError(anim)
+
+    def _fallen(self, t, cold=False):
+        """Face down, the brand on his back gone cold, one hand still reaching for the sword."""
+        return dict(lean=1.5, drop=self.spec.hip - 5.6 + 0.3 * t, yaw=-1.5708, hyaw=-0.7, autofit=True,
+                    rf=(5.0, 0.6, -18.0), lf=(-4.0, 0.6, -17.0 + t), rh=(12.0, 1.8, 6.0), lh=(-9.0, 1.8, 14.0 + t),
+                    sword="ground", sword_at=(-13.0, 1.4, 8.0), wd=(0.15, 0.0, 1.0), brand=0 if cold else 1)
+
+    def fx(self):
+        frames = []
+        bolt = Mat([INK, SOUL_DARK, SOUL_LIGHT, WHITE], 1, lit=0.4, mid=-0.3)
+        for i in range(4):
+            F = Fr(_Mini(16, 32, base=30.0), "down", {})
+            if i < 3:
+                xs = [8.0, 6.0, 10.0, 7.0, 9.0][: 3 + i]
+                pts = [(8.0 + (k % 2) * 2.0 - 1.0, 2.0 + k * (24.0 * (i + 1) / 3) / 4) for k in range(5)]
+                for k in range(4):
+                    F.r.capsule(bolt, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 1.2, 1.0, 1.0)
+            if i >= 2:
+                F.r.ellipse(bolt, 8.0, 28.0, 5.0 + i, 2.2, 0.5)
+                F.r.dot(WHITE, 8.0, 28.0, 2.0)
+            frames.append(F.r.render())
+        return [("oath_strike", style.strip(frames), (16, 32), 4, 1, 12, False, (8, 29))]
+
+
+# ================================================================ Duke Veyran
+PALLOR = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.7, mid=0.1)
+DOUBLET = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.72, mid=0.0)
+CAPE_OUT = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.75, mid=0.05)
+HEART = Mat([MAROON, BRICK, EMBER, FAIR], 1, lit=0.45, mid=-0.2)
+MIST = Mat([DEEP, MAROON, BRICK, EMBER], 2, lit=0.55, mid=-0.1)
+
+
+def rapier(F: Fr, grip, d, L=21.0, bias=B_WEAP):
+    d = norm(d)
+    L *= F.fit
+    b = show_face(F.V, d, perp_to(d, (1.0, 0.0, 0.0)))
+    F.sph("iron", sub(grip, mul(d, 2.6)), 1.1, z=F.z(grip) + bias)
+    # a swept basket guard
+    F.ell("iron", add(grip, mul(d, 1.2)), [(d, 1.0), (b, 2.8), (perp_to(cross(d, b), (0, 1, 0)), 2.4)], bias + 0.05)
+    F.cap("blade", add(grip, mul(d, 2.0)), add(grip, mul(d, L)), 0.75, 0.45, bias, cast=False)
+    F.line(WHITE, add(grip, mul(d, 4.0)), add(grip, mul(d, L * 0.8)), bias + 0.01)
+
+
+class Veyran(Boss):
+    id = "veyran"
+    title = "Duke Veyran (Sanguine Bastion variant warden)"
+    base = 57.0
+    home = MAROON
+    home_name = "keep"
+    spec = Spec(hip=22.0, hip_u=4.0, thigh=11.8, shin=11.2, foot_u=4.6, chest_v=12.0, sh_v=17.0, sh_u=9.0,
+                neck_v=19.4, head_v=5.0, upper=10.6, fore=10.2, r_thigh=3.4, r_knee=2.6, r_ankle=2.2,
+                r_upper=2.9, r_elbow=2.5, r_wrist=2.1, r_hand=2.3, foot=(2.4, 1.5, 4.0))
+    anims = [("idle", 3, 5, True), ("walk", 3, 8, True), ("thrusts", 3, 12, False), ("crimson_arc", 3, 10, False),
+             ("mist_step", 1, 10, False), ("feast", 1, 6, False), ("heart", 1, 6, False), ("stagger", 1, 6, True),
+             ("death", 1, 8, False)]
+    attacks = ["thrusts", "crimson_arc", "mist_step", "feast", "heart"]
+
+    POISE = dict(rh=(7.0, 21.0, 6.0), wd=(0.2, -0.75, 0.6), lh=(-3.0, 26.0, -5.0))
+
+    def draw(self, F: Fr):
+        P, sk, sp = F.P, F.sk, F.sp
+        ph = P.get("ph", 0.0)
+        wrap = P.get("wrap", 0.0)
+        flare = P.get("flare", 0.0)
+        # the cape: black outside, wine within; it opens like wings when he spreads his arms
+        cape(F, CAPE_OUT, ph, top_w=8.5, hem_w=10.0 + 7.0 * flare, back=4.5, flare=4.0 + 6.0 * flare,
+             length=sp.hip + sp.sh_v - 6.0)
+        if flare > 0.2:
+            for sx in (-1, 1):
+                F.poly(WINE, [F.tp((sx * 7.0, sp.sh_v, -4.6)), F.tp((sx * (9.0 + 7.0 * flare), sp.sh_v - 14.0, -6.0)),
+                              F.tp((sx * 4.0, sp.sh_v - 16.0, -6.6))], z=F.z(F.tp((0, 10, -6))) - 0.4)
+        for side in ("r", "l"):
+            F.leg(side, DOUBLET, boot=Mat([INK, INK, DEEP, SLATE], 2, lit=0.6, mid=0.0))
+        F.ell(DOUBLET, F.pp((0, 0.6, 0)), F.axes("p", 5.4, 3.8, 4.4), B_TORSO - 0.2)
+        F.frustum(WINE, F.pp((0, 2.4, 0)), (5.6, 4.6), F.pp((0, -6.0, 0)), (6.8, 5.6), B_TORSO - 0.05)  # coat skirts
+        F.ell(DOUBLET, F.tp((0, 6.0, 0.4)), F.axes("t", 5.0, 4.6, 4.2), B_TORSO - 0.1)
+        F.ell(DOUBLET, F.tp((0, 12.0, 0.2)), F.axes("t", 7.6, 5.8, 5.0), B_TORSO)
+        n = F.tn((0, 0, 1))
+        F.ell(WINE, F.tp((0, 11.0, 4.0)), F.axes("t", 2.0, 5.6, 1.4), B_TORSO + 0.1)  # the waistcoat's front
+        F.line(RIME, F.tp((0, 15.0, 5.0)), F.tp((0, 13.0, 5.4)), 0.3, n=n)  # the cravat
+        for k in range(3):
+            F.dot(FAIR, F.tp((0.0, 11.0 - 2.4 * k, 5.4)), 0.32, n=n)  # buttons
+        for side in ("r", "l"):
+            F.arm(side, DOUBLET, hand_mat=PALLOR)
+        # a high collar standing behind the head
+        for sx in (-1, 1):
+            F.poly(CAPE_OUT, [F.tp((sx * 2.0, sp.neck_v - 1.0, -2.0)), F.tp((sx * 7.6, sp.neck_v + 5.0, -2.6)),
+                              F.tp((sx * 5.0, sp.neck_v + 7.0, -3.6)), F.tp((sx * 1.0, sp.neck_v + 2.0, -3.0))],
+                   B_HEAD - 0.8)
+        self.head(F)
+        if wrap > 0:  # the cape drawn round him before the mist takes him
+            F.poly(CAPE_OUT, [F.tp((-8.6, sp.sh_v + 0.5, 1.0)), F.tp((8.6, sp.sh_v + 0.5, 1.0)),
+                              F.pp((9.0, -14.0, 3.0)), F.pp((0.0, -16.0, 7.0)), F.pp((-9.0, -14.0, 3.0))],
+                   B_ARM + 1.5)
+            F.line(BRICK, F.tp((1.0, sp.sh_v, 6.6)), F.pp((1.4, -14.0, 7.0)), B_ARM + 1.6, n=F.tn((0, 0, 1)))
+        if P.get("rapier", True):
+            if P.get("rapier") == "ground":
+                rapier(F, P["rapier_at"], P["wd"], bias=B_LEG)
+            else:
+                rapier(F, sk["hand_r"], P.get("wd", self.POISE["wd"]))
+        hr = P.get("heart")
+        if hr:
+            self.heart(F, hr)
+
+    def head(self, F: Fr):
+        P = F.P
+        nf = F.hn((0, 0, 1))
+        jaw = P.get("jaw", 0.0)
+        F.ell(PALLOR, F.hp((0, 0, 0)), F.axes("h", 3.8, 4.8, 4.2), B_HEAD)
+        F.ell(PALLOR, F.hp((0, -2.6, 1.6)), F.axes("h", 2.6, 2.4, 2.8), B_HEAD + 0.05)  # long chin
+        # slicked-back black hair with a widow's peak
+        F.ell("hair_dark", F.hp((0, 1.8, -1.4)), F.axes("h", 4.1, 3.6, 4.0), B_HEAD + 0.08)
+        F.blade("hair_dark", F.hp((0, 3.6, 3.0)), F.hn((0, -1.0, 0.25)), 2.6, 1.2, B_HEAD + 0.12)
+        for sx in (-1, 1):
+            F.blade(PALLOR, F.hp((sx * 3.6, 0.6, -0.4)), F.hn((sx * 1.0, 0.6, -0.5)), 3.0, 1.0, B_HEAD - 0.05)
+        eyes = P.get("eyes", "open")
+        col = {"open": EMBER, "daze": BRICK}.get(eyes, SLATE)
+        for sx in (-1, 1):
+            F.dot(col, F.hp((sx * 1.6, 0.4, 3.9)), B_HEAD + 0.3, n=nf, th=-0.2)
+        if jaw > 0.05:
+            F.ell("mouth", F.hp((0, -2.4, 3.6)), F.axes("h", 1.8, 0.5 + jaw * 1.2, 1.0), B_HEAD + 0.2)
+            for sx in (-1, 1):
+                F.dot(WHITE, F.hp((sx * 1.0, -2.0, 4.2)), B_HEAD + 0.35, n=nf, th=-0.2)  # fangs
+        else:
+            F.line(SLATE, F.hp((-1.2, -2.2, 3.9)), F.hp((1.2, -2.2, 3.9)), B_HEAD + 0.25, n=nf, th=-0.2)
+
+    def heart(self, F: Fr, H):
+        pos, k = H
+        F.ell(HEART, pos, [((1, 0, 0), 2.6 * k), ((0, 1, 0), 3.0 * k), ((0, 0, 1), 2.4 * k)], B_HEAD + 2.0)
+        F.dot(FAIR, add(pos, (-0.8, 1.0, 2.0)), B_HEAD + 2.1)
+
+    def poses(self, anim, facing):
+        sp, Q = self.spec, self.POISE
+        if anim == "idle":
+            return idle_poses(4, bob=0.4, extra=lambda i, n: dict(Q, hyaw=0.05 * math.sin(TAU * i / n)))
+        if anim == "walk":
+            def ex(i, n):
+                a = TAU * i / n
+                return dict(rh=add(Q["rh"], (0.0, 0.0, 1.5 * math.cos(a))), wd=Q["wd"], lh=Q["lh"])
+            return walk_poses(sp, 6, stride=5.6, lift=2.4, bob=0.6, arms=False, extra=ex)
+        if anim == "thrusts":  # en garde, then three lunging thrusts
+            g = dict(twist=-0.8, rf=(4.0, 0, 6.0), lf=(-4.0, 0, -6.0), drop=3.0)
+            f = [dict(g, lean=0.05, rh=(4.0, 30.0, 10.0), wd=(0.0, 0.1, 1.0), lh=(-6.0, 40.0, -7.0)),
+                 dict(g, lean=0.35, drop=5.0, root=(0.0, 3.0), rf=(4.0, 0, 11.0), rh=(2.0, 29.0, 18.0),
+                      wd=(0.0, 0.0, 1.0), lh=(-8.0, 34.0, -10.0)),
+                 dict(g, lean=0.1, rh=(4.0, 30.0, 10.0), wd=(0.0, 0.1, 1.0), lh=(-6.0, 40.0, -7.0)),
+                 dict(g, lean=0.35, drop=5.0, root=(0.0, 3.0), rf=(4.0, 0, 11.0), rh=(2.0, 28.0, 18.0),
+                      wd=(0.0, -0.05, 1.0), lh=(-8.0, 34.0, -10.0))]
+            for P in f:
+                P["@down"] = dict(root=(0.0, 0.0), rf=(4.0, 0, 5.0), rh=(P["rh"][0], P["rh"][1], min(P["rh"][2], 9.0)),
+                                  wd=(0.0, -0.5, 0.86))
+                P["@side"] = dict(rh=(P["rh"][0], P["rh"][1], min(P["rh"][2], 11.0)), wd=(0.0, -0.3, 0.95))
+            return f
+        if anim == "crimson_arc":
+            return [dict(twist=-0.7, lean=-0.05, drop=1.5, rh=(-8.0, 40.0, -2.0), wd=(-0.55, 0.5, -0.65),
+                         lh=(-14.0, 30.0, -4.0), flare=0.8, rf=(5.0, 0, 3.0), lf=(-5.0, 0, -3.0)),
+                    dict(twist=0.1, lean=0.2, drop=2.5, rh=(-2.0, 30.0, 12.0), wd=(-0.3, 0.0, 1.0),
+                         lh=(-12.0, 28.0, -6.0), flare=1.0),
+                    dict(twist=0.7, lean=0.25, drop=3.0, rh=(12.0, 26.0, 7.0), wd=(0.9, -0.1, 0.4),
+                         lh=(-12.0, 28.0, -4.0), flare=0.7),
+                    dict(twist=0.4, lean=0.1, drop=1.5, rh=(10.0, 22.0, 5.0), wd=(0.6, -0.6, 0.5), lh=Q["lh"],
+                         flare=0.3)]
+        if anim == "mist_step":
+            w = dict(Q, rapier=False, rh=(-4.0, 30.0, 6.0), lh=(4.0, 31.0, 6.0), hpitch=0.25, drop=1.0, wrap=1.0)
+            return [dict(w), dict(w, dissolve=0.25), dict(w, dissolve=0.5, mist=1), dict(w, dissolve=0.8, mist=2),
+                    dict(w, dissolve=0.45, mist=1, hpitch=0.0), dict(Q, hpitch=-0.1)]
+        if anim == "feast":
+            return [dict(Q, rapier=False, lean=-0.25, hpitch=-0.6, jaw=1.0, rh=(15.0, 42.0, 0.0), lh=(-15.0, 42.0, 0.0),
+                         flare=1.0),
+                    dict(Q, rapier=False, lean=-0.3, hpitch=-0.65, jaw=1.2, rh=(16.0, 43.0, -1.0),
+                         lh=(-16.0, 43.0, -1.0), flare=1.0, ph=0.3),
+                    dict(Q, rapier=False, lean=-0.28, hpitch=-0.6, jaw=1.1, rh=(15.5, 42.0, 0.0),
+                         lh=(-15.5, 42.0, 0.0), flare=1.0, ph=0.6),
+                    dict(Q, lean=0.0, hpitch=0.0, jaw=0.3)]
+        if anim == "heart":
+            hunch = dict(Q, rapier=False, lean=0.5, drop=4.0, hpitch=0.3, jaw=0.8, rh=(-2.0, 30.0, 7.0),
+                         lh=(2.0, 31.0, 7.0))
+            return [dict(hunch), dict(hunch, heart=((0.0, 34.0, 10.0), 0.7)),
+                    dict(hunch, lean=0.1, hpitch=-0.3, drop=2.0, heart=((0.0, 44.0, 8.0), 1.0),
+                         rh=(8.0, 36.0, 8.0), lh=(-8.0, 36.0, 8.0)),
+                    dict(Q, lean=0.0, heart=((0.0, 52.0, 4.0), 1.0))]
+        if anim == "stagger":
+            return [dict(Q, lean=0.35, drop=3.0, roll=0.12, hpitch=0.35, hroll=0.3, eyes="daze"),
+                    dict(Q, lean=0.3, drop=2.6, roll=-0.08, hpitch=0.3, hroll=-0.2, eyes="daze")]
+        if anim == "death":
+            ground = dict(rapier="ground", rapier_at=(12.0, 1.2, 6.0), wd=(0.3, 0.0, -1.0))
+            return [
+                dict(Q, lean=-0.35, hpitch=-0.6, jaw=1.0, rh=(13.0, 34.0, 4.0), lh=(-13.0, 34.0, 4.0), flare=0.8),
+                dict(Q, lean=0.3, drop=5.0, hpitch=0.4, rh=(-1.0, 30.0, 7.0), lh=(1.0, 30.0, 7.0), eyes="daze"),
+                dict(ground, lean=0.2, drop=10.5, rf=(4.0, 0.0, -9.0), lf=(-4.0, 0.0, 4.0), hpitch=0.5,
+                     rh=(-1.0, 22.0, 7.0), lh=(1.0, 22.0, 7.0), eyes="daze"),
+                dict(ground, lean=-0.7, drop=13.0, rf=(4.0, 0.0, 4.0), lf=(-4.0, 0.0, 6.0), yaw=0.6, hpitch=-0.2,
+                     rh=(11.0, 6.0, -4.0), lh=(-11.0, 6.0, -4.0), eyes="shut", autofit=True),
+                dict(ground, lean=-1.25, drop=15.0, rf=(4.0, 0.5, 12.0), lf=(-4.0, 0.5, 11.0), yaw=1.2,
+                     rh=(12.0, 2.0, -6.0), lh=(-12.0, 2.0, -6.0), eyes="shut", flare=1.0, autofit=True),
+                self._fallen(0.0), self._fallen(1.0), self._fallen(1.0, ash=True),
+            ]
+        raise KeyError(anim)
+
+    def _fallen(self, t, ash=False):
+        """On his back, the cape spread under him, arms wide, the rapier fallen from his hand."""
+        return dict(lean=-1.52, drop=self.spec.hip - 3.4 + 0.3 * t, yaw=1.5708, hyaw=0.7, eyes="shut",
+                    autofit=True, flare=1.0, rf=(3.5, 0.6, 18.0), lf=(-4.0, 0.6, 16.5 + t),
+                    rh=(13.0, 1.6, -9.0), lh=(-13.0, 1.6, -9.0), rapier="ground", rapier_at=(14.0, 1.2, -4.0),
+                    wd=(0.2, 0.0, 1.0), dissolve=0.2 if ash else 0.0)
+
+    def frame(self, facing, P):
+        img = Boss.frame(self, facing, P)
+        k = P.get("dissolve", 0.0)
+        if k:
+            img = dissolve(img, k)
+        m = P.get("mist", 0)
+        if m:  # wine-dark mist where his body thins away
+            F = Fr(self, facing, {})
+            for i in range(3 + 2 * m):
+                a = i * 2.3 + m
+                F.r.ellipse(MIST, 32.0 + 9.0 * math.cos(a) * (0.6 + 0.3 * m), 36.0 + 10.0 * math.sin(a * 1.3),
+                            2.6 + m, 2.2 + 0.6 * m, 9.0)
+            mist = F.r.render()
+            img = style.stamp(img, mist)
+        return img
+
+    def fx(self):
+        out = []
+        frames = []
+        for i, k in enumerate((1.0, 1.15, 1.0, 0.92)):
+            F = Fr(_Mini(16, 16, base=8.0, cx=8.0), "down", {})
+            self.heart(F, ((0.0, 0.0, 0.0), k * 1.3))
+            frames.append(F.r.render())
+        out.append(("heart", style.strip(frames), (16, 16), 4, 1, 6, True, (8, 8)))
+        frames = []
+        for i in range(4):
+            F = Fr(_Mini(24, 24), "down", {})
+            for j in range(3 + i):
+                a = j * 2.1 + i * 0.7
+                F.r.ellipse(MIST, 12.0 + (3.0 + i * 1.5) * math.cos(a), 12.0 + (2.0 + i) * math.sin(a),
+                            3.4 - 0.4 * i, 2.8 - 0.3 * i, 0.0)
+            frames.append(F.r.render())
+        out.append(("mist", style.strip(frames), (24, 24), 4, 1, 10, False, (12, 12)))
+        return out
+
+
 class _Mini(Boss):
     """A small stage for effects drawn with the boss's own parts."""
 
@@ -352,7 +1491,7 @@ class _Mini(Boss):
         self.spec = None
 
 
-WARDENS = [OrcWarchief()]
+WARDENS = [OrcWarchief(), Grusk(), LastVigil(), Likeness(), Halrec(), Veyran()]
 
 
 def build(only=None) -> None:

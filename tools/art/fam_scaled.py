@@ -140,17 +140,22 @@ def drake_head(r, c):
         r.dot(INK, H[0] + 2.0 * s, H[1] - 1.0 * s, z + 1.05)
         r.dot(INK, H[0] + 7.0 * s, H[1] + 0.2 * s, z + 1)
     else:
+        if not c.front:  # from behind: the snout tip shows past the crown
+            r.ellipse("s_red", H[0], H[1] - 3.4 * s, 2.4 * s, 2.2 * s, z - 0.2)
+            r.dot(INK, H[0] - 0.8 * s, H[1] - 4.8 * s, z + 1)
+            r.dot(INK, H[0] + 0.6 * s, H[1] - 4.8 * s, z + 1)
         r.ellipse("s_red", *H, 4.4 * s, 3.8 * s, z)
         if c.front:
-            r.ellipse("s_redb", H[0], H[1] + 2.4 * s, 2.8 * s, 2.2 * s, z + 0.1)
+            r.ellipse("s_red", H[0], H[1] + 3.0 * s, 2.8 * s, 2.8 * s, z + 0.05, sep=True)  # the snout
+            r.ellipse("s_redb", H[0], H[1] + 3.6 * s, 2.2 * s, 1.8 * s, z + 0.1)
             if jaw > 0.3:
                 r.ellipse("mouth", H[0], H[1] + 3.8 * s, 2.0 * s, 0.8 + jaw * 1.2, z + 0.2)
                 r.dot(WHITE, H[0] - 1.2 * s, H[1] + 3.0 * s, z + 1)
                 r.dot(WHITE, H[0] + 0.8 * s, H[1] + 3.0 * s, z + 1)
             r.dot(FLAME, H[0] - 2.4 * s, H[1] - 0.6 * s, z + 1)
             r.dot(FLAME, H[0] + 2.0 * s, H[1] - 0.6 * s, z + 1)
-            r.dot(INK, H[0] - 0.6 * s, H[1] + 2.0 * s, z + 1)
-            r.dot(INK, H[0] + 0.4 * s, H[1] + 2.0 * s, z + 1)
+            r.dot(INK, H[0] - 0.8 * s, H[1] + 3.2 * s, z + 1)
+            r.dot(INK, H[0] + 0.6 * s, H[1] + 3.2 * s, z + 1)
         for sx in (-1, 1):
             r.limb("horn", [(H[0] + sx * 3.0 * s, H[1] - 2.2 * s), (H[0] + sx * 5.6 * s, H[1] - 3.6 * s), (H[0] + sx * 5.6 * s, H[1] - 6.6 * s)], [1.3 * s, 1.0 * s, 0.4 * s], z + 0.3)
 
@@ -185,7 +190,7 @@ def drake_post(r, c):
 
 
 DRAKE = dict(w=48, h=48, s=1.0, hover=8.0, body=(7.0, 5.2), body_y=14.0, neck=(7.0, 3.2), head_r=(4.2, 3.6), wing_len=17.0, wing_chord=9.0, wing_n=5,
-             mat="s_red", dark="s_red_d", wmat="s_wing", wdark="s_wing_d", tail=drake_tail, head=drake_head, legs=True, post=drake_post)
+             mat="s_red", dark="s_red_d", wmat="s_wing", wdark="s_wing_d", rib_col=EMBER, tail=drake_tail, head=drake_head, legs=True, post=drake_post)
 
 
 def drake_poses(anim, facing):

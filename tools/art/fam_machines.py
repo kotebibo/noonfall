@@ -78,11 +78,11 @@ def titan_head(C):
     on = C.P.get("eyes", 1)
     # the chimney, with smoke
     cx_ = H[0] + (-1.6 * u if C.side else 2.0 * u)
-    box(r, "mc_pipe", cx_, H[1] - 4.2 * u, 1.8 * u, 3.0 * u, 4.8, sep=True)
+    box(r, "mc_pipe", cx_, H[1] - 3.9 * u, 1.8 * u, 2.2 * u, 4.8, sep=True)
     if C.P.get("smoke") is not None:
         k = C.P["smoke"]
-        puff(r, cx_ - 0.5 + k, H[1] - 5.8 * u, 9, 1)
-        puff(r, cx_ + 1.0 - k, H[1] - 7.2 * u, 9, 0)
+        puff(r, cx_ - 0.5 + k, H[1] - 5.4 * u, 9, 1)
+        puff(r, cx_ + 1.0 - k, H[1] - 6.3 * u, 9, 0)
     box(r, "mc_iron", H[0], H[1], (6.6 if not C.side else 5.2) * u, 5.6 * u, 5.0, sep=True)
     box(r, "brass", H[0], H[1] - 2.4 * u, (6.6 if not C.side else 5.2) * u, 1.4 * u, 5.1)
     if C.facing == "down":
@@ -100,7 +100,7 @@ def titan_hand(C, hand, kind, z, sx):
     r.dot(IRON, hand[0], hand[1] + 0.8 * u, z + 0.3)
 
 
-TITAN = dict(W=48, H=48, base=45, u=1.5, skin="mc_iron", dark="mc_dark", arm="brass", legmat="mc_iron", ty=-12.0, trx=5.4,
+TITAN = dict(W=48, H=48, base=45, u=1.62, skin="mc_iron", dark="mc_dark", arm="brass", legmat="mc_iron", ty=-12.0, trx=5.4,
              try_=5.0, hy0=-19.6, sw=6.4, sy0=-15.8, hip_y=-7.6, hw=2.6, stance=3.6, leg_r=2.0, arm_l1=4.0, arm_l2=4.8,
              arm_r=1.9, head_fwd=1.2, hand_ymin=9.0, torso=titan_torso, head=titan_head, hand=titan_hand, shoulder_pad=titan_pad,
              hgt=22.0)
@@ -121,7 +121,7 @@ def titan_poses(anim, facing):
     if anim == "attack2":  # Rivet Volley: the plates thrown open, arms wide
         return [dict(P, smoke=1.0) for P in bp_attack(u, facing, "cast")[:4]]
     if anim == "death":
-        return bp_death(TITAN, fall=-1.5, dx=16.0, lie=8.0)
+        return bp_death(TITAN, fall=-1.5, dx=18.5, lie=8.0)
     raise KeyError(anim)
 
 

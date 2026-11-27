@@ -19,7 +19,7 @@ import numpy as np
 
 import pixel
 import style
-from monsters import (M, Mat, Rig, body_mask, check_edges, check_reserved, delver_placeholder, first_frames, ik,
+from monsters import (lift_rim, M, Mat, Rig, body_mask, check_edges, check_reserved, delver_placeholder, first_frames, ik,
                       leg_knee, lerp, lerp_pt, lineup, polar, silhouette, spine_blade, build_strip)
 from style import (LANTERN, SIGNAL, FROST, BARK, BRICK, DEEP, EMBER, FAIR, FLAME, GOBLIN, ICE, INK, IRON, LEATHER, MAROON, PINE, RIME,
                    SLATE, SOUL_DARK, SOUL_LIGHT, STEEL, TAN, VENOM, WHITE)
@@ -342,26 +342,44 @@ def quad(r: Rig, S: dict, P: dict, facing: str) -> None:
         front = facing == "down"
         fh, bh = P.get("fh", 0.0) * s, P.get("bh", 0.0) * s
         ch, hh = S["chest"], S["haunch"]
+        b0 = S["bh"] * 0.78  # the legs are foreshortened in these views
         if front:
-            Hq, Bd, C = (X(0) + x0, Y(S["bh"] + 3.6) + by + bh), (X(0) + x0, Y(S["bh"] + 1.8) + by), (X(0) + x0, Y(S["bh"]) + by + fh)
+            # facing the camera: the head low and forward, shoulders and forelegs splayed, the back running up the
+            # screen behind the head (foreshortened) to the haunch at the top
+            Hq, Bd, C = (X(0) + x0, Y(b0 + 6.2) + by + bh), (X(0) + x0, Y(b0 + 3.3) + by), (X(0) + x0, Y(b0 + 0.4) + by + fh)
             far, near, far_top, near_top = ("bl", "br"), ("fl", "fr"), Hq, C
-            H = (X(0) + x0 + P.get("hx", 0.0) * s, Y(S["bh"] - 3.0) + by + fh + P.get("hy", 0.0) * s)
+            H = (X(0) + x0 + P.get("hx", 0.0) * s, Y(b0 - 2.6) + by + fh + P.get("hy", 0.0) * s)
         else:
-            C, Bd, Hq = (X(0) + x0, Y(S["bh"] + 3.6) + by + fh), (X(0) + x0, Y(S["bh"] + 1.4) + by), (X(0) + x0, Y(S["bh"] - 1.2) + by + bh)
+            # facing away: haunches and tail nearest, the back running down the screen to the shoulders, the head above
+            C, Bd, Hq = (X(0) + x0, Y(b0 + 5.0) + by + fh), (X(0) + x0, Y(b0 + 2.4) + by), (X(0) + x0, Y(b0 - 0.8) + by + bh)
             far, near, far_top, near_top = ("fl", "fr"), ("bl", "br"), C, Hq
-            H = (X(0) + x0 + P.get("hx", 0.0) * s, Y(S["bh"] + 6.4) + by + fh + P.get("hy", 0.0) * s)
+            H = (X(0) + x0 + P.get("hx", 0.0) * s, Y(b0 + 8.0) + by + fh + P.get("hy", 0.0) * s)
         c.C, c.Hq, c.Bd, c.H = C, Hq, Bd, H
         for key, sx in zip(far, (-1, 1)):
-            top = (X(sx * 3.4), far_top[1] + 1.0 * s)
-            paw = (X(sx * 5.2) + legs[key][0] * s, base - (7.4 if front else 6.8) * s + legs[key][1] * s - lift + by * 0.3)
+            if front:
+                top = (X(sx * 3.2), far_top[1] + 1.4 * s)
+                paw = (X(sx * 5.4) + legs[key][0] * s, base - 7.0 * s + legs[key][1] * s - lift + by * 0.3)
+            else:
+                top = (X(sx * 3.6), far_top[1] + 1.8 * s)
+                paw = (X(sx * 5.6) + legs[key][0] * s, base - 6.8 * s + legs[key][1] * s - lift + by * 0.3)
             r.limb(dark, [top, paw], [lr * 0.95, lr * 0.65], 0.5)
             r.ellipse(dark, paw[0], paw[1] + 0.2, lr * 0.9, 0.9 * s, 0.6)
         tail = S.get("tail")
         if tail and front and S.get("tail_front", True):
             tail(r, c)
-        r.ellipse(fur, *Hq, hh[0] * s * (1.4 if front else 1.1), hh[1] * s * (0.78 if front else 1.0), 2.0 if front else 3.0)
-        r.ellipse(fur, *Bd, (ch[0] * 0.75) * s, ch[1] * 0.78 * s, 2.5)
-        r.ellipse(fur, *C, ch[0] * s * (1.5 if front else 1.0), ch[1] * 0.85 * s, 3.0 if front else 2.0)
+        if front:
+            r.ellipse(fur, *Hq, hh[0] * s * 1.0, hh[1] * s * 0.95, 2.0)
+            r.capsule(fur, Hq[0], Hq[1] + 0.6 * s, C[0], C[1], hh[0] * 0.9 * s, ch[0] * 1.15 * s, 2.2, grp=50)
+            r.ellipse(fur, *Bd, ch[0] * 0.8 * s, ch[1] * 0.7 * s, 2.5, grp=50)
+            r.capsule(dark, Hq[0], Hq[1] + 0.4 * s, C[0], C[1] - 0.6 * s, 0.7 * s, 0.9 * s, 2.55, grp=50)  # the spine
+            for sx in (-1, 1):  # the shoulders, either side of the head
+                r.ellipse(fur, C[0] + sx * ch[0] * 1.05 * s, C[1] + 1.0 * s, 2.8 * s, 3.2 * s, 3.2, sep=True)
+        else:
+            r.ellipse(fur, *C, ch[0] * 1.25 * s, ch[1] * 0.8 * s, 2.0, sep=True)
+            r.capsule(fur, C[0], C[1], Hq[0], Hq[1], ch[0] * 0.8 * s, hh[0] * 1.1 * s, 2.3, grp=50)
+            r.ellipse(fur, *Bd, ch[0] * 0.6 * s, ch[1] * 0.6 * s, 2.5, grp=50)
+            r.capsule(dark, C[0], C[1] + 0.4 * s, Hq[0], Hq[1] - 0.8 * s, 0.9 * s, 0.7 * s, 2.55, grp=50)  # the spine
+            r.ellipse(fur, *Hq, hh[0] * s * 1.45, hh[1] * s * 1.1, 3.0)
         back = S.get("back")
         if back:
             back(r, c)
@@ -376,13 +394,22 @@ def quad(r: Rig, S: dict, P: dict, facing: str) -> None:
             if hb:
                 hb(r, c)
             else:
-                r.ellipse(fur, *H, S["head_r"][0] * s, S["head_r"][1] * s, 1.6)
+                hp = S.get("hp")
+                if hp:
+                    for sx in (-1, 1):
+                        r.tri(fur, (H[0] + sx * 0.6 * s, H[1] - 1.6 * s), (H[0] + sx * 3.2 * s, H[1] - 0.4 * s),
+                              (H[0] + sx * hp["ear_x"] * s * 0.8, H[1] - hp["ear"] * s * 1.1 - 0.8 * s), 1.7)
+                r.ellipse(fur, *H, S["head_r"][0] * s * 1.3, S["head_r"][1] * s * 1.25, 1.6)
             for sx in (-1, 1):
-                r.ellipse(fur, Hq[0] + sx * 2.6 * s, Hq[1] + 1.0 * s, 2.9 * s, 3.2 * s, 3.05, sep=True)
+                r.ellipse(fur, Hq[0] + sx * 2.8 * s, Hq[1] + 0.8 * s, 2.9 * s, 3.2 * s, 3.05, sep=True)
         for key, sx in zip(near, (-1, 1)):
-            top = (X(sx * 3.6), near_top[1] + (1.6 if front else 2.0) * s)
-            paw = (X(sx * 4.6) + legs[key][0] * s, base - 0.9 * s + legs[key][1] * s - lift)
-            r.limb(fur, [top, paw], [lr, lr * 0.68], 5.0 if not front else 4.0, sep=True)
+            if front:
+                top = (X(sx * 3.9), C[1] + 1.8 * s)
+                paw = (X(sx * 6.4) + legs[key][0] * s, base - 0.9 * s + legs[key][1] * s - lift)
+            else:
+                top = (X(sx * 3.8), near_top[1] + 2.0 * s)
+                paw = (X(sx * 4.6) + legs[key][0] * s, base - 0.9 * s + legs[key][1] * s - lift)
+            r.limb(fur, [top, paw], [lr * 1.05, lr * 0.68], 5.0 if not front else 4.0, sep=True)
             r.ellipse(fur, paw[0], paw[1] + 0.1, lr, 0.95 * s, 5.1 if not front else 4.1)
         post = S.get("post")
         if post:
@@ -435,18 +462,26 @@ def quad_death():
 
 
 # ------------------------------------------------------------------ flier
-def wing(r: Rig, root, ang, length, chord, mat_, z, n=4, sweep=0.5, flip=1, **kw):
-    """A scalloped wing: leading edge from the root to the tip along ang, trailing edge back with n feathers."""
+def wing(r: Rig, root, ang, length, chord, mat_, z, n=4, sweep=0.5, flip=1, ribs=None, **kw):
+    """A scalloped wing: leading edge from the root to the tip along ang, trailing edge back with n feathers.
+    ribs: a colour for feather or finger lines from the leading edge to each scallop."""
     ca, sa = math.cos(ang), math.sin(ang)
     nx, ny = -sa * flip, ca * flip  # towards the trailing side
     tip = (root[0] + ca * length, root[1] + sa * length)
     pts = [(root[0] - nx * 0.6, root[1] - ny * 0.6), (root[0] + ca * length * 0.5 - nx * chord * 0.12, root[1] + sa * length * 0.5 - ny * chord * 0.12), tip]
+    trail = []
     for i in range(n, -1, -1):
         t = i / n
         px, py = root[0] + ca * length * t, root[1] + sa * length * t
         depth = chord * (1.0 - 0.45 * t) * (1.0 if i % 2 == 0 else 0.72)
-        pts.append((px + nx * depth - ca * sweep * t * 2, py + ny * depth - sa * sweep * t * 2))
+        q = (px + nx * depth - ca * sweep * t * 2, py + ny * depth - sa * sweep * t * 2)
+        pts.append(q)
+        trail.append((t, (px, py), q))
     r.poly(mat_, pts, z, mode="dome", **kw)
+    if ribs is not None:
+        for t, lead, q in trail:
+            if 0.12 < t < 1.0:
+                r.line(ribs, lead[0] + nx * 0.8, lead[1] + ny * 0.8, lead[0] + (q[0] - lead[0]) * 0.86, lead[1] + (q[1] - lead[1]) * 0.86, z + 0.05)
     return tip
 
 
@@ -468,12 +503,13 @@ def flier(r: Rig, S: dict, P: dict, facing: str) -> None:
     B = (cx + (P.get("bx", 0.0) * s) - (1.0 * s if side else 0.0), base - (S["hover"] + S["body_y"] - 6.0) * s + by)
     c = SimpleNamespace(s=s, facing=facing, side=side, front=front, up=facing == "up", P=P, S=S, base=base, cx=cx, B=B, zh=5.0, t=t)
     wl, wc, n = S["wing_len"] * s, S["wing_chord"] * s, S["wing_n"]
+    rib = (S.get("rib_col") or M[wm].ramp[0]) if S.get("ribs", True) else None
     if side:
         H = (B[0] + S["neck"][0] * s + P.get("hx", 0.0) * s, B[1] - S["neck"][1] * s + P.get("hy", 0.0) * s)
         c.H = H
         sh = (B[0] - 0.6 * s, B[1] - bx_ * 0.1 * s - 1.0 * s)
         ang = -2.0 - 1.6 * t
-        wing(r, (sh[0] + 0.8 * s, sh[1] - 0.6 * s), ang + 0.25, wl * 0.92, wc * 0.9, wd, 0.5, n=n, flip=1)
+        wing(r, (sh[0] + 0.8 * s, sh[1] - 0.6 * s), ang + 0.25, wl * 0.92, wc * 0.9, wd, 0.5, n=n, flip=1, ribs=rib)
         tl = S.get("tail")
         if tl:
             tl(r, c)
@@ -493,17 +529,17 @@ def flier(r: Rig, S: dict, P: dict, facing: str) -> None:
             hd(r, c)
         else:
             r.ellipse(m, *H, S["head_r"][0] * s, S["head_r"][1] * s, 4.0)
-        wing(r, sh, ang, wl, wc, wm, 1.8, n=n, flip=1, sep=True)
+        wing(r, sh, ang, wl, wc, wm, 1.8, n=n, flip=1, sep=True, ribs=rib)
     else:
         sgn = -1 if front else 1
         H = (B[0] + P.get("hx", 0.0) * s, B[1] + (S["neck"][1] * 0.9 * s if front else -S["neck"][1] * 0.8 * s) + P.get("hy", 0.0) * s)
         c.H = H
-        e = lerp(0.85, -0.45, t)
+        e = lerp(S.get("wing_up", 0.85), -0.4, t)
         for sx in (-1, 1):
             root = (B[0] + sx * bx_ * 0.7 * s, B[1] - 1.2 * s)
             ang = (math.pi + e) if sx < 0 else -e
             fl = -sgn * (1 if sx > 0 else -1)
-            wing(r, root, ang, wl, wc, wm, 1.0, n=n, flip=fl, sep=True, sweep=0.6)
+            wing(r, root, ang, wl, wc * 1.3, wm, 1.0, n=n, flip=fl, sep=True, sweep=0.6, ribs=rib)
         tl = S.get("tail")
         if tl:
             tl(r, c)
@@ -513,7 +549,7 @@ def flier(r: Rig, S: dict, P: dict, facing: str) -> None:
             for sx in (-1, 1):
                 hp = (B[0] + sx * 1.6 * s, B[1] + by_ * 0.7 * s)
                 r.limb(m, [hp, (hp[0] + sx * 0.4 * s, hp[1] + 3.0 * s)], [0.9 * s, 0.6 * s], 3.4)
-        r.ellipse(m, *B, bx_ * s, by_ * s, 2.5 if front else 3.0)
+        r.ellipse(m, *B, bx_ * s * 0.95, by_ * s * 1.25, 2.5 if front else 3.0)
         bd = S.get("body_deco")
         if bd:
             bd(r, c)
@@ -534,7 +570,9 @@ def tail_fan(r, B, S, s, side, front=False):
         pts = [(B[0] - 2.0 * s, B[1] - 0.6 * s), (B[0] - 2.0 * s - L, B[1] - 1.6 * s), (B[0] - 1.6 * s - L, B[1] + 1.6 * s), (B[0] - 2.0 * s, B[1] + 1.2 * s)]
     else:
         dy = -1 if front else 1
-        pts = [(B[0] - 1.6 * s, B[1] + dy * 2.0 * s), (B[0] - 2.4 * s, B[1] + dy * (2.0 * s + L)), (B[0] + 2.4 * s, B[1] + dy * (2.0 * s + L)), (B[0] + 1.6 * s, B[1] + dy * 2.0 * s)]
+        pts = [(B[0] - 1.4 * s, B[1] + dy * 2.0 * s), (B[0] - 3.8 * s, B[1] + dy * (2.0 * s + L * 0.9)), (B[0] - 1.9 * s, B[1] + dy * (2.0 * s + L * 1.05)),
+               (B[0], B[1] + dy * (2.0 * s + L * 0.85)), (B[0] + 1.9 * s, B[1] + dy * (2.0 * s + L * 1.05)), (B[0] + 3.8 * s, B[1] + dy * (2.0 * s + L * 0.9)),
+               (B[0] + 1.4 * s, B[1] + dy * 2.0 * s)]
     r.poly(m, pts, 0.6 if front or side else 4.0, mode="dome")
 
 
@@ -595,7 +633,7 @@ def sheet_strips(cr):
     for anim in cr["anims"]:
         rows_ = ("side",) if anim == "death" else ROWS3
         fr = cr["frame"]
-        out[anim] = build_strip(lambda f, P, fr=fr: fit_frame(fr(f, P)), cr["poses"], anim, rows_)
+        out[anim] = build_strip(lambda f, P, fr=fr, cid=cr["id"]: lift_rim(cid, fit_frame(fr(f, P))), cr["poses"], anim, rows_)
     return out
 
 

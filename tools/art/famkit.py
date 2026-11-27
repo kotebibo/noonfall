@@ -26,7 +26,7 @@ import numpy as np
 
 import pixel
 import style
-from monsters import (Mat, Rig, M, check_edges, check_reserved, delver_placeholder, first_frames, ik, lerp,
+from monsters import (lift_rim, Mat, Rig, M, check_edges, check_reserved, delver_placeholder, first_frames, ik, lerp,
                       lerp_pt, lineup, polar, silhouette)
 from style import (BARK, BRICK, DEEP, EMBER, FAIR, FLAME, GOBLIN, ICE, INK, IRON, LEATHER, MAROON, PINE, RIME,
                    SLATE, SOUL_DARK, SOUL_LIGHT, STEEL, TAN, VENOM, WHITE)
@@ -289,7 +289,7 @@ def build_strip(c: Creature, anim: str) -> np.ndarray:
         frames = []
         for P in c.poses(anim, facing):
             P = {k: v for k, v in P.items() if v is not None}
-            frames.append(c.frame(facing, P))
+            frames.append(lift_rim(c.id, c.frame(facing, P)))
         out.append(style.strip(frames))
     return style.rows(out)
 

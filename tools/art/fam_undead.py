@@ -37,6 +37,8 @@ mat("u_black", [DEEP, DEEP, SLATE, STEEL], 1, lit=0.55, mid=0.0)
 mat("u_corpse", [BARK, LEATHER, TAN, FAIR], 1, lit=0.62, mid=0.06)
 mat("u_rust", [MAROON, BARK, LEATHER, TAN], 1, lit=0.6, mid=0.0)
 mat("u_raw", [MAROON, BRICK, EMBER, FLAME], 1, lit=0.62, mid=0.06)
+mat("k_bone", [IRON, ICE, RIME, WHITE], 2, lit=0.6, mid=0.05)
+mat("k_bone_d", [STEEL, IRON, ICE, RIME], 1, lit=0.8, mid=-0.1)
 mat("k_red", [MAROON, BRICK, EMBER, FLAME], 2, lit=0.6, mid=0.0)
 mat("k_white", [STEEL, ICE, RIME, WHITE], 2, lit=0.6, mid=0.0)
 mat("k_grey", [SLATE, STEEL, IRON, ICE], 2, lit=0.6, mid=0.0)
@@ -139,17 +141,17 @@ def knight_skull(r, c):
     z = c.zh
     plume = S["plume"]
     if c.side:
-        r.ellipse("u_bone", *H, 3.6 * s, 3.4 * s, z)
-        r.capsule("u_bone", H[0] + 1.2 * s, H[1] + 1.6 * s, H[0] + 3.2 * s, H[1] + 1.6 * s, 1.5 * s, 1.3 * s, z + 0.1)
-        r.shaggy("u_iron", H[0] - 0.2 * s, H[1] - 1.4 * s, 3.9 * s, 2.7 * s, z + 0.4, tufts=1, depth=0.0, a0=3.3, a1=6.1)
+        r.ellipse("k_bone", *H, 3.6 * s, 3.4 * s, z)
+        r.capsule("k_bone", H[0] + 1.2 * s, H[1] + 1.6 * s, H[0] + 3.2 * s, H[1] + 1.6 * s, 1.5 * s, 1.3 * s, z + 0.1)
+        r.shaggy("u_iron", H[0] - 0.2 * s, H[1] - 1.9 * s, 3.8 * s, 2.1 * s, z + 0.4, tufts=1, depth=0.0, a0=3.3, a1=6.1)
         r.poly("u_iron", [(H[0] - 3.4 * s, H[1] - 1.0 * s), (H[0] - 2.2 * s, H[1] + 2.4 * s), (H[0] - 0.4 * s, H[1] + 0.8 * s)], z + 0.5, mode="edge")
         for k in range(4):
             r.tri(plume, (H[0] - 2.2 * s + k * 1.0 * s, H[1] - 3.2 * s), (H[0] - 1.2 * s + k * 1.0 * s, H[1] - 3.4 * s), (H[0] - 4.8 * s + k * 0.2 * s, H[1] - 6.8 * s + k * 0.8 * s), z + 0.6)
     else:
-        r.ellipse("u_bone", *H, 4.0 * s, 3.7 * s, z)
+        r.ellipse("k_bone", *H, 4.0 * s, 3.7 * s, z)
         if c.front:
-            r.ellipse("u_bone", H[0], H[1] + 2.2 * s, 2.8 * s, 2.0 * s, z + 0.1)
-        r.shaggy("u_iron", H[0], H[1] - 1.2 * s, 4.4 * s, 2.9 * s, z + 0.4, tufts=1, depth=0.0, a0=3.3, a1=6.1)
+            r.ellipse("k_bone", H[0], H[1] + 2.2 * s, 2.8 * s, 2.0 * s, z + 0.1)
+        r.shaggy("u_iron", H[0], H[1] - 1.9 * s, 4.2 * s, 2.1 * s, z + 0.4, tufts=1, depth=0.0, a0=3.3, a1=6.1)
         if c.front:
             r.line("u_iron" and DEEP, H[0], H[1] - 3.0 * s, H[0], H[1] + 0.2 * s, z + 0.5)  # nasal bar shadow
             for sx in (-1, 1):
@@ -164,22 +166,37 @@ def knight_skull(r, c):
 def knight_torso(r, c):
     s, T, S = c.s, c.T, c.S
     a = -0.5 if c.side else 0.0
-    r.ellipse("u_bone", *T, S["trx"] * s * (0.92 if c.side else 1.0), S["try_"] * s, c.zt, a=a)
+    r.ellipse("k_bone", *T, S["trx"] * s * (0.92 if c.side else 1.0) * 0.9, S["try_"] * s, c.zt, a=a)
+    # the ribcage, open below a short breastplate: dark gaps between the ribs, a spine behind
     if c.front:
-        for k in (-1, 0, 1):
-            r.line(DEEP, T[0] - 2.6 * s, T[1] - 1.8 * s + k * 1.8 * s, T[0] + 2.6 * s, T[1] - 1.8 * s + k * 1.8 * s, c.zt + 0.05)
-    # a rusted cuirass over the ribs
-    if c.side:
-        r.ellipse("u_iron", T[0] + 0.4 * s, T[1] + 0.2 * s, 3.4 * s, 4.2 * s, 3.0, a=-0.4)
+        for k in range(4):
+            y = T[1] - 0.4 * s + k * 1.5 * s
+            r.line(INK, T[0] - 3.2 * s, y, T[0] - 0.8 * s, y, c.zt + 0.05)
+            r.line(INK, T[0] + 0.8 * s, y, T[0] + 3.2 * s, y, c.zt + 0.05)
+        r.line(WHITE, T[0], T[1] - 0.6 * s, T[0], T[1] + 5.0 * s, c.zt + 0.06)
+    elif c.side:
+        for k in range(4):
+            y = T[1] - 0.4 * s + k * 1.5 * s
+            r.line(INK, T[0] - 1.6 * s, y, T[0] + 2.4 * s, y + 0.4, c.zt + 0.05)
     else:
-        r.poly("u_iron", [(T[0] - c.trx * 0.95, T[1] - 3.2 * s), (T[0] + c.trx * 0.95, T[1] - 3.2 * s), (T[0] + c.trx * 0.8, T[1] + 3.6 * s), (T[0], T[1] + 4.6 * s), (T[0] - c.trx * 0.8, T[1] + 3.6 * s)], 3.0)
+        for k in range(4):
+            y = T[1] - 1.4 * s + k * 1.5 * s
+            r.line(INK, T[0] - 3.0 * s, y, T[0] - 0.8 * s, y + 0.6, c.zt + 0.05)
+            r.line(INK, T[0] + 0.8 * s, y + 0.6, T[0] + 3.0 * s, y, c.zt + 0.05)
+        for k in range(6):
+            r.dot(WHITE if k % 2 == 0 else ICE, T[0], T[1] - 3.4 * s + k * 1.5 * s, c.zt + 0.1)
+    lo = T[1] + 3.4 * s  # a pelvis of bone, then a short tattered tabard
+    r.ellipse("k_bone_d", T[0], lo + 0.6 * s, 3.0 * s, 1.5 * s, c.zt + 0.02)
+    # a rusted gorget and breastplate over the upper chest only
+    if c.side:
+        r.ellipse("u_iron", T[0] + 0.4 * s, T[1] - 2.0 * s, 3.2 * s, 2.4 * s, 3.0, a=-0.4)
+    else:
+        r.poly("u_iron", [(T[0] - c.trx * 0.95, T[1] - 3.6 * s), (T[0] + c.trx * 0.95, T[1] - 3.6 * s), (T[0] + c.trx * 0.75, T[1] - 0.2 * s), (T[0], T[1] + 0.6 * s), (T[0] - c.trx * 0.75, T[1] - 0.2 * s)], 3.0)
         if c.front:
-            r.line(RIME, T[0] - 2.4 * s, T[1] - 2.4 * s, T[0] - 1.0 * s, T[1] - 2.4 * s, 3.1)
-            r.dot(S["plume_dot"], T[0], T[1] + 0.4 * s, 3.2)
-    # tattered tabard
-    lo = T[1] + 3.6 * s
-    r.poly("u_rag", [(T[0] - 3.2 * s, lo), (T[0] + 3.2 * s, lo), (T[0] + 2.6 * s, lo + 3.6 * s), (T[0] + 0.8 * s, lo + 2.6 * s), (T[0] - 0.4 * s, lo + 4.0 * s), (T[0] - 2.6 * s, lo + 3.0 * s)], 3.4)
-    r.line(S["plume"] and S["plume_dot"], T[0] - 2.8 * s, lo + 0.8, T[0] + 2.8 * s, lo + 0.8, 3.5)
+            r.line(RIME, T[0] - 2.4 * s, T[1] - 2.8 * s, T[0] - 1.0 * s, T[1] - 2.8 * s, 3.1)
+            r.dot(S["plume_dot"], T[0], T[1] - 1.2 * s, 3.2)
+    r.poly("u_rag", [(T[0] - 2.8 * s, lo + 1.2 * s), (T[0] + 2.8 * s, lo + 1.2 * s), (T[0] + 2.4 * s, lo + 4.0 * s), (T[0] + 0.8 * s, lo + 3.0 * s), (T[0] - 0.4 * s, lo + 4.4 * s), (T[0] - 2.4 * s, lo + 3.4 * s)], 3.4)
+    r.line(S["plume_dot"], T[0] - 2.6 * s, lo + 1.8, T[0] + 2.6 * s, lo + 1.8, 3.5)
     for sx in (-1, 1) if not c.side else (1,):
         r.ellipse("u_iron", T[0] + sx * (c.trx * 0.95 if not c.side else 0.6), T[1] - 3.2 * s, 2.2 * s, 1.8 * s, 6.0 if not c.up else 2.6)
 
@@ -218,8 +235,8 @@ def ward_w(r, c):
 
 
 def knight_spec(plume, dotc, weapon):
-    return {**BIPED, "w": 32, "h": 32, "s": 1.0, "skin": "u_bone", "dark": "u_bone_d", "hip": 9.5, "tor": 15.4, "trx": 4.6, "try_": 4.8, "head_h": 22.4,
-            "lr": 1.05, "arm": (4.8, 5.0), "head": knight_skull, "torso": knight_torso, "plume": plume, "plume_dot": dotc, "weapon": weapon, "foot_r": 1.9}
+    return {**BIPED, "w": 32, "h": 32, "s": 1.0, "skin": "k_bone", "dark": "k_bone_d", "hip": 9.5, "tor": 15.4, "trx": 4.6, "try_": 4.8, "head_h": 22.4,
+            "lr": 0.9, "arm": (4.8, 5.0), "head": knight_skull, "torso": knight_torso, "plume": plume, "plume_dot": dotc, "weapon": weapon, "foot_r": 1.9}
 
 
 def knight_attack(kind):
@@ -393,42 +410,103 @@ def caster_attack(facing):
 
 
 # ------------------------------------------------------------------ the Charnel Golem (48 x 48): a heap of the dead on its feet
+M["_deep"] = M.get("_deep") or Mat([INK, DEEP, DEEP, SLATE], 2, lit=0.9, mid=-1.0)
+DEEP_M = "_deep"
+mat("g_flesh", [SLATE, STEEL, ICE, RIME], 1, lit=0.6, mid=0.06)
+mat("g_flesh_d", [DEEP, SLATE, STEEL, ICE], 1, lit=0.78, mid=0.0)
+mat("g_rot", [BARK, LEATHER, TAN, FAIR], 1, lit=0.62, mid=0.06)
+mat("g_grey", [DEEP, SLATE, STEEL, ICE], 2, lit=0.62, mid=0.06)
+mat("g_bone", [ICE, RIME, WHITE, WHITE], 1, lit=0.58, mid=0.05)
+
+
+def g_skull(r, x, y, rx, ry, z, jaw=True, flip=1.0):
+    """A skull set into the heap: bone dome, two dark sockets, a row of teeth."""
+    r.ellipse("g_bone", x, y, rx, ry, z, sep=True)
+    r.ellipse("g_bone", x, y + ry * 0.55, rx * 0.7, ry * 0.55, z + 0.02)
+    e = max(1.0, rx * 0.36)
+    r.ellipse("g_bone", x, y, rx, ry, z, sep=True)
+    for sx in (-1, 1):
+        r.ellipse("g_bone" and DEEP_M, x + sx * rx * 0.42, y - ry * 0.05, e * 0.8, e * 0.95, z + 0.1)
+    r.line(INK, x - rx * 0.5, y + ry * 0.85, x + rx * 0.5, y + ry * 0.85, z + 0.15)
+    for k in (-1, 0, 1):
+        r.dot(WHITE, x + k * rx * 0.34, y + ry * 0.6, z + 0.2)
+
+
+def g_ribs(r, x, y, rx, ry, z, n=4):
+    r.ellipse("g_bone", x, y, rx, ry, z, sep=True)
+    for k in range(n):
+        yy = y - ry * 0.7 + k * (ry * 1.4 / max(1, n - 1))
+        r.line(INK, x - rx * 0.8, yy, x - rx * 0.12, yy, z + 0.1)
+        r.line(INK, x + rx * 0.12, yy, x + rx * 0.8, yy, z + 0.1)
+    r.line(WHITE, x, y - ry * 0.8, x, y + ry * 0.8, z + 0.12)
+
+
 def golem_torso(r, c):
     s, T, S = c.s, c.T, c.S
-    a = -0.5 if c.side else 0.0
     z = c.zt
-    r.ellipse("u_flesh", *T, S["trx"] * s * (0.95 if c.side else 1.0), S["try_"] * s, z, a=a)
-    lumps = [(-3.4, -2.6, 2.8, 2.4, "u_corpse"), (3.2, -1.6, 2.8, 2.4, "u_raw"), (-2.2, 2.2, 2.8, 2.4, "u_raw"), (2.8, 3.0, 2.6, 2.2, "u_corpse"),
-             (0.2, -0.6, 2.2, 2.0, "u_bone"), (-4.4, 1.0, 1.8, 1.8, "u_flesh_d"), (0.4, 3.4, 2.0, 1.6, "u_flesh")]
+    side = c.side
+    kx = 0.7 if side else 1.0
+    r.ellipse("g_flesh_d", *T, S["trx"] * s * (0.98 if side else 1.08), S["try_"] * s * 1.05, z)
+    # a heap of fused bodies: grey and pale lumps, each a torso or a limb sunk into the mass
+    lumps = [(-4.4, -2.4, 3.2, 2.8, "g_grey"), (4.2, -1.2, 3.2, 2.8, "g_rot"), (-3.6, 2.6, 3.4, 2.6, "g_flesh"),
+             (3.8, 3.2, 3.0, 2.4, "g_grey"), (0.0, 4.6, 3.6, 2.0, "g_flesh_d"), (-0.4, -4.4, 3.2, 2.0, "g_flesh")]
     for dx, dy, rx, ry, m in lumps:
-        if c.side:
-            dx = dx * 0.7
-        r.ellipse(m, T[0] + dx * s, T[1] + dy * s, rx * s, ry * s, z + 0.1, sep=True)
-    if not c.up:
-        # faces and ribs showing in the heap
-        r.dot(INK, T[0] - 3.8 * s, T[1] - 2.6 * s, z + 0.3)
-        r.dot(INK, T[0] - 2.6 * s, T[1] - 2.6 * s, z + 0.3)
-        r.line(INK, T[0] - 3.8 * s, T[1] - 1.4 * s, T[0] - 2.6 * s, T[1] - 1.4 * s, z + 0.3)
-        r.dot(SOUL_LIGHT, T[0] + 2.8 * s, T[1] - 1.8 * s, z + 0.3)
-        for k in range(3):
-            r.line(DEEP, T[0] - 0.8 * s, T[1] - 1.4 * s + k * 1.2 * s, T[0] + 1.4 * s, T[1] - 1.4 * s + k * 1.2 * s, z + 0.3)
-    r.line(RIME, T[0] - 3.0 * s, T[1] + 1.4 * s, T[0] - 1.6 * s, T[1] + 1.4 * s, z + 0.3)
-    # a skirt of rags and limbs
-    lo = T[1] + 3.6 * s
-    r.poly("u_rag", [(T[0] - 5.0 * s, lo), (T[0] + 5.0 * s, lo), (T[0] + 4.4 * s, lo + 3.4 * s), (T[0] + 1.6 * s, lo + 4.4 * s), (T[0] - 1.2 * s, lo + 3.4 * s), (T[0] - 4.4 * s, lo + 4.0 * s)], 3.0)
+        r.ellipse(m, T[0] + dx * s * kx, T[1] + dy * s, rx * s * kx, ry * s, z + 0.1, sep=True)
+    if c.up:
+        # the back: a spine with ribs either side, a skull grown into the shoulder
+        for k in range(6):
+            yy = T[1] - 4.4 * s + k * 1.8 * s
+            r.dot(WHITE, T[0], yy, z + 0.3)
+            r.line(INK, T[0] - 4.0 * s, yy + 0.5, T[0] - 1.0 * s, yy, z + 0.25)
+            r.line(INK, T[0] + 1.0 * s, yy, T[0] + 4.0 * s, yy + 0.5, z + 0.25)
+        g_skull(r, T[0] + 3.4 * s, T[1] + 3.4 * s, 2.4 * s, 2.2 * s, z + 0.3)
+    else:
+        g_ribs(r, T[0] + 1.0 * s * kx, T[1] - 0.6 * s, 3.6 * s * kx, 3.2 * s, z + 0.3, 4)
+        g_skull(r, T[0] - 3.8 * s * kx, T[1] - 1.8 * s, 2.6 * s * kx, 2.4 * s, z + 0.3)
+        g_skull(r, T[0] + 3.8 * s * kx, T[1] + 3.8 * s, 2.2 * s * kx, 2.0 * s, z + 0.3)
+        g_skull(r, T[0] - 0.4 * s, T[1] + 4.4 * s, 1.7 * s * kx, 1.6 * s, z + 0.32)
+        # extra limbs sprouting from the heap
+        lm = [(T[0] - 5.0 * s * kx, T[1] + 1.6 * s, T[0] - 7.4 * s * kx, T[1] + 6.4 * s, "g_grey"),
+              (T[0] + 5.4 * s * kx, T[1] - 3.0 * s, T[0] + 7.6 * s * kx, T[1] + 1.6 * s, "g_flesh"),
+              (T[0] - 1.0 * s, T[1] - 5.6 * s, T[0] - 3.2 * s, T[1] - 8.2 * s, "g_flesh")]
+        for x0, y0, x1, y1, m in lm:
+            r.limb(m, [(x0, y0), (x1, y1)], [1.5 * s, 1.0 * s], z + 0.2, sep=True)
+            r.ellipse(m, x1, y1 + 0.5 * s, 1.1 * s, 1.1 * s, z + 0.25)
+            for k in (-1, 0, 1):
+                r.dot(RIME, x1 + k * 0.9 * s, y1 + 1.8 * s, z + 0.3)
+    # a skirt of rags, limbs and bones
+    lo = T[1] + 4.6 * s
+    r.poly("g_flesh_d", [(T[0] - 6.0 * s, lo), (T[0] + 6.0 * s, lo), (T[0] + 5.4 * s, lo + 3.4 * s), (T[0] + 2.4 * s, lo + 4.4 * s), (T[0] - 0.4 * s, lo + 3.2 * s), (T[0] - 3.4 * s, lo + 4.4 * s), (T[0] - 5.6 * s, lo + 3.2 * s)], 3.0)
+    for k in range(4):
+        r.line(RIME, T[0] - 4.2 * s + k * 2.7 * s, lo + 1.0 * s, T[0] - 3.4 * s + k * 2.7 * s, lo + 3.0 * s, 3.1)
 
 
 def golem_head(r, c):
     s, H, S, P = c.s, c.H, c.S, c.P
     z = c.zh
-    r.ellipse("u_flesh", *H, 3.6 * s, 3.2 * s, z)
-    if c.front or c.side:
-        r.ellipse("u_flesh_d", H[0] + (1.0 * s if c.side else 0), H[1] + 0.4 * s, 2.4 * s, 2.0 * s, z + 0.1)
-        sockets(r, c, 1.5)
-        teeth(r, c, 1.8, 2.2, P.get("jaw", 0.0))
+    jaw = P.get("jaw", 0.0)
+    # a skull-faced head sunk between heaped shoulders, a second face in the crown
+    if c.side:
+        r.ellipse("g_bone", *H, 3.6 * s, 3.4 * s, z)
+        r.capsule("g_bone", H[0] + 1.2 * s, H[1] + 1.8 * s, H[0] + 3.6 * s, H[1] + 1.8 * s + jaw, 1.8 * s, 1.5 * s, z + 0.1)
+        r.dot(INK, H[0] + 1.8 * s, H[1] - 0.2 * s, z + 0.5)
+        r.dot(INK, H[0] + 1.8 * s, H[1] + 0.8 * s, z + 0.5)
+        r.dot(SOUL_LIGHT, H[0] + 1.8 * s, H[1] + 0.2 * s, z + 0.6)
+        r.ellipse("g_flesh", H[0] - 2.0 * s, H[1] - 2.2 * s, 2.0 * s, 1.6 * s, z + 0.2, sep=True)
+    else:
+        r.ellipse("g_bone", *H, 4.0 * s, 3.5 * s, z)
+        r.ellipse("g_flesh", H[0] + 2.6 * s, H[1] - 2.8 * s, 2.0 * s, 1.6 * s, z + 0.2, sep=True)
+        if c.front:
+            r.ellipse("g_bone", H[0], H[1] + 2.2 * s, 2.8 * s, 1.8 * s + jaw * 0.4, z + 0.1)
+            for sx in (-1, 1):
+                r.ellipse(DEEP_M, H[0] + sx * 1.9 * s, H[1] - 0.2 * s, 1.3 * s, 1.5 * s, z + 0.4)
+                r.dot(SOUL_LIGHT, H[0] + sx * 1.9 * s, H[1] - 0.1 * s, z + 0.6)
+            r.line(INK, H[0] - 2.2 * s, H[1] + 2.8 * s, H[0] + 2.2 * s, H[1] + 2.8 * s, z + 0.5)
+            for k in (-2, -1, 0, 1, 2):
+                r.dot(WHITE, H[0] + k * 0.9 * s, H[1] + 2.2 * s, z + 0.6)
 
 
-GOLEM = {**BIPED, "w": 48, "h": 48, "s": 1.5, "skin": "u_corpse", "dark": "u_flesh_d", "hip": 8.0, "tor": 13.8, "trx": 5.8, "try_": 5.6, "head_h": 19.6, "hfwd": 2.6, "lr": 1.9,
+GOLEM = {**BIPED, "w": 48, "h": 48, "s": 1.5, "skin": "g_flesh", "dark": "g_flesh_d", "hip": 8.0, "tor": 13.8, "trx": 5.8, "try_": 5.6, "head_h": 19.6, "hfwd": 2.6, "lr": 1.9,
          "arm": (5.0, 5.4), "head": golem_head, "torso": golem_torso, "post": claw_dots(3, 2.6), "foot_r": 2.6, "hip_w": 2.8, "stance": 3.8}
 
 

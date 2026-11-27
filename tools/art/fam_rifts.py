@@ -307,8 +307,8 @@ def sanguine_bastion():
         return finish(l)
 
     th = theme(key="sanguine_bastion", label="Sanguine Bastion", region="Sanguine Bastion", where="Floor 1 rift, the ruined keep",
-               seed=520000, fstyle="flag", fcell=7.0, seam=0.75, floor=[INK, MAROON, DEEP, SLATE, STEEL], fkinds=["plain", "speck", "crack", "patchy"],
-               top=[INK, INK, MAROON, BRICK], tstyle="brick", face=[INK, MAROON, BRICK, EMBER], lip=BRICK, wstyle="brick",
+               seed=520000, fstyle="flag", fcell=7.0, seam=0.75, floor=[DEEP, SLATE, STEEL, STEEL, ICE], fkinds=["plain", "speck", "crack", "patchy"],
+               top=[INK, MAROON, MAROON, BRICK], tstyle="brick", face=[INK, MAROON, BRICK, FAIR], lip=FAIR, wstyle="brick",
                rock=(INK, DEEP, SLATE, STEEL), gate=("bars", (IRON, SLATE, DEEP)), frame=(STEEL, SLATE, MAROON), d0=d0, d1=d1, tdet=tdet, fdet=fdet,
                cellprops={"crystal_3": c_coffin, "crystal_5": c_candles, "spike": c_statue, "pebbles": c_bones},
                labels={"crystal_3": "coffin", "crystal_5": "candelabra", "spike": "headless_statue", "pebbles": "bones",
@@ -987,8 +987,8 @@ def verdigris_shaft():
         return img
 
     th_v = theme(key="verdigris_shaft", label="Verdigris Shaft", region="The Verdigris Shaft", where="Floor 1 rift, the copper mine",
-                 seed=570000, fstyle="noise", fcells=[8, 4, 2], fwt=[0.5, 0.6, 1.0], fw=[.10, .70, .15, .05, 0],
-                 floor=[INK, DEEP, SLATE, PINE, GOBLIN], fkinds=["plain", "pebbles", "crack", "patchy"],
+                 seed=570000, fstyle="noise", fcells=[8, 4, 2], fwt=[0.5, 0.6, 1.0], fw=[.06, .48, .28, .12, .06],
+                 floor=[DEEP, SLATE, STEEL, PINE, GOBLIN], fkinds=["plain", "pebbles", "crack", "patchy"],
                  top=[INK, INK, DEEP, SLATE], tstyle="strata", face=[INK, DEEP, SLATE, PINE], lip=GOBLIN, wstyle="strata",
                  rock=RK, gate=("planks", (LEATHER, BARK, MAROON)), frame=(LEATHER, BARK, MAROON), d0=d0, d1=d1, tdet=tdet, fdet=fdet,
                  cellprops={"crystal_3": c_ore, "crystal_5": c_keg, "spike": c_post, "pebbles": c_chips},

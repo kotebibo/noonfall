@@ -89,7 +89,7 @@ def canid_front(r, c):
     w = hp["face_w"]
     r.poly(fur, [(H[0] - w * s, H[1] - 1.0 * s), (H[0] - (w - 1.2) * s, H[1] - 2.6 * s), (H[0] + (w - 1.2) * s, H[1] - 2.6 * s),
                  (H[0] + w * s, H[1] - 1.0 * s), (H[0] + (w - 0.8) * s, H[1] + 1.6 * s), (H[0] + 1.6 * s, H[1] + 4.4 * s),
-                 (H[0] - 1.6 * s, H[1] + 4.4 * s), (H[0] - (w - 0.8) * s, H[1] + 1.6 * s)], 4.5)
+                 (H[0] - 1.6 * s, H[1] + 4.4 * s), (H[0] - (w - 0.8) * s, H[1] + 1.6 * s)], 4.5, sep=True)
     r.ellipse(belly, H[0], H[1] + 3.2 * s + jaw * 0.4, 1.9 * s, 1.7 * s, 4.6)
     if jaw > 0:
         r.ellipse("mouth", H[0], H[1] + 4.6 * s + jaw * 0.8, 1.4 * s, 0.6 + jaw * 0.8, 4.65)
@@ -123,12 +123,13 @@ def tail_curve(length=7.0, rad=1.3, ang0=2.75, bend=0.35, mat_=None, tuft=False)
             t1 = polar(t0, -math.pi / 2 + tx, length * 0.35 * s)
             r.limb(m, [t0, t1, polar(t1, -math.pi / 2 + tx + 0.6, length * 0.25 * s)], [rad * s, rad * 0.8 * s, rad * 0.5 * s], 1.0)
         else:
-            t0 = (c.Hq[0], c.Hq[1] + 1.6 * s)
-            ta = math.pi / 2 + P.get("tail_x", 0.25)
-            t1 = polar(t0, ta, length * 0.3 * s)
-            r.limb(m, [t0, t1, polar(t1, ta - 0.5, length * 0.2 * s)], [rad * s, rad * 0.8 * s, rad * 0.5 * s], 4.5)
+            t0 = (c.Hq[0], c.Hq[1] + 0.4 * s)
+            ta = math.pi / 2 + 0.7 + P.get("tail_x", 0.25)
+            t1 = polar(t0, ta, length * 0.4 * s)
+            t2 = polar(t1, ta - 0.9, length * 0.35 * s)
+            r.limb(m, [t0, t1, t2], [rad * s, rad * 0.8 * s, rad * 0.55 * s], 4.5)
             if tuft:
-                r.ellipse(m, *polar(t1, ta - 0.5, length * 0.2 * s), 1.6 * s, 1.5 * s, 4.6)
+                r.ellipse(m, *t2, 1.6 * s, 1.5 * s, 4.6)
     return fn
 
 
@@ -304,6 +305,18 @@ def horned_front(kind):
     return fn
 
 
+def horned_back(kind):
+    def fn(r, c):
+        s, H, S = c.s, c.H, c.S
+        fur = S["fur"]
+        for sx in (-1, 1):
+            horn_curl(r, (H[0] + sx * 3.0 * s, H[1] - 0.6 * s), kind, s, -sx if kind == "ram" else sx, 1.7)
+            r.ellipse(fur, H[0] + sx * 3.6 * s, H[1] + 0.6 * s, 1.4 * s, 0.9 * s, 1.65, a=sx * 0.4)
+        r.ellipse(fur, *H, 3.6 * s, 3.2 * s, 1.6)
+        r.ellipse(S["belly"], H[0], H[1] - 2.8 * s, 1.8 * s, 1.2 * s, 1.62)  # the muzzle just showing past the crown
+    return fn
+
+
 def wool_back(r, c):
     s = c.s
     if c.side:
@@ -313,8 +326,8 @@ def wool_back(r, c):
             y = lerp(c.C[1] - 2.6 * s, c.Hh[1] - 2.4 * s, u)
             r.ellipse("f_ram_b", x, y, 2.4 * s, 1.6 * s, 3.0)
     else:
-        for yy in (c.C[1] - 1.6 * s, c.Bd[1] - 1.0 * s, c.Hq[1] - 0.6 * s):
-            r.ellipse("f_ram_b", c.C[0], yy, 4.4 * s, 1.5 * s, 3.2)
+        for dx, yy in ((-1.6, c.Bd[1] - 0.6 * s), (1.6, c.Bd[1] + 0.6 * s), (0.0, c.Hq[1] - 1.4 * s)):
+            r.ellipse("f_ram_b", c.C[0] + dx * s, yy, 2.2 * s, 1.5 * s, 3.2)
 
 
 def hump_back(r, c):
@@ -334,10 +347,10 @@ def tail_short(r, c):
 
 
 RAM = dict(s=1.5, fur="f_ram", dark="f_ram_d", belly="f_ram_b", chest=(4.2, 3.9), haunch=(4.0, 3.6), lr=1.5, bh=10.0,
-           l1=4.6, l2=5.0, neck=(4.8, 3.2), head_side=horned_side("ram"), head_front=horned_front("ram"),
+           l1=4.6, l2=5.0, neck=(4.8, 3.2), head_side=horned_side("ram"), head_front=horned_front("ram"), head_back=horned_back("ram"),
            back=wool_back, tail=tail_short, x0=-3.0, tail_front=False)
 BULL = dict(s=1.5, fur="f_bull", dark="f_bull_d", belly="f_bull_b", chest=(5.0, 4.4), haunch=(4.0, 3.6), lr=1.7, bh=11.0,
-            l1=5.0, l2=5.4, neck=(5.0, 2.6), head_side=horned_side("bull", 3.6, 2.2), head_front=horned_front("bull"),
+            l1=5.0, l2=5.4, neck=(5.0, 2.6), head_side=horned_side("bull", 3.6, 2.2), head_front=horned_front("bull"), head_back=horned_back("bull"),
             back=hump_back, tail=tail_short, x0=-3.0, tail_front=False)
 
 
@@ -520,11 +533,12 @@ def crow_head(r, c):
         r.dot(INK, H[0] + 1.4 * s, H[1] - 0.6 * s, 4.7)
     elif c.front:
         r.ellipse("f_crow", *H, 3.0 * s, 2.8 * s, 5.0)
-        r.poly("f_beakb", [(H[0] - 1.2 * s, H[1] + 0.2 * s), (H[0] + 1.2 * s, H[1] + 0.2 * s), (H[0], H[1] + 3.8 * s)], 5.2, mode="edge")
+        r.poly("f_beakb", [(H[0] - 1.8 * s, H[1] + 0.0 * s), (H[0] + 1.8 * s, H[1] + 0.0 * s), (H[0], H[1] + 5.0 * s)], 5.2, mode="edge")
         r.dot(SOUL_LIGHT, H[0] - 2.0 * s, H[1] - 0.6 * s, 5.5)
         r.dot(SOUL_LIGHT, H[0] + 1.6 * s, H[1] - 0.6 * s, 5.5)
     else:
         r.ellipse("f_crow", *H, 3.0 * s, 2.8 * s, 5.0)
+        r.poly("f_beakb", [(H[0] - 1.2 * s, H[1] - 2.2 * s), (H[0] + 1.2 * s, H[1] - 2.2 * s), (H[0], H[1] - 4.6 * s)], 4.9, mode="edge")
 
 
 CROW = dict(w=32, h=32, s=1.0, hover=4.0, body=(4.6, 3.8), body_y=11.0, neck=(4.0, 2.4), head_r=(3.2, 2.9), wing_len=11.0, wing_chord=5.6, wing_n=5,

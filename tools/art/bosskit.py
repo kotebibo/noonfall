@@ -568,13 +568,17 @@ class Boss:
         img = None
         if P.get("autofit") or "off" in P:  # a fallen body: slide it inside the cell instead
             img = self.frame(facing, P)
-            for _ in range(3):
+            for _ in range(10):
                 if edge_ok(img):
                     return img
                 m = monsters.body_mask(img)
                 ys, xs = np.nonzero(m)
                 dx = (2 - xs.min() if xs.min() < 2 else 0) - (xs.max() - (self.W - 3) if xs.max() > self.W - 3 else 0)
                 dy = (2 - ys.min() if ys.min() < 2 else 0) - (ys.max() - (self.H - 3) if ys.max() > self.H - 3 else 0)
+                if xs.min() == 0 or xs.max() == self.W - 1:  # clipped: the overhang is unknown, step further
+                    dx += 3 if xs.min() == 0 else -3
+                if ys.min() == 0 or ys.max() == self.H - 1:
+                    dy += 3 if ys.min() == 0 else -3
                 ox, oy = P.get("off", (0.0, 0.0))
                 P = dict(P, off=(ox + dx, oy + dy))
                 img = self.frame(facing, P)
@@ -584,6 +588,13 @@ class Boss:
             img = self.frame(facing, Q)
             if edge_ok(img):
                 return img
+        # last resort: nudge the whole figure up to 3 px off its pivot, then sideways (a lunge's reach)
+        for k in range(1, 4):
+            for dx in (0, -k, k):
+                Q = dict(P, fit=0.85, off=(dx, -k))
+                img2 = self.frame(facing, Q)
+                if edge_ok(img2):
+                    return img2
         return img
 
     def strip(self, anim: str, nrows: int) -> np.ndarray:
@@ -647,9 +658,16 @@ def build_boss(b: Boss, fam: style.Family, category="boss", sheet_width=1600, k=
             nrows = next(n for a, n, _, _ in b.anims if a == anim)
             for r_ in range(nrows):
                 held.append(first_frame(built[anim], b.W, b.H, r_))
-        row = style.strip(held)
-        sheet.add(row, None, k=2 if b.W <= 64 else 1)
-        sheet.add(monsters.silhouette(row), None, k=1, bg=style.RIME)
+        per = max(1, (sheet_width - 40) // (b.W * (2 if b.W <= 64 else 1) + 4))
+        for i in range(0, len(held), per):
+            row = style.strip(held[i:i + per])
+            sheet.add(row, None, k=2 if b.W <= 64 else 1)
+            sheet.newline()
+        sil = style.strip(held)
+        per1 = max(1, (sheet_width - 40) // (b.W + 2))
+        for i in range(0, len(held), per1):
+            sheet.add(monsters.silhouette(style.strip(held[i:i + per1])), None, k=1, bg=style.RIME)
+            sheet.newline()
     if fxs:
         sheet.title("effects")
         for name, img in fxs:

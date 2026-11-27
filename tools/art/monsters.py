@@ -77,7 +77,7 @@ M = {
     "mouth": Mat([MAROON, MAROON, BRICK, EMBER], 1, lit=0.9, mid=-0.2),
     "fang": Mat([ICE, RIME, WHITE], 2, lit=0.4, mid=-0.4),
     "fur_w": Mat([SLATE, STEEL, ICE, RIME, WHITE], 3, lit=0.70, mid=0.30, deep=-0.22),
-    "fur_w_dark": Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.75, mid=0.05, deep=-0.5),
+    "fur_w_dark": Mat([SLATE, STEEL, ICE, RIME, WHITE], 1, lit=0.7, mid=0.0, deep=-0.5),
     "yskin": Mat([DEEP, SLATE, STEEL, ICE], 1, lit=0.62, mid=-0.05),
     "ice": Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.50, mid=0.0, hi=0.85),
     "horn": Mat([SLATE, IRON, RIME, WHITE], 1, lit=0.55, mid=0.0, hi=0.9),
@@ -836,11 +836,11 @@ def hound_frame(facing: str, P: dict) -> np.ndarray:
         cx = 16.0 + x0
         fh, bh = P.get("fh", 0.0), P.get("bh", 0.0)
         if front:  # head towards the camera: haunch far (top), chest near; the body foreshortened
-            Hq, Bd, C = (cx, 9.0 + by + bh), (cx, 10.8 + by), (cx, 13.0 + by + fh)
+            Hq, Bd, C = (cx, 7.4 + by + bh), (cx, 10.2 + by), (cx, 13.0 + by + fh)
             far, near = ("bl", "br"), ("fl", "fr")
             far_top, near_top = Hq, C
         else:  # tail towards the camera: chest far, haunch near
-            C, Bd, Hq = (cx, 9.0 + by + fh), (cx, 11.4 + by), (cx, 14.4 + by + bh)
+            C, Bd, Hq = (cx, 8.6 + by + fh), (cx, 11.4 + by), (cx, 14.4 + by + bh)
             far, near = ("fl", "fr"), ("bl", "br")
             far_top, near_top = C, Hq
         for key, sx in zip(far, (-1, 1)):
@@ -854,9 +854,19 @@ def hound_frame(facing: str, P: dict) -> np.ndarray:
             tx = P.get("tail_x", 0.25)
             t1 = polar(t0, -math.pi / 2 + tx, 2.8)
             r.limb(fur, [t0, t1, polar(t1, -math.pi / 2 + tx + 0.6, 1.8)], [1.4, 1.0, 0.5], 1.0)
-        r.ellipse(fur, *Hq, 4.0 if front else 4.8, 2.6 if front else 3.4, 2.0 if front else 3.0)
-        r.ellipse(fur, *Bd, 3.7, 2.7, 2.5)  # a lean waist between chest and haunch
-        r.ellipse(fur, *C, 5.6 if front else 4.6, 3.2 if front else 2.8, 3.0 if front else 2.0)
+        if front:
+            r.ellipse(fur, *Hq, 3.8, 2.8, 2.0)
+            r.capsule(fur, Hq[0], Hq[1] + 0.6, C[0], C[1], 3.2, 4.8, 2.2, grp=50)
+            r.ellipse(fur, *Bd, 3.3, 2.4, 2.5, grp=50)  # a lean waist between chest and haunch
+            r.capsule("fur_br_dark", Hq[0], Hq[1] + 0.4, C[0], C[1] - 0.6, 0.7, 0.9, 2.55, grp=50)  # the spine
+            for sx in (-1, 1):  # shoulders either side of the head
+                r.ellipse(fur, C[0] + sx * 4.4, C[1] + 1.0, 2.8, 3.2, 3.2, sep=True)
+        else:
+            r.ellipse(fur, *C, 5.2, 2.8, 2.0, sep=True)
+            r.capsule(fur, C[0], C[1], Hq[0], Hq[1], 3.4, 4.4, 2.3, grp=50)
+            r.ellipse(fur, *Bd, 3.0, 2.4, 2.5, grp=50)
+            r.capsule("fur_br_dark", C[0], C[1] + 0.4, Hq[0], Hq[1] - 0.8, 0.9, 0.7, 2.55, grp=50)
+            r.ellipse(fur, *Hq, 6.4, 3.8, 3.0)
         # spines: two pairs fanned out from the back and one upright, a crest that breaks the outline
         if front:
             rows_ = [(Hq[1] - 0.8, 4.8, 0.0, 3.25), (Bd[1] - 0.8, 6.0, 0.58, 3.3), (C[1] - 1.6, 6.0, 1.05, 3.4)]
@@ -892,18 +902,18 @@ def hound_frame(facing: str, P: dict) -> np.ndarray:
             r.line(MAROON, H[0] - 2.8, H[1] - 1.4, H[0] - 1.2, H[1] - 0.9, 5.0)
             r.line(MAROON, H[0] + 2.2, H[1] - 1.4, H[0] + 0.6, H[1] - 0.9, 5.0)
         else:
-            H = (cx + hx, 6.0 + by + hy + fh)
-            r.ellipse(fur, *H, 3.1, 2.4, 1.6)
+            H = (cx + hx, 6.4 + by + hy + fh)
+            r.ellipse(fur, *H, 3.6, 3.0, 1.6)
             for sx in (-1, 1):
-                r.tri(fur, (H[0] + sx * 0.8, H[1] - 1.4), (H[0] + sx * 3.0, H[1] - 0.2), (H[0] + sx * 3.6, H[1] - 4.6),
+                r.tri(fur, (H[0] + sx * 0.6, H[1] - 1.6), (H[0] + sx * 3.2, H[1] - 0.4), (H[0] + sx * 3.2, H[1] - 5.4),
                       1.7)
             # the haunch from behind: two thighs and the tail between them
             for sx in (-1, 1):
                 r.ellipse(fur, Hq[0] + sx * 2.6, Hq[1] + 1.0, 2.9, 3.4, 3.05, sep=True)
         for key, sx in zip(near, (-1, 1)):
             # legs set wide, so they stand clear of the muzzle (front) or of the tail (back)
-            top = (cx + sx * (3.6 if front else 3.2), near_top[1] + (1.6 if front else 2.4))
-            paw = (cx + sx * (4.6 if front else 4.2) + legs[key][0], R_BASE - 0.9 + legs[key][1])
+            top = (cx + sx * (4.0 if front else 3.2), near_top[1] + (1.8 if front else 2.4))
+            paw = (cx + sx * (6.2 if front else 4.2) + legs[key][0], R_BASE - 0.9 + legs[key][1])
             r.limb(fur, [top, paw], [1.5, 1.0], 5.0 if not front else 4.0, sep=True)
             r.ellipse(fur, paw[0], paw[1] + 0.1, 1.5, 0.95, 5.1 if not front else 4.1)
     return r.render()
@@ -962,11 +972,11 @@ def hound_poses(anim: str, facing: str):
                     dict(x=0.8, by=0.6, fh=0.6, hy=1.0, jaw=0.15, spine=1.05,
                          fl=(1.4, 0), fr=(0.2, 0), bl=(-1.6, 0), br=(-2.4, 0), tail=2.8)]
         if facing == "down":
-            return [dict(by=-1.0, fh=1.0, hy=0.0, spine=1.35, jaw=0.4, fl=(-0.6, 0), fr=(0.6, 0)),
+            return [dict(by=0.2, fh=1.0, hy=0.0, spine=1.2, jaw=0.4, fl=(-0.6, 0), fr=(0.6, 0)),
                     dict(by=0.0, fh=0.2, jaw=1.0, spine=1.1, fl=(-1.2, 0.0), fr=(1.2, 0.0), bl=(0, 1.0), br=(0, 1.0)),
                     dict(by=0.2, jaw=0.2, spine=1.0)]
         return [dict(by=0.8, fh=0.8, spine=1.35, bl=(-0.6, 0), br=(0.6, 0)),
-                dict(by=-0.6, fh=-0.6, hy=-0.6, spine=1.1, fl=(0, -1.6), fr=(0, -1.6)),
+                dict(by=0.0, fh=-0.2, hy=-0.2, spine=1.05, fl=(0, -1.6), fr=(0, -1.6)),
                 dict(by=-0.3, fh=-0.3, hy=-0.3, spine=1.0)]
     if anim == "death":
         return [dict(hy=-1.6, hx=-0.6, jaw=1.0, by=-0.4, tail=2.2, spine=1.2),
@@ -1066,42 +1076,48 @@ def yeti_frame(facing: str, P: dict) -> np.ndarray:
             r.dot(WHITE, H[0] - 1.8, my - 0.6 + jaw * 0.8, 5.1)  # tusks from the underbite
             r.dot(WHITE, H[0] + 1.8, my - 0.6 + jaw * 0.8, 5.1)
     else:
-        B = (13.6 + bx, 19.4 + by)
-        H = (21.6 + bx + hx, 14.2 + by + hy)
+        # in profile: an upright, broad-backed body leaning into its stride, a head carried forward of the hump,
+        # one long arm hanging to the knee, two bent legs with a gap between them
+        B = (13.2 + bx, 17.2 + by)
+        H = (19.4 + bx + hx, 8.8 + by + hy)
+        hipy = 22.4 + by
         for k, (f, z) in enumerate(((rf, 0.5), (lf, 3.5))):
-            hip = (B[0] + (1.6 if k else -1.2), 24.0 + by)
-            foot = ((16.4 if k else 12.6) + f[0], Y_BASE - 1.5 + f[1])
+            hip = (B[0] + (1.4 if k else -1.6), hipy)
+            foot = ((17.0 if k else 11.6) + f[0], Y_BASE - 1.5 + f[1])
+            knee = leg_knee(hip, foot, 4.2, 4.6, 1.0 if k else -1.0)
             mat = fur if k else fdark
             g = r.group()
-            r.capsule(mat, *hip, foot[0], foot[1] - 0.8, 2.6, 2.2, z, grp=g)
-            r.ellipse(mat, foot[0] + 1.2, foot[1] + 0.3, 3.0, 1.35, z + 0.1, grp=g)
+            r.limb(mat, [hip, knee, foot], [2.8, 2.3, 2.0], z, grp=g)
+            r.ellipse(mat, foot[0] + 1.4, foot[1] + 0.3, 3.0, 1.35, z + 0.1, grp=g)
             if k:
-                r.dot(WHITE, foot[0] + 3.6, foot[1] + 1.0, z + 0.2)
-        far = P.get("rh", (B[0] + 1.0, B[1] + 6.0))
-        sh = (B[0] + 1.6, B[1] - 4.0)
+                r.dot(WHITE, foot[0] + 4.0, foot[1] + 1.0, z + 0.2)
+        far = P.get("rh", (B[0] + 1.0, B[1] + 8.0))
+        sh = (B[0] + 1.6, B[1] - 4.4)
         el = ik(sh, far, 5.2, 5.6, 1)
         r.limb(fdark, [sh, el, far], [2.8, 2.4, 2.1], 0.8)
         r.ellipse("yskin", far[0], far[1] + 0.8, 2.1, 1.9, 0.9, bias=-1)
-        r.shaggy(fur, *B, 7.4, 7.6, 2.0, a=-0.15, tufts=8, depth=0.13, a0=0.3, a1=2.6, phase=0.2)
-        fur_marks(r, [(B[0] - 4.0, B[1] - 1.0), (B[0] - 1.6, B[1] + 3.6), (B[0] - 5.0, B[1] + 3.8),
+        r.shaggy(fur, *B, 5.8, 7.4, 2.0, a=-0.22, tufts=8, depth=0.13, a0=0.3, a1=2.6, phase=0.2)
+        r.ellipse(fur, B[0] - 1.0, B[1] - 5.4, 4.8, 3.4, 2.1, a=-0.3)  # the hump of the shoulders
+        fur_marks(r, [(B[0] - 4.0, B[1] - 1.0), (B[0] - 1.6, B[1] + 3.6), (B[0] - 4.6, B[1] + 4.2),
                       (B[0] + 2.0, B[1] - 3.6)], ICE, 2.06)
-        ice_shard(r, (B[0] - 1.0, B[1] - 6.6), -math.pi / 2 - 0.5, 4.2, 2.4)
-        ice_shard(r, (B[0] - 4.0, B[1] - 5.0), -math.pi / 2 - 0.9, 3.6, 2.3)
-        ice_shard(r, (B[0] + 2.4, B[1] - 7.0), -math.pi / 2 - 0.2, 3.0, 2.35)
-        # head, thrust forward and low, the face a big dark snout
-        r.shaggy(fur, *H, 4.4, 4.0, 4.0, tufts=6, depth=0.15, a0=2.4, a1=5.6, phase=0.4, sep=True)
-        r.ellipse(skin, H[0] + 2.8, H[1] + 1.2, 3.4, 3.0, 4.1)
-        r.shaggy(fur, H[0] + 0.6, H[1] - 1.6, 4.0, 1.7, 4.2, tufts=3, depth=0.3, a0=0.2, a1=1.6)
-        r.dot(WHITE, H[0] + 3.0, H[1] + 0.2, 5.0)
+        ice_shard(r, (B[0] - 1.0, B[1] - 8.0), -math.pi / 2 - 0.5, 4.0, 2.4)
+        ice_shard(r, (B[0] - 4.0, B[1] - 6.6), -math.pi / 2 - 0.9, 3.4, 2.3)
+        ice_shard(r, (B[0] + 2.0, B[1] - 8.4), -math.pi / 2 - 0.2, 3.0, 2.35)
+        # head: shaggy skull, a bare dark face with a heavy brow, tusks
+        r.ellipse(fdark, H[0] - 2.0, H[1] + 3.4, 3.0, 2.6, 3.9)  # the neck
+        r.shaggy(fur, *H, 4.2, 3.8, 4.0, tufts=6, depth=0.15, a0=2.4, a1=5.6, phase=0.4, sep=True)
+        r.ellipse(skin, H[0] + 2.8, H[1] + 1.0, 3.0, 2.8, 4.1)
+        r.shaggy(fur, H[0] + 0.8, H[1] - 1.8, 4.0, 1.6, 4.2, tufts=3, depth=0.3, a0=0.2, a1=1.6)
+        r.dot(WHITE, H[0] + 3.2, H[1] + 0.2, 5.0)
         my = H[1] + 2.8
         if jaw > 0:
             r.ellipse("mouth", H[0] + 4.0, my + 0.3 * jaw, 1.8, 0.5 + 1.0 * jaw, 4.15)
         else:
             r.line(DEEP, H[0] + 2.6, my, H[0] + 5.4, my - 0.4, 5.0)
         r.dot(WHITE, H[0] + 4.8, my - 0.8 + jaw * 0.6, 5.1)
-        near = P.get("lh", (B[0] + 9.4, B[1] + 6.6))
-        sh = (B[0] + 3.6, B[1] - 3.4)
-        el = ik(sh, near, 5.4, 5.6, 1)
+        near = P.get("lh", (B[0] + 6.0, B[1] + 8.4))
+        sh = (B[0] + 3.0, B[1] - 3.8)
+        el = ik(sh, near, 5.6, 5.8, 1)
         g = r.group()
         r.limb(fdark, [sh, el, near], [3.0, 2.6, 2.2], 6.0, grp=g, sep=True)
         ice_shard(r, (el[0] - 0.8, el[1] + 1.8), math.pi / 2 + 0.35, 2.6, 6.05, width=0.9)
@@ -1170,7 +1186,7 @@ def yeti_poses(anim: str, facing: str):
     if anim == "death":
         return [dict(bx=-0.8, hx=-1.2, hy=-1.6, jaw=1.0, lh=(25.0, 8.0), rh=(19.0, 7.0)),
                 dict(by=3.6, hy=1.0, jaw=0.6, lf=(1.8, 0), rf=(-1.0, 0), lh=(23.6, 28.0), rh=(19.0, 28.0)),
-                dict(rot=0.85, off=(-3.6, -4.4), by=2.4, lh=(26.0, 22.0), rh=(22.0, 22.0)),
+                dict(rot=0.85, off=(-8.0, -4.4), by=2.4, lh=(24.0, 22.0), rh=(20.0, 22.0)),
                 dict(dead=True)]
     raise KeyError(anim)
 
@@ -1232,6 +1248,48 @@ def delver_placeholder() -> np.ndarray:
     r.capsule(g, 16.0, 12.4, 16.0, 19.2, 4.6, 4.2, 2.0)
     r.ellipse(g, 16.0, 7.0, 4.2, 4.4, 3.0)
     return r.render()
+
+
+# ---------------------------------------------------------------- dark creatures on the cave floor
+# Creatures whose darkest body level would vanish on style.DEEP: the darkest level is lifted one ramp step and
+# the lit (top-left) edge of the body gets a 1 px lighter rim. One rule, per-creature colour steps.
+_G = {DEEP: PINE, PINE: GOBLIN, GOBLIN: VENOM}
+_S = {DEEP: SLATE, SLATE: STEEL, STEEL: ICE}
+_K = {MAROON: BARK, BARK: LEATHER, LEATHER: TAN}
+LIFTS = {
+    "troll": ({DEEP: PINE}, {**_G, MAROON: BARK}),
+    "ghoul": ({DEEP: SLATE}, _S),
+    "ghoul_thrall": ({DEEP: SLATE}, _S),
+    "cinder_dead": ({MAROON: BARK}, {**_K, BRICK: EMBER}),
+    "dryad": ({DEEP: BARK}, {**_G, **_K}),
+}
+for _id in ("orc_raider", "orc_bonebreaker", "orc_javelineer", "orc_shaman"):
+    LIFTS[_id] = ({DEEP: PINE, MAROON: BARK}, {**_G, **_K, SLATE: STEEL, IRON: RIME})
+
+
+def lift_rim(cid: str, img: np.ndarray) -> np.ndarray:
+    if cid not in LIFTS:
+        return img
+    lift, rim = LIFTS[cid]
+    out = img.copy()
+    a = img[..., 3] > 0
+    ink = (img[..., 0] == INK[0]) & (img[..., 1] == INK[1]) & (img[..., 2] == INK[2])
+    body = a & ~ink
+    h, w = body.shape
+    lifted = out.copy()
+    for src, dst in lift.items():
+        m = body & (img[..., 0] == src[0]) & (img[..., 1] == src[1]) & (img[..., 2] == src[2])
+        lifted[m, :3] = dst[:3]
+    up = np.zeros_like(body)
+    up[1:] = body[:-1]
+    left = np.zeros_like(body)
+    left[:, 1:] = body[:, :-1]
+    edge = body & (~up | ~left)
+    out = lifted.copy()
+    for src, dst in rim.items():
+        m = edge & (lifted[..., 0] == src[0]) & (lifted[..., 1] == src[1]) & (lifted[..., 2] == src[2])
+        out[m, :3] = dst[:3]
+    return out
 
 
 def body_mask(f: np.ndarray) -> np.ndarray:
