@@ -145,10 +145,36 @@ def cmd_lanes(_args) -> None:
         print(f"    {p}")
 
 
+def remote_numbers(folder: str, prefix: str) -> list[int]:
+    """Numbers already used for <prefix>-NNN files in coordination/<folder>/ on every fetched branch.
+
+    Each branch numbers its own new tasks and requests, so two branches can both make CR-004.
+    Fetching first (best effort) and scanning every origin branch makes the next number unique
+    across the team. Works offline: it falls back to what was fetched before."""
+    try:
+        subprocess.run(["git", "fetch", "--quiet", "origin"], cwd=ROOT, capture_output=True, timeout=20)
+        refs = subprocess.run(["git", "for-each-ref", "--format=%(refname)", "refs/remotes/origin"],
+                              cwd=ROOT, capture_output=True, text=True, timeout=20).stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        return []
+    found: list[int] = []
+    pattern = re.compile(rf"{prefix}-(\d{{3}})")
+    for ref in refs:
+        if ref.endswith("/HEAD"):
+            continue
+        out = subprocess.run(["git", "ls-tree", "--name-only", ref, f"coordination/{folder}/"],
+                             cwd=ROOT, capture_output=True, text=True).stdout
+        for line in out.splitlines():
+            m = pattern.search(line.rsplit("/", 1)[-1])
+            if m:
+                found.append(int(m.group(1)))
+    return found
+
+
 def cmd_new(args) -> None:
     if args.lane not in lanes()["lanes"]:
         sys.exit(f"Unknown lane {args.lane}")
-    numbers = [int(m["id"][2:]) for _, m, _ in all_tasks()]
+    numbers = [int(m["id"][2:]) for _, m, _ in all_tasks()] + remote_numbers("tasks", "T")
     task_id = f"T-{(max(numbers) + 1 if numbers else 1):03d}"
     meta = {
         "id": task_id, "title": args.title, "lane": args.lane, "status": "open", "owner": "",
@@ -248,7 +274,7 @@ def cmd_ack(args) -> None:
 
 def cmd_request(args) -> None:
     folder = COORD / "requests"
-    numbers = [int(p.name[3:6]) for p in folder.glob("CR-*.md")]
+    numbers = [int(p.name[3:6]) for p in folder.glob("CR-*.md")] + remote_numbers("requests", "CR")
     rid = f"CR-{(max(numbers) + 1 if numbers else 1):03d}"
     others = [name for name in lanes()["lanes"] if name not in (args.sender, "lead")]
     acks = "\n".join(f"- [ ] {name}" for name in others)
