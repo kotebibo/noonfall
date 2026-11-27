@@ -231,23 +231,22 @@ test("a client that disconnects is not waited for, and its slot is substituted",
   assert.equal(finished[0].claims.length, 2);
 });
 
-test("a run whose clients have all gone keeps running: pulling the plug is not an exit (C4)", async () => {
+test("a descent closes when the last client leaves and includes the full neutral tail", async () => {
   const { relay, toTick, clients, finished, room } = await running();
   toTick(10);
   for (const client of clients) relay.closed(client);
-  assert.equal(finished.length, 0, "the run keeps going with every socket closed");
-  assert.equal(room.state, "running");
-  // A tick still closes; the slots stay reserved for a possible reconnect until the run's time limit.
-  toTick(11);
-  assert.equal(finished.length, 0);
+  assert.equal(finished.length, 1);
+  assert.equal(finished[0].reason, "abandoned");
+  assert.equal(finished[0].ticks, 5400);
+  assert.equal(room.state, "ended");
 });
 
-test("a run nobody finishes stops at thirty minutes", async () => {
+test("a silent descent settles at its rift limit", async () => {
   const { clock, finished, clients } = await running(["striker_b1"]);
   clock.advance(31 * 60_000);
   assert.equal(finished.length, 1);
   assert.equal(finished[0].reason, "abandoned");
-  assert.equal(finished[0].ticks, MAX_TICKS);
+  assert.equal(finished[0].ticks, 5400);
   // The silent slot goes absent at ABSENT_TICKS, so its socket stops receiving TICK frames there.
   assert.ok(clients[0].ticks.length < MAX_TICKS, "the absent slot does not receive every tick");
   assert.ok(clients[0].ticks.length > 0, "the slot did receive the ticks before it went absent");

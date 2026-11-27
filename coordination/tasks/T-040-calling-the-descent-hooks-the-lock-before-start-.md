@@ -2,9 +2,9 @@
 id: T-040
 title: "Calling the descent hooks: the lock before start, writes after the verdict, void runs abandoned"
 lane: net
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "alex+claude"
+claimed: 2026-11-27 20:33 UTC
 touches: [server/src/net/relay.ts, server/src/net/verify.ts, server/src/net/runs.ts, server/test/net/]
 depends: [T-039, T-033]
 ---

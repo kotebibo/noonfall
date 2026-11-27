@@ -7,6 +7,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { handlePoolRequest } from "./chain/hooks.ts";
 import { config } from "./config.ts";
+import { ChainQueue } from "./net/chainQueue.ts";
 import { routeCharacterRequest, seam } from "./net/descent.ts";
 import { RateLimit } from "./net/ratelimit.ts";
 import { Relay, type Conn } from "./net/relay.ts";
@@ -140,8 +141,28 @@ export interface AppOptions {
 
 /** Builds the server without listening, so tests and the end-to-end script can pick their own port and directories. */
 export function createApp(options: AppOptions = {}): App {
-  const store = new RunStore(join(options.dataDir ?? config.dataDir, "runs"));
-  const relay = new Relay({ store, onEnd: (run) => void verifyRun(run, store).catch((err) => console.error(`run ${run.id}: verification failed:`, err)) });
+  const dataDir = options.dataDir ?? config.dataDir;
+  const store = new RunStore(join(dataDir, "runs"));
+  const chainQueue = new ChainQueue({ dir: join(dataDir, "chain-queue"), seam: seam(), store });
+  // Any run left `pending` from a previous process is voided and its characters are unlocked
+  // through abandon_descent (contract C5, T-040).
+  for (const voided of store.recoverPending()) {
+    if (!voided.practice) {
+      chainQueue.submit({
+        kind: "void",
+        run: {
+          runId: voided.id,
+          room: voided.room,
+          practice: false,
+          rift: voided.rift,
+          players: voided.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })),
+          reason: voided.reason ?? "the server restarted during this run",
+        },
+      });
+    }
+  }
+  chainQueue.resume();
+  const relay = new Relay({ store, onEnd: (run) => void verifyRun(run, store, { chain: chainQueue }).catch((err) => console.error(`run ${run.id}: verification failed:`, err)) });
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
   const webRoot = resolve(options.webDir ?? config.webDir);
 
@@ -284,6 +305,7 @@ export function createApp(options: AppOptions = {}): App {
     close() {
       clearInterval(ping);
       clearInterval(sweep);
+      chainQueue.stop();
       for (const ws of sockets.clients) ws.terminate();
       return new Promise((done) => server.close(() => done()));
     },

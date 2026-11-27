@@ -2,7 +2,7 @@
 // A record lives in memory while its run is pending and in a JSON file beside the run's
 // `.nfl` log, so verdicts survive a restart and memory follows only the runs in flight.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Sheet } from "./sheets.ts";
 
@@ -57,6 +57,12 @@ export interface RunRecord {
   records?: string[];
   /** How long the headless re-run took. */
   verifyMs?: number;
+  /** The chain recording queue's view (contract C5): "writing" until every transaction has gone through. */
+  chainStatus?: "writing" | "written";
+  /** How many attempts the queue has made. Reset on success. */
+  chainAttempts?: number;
+  /** The most recent chain error, while the queue is still retrying. */
+  chainError?: string;
 }
 
 /** Run ids are 16 hex characters. Checked before an id is used as a file name. */
@@ -64,8 +70,8 @@ const RUN_ID = /^[0-9a-f]{16}$/;
 
 /** What `GET /api/runs/:id` answers: the fields of contract C5 always present, then the rest of the record. */
 export function runView(record: RunRecord) {
-  const { status, result = null, inputHash = null, stateHash = null, reason = null, tx = null, sheets = [], records = [], ...rest } = record;
-  return { status, result, inputHash, stateHash, reason, tx, sheets, records, ...rest };
+  const { status, result = null, inputHash = null, stateHash = null, reason = null, tx = null, sheets = [], records = [], chainStatus = null, chainAttempts = 0, chainError = null, ...rest } = record;
+  return { status, result, inputHash, stateHash, reason, tx, sheets, records, chainStatus, chainAttempts, chainError, ...rest };
 }
 
 export class RunStore {
@@ -111,5 +117,30 @@ export class RunStore {
     // Pending on disk but not in memory: the process that was relaying it is gone.
     if (record.status === "pending") return { ...record, status: "void", reason: "the server restarted during this run" };
     return record;
+  }
+
+  /**
+   * Finds every record on disk that was still `pending` from a previous process, marks it void
+   * with the restart reason, and returns the new records. The caller hands each to the chain
+   * queue so the characters are unlocked with `abandon_descent` (contract C5, T-040).
+   */
+  recoverPending(): RunRecord[] {
+    if (!existsSync(this.dir)) return [];
+    const recovered: RunRecord[] = [];
+    for (const name of readdirSync(this.dir)) {
+      if (!name.endsWith(".json") || name.endsWith(".chain.json") || name.endsWith(".sheets.json")) continue;
+      const id = name.slice(0, -5);
+      if (!RUN_ID.test(id) || this.#pending.has(id)) continue;
+      try {
+        const record = JSON.parse(readFileSync(join(this.dir, name), "utf8")) as RunRecord;
+        if (record.status !== "pending") continue;
+        const voided: RunRecord = { ...record, status: "void", reason: "the server restarted during this run" };
+        this.save(voided);
+        recovered.push(voided);
+      } catch (err) {
+        console.error(`runs: cannot recover ${name}:`, err);
+      }
+    }
+    return recovered;
   }
 }

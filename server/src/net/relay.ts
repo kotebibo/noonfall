@@ -11,8 +11,9 @@
 
 import { writeFileSync } from "node:fs";
 import { randomBytes as crand } from "node:crypto";
-import { seam as currentSeam, type ChainSeam } from "./descent.ts";
+import { riftByNumber } from "./content.ts";
 import { config } from "../config.ts";
+import { seam as currentSeam, type ChainSeam, type VoidRun } from "./descent.ts";
 import { encode, inputHash, MAX_TICKS, RECORD_SIZE, TICK_RATE, type NflLog } from "./nfl.ts";
 import { decodeClientFrame, encodeMessage, encodeTick, HASH_EVERY, parseClientMessage, ProtocolError } from "./protocol.ts";
 import type { ClientMessage, Outcome, ServerMessage, StartParty } from "./protocol.ts";
@@ -59,6 +60,7 @@ export const CATCHUP_INTERVAL_MS = 33;
  * How long sockets stay open after `end`. Godot's WebSocketPeer drops every frame that arrives
  * in the same poll as a close frame, so the relay lets each client read `end` and close first.
  */
+export const SPOILS_TICKS = 900;
 export const END_LINGER_MS = 2000;
 /** The scheduled input lead announced in `start`. Advisory in version 1: the latest input wins. */
 export const INPUT_LEAD = 3;
@@ -142,12 +144,19 @@ export class Relay {
   #conns = new Map<Player, Conn>();
   #sessions = new Map<Conn, { room: Room; player: Player }>();
   #runs = new Map<Room, Run>();
+  /** Rooms whose `start` is waiting on the chain lock: the host cannot start them again. */
+  #starting = new Set<Room>();
 
-  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; seam?: () => ChainSeam }) {
+  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; seam?: ChainSeam | (() => ChainSeam) }) {
     this.#clock = options.clock ?? realClock;
     this.#store = options.store;
     this.#onEnd = options.onEnd;
-    this.#seam = options.seam ?? currentSeam;
+    if (!options.seam) this.#seam = currentSeam;
+    else if (typeof options.seam === "function") this.#seam = options.seam;
+    else {
+      const fixed = options.seam;
+      this.#seam = () => fixed;
+    }
     this.rooms = new Rooms(() => this.#clock.now());
   }
 
@@ -314,87 +323,153 @@ export class Relay {
   /** The host starts the run once everyone with an open socket is ready. Anything else is ignored. */
   async #start(room: Room, by: Player): Promise<void> {
     if (room.state !== "lobby" || room.host !== by) return;
+    // Serialize start per room: a second `start` during an in-flight lock would race the roster
+    // and could leave characters locked without a run (contract C5, T-040).
+    if (this.#starting.has(room)) return;
     if (!room.players.every((p) => p.ready || !this.#conns.has(p))) return;
     // A player who joined over HTTP but never opened a socket is not in the party.
     for (const absent of room.players.filter((p) => !this.#conns.has(p))) this.#leave(room, absent);
     if (room.players.length === 0) return;
 
+    this.#starting.add(room);
     const runId = crand(8).toString("hex");
-    // A practice room skips the chain lock entirely (C5): we read the sheets each player joined
-    // with. A descent goes through the chain seam; a failed lock becomes `refused`.
-    let sheets: Sheet[];
-    if (room.practice) {
-      sheets = room.players.map((p) => p.sheet);
-    } else {
+    // Fix the roster through the lock so a leaver after the chain call does not change who the
+    // sheets are for and who to unlock on a failure (contract C5, T-040).
+    const roster = room.players.slice();
+    const characters = roster.map((p) => p.character);
+
+    try {
+      let sheets: Sheet[];
+      // A practice room never locks and never writes on chain (contract C4, T-040): the sheets
+      // are the ones each player joined with, read unlocked.
+      if (room.practice) {
+        sheets = roster.map((p) => p.sheet);
+      } else {
+        // Persist the intent BEFORE the lock, so a crash between the chain call and the run
+        // record is picked up by recoverPending and the characters are unlocked by abandon_descent.
+        try {
+          this.#store.save({
+            id: runId,
+            room: room.code,
+            status: "pending",
+            rift: room.rift,
+            practice: false,
+            seed: "",
+            players: roster.map((player, slot) => ({ slot, name: "Delver", character: player.character, wallet: player.wallet })),
+            sheets: [],
+            startedAt: new Date().toISOString(),
+          });
+        } catch (err) {
+          this.#send(by, { t: "refused", reason: `could not persist the run: ${(err as Error).message}` });
+          return;
+        }
+        try {
+          sheets = await this.#seam().beginDescent({ runId, rift: room.rift, practice: false, characters });
+        } catch (err) {
+          this.#send(by, { t: "refused", reason: (err as Error).message });
+          void this.#abandonLocks(runId, room, roster, `the descent lock failed: ${(err as Error).message}`);
+          return;
+        }
+        if (room.state !== "lobby") {
+          void this.#abandonLocks(runId, room, roster, "the room ended before start could send");
+          return;
+        }
+        if (sheets.length !== roster.length) {
+          this.#send(by, { t: "refused", reason: "the chain hook returned the wrong number of sheets" });
+          void this.#abandonLocks(runId, room, roster, "the chain hook returned the wrong number of sheets");
+          return;
+        }
+        for (let i = 0; i < roster.length; i++) {
+          if (!sheets[i] || typeof sheets[i] !== "object") {
+            this.#send(by, { t: "refused", reason: `the chain hook returned no sheet for slot ${i}` });
+            void this.#abandonLocks(runId, room, roster, "the chain hook returned a bad sheet");
+            return;
+          }
+        }
+      }
+
+      const run: Run = {
+        id: runId,
+        room,
+        // The per-attempt HMAC derivation arrives with T-013; until then the seed is fresh randomness.
+        seed: crand(32),
+        t0: 0,
+        tick: 0,
+        slots: roster.map((player, slot) => ({
+          player,
+          sheet: sheets[slot],
+          pending: null,
+          last: NEUTRAL,
+          missed: 0,
+          claim: null,
+          hashedTo: 0,
+          streamedTo: 0,
+          absent: false,
+          dropped: false,
+          catchup: null,
+        })),
+        rows: [],
+        masks: [],
+        hashes: [],
+        firstHash: new Map(),
+        desynced: false,
+        timer: undefined,
+        ended: false,
+      };
+      const seed = run.seed.toString("hex");
+      const party: StartParty[] = roster.map((player, slot) => ({ slot, character: player.character, sheet: sheets[slot] }));
       try {
-        sheets = await this.#seam().beginDescent({
-          runId,
+        this.#store.save({
+          id: run.id,
+          room: room.code,
+          status: "pending",
           rift: room.rift,
-          practice: false,
-          characters: room.players.map((p) => p.character),
+          practice: room.practice,
+          seed,
+          players: roster.map((player, slot) => ({
+            slot,
+            name: String((sheets[slot] as { name?: string })?.name ?? "Delver"),
+            character: player.character,
+            wallet: player.wallet,
+          })),
+          sheets,
+          startedAt: new Date().toISOString(),
         });
       } catch (err) {
-        this.#send(by, { t: "refused", reason: (err as Error).message });
+        this.#send(by, { t: "refused", reason: `could not persist the run: ${(err as Error).message}` });
+        void this.#abandonLocks(runId, room, roster, `the server could not persist the run: ${(err as Error).message}`);
         return;
       }
-      if (room.state !== "lobby") return; // the room ended while we were waiting
+      this.rooms.start(room, run.id);
+      this.#runs.set(room, run);
+      this.#broadcast(room, { t: "start", runId: run.id, simVersion: config.simVersion, seed, rift: room.rift, party, lead: INPUT_LEAD });
+      run.t0 = this.#clock.now();
+      this.#schedule(run);
+    } finally {
+      this.#starting.delete(room);
     }
-    if (sheets.length !== room.players.length) {
-      this.#send(by, { t: "refused", reason: "the chain hook returned the wrong number of sheets" });
-      return;
-    }
+  }
 
-    const run: Run = {
-      id: runId,
-      room,
-      // The per-attempt HMAC derivation arrives with T-013; until then the seed is fresh randomness.
-      seed: crand(32),
-      t0: 0,
-      tick: 0,
-      slots: room.players.map((player, slot) => ({
-        player,
-        sheet: sheets[slot],
-        pending: null,
-        last: NEUTRAL,
-        missed: 0,
-        claim: null,
-        hashedTo: 0,
-        streamedTo: 0,
-        absent: false,
-        dropped: false,
-        catchup: null,
-      })),
-      rows: [],
-      masks: [],
-      hashes: [],
-      firstHash: new Map(),
-      desynced: false,
-      timer: undefined,
-      ended: false,
-    };
-    const seed = run.seed.toString("hex");
-    const party: StartParty[] = room.players.map((player, slot) => ({ slot, character: player.character, sheet: sheets[slot] }));
-    this.rooms.start(room, run.id);
-    this.#runs.set(room, run);
-    this.#store.save({
-      id: run.id,
+  /**
+   * The relay cannot call `abandon_descent` directly (no chain seam method for that) but the
+   * chain queue already does: a synthetic VoidRun with the roster carries every character so
+   * the queue retries until the authority has unlocked each one (contract C6 `abandon_descent`).
+   */
+  async #abandonLocks(runId: string, room: Room, roster: Player[], reason: string): Promise<void> {
+    if (room.practice) return;
+    const voidRun: VoidRun = {
+      runId,
       room: room.code,
-      status: "pending",
+      practice: false,
       rift: room.rift,
-      practice: room.practice,
-      seed,
-      players: room.players.map((player, slot) => ({
-        slot,
-        name: String((sheets[slot] as { name?: string })?.name ?? "Delver"),
-        character: player.character,
-        wallet: player.wallet,
-      })),
-      sheets,
-      startedAt: new Date().toISOString(),
-    });
-    this.#broadcast(room, { t: "start", runId: run.id, simVersion: config.simVersion, seed, rift: room.rift, party, lead: INPUT_LEAD });
-    run.t0 = this.#clock.now();
-    this.#schedule(run);
+      players: roster.map((p, slot) => ({ slot, character: p.character, wallet: p.wallet })),
+      reason,
+    };
+    try {
+      await this.#seam().onRunVoid(voidRun);
+    } catch (err) {
+      console.error(`relay: abandon_descent failed for run ${runId}:`, err);
+    }
   }
 
   /** When the next tick closes: tick N at t0 + N * 1000 / 30 ms, so rounding never accumulates. */
@@ -444,6 +519,7 @@ export class Relay {
       conn.send(frame);
       slot.streamedTo = run.tick;
     }
+    if (this.#finishDisconnected(run)) return;
     if (run.tick >= MAX_TICKS) this.#end(run, "abandoned");
   }
 
@@ -513,13 +589,30 @@ export class Relay {
    * A run with no open sockets and no claims keeps going: pulling the plug is not an exit (C4),
    * and the slot stays reserved until it reconnects or the clock reaches the run's time limit.
    */
+  #finishDisconnected(run: Run): boolean {
+    if (run.room.practice || run.slots.some((slot) => this.#conns.has(slot.player))) return false;
+    const rift = riftByNumber(run.room.rift);
+    const limit = Math.min(MAX_TICKS, rift ? rift.timeLimit + (rift.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS);
+    const neutral = Buffer.alloc(run.slots.length * RECORD_SIZE);
+    const mask = (1 << run.slots.length) - 1;
+    while (run.tick < limit) {
+      run.rows.push(neutral);
+      run.masks.push(mask);
+      run.tick++;
+    }
+    this.#end(run, "abandoned");
+    return true;
+  }
+
   #endIfDone(run: Run): void {
+    if (this.#finishDisconnected(run)) return;
     if (!run.slots.some((slot) => slot.claim)) return;
     if (run.slots.some((slot) => this.#conns.has(slot.player) && !slot.claim)) return;
     this.#end(run, "over");
   }
 
   #end(run: Run, reason: "over" | "abandoned"): void {
+    if (run.ended) return;
     const { room } = run;
     run.ended = true;
     this.#clock.clearTimer(run.timer);
@@ -558,7 +651,15 @@ export class Relay {
       writeFileSync(nflPath, encode(log));
       writeFileSync(sheetsPath, JSON.stringify(sheets));
     } catch (err) {
-      this.#store.update(run.id, { status: "void", end: reason, rows: run.tick, reason: `could not write the run log: ${(err as Error).message}` });
+      // The relay could not even write the log; the run is void. Hand it to the verifier anyway
+      // so the chain queue is told to unlock every character (contract C5, T-040).
+      const message = `could not write the run log: ${(err as Error).message}`;
+      this.#store.update(run.id, { status: "void", end: reason, rows: run.tick, reason: message });
+      this.#onEnd({
+        id: run.id, room: room.code, nflPath, sheetsPath, inputHash: hash, seed: run.seed.toString("hex"),
+        rift: room.rift, practice: room.practice, players, sheets, ticks: run.tick, reason,
+        claims: [], hashes: [],
+      });
       return;
     }
     this.#store.update(run.id, { end: reason, rows: run.tick, inputHash: hash });

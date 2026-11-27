@@ -60,7 +60,7 @@ function storeWith(finished: FinishedRun): RunStore {
 }
 
 test("judge confirms a run that agrees with the re-run in every respect", () => {
-  assert.equal(judge(finishedFrom(trio, trioSheetsPath), trio.result), undefined);
+  assert.equal(judge(finishedFrom(trio, trioSheetsPath), trio.result).kind, "verified");
 });
 
 test("judge names the first disagreement", () => {
@@ -72,11 +72,13 @@ test("judge names the first disagreement", () => {
     ["clients disagree", { claims: [honest.claims[0], { ...honest.claims[1], outcome: "wipe" }] }, {}, /different results/],
     ["another outcome", {}, { outcome: "wipe" }, /re-run gives wipe/],
     ["another tick", {}, { ticks: trio.result.ticks - 1 }, /the re-run gives/],
-    ["one hash differs", { hashes: [...honest.hashes.slice(0, 5), { slot: 2, tick: 180, hash: "0000000000000000" }] }, {}, /slot 2 at tick 180/],
-    ["a hash past the end", { hashes: [{ slot: 0, tick: trio.result.ticks + 60, hash: trio.result.hashes[0] }] }, {}, /slot 0 at tick/],
+    ["one hash differs", { hashes: honest.hashes.map((h) => (h.slot === 2 && h.tick === 180 ? { ...h, hash: "0000000000000000" } : h)) }, {}, /slot 2 at tick 180/],
+    ["a hash past the end", { hashes: honest.hashes.concat({ slot: 0, tick: trio.result.ticks + 60, hash: trio.result.hashes[0] }) }, {}, /slot 0 at tick/],
   ];
   for (const [name, run, result, reason] of cases) {
-    assert.match(judge({ ...honest, ...run }, { ...trio.result, ...result }) ?? "verified", reason, name);
+    const v = judge({ ...honest, ...run }, { ...trio.result, ...result });
+    assert.notEqual(v.kind, "verified", name);
+    assert.match((v as { reason: string }).reason, reason, name);
   }
 });
 
