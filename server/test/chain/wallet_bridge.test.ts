@@ -309,6 +309,10 @@ test("extension: signAndSend forwards the transaction and returns its signature"
   const extKey = Keypair.generate();
   let proxied: unknown = null;
   const h = await makeHarness({
+    connection: class {
+      async sendRawTransaction(): Promise<string> { throw new Error("extension submits the transaction"); }
+      async confirmTransaction(): Promise<{value: {err: null}}> { return {value: {err: null}}; }
+    },
     extension: {
       publicKey: extKey.publicKey,
       signMessage: (): Uint8Array => new Uint8Array(64),

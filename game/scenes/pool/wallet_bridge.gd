@@ -209,7 +209,12 @@ const SOURCE: String = r"""// Wallet bridge for the web build (contract C10, cha
       }
       if (state.mode === "extension") {
         return Promise.resolve(state.extension.signAndSendTransaction(tx)).then(function (sent) {
-          return sent && sent.signature ? String(sent.signature) : "";
+          var signature = sent && sent.signature ? String(sent.signature) : "";
+          if (!signature) throw new Error("wallet returned no transaction signature");
+          return getConnection(web3).confirmTransaction(signature, "confirmed").then(function (confirmation) {
+            if (confirmation.value.err) throw new Error("transaction failed on devnet");
+            return signature;
+          });
         });
       }
       if (state.mode === "guest") {
