@@ -19,7 +19,7 @@ func _init() -> void:
 	for test: String in [
 		"input_frame", "hash_frame", "tick_frame", "control_messages", "start_config",
 		"client_steps_rows_in_order", "client_catches_up_eight_a_frame", "client_ignores_rows_after_the_end",
-		"client_fails_on_a_gap", "client_latches_taps",
+		"client_fails_on_a_gap", "client_latches_taps", "client_reconnect_replays_from_start",
 	]:
 		_current = test
 		var before := _failures.size()
@@ -210,3 +210,60 @@ func _test_client_latches_taps() -> void:
 	client._send_input()
 	_eq(client._latched_low, 0, "the latch clears on send")
 	client.free()
+
+
+# T-012. On a reconnect the relay re-sends `start` and replays every closed TICK from 1. The
+# client must throw away its old sim and build a new one from the same seed and party, then
+# apply the replayed rows strictly in order. The final state hash must match the hash of the
+# same rows applied on a reference Sim: no inputs or hashes are lost in the handover.
+func _test_client_reconnect_replays_from_start() -> void:
+	var client := _running_client(["vanguard"])
+	# Live run: 10 ticks of moving right.
+	var rows: Array[PackedByteArray] = []
+	for t in range(1, 11):
+		var row := SimInput.pack(1, 0, 0, 0)
+		rows.append(row)
+		client._receive(_tick(t, row), false)
+	while client._rows.size() > 0:
+		client._process(0.0)
+	_eq(client.sim.tick, 10, "ten ticks applied before the reconnect")
+	var live_hash := client.sim.state_hash()
+
+	# The relay drops us and we reconnect: a new `start` arrives, then TICK 1..10 replay.
+	# LockstepClient's _start() resets _received, _rows, sim; _receive feeds the replayed TICKs.
+	var party := [_member(0, "vanguard")]
+	var start := {"t": "start", "runId": "00000000000000aa", "simVersion": Sim.SIM_VERSION, "seed": SEED_HEX,
+			"rift": 0, "party": party, "lead": 3}
+	client._receive(JSON.stringify(start).to_utf8_buffer(), true)
+	_eq(client.sim.tick, 0, "a fresh `start` resets the sim to tick 0")
+	_eq(client._received, 0, "and the TICK counter")
+	_check(client._rows.is_empty(), "and the row queue")
+	for t in range(1, 11):
+		client._receive(_tick(t, rows[t - 1]), false)
+	while client._rows.size() > 0:
+		client._process(0.0)
+	_eq(client.sim.tick, 10, "ten ticks applied after the reconnect")
+	_eq(client.sim.state_hash(), live_hash, "the reconnected client ends at the same state hash")
+
+	# A transient close while the run is live queues a reconnect, not a fail.
+	client._token = "some-token"
+	client._retry_delay = LockstepClient.RECONNECT_FIRST_DELAY
+	client._on_socket_closed(1006, "transient")
+	_eq(client.phase, LockstepClient.Phase.RECONNECTING, "a transient close during RUNNING schedules a reconnect")
+	# A protocol violation (1008) or a replaced socket (4001) is final.
+	client.phase = LockstepClient.Phase.RUNNING
+	client._on_socket_closed(1008, "bad frame")
+	_eq(client.phase, LockstepClient.Phase.FAILED, "a protocol-violation close is final")
+	client.free()
+
+	# Bounded retries: a dead relay is given up on instead of hammered in a tug-of-war.
+	var c2 := _running_client(["striker"])
+	c2._token = "some-token"
+	c2._retry_delay = LockstepClient.RECONNECT_FIRST_DELAY
+	for _i in range(LockstepClient.RECONNECT_MAX_TRIES + 2):
+		if c2.phase == LockstepClient.Phase.FAILED:
+			break
+		c2.phase = LockstepClient.Phase.RUNNING
+		c2._on_socket_closed(1006, "still gone")
+	_eq(c2.phase, LockstepClient.Phase.FAILED, "the reconnect budget is bounded")
+	c2.free()
