@@ -38,6 +38,12 @@ const ACTIVE_KEY := SimInput.SKILL_3   # R, the class active (Controls and Feel:
 ## Cumulative XP for levels 2 to 10 (canon section 5). Level = number of essence slots.
 const XP_TABLE: Array[int] = [3, 9, 22, 50, 90, 150, 240, 370, 550]
 const MAX_LEVEL := 10
+const ATTACK_SLOTS := 2          # at most two monsters attack one delver at once, one with a heavy
+const NUMB_SLOW_PCT := 20
+const CHILL_SLOW_PCT := 30
+const SLOW_CAP_PCT := 50
+const POISON_EVERY := 15         # light poison: 2 fixed damage every 15 ticks (3 in bands IV and V)
+const HARD_CONTROL_IMMUNE := 90
 const RADIUS := 6                # collision radius in pixels
 
 # identity (fixed at creation, pinned by the sheet hash)
@@ -84,6 +90,16 @@ var guard_lower: int = 0         # ticks of lowering left
 var guard_linger: int = 0        # ticks of x3 threat left after lowering
 var winded: bool = false         # exhausted: no roll, no Guard, no class active, half speed
 var move_dir: int = 0            # the Sidestep's heading
+var attackers: Array[int] = []   # ids of the monsters holding this delver's attack slots
+var heavy_attacker: int = -1     # the one holding the heavy slot, or -1
+var numb_ticks: int = 0          # -20% move speed
+var chill_ticks: int = 0         # -30% move speed
+var poison_ticks: int = 0        # light poison left
+var poison_age: int = 0          # ticks poisoned since the first dose: a pulse every 15
+var poison_by: String = ""       # content id of the poisoner, the cause if it kills
+var root_ticks: int = 0          # no movement, no roll; may attack and guard
+var root_immune: int = 0
+var root_by: String = ""
 
 
 ## A delver from a C9 sheet that Sheet.check has passed. Stats come from the sheet;
@@ -201,6 +217,59 @@ func write_state(w: StateWriter) -> void:
 	w.i(guard_linger)
 	w.b(winded)
 	w.i(move_dir)
+	w.i(attackers.size())
+	for a in attackers:
+		w.i(a)
+	w.i(heavy_attacker)
+	w.i(numb_ticks)
+	w.i(chill_ticks)
+	w.i(poison_ticks)
+	w.i(poison_age)
+	w.i(int(Content.monster(poison_by).get("number", 0)) if not poison_by.is_empty() else 0)
+	w.i(root_ticks)
+	w.i(root_immune)
+	w.i(int(Content.monster(root_by).get("number", 0)) if not root_by.is_empty() else 0)
+
+
+## A status on this delver (Status Effects): the length after resistance, never below 25% of
+## base; the same status refreshes to the longer. Root is hard control: 90 ticks of immunity
+## after it ends. Returns the ticks applied, 0 when it did not take hold.
+func afflict(status: String, base: int, by: String) -> int:
+	var resist := 0
+	match status:
+		"numb", "poison":
+			resist = stat("RES_POISON")
+		"chill":
+			resist = stat("RES_COLD")
+		"root":
+			resist = stat("MR") / 2
+	var ticks := Monster.status_length(base, mini(resist, 75 if status != "root" else 100))
+	match status:
+		"numb":
+			numb_ticks = maxi(numb_ticks, ticks)
+		"chill":
+			chill_ticks = maxi(chill_ticks, ticks)
+		"poison":
+			if poison_ticks == 0:
+				poison_age = 0
+			poison_ticks = maxi(poison_ticks, ticks)
+			poison_by = by
+		"root":
+			if root_immune > 0:
+				return 0
+			root_ticks = maxi(root_ticks, ticks)
+			root_by = by
+	return ticks
+
+
+## Walking speed after slows: they add, to -50% at most.
+func slowed(speed_px_s: int) -> int:
+	var slow := 0
+	if numb_ticks > 0:
+		slow += NUMB_SLOW_PCT
+	if chill_ticks > 0:
+		slow += CHILL_SLOW_PCT
+	return speed_px_s * (100 - mini(slow, SLOW_CAP_PCT)) / 100
 
 
 ## This delver's C11 descent result at the end of the run.

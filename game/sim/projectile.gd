@@ -17,6 +17,12 @@ var range_px: int = 160
 var skill_pct: int = 100         # step 1 of a hit: weapon base x skill% / 100
 var pin: bool = false            # Pinning Shot: roots a normal monster, Numbs anything else
 var alive: bool = true
+var monster: int = -1            # the monster that shot it, or -1 for a delver's arrow
+var damage: int = 0              # a monster's shot: the hit's listed damage
+var damage_type: String = ""
+var rider: String = ""           # a status the shot carries, if any
+var rider_ticks: int = 0
+var kind: String = ""            # the shooter's content id, the cause if it kills
 
 
 static func loose(entity_id: int, d: Delver, aim: int, skill: int, pins: bool) -> Projectile:
@@ -33,6 +39,26 @@ static func loose(entity_id: int, d: Delver, aim: int, skill: int, pins: bool) -
 	return p
 
 
+## A monster's shot: it leaves on the first active tick along the aim locked at the wind-up.
+static func shot(entity_id: int, m: Monster, atk: Dictionary) -> Projectile:
+	var p := Projectile.new()
+	p.id = entity_id
+	p.slot = -1
+	p.monster = m.id
+	p.kind = m.kind
+	p.x = m.x
+	p.y = m.y
+	p.dir = m.aim
+	p.speed = int(atk.get("speed", 5))
+	p.range_px = int(atk.get("range", 176))
+	p.damage = int(atk.get("damage", 10))
+	p.damage_type = String(atk.get("type", "piercing"))
+	var rider_def: Dictionary = atk.get("rider", {})
+	p.rider = String(rider_def.get("status", ""))
+	p.rider_ticks = int(rider_def.get("ticks", 0))
+	return p
+
+
 func write_state(w: StateWriter) -> void:
 	w.i(id)
 	w.i(slot)
@@ -45,3 +71,6 @@ func write_state(w: StateWriter) -> void:
 	w.i(skill_pct)
 	w.b(pin)
 	w.b(alive)
+	w.i(monster)
+	w.i(damage)
+	w.i(rider_ticks)
