@@ -2,15 +2,13 @@
 //
 // Header (44 + 32 * players bytes):
 //   0  "NFL1"   4  sim version u16   6  tick rate u8   7  players u8
-//   8  seed[32]   40  rift id u16   42  class u8   43  reserved   44  loadout hash[32] per slot
+//   8  seed[32]   40  rift id u16   42  class u8 (always 1, OPEN)   43  reserved   44  sheet hash[32] per slot
 // Body: groups of [count u8 1..255][row = players * 4 bytes].
 // Input hash chain: h0 = SHA-256(header), hn = SHA-256(h(n-1) + row n).
 //
 // Both implementations must reproduce docs/vectors/vectors.json.
 
 import { createHash } from "node:crypto";
-import { config } from "../config.ts";
-import { kits } from "./content.ts";
 
 export const MAGIC = "NFL1";
 export const HEADER_FIXED = 44;
@@ -21,15 +19,15 @@ export const TICK_RATE = 30;
 export const MAX_PLAYERS = 5;
 /** Thirty minutes: no run may be longer. */
 export const MAX_TICKS = 30 * 60 * TICK_RATE;
+/** The only class byte. The field survives the SPEC cut; any other value is a refused log. */
+export const CLASS_OPEN = 1;
 
 export interface NflLog {
   simVersion: number;
   seed: Uint8Array;
   rift: number;
-  /** 0 SPEC, 1 OPEN. */
-  runClass: number;
-  /** One 32-byte hash per slot; its length is the number of players. */
-  loadoutHashes: Uint8Array[];
+  /** One 32-byte sheet hash per slot (C9); its length is the number of players. */
+  sheetHashes: Uint8Array[];
   /** Expanded rows, one per tick, each players * 4 bytes, concatenated. */
   rows: Uint8Array;
 }
@@ -43,7 +41,7 @@ export function validRecord(bytes: Uint8Array, offset = 0): boolean {
 }
 
 export function rowSize(log: NflLog): number {
-  return log.loadoutHashes.length * RECORD_SIZE;
+  return log.sheetHashes.length * RECORD_SIZE;
 }
 
 export function tickCount(log: NflLog): number {
@@ -58,10 +56,9 @@ function sha256(...parts: Uint8Array[]): Buffer {
 
 /** Refuses a log the header cannot describe, so the relay can never write a file the verifier cannot read. */
 function check(log: NflLog): void {
-  const players = log.loadoutHashes.length;
+  const players = log.sheetHashes.length;
   if (players < 1 || players > MAX_PLAYERS) throw new NflError("bad player count");
-  if (log.seed.length !== DIGEST_SIZE || log.loadoutHashes.some((h) => h.length !== DIGEST_SIZE)) throw new NflError("seed and loadout hashes are 32 bytes each");
-  if (log.runClass !== 0 && log.runClass !== 1) throw new NflError("bad class");
+  if (log.seed.length !== DIGEST_SIZE || log.sheetHashes.some((h) => h.length !== DIGEST_SIZE)) throw new NflError("seed and sheet hashes are 32 bytes each");
   if (!Number.isInteger(log.simVersion) || log.simVersion < 0 || log.simVersion > 0xffff) throw new NflError("bad sim version");
   if (!Number.isInteger(log.rift) || log.rift < 0 || log.rift > 0xffff) throw new NflError("bad rift id");
   if (log.rows.length % rowSize(log) !== 0) throw new NflError("rows are not a whole number of ticks");
@@ -70,15 +67,15 @@ function check(log: NflLog): void {
 
 export function headerBytes(log: NflLog): Buffer {
   check(log);
-  const header = Buffer.alloc(HEADER_FIXED + DIGEST_SIZE * log.loadoutHashes.length);
+  const header = Buffer.alloc(HEADER_FIXED + DIGEST_SIZE * log.sheetHashes.length);
   header.write(MAGIC, 0, "ascii");
   header.writeUInt16LE(log.simVersion, 4);
   header[6] = TICK_RATE;
-  header[7] = log.loadoutHashes.length;
+  header[7] = log.sheetHashes.length;
   header.set(log.seed, 8);
   header.writeUInt16LE(log.rift, 40);
-  header[42] = log.runClass;
-  log.loadoutHashes.forEach((hash, slot) => header.set(hash, HEADER_FIXED + DIGEST_SIZE * slot));
+  header[42] = CLASS_OPEN;
+  log.sheetHashes.forEach((hash, slot) => header.set(hash, HEADER_FIXED + DIGEST_SIZE * slot));
   return header;
 }
 
@@ -107,11 +104,12 @@ export function decode(data: Uint8Array): NflLog {
   if (file.length < HEADER_FIXED || file.toString("ascii", 0, 4) !== MAGIC) throw new NflError("not an NFL1 file");
   const players = file[7];
   if (players < 1 || players > MAX_PLAYERS || file[6] !== TICK_RATE) throw new NflError("bad player count or tick rate");
-  if (file[42] > 1 || file[43] !== 0) throw new NflError("bad class or reserved byte");
+  if (file[42] !== CLASS_OPEN) throw new NflError("bad class: only 1 (OPEN) is accepted");
+  if (file[43] !== 0) throw new NflError("reserved byte must be zero");
   let at = HEADER_FIXED;
   if (file.length < at + DIGEST_SIZE * players) throw new NflError("truncated header");
-  const loadoutHashes: Buffer[] = [];
-  for (let slot = 0; slot < players; slot++, at += DIGEST_SIZE) loadoutHashes.push(file.subarray(at, at + DIGEST_SIZE));
+  const sheetHashes: Buffer[] = [];
+  for (let slot = 0; slot < players; slot++, at += DIGEST_SIZE) sheetHashes.push(file.subarray(at, at + DIGEST_SIZE));
 
   const size = players * RECORD_SIZE;
   const groups: { count: number; row: Buffer }[] = [];
@@ -132,7 +130,7 @@ export function decode(data: Uint8Array): NflLog {
   for (const { count, row } of groups) {
     for (let c = 0; c < count; c++, tick++) rows.set(row, tick * size);
   }
-  return { simVersion: file.readUInt16LE(4), seed: file.subarray(8, 40), rift: file.readUInt16LE(40), runClass: file[42], loadoutHashes, rows };
+  return { simVersion: file.readUInt16LE(4), seed: file.subarray(8, 40), rift: file.readUInt16LE(40), sheetHashes, rows };
 }
 
 /** The input hash chain's final value. An empty run's input hash is the header's hash. */
@@ -149,7 +147,7 @@ function quote(text: string): string {
 
 /**
  * Canonical JSON: keys sorted, no whitespace, integers and strings only (booleans and arrays
- * pass through). Loadout hashes are taken over this text, so it must match
+ * pass through). Sheet hashes are taken over this text, so it must match
  * Content.canonical_json in game/sim/content.gd byte for byte. Content ids are ASCII, so
  * sorting by UTF-16 code unit here and by code point there give the same order.
  */
@@ -166,10 +164,4 @@ export function canonicalJson(value: unknown): string {
     return `{${members.join(",")}}`;
   }
   throw new NflError("canonical JSON holds integers, strings, booleans, arrays and objects only");
-}
-
-/** SHA-256 of canonical_json(kit) + "#" + sim version (contract C3). */
-export function loadoutHash(kitId: string, simVersion: number = config.simVersion): Buffer {
-  if (!Object.hasOwn(kits(), kitId)) throw new NflError(`unknown kit ${kitId}`);
-  return sha256(Buffer.from(`${canonicalJson(kits()[kitId])}#${simVersion}`, "utf8"));
 }

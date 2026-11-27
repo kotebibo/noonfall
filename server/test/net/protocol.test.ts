@@ -63,11 +63,15 @@ test("bad TICK frames are rejected", () => {
 });
 
 test("control messages from a client parse to exactly the fields of C4", () => {
-  assert.deepEqual(parseClientMessage('{"t":"kit","kit":"striker","extra":1}'), { t: "kit", kit: "striker" });
-  assert.deepEqual(parseClientMessage('{"t":"ready","ready":false}'), { t: "ready", ready: false });
+  assert.deepEqual(parseClientMessage('{"t":"ready","ready":false,"extra":1}'), { t: "ready", ready: false });
   assert.deepEqual(parseClientMessage('{"t":"start"}'), { t: "start" });
   assert.deepEqual(parseClientMessage('{"t":"over","tick":1234,"outcome":"clear"}'), { t: "over", tick: 1234, outcome: "clear" });
   assert.equal(encodeMessage({ t: "desync", tick: 900 }), '{"t":"desync","tick":900}');
+  assert.equal(encodeMessage({ t: "refused", reason: "character already in a descent" }), '{"t":"refused","reason":"character already in a descent"}');
+});
+
+test("the kit message is refused: characters replace kits (C4, 2026-11-27)", () => {
+  assert.throws(() => parseClientMessage('{"t":"kit","kit":"striker"}'), ProtocolError);
 });
 
 test("bad control messages are rejected", () => {
@@ -78,10 +82,6 @@ test("bad control messages are rejected", () => {
     '"start"',
     "{}",
     '{"t":"hello","room":"ABCD","slot":0}',
-    '{"t":"kit"}',
-    '{"t":"kit","kit":"Striker"}',
-    '{"t":"kit","kit":"../../etc"}',
-    `{"t":"kit","kit":"${"a".repeat(33)}"}`,
     '{"t":"ready","ready":1}',
     '{"t":"over","tick":0,"outcome":"clear"}',
     '{"t":"over","tick":12.5,"outcome":"clear"}',

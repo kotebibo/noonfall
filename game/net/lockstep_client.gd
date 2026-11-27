@@ -6,14 +6,15 @@ extends RunDriver
 ## on its own, so every member of the party applies exactly the rows of the run's log.
 ##
 ## Use: join a room over HTTP (POST /api/rooms or /api/rooms/:code/join, contract C5), add this
-## node to the tree, call open() with the code and token, then choose_kit(), set_ready() and,
+## node to the tree, call open() with the code and token, then set_ready() and,
 ## for the host, start_run(). Everything is polled in _process; nothing blocks.
 
 ## `hello`: the relay accepted the socket. Sent again when an earlier slot leaves and ours moves down.
 signal joined(room_code: String, slot: int)
-## `lobby`: who is in the room, [{"slot", "name", "kit", "ready"}], and which slot may start.
+## `lobby`: who is in the room, [{"slot", "character", "name", "race", "class", "level", "ready"}], and which slot may start.
 signal lobby_changed(players: Array[Dictionary], host: int)
 ## Two clients reported different state hashes. Play continues, but the run will not verify.
+signal refused(reason: String)
 signal desynced(tick: int)
 ## `end`: the relay closed the run's log (`reason` is "over" or "abandoned").
 signal run_closed(run_id: String, ticks: int, reason: String)
@@ -62,7 +63,7 @@ func open(code: String, token: String, server: String = "") -> void:
 	var err := _socket.connect_to_url(url)
 	if err != OK:
 		_socket = null
-		_fail("cannot open %s (error %d)" % [url, err])
+		_fail("cannot open the relay socket (error %d)" % err)
 		return
 	phase = Phase.CONNECTING
 
@@ -76,10 +77,6 @@ func close() -> void:
 
 func is_host() -> bool:
 	return phase == Phase.LOBBY and host_slot == local_slot
-
-
-func choose_kit(kit: String) -> void:
-	_send_text(NetProtocol.kit_message(kit))
 
 
 func set_ready(value: bool) -> void:
@@ -150,6 +147,8 @@ func _on_message(message: Dictionary) -> void:
 			lobby_changed.emit(lobby, host_slot)
 		"start":
 			_start(message)
+		"refused":
+			refused.emit(str(message.get("reason", "Start refused")))
 		"desync":
 			desynced.emit(int(message.get("tick", 0)))
 		"end":
@@ -178,6 +177,9 @@ func _start(message: Dictionary) -> void:
 	_received = 0
 	_rows.clear()
 	sim = Sim.create(config)
+	if sim == null:
+		_fail("invalid starting sheet or rift")
+		return
 	phase = Phase.RUNNING
 	started.emit(sim)
 
