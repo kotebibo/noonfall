@@ -2,8 +2,10 @@
 // A record lives in memory while its run is pending and in a JSON file beside the run's
 // `.nfl` log, so verdicts survive a restart and memory follows only the runs in flight.
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import type { VerifiedRun, VoidRun } from "./descent.ts";
 import type { Sheet } from "./sheets.ts";
 
 export type RunStatus = "pending" | "verified" | "rejected" | "void";
@@ -63,6 +65,14 @@ export interface RunRecord {
   chainAttempts?: number;
   /** The most recent chain error, while the queue is still retrying. */
   chainError?: string;
+  /**
+   * The chain-recording job that must still be delivered at least once for this record (T-040).
+   * Written atomically with the terminal verdict so a crash between the verdict and the queue's
+   * own job file cannot leave the record settled with no outstanding chain work. Cleared on
+   * `chainStatus: "written"`. Historical v1 records (with `practice === undefined`) never carry
+   * an outbox and are ignored by the recovery pass.
+   */
+  outbox?: { kind: "verified" | "void"; run: VerifiedRun | VoidRun };
 }
 
 /** Run ids are 16 hex characters. Checked before an id is used as a file name. */
@@ -70,7 +80,8 @@ const RUN_ID = /^[0-9a-f]{16}$/;
 
 /** What `GET /api/runs/:id` answers: the fields of contract C5 always present, then the rest of the record. */
 export function runView(record: RunRecord) {
-  const { status, result = null, inputHash = null, stateHash = null, reason = null, tx = null, sheets = [], records = [], chainStatus = null, chainAttempts = 0, chainError = null, ...rest } = record;
+  // The outbox is internal recovery state; API clients never see it.
+  const { status, result = null, inputHash = null, stateHash = null, reason = null, tx = null, sheets = [], records = [], chainStatus = null, chainAttempts = 0, chainError = null, outbox: _outbox, ...rest } = record;
   return { status, result, inputHash, stateHash, reason, tx, sheets, records, chainStatus, chainAttempts, chainError, ...rest };
 }
 
@@ -94,7 +105,7 @@ export class RunStore {
   }
 
   save(record: RunRecord): void {
-    writeFileSync(join(this.dir, `${record.id}.json`), JSON.stringify(record));
+    writeAtomic(join(this.dir, `${record.id}.json`), JSON.stringify(record));
     if (record.status === "pending") this.#pending.set(record.id, record);
     else this.#pending.delete(record.id);
   }
@@ -102,7 +113,11 @@ export class RunStore {
   update(id: string, patch: Partial<RunRecord>): RunRecord {
     const current = this.get(id);
     if (!current) throw new Error(`unknown run ${id}`);
-    const record = { ...current, ...patch };
+    // `undefined` values in the patch delete the field (used to clear `outbox` once written).
+    const record = { ...current, ...patch } as RunRecord;
+    for (const key of Object.keys(patch) as (keyof RunRecord)[]) {
+      if (patch[key] === undefined) delete (record as Record<string, unknown>)[key as string];
+    }
     this.save(record);
     return record;
   }
@@ -134,7 +149,24 @@ export class RunStore {
       try {
         const record = JSON.parse(readFileSync(join(this.dir, name), "utf8")) as RunRecord;
         if (record.status !== "pending") continue;
-        const voided: RunRecord = { ...record, status: "void", reason: "the server restarted during this run" };
+        const reason = "the server restarted during this run";
+        const voided: RunRecord = { ...record, status: "void", reason };
+        // A real-descent record (practice explicitly false) carries an outbox so the chain queue
+        // sees an outstanding abandon_descent on the next resume, even if the caller crashes
+        // before it can submit itself. Historical v1 records (practice undefined) are left alone.
+        if (record.practice === false) {
+          voided.outbox = {
+            kind: "void",
+            run: {
+              runId: record.id,
+              room: record.room,
+              practice: false,
+              rift: record.rift,
+              players: record.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })),
+              reason,
+            },
+          };
+        }
         this.save(voided);
         recovered.push(voided);
       } catch (err) {
@@ -143,4 +175,39 @@ export class RunStore {
     }
     return recovered;
   }
+
+  /**
+   * Terminal records whose outbox is still set: a verified / rejected / void run whose chain job
+   * never made it through to `written`. On startup the chain queue re-submits every one of these
+   * so a crash between the terminal verdict and `queue.submit` cannot silently lose settlement.
+   * Historical v1 records (where `practice` is undefined) are excluded.
+   */
+  pendingChainOutbox(): { kind: "verified" | "void"; run: VerifiedRun | VoidRun }[] {
+    if (!existsSync(this.dir)) return [];
+    const out: { kind: "verified" | "void"; run: VerifiedRun | VoidRun }[] = [];
+    for (const name of readdirSync(this.dir)) {
+      if (!name.endsWith(".json") || name.endsWith(".chain.json") || name.endsWith(".sheets.json")) continue;
+      const id = name.slice(0, -5);
+      if (!RUN_ID.test(id)) continue;
+      try {
+        const record = JSON.parse(readFileSync(join(this.dir, name), "utf8")) as RunRecord;
+        if (record.practice === undefined) continue; // historical v1, no outbox discipline
+        if (record.practice) continue;
+        if (record.status === "pending") continue;
+        if (record.chainStatus === "written") continue;
+        if (!record.outbox) continue;
+        out.push(record.outbox);
+      } catch (err) {
+        console.error(`runs: cannot read ${name}:`, err);
+      }
+    }
+    return out;
+  }
+}
+
+/** Write `data` to `path` via a temp file in the same directory and an atomic rename. */
+function writeAtomic(path: string, data: string): void {
+  const tmp = `${path}.${randomBytes(6).toString("hex")}.tmp`;
+  writeFileSync(tmp, data);
+  renameSync(tmp, path);
 }

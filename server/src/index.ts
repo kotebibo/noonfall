@@ -144,25 +144,12 @@ export function createApp(options: AppOptions = {}): App {
   const dataDir = options.dataDir ?? config.dataDir;
   const store = new RunStore(join(dataDir, "runs"));
   const chainQueue = new ChainQueue({ dir: join(dataDir, "chain-queue"), seam: seam(), store });
-  // Any run left `pending` from a previous process is voided and its characters are unlocked
-  // through abandon_descent (contract C5, T-040).
-  for (const voided of store.recoverPending()) {
-    if (!voided.practice) {
-      chainQueue.submit({
-        kind: "void",
-        run: {
-          runId: voided.id,
-          room: voided.room,
-          practice: false,
-          rift: voided.rift,
-          players: voided.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })),
-          reason: voided.reason ?? "the server restarted during this run",
-        },
-      });
-    }
-  }
+  // Any run left `pending` from a previous process is voided (with its outbox set) so the
+  // chain queue's `resume()` picks it up through `pendingChainOutbox` below. A crash in that
+  // very gap is covered by the same scan (contract C5, T-040).
+  store.recoverPending();
   chainQueue.resume();
-  const relay = new Relay({ store, onEnd: (run) => void verifyRun(run, store, { chain: chainQueue }).catch((err) => console.error(`run ${run.id}: verification failed:`, err)) });
+  const relay = new Relay({ store, chain: chainQueue, onEnd: (run) => void verifyRun(run, store, { chain: chainQueue }).catch((err) => console.error(`run ${run.id}: verification failed:`, err)) });
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
   const webRoot = resolve(options.webDir ?? config.webDir);
 

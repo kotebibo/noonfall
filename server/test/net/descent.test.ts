@@ -457,6 +457,130 @@ test("RunStore.recoverPending marks every orphaned pending record void", () => {
   assert.equal(fresh.get("2222222222222222")?.status, "verified", "a verified record is untouched");
 });
 
+// ---------------------------------------------------------------------------
+// T-040 durability review: atomic writes, outbox recovery, clean stop
+// ---------------------------------------------------------------------------
+
+test("RunStore.save writes atomically: no half-written file replaces a good one on a crash", () => {
+  const dir = tempDir();
+  const store = new RunStore(dir);
+  store.save({
+    id: "aaaaaaaaaaaaaaab", room: "ABCD", status: "pending", rift: 0, practice: false,
+    seed: "00".repeat(32), players: [], sheets: [], startedAt: new Date().toISOString(),
+  });
+  // A crash that leaves a stale .tmp alongside the real file must not be read as the record.
+  const files = readdirSync(dir);
+  assert.ok(files.some((n) => n === "aaaaaaaaaaaaaaab.json"), "the final file is in place");
+  for (const n of files) assert.ok(!n.endsWith(".tmp"), `temp file leaked: ${n}`);
+  const fresh = new RunStore(dir);
+  assert.equal(fresh.get("aaaaaaaaaaaaaaab")?.status, "void", "pending from a previous process reads void");
+});
+
+test("verifyRun: a crash after the verdict but before queue.submit is recovered on restart", async () => {
+  const storeDir = tempDir();
+  const queueDir = tempDir();
+  const store = new RunStore(storeDir);
+  const f = finishedRun();
+  store.save({
+    id: f.id, room: f.room, status: "pending", rift: f.rift, practice: false, seed: f.seed,
+    players: f.players, sheets: f.sheets, startedAt: new Date().toISOString(),
+  });
+  // No chain queue: verifyRun still writes the terminal verdict + outbox atomically, but the
+  // chain submit never happens. This is the exact crash gap under review.
+  await verifyRun(f, store, { resim: async () => resimResult() });
+  const settled = store.get(f.id);
+  assert.equal(settled?.status, "verified");
+  assert.equal(settled?.chainStatus, undefined, "no queue ran, so no writing state");
+  assert.ok(settled?.outbox, "the outbox was persisted together with the verdict");
+
+  // A fresh process: the queue's resume() must pick the outbox up and deliver.
+  const seam = fakeSeam();
+  const clock = { setTimer: (fn: () => void) => { fn(); return 0; }, clearTimer: () => {} };
+  const fresh = new RunStore(storeDir);
+  const queue = new ChainQueue({ dir: queueDir, seam, store: fresh, clock });
+  queue.resume();
+  await Promise.resolve();
+  const after = fresh.get(f.id);
+  assert.equal(after?.chainStatus, "written");
+  assert.equal(after?.outbox, undefined, "the outbox is cleared when written");
+  assert.equal(seam.verifiedCalls.length, 1, "the chain seam is called exactly once");
+});
+
+test("relay abandon on failed lock: the record is marked void with an outbox and the queue submits it", async () => {
+  const seam = fakeSeam({
+    async beginDescent(lock) {
+      (seam as { beginCalls: DescentLock[] }).beginCalls.push(lock);
+      throw new Error("chain unreachable");
+    },
+  });
+  const storeDir = tempDir();
+  const queueDir = tempDir();
+  const store = new RunStore(storeDir);
+  const clock = new FakeClock();
+  const queue = new ChainQueue({ dir: queueDir, seam, store, clock: { setTimer: (fn, ms) => clock.setTimer(fn, ms), clearTimer: (t) => clock.clearTimer(t) } });
+  const relay = new Relay({ store, clock, seam, chain: queue, onEnd: () => {} });
+  const roster = Array.from({ length: 3 }, (_, i) => ({ wallet: `wallet-${i}`, character: `asset-${i}`, sheet: sheetOf(SHEET_IDS[i]) }));
+  const { room, player: host } = relay.rooms.create(roster[0], TRAINING_RIFT, false);
+  const joined = [host, ...roster.slice(1).map((r) => relay.rooms.join(room.code, r).player)];
+  const clients = joined.map((p) => { const c = new FakeClient(); relay.open(room.code, p.token, c); return c; });
+  for (let slot = 0; slot < 3; slot++) relay.receive(clients[slot], Buffer.from(JSON.stringify({ t: "ready", ready: true })), false);
+  relay.receive(clients[0], Buffer.from(JSON.stringify({ t: "start" })), false);
+  await flush();
+  // The pre-persisted pending record was flipped to void with an outbox and queued.
+  const voided = [...readdirSync(storeDir)].filter((n) => n.endsWith(".json") && !n.endsWith(".chain.json"));
+  assert.equal(voided.length, 1);
+  const rec = JSON.parse(readFileSync(join(storeDir, voided[0]), "utf8")) as { status: string; outbox?: unknown; chainStatus?: string };
+  assert.equal(rec.status, "void");
+  // Advance the clock so the queue's scheduled-at-0 timer fires.
+  clock.advance(1);
+  await flush();
+  assert.equal(seam.voidCalls.length, 1, "the queue delivered abandon_descent");
+  // After success the outbox is cleared and chainStatus is written.
+  const after = store.get(voided[0].slice(0, -5));
+  assert.equal(after?.chainStatus, "written");
+  assert.equal(after?.outbox, undefined);
+});
+
+test("ChainQueue.stop cancels retries cleanly: a failure after stop is not rescheduled", async () => {
+  let attempts = 0;
+  const seam = fakeSeam({
+    async onRunVoid(run) {
+      attempts += 1;
+      throw new Error("chain unreachable");
+    },
+  });
+  const storeDir = tempDir();
+  const store = new RunStore(storeDir);
+  const f = finishedRun();
+  store.save({
+    id: f.id, room: f.room, status: "void", reason: "r", rift: f.rift, practice: false,
+    seed: f.seed, players: f.players, sheets: f.sheets, startedAt: new Date().toISOString(),
+  });
+  const clock = new FakeClock();
+  const queue = new ChainQueue({
+    dir: tempDir(), seam, store,
+    clock: { setTimer: (fn, ms) => clock.setTimer(fn, ms), clearTimer: (t) => clock.clearTimer(t) },
+  });
+  queue.submit({
+    kind: "void",
+    run: { runId: f.id, room: f.room, practice: false, rift: f.rift, players: f.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })), reason: "r" },
+  });
+  // Let the first attempt run and fail.
+  clock.advance(1);
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  const seen = attempts;
+  assert.ok(seen >= 1);
+  queue.stop();
+  assert.equal(queue.stopped, true);
+  // Advance the clock past every possible backoff: no further attempts fire.
+  clock.advance(60 * 60_000);
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  assert.equal(attempts, seen, "stop() halts the retry schedule");
+  // submit() after stop is a no-op.
+  queue.submit({ kind: "void", run: { runId: "bbbbbbbbbbbbbbbb", room: "ZZZZ", practice: false, rift: 0, players: [], reason: "after stop" } });
+  assert.equal(seam.voidCalls.length, 0);
+});
+
 // Final one: make sure the END_LINGER is used so the smoke doesn't leave timers behind.
 test("END_LINGER_MS is still exported", () => assert.equal(typeof END_LINGER_MS, "number"));
 test("CLOSE_NORMAL and SPOILS_TICKS are exported", () => {

@@ -163,8 +163,10 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
   }
 
   if (!result) {
-    const record = store.update(finished.id, { status: "void", reason: voidReason });
-    if (!finished.practice) submitVoid(options.chain, finished, voidReason ?? "the re-run failed");
+    const reason = voidReason ?? "the re-run failed";
+    const outbox = finished.practice ? undefined : voidOutbox(finished, reason);
+    const record = store.update(finished.id, { status: "void", reason: voidReason, outbox });
+    if (outbox) options.chain?.submit(outbox);
     return record;
   }
 
@@ -174,15 +176,15 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
   const verifyMs = Math.round(performance.now() - started);
 
   if (verdict.kind === "void") {
-    const record = store.update(finished.id, { status: "void", reason: verdict.reason, result: resultView, stateHash, verifyMs });
-    if (!finished.practice) submitVoid(options.chain, finished, verdict.reason);
+    const outbox = finished.practice ? undefined : voidOutbox(finished, verdict.reason);
+    const record = store.update(finished.id, { status: "void", reason: verdict.reason, result: resultView, stateHash, verifyMs, outbox });
+    if (outbox) options.chain?.submit(outbox);
     return record;
   }
 
   const status: "verified" | "rejected" = verdict.kind;
   const reason = verdict.kind === "rejected" ? verdict.reason : undefined;
-  const record = store.update(finished.id, { status, reason, result: resultView, stateHash, verifyMs });
-
+  let outbox: { kind: "verified"; run: VerifiedRun } | undefined;
   if (!finished.practice) {
     const verifiedRun: VerifiedRun = {
       runId: finished.id,
@@ -202,20 +204,26 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
       delvers,
       items,
     };
-    options.chain?.submit({ kind: "verified", run: verifiedRun });
+    outbox = { kind: "verified", run: verifiedRun };
   }
+  // The terminal verdict and its outbox are written in one atomic update: a crash before the
+  // next `queue.submit` leaves the record settled WITH an outstanding job the queue picks up
+  // on the next startup via `pendingChainOutbox`.
+  const record = store.update(finished.id, { status, reason, result: resultView, stateHash, verifyMs, outbox });
+  if (outbox) options.chain?.submit(outbox);
   return record;
 }
 
-function submitVoid(chain: ChainQueue | undefined, finished: FinishedRun, reason: string): void {
-  if (!chain) return;
-  const voidRun: VoidRun = {
-    runId: finished.id,
-    room: finished.room,
-    practice: finished.practice,
-    rift: finished.rift,
-    players: finished.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })),
-    reason,
+function voidOutbox(finished: FinishedRun, reason: string): { kind: "void"; run: VoidRun } {
+  return {
+    kind: "void",
+    run: {
+      runId: finished.id,
+      room: finished.room,
+      practice: finished.practice,
+      rift: finished.rift,
+      players: finished.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })),
+      reason,
+    },
   };
-  chain.submit({ kind: "void", run: voidRun });
 }
