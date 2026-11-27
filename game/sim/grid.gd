@@ -7,7 +7,7 @@ const TILE := 16
 
 var w: int = 0                   # tiles
 var h: int = 0
-var walls: Dictionary = {}       # tile key -> true
+var wall: PackedByteArray = PackedByteArray()   # 1 per wall tile, by key
 var any_wall: bool = false
 
 
@@ -15,10 +15,31 @@ static func from_rift(rift: Dictionary, arena_w: int, arena_h: int) -> Grid:
 	var g := Grid.new()
 	g.w = (arena_w + TILE - 1) / TILE
 	g.h = (arena_h + TILE - 1) / TILE
+	g.wall.resize(g.w * g.h)
 	for pair: Array in rift.get("walls", []):
-		g.walls[g.key(int(pair[0]), int(pair[1]))] = true
-	g.any_wall = not g.walls.is_empty()
+		g.set_wall(int(pair[0]), int(pair[1]), true)
 	return g
+
+
+## A grid that is wall everywhere except the given open rectangles [x, y, w, h] in tiles.
+static func from_open(w_tiles: int, h_tiles: int, open: Array) -> Grid:
+	var g := Grid.new()
+	g.w = w_tiles
+	g.h = h_tiles
+	g.wall.resize(w_tiles * h_tiles)
+	g.wall.fill(1)
+	g.any_wall = true
+	for r: Array in open:
+		for ty in range(int(r[1]), int(r[1]) + int(r[3])):
+			for tx in range(int(r[0]), int(r[0]) + int(r[2])):
+				if tx >= 0 and ty >= 0 and tx < w_tiles and ty < h_tiles:
+					g.wall[g.key(tx, ty)] = 0
+	return g
+
+
+func set_wall(tx: int, ty: int, is_wall: bool) -> void:
+	wall[key(tx, ty)] = 1 if is_wall else 0
+	any_wall = any_wall or is_wall
 
 
 func key(tx: int, ty: int) -> int:
@@ -26,7 +47,12 @@ func key(tx: int, ty: int) -> int:
 
 
 func blocked(tx: int, ty: int) -> bool:
-	return tx < 0 or ty < 0 or tx >= w or ty >= h or walls.has(key(tx, ty))
+	return tx < 0 or ty < 0 or tx >= w or ty >= h or wall[key(tx, ty)] == 1
+
+
+## True when a 16.16 point lies on open floor.
+func open_at(fx: int, fy: int) -> bool:
+	return not blocked(tile_of(fx), tile_of(fy))
 
 
 ## The tile holding a 16.16 position.
@@ -72,18 +98,12 @@ func find_path(sx: int, sy: int, gx: int, gy: int) -> Array[int]:
 	var goal := key(gx, gy)
 	var g_cost := {start: 0}
 	var came := {}
-	var open: Array[Array] = [[absi(gx - sx) + absi(gy - sy), 0, start]]   # [f, order, key]
+	var heap: Array[Array] = []      # binary heap of [f, order, key], smallest (f, order) on top
+	_push(heap, [absi(gx - sx) + absi(gy - sy), 0, start])
 	var order := 1
 	var closed := {}
-	while not open.is_empty():
-		var best := 0
-		for k in range(1, open.size()):
-			var a: Array = open[k]
-			var b: Array = open[best]
-			if a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]):
-				best = k
-		var node: int = open[best][2]
-		open.remove_at(best)
+	while not heap.is_empty():
+		var node: int = _pop(heap)[2]
 		if closed.has(node):
 			continue
 		if node == goal:
@@ -106,9 +126,49 @@ func find_path(sx: int, sy: int, gx: int, gy: int) -> Array[int]:
 				continue
 			g_cost[nk] = cost
 			came[nk] = node
-			open.append([cost + absi(gx - tx) + absi(gy - ty), order, nk])
+			_push(heap, [cost + absi(gx - tx) + absi(gy - ty), order, nk])
 			order += 1
 	return out
+
+
+static func _less(a: Array, b: Array) -> bool:
+	return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1])
+
+
+static func _push(heap: Array[Array], item: Array) -> void:
+	heap.append(item)
+	var k := heap.size() - 1
+	while k > 0:
+		var parent := (k - 1) / 2
+		if not _less(heap[k], heap[parent]):
+			break
+		var tmp := heap[k]
+		heap[k] = heap[parent]
+		heap[parent] = tmp
+		k = parent
+
+
+static func _pop(heap: Array[Array]) -> Array:
+	var top := heap[0]
+	var last: Array = heap.pop_back()
+	if not heap.is_empty():
+		heap[0] = last
+		var k := 0
+		while true:
+			var l := 2 * k + 1
+			var r := l + 1
+			var m := k
+			if l < heap.size() and _less(heap[l], heap[m]):
+				m = l
+			if r < heap.size() and _less(heap[r], heap[m]):
+				m = r
+			if m == k:
+				break
+			var tmp := heap[k]
+			heap[k] = heap[m]
+			heap[m] = tmp
+			k = m
+	return top
 
 
 ## The centre of a tile, in 16.16 pixels.
