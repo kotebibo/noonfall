@@ -2,7 +2,7 @@
 id: T-029
 title: "Reference pilots for the caves and the rift (worked by Alex on loan)"
 lane: sim
-status: in-progress
+status: blocked
 owner: "alex+claude"
 claimed: 2026-11-27 20:27 UTC
 touches: [game/sim/pilot.gd, game/sim/pilot_run.gd, game/sim/tests/]
@@ -69,3 +69,4 @@ Not yet landed, needs upstream work:
 - `pilot_run.gd` picks up the new mechanics for free (it calls `Pilot.decide`); its
   `pilot_run_harness` test (determinism, replay, patience variants) still passes.
 - Full test suite: `tools/test-sim.cmd` → ALL SIM TESTS PASSED (919 checks).
+- 2026-11-27 21:10 UTC: Pilots now handle slice monster telegraphs and projectiles, class abilities and lesson orbs. Ten-seed progression checks await Lantern Caves (T-028) and Hoarfang (T-009).

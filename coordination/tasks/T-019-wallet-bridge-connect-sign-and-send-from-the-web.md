@@ -2,7 +2,7 @@
 id: T-019
 title: "Wallet bridge and guest wallet: the C10 Wallet surface in the web build"
 lane: chain
-status: in-progress
+status: blocked
 owner: "alex+claude"
 claimed: 2026-11-27 20:24 UTC
 touches: [game/autoload/wallet.gd, game/scenes/pool/wallet_bridge.gd, server/test/chain/wallet_bridge.test.ts]
@@ -20,3 +20,4 @@ Meets C10 (the Wallet autoload surface) and C5 (sessions). connect_wallet, sign_
 ## Notes
 
 - 2026-11-27 19:21 UTC: Rewritten by the lead for the change order of 2026-11-27 (SPEC cut; levelling and setup are the core; characters on chain from the roll; contracts C1, C3 to C8 amended and C9 to C11 added). Old title: Wallet bridge: connect, sign and send from the web build. Grows from connect-and-sign to the whole character surface of C10; loaned to Alex because the chain lane's queue grew the most.
+- 2026-11-27 21:10 UTC: Extension and guest Ed25519 signature checks pass. On-device roll and stake confirmation need the devnet adapter, funded test wallets and the demo devices.

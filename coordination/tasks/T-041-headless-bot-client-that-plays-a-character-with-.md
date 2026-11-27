@@ -2,7 +2,7 @@
 id: T-041
 title: "Headless bot client that plays a character with the reference pilot"
 lane: net
-status: review
+status: blocked
 owner: "alex+claude"
 claimed: 2026-11-27 20:30 UTC
 touches: [game/net/bot_client.gd, server/src/net/bot_sign.ts, server/test/net/bot_sign.test.ts, server/test/net/bot_client.test.ts]
@@ -25,4 +25,4 @@ Meets C4 and C5. game/net/bot_client.gd (headless; --url, --code, --wallet, --pa
 - The bot never touches the private key in GDScript. `bot_sign.ts` is a short-lived child; stdout carries only the public key and the signature, and the seed is zeroed on exit.
 - CLI parse errors, sign-in refusals and join refusals all emit `{"error": "..."}` to stderr with no session, token or wallet bytes in the string.
 - The `--patience` value is already threaded (integer, or "never" for `Pilot.NEVER_DODGES`); the switch to `Pilot.decide` is a one-line change inside `_pilot_input` once T-029 is on `main`.
-
+- 2026-11-27 21:10 UTC: The signed bot client and reference pilot are integrated. The public bot demonstration needs funded stock characters, Lantern Caves, Rimehollow and a reachable public relay.
