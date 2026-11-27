@@ -84,6 +84,12 @@ func _sounds() -> void:
 	var board := SoundBoard.new()
 	for sound in SOUNDS:
 		_check(board.stream(sound) != null, "sound " + sound + " loads")
+	# Looping is the import setting, as the audio manifest says (loops/ and music/ only).
+	for looped: String in ["cave_ambience", "music_caves", "rimehollow_wind", "music_rimehollow"]:
+		var ogg := board.stream(looped) as AudioStreamOggVorbis
+		_check(ogg != null and ogg.loop, "sound " + looped + " loops")
+	var wav := board.stream("hit_flesh") as AudioStreamWAV
+	_check(wav != null and wav.loop_mode == AudioStreamWAV.LOOP_DISABLED, "sound hit_flesh plays once")
 	board.free()
 
 

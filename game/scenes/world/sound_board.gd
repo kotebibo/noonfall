@@ -83,13 +83,14 @@ func stream(sound: String) -> AudioStream:
 	if _streams.has(sound):
 		return _streams[sound]
 	var s: AudioStream = null
-	for path: String in ["res://assets/audio/sfx/%s.wav", "res://assets/audio/loops/%s.ogg", "res://assets/audio/music/%s.ogg"]:
+	# Whether a sound loops is its import setting (the audio manifest's "loop": loops/ and
+	# music/ do, sfx/ never); the full-game creature voices are sfx/*.ogg.
+	for path: String in ["res://assets/audio/sfx/%s.wav", "res://assets/audio/sfx/%s.ogg",
+			"res://assets/audio/loops/%s.ogg", "res://assets/audio/music/%s.ogg"]:
 		var p := path % sound
 		if ResourceLoader.exists(p):
 			s = load(p) as AudioStream
 			break
-	if s is AudioStreamOggVorbis:
-		(s as AudioStreamOggVorbis).loop = true
 	_streams[sound] = s
 	return s
 
