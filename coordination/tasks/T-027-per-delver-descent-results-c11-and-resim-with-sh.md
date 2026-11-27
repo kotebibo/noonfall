@@ -2,7 +2,7 @@
 id: T-027
 title: "Per-delver descent results (C11) and resim with sheets"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 20:24 UTC
 touches: [game/sim/sim.gd, game/sim/resim.gd, game/sim/tests/, docs/vectors/]
