@@ -23,7 +23,7 @@ func _initialize() -> void:
 	# Headless Godot would otherwise spin a core per bot; the relay only needs 30 polls a second.
 	Engine.max_fps = 60
 	_opts = _parse_args(OS.get_cmdline_user_args())
-	create_timer(TIMEOUT_S).timeout.connect(func() -> void: _finish(1, {"error": "timed out"}))
+	create_timer(float(_opts.get("timeout", TIMEOUT_S))).timeout.connect(func() -> void: _finish(1, {"error": "timed out"}))
 	_run()
 
 
@@ -41,19 +41,25 @@ func _run() -> void:
 	root.add_child(_client)
 	_client.joined.connect(_on_joined, CONNECT_ONE_SHOT)
 	_client.lobby_changed.connect(_on_lobby)
-	_client.started.connect(func(sim: Sim) -> void: _client.set_input(Pilot.record(sim, _client.local_slot)))
+	_client.started.connect(func(sim: Sim) -> void: _client.set_input(_pilot_input(sim)))
 	_client.ticked.connect(func(sim: Sim) -> void:
 		if sim.tick == 61 and _opts.has("drop-after-checkpoint"):
 			print(JSON.stringify({"droppedAt": sim.tick}))
 			OS.kill(OS.get_process_id())
 		else:
-			_client.set_input(Pilot.record(sim, _client.local_slot)))
+			_client.set_input(_pilot_input(sim)))
 	_client.ended.connect(func(result: Dictionary) -> void: _result = result)
 	_client.desynced.connect(func(tick: int) -> void: _desync_tick = tick)
 	_client.failed.connect(func(reason: String) -> void: _finish(1, {"error": reason}))
 	_client.run_closed.connect(_on_closed)
 	# https -> wss and http -> ws
 	_client.open(room, token, "ws" + url.trim_prefix("http"))
+
+
+func _pilot_input(sim: Sim) -> PackedByteArray:
+	if sim.rift_number == 0:
+		return Pilot.record(sim, _client.local_slot)
+	return Pilot.decide(sim, _client.local_slot, 0)
 
 
 func _on_joined(_room: String, _slot: int) -> void:

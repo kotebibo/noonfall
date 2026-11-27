@@ -4,7 +4,7 @@
 // the relay, that the merged log is what every client applied, and that the re-run reproduces
 // every hash the clients reported.
 //
-//   node server/src/net/e2e.ts [--players 3] [--restart-client] [--descent]
+//   node server/src/net/e2e.ts [--players 3] [--restart-client] [--descent] [--rift 0|1|2]
 //
 // With --restart-client one non-host bot is terminated mid-run (after the first HASH tick, so
 // the relay has a checkpoint from this slot) and a fresh Godot process is spawned with the same
@@ -27,12 +27,12 @@ import { createApp } from "../index.ts";
 import type { RunRecord } from "./runs.ts";
 import { godotAvailable } from "./verify.ts";
 
+import { riftByNumber } from "./content.ts";
 import { baseline } from "./sheets.ts";
 import { setChainSeam } from "./descent.ts";
 
 const CLASSES = ["vanguard", "striker", "ranger"];
-/** A training run lasts about twenty seconds; a bot still running after three minutes is stuck. */
-const BOT_TIMEOUT_MS = 240_000;
+
 interface Bot {
   code: number | null;
   /** The bot's one-line JSON report, if it printed one. */
@@ -60,13 +60,13 @@ function godot(args: string[], timeoutMs: number): Promise<Bot> {
 }
 
 /** The first engine terminates its own process after two hash checkpoints, including on Windows. */
-async function restartableGodot(args: string[]): Promise<Bot> {
-  const first = await godot([...args, "--drop-after-checkpoint"], BOT_TIMEOUT_MS);
+async function restartableGodot(args: string[], timeoutMs: number): Promise<Bot> {
+  const first = await godot([...args, "--drop-after-checkpoint"], timeoutMs);
   if (first.report?.droppedAt !== 61) {
     throw new Error(`first client missed its checkpoint (exit ${first.code})`);
   }
   console.log("Restarting slot 1 after tick 61");
-  return godot(args, BOT_TIMEOUT_MS);
+  return godot(args, timeoutMs);
 }
 
 async function call(base: string, path: string, body?: object): Promise<Record<string, unknown>> {
@@ -87,7 +87,10 @@ async function verdict(base: string, runId: string): Promise<RunRecord> {
 }
 
 async function main(): Promise<number> {
-  const { values } = parseArgs({ options: { players: { type: "string", default: "3" }, "restart-client": { type: "boolean", default: false }, descent: { type: "boolean", default: false } } });
+  const { values } = parseArgs({ options: { rift: { type: "string", default: "0" }, players: { type: "string", default: "3" }, "restart-client": { type: "boolean", default: false }, descent: { type: "boolean", default: false } } });
+  const rift = riftByNumber(Number(values.rift));
+  if (!rift) throw new Error("choose a rift in the current game data");
+  const timeoutMs = Math.ceil(rift.timeLimit * 1000 / 30) + 90_000;
   const players = Number(values.players);
   if (!Number.isInteger(players) || players < 1 || players > 5) throw new Error("--players is 1 to 5");
   const restartClient = values["restart-client"] === true;
@@ -109,6 +112,7 @@ async function main(): Promise<number> {
   const fixtureSheets = new Map(Array.from({ length: players }, (_, slot) => {
     const asset = "bot-" + slot;
     const sheet = { ...baseline(CLASSES[slot % CLASSES.length] + "_b1")!, asset };
+    if (rift.number === 2) Object.assign(sheet, { level: 1, xp: 0, firstKills: [], essences: [] });
     return [asset, sheet] as const;
   }));
   let locked: string[] = [];
@@ -118,7 +122,7 @@ async function main(): Promise<number> {
     async checkCharacter(wallet, asset) {
       const sheet = fixtureSheets.get(asset);
       if (!sheet || wallet !== asset) throw new Error("unknown test asset");
-      return { asset, owner: wallet, state: "alive", level: 2, sheet };
+      return { asset, owner: wallet, state: "alive", level: Number(sheet.level), sheet };
     },
     async beginDescent(lock) {
       locked = lock.characters.slice();
@@ -136,7 +140,7 @@ async function main(): Promise<number> {
   try {
     // Everyone joins over HTTP before any bot connects, so the host bot sees the whole party
     // in the lobby and starts only when all of them are ready.
-    const host = await call(base, "/api/rooms", { character: "bot-0", practice: !descent, rift: 0 });
+    const host = await call(base, "/api/rooms", { character: "bot-0", practice: !descent, rift: rift.number });
     const code = String(host.code);
     const tokens = [String(host.token)];
     for (let slot = 1; slot < players; slot++) tokens.push(String((await call(base, `/api/rooms/${code}/join`, { character: `bot-${slot}` })).token));
@@ -145,9 +149,9 @@ async function main(): Promise<number> {
     const started = performance.now();
     const bots = await Promise.all(
       tokens.map((token, slot) => {
-        const args = ["-s", "res://net/tests/e2e_bot.gd", "--", "--url", base, "--room", code, "--token", token, "--players", String(players)];
-        if (restartClient && slot === restartSlot) return restartableGodot(args);
-        return godot(args, BOT_TIMEOUT_MS);
+        const args = ["-s", "res://net/tests/e2e_bot.gd", "--", "--url", base, "--room", code, "--token", token, "--players", String(players), "--timeout", String(timeoutMs / 1000)];
+        if (restartClient && slot === restartSlot) return restartableGodot(args, timeoutMs);
+        return godot(args, timeoutMs);
       }),
     );
     console.log(`bots finished after ${Math.round(performance.now() - started)} ms`);

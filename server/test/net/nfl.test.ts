@@ -34,7 +34,7 @@ for (const run of vectors.runs) {
     assert.equal(log.simVersion, vectors.simVersion);
     assert.equal(log.sheetHashes.length, run.players);
     assert.equal(hex(log.seed), run.seed);
-    assert.equal(log.rift, 0);
+    assert.equal(log.rift, run.rift ?? 0);
     assert.deepEqual(log.sheetHashes.map(hex), run.sheetHashes);
     assert.equal(sha256(headerBytes(log)), run.headerHash);
     assert.equal(hex(inputHash(log)), run.result.inputHash);
