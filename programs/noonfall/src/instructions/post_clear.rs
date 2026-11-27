@@ -8,7 +8,8 @@ use crate::{
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct ClearParams {
-    /// Length of the run in ticks (30 per second), as re-run by the server.
+    /// The clear tick (C11: the warden's death, not the end of the spoils window), in ticks of
+    /// 30 per second, as re-run by the server.
     pub ticks: u32,
     pub deaths: u8,
     /// Which of the party's attempts this was, 1 to 3.
@@ -17,6 +18,8 @@ pub struct ClearParams {
     pub input_hash: [u8; 32],
     /// The final state hash of the re-run.
     pub state_hash: [u8; 32],
+    /// The run's descent id (`begin_descent`'s): the run id's 8 bytes, little-endian.
+    pub descent_id: u64,
 }
 
 #[derive(Accounts)]
@@ -71,6 +74,7 @@ pub fn handle_post_clear(ctx: Context<PostClear>, clear: ClearParams) -> Result<
         party.best_seq = seq;
         party.best_input_hash = clear.input_hash;
         party.best_state_hash = clear.state_hash;
+        party.best_descent_id = clear.descent_id;
     }
     // The pool's best is the best of all clears posted, which is also the best of the parties'
     // bests: a clear that did not improve its own party cannot improve the pool.
@@ -92,6 +96,7 @@ pub fn handle_post_clear(ctx: Context<PostClear>, clear: ClearParams) -> Result<
         state_hash: clear.state_hash,
         best,
         pool_best,
+        descent_id: clear.descent_id,
     });
     Ok(())
 }

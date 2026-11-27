@@ -107,9 +107,11 @@ fn account_sizes() {
     // Discriminator included. Rent is (128 + bytes) × 6,960 lamports.
     assert_eq!(8 + Config::INIT_SPACE, 41);
     assert_eq!(8 + RiftPool::INIT_SPACE, 227);
-    // 330 before the characters (5 × 32) were appended.
-    assert_eq!(8 + PartyEntry::INIT_SPACE, 490);
-    assert_eq!(8 + Membership::INIT_SPACE, 42);
+    // 330 and 42 before the characters were added (C6): PartyEntry appends the characters
+    // (5 × 32), the best clear's descent id (8) and the attempts begun (5); Membership the
+    // character (32) and its descents at entry (2).
+    assert_eq!(8 + PartyEntry::INIT_SPACE, 503);
+    assert_eq!(8 + Membership::INIT_SPACE, 76);
 }
 
 #[test]
@@ -120,7 +122,7 @@ fn four_parties_of_three_are_paid_and_the_pool_closes_on_the_exact_sum() {
     // Four parties of three: one member enters, two join, and every one of them stakes.
     let mut parties: Vec<Vec<Keypair>> = Vec::new();
     for party_id in 1..=4u64 {
-        let members: Vec<Keypair> = (0..3).map(|_| w.wallet()).collect();
+        let members: Vec<Keypair> = (0..3).map(|_| w.member()).collect();
         let before = w.lamports(&members[0].pubkey());
         assert_eq!(events(&w.enter(POOL, party_id, &members[0]).unwrap()), 1, "PartyEntered");
         assert!(before - w.lamports(&members[0].pubkey()) >= ENTRY, "the stake left the wallet");
@@ -316,8 +318,8 @@ fn one_wallet_is_in_one_party_per_pool() {
     let mut w = World::new();
     w.create_pool(POOL, 3, 4);
     w.create_pool(POOL + 1, 3, 4);
-    let ana = w.wallet();
-    let ben = w.wallet();
+    let ana = w.member();
+    let ben = w.member();
     w.enter(POOL, 1, &ana).unwrap();
     w.enter(POOL, 2, &ben).unwrap();
 
@@ -351,7 +353,7 @@ fn joining_a_full_party_is_refused() {
     let mut w = World::new();
     w.create_pool(POOL, 2, 4);
     w.seat_party(POOL, 1, 2);
-    let late = w.wallet();
+    let late = w.member();
     refused(w.join(POOL, 1, &late), NoonfallError::PartyFull);
     let pool = w.pool(POOL);
     assert_eq!((pool.full_parties, pool.total_lamports), (1, 2 * ENTRY));
@@ -370,7 +372,7 @@ fn entering_or_joining_after_the_closing_time_or_the_close_is_refused() {
     w.create_pool(POOL, 3, 4);
     w.seat_party(POOL, 1, 1);
     w.advance(OPEN_FOR);
-    let late = w.wallet();
+    let late = w.member();
     refused(w.enter(POOL, 2, &late), NoonfallError::EntriesClosed);
     refused(w.join(POOL, 1, &late), NoonfallError::EntriesClosed);
     assert_eq!(w.pool(POOL).total_lamports, ENTRY);
@@ -387,8 +389,8 @@ fn entering_or_joining_after_the_closing_time_or_the_close_is_refused() {
 fn the_authority_co_signs_every_entry_and_join() {
     let mut w = World::new();
     w.create_pool(POOL, 2, 4);
-    let ana = w.wallet();
-    let ben = w.wallet();
+    let ana = w.member();
+    let ben = w.member();
     let stranger = w.wallet();
     let authority = w.authority.pubkey();
 
@@ -421,7 +423,7 @@ fn only_the_authority_runs_a_pool() {
 
     let params = w.params(3, 4);
     refused(w.create_pool_as(&stranger, 99, params), NoonfallError::Unauthorized);
-    let clear = ClearParams { ticks: 1, deaths: 0, attempt: 1, input_hash: [0; 32], state_hash: [0; 32] };
+    let clear = ClearParams { ticks: 1, deaths: 0, attempt: 1, input_hash: [0; 32], state_hash: [0; 32], descent_id: 1 };
     refused(w.post_clear_as(&stranger, POOL, 1, clear), NoonfallError::Unauthorized);
     w.post_clear(POOL, 1, 5_000, 0, 1).unwrap();
     w.advance(OPEN_FOR);
@@ -780,6 +782,7 @@ fn pool_parameters_are_checked() {
         ("an entry below 1,000,000", PoolParams { entry_lamports: MIN_ENTRY_LAMPORTS - 1, ..good.clone() }),
         ("rake above the cap", PoolParams { rake_bps: MAX_RAKE_BPS + 1, ..good.clone() }),
         ("a minimum of three", PoolParams { min_parties: MIN_PARTIES - 1, ..good.clone() }),
+        ("class 0 (SPEC, cut)", PoolParams { class: 0, ..good.clone() }),
         ("unknown class", PoolParams { class: 2, ..good.clone() }),
         ("band 0", PoolParams { band: 0, ..good.clone() }),
         ("band 6", PoolParams { band: MAX_BAND + 1, ..good.clone() }),
