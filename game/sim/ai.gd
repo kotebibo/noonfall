@@ -124,7 +124,7 @@ static func _detect(sim: Sim, m: Monster) -> int:
 	var best := -1
 	var best_d2 := 0
 	for d in sim.delvers:
-		if not d.alive():
+		if not d.alive() or d.unseen_ticks > 0:
 			continue
 		var aggro := int(m.def.get("aggro", 112))
 		if d.hp * 2 < d.max_hp and m.def.has("aggro_wounded"):
@@ -185,7 +185,7 @@ static func _retarget(sim: Sim, m: Monster) -> void:
 	var pick := m.target
 	var pick_threat := current
 	for d in sim.delvers:
-		if not d.alive() or d.slot == m.target or not m.in_table(d.slot):
+		if not d.alive() or d.slot == m.target or not m.in_table(d.slot) or d.unseen_ticks > 0:
 			continue
 		var near := Geo.dist2_px(m.x, m.y, d.x, d.y) <= NEAR_PX * NEAR_PX
 		var needed := current * (SWITCH_NEAR_PCT if near else SWITCH_FAR_PCT)
@@ -203,7 +203,7 @@ static func rechoose(sim: Sim, m: Monster) -> int:
 	var best_threat := 0
 	var best_d2 := 0
 	for d in sim.delvers:
-		if not d.alive() or not m.in_table(d.slot):
+		if not d.alive() or not m.in_table(d.slot) or d.unseen_ticks > 0:
 			continue
 		var counted := counted_threat(sim, m, d.slot)
 		var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
@@ -219,7 +219,7 @@ static func rechoose(sim: Sim, m: Monster) -> int:
 static func _engage(sim: Sim, m: Monster, think: bool) -> void:
 	m.state = Monster.ST_ENGAGE
 	m.state_ticks = 0
-	if m.target < 0 or not sim.delvers[m.target].alive():
+	if m.target < 0 or not sim.delvers[m.target].alive() or sim.delvers[m.target].unseen_ticks > 0:
 		m.target = rechoose(sim, m)
 	if m.target < 0:
 		m.state = Monster.ST_SEARCH
