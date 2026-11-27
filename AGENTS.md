@@ -71,6 +71,10 @@ The lanes meet only at the contracts in [docs/CONTRACTS.md](docs/CONTRACTS.md). 
 | Web build | `tools/build-web.cmd` |
 | Re-run a recorded run | `godot --headless --path game -s res://sim/resim.gd -- --in run.nfl --kits vanguard --out result.json` |
 
+## Scope: the full game
+
+We are building the **full game** in the design, not only the 48-hour hackathon slice. The slice (roll, class, Lantern Caves, Rimehollow, Hoarfang, pool) is **milestone 1**, not the end. Treat the slice notes' "not in the slice" lists and the Fallback Ladder as ordering, never as a reason to drop a system. The full roadmap and the tasks after the slice arrive in `docs/ROADMAP.md` and the board; until then, finish your slice tasks, then ask the lead for the next ones. Art and sound for the whole game are being generated in `tools/art/` and `tools/audio/` on the client art branch.
+
 ## Where the design lives
 
 The full game design is a set of notes kept outside this repository; a browsable copy is at `docs/design/viewer.html`. The numbers and names that code must follow are in the note `_canon` (first page of the viewer). Setup instructions for a new machine: [docs/TEAM_SETUP.md](docs/TEAM_SETUP.md).
