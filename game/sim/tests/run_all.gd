@@ -19,7 +19,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "982433b8637d7ec3e4a179faae3391b07b2105cb964c6f6b913e0bac97b50443"
+const GOLDEN_HASH := "63ee4fe0d0e568a27ea1561a5ac3f60b5b6cff3f70a7be74b65b41943877dff3"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -37,12 +37,17 @@ func _init() -> void:
 		"monster_numbers", "pack_sizes", "goblin", "attack_slots", "goblin_snare", "leash_search_return",
 		"goblin_slinger", "razorhound", "yeti", "staggers", "walls_and_paths", "essence_table", "essence_lines",
 		"essence_bar", "snare_trap", "soft_step", "lunge", "frost_slam", "winter_howl", "glacier_charge",
-		"essence_passives", "soul_power", "actives_in_the_yard", "dodge_and_stamina",
+		"essence_passives", "soul_power", "actives_in_the_yard", "caves_example_walk", "caves_layouts",
+		"caves_packs", "caves_meet_all_three", "caves_timer", "dodge_and_stamina",
 		"golden_run", "no_forbidden_calls",
 	]:
 		_current = test
 		var before := _failures.size()
+		var checks_before := _checks
 		call("_test_" + test)
+		# A test that ran no checks did not run: a script it calls failed to compile.
+		if _checks == checks_before:
+			_failures.append("%s: ran no checks (a script it calls failed to load?)" % test)
 		print("%s  %s" % ["ok  " if _failures.size() == before else "FAIL", test])
 	if _failures.is_empty():
 		print("ALL SIM TESTS PASSED (%d checks)" % _checks)
@@ -1243,8 +1248,10 @@ func _test_goblin_snare() -> void:
 	_check(s.armed(), "it arms 30 ticks after it is placed")
 	d.x = s.x
 	d.y = s.y
-	var sprung := _run_events(sim, 1)
-	_eq(_of(sprung, "snare_sprung").size(), 1, "an armed snare springs on a delver within 16 px")
+	var stepped := _run_events(sim, 1)
+	_eq(_of(stepped, "snare_triggered").size(), 1, "stepped on, an armed snare warns")
+	var sprung := _run_events(sim, 15)
+	_eq(_of(sprung, "snare_sprung").size(), 1, "and springs 15 ticks later on a delver still in it")
 	_eq(d.root_ticks, 60, "and roots for 60 ticks")
 	var x0 := d.x
 	sim.step(SimInput.pack(1, 0, 0, 0))
@@ -1435,7 +1442,7 @@ func _test_walls_and_paths() -> void:
 	var path := g.find_path(0, 0, 4, 0)
 	_check(not path.is_empty(), "a way round the wall")
 	for k in path:
-		_check(not g.walls.has(k), "never through it")
+		_check(g.wall[k] == 0, "never through it")
 	_eq(path[-1], g.key(4, 0), "to the goal")
 	_eq(path.size(), 10, "the shortest way: down to row 3 and back up")
 	_check(not g.clear_line(8 << 16, 8 << 16, 72 << 16, 8 << 16), "the wall blocks the line")
@@ -1752,6 +1759,179 @@ func _test_actives_in_the_yard() -> void:
 		_check(d.bar_cd[int(c[2])] > 0, "%s works in the training yard" % id)
 		if id in ["lunge", "frost_slam", "glacier_charge"]:
 			_check(sim.monsters[0].hp < hp, "%s strikes the dummy" % id)
+
+
+static func _sha(parts: Array) -> PackedByteArray:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	for part: Variant in parts:
+		ctx.update(part if part is PackedByteArray else String(part).to_utf8_buffer())
+	return ctx.finish()
+
+
+const CAVES := 2
+
+
+static func _cave_seed(k: int) -> PackedByteArray:
+	var s := PackedByteArray()
+	s.resize(32)
+	for i in 32:
+		s[i] = (k * 37 + i * 11) & 0xFF
+	return s
+
+
+## Seeded Generation's worked example: the zone seed of "noonfall example bell" walks
+## 10, 9, 8, 4, 0, 1, and Floor 1's slice table names the rooms.
+func _test_caves_example_walk() -> void:
+	var zone := _sha([_sha([_sha(["noonfall example bell"]), "floor:1"]), "zone:north"])
+	var probe := Rng.stream(zone, Rng.STREAM_LAYOUT)
+	_eq([probe.next_u32(), probe.next_u32()], [393364202, 1765021958], "the example's first two layout draws")
+	var spec: Dictionary = Content.rift_by_number(CAVES)["layout"]
+	var built := Rooms.build(spec, Rng.stream(zone, Rng.STREAM_LAYOUT))
+	_eq(built["order"], [10, 9, 8, 4, 0, 1] as Array[int], "the walk is 10, 9, 8, 4, 0, 1")
+	var roles := Rooms.roles(built)
+	_eq([roles[10], roles[9], roles[8], roles[4], roles[0], roles[1]],
+			["entry", "first_fight", "gallery", "kennel", "cache", "rift_chamber"],
+			"cell 10 Entry, 9 First fight, 8 Gallery, 4 Kennel, 0 Cache, 1 Rift chamber")
+
+
+func _test_caves_layouts() -> void:
+	var spec: Dictionary = Content.rift_by_number(CAVES)["layout"]
+	var a := Rooms.build(spec, Rng.stream(_cave_seed(1), Rng.STREAM_LAYOUT))
+	var b := Rooms.build(spec, Rng.stream(_cave_seed(1), Rng.STREAM_LAYOUT))
+	_eq(a, b, "one seed always gives the same six rooms")
+	var differ := false
+	for k in range(2, 12):
+		if Rooms.build(spec, Rng.stream(_cave_seed(k), Rng.STREAM_LAYOUT))["order"] != a["order"]:
+			differ = true
+	_check(differ, "other seeds give other walks")
+	var ok_all := true
+	for k in 50:
+		var sim := Sim.create({"seed": _cave_seed(100 + k), "rift": CAVES, "party": [{"slot": 0, "sheet": _bare("striker_b1")}]})
+		var rooms: Array = sim.layout["rooms"]
+		var okay: bool = rooms.size() == 6
+		for r: Dictionary in rooms:
+			var tw := int(r["w"]) / 16
+			var th := int(r["h"]) / 16
+			okay = okay and tw >= 16 and tw <= 28 and th >= 10 and th <= 16
+		# The guard: a flood fill from the entry reaches every room.
+		var g := sim.grid
+		var start := g.key(Grid.tile_of(sim.delvers[0].x), Grid.tile_of(sim.delvers[0].y))
+		var seen := {start: true}
+		var queue: Array[int] = [start]
+		while not queue.is_empty():
+			var node: int = queue.pop_back()
+			for step: Array in [[0, -1], [1, 0], [0, 1], [-1, 0]]:
+				var tx: int = node % g.w + int(step[0])
+				var ty: int = node / g.w + int(step[1])
+				if not g.blocked(tx, ty) and not seen.has(g.key(tx, ty)):
+					seen[g.key(tx, ty)] = true
+					queue.append(g.key(tx, ty))
+		for r: Dictionary in rooms:
+			okay = okay and seen.has(g.key((int(r["x"]) + int(r["w"]) / 2) / 16, (int(r["y"]) + int(r["h"]) / 2) / 16))
+		var roles: Array = []
+		for r: Dictionary in rooms:
+			roles.append(String(r["role"]))
+		roles.sort()
+		okay = okay and roles == ["cache", "entry", "first_fight", "gallery", "kennel", "rift_chamber"]
+		ok_all = ok_all and okay
+	_check(ok_all, "on 50 seeds: six rooms of canon size, all six roles, every room reached from the entry")
+
+
+func _test_caves_packs() -> void:
+	var solo := Sim.create({"seed": _cave_seed(3), "rift": CAVES, "party": [{"slot": 0, "sheet": _bare("striker_b1")}]})
+	_eq(solo.monsters.size(), 12, "solo: 12 monsters")
+	_eq([solo.arena_w, solo.arena_h], [4 * 32 * 16, 3 * 20 * 16], "a 4 x 3 grid of 32 x 20 tile cells")
+	var by_role := {}
+	for m in solo.monsters:
+		var role := String(solo.layout["roles"][m.pack])
+		if not by_role.has(role):
+			by_role[role] = []
+		(by_role[role] as Array).append(m.kind)
+	for role: String in by_role:
+		(by_role[role] as Array).sort()
+	_eq(by_role, {"first_fight": ["goblin", "goblin"], "gallery": ["goblin", "goblin_slinger", "goblin_slinger"],
+			"kennel": ["razorhound", "razorhound", "razorhound"],
+			"rift_chamber": ["goblin", "goblin", "goblin_slinger", "razorhound"]}, "each room holds its slice pack")
+	_eq(solo.snares.size(), 1, "one goblin snare, in the Cache")
+	_check(solo.snares[0].armed(), "laid and armed")
+	_eq(int(solo.layout["rift_mouth"]["rift"]), 1, "the Rift chamber holds the mouth of the Rimehollow")
+	_eq(int(solo.time_limit), 18000, "a 10-minute timer")
+	var sheets: Array = []
+	for _k in 3:
+		sheets.append(_bare("striker_b1"))
+	var party: Array = []
+	for k in 3:
+		party.append({"slot": k, "sheet": sheets[k]})
+	var trio := Sim.create({"seed": _cave_seed(3), "rift": CAVES, "party": party})
+	_eq(trio.monsters.size(), 24, "a party of three meets 24")
+
+
+## A solo explorer walks the rooms in depth order (never attacking) and records which monster
+## types notice it: the layout always lets a delver meet all three.
+func _test_caves_meet_all_three() -> void:
+	var all_ok := true
+	for k in 10:
+		var sim := Sim.create({"seed": _cave_seed(k), "rift": CAVES, "party": [{"slot": 0, "sheet": _bare("vanguard_b1")}]})
+		var rooms: Array = (sim.layout["rooms"] as Array).duplicate()
+		rooms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a["depth"]) < int(b["depth"]) or (int(a["depth"]) == int(b["depth"]) and int(a["cell"]) < int(b["cell"])))
+		var kinds := {}
+		for m in sim.monsters:
+			kinds[m.id] = m.kind
+		var met := {}
+		var goal := 0
+		var path: Array[int] = []
+		var d := sim.delvers[0]
+		while not sim.is_over() and sim.tick < 18000 and met.size() < 3 and goal < rooms.size():
+			var r: Dictionary = rooms[goal]
+			var gx := (int(r["x"]) + int(r["w"]) / 2) << 16
+			var gy := (int(r["y"]) + int(r["h"]) / 2) << 16
+			if Geo.dist2_px(d.x, d.y, gx, gy) <= 24 * 24:
+				goal += 1
+				path.clear()
+				continue
+			if path.is_empty() or sim.tick % 30 == 0:
+				path = sim.grid.find_path(Grid.tile_of(d.x), Grid.tile_of(d.y), Grid.tile_of(gx), Grid.tile_of(gy))
+			var tx := gx
+			var ty := gy
+			while not path.is_empty():
+				var c := sim.grid.centre(path[0])
+				if Geo.dist2_px(d.x, d.y, c[0], c[1]) > 64:
+					tx = c[0]
+					ty = c[1]
+					break
+				path.remove_at(0)
+			var heading := Geo.heading(d.x, d.y, tx, ty)
+			sim.step(SimInput.pack(Geo.move_for(heading), heading, 0, 0))
+			for e: Dictionary in sim.events:
+				if e["type"] == "alert" and int(e["slot"]) == 0:
+					met[kinds[int(e["monster"])]] = true
+		var ok := met.has("goblin") and met.has("goblin_slinger") and met.has("razorhound")
+		if not ok:
+			print("      seed %d met %s by tick %d" % [k, str(met.keys()), sim.tick])
+		all_ok = all_ok and ok
+	_check(all_ok, "on 10 seeds a solo delver meets Goblins, Goblin Slingers and Razorhounds")
+
+
+## The floor's timer: no exit; at tick 18,000 the run ends ("timeout") and every living delver
+## returns. The pilot fights and may fall; a second delver waits in the Entry room.
+func _test_caves_timer() -> void:
+	var party := [{"slot": 0, "sheet": _fresh("striker_b1")}, {"slot": 1, "sheet": _fresh("ranger_b1")}]
+	var sim := Sim.create({"seed": _cave_seed(4), "rift": CAVES, "party": party})
+	while not sim.is_over() and sim.tick < 20000:
+		var row := Pilot.record(sim, 0) + SimInput.neutral()
+		sim.step(row)
+	var res := sim.result()
+	_eq(String(res["outcome"]), "timeout", "the run ends at the timer")
+	_eq(int(res["ticks"]), 18000, "at tick 18,000")
+	var waiter: Dictionary = res["delvers"][1]
+	_check(bool(waiter["alive"]) and waiter["death"] == null, "the living delver returns")
+	var fighter: Dictionary = res["delvers"][0]
+	_eq(bool(fighter["alive"]), sim.delvers[0].alive(), "C11 says whether the fighter stands")
+	_check(bool(fighter["alive"]) or (int(fighter["death"]["tick"]) > 0 and not String(fighter["death"]["cause"]).is_empty()), "a fall has its tick and cause")
+	_eq(int(fighter["xpGained"]), sim.delvers[0].xp, "C11 XP: a fresh character's gain is all its XP")
+	_eq((fighter["firstKills"] as Array).size(), sim.delvers[0].first_kills_run.size(), "C11 first kills")
 
 
 func _test_dodge_and_stamina() -> void:

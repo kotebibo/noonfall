@@ -481,7 +481,12 @@ static func _walk_to(sim: Sim, m: Monster, tx: int, ty: int, speed_px_s: int, th
 		return
 	var gx := tx
 	var gy := ty
-	if not sim.grid.clear_line(m.x, m.y, tx, ty):
+	var step := (speed_px_s << 16) / Fx.TICKS
+	var direct := Geo.heading(m.x, m.y, tx, ty)
+	var straight := sim.grid.clear_line(m.x, m.y, tx, ty) and sim.body_fits(
+			m.x + Fx.mul(Geo.cos_u(direct), step), m.y + Fx.mul(Geo.sin_u(direct), step), m.radius)
+	if not straight:
+		# A wall in the way, or a body that would catch on an edge: follow the A* path.
 		if think or m.path.is_empty():
 			m.path = sim.grid.find_path(Grid.tile_of(m.x), Grid.tile_of(m.y), Grid.tile_of(tx), Grid.tile_of(ty))
 		while not m.path.is_empty():
@@ -496,10 +501,9 @@ static func _walk_to(sim: Sim, m: Monster, tx: int, ty: int, speed_px_s: int, th
 	if Geo.dist2_px(m.x, m.y, gx, gy) == 0:
 		return
 	var heading := Geo.heading(m.x, m.y, gx, gy)
-	var step := (speed_px_s << 16) / Fx.TICKS
 	var dist := Fx.isqrt(Geo.dist2_px(m.x, m.y, gx, gy)) << 16
 	if dist <= step:
-		if not sim.grid.blocked(Grid.tile_of(gx), Grid.tile_of(gy)):
+		if sim.body_fits(gx, gy, m.radius):
 			m.x = gx
 			m.y = gy
 		return
@@ -515,13 +519,13 @@ static func _dash(sim: Sim, m: Monster, travel: int) -> void:
 	var r := m.radius << 16
 	nx = clampi(nx, r, (sim.arena_w << 16) - r)
 	ny = clampi(ny, r, (sim.arena_h << 16) - r)
-	if sim.grid.blocked(Grid.tile_of(nx), Grid.tile_of(ny)):
+	if not sim.body_fits(nx, ny, m.radius):
 		return
 	m.x = nx
 	m.y = ny
 
 
-## One tick of movement along a heading; a wall tile stops it.
+## One tick of movement along a heading; a wall stops it, or it slides along one axis.
 static func _step_dir(sim: Sim, m: Monster, heading: int, speed_px_s: int) -> void:
 	var step := (speed_px_s << 16) / Fx.TICKS
 	var nx := m.x + Fx.mul(Geo.cos_u(heading), step)
@@ -529,7 +533,10 @@ static func _step_dir(sim: Sim, m: Monster, heading: int, speed_px_s: int) -> vo
 	var r := m.radius << 16
 	nx = clampi(nx, r, (sim.arena_w << 16) - r)
 	ny = clampi(ny, r, (sim.arena_h << 16) - r)
-	if sim.grid.blocked(Grid.tile_of(nx), Grid.tile_of(ny)):
-		return
-	m.x = nx
-	m.y = ny
+	if sim.body_fits(nx, ny, m.radius):
+		m.x = nx
+		m.y = ny
+	elif sim.body_fits(nx, m.y, m.radius):
+		m.x = nx
+	elif sim.body_fits(m.x, ny, m.radius):
+		m.y = ny

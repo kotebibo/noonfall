@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 7           # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences)
+const SIM_VERSION := 8           # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]
 const MEMBER_KEYS: Array[String] = ["sheet", "slot"]
@@ -36,6 +36,7 @@ var projectiles: Array[Projectile] = []
 var orbs: Array[Orb] = []        # read through orbs_for(slot): an owned orb is its owner's alone
 var snares: Array[Snare] = []
 var grid: Grid = null
+var layout: Dictionary = {}      # read-only view of a built floor: rooms (px), roles, corridors, rift mouth
 var telegraphs: Array[Dictionary] = []
 var events: Array[Dictionary] = []
 
@@ -73,6 +74,8 @@ static func create(config: Dictionary) -> Sim:
 		s._rng[stream_id] = Rng.stream(s.seed, stream_id)
 	var party: Array = config.get("party", [])
 	var starts: Array = s.rift.get("starts", [])
+	if s.rift.has("layout"):
+		starts = s._build_floor(party.size())
 	for member: Dictionary in party:
 		var slot: int = member["slot"]
 		var d := Delver.from_sheet(slot, Content.ints(member["sheet"]))
@@ -81,6 +84,8 @@ static func create(config: Dictionary) -> Sim:
 		d.y = int(start.get("y", 40)) << 16
 		s.delvers.append(d)
 	var players := s.delvers.size()
+	if s.rift.has("layout"):
+		s._fill_rooms(players)
 	var spawns: Array = s.rift.get("monsters", [])
 	for index in spawns.size():
 		var spawn: Dictionary = spawns[index]
@@ -103,6 +108,76 @@ static func create(config: Dictionary) -> Sim:
 				m.target = s._nearest_delver(m)
 				m.state = Monster.ST_ENGAGE
 	return s
+
+
+## A floor built by the room walk (Seeded Generation) on the layout stream: the arena is the
+## cell grid, open only in rooms and corridors. Returns the party's start points in the Entry room.
+func _build_floor(players: int) -> Array:
+	var spec: Dictionary = rift["layout"]
+	var built := Rooms.build(spec, rng(Rng.STREAM_LAYOUT))
+	var roles := Rooms.roles(built)
+	var w_tiles := int(built["cols"]) * int(built["cell_w"])
+	var h_tiles := int(built["rows"]) * int(built["cell_h"])
+	arena_w = w_tiles * Grid.TILE
+	arena_h = h_tiles * Grid.TILE
+	var open: Array = []
+	var rooms_view: Array = []
+	var cells: Array = (built["rooms"] as Dictionary).keys()
+	cells.sort()
+	for c: int in cells:
+		var r: Dictionary = built["rooms"][c]
+		open.append([int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])])
+		rooms_view.append({"cell": c, "role": String(roles[c]), "depth": int(r["depth"]), "joins": r["joins"],
+				"x": int(r["x"]) * Grid.TILE, "y": int(r["y"]) * Grid.TILE, "w": int(r["w"]) * Grid.TILE, "h": int(r["h"]) * Grid.TILE})
+	var corridors_view: Array = []
+	for k: Array in built["corridors"]:
+		open.append(k)
+		corridors_view.append([int(k[0]) * Grid.TILE, int(k[1]) * Grid.TILE, int(k[2]) * Grid.TILE, int(k[3]) * Grid.TILE])
+	grid = Grid.from_open(w_tiles, h_tiles, open)
+	var far: Dictionary = built["rooms"][built["far"]]
+	layout = {"rooms": rooms_view, "corridors": corridors_view, "order": built["order"], "entry": built["entry"],
+			"far": built["far"], "roles": roles,
+			"rift_mouth": {"x": (int(far["x"]) + int(far["w"]) / 2) * Grid.TILE, "y": (int(far["y"]) + int(far["h"]) / 2) * Grid.TILE,
+					"rift": int((rift["roles"] as Dictionary).get("rift_chamber", {}).get("rift", 0))}}
+	var entry: Dictionary = built["rooms"][built["entry"]]
+	var cx := (int(entry["x"]) + int(entry["w"]) / 2) * Grid.TILE
+	var cy := (int(entry["y"]) + int(entry["h"]) / 2) * Grid.TILE
+	var starts: Array = []
+	for slot in players:
+		starts.append({"x": cx + (slot - players / 2) * 16, "y": cy})
+	return starts
+
+
+## Each room's packs and traps, in cell-index order, from the spawns stream: each monster on a
+## tile at least 2 tiles inside its room. A room's monsters are one pack.
+func _fill_rooms(players: int) -> void:
+	var defs: Dictionary = rift.get("roles", {})
+	var spawns := rng(Rng.STREAM_SPAWNS)
+	for room: Dictionary in layout["rooms"]:
+		var def: Dictionary = defs.get(String(room["role"]), {})
+		var tx := int(room["x"]) / Grid.TILE
+		var ty := int(room["y"]) / Grid.TILE
+		var tw := int(room["w"]) / Grid.TILE
+		var th := int(room["h"]) / Grid.TILE
+		for pack: Dictionary in def.get("packs", []):
+			for _k in pack_size(int(pack.get("count", 1)), players):
+				var px := (tx + 2 + spawns.below(tw - 4)) * Grid.TILE + Grid.TILE / 2
+				var py := (ty + 2 + spawns.below(th - 4)) * Grid.TILE + Grid.TILE / 2
+				var m := Monster.spawn(_next_id, String(pack.get("kind", "")), px, py, players, "normal")
+				_next_id += 1
+				m.pack = int(room["cell"])
+				monsters.append(m)
+		for _k in int(def.get("snares", 0)):
+			var s := Snare.new()
+			s.id = _next_id
+			_next_id += 1
+			s.by = "goblin"
+			s.x = ((tx + 2 + spawns.below(tw - 4)) * Grid.TILE + Grid.TILE / 2) << 16
+			s.y = ((ty + 2 + spawns.below(th - 4)) * Grid.TILE + Grid.TILE / 2) << 16
+			s.arm_left = 0
+			s.life_left = time_limit + 1   # a laid room snare waits for the whole floor
+			s.laid_at = -1
+			snares.append(s)
 
 
 ## A pack's size for the party (Party Scaling, k = 50): base x (100 + 50 x (players - 1)) / 100.
@@ -407,17 +482,34 @@ func _walk(d: Delver, move: int, pct: int) -> void:
 
 func _move(d: Delver, units: int, speed_px_s: int) -> void:
 	var step := (speed_px_s << 16) / Fx.TICKS
-	var r := Delver.RADIUS << 16
-	d.x = clampi(d.x + Fx.mul(Geo.cos_u(units), step), r, (arena_w << 16) - r)
-	d.y = clampi(d.y + Fx.mul(Geo.sin_u(units), step), r, (arena_h << 16) - r)
+	_shift(d, Fx.mul(Geo.cos_u(units), step), Fx.mul(Geo.sin_u(units), step))
 
 
 ## Tick k of n of a dash covering exactly total_px pixels.
 func _dash(d: Delver, units: int, total_px: int, k: int, n: int) -> void:
 	var step := (total_px << 16) * k / n - (total_px << 16) * (k - 1) / n
+	_shift(d, Fx.mul(Geo.cos_u(units), step), Fx.mul(Geo.sin_u(units), step))
+
+
+## Moves a delver by (dx, dy) inside the arena, sliding along walls: the whole step if its body
+## fits, else the step along x alone, else along y alone.
+func _shift(d: Delver, dx: int, dy: int) -> void:
 	var r := Delver.RADIUS << 16
-	d.x = clampi(d.x + Fx.mul(Geo.cos_u(units), step), r, (arena_w << 16) - r)
-	d.y = clampi(d.y + Fx.mul(Geo.sin_u(units), step), r, (arena_h << 16) - r)
+	var nx := clampi(d.x + dx, r, (arena_w << 16) - r)
+	var ny := clampi(d.y + dy, r, (arena_h << 16) - r)
+	if body_fits(nx, ny, Delver.RADIUS):
+		d.x = nx
+		d.y = ny
+	elif body_fits(nx, d.y, Delver.RADIUS):
+		d.x = nx
+	elif body_fits(d.x, ny, Delver.RADIUS):
+		d.y = ny
+
+
+## True when a body of `radius` px centred at a 16.16 point touches no wall tile.
+func body_fits(fx: int, fy: int, radius: int) -> bool:
+	var r := radius << 16
+	return grid.open_at(fx - r, fy) and grid.open_at(fx + r, fy) and grid.open_at(fx, fy - r) and grid.open_at(fx, fy + r)
 
 
 ## The class active on R (classes.json, canon section 5). It needs its full cost, a finished
@@ -802,7 +894,7 @@ func _dash_tick(d: Delver, charge: bool) -> void:
 	var ny := d.dash_from_y + Fx.mul(Geo.sin_u(d.dash_dir), gone)
 	var r := Delver.RADIUS << 16
 	var stopped := nx < r or ny < r or nx > (arena_w << 16) - r or ny > (arena_h << 16) - r \
-			or grid.blocked(Grid.tile_of(nx), Grid.tile_of(ny))
+			or not body_fits(nx, ny, Delver.RADIUS)
 	if not stopped:
 		d.x = nx
 		d.y = ny
@@ -822,7 +914,7 @@ func _dash_tick(d: Delver, charge: bool) -> void:
 			var mr := m.radius << 16
 			px = clampi(px, mr, (arena_w << 16) - mr)
 			py = clampi(py, mr, (arena_h << 16) - mr)
-			if not grid.blocked(Grid.tile_of(px), Grid.tile_of(py)):
+			if body_fits(px, py, m.radius):
 				m.x = px
 				m.y = py
 	if stopped or d.state_ticks >= n:
@@ -1103,13 +1195,23 @@ func _step_snares(inputs: PackedByteArray) -> void:
 			if s.alive and s.life_left <= 0:
 				s.alive = false
 			continue
+		# A goblin snare (Hazards): stepped on, it warns for 15 ticks, then roots whoever stands in it.
+		if s.spring_left > 0:
+			s.spring_left -= 1
+			if s.spring_left == 0:
+				s.alive = false
+				for d in delvers:
+					if d.alive() and Geo.dist2_px(d.x, d.y, s.x, s.y) <= s.radius * s.radius:
+						_afflict(d, "root", s.root, s.by)
+						emit({"type": "snare_sprung", "id": s.id, "slot": d.slot})
+						break
+			continue
 		for d in delvers:
 			if d.alive() and Geo.dist2_px(d.x, d.y, s.x, s.y) <= s.radius * s.radius:
-				s.alive = false
-				_afflict(d, "root", s.root, s.by)
-				emit({"type": "snare_sprung", "id": s.id, "slot": d.slot})
+				s.spring_left = s.spring
+				emit({"type": "snare_triggered", "id": s.id, "slot": d.slot, "ticks": s.spring})
 				break
-		if not s.alive:
+		if s.spring_left > 0:
 			continue
 		var holder := -1
 		for d in delvers:
