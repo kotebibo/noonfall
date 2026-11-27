@@ -85,4 +85,19 @@ pub mod noonfall {
     pub fn train(ctx: Context<Train>, spend: Vec<TrainPoint>) -> Result<()> {
         instructions::train::handle_train(ctx, spend)
     }
+
+    /// Locks an alive character for a run; a pool attempt also names the pool and the party.
+    pub fn begin_descent(ctx: Context<BeginDescent>, descent_id: u64) -> Result<()> {
+        instructions::begin_descent::handle_begin_descent(ctx, descent_id)
+    }
+
+    /// Writes a verified run's result (C11) and unlocks the character, alive or dead for ever.
+    pub fn record_descent(ctx: Context<RecordDescent>, record: DescentRecord) -> Result<()> {
+        instructions::record_descent::handle_record_descent(ctx, record)
+    }
+
+    /// Unlocks a character with nothing changed: the authority at once, anyone after 7,200 s.
+    pub fn abandon_descent(ctx: Context<AbandonDescent>) -> Result<()> {
+        instructions::abandon_descent::handle_abandon_descent(ctx)
+    }
 }

@@ -153,6 +153,9 @@ pub struct PartyEntry {
     /// The final state hash of the server's re-run.
     pub best_state_hash: [u8; 32],
     pub bump: u8,
+    /// Each member's character (its asset), in slot order (C6). Appended after `bump` so the
+    /// offsets of the fields above do not move.
+    pub characters: [Pubkey; MAX_PARTY_SIZE],
 }
 
 impl PartyEntry {
@@ -168,6 +171,11 @@ impl PartyEntry {
     /// so it appears here at most once.
     pub fn slot_of(&self, wallet: &Pubkey) -> Option<usize> {
         self.members[..self.member_count as usize].iter().position(|member| member == wallet)
+    }
+
+    /// Whether a character is one of the party's.
+    pub fn has_character(&self, asset: &Pubkey) -> bool {
+        self.characters[..self.member_count as usize].contains(asset)
     }
 
     pub fn paid_count(&self) -> u8 {
@@ -417,6 +425,22 @@ impl Character {
     pub fn has_killed(&self, monster: u16) -> bool {
         self.first_kills[monster as usize / 8] & (1 << (monster % 8)) != 0
     }
+
+    pub fn set_killed(&mut self, monster: u16) {
+        self.first_kills[monster as usize / 8] |= 1 << (monster % 8);
+    }
+}
+
+/// The level that cumulative XP reaches (canon section 5): 1 to 10.
+pub fn level_for(xp: u32) -> u8 {
+    XP_FOR_LEVEL.iter().rposition(|&need| xp >= need).map_or(1, |i| i as u8 + 1)
+}
+
+impl Character {
+    /// Clears the descent lock.
+    pub fn unlock(&mut self) {
+        self.descent_id = 0;
+    }
 }
 
 /// One per wallet, from its first roll; never closed. 81 bytes with the discriminator.
@@ -484,4 +508,40 @@ pub struct Trained {
     pub asset: Pubkey,
     pub spend: Vec<TrainPoint>,
     pub training_unspent: u16,
+}
+
+#[event]
+pub struct DescentBegun {
+    pub asset: Pubkey,
+    pub descent_id: u64,
+    /// The pool of a pool attempt; the default key when none.
+    pub pool: Pubkey,
+    pub level: u8,
+}
+
+#[event]
+pub struct DescentRecorded {
+    pub asset: Pubkey,
+    pub descent_id: u64,
+    pub input_hash: [u8; 32],
+    pub xp: u32,
+    pub level: u8,
+    pub died: bool,
+}
+
+#[event]
+pub struct CharacterDied {
+    pub asset: Pubkey,
+    pub slot: u64,
+    pub input_hash: [u8; 32],
+    pub tick: u32,
+    pub cause: u16,
+    pub level: u8,
+}
+
+#[event]
+pub struct DescentAbandoned {
+    pub asset: Pubkey,
+    pub descent_id: u64,
+    pub by: Pubkey,
 }
