@@ -11,7 +11,6 @@ extends Node
 const WalletBridge := preload("res://scenes/pool/wallet_bridge.gd")
 
 const POLL_INTERVAL_S: float = 0.1
-const SESSION_TTL_S: float = 12.0 * 3600.0
 
 signal connected(public_key: String)
 signal disconnected()
@@ -25,8 +24,9 @@ var _bridge_error: String = ""
 
 
 func _ready() -> void:
-	randomize()
 	if OS.has_feature("web"):
+		if Api.base_url.is_empty():
+			Api.base_url = str(JavaScriptBridge.eval("window.location.origin", true))
 		_install_bridge()
 
 
@@ -70,7 +70,7 @@ func sign_in() -> bool:
 	if public_key.is_empty():
 		return false
 	var issued: int = int(Time.get_unix_time_from_system())
-	var nonce: String = _random_hex(16)
+	var nonce: String = Crypto.new().generate_random_bytes(16).hex_encode()
 	var text: String = "Noonfall sign-in\nwallet: %s\nissued: %d\nnonce: %s" % [public_key, issued, nonce]
 	var signature: String = await sign_message(text)
 	if signature.is_empty():
@@ -261,9 +261,3 @@ func _js_escape(s: String) -> String:
 	out = out.replace("\r", "\\r")
 	return out
 
-
-func _random_hex(bytes: int) -> String:
-	var out: String = ""
-	for _i in bytes:
-		out += "%02x" % (randi() & 0xff)
-	return out

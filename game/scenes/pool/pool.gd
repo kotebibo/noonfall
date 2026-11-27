@@ -25,6 +25,7 @@ const PayoutScene := preload("res://scenes/pool/payout.gd")
 enum View { STAKE, STANDINGS, PAYOUT }
 
 @export var room_code: String = ""
+@export var entry_pool_id: String = ""
 @export var selected_pool_id: String = ""
 ## The lobby may set this when it knows the member's wallet, so highlights and
 ## "YOUR PARTY" / "YOUR WALLET" rows work without round-tripping the Wallet
@@ -72,6 +73,8 @@ func _show(view: int) -> void:
 		View.STAKE:
 			var stake: Control = StakeScene.new()
 			stake.set("room_code", room_code)
+			stake.set("entry_pool_id", entry_pool_id)
+			stake.connect("view_standings", open_standings)
 			stake.connect("pool_entered", Callable(self, "_on_pool_entered"))
 			stake.connect("view_closed", Callable(self, "_on_back_from_stake"))
 			child = stake

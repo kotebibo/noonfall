@@ -8,12 +8,14 @@ extends Control
 
 signal pool_entered(pool_id: String, signature: String)
 signal view_closed()
+signal view_standings(pool_id: String)
 
 const BandCheckClass := preload("res://scenes/pool/band_check.gd")
 
 const PANEL_WIDTH: int = 608         # fits inside a 640x360 viewport with margins
 const ROW_HEIGHT: int = 96
 
+@export var entry_pool_id: String = ""
 @export var room_code: String = ""
 
 var _wallet: Node
@@ -129,7 +131,8 @@ func _render() -> void:
 	for pool_v in _pool_views:
 		if typeof(pool_v) != TYPE_DICTIONARY:
 			continue
-		_list.add_child(_pool_card(pool_v as Dictionary))
+		if entry_pool_id.is_empty() or str(pool_v.get("id", "")) == entry_pool_id:
+			_list.add_child(_pool_card(pool_v as Dictionary))
 
 
 func _status_line() -> String:
@@ -200,10 +203,16 @@ func _pool_card(pool: Dictionary) -> Control:
 		stake_button.text = "Staking…"
 	stake_button.pressed.connect(func() -> void: _stake(pool_id, stake_button))
 	row.add_child(stake_button)
+	var standings: Button = Button.new()
+	standings.text = "Standings"
+	standings.pressed.connect(func() -> void: view_standings.emit(pool_id))
+	row.add_child(standings)
 	return card
 
 
 func _refusal_for(pool: Dictionary) -> String:
+	if _room_view.has("rift") and pool.has("rift") and int(_room_view["rift"]) != int(pool["rift"]):
+		return "Choose a pool for this room?s rift."
 	if _wallet == null or String(_wallet.public_key).is_empty():
 		return "Connect your wallet."
 	if room_code.is_empty():
