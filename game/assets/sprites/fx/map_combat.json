@@ -1,0 +1,1772 @@
+{
+ "_doc": {
+  "directional": "3 rows (down, side, up); the side row faces right; mirror for left. rotate=true means the game rotates a single-row strip to the aim angle.",
+  "tier_key": "Weapon strips marked tint_by_tier are drawn in five key colours; swap them by exact colour (slot 0 core, 1 bright, 2 mid, 3 tail, 4 edge) for the weapon tier. Key: white, rime, iron, steel, slate",
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  },
+  "tier_names": {
+   "1": "iron",
+   "2": "steel",
+   "3": "shardsteel",
+   "4": "blacksteel",
+   "5": "skysteel"
+  },
+  "status_frame": "32x40, body in the lower 32 rows, pivot at the feet (16, 39)"
+ },
+ "weapon:axe_shield:light": {
+  "cast": "fx/weapon_axe_shield_light",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "timing": {
+   "delver_anim": "attack",
+   "delver_fps": 12,
+   "delver_frame": 2,
+   "delay_ms": 167
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "weapon:axe_shield:heavy": {
+  "cast": "fx/weapon_axe_shield_heavy",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "timing": {
+   "delver_anim": "heavy",
+   "delver_fps": 10,
+   "delver_frame": 2,
+   "delay_ms": 200
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "weapon:twin_blades:light": {
+  "cast": "fx/weapon_twin_blades_light",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "timing": {
+   "delver_anim": "attack",
+   "delver_fps": 12,
+   "delver_frame": 2,
+   "delay_ms": 167
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "weapon:twin_blades:heavy": {
+  "cast": "fx/weapon_twin_blades_heavy",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "timing": {
+   "delver_anim": "heavy",
+   "delver_fps": 10,
+   "delver_frame": 2,
+   "delay_ms": 200
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "weapon:spear:light": {
+  "cast": "fx/weapon_spear_light",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "timing": {
+   "delver_anim": "attack",
+   "delver_fps": 12,
+   "delver_frame": 2,
+   "delay_ms": 167
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "weapon:spear:heavy": {
+  "cast": "fx/weapon_spear_heavy",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "timing": {
+   "delver_anim": "heavy",
+   "delver_fps": 10,
+   "delver_frame": 2,
+   "delay_ms": 200
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "weapon:hammer:light": {
+  "cast": "fx/weapon_hammer_light",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "timing": {
+   "delver_anim": "attack",
+   "delver_fps": 12,
+   "delver_frame": 2,
+   "delay_ms": 167
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "weapon:hammer:heavy": {
+  "cast": "fx/weapon_hammer_heavy",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "timing": {
+   "delver_anim": "heavy",
+   "delver_fps": 10,
+   "delver_frame": 2,
+   "delay_ms": 200
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "weapon:bow:light": {
+  "cast": "fx/weapon_bow_light",
+  "travel": "fx/weapon_bow_trail_light",
+  "travel_body": "fx/arrow",
+  "anchor": "caster",
+  "rotate": true,
+  "directional": true,
+  "timing": {
+   "delver_anim": "attack",
+   "delver_fps": 12,
+   "delver_frame": 2,
+   "delay_ms": 167
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "weapon:focus:light": {
+  "cast": "fx/weapon_focus_light",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "timing": {
+   "delver_anim": "attack",
+   "delver_fps": 12,
+   "delver_frame": 2,
+   "delay_ms": 167
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "weapon:bow:heavy": {
+  "cast": "fx/weapon_bow_heavy",
+  "travel": "fx/weapon_bow_trail_heavy",
+  "travel_body": "fx/arrow",
+  "anchor": "caster",
+  "rotate": true,
+  "directional": true,
+  "timing": {
+   "delver_anim": "heavy",
+   "delver_fps": 10,
+   "delver_frame": 2,
+   "delay_ms": 200
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "weapon:focus:heavy": {
+  "cast": "fx/weapon_focus_heavy",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "timing": {
+   "delver_anim": "heavy",
+   "delver_fps": 10,
+   "delver_frame": 2,
+   "delay_ms": 200
+  },
+  "tint_by_tier": true,
+  "tier_key": [
+   "white",
+   "rime",
+   "iron",
+   "steel",
+   "slate"
+  ],
+  "tier_ramps": {
+   "1": [
+    "white",
+    "rime",
+    "iron",
+    "steel",
+    "slate"
+   ],
+   "2": [
+    "white",
+    "white",
+    "rime",
+    "ice",
+    "steel"
+   ],
+   "3": [
+    "rime",
+    "soul_light",
+    "soul_light",
+    "soul_dark",
+    "slate"
+   ],
+   "4": [
+    "iron",
+    "steel",
+    "slate",
+    "brick",
+    "maroon"
+   ],
+   "5": [
+    "white",
+    "white",
+    "fair",
+    "tan",
+    "leather"
+   ]
+  }
+ },
+ "impact:cut": {
+  "impact": "fx/impact_cut_s",
+  "impact_large": "fx/impact_cut_l",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "use_large": "heavy hits, hits that deal 15 or more of the target's max HP, boss targets"
+ },
+ "impact:blunt": {
+  "impact": "fx/impact_blunt_s",
+  "impact_large": "fx/impact_blunt_l",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "use_large": "heavy hits, hits that deal 15 or more of the target's max HP, boss targets"
+ },
+ "impact:pierce": {
+  "impact": "fx/impact_pierce_s",
+  "impact_large": "fx/impact_pierce_l",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "use_large": "heavy hits, hits that deal 15 or more of the target's max HP, boss targets"
+ },
+ "impact:fire": {
+  "impact": "fx/impact_fire_s",
+  "impact_large": "fx/impact_fire_l",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "use_large": "heavy hits, hits that deal 15 or more of the target's max HP, boss targets"
+ },
+ "impact:cold": {
+  "impact": "fx/impact_cold_s",
+  "impact_large": "fx/impact_cold_l",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "use_large": "heavy hits, hits that deal 15 or more of the target's max HP, boss targets"
+ },
+ "impact:lightning": {
+  "impact": "fx/impact_lightning_s",
+  "impact_large": "fx/impact_lightning_l",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "use_large": "heavy hits, hits that deal 15 or more of the target's max HP, boss targets"
+ },
+ "impact:earth": {
+  "impact": "fx/impact_earth_s",
+  "impact_large": "fx/impact_earth_l",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "use_large": "heavy hits, hits that deal 15 or more of the target's max HP, boss targets"
+ },
+ "impact:poison": {
+  "impact": "fx/impact_poison_s",
+  "impact_large": "fx/impact_poison_l",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "use_large": "heavy hits, hits that deal 15 or more of the target's max HP, boss targets"
+ },
+ "impact:holy": {
+  "impact": "fx/impact_holy_s",
+  "impact_large": "fx/impact_holy_l",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "use_large": "heavy hits, hits that deal 15 or more of the target's max HP, boss targets"
+ },
+ "impact:dark": {
+  "impact": "fx/impact_dark_s",
+  "impact_large": "fx/impact_dark_l",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "use_large": "heavy hits, hits that deal 15 or more of the target's max HP, boss targets"
+ },
+ "impact:fixed": {
+  "impact": "fx/impact_fixed_s",
+  "impact_large": "fx/impact_fixed_l",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "use_large": "heavy hits, hits that deal 15 or more of the target's max HP, boss targets"
+ },
+ "impact:weak": {
+  "impact": "fx/impact_weak",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "note": "x150%"
+ },
+ "impact:resist": {
+  "impact": "fx/impact_resist",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "note": "x50%"
+ },
+ "impact:immune": {
+  "impact": "fx/impact_immune",
+  "anchor": "target",
+  "tint": null,
+  "rotate": false,
+  "note": "0 damage, the clink"
+ },
+ "status:numb": {
+  "cast": "fx/status_numb",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:chill": {
+  "cast": "fx/status_chill",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:root": {
+  "cast": "fx/status_root",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:light_poison": {
+  "cast": "fx/status_light_poison",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:heavy_poison": {
+  "cast": "fx/status_heavy_poison",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:bleeding": {
+  "cast": "fx/status_bleeding",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:paralysis": {
+  "cast": "fx/status_paralysis",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:stun": {
+  "cast": "fx/status_stun",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:pin": {
+  "cast": "fx/status_pin",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:petrification": {
+  "cast": "fx/status_petrification",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:petrified": {
+  "cast": "fx/status_petrified",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:confusion": {
+  "cast": "fx/status_confusion",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:fear": {
+  "cast": "fx/status_fear",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:charm": {
+  "cast": "fx/status_charm",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:lethargy": {
+  "cast": "fx/status_lethargy",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:exhaustion": {
+  "cast": "fx/status_exhaustion",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:winded": {
+  "cast": "fx/status_winded",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:shivering": {
+  "cast": "fx/status_shivering",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:stiff": {
+  "cast": "fx/status_stiff",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:frostbitten": {
+  "cast": "fx/status_frostbitten",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:frozen": {
+  "cast": "fx/status_frozen",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:curse": {
+  "cast": "fx/status_curse",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:withered": {
+  "cast": "fx/status_withered",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:burning": {
+  "cast": "fx/status_burning",
+  "anchor": "target",
+  "loop": true,
+  "tint": null,
+  "rotate": false
+ },
+ "status:hypothermia": {
+  "stages": {
+   "shivering": "status:shivering",
+   "stiff": "status:stiff",
+   "frostbitten": "status:frostbitten",
+   "frozen": "status:frozen"
+  },
+  "thresholds": [
+   300,
+   600,
+   900,
+   1200
+  ]
+ },
+ "status:poison": {
+  "reuse": "status:light_poison"
+ },
+ "status:curse_stacks": {
+  "under_15": "status:curse",
+  "at_15_or_more": "status:withered"
+ },
+ "status:petrify_stacks": {
+  "stacks_1_to_3": "status:petrification",
+  "petrified": "status:petrified"
+ },
+ "status:blocked": {
+  "reuse": "fx/block_spark"
+ },
+ "skill:sidestep": {
+  "cast": "fx/skill_sidestep_trail",
+  "anchor": "caster",
+  "directional": true,
+  "rotate": false,
+  "tint": null,
+  "note": "pivot is the dash midpoint; the trail runs 20 px each way along the facing"
+ },
+ "skill:mend": {
+  "travel": "fx/skill_mend_mote",
+  "impact": "fx/skill_mend_heal",
+  "anchor": "target",
+  "tint": null,
+  "rotate": true,
+  "note": "lantern light: healing is safety"
+ },
+ "skill:spark": {
+  "anchor": "caster",
+  "rotate": true,
+  "tint": null,
+  "by_element": {
+   "fire": {
+    "cast": "fx/skill_spark_cast_fire",
+    "travel": "fx/skill_spark_bolt_fire",
+    "impact": "fx/impact_fire_s"
+   },
+   "cold": {
+    "cast": "fx/skill_spark_cast_cold",
+    "travel": "fx/skill_spark_bolt_cold",
+    "impact": "fx/impact_cold_s"
+   },
+   "lightning": {
+    "cast": "fx/skill_spark_cast_lightning",
+    "travel": "fx/skill_spark_bolt_lightning",
+    "impact": "fx/impact_lightning_s"
+   },
+   "earth": {
+    "cast": "fx/skill_spark_cast_earth",
+    "travel": "fx/skill_spark_bolt_earth",
+    "impact": "fx/impact_earth_s"
+   },
+   "poison": {
+    "cast": "fx/skill_spark_cast_poison",
+    "travel": "fx/skill_spark_bolt_poison",
+    "impact": "fx/impact_poison_s"
+   },
+   "holy": {
+    "cast": "fx/skill_spark_cast_holy",
+    "travel": "fx/skill_spark_bolt_holy",
+    "impact": "fx/impact_holy_s"
+   },
+   "dark": {
+    "cast": "fx/skill_spark_cast_dark",
+    "travel": "fx/skill_spark_bolt_dark",
+    "impact": "fx/impact_dark_s"
+   }
+  }
+ },
+ "skill:guard": {
+  "cast": "fx/skill_guard_glint",
+  "impact": "fx/block_spark",
+  "anchor": "caster",
+  "directional": true,
+  "loop": true,
+  "rotate": false,
+  "tint": null,
+  "note": "glint loops while the block is held; block_spark on each blocked hit"
+ },
+ "skill:shield_bash": {
+  "reuse": "fx/shield_bash"
+ },
+ "skill:pinning_shot": {
+  "travel": "fx/arrow",
+  "impact": "fx/pin_root"
+ },
+ "monster:aegis_wisp:attack": {
+  "reuse": "fx/aegis_wisp_lance"
+ },
+ "monster:aegis_wisp:attack2": {
+  "reuse": "fx/aegis_wisp_dome"
+ },
+ "monster:barrow_knight:attack": {
+  "cast": "fx/melee_sweep",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "soul_dark"
+ },
+ "monster:blank_idol:attack": {
+  "reuse": "fx/blank_idol_bolt_fire"
+ },
+ "monster:boiler_crawler:attack": {
+  "cast": "fx/melee_bite",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:boiler_crawler:attack2": {
+  "reuse": "fx/boiler_crawler_steam"
+ },
+ "monster:brass_titan:attack": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:brass_titan:attack2": {
+  "reuse": "fx/ruin_sentry_rivet"
+ },
+ "monster:brinefather:attack": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "ice"
+ },
+ "monster:brinefather:attack2": {
+  "reuse": "fx/grusk_breath"
+ },
+ "monster:burrow_gnome:attack": {
+  "cast": "fx/melee_stab",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:cairn_golem:attack": {
+  "reuse": "fx/pin_root"
+ },
+ "monster:cairn_golem:attack2": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:charnel_golem:attack": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "brick"
+ },
+ "monster:cinder_dead:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "ember"
+ },
+ "monster:cogling:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:drake:attack": {
+  "reuse": "fx/drake_breath"
+ },
+ "monster:dryad:attack": {
+  "reuse": "fx/dryad_thornbind"
+ },
+ "monster:ghoul:attack": {
+  "cast": "fx/melee_bite",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:ghoul_thrall:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:goblin:attack": {
+  "cast": "fx/melee_stab",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:goblin_hornblower:attack": {
+  "reuse": "fx/howl_ring"
+ },
+ "monster:goblin_runt:attack": {
+  "cast": "fx/melee_bite",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:goblin_sapper:attack": {
+  "reuse": "fx/goblin_keg"
+ },
+ "monster:goblin_slinger:attack": {
+  "reuse": "fx/sling_stone"
+ },
+ "monster:gorgon:attack": {
+  "reuse": "fx/hag_gaze_bolt"
+ },
+ "monster:gorgon:attack2": {
+  "reuse": "fx/gorgon_viper_spit"
+ },
+ "monster:grave_regent:attack": {
+  "reuse": "fx/grave_knell"
+ },
+ "monster:gravefiend:attack": {
+  "reuse": "fx/undead_raise"
+ },
+ "monster:hag_lantern:attack": {
+  "reuse": "fx/hag_gaze_bolt"
+ },
+ "monster:hoardscale:attack": {
+  "reuse": "fx/hoardscale_breath"
+ },
+ "monster:hollow_mail:attack": {
+  "cast": "fx/melee_sweep",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:hollow_mail:attack2": {
+  "cast": "fx/melee_stab",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:homunculus:attack": {
+  "reuse": "fx/homunculus_flask"
+ },
+ "monster:ifrit:attack": {
+  "reuse": "fx/ifrit_cinderbolt"
+ },
+ "monster:ifrit:attack2": {
+  "reuse": "fx/ifrit_forked_arc"
+ },
+ "monster:jinx_sovereign:attack": {
+  "reuse": "fx/blank_idol_bolt_dark"
+ },
+ "monster:jinx_sovereign:attack2": {
+  "reuse": "fx/hag_gaze_bolt"
+ },
+ "monster:manticore:attack": {
+  "reuse": "fx/manticore_tail_spike"
+ },
+ "monster:marionettist:attack": {
+  "reuse": "fx/undead_raise"
+ },
+ "monster:mimic:attack": {
+  "cast": "fx/melee_bite",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:mimic:attack2": {
+  "reuse": "fx/mimic_tongue"
+ },
+ "monster:oathbinder:attack": {
+  "cast": "fx/melee_stab",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:oathbinder:attack2": {
+  "cast": "fx/melee_stab",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "rime"
+ },
+ "monster:ogre:attack": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:ogre:attack2": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:omen_crow:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:orc_bonebreaker:attack": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:orc_javelineer:attack": {
+  "reuse": "fx/orc_javelin"
+ },
+ "monster:orc_raider:attack": {
+  "cast": "fx/melee_sweep",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:orc_shaman:attack": {
+  "reuse": "fx/orc_hex_bolt"
+ },
+ "monster:ossuary_knight_lance:attack": {
+  "cast": "fx/melee_stab",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:ossuary_knight_leech:attack": {
+  "cast": "fx/melee_sweep",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "brick"
+ },
+ "monster:ossuary_knight_ward:attack": {
+  "cast": "fx/melee_sweep",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:puppet:attack": {
+  "cast": "fx/melee_bite",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:pyre_wisp:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "ember"
+ },
+ "monster:ramhorn:attack": {
+  "cast": "fx/melee_gore",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:razorhound:attack": {
+  "cast": "fx/melee_bite",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:redbellow:attack": {
+  "cast": "fx/melee_gore",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:ridge_stalker:attack": {
+  "reuse": "fx/ridge_stalker_skewer"
+ },
+ "monster:rimefox:attack": {
+  "reuse": "fx/rimefox_snowveil"
+ },
+ "monster:rotgull_serpent:attack": {
+  "reuse": "fx/rotgull_serpent_feather"
+ },
+ "monster:rotgull_serpent:attack2": {
+  "reuse": "fx/rotgull_serpent_bile"
+ },
+ "monster:ruin_sentry:attack": {
+  "reuse": "fx/ruin_sentry_rivet"
+ },
+ "monster:sabre_cat:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:saurian_scout:attack": {
+  "reuse": "fx/saurian_javelin"
+ },
+ "monster:shale_wyrm:attack": {
+  "reuse": "fx/shale_wyrm_ripple"
+ },
+ "monster:siren_queen:attack": {
+  "reuse": "fx/howl_ring"
+ },
+ "monster:siren_queen:attack2": {
+  "reuse": "fx/howl_ring"
+ },
+ "monster:slatehide:attack": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:slime:attack": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "goblin"
+ },
+ "monster:sprite:attack": {
+  "cast": "fx/melee_stab",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:squallmaw:attack": {
+  "cast": "fx/melee_bite",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:squallmaw:attack2": {
+  "reuse": "fx/brinefather_maelstrom"
+ },
+ "monster:stormcoil:attack": {
+  "reuse": "fx/stormcoil_arc"
+ },
+ "monster:strigbear:attack": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:tainted_shade:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "soul_dark"
+ },
+ "monster:tainted_shade:attack2": {
+  "reuse": "fx/tainted_shade_smear"
+ },
+ "monster:tide_broker:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "ice"
+ },
+ "monster:tide_broker:attack2": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "ice"
+ },
+ "monster:trench_colossus:attack": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:troll:attack": {
+  "cast": "fx/melee_slam",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:troll:attack2": {
+  "cast": "fx/melee_sweep",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:werewolf:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:wailwing:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:wailwing:attack2": {
+  "reuse": "fx/wailwing_wail"
+ },
+ "monster:wraith:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "soul_dark"
+ },
+ "monster:yeti:attack": {
+  "cast": "fx/melee_claw",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "ice"
+ }
+}
