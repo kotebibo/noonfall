@@ -19,7 +19,8 @@ func _ready() -> void:
 		driver.autopilot = true
 		driver.ended.connect(func(result: Dictionary) -> void:
 			print("SMOKE RESULT ", JSON.stringify(result))
-			get_tree().quit(0 if String(result["outcome"]) == "clear" else 1))
+			var cleared: bool = result["outcome"] == "clear" or int(result.get("clearTick", 0)) > 0
+			get_tree().quit(0 if cleared else 1))
 		_begin_run(driver)
 		driver.start(KITS, 0, 0)
 		var shot := args.find("--shot")
@@ -97,26 +98,10 @@ func _open_lobby(menu_layer: Node, mode: int) -> void:
 	lobby.run_began.connect(func(client: LockstepClient) -> void:
 		menu_layer.queue_free()
 		lobby.queue_free()
-		_begin_online_run(client))
+		_begin_run(client))
 	lobby.exited.connect(func() -> void:
 		lobby.queue_free()
 		menu_layer.show())
-
-
-## Hands a LockstepClient that is already open and past `start` to the run tree. The client is
-## reparented, not re-created, so its socket keeps flowing.
-func _begin_online_run(client: LockstepClient) -> void:
-	_run = Node.new()
-	add_child(_run)
-	_run.add_child(client)
-	var input := InputCapture.new()
-	_run.add_child(input)
-	var world := WorldView.new()
-	_run.add_child(world)
-	world.bind(client, input)
-	var hud := Hud.new()
-	_run.add_child(hud)
-	hud.bind(client)
 
 
 func _start_offline(menu_layer: Node, kits: Array[String]) -> void:

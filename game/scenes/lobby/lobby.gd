@@ -15,9 +15,8 @@ signal run_began(client: LockstepClient)
 signal exited()
 
 enum Mode { HOST, JOIN }
-enum Stake { PRACTICE, POOL }
+enum Stake { PRACTICE, DESCENT, POOL }
 
-const POOL_SCENE_PATH := "res://scenes/pool/pool.tscn"
 
 var _mode: Mode = Mode.HOST
 var _stake: Stake = Stake.PRACTICE
@@ -64,6 +63,8 @@ func _ready() -> void:
 	_show_entry()
 	_refresh_wallet_label()
 	_refresh_version_label()
+	if _is_signed_in():
+		await _refresh_character()
 
 
 # ---------- UI construction -------------------------------------------------------------
@@ -71,12 +72,18 @@ func _ready() -> void:
 func _build_ui() -> void:
 	_layer = CanvasLayer.new()
 	add_child(_layer)
+	var scroll := ScrollContainer.new()
+	_layer.add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.follow_focus = true
+	var centre := CenterContainer.new()
+	scroll.add_child(centre)
+	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	centre.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var root := VBoxContainer.new()
-	root.set_anchors_preset(Control.PRESET_CENTER)
-	root.position = Vector2(-180, -170)
+	centre.add_child(root)
 	root.custom_minimum_size = Vector2(360, 0)
 	root.add_theme_constant_override("separation", 6)
-	_layer.add_child(root)
 
 	var title := Label.new()
 	title.text = "ONLINE LOBBY"
@@ -307,11 +314,11 @@ func _cycle_rift() -> void:
 
 
 func _refresh_stake_button() -> void:
-	_stake_button.text = "Stake: Practice" if _stake == Stake.PRACTICE else "Stake: Pool"
+	_stake_button.text = "Mode: Practice" if _stake == Stake.PRACTICE else ("Mode: Descent" if _stake == Stake.DESCENT else "Mode: Pool")
 
 
 func _cycle_stake() -> void:
-	_stake = Stake.POOL if _stake == Stake.PRACTICE else Stake.PRACTICE
+	_stake = ((_stake + 1) % Stake.size()) as Stake
 	_refresh_stake_button()
 	_pool_button.visible = _stake == Stake.POOL
 	if _stake == Stake.POOL and _pools.is_empty():
@@ -354,8 +361,8 @@ func _cycle_pool() -> void:
 func _refresh_action_button() -> void:
 	var enabled := Wallet.is_available() and Wallet.is_connected_to_wallet() and _is_signed_in() and not _character.is_empty() and not _busy
 	if _mode == Mode.HOST:
-		_action_button.text = "Create room" if _stake == Stake.PRACTICE else "Create and stake"
-		enabled = enabled and not _rifts.is_empty() and (_stake == Stake.PRACTICE or not _pools.is_empty())
+		_action_button.text = "Create and stake" if _stake == Stake.POOL else "Create room"
+		enabled = enabled and not _rifts.is_empty() and (_stake != Stake.POOL or not _pools.is_empty())
 	else:
 		_action_button.text = "Join room"
 	_action_button.disabled = not enabled
@@ -395,7 +402,7 @@ func _create_room() -> void:
 	if code.is_empty() or token.is_empty():
 		_status_label.text = "Server did not return a room."
 		return
-	if not practice:
+	if _stake == Stake.POOL:
 		if not await _stake_room(code):
 			return
 	_open_client(code, token)
@@ -424,12 +431,6 @@ func _stake_room(code: String) -> bool:
 	if sig.is_empty():
 		_status_label.text = "Stake cancelled."
 		return false
-	# The pool screens (chain lane) will drive the standings view from here. We keep playing
-	# the lobby so the host can start the run as soon as the party is full.
-	if ResourceLoader.exists(POOL_SCENE_PATH):
-		# The scene is not instantiated from the lobby in the slice: it is reached from the
-		# main menu once rolled. The path is agreed so the pool lane can wire its own flow.
-		pass
 	return true
 
 
@@ -580,7 +581,10 @@ func _bearer_request(method: HTTPClient.Method, path: String, body: Dictionary) 
 	if not session.is_empty():
 		headers.append("Authorization: Bearer " + session)
 	var payload := "" if method == HTTPClient.METHOD_GET else JSON.stringify(body)
-	var url := str(Api.base_url) + path
+	var origin: String = Api.base_url
+	if origin.is_empty() and OS.has_feature("web"):
+		origin = str(JavaScriptBridge.eval("window.location.origin", true))
+	var url: String = origin + path
 	var err := http.request(url, headers, method, payload)
 	if err != OK:
 		http.queue_free()
