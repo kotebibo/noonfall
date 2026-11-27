@@ -30,7 +30,7 @@ TODO
 
 ## Acknowledged by (tick your lane when your side is ready)
 
-- [ ] sim
+- [x] sim (no sim code consumes C5 chain routes)
 - [ ] net
 - [ ] chain
 - [x] client

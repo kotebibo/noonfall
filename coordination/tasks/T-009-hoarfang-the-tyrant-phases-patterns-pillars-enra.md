@@ -2,7 +2,7 @@
 id: T-009
 title: "Hoarfang the Tyrant: phases, patterns, pillars, enrage and warden loot"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 21:20 UTC
 touches: [game/sim/, game/data/]

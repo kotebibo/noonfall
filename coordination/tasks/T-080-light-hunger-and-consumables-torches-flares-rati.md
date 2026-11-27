@@ -1,0 +1,23 @@
+---
+id: T-080
+title: "Light, hunger and consumables: torches, flares, rations, draughts, the item buttons and the dark telegraph rule"
+lane: sim
+status: open
+owner: ""
+claimed: 
+touches: [game/sim/light.gd, game/sim/delver.gd, game/sim/sim.gd, game/data/items.json]
+depends: [T-048, T-079]
+---
+
+## Goal
+
+Meets C7 (consumables in items.json with price, weight and carry limit) and C9 (items carried). Light and Hunger: 32 px unlit, 96 px with a lit torch, plus VIS (cap 48); a lit torch adds 32 px to the distance at which monsters notice its carrier, relighting takes 30 ticks and deep water puts it out; flares light 240 px for 600 ticks, are thrown 160 px, land after 15 ticks and lure idle monsters within 320 px; light is shared per party by distance only. Satiety starts at 1,000 at the gate and drains 1 per 30 ticks: Hungry at 250 (stamina regeneration 15 per second, natural regeneration every 600 ticks), Starving at 0 (10 per second, 1 fixed per 90 ticks, never below 1 HP); a ration is a 60-tick stand broken by damage, +400. Draughts (small, medium, great, grand, soul) with their staggers and the 900-tick refusal, antidote, bandage. ITEM_1 and ITEM_2 use the two set buttons; a 60-tick rummage swaps them. An attack that starts outside every light warns for at least 24 ticks and emits a glint event.
+
+## Definition of done
+
+- [ ] Tests for each light and hunger number and every consumable
+- [ ] A party on a dark test floor gets glint events for every attack from the dark; SIM_VERSION bumped
+
+## Notes
+
+Milestone M3. Design: Light and Hunger, Consumables and Tools, Telegraphs and Fairness.

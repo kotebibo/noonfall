@@ -21,7 +21,7 @@
       "first_fight": { "packs": [ { "kind": "goblin", "count": 2 } ] },
       "gallery": { "packs": [ { "kind": "goblin", "count": 1 }, { "kind": "goblin_slinger", "count": 2 } ] },
       "kennel": { "packs": [ { "kind": "razorhound", "count": 3 } ] },
-      "cache": { "packs": [], "snares": 1 },
+      "cache": { "packs": [], "snares": [ { "by": "goblin", "count": 1 } ] },
       "rift_chamber": { "packs": [ { "kind": "goblin", "count": 2 }, { "kind": "goblin_slinger", "count": 1 }, { "kind": "razorhound", "count": 1 } ], "rift": 1 }
     }
   },
@@ -34,7 +34,6 @@
     "time_limit": 14400,
     "room_budget": 3600,
     "enrage": 10800,
-    "seal_after": 90,
     "map": {
       "w": 32,
       "h": 82,
@@ -83,7 +82,10 @@
           "y": 39,
           "w": 2,
           "h": 2,
-          "opens": "hall_clear_and_lit"
+          "opens": {
+            "clear": "hall",
+            "lit": "hall"
+          }
         },
         {
           "id": "den_arena",
@@ -91,7 +93,9 @@
           "y": 21,
           "w": 2,
           "h": 2,
-          "opens": "den_clear"
+          "opens": {
+            "clear": "den"
+          }
         }
       ],
       "braziers": [
@@ -274,6 +278,11 @@
           "every": 30
         }
       ]
+    },
+    "seal": {
+      "room": "arena",
+      "after": 90,
+      "shuts": "den_arena"
     }
   }
 }

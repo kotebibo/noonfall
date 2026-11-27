@@ -2,7 +2,7 @@
 id: T-007
 title: "Slice monsters: Goblin, Goblin Slinger, Razorhound, Yeti"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 20:42 UTC
 touches: [game/sim/ai.gd, game/sim/monster.gd, game/data/monsters.json]

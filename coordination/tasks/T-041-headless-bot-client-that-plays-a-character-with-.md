@@ -26,3 +26,4 @@ Meets C4 and C5. game/net/bot_client.gd (headless; --url, --code, --wallet, --pa
 - CLI parse errors, sign-in refusals and join refusals all emit `{"error": "..."}` to stderr with no session, token or wallet bytes in the string.
 - The `--patience` value is already threaded (integer, or "never" for `Pilot.NEVER_DODGES`); the switch to `Pilot.decide` is a one-line change inside `_pilot_input` once T-029 is on `main`.
 - 2026-11-27 21:10 UTC: The signed bot client and reference pilot are integrated. The public bot demonstration needs funded stock characters, Lantern Caves, Rimehollow and a reachable public relay.
+- 2026-11-27 21:51 UTC: A signed three-character Lantern Caves run on the Linux relay delivered all three outcomes to the local C5 adapter. Public acceptance is waiting on funded characters (T-021), devnet hooks (T-035) and the public relay (T-011).

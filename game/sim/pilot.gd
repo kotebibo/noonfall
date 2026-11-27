@@ -109,7 +109,7 @@ static func decide(sim: Sim, slot: int, patience: int) -> PackedByteArray:
 	if sim.rift_number != 2 or slot < 0 or slot >= sim.delvers.size():
 		return choice
 	var d := sim.delvers[slot]
-	if not d.alive() or d.state != Delver.ST_IDLE or d.root_ticks > 0:
+	if not d.alive() or d.state != Delver.ST_IDLE or d.root_ticks > 0 or d.class_id != "ranger" or d.hp * 4 >= d.max_hp * 3:
 		return choice
 	for trap in sim.snares:
 		if not trap.alive or trap.owner_slot >= 0:
@@ -153,18 +153,28 @@ static func _choose_record(sim: Sim, slot: int, patience: int) -> PackedByteArra
 	# next idle tick gets a fresh press to dodge or use an active.
 	if sim.rift_number == 2 and d.state != Delver.ST_IDLE:
 		return SimInput.pack(0, d.aim, 0, 0)
+	if sim.rift_number == 1 and d.state != Delver.ST_IDLE:
+		return SimInput.pack(0, d.aim, 0, 0)
+	if sim.rift_number == 1 and sim.first_in >= 0 and patience != NEVER_DODGES:
+		var evade := _warden_evade(sim, d, patience)
+		if not evade.is_empty():
+			return evade
+	if sim.rift_number == 1 and patience != NEVER_DODGES:
+		for m in sim.monsters:
+			if not m.alive() or m.kind == "hoarfang" or m.state != Monster.ST_WINDUP:
+				continue
+			var atk := m.attack()
+			if String(atk.get("shape", "")) == "projectile" or not Ai.in_shape(m, atk, d.x, d.y):
+				continue
+			var left := int(atk.get("windup", 12)) - m.state_ticks
+			var dir := Geo.heading(m.x, m.y, d.x, d.y)
+			var move := _sidestep(sim, d, dir, left, patience)
+			if not move.is_empty():
+				return move
 	if sim.rift_number == 1 and sim.seal_tick < 0:
 		var approach := _sealed_route(sim, d)
 		if not approach.is_empty():
 			return approach
-		if patience != NEVER_DODGES:
-			var target := _nearest_monster(sim, d)
-			var action := record(sim, slot)
-			if target != null and d.state == Delver.ST_IDLE and (action[2] & SimInput.DODGE) == 0:
-				var key := _essence_button(d, Geo.dist2_px(d.x, d.y, target.x, target.y))
-				if key != 0 and sim.grid.clear_line(d.x, d.y, target.x, target.y):
-					return SimInput.pack(0, Geo.heading(d.x, d.y, target.x, target.y), key, 0)
-			return action
 	if patience != NEVER_DODGES:
 		var react_window := _react_window(patience)
 		var threat := _telegraph_threat(sim, d)
@@ -188,7 +198,7 @@ static func _choose_record(sim: Sim, slot: int, patience: int) -> PackedByteArra
 				if int(pick["remaining"]) > 5:
 					return SimInput.pack(Geo.move_for(sidestep), away, 0, 0)
 				away = sidestep
-			if d.stamina30 >= Delver.DODGE_COST * 30 and not d.winded:
+			if d.stamina100 >= Delver.DODGE_COST * 100 and not d.winded:
 				return SimInput.pack(Geo.move_for(away), away, SimInput.DODGE, 0)
 			if _can_use_active(d) and d.active_id() == "sidestep":
 				return SimInput.pack(Geo.move_for(away), away, Delver.ACTIVE_KEY, 0)
@@ -209,7 +219,17 @@ static func _choose_record(sim: Sim, slot: int, patience: int) -> PackedByteArra
 		return SimInput.neutral()
 	var m_d2 := 0x7FFFFFFF if target == null else Geo.dist2_px(d.x, d.y, target.x, target.y)
 	var o_d2 := 0x7FFFFFFF if orb == null else Geo.dist2_px(d.x, d.y, orb.x, orb.y)
-	var cover_threshold := 75 if d.class_id == "ranger" else 50
+	# Rally to the vanguard before drawing a second pack out of support range.
+	if scout == d and target != null and m_d2 > 32 * 32 and m_d2 < 220 * 220:
+		if m_d2 > 120 * 120 or target.target == slot or target.state == Monster.ST_IDLE:
+			for ally in sim.delvers:
+				if ally.alive() and ally.class_id == "vanguard":
+					if Geo.dist2_px(d.x, d.y, ally.x, ally.y) > 96 * 96:
+						var heading := Geo.heading(d.x, d.y, ally.x, ally.y)
+						return _walk(sim, d, ally.x, ally.y, -720 - ally.slot, heading,
+								sim.grid.clear_line(d.x, d.y, ally.x, ally.y))
+					break
+	var cover_threshold := 50
 	if sim.rift_number == 2 and d.hp * 100 < d.max_hp * cover_threshold and target != null:
 		var cover := _support_move(sim, d, target)
 		if not cover.is_empty():
@@ -351,6 +371,76 @@ static func _react_window(patience: int) -> int:
 	return maxi(1, window)
 
 
+## Use the locked warning, current Icefall marks and standing pillars from the public arena.
+static func _warden_evade(sim: Sim, d: Delver, patience: int) -> PackedByteArray:
+	var boss: Monster = null
+	for m in sim.monsters:
+		if m.kind == "hoarfang" and m.alive():
+			boss = m
+			break
+	if boss == null:
+		return PackedByteArray()
+	for mark: Dictionary in sim.marks:
+		var r := int(mark["radius"]) + 2
+		if Geo.dist2_px(d.x, d.y, int(mark["x"]), int(mark["y"])) <= r * r:
+			var away := Geo.heading(int(mark["x"]), int(mark["y"]), d.x, d.y)
+			return _sidestep(sim, d, away, int(mark["land"]) - sim.tick, patience)
+	if boss.w_act < 0 or boss.w_roar > 0 or boss.w_daze > 0:
+		return PackedByteArray()
+	var rotation: Array = boss.def["phases"][boss.w_phase]["rotation"]
+	var action: Dictionary = rotation[boss.w_act]
+	var mv: Dictionary = boss.def["moves"][action["do"]]
+	var left := int(mv.get("telegraph", 0)) - (boss.w_clock - int(action["at"]))
+	if mv["kind"] == "leap" or (mv["kind"] == "howl" and boss.state == Monster.ST_WINDUP):
+		if sim.pillar_between(boss.x, boss.y, d.x, d.y):
+			return SimInput.neutral()
+		var best := 0x7fffffff
+		var tx := 0
+		var ty := 0
+		for pillar: Dictionary in sim.pillars:
+			if not bool(pillar["standing"]):
+				continue
+			var px := (int(pillar["tx"]) + 1) * Grid.TILE << 16
+			var py := (int(pillar["ty"]) + 1) * Grid.TILE << 16
+			var dir := Geo.heading(boss.x, boss.y, px, py)
+			var x := px + Geo.cos_u(dir) * 34
+			var y := py + Geo.sin_u(dir) * 34
+			var dist := Geo.dist2_px(d.x, d.y, x, y)
+			if dist < best and sim.body_fits(x, y, Delver.RADIUS) and sim.pillar_between(boss.x, boss.y, x, y):
+				best = dist
+				tx = x
+				ty = y
+		if best < 0x7fffffff:
+			return _walk(sim, d, tx, ty, -602, Geo.heading(d.x, d.y, tx, ty), sim.grid.clear_line(d.x, d.y, tx, ty))
+	if boss.state != Monster.ST_WINDUP and not boss.w_dashing:
+		return PackedByteArray()
+	var bearing := Geo.heading(boss.lock_x, boss.lock_y, d.x, d.y)
+	var side := (boss.aim + (64 if ((bearing - boss.aim) & 255) < 128 else -64)) & 255
+	if mv["kind"] == "cone" and Geo.in_arc(boss.lock_x, boss.lock_y, boss.aim, d.x, d.y, int(mv["range"]), int(mv["arc"])):
+		return _sidestep(sim, d, side, left, patience)
+	if mv["kind"] == "charge":
+		var dx := (d.x - boss.x) >> 16
+		var dy := (d.y - boss.y) >> 16
+		var lateral := absi((dy * Geo.cos_u(boss.aim) - dx * Geo.sin_u(boss.aim)) >> 16)
+		var forward := (dx * Geo.cos_u(boss.aim) + dy * Geo.sin_u(boss.aim)) >> 16
+		if lateral <= int(mv["reach"]) + 3 and forward >= -int(mv["reach"]):
+			return _sidestep(sim, d, side, left + maxi(0, forward) / int(mv["speed"]), patience)
+	return PackedByteArray()
+
+
+static func _sidestep(sim: Sim, d: Delver, heading: int, left: int, patience: int) -> PackedByteArray:
+	if left > int(d.weapon.get("windup", 4)) + d.recovery + 10:
+		return PackedByteArray()
+	for turn: int in [0, 32, -32, 64, -64, 128]:
+		var dir := (heading + turn) & 255
+		var x := d.x + Geo.cos_u(dir) * 16
+		var y := d.y + Geo.sin_u(dir) * 16
+		if sim.body_fits(x, y, Delver.RADIUS) and sim.grid.clear_line(d.x, d.y, x, y):
+			var roll := left <= maxi(1, 7 - patience / 2) and not d.winded and d.stamina() >= sim.dodge_cost(d)
+			return SimInput.pack(Geo.move_for(dir), dir, SimInput.DODGE if roll else 0, 0)
+	return SimInput.neutral()
+
+
 ## Follow the open doors, light the hall fires and warm up before hypothermia deals damage.
 ## An empty record leaves the next action to the combat pilot.
 static func _sealed_route(sim: Sim, d: Delver) -> PackedByteArray:
@@ -370,7 +460,7 @@ static func _sealed_route(sim: Sim, d: Delver) -> PackedByteArray:
 			var gx := (int(door["x"]) * Grid.TILE + int(door["w"]) * Grid.TILE / 2) << 16
 			var gy := ((int(door["y"]) + int(door["h"])) * Grid.TILE + Grid.TILE / 2) << 16
 			for ally in sim.delvers:
-				if ally.alive() and Geo.dist2_px(ally.x, ally.y, gx, gy) > 64 * 64 and ally.y > gy:
+				if ally.alive() and Geo.dist2_px(ally.x, ally.y, gx, gy) > 24 * 24 and ally.y > gy:
 					if Geo.dist2_px(d.x, d.y, gx, gy) < 16 * 16:
 						return SimInput.neutral()
 					return _walk(sim, d, gx, gy, -505, Geo.heading(d.x, d.y, gx, gy), sim.grid.clear_line(d.x, d.y, gx, gy))
@@ -393,9 +483,14 @@ static func _sealed_route(sim: Sim, d: Delver) -> PackedByteArray:
 					best = z
 					best_dist = dist
 		var need_fire := room == "hall" and not fight
-		var cold := d.cold >= 750 or (best.lit() and d.cold > 240 and best_dist <= 56 * 56)
-		if need_fire or (cold and (sim.seal_tick >= 0 or not fight)):
+		var cold := d.cold >= 420 or (best.lit() and d.cold > 240 and best_dist <= 56 * 56)
+		if need_fire or cold:
 			if best.lit() and best_dist <= 56 * 56:
+				var foe := _nearest_monster(sim, d)
+				if foe != null and not need_fire:
+					var reach := int(d.weapon.get("range", 24))
+					if Geo.dist2_px(d.x, d.y, foe.x, foe.y) <= reach * reach and sim.grid.clear_line(d.x, d.y, foe.x, foe.y):
+						return PackedByteArray()
 				return SimInput.neutral()
 			if not best.lit() and best_dist <= 20 * 20:
 				return SimInput.pack(0, d.aim, SimInput.INTERACT, 0)
@@ -581,4 +676,4 @@ static func _can_use_active(d: Delver) -> bool:
 	var cost := int(d.active.get("cost", 0))
 	if String(d.active.get("resource", "stamina")) == "soul":
 		return d.soul >= cost
-	return d.stamina30 >= cost * 30
+	return d.stamina100 >= cost * 100
