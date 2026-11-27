@@ -128,6 +128,19 @@ func play(key: String, ctx: Dictionary = {}) -> float:
 	return arrive - now()
 
 
+## A strip flown from one point to another over `seconds`, turned to its heading: a shot with
+## no projectile in a sim behind it (the galleries).
+func fly(strip: String, from: Vector2, to: Vector2, seconds: float, tint: Color = Color.WHITE) -> void:
+	if not SpriteBank.has(strip):
+		return
+	var t0 := now()
+	var inst := _instance(strip, from, -1, Vector2.ZERO, t0, (to - from).angle(), 0, false, Vector2.ONE, tint, [],
+			true, t0 + seconds, "")
+	inst["travel"] = {"from": from, "to": to, "to_id": -1, "t1": t0 + seconds}
+	inst["turns"] = true
+	_fx.append(inst)
+
+
 ## Ends the loops started with this tag (a status that ran out, a guard lowered).
 func stop(tag: String) -> void:
 	var keep: Array[Dictionary] = []

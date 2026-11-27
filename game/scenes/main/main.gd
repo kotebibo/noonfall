@@ -5,7 +5,9 @@ extends Node
 ##
 ## Command line (after `--`), for smoke tests and screenshots:
 ##   --autostart                  a party of three pilots plays the training yard and quits with the result
-##   --screen title|character|lobby|run   a screen to open at boot (run: the training yard)
+##   --screen title|character|lobby|run|bestiary   a screen to open at boot (run: the training yard;
+##                                bestiary: every monster, boss and effect, which on the web
+##                                fetches the art packs: a check of the web build's packs)
 ##   --fixture <state>            OFFLINE MOCK only: none, rolled, dealt, alive, trained, descent, dead
 ##   --autopilot                  the local slot is played by a pilot too (in an online run as well:
 ##                                the reference pilot, Pilot.decide, for soak runs and screenshots)
@@ -54,6 +56,11 @@ func _ready() -> void:
 			_open_lobby(OnlineLobby.Mode.HOST)
 		"run":
 			await _start_training(args.has("--bots"), args.has("--autopilot"))
+		"bestiary":
+			_clear_screen()
+			_layer = CanvasLayer.new()
+			add_child(_layer)
+			_layer.add_child(load("res://scenes/world/bestiary.tscn").instantiate())
 		_:
 			_show_title()
 	_shot_later(args)

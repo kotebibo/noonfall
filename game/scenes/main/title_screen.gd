@@ -80,7 +80,7 @@ func _ready() -> void:
 
 
 ## The controls card, written from InputCapture's bindings so it always shows the keys that
-## play (the baked ui/end_controls_card still has the old Q and E R map).
+## play; the baked ui/end_controls_card (tools/art/ui.py) lists the same rows.
 static func controls_card() -> Control:
 	var card := UiKit.panel("ui/lobby_panel", 6)
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

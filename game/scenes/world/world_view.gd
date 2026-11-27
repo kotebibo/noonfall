@@ -205,6 +205,15 @@ func _on_started(started_sim: Sim) -> void:
 	_prev = _curr.duplicate()
 	_sync_actors(started_sim)
 	var atlas := TileLayer.atlas_for(started_sim.rift)
+	# On the web, fetch the run's packs at once: its monsters, its atlas, its delvers' gear.
+	var kinds: Array = []
+	for m in started_sim.monsters:
+		if not kinds.has(m.kind):
+			kinds.append(m.kind)
+	var gear := {}
+	for d in started_sim.delvers:
+		gear[d.class_id] = maxi(int(gear.get(d.class_id, 1)), tier_of(d))
+	AssetPacks.prefetch(kinds, atlas, gear)
 	tiles.configure(started_sim.arena_w, started_sim.arena_h, wall_tiles(started_sim), atlas)
 	tiles.set_doors(started_sim.doors)
 	_make_props(started_sim, atlas)
@@ -327,6 +336,8 @@ func _animate_props(s: Sim) -> void:
 		var key := String(p["key"])
 		var info := SpriteBank.info(key)
 		var frame := 0
+		if node.texture == null:
+			node.texture = SpriteBank.texture(key)
 		match String(p["kind"]):
 			"brazier":
 				var z := s.braziers[int(p["index"])]
