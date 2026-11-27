@@ -231,13 +231,25 @@ func rebind() -> void:
 					bar_cd.append(int(old_cd.get(String(a["id"]), 0)))
 
 
-## The passive of a held essence by id, or {} when none is held.
-func passive_of(id: String) -> Dictionary:
+## Every passive this delver has: its class's, then each held essence's in slot order.
+func passives() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not passive.is_empty():
+		out.append(passive)
 	for e in held_essences():
 		var p: Dictionary = Content.essence(String(e["id"])).get("passive", {})
-		if String(p.get("id", "")) == id:
-			return p
-	return {}
+		if not p.is_empty():
+			out.append(p)
+	return out
+
+
+## The passives of one kind (bonus_damage, on_hit, resist, reveal, guard ...).
+func passives_of(kind: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p in passives():
+		if String(p.get("kind", "")) == kind:
+			out.append(p)
+	return out
 
 
 ## Max soul power a level adds: +10 for each of levels 2 to 5, +30 for each of 6 to 10.
@@ -327,7 +339,7 @@ func immune() -> bool:
 	if state == ST_DODGE:
 		return state_ticks >= 1 and state_ticks <= DODGE_IMMUNE_UNTIL
 	if state == ST_SIDESTEP:
-		return state_ticks >= int(active.get("immune_from", 1)) and state_ticks <= int(active.get("immune_to", 0))
+		return state_ticks >= int(dash_def.get("immune_from", 1)) and state_ticks <= int(dash_def.get("immune_to", 0))
 	return false
 
 

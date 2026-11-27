@@ -127,7 +127,7 @@ static func _begin(sim: Sim, m: Monster, mv: Dictionary) -> void:
 			_warn(sim, m, mv, "line")
 		"howl":
 			m.state = Monster.ST_WINDUP
-			_warn(sim, m, mv, "hall")
+			_warn(sim, m, mv, "all")
 		"leap":
 			m.lock_x = m.x
 			m.lock_y = m.y

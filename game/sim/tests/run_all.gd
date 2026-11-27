@@ -42,7 +42,7 @@ func _init() -> void:
 		"caves_packs", "caves_meet_all_three", "caves_timer", "rimehollow_map", "hypothermia", "braziers",
 		"doors_and_seal", "rimehollow_spoils", "rimehollow_walk", "hoarfang_health", "hoarfang_rotation",
 		"hoarfang_phases", "hoarfang_charge", "hoarfang_icefall", "hoarfang_howl", "hoarfang_enrage",
-		"hoarfang_loot", "hoarfang_never_dodging", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
+		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "margin_hits", "dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -2487,7 +2487,7 @@ func _test_hoarfang_howl() -> void:
 		sim.step(SimInput.neutral_row(2))
 		events.append_array(sim.events)
 	_eq([w.x, w.y], centre, "phase 3 opens with a leap to the centre")
-	var tele := events.filter(func(e: Dictionary) -> bool: return e["type"] == "telegraph_start" and String(e["attack"]) == "howl")
+	var tele := events.filter(func(e: Dictionary) -> bool: return e["type"] == "telegraph_start" and String(e["attack"]) == "howl" and String(e["shape"]) == "all")
 	_eq(tele.size(), 1, "Winter Howl")
 	var stuns := events.filter(func(e: Dictionary) -> bool: return e["type"] == "status" and String(e["status"]) == "stun")
 	_eq(stuns.size(), 1, "one stun")
@@ -2878,6 +2878,52 @@ func _test_margin_hits() -> void:
 			if bad == 1:
 				print("      illegal or out of the window (%d hits): %s" % [h, str(s)])
 	_eq(bad, 0, "200 random legal band I characters all survive 2 to 4 heavy hits")
+
+
+## The scope of 2026-11-27: mechanics are data. No simulation file names a content id (a class
+## or essence skill, an essence or monster, a race, a rift room) as a string; the reference pilot
+## (a player policy, T-029) and the tests are exempt.
+func _test_no_slice_ids() -> void:
+	var ids := {}
+	for table: String in ["classes", "essences"]:
+		var data := Content.table(table)
+		for key: String in data:
+			var entry: Dictionary = data[key]
+			ids[key] = true
+			for field: String in ["passive", "active"]:
+				var skill: Dictionary = entry.get(field, {})
+				if skill.has("id"):
+					ids[String(skill["id"])] = true
+			for colour: String in entry.get("actives", {}):
+				for skill: Dictionary in entry["actives"][colour]:
+					ids[String(skill["id"])] = true
+	for key: String in Content.table("monsters"):
+		ids[key] = true
+	for key: String in Content.table("races"):
+		ids[key] = true
+	var rifts := Content.table("rifts")
+	for key: String in rifts:
+		for room: Dictionary in (rifts[key].get("map", {}) as Dictionary).get("rooms", []):
+			ids[String(room["id"])] = true
+	for key in Sheet.KEYS:
+		ids.erase(key)          # C9's field names ("attuned") are the contract's words, not content
+	var dir := DirAccess.open("res://sim")
+	var found: Array[String] = []
+	for file in dir.get_files():
+		if not file.ends_with(".gd") or file == "pilot.gd" or file == "pilot_run.gd":
+			continue
+		var lines := FileAccess.get_file_as_string("res://sim/" + file).split("\n")
+		for n in lines.size():
+			var code := lines[n].split("#")[0]
+			for id: String in ids:
+				var quoted := "\"" + id + "\""
+				if not code.contains(quoted):
+					continue
+				# A dictionary key of the same spelling (.get("x", ...), ["x"], has("x")) is a field name.
+				var keyed := code.contains("get(" + quoted) or code.contains("[" + quoted + "]") or code.contains("has(" + quoted)
+				if not keyed:
+					found.append("%s:%d names %s" % [file, n + 1, quoted])
+	_eq(found, [] as Array[String], "no simulation file names a content id")
 
 
 func _test_dodge_and_stamina() -> void:
