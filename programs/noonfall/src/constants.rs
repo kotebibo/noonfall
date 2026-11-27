@@ -22,8 +22,8 @@ pub const WALLET_SEED: &[u8] = b"wallet";
 /// A party holds one to five delvers; the pool fixes the exact size.
 pub const MAX_PARTY_SIZE: usize = 5;
 
-/// Rift classes: SPEC issues every party the same kits, OPEN uses your own character.
-pub const CLASS_SPEC: u8 = 0;
+/// Rift classes: there is only OPEN, where every member brings their own character. The byte
+/// stays in `RiftPool` for the layout (SPEC, 0, was cut on 2026-11-27).
 pub const CLASS_OPEN: u8 = 1;
 
 /// Bands run from 1 to 5.

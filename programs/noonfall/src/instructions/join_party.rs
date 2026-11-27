@@ -6,7 +6,7 @@ use anchor_lang::{
 use crate::{
     constants::*,
     error::NoonfallError,
-    state::{Config, Membership, PartyEntry, PartyJoined, RiftPool},
+    state::{Character, Config, Membership, PartyEntry, PartyJoined, RiftPool},
 };
 
 #[derive(Accounts)]
@@ -37,21 +37,31 @@ pub struct JoinParty<'info> {
     )]
     pub membership: Account<'info, Membership>,
     pub system_program: Program<'info, System>,
+    /// The member's character, checked at entry (C6). Last, so the accounts before it keep
+    /// their places.
+    #[account(seeds = [CHARACTER_SEED, character.asset.as_ref()], bump = character.bump)]
+    pub character: Box<Account<'info, Character>>,
 }
 
-/// Adds a member to a party that still has a free slot and stakes their entry.
+/// Adds a member to a party that still has a free slot and stakes their entry. The member brings
+/// their own character, checked as at entry.
 pub fn handle_join_party(ctx: Context<JoinParty>) -> Result<()> {
     let pool = &mut ctx.accounts.pool;
     pool.require_open(Clock::get()?.unix_timestamp)?;
+    let character = &ctx.accounts.character;
+    character.require_entry(&ctx.accounts.member.key(), pool.band)?;
+    let asset = character.asset;
 
     let party = &mut ctx.accounts.party;
     // Refuses a full party, and counts the party as full when this is its last seat.
-    let (index, full) = party.seat(ctx.accounts.member.key(), pool)?;
+    let (index, full) = party.seat(ctx.accounts.member.key(), asset, pool)?;
 
     let membership = &mut ctx.accounts.membership;
     membership.party = party.key();
     membership.index = index;
     membership.bump = ctx.bumps.membership;
+    membership.character = asset;
+    membership.descents_at_entry = ctx.accounts.character.descents;
 
     // The books are written; now the stake itself moves from the wallet into the pool account.
     // If the wallet cannot pay, the whole instruction is undone.
@@ -71,6 +81,7 @@ pub fn handle_join_party(ctx: Context<JoinParty>) -> Result<()> {
         member_index: index,
         full,
         total_lamports: pool.total_lamports,
+        character: asset,
     });
     Ok(())
 }

@@ -9,7 +9,7 @@ use crate::{
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct PoolParams {
     pub rift_id: u16,
-    /// 0 = SPEC, 1 = OPEN.
+    /// Must be 1 (OPEN).
     pub class: u8,
     /// 1 to 5.
     pub band: u8,
@@ -47,7 +47,7 @@ pub struct CreatePool<'info> {
 
 pub fn handle_create_pool(ctx: Context<CreatePool>, pool_id: u64, params: PoolParams) -> Result<()> {
     require!(
-        params.class <= CLASS_OPEN
+        params.class == CLASS_OPEN
             && (1..=MAX_BAND).contains(&params.band)
             && (1..=MAX_PARTY_SIZE as u8).contains(&params.party_size)
             && params.entry_lamports >= MIN_ENTRY_LAMPORTS
