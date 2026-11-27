@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 8           # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms)
+const SIM_VERSION := 9           # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]
 const MEMBER_KEYS: Array[String] = ["sheet", "slot"]
@@ -37,6 +37,11 @@ var orbs: Array[Orb] = []        # read through orbs_for(slot): an owned orb is 
 var snares: Array[Snare] = []
 var grid: Grid = null
 var layout: Dictionary = {}      # read-only view of a built floor: rooms (px), roles, corridors, rift mouth
+var braziers: Array[Brazier] = []
+var doors: Array[Dictionary] = []   # the Rimehollow's doors: {id, x, y, w, h (tiles), opens, open}
+var first_in: int = -1           # the tick the first delver stepped into the arena
+var seal_tick: int = -1          # the tick the arena sealed
+var first_fire: int = -1         # the arena brazier lit at the seal, by the seed
 var telegraphs: Array[Dictionary] = []
 var events: Array[Dictionary] = []
 
@@ -76,6 +81,8 @@ static func create(config: Dictionary) -> Sim:
 	var starts: Array = s.rift.get("starts", [])
 	if s.rift.has("layout"):
 		starts = s._build_floor(party.size())
+	elif s.rift.has("map"):
+		starts = s._build_map(party.size())
 	for member: Dictionary in party:
 		var slot: int = member["slot"]
 		var d := Delver.from_sheet(slot, Content.ints(member["sheet"]))
@@ -86,6 +93,8 @@ static func create(config: Dictionary) -> Sim:
 	var players := s.delvers.size()
 	if s.rift.has("layout"):
 		s._fill_rooms(players)
+	elif s.rift.has("map"):
+		s._fill_map(players)
 	var spawns: Array = s.rift.get("monsters", [])
 	for index in spawns.size():
 		var spawn: Dictionary = spawns[index]
@@ -180,6 +189,243 @@ func _fill_rooms(players: int) -> void:
 			snares.append(s)
 
 
+## A sealed rift's enrage tick (Sealed Rifts): the 10,800-tick clock starts at the seal or at
+## tick 3,600, whichever comes first, so no attempt passes 14,400 ticks. Without a room budget
+## the enrage is the time limit.
+func enrage_tick() -> int:
+	if not rift.has("room_budget"):
+		return time_limit
+	var start := int(rift["room_budget"])
+	if seal_tick >= 0:
+		start = mini(start, seal_tick)
+	return mini(start + int(rift.get("enrage", 10800)), time_limit)
+
+
+## The delver's hypothermia stage (the Rimehollow's cold table), or {} where there is no cold.
+func cold_stage(d: Delver) -> Dictionary:
+	var cold: Dictionary = rift.get("cold", {})
+	var stage := {}
+	for s: Dictionary in cold.get("stages", []):
+		if d.cold >= int(s["from"]):
+			stage = s
+	return stage
+
+
+func dodge_cost(d: Delver) -> int:
+	return int(cold_stage(d).get("dodge", Delver.DODGE_COST))
+
+
+## The Rimehollow's hand-built map (Rift - The Rimehollow): rooms are open floor, doors are wall
+## until their rule opens them, braziers and pillars are solid tiles. The first lit arena
+## brazier is a layout draw mod 4. Returns the party's start points on the spawn row.
+func _build_map(players: int) -> Array:
+	var map: Dictionary = rift["map"]
+	var w := int(map["w"])
+	var h := int(map["h"])
+	arena_w = w * Grid.TILE
+	arena_h = h * Grid.TILE
+	var open: Array = []
+	var rooms_view: Array = []
+	for r: Dictionary in map["rooms"]:
+		open.append([int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])])
+		rooms_view.append({"id": String(r["id"]), "x": int(r["x"]) * Grid.TILE, "y": int(r["y"]) * Grid.TILE,
+				"w": int(r["w"]) * Grid.TILE, "h": int(r["h"]) * Grid.TILE})
+	grid = Grid.from_open(w, h, open)
+	for door: Dictionary in map["doors"]:
+		var d := door.duplicate()
+		d["open"] = false
+		doors.append(d)
+		if String(d["opens"]) == "always":
+			_set_door(doors.size() - 1, true)
+	for b: Dictionary in map["braziers"]:
+		var z := Brazier.new()
+		z.id = _next_id
+		_next_id += 1
+		z.name = String(b["id"])
+		z.room = String(b["room"])
+		z.tx = int(b["x"])
+		z.ty = int(b["y"])
+		braziers.append(z)
+		grid.set_wall(z.tx, z.ty, true)
+	for p: Array in map["pillars"]:
+		for dy in 2:
+			for dx in 2:
+				grid.set_wall(int(p[0]) + dx, int(p[1]) + dy, true)
+	var arena_fires: Array[int] = []
+	for k in braziers.size():
+		if braziers[k].room == "arena":
+			arena_fires.append(k)
+	first_fire = arena_fires[rng(Rng.STREAM_LAYOUT).below(arena_fires.size())]
+	layout = {"rooms": rooms_view, "doors": doors, "pillars": map["pillars"]}
+	var row := int(map["spawn_row"])
+	var tunnel: Dictionary = map["rooms"][0]
+	var starts: Array = []
+	for slot in players:
+		starts.append({"x": (int(tunnel["x"]) + 1 + slot) * Grid.TILE, "y": row * Grid.TILE + Grid.TILE / 2})
+	return starts
+
+
+## The Yetis on the room's seeded points (each room's list shuffled by the spawns stream, the
+## first points used) and the warden at its start. A room's monsters are one pack.
+func _fill_map(players: int) -> void:
+	var map: Dictionary = rift["map"]
+	var spawns := rng(Rng.STREAM_SPAWNS)
+	var packs: Dictionary = map.get("packs", {})
+	var room_ids: Array = []
+	for r: Dictionary in map["rooms"]:          # the map's own order: tunnel, hall, den, arena
+		if (map["points"] as Dictionary).has(String(r["id"])):
+			room_ids.append(String(r["id"]))
+	for k in room_ids.size():
+		var room := String(room_ids[k])
+		var points: Array = (map["points"][room] as Array).duplicate()
+		for i in range(points.size() - 1, 0, -1):     # Fisher-Yates on the spawns stream
+			var j := spawns.below(i + 1)
+			var tmp: Variant = points[i]
+			points[i] = points[j]
+			points[j] = tmp
+		var used := 0
+		for pack: Dictionary in packs.get(room, []):
+			for _n in mini(pack_size(int(pack.get("count", 1)), players), points.size() - used):
+				var pt: Array = points[used]
+				used += 1
+				var m := Monster.spawn(_next_id, String(pack["kind"]), int(pt[0]) * Grid.TILE + Grid.TILE / 2,
+						int(pt[1]) * Grid.TILE + Grid.TILE / 2, players, "normal")
+				_next_id += 1
+				m.pack = k + 1
+				m.def = m.def.duplicate()
+				m.def["room"] = room
+				monsters.append(m)
+	var warden: Dictionary = map["warden"]
+	var boss := Monster.spawn(_next_id, String(warden["kind"]), int(warden["x"]), int(warden["y"]), players, "warden")
+	_next_id += 1
+	boss.pack = 0
+	monsters.append(boss)
+
+
+func _set_door(index: int, open: bool) -> void:
+	var door := doors[index]
+	door["open"] = open
+	for ty in range(int(door["y"]), int(door["y"]) + int(door["h"])):
+		for tx in range(int(door["x"]), int(door["x"]) + int(door["w"])):
+			grid.set_wall(tx, ty, not open)
+
+
+func _in_room(fx: int, fy: int, room_id: String) -> bool:
+	for r: Dictionary in rift["map"]["rooms"]:
+		if String(r["id"]) == room_id:
+			var tx := Grid.tile_of(fx)
+			var ty := Grid.tile_of(fy)
+			return tx >= int(r["x"]) and tx < int(r["x"]) + int(r["w"]) and ty >= int(r["y"]) and ty < int(r["y"]) + int(r["h"])
+	return false
+
+
+func _room_clear(room_id: String) -> bool:
+	for m in monsters:
+		if m.alive() and String(m.def.get("room", "")) == room_id:
+			return false
+	return true
+
+
+## The Rimehollow each tick: braziers (channels, burning, rest), the cold, the doors, the seal.
+func _step_rift(inputs: PackedByteArray) -> void:
+	var conf: Dictionary = rift.get("braziers", {})
+	var reach := int(conf.get("light_px", 24))
+	for z in braziers:
+		if z.state == Brazier.LIT:
+			z.ticks_left -= 1
+			if z.ticks_left <= 0:
+				z.state = Brazier.SPENT
+				z.ticks_left = int(conf.get("spent", 900))
+				emit({"type": "brazier_out", "id": z.id, "name": z.name})
+		elif z.state == Brazier.SPENT:
+			z.ticks_left -= 1
+			if z.ticks_left <= 0:
+				z.state = Brazier.UNLIT
+	# Lighting: Interact held beside an unlit brazier, standing still, not rolling, not hit.
+	for z in braziers:
+		var keeps := false
+		for d in delvers:
+			var at := d.slot * SimInput.SIZE
+			if at + SimInput.SIZE > inputs.size() or not d.alive() or z.state != Brazier.UNLIT:
+				continue
+			var still := inputs[at] == 0 and d.state == Delver.ST_IDLE and d.hit_tick != tick
+			var interact := (inputs[at + 2] & SimInput.INTERACT) != 0
+			if not (still and interact and Geo.dist2_px(d.x, d.y, z.x(), z.y()) <= reach * reach):
+				continue
+			if z.channel_slot == d.slot or z.channel_slot < 0:
+				if z.channel_slot < 0:
+					z.channel_slot = d.slot
+					z.channel_ticks = 0
+				z.channel_ticks += 1
+				keeps = true
+				if z.channel_ticks >= int(conf.get("channel", 24)):
+					z.light(int(conf.get("burn", 1800)))
+					emit({"type": "brazier_lit", "id": z.id, "name": z.name, "slot": d.slot})
+				break
+		if not keeps:
+			z.channel_slot = -1
+			z.channel_ticks = 0
+	# The cold: beside a lit brazier -6 a tick, anywhere else +2 (+1 with Thick Pelt).
+	var cold: Dictionary = rift.get("cold", {})
+	var heat := int(conf.get("heat_px", 64))
+	for d in delvers:
+		if not d.alive():
+			continue
+		var warm := false
+		for z in braziers:
+			if z.lit() and Geo.dist2_px(d.x, d.y, z.x(), z.y()) <= heat * heat:
+				warm = true
+				break
+		var before := String(cold_stage(d).get("name", ""))
+		if warm:
+			d.cold = maxi(0, d.cold - int(cold.get("loss", 6)))
+		else:
+			var gain := int(cold.get("gain", 2))
+			var pelt := d.passive_of("thick_pelt")
+			if not pelt.is_empty():
+				gain = gain * int(pelt.get("hypothermia_pct", 100)) / 100
+			d.cold = mini(int(cold.get("max", 1200)), d.cold + gain)
+		var stage := cold_stage(d)
+		if String(stage.get("name", "")) != before:
+			emit({"type": "cold", "slot": d.slot, "stage": String(stage.get("name", "")), "stacks": d.cold})
+		if stage.has("fixed"):
+			d.frozen_ticks += 1
+			if d.frozen_ticks % int(stage.get("every", 30)) == 0:
+				_lose_hp(d, int(stage["fixed"]), -1, "hypothermia", true)
+		else:
+			d.frozen_ticks = 0
+	# Doors (rule 7) and the seal.
+	for k in doors.size():
+		var door := doors[k]
+		if bool(door["open"]) or String(door["opens"]) == "always":
+			continue
+		var opens := false
+		match String(door["opens"]):
+			"hall_clear_and_lit":
+				var lit_both := true
+				for z in braziers:
+					if z.room == "hall" and not z.lit():
+						lit_both = false
+				opens = lit_both and _room_clear("hall")
+			"den_clear":
+				opens = _room_clear("den") and seal_tick < 0
+		if opens:
+			_set_door(k, true)
+			emit({"type": "door_open", "door": String(door["id"])})
+	if first_in < 0:
+		for d in delvers:
+			if d.alive() and _in_room(d.x, d.y, "arena"):
+				first_in = tick
+				break
+	if seal_tick < 0 and first_in >= 0 and tick >= first_in + int(rift.get("seal_after", 90)):
+		seal_tick = tick
+		for k in doors.size():
+			if String(doors[k]["id"]) == "den_arena":
+				_set_door(k, false)
+		braziers[first_fire].light(int(conf.get("burn", 1800)))
+		emit({"type": "sealed", "tick_enrage": enrage_tick(), "brazier": braziers[first_fire].name})
+
+
 ## A pack's size for the party (Party Scaling, k = 50): base x (100 + 50 x (players - 1)) / 100.
 static func pack_size(base: int, players: int) -> int:
 	return base * (100 + PACK_K * (players - 1)) / 100
@@ -214,6 +460,8 @@ func step(inputs: PackedByteArray) -> void:
 			Ai.step(self, m)
 	_step_orbs()
 	_step_snares(inputs)
+	if rift.has("map"):
+		_step_rift(inputs)
 	_build_telegraphs()
 	tick += 1
 	_check_outcome()
@@ -317,11 +565,16 @@ func state_hash() -> PackedByteArray:
 	w.i(clear_tick)
 	w.i(spoils_end)
 	w.i(deaths)
+	for door in doors:
+		w.b(bool(door["open"]))
+	w.i(first_in)
+	w.i(seal_tick)
+	w.i(first_fire)
 	for d in delvers:
 		d.write_state(w)
 	# every other entity in id order: each list is in id order, so merge them
-	var lists: Array = [monsters, projectiles, orbs, snares]
-	var at: Array[int] = [0, 0, 0, 0]
+	var lists: Array = [monsters, projectiles, orbs, snares, braziers]
+	var at: Array[int] = [0, 0, 0, 0, 0]
 	while true:
 		var pick := -1
 		for k in lists.size():
@@ -397,8 +650,8 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			if d.guard_lower > 0:
 				d.guard_lower -= 1
 				_walk(d, move, 100)
-			elif (pressed_low & SimInput.DODGE) != 0 and not d.winded and d.root_ticks == 0 and d.stamina30 >= Delver.DODGE_COST * 30:
-				_spend(d, Delver.DODGE_COST)
+			elif (pressed_low & SimInput.DODGE) != 0 and not d.winded and d.root_ticks == 0 and d.stamina30 >= dodge_cost(d) * 30:
+				_spend(d, dodge_cost(d))
 				d.state = Delver.ST_DODGE
 				d.state_ticks = 0
 				d.dodge_dir = SimInput.move_units(move) if move != 0 else aim
@@ -430,7 +683,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 				d.state_ticks = 0
 		Delver.ST_RECOVER:
 			d.state_ticks += 1
-			if d.state_ticks >= d.recovery:
+			if d.state_ticks >= d.recovery + int(cold_stage(d).get("recovery", 0)):
 				d.state = Delver.ST_IDLE
 				d.state_ticks = 0
 		Delver.ST_DODGE:
@@ -474,7 +727,9 @@ func _spend(d: Delver, stamina: int) -> void:
 func _walk(d: Delver, move: int, pct: int) -> void:
 	if move == 0 or d.root_ticks > 0:
 		return
-	var speed := d.slowed(d.speed * pct / 100)
+	var base := d.speed * pct / 100
+	# Rimehollow rule 5: hypothermia's slow and other slows do not add; the larger applies.
+	var speed := mini(d.slowed(base), base * int(cold_stage(d).get("speed", 100)) / 100)
 	if d.winded:
 		speed /= 2
 	_move(d, SimInput.move_units(move), speed)
@@ -1046,6 +1301,10 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 	if element:
 		var res := clampi(d.stat("RES_" + damage_type.to_upper()), -25, 75)
 		amount = maxi(Combat.MIN_DAMAGE, amount * (100 - res) / 100)
+	# Statuses that raise damage taken: hypothermia's cold damage (Damage and Armour step 4).
+	if damage_type == "cold":
+		amount = amount * int(cold_stage(d).get("cold_taken", 100)) / 100
+	d.hit_tick = tick
 	# Owned reductions multiply and never pass x0.5 (Damage and Armour step 5).
 	var keep := 100
 	var pelt := d.passive_of("thick_pelt")
@@ -1293,7 +1552,7 @@ func _check_outcome() -> void:
 		spoils_end = tick + SPOILS_TICKS
 		emit({"type": "spoils", "ticks": SPOILS_TICKS})
 		_release_spoils()
-	elif tick >= time_limit:
+	elif tick >= (enrage_tick() if sealed() else time_limit):
 		outcome = OUT_ENRAGE if sealed() else OUT_TIMEOUT
 		_end()
 
