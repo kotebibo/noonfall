@@ -71,12 +71,52 @@ func _show_menu() -> void:
 		_start_offline(layer, kits))
 	box.add_child(party)
 
+	var host_button := Button.new()
+	host_button.text = "Host online room"
+	host_button.pressed.connect(func() -> void: _open_lobby(layer, OnlineLobby.Mode.HOST))
+	box.add_child(host_button)
+
+	var join_button := Button.new()
+	join_button.text = "Join by room code"
+	join_button.pressed.connect(func() -> void: _open_lobby(layer, OnlineLobby.Mode.JOIN))
+	box.add_child(join_button)
+
 	var hint := Label.new()
 	hint.text = "WASD move · mouse aim · left click attack\nright click guard · space dodge"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
 	box.add_child(hint)
 	solo.grab_focus()
+
+
+func _open_lobby(menu_layer: Node, mode: int) -> void:
+	menu_layer.hide()
+	var lobby := preload("res://scenes/lobby/lobby.tscn").instantiate() as OnlineLobby
+	lobby.configure(mode)
+	add_child(lobby)
+	lobby.run_began.connect(func(client: LockstepClient) -> void:
+		menu_layer.queue_free()
+		lobby.queue_free()
+		_begin_online_run(client))
+	lobby.exited.connect(func() -> void:
+		lobby.queue_free()
+		menu_layer.show())
+
+
+## Hands a LockstepClient that is already open and past `start` to the run tree. The client is
+## reparented, not re-created, so its socket keeps flowing.
+func _begin_online_run(client: LockstepClient) -> void:
+	_run = Node.new()
+	add_child(_run)
+	_run.add_child(client)
+	var input := InputCapture.new()
+	_run.add_child(input)
+	var world := WorldView.new()
+	_run.add_child(world)
+	world.bind(client, input)
+	var hud := Hud.new()
+	_run.add_child(hud)
+	hud.bind(client)
 
 
 func _start_offline(menu_layer: Node, kits: Array[String]) -> void:

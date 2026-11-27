@@ -1,0 +1,618 @@
+class_name OnlineLobby
+extends Control
+## The online lobby (contracts C4 and C5 amended on 2026-11-27, T-014). Wallet sign-in is the
+## only way in: the room routes carry a Bearer session and a character asset, and the relay's
+## lobby and start messages carry sheets, not kits. The scene never fabricates a character and
+## never falls back to a name + kit: without a living character online play is refused.
+##
+## The scene talks to three sister branches:
+##   - chain/T-019 (wallet.gd): sign_in(), living_character(), sign_and_send().
+##   - net/T-038 (lockstep_client.gd): the `refused` signal and sheet-shaped lobby rows.
+##   - chain T-018 / T-020 (pool scene): `res://scenes/pool/pool.tscn` is handed the room code
+##     after a stake room is created, matching the layout of noonfall-alex-wallet.
+
+signal run_began(client: LockstepClient)
+signal exited()
+
+enum Mode { HOST, JOIN }
+enum Stake { PRACTICE, POOL }
+
+const POOL_SCENE_PATH := "res://scenes/pool/pool.tscn"
+
+var _mode: Mode = Mode.HOST
+var _stake: Stake = Stake.PRACTICE
+var _rifts: Array[Dictionary] = []
+var _rift_index: int = 0
+var _pools: Array[Dictionary] = []
+var _pool_index: int = 0
+var _character: Dictionary = {}
+var _client: LockstepClient = null
+var _host_slot: int = 0
+var _refusal: String = ""
+var _busy: bool = false
+
+var _layer: CanvasLayer
+var _version_label: Label
+var _status_label: Label
+var _wallet_label: Label
+var _character_label: Label
+var _code_label: Label
+var _refusal_label: Label
+var _cards_box: VBoxContainer
+var _code_input: LineEdit
+var _rift_button: Button
+var _stake_button: Button
+var _pool_button: Button
+var _action_button: Button
+var _ready_button: Button
+var _start_button: Button
+var _wallet_button: Button
+
+
+func configure(mode: Mode) -> void:
+	_mode = mode
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_build_ui()
+	if not Wallet.connected.is_connected(_on_wallet_connected):
+		Wallet.connected.connect(_on_wallet_connected)
+	if Wallet.has_signal("character_changed") and not Wallet.character_changed.is_connected(_on_character_changed):
+		Wallet.character_changed.connect(_on_character_changed)
+	_load_rifts()
+	_show_entry()
+	_refresh_wallet_label()
+	_refresh_version_label()
+
+
+# ---------- UI construction -------------------------------------------------------------
+
+func _build_ui() -> void:
+	_layer = CanvasLayer.new()
+	add_child(_layer)
+	var root := VBoxContainer.new()
+	root.set_anchors_preset(Control.PRESET_CENTER)
+	root.position = Vector2(-180, -170)
+	root.custom_minimum_size = Vector2(360, 0)
+	root.add_theme_constant_override("separation", 6)
+	_layer.add_child(root)
+
+	var title := Label.new()
+	title.text = "ONLINE LOBBY"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	root.add_child(title)
+
+	_version_label = Label.new()
+	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_version_label.add_theme_font_size_override("font_size", 9)
+	_version_label.modulate = Color(0.7, 0.7, 0.7)
+	root.add_child(_version_label)
+
+	_wallet_label = Label.new()
+	_wallet_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_wallet_label.add_theme_font_size_override("font_size", 10)
+	root.add_child(_wallet_label)
+
+	_character_label = Label.new()
+	_character_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_character_label.add_theme_font_size_override("font_size", 11)
+	root.add_child(_character_label)
+
+	_wallet_button = Button.new()
+	_wallet_button.text = "Sign in with wallet"
+	_wallet_button.pressed.connect(_on_wallet_button_pressed)
+	root.add_child(_wallet_button)
+
+	_rift_button = Button.new()
+	_rift_button.pressed.connect(_cycle_rift)
+	root.add_child(_rift_button)
+
+	_stake_button = Button.new()
+	_stake_button.pressed.connect(_cycle_stake)
+	root.add_child(_stake_button)
+
+	_pool_button = Button.new()
+	_pool_button.pressed.connect(_cycle_pool)
+	root.add_child(_pool_button)
+
+	_code_input = LineEdit.new()
+	_code_input.placeholder_text = "ROOM CODE (4 letters)"
+	_code_input.max_length = 4
+	root.add_child(_code_input)
+
+	_action_button = Button.new()
+	_action_button.pressed.connect(_on_action_pressed)
+	root.add_child(_action_button)
+
+	_code_label = Label.new()
+	_code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_code_label.add_theme_font_size_override("font_size", 20)
+	root.add_child(_code_label)
+
+	_cards_box = VBoxContainer.new()
+	_cards_box.add_theme_constant_override("separation", 3)
+	root.add_child(_cards_box)
+
+	_ready_button = Button.new()
+	_ready_button.text = "Ready"
+	_ready_button.toggle_mode = true
+	_ready_button.toggled.connect(_on_ready_toggled)
+	root.add_child(_ready_button)
+
+	_start_button = Button.new()
+	_start_button.text = "Start run (host)"
+	_start_button.pressed.connect(func() -> void:
+		if _client != null:
+			_client.start_run())
+	root.add_child(_start_button)
+
+	_refusal_label = Label.new()
+	_refusal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_refusal_label.add_theme_font_size_override("font_size", 11)
+	_refusal_label.modulate = Color(1.0, 0.55, 0.55)
+	root.add_child(_refusal_label)
+
+	_status_label = Label.new()
+	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_label.add_theme_font_size_override("font_size", 10)
+	root.add_child(_status_label)
+
+	var back := Button.new()
+	back.text = "Back to menu"
+	back.pressed.connect(_on_back_pressed)
+	root.add_child(back)
+
+
+func _show_entry() -> void:
+	_code_input.visible = _mode == Mode.JOIN
+	_rift_button.visible = _mode == Mode.HOST
+	_stake_button.visible = _mode == Mode.HOST
+	_pool_button.visible = _mode == Mode.HOST and _stake == Stake.POOL
+	_set_lobby_controls_visible(false)
+	_code_label.text = ""
+	_refusal_label.text = ""
+	_refresh_rift_button()
+	_refresh_stake_button()
+	_refresh_pool_button()
+	_refresh_action_button()
+
+
+func _set_lobby_controls_visible(in_lobby: bool) -> void:
+	_cards_box.visible = in_lobby
+	_ready_button.visible = in_lobby
+	_start_button.visible = in_lobby and _is_host()
+	if in_lobby:
+		_rift_button.visible = false
+		_stake_button.visible = false
+		_pool_button.visible = false
+		_code_input.visible = false
+		_action_button.visible = false
+		_wallet_button.visible = false
+	else:
+		_action_button.visible = true
+		_wallet_button.visible = true
+
+
+# ---------- Wallet and character --------------------------------------------------------
+
+func _on_wallet_button_pressed() -> void:
+	if _busy:
+		return
+	_busy = true
+	_status_label.text = "Opening the wallet..."
+	if not Wallet.is_connected_to_wallet():
+		Wallet.connect_wallet()
+		# `connected` callback will be fired by the wallet autoload once the browser accepts.
+		_busy = false
+		return
+	var ok: bool = await Wallet.sign_in()
+	_busy = false
+	if not ok:
+		_status_label.text = "Sign-in refused by the wallet."
+		return
+	await _refresh_character()
+	_status_label.text = "Signed in."
+
+
+func _on_wallet_connected(_public_key: String) -> void:
+	_refresh_wallet_label()
+	# Chain the sign-in so the session is ready before the room call; the autoload keeps it.
+	var ok: bool = await Wallet.sign_in()
+	if ok:
+		await _refresh_character()
+	_refresh_action_button()
+
+
+func _on_character_changed(_asset: String) -> void:
+	await _refresh_character()
+
+
+func _refresh_character() -> void:
+	if not Wallet.is_connected_to_wallet():
+		_character = {}
+	else:
+		_character = await Wallet.living_character()
+	_refresh_character_label()
+	_refresh_action_button()
+
+
+func _refresh_character_label() -> void:
+	if _character.is_empty():
+		_character_label.text = "No living character — roll one on the Character screen (T-042)."
+		_character_label.modulate = Color(1.0, 0.55, 0.55)
+		return
+	var race_s := str(_character.get("race", "?"))
+	var class_s := str(_character.get("class", "?"))
+	var level := int(_character.get("level", 1))
+	var cname := str(_character.get("name", "Delver"))
+	_character_label.text = "%s · %s %s · lvl %d" % [cname, race_s.capitalize(), class_s.capitalize(), level]
+	_character_label.modulate = Color(0.85, 0.95, 0.85)
+
+
+func _refresh_wallet_label() -> void:
+	if not Wallet.is_available():
+		_wallet_label.text = "Online needs a browser wallet (web build only)."
+		_wallet_button.disabled = true
+		_wallet_button.text = "No wallet on this build"
+		return
+	if not Wallet.is_connected_to_wallet():
+		_wallet_label.text = "Wallet not connected."
+		_wallet_button.disabled = false
+		_wallet_button.text = "Connect wallet"
+		return
+	var key := Wallet.public_key
+	_wallet_label.text = "Wallet %s...%s%s" % [key.substr(0, 4), key.substr(key.length() - 4, 4),
+		"  (signed in)" if _is_signed_in() else ""]
+	_wallet_button.disabled = _is_signed_in()
+	_wallet_button.text = "Signed in" if _is_signed_in() else "Sign in"
+
+
+func _is_signed_in() -> bool:
+	return Wallet.get("session") != null and str(Wallet.get("session")) != ""
+
+
+func _refresh_version_label() -> void:
+	var sha := str(ProjectSettings.get_setting("application/config/version", ""))
+	# A short SHA is seven hex characters; show whatever the build wrote, or "dev" when empty.
+	_version_label.text = "build %s" % (sha if not sha.is_empty() else "dev")
+
+
+# ---------- Rift / stake / pool pickers -------------------------------------------------
+
+func _load_rifts() -> void:
+	_rifts.clear()
+	var table := Content.table("rifts")
+	var keys := table.keys()
+	keys.sort()
+	for key: String in keys:
+		var r: Dictionary = table[key]
+		_rifts.append({"id": key, "number": int(r.get("number", 0)), "name": str(r.get("name", key))})
+
+
+func _refresh_rift_button() -> void:
+	if _rifts.is_empty():
+		_rift_button.text = "Rift: training"
+		return
+	var r: Dictionary = _rifts[_rift_index]
+	_rift_button.text = "Rift: %s" % str(r.get("name", "?"))
+
+
+func _cycle_rift() -> void:
+	if _rifts.is_empty():
+		return
+	_rift_index = (_rift_index + 1) % _rifts.size()
+	_refresh_rift_button()
+
+
+func _refresh_stake_button() -> void:
+	_stake_button.text = "Stake: Practice" if _stake == Stake.PRACTICE else "Stake: Pool"
+
+
+func _cycle_stake() -> void:
+	_stake = Stake.POOL if _stake == Stake.PRACTICE else Stake.PRACTICE
+	_refresh_stake_button()
+	_pool_button.visible = _stake == Stake.POOL
+	if _stake == Stake.POOL and _pools.is_empty():
+		await _reload_pools()
+	_refresh_pool_button()
+	_refresh_action_button()
+
+
+func _reload_pools() -> void:
+	_pools.clear()
+	_pool_index = 0
+	var res: Dictionary = await Api.get_json("/api/pools")
+	if not bool(res.get("ok", false)):
+		return
+	var data: Variant = res.get("data")
+	if data is Array:
+		for p: Variant in data:
+			if p is Dictionary:
+				_pools.append(p as Dictionary)
+
+
+func _refresh_pool_button() -> void:
+	if _pools.is_empty():
+		_pool_button.text = "No pools open"
+		_pool_button.disabled = true
+		return
+	var p: Dictionary = _pools[_pool_index]
+	_pool_button.disabled = false
+	_pool_button.text = "Pool #%s · band %s · %s lamports" % [
+		str(p.get("id", "?")), str(p.get("band", "?")), str(p.get("entryLamports", "?"))]
+
+
+func _cycle_pool() -> void:
+	if _pools.is_empty():
+		return
+	_pool_index = (_pool_index + 1) % _pools.size()
+	_refresh_pool_button()
+
+
+func _refresh_action_button() -> void:
+	var enabled := Wallet.is_available() and Wallet.is_connected_to_wallet() and _is_signed_in() and not _character.is_empty() and not _busy
+	if _mode == Mode.HOST:
+		_action_button.text = "Create room" if _stake == Stake.PRACTICE else "Create and stake"
+		enabled = enabled and not _rifts.is_empty() and (_stake == Stake.PRACTICE or not _pools.is_empty())
+	else:
+		_action_button.text = "Join room"
+	_action_button.disabled = not enabled
+
+
+# ---------- Room create / join ----------------------------------------------------------
+
+func _on_action_pressed() -> void:
+	if _busy:
+		return
+	_busy = true
+	_refusal_label.text = ""
+	_status_label.text = "Contacting server..."
+	_refresh_action_button()
+	if _mode == Mode.HOST:
+		await _create_room()
+	else:
+		await _join_room()
+	_busy = false
+	_refresh_action_button()
+
+
+func _create_room() -> void:
+	var rift_number: int = int(_rifts[_rift_index].get("number", 0)) if not _rifts.is_empty() else 0
+	var practice := _stake == Stake.PRACTICE
+	var body: Dictionary = {
+		"rift": rift_number,
+		"character": str(_character.get("asset", "")),
+		"practice": practice,
+	}
+	var res := await _bearer_post("/api/rooms", body)
+	if not _handle_response_or_refusal(res):
+		return
+	var data: Dictionary = res.get("data", {}) as Dictionary
+	var code := str(data.get("code", ""))
+	var token := str(data.get("token", ""))
+	if code.is_empty() or token.is_empty():
+		_status_label.text = "Server did not return a room."
+		return
+	if not practice:
+		if not await _stake_room(code):
+			return
+	_open_client(code, token)
+
+
+func _stake_room(code: String) -> bool:
+	if _pools.is_empty():
+		_status_label.text = "No pools open."
+		return false
+	var pool_id: String = str(_pools[_pool_index].get("id", ""))
+	var body: Dictionary = {
+		"room": code,
+		"wallet": Wallet.public_key,
+		"character": str(_character.get("asset", "")),
+	}
+	var res := await _bearer_post("/api/pools/%s/enter" % pool_id, body)
+	if not _handle_response_or_refusal(res):
+		return false
+	var data: Dictionary = res.get("data", {}) as Dictionary
+	var tx := str(data.get("transaction", ""))
+	if tx.is_empty():
+		_status_label.text = "Server did not return a stake transaction."
+		return false
+	_status_label.text = "Sign the stake transaction..."
+	var sig := await Wallet.sign_and_send(tx)
+	if sig.is_empty():
+		_status_label.text = "Stake cancelled."
+		return false
+	# The pool screens (chain lane) will drive the standings view from here. We keep playing
+	# the lobby so the host can start the run as soon as the party is full.
+	if ResourceLoader.exists(POOL_SCENE_PATH):
+		# The scene is not instantiated from the lobby in the slice: it is reached from the
+		# main menu once rolled. The path is agreed so the pool lane can wire its own flow.
+		pass
+	return true
+
+
+func _join_room() -> void:
+	var code := _code_input.text.strip_edges().to_upper()
+	if code.length() != 4:
+		_status_label.text = "Room codes are four letters."
+		return
+	var res := await _bearer_post("/api/rooms/%s/join" % code, {
+		"character": str(_character.get("asset", "")),
+	})
+	if not _handle_response_or_refusal(res):
+		return
+	var data: Dictionary = res.get("data", {}) as Dictionary
+	var token := str(data.get("token", ""))
+	if token.is_empty():
+		_status_label.text = "Server did not return a token."
+		return
+	_open_client(code, token)
+
+
+# ---------- LockstepClient hook-up ------------------------------------------------------
+
+func _open_client(code: String, token: String) -> void:
+	_client = LockstepClient.new()
+	add_child(_client)
+	_client.joined.connect(_on_joined)
+	_client.lobby_changed.connect(_on_lobby_changed)
+	_client.started.connect(_on_started)
+	_client.failed.connect(_on_failed)
+	_client.run_closed.connect(_on_run_closed)
+	# The `refused` signal arrives with net/T-038; connect only when the sister branch has
+	# landed so the lobby works through the rollout.
+	if _client.has_signal("refused"):
+		_client.connect("refused", Callable(self, "_on_refused"))
+	_client.open(code, token)
+	_code_label.text = "Room " + code
+	_status_label.text = "Opening relay..."
+	_set_lobby_controls_visible(true)
+
+
+func _on_joined(room_code: String, slot: int) -> void:
+	_code_label.text = "Room %s · slot %d" % [room_code, slot]
+	_status_label.text = "In lobby."
+
+
+func _on_lobby_changed(players: Array[Dictionary], host: int) -> void:
+	_host_slot = host
+	_refusal_label.text = ""
+	_redraw_cards(players)
+	_start_button.visible = _is_host()
+
+
+func _redraw_cards(players: Array[Dictionary]) -> void:
+	for child in _cards_box.get_children():
+		child.queue_free()
+	for p in players:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var slot_num := int(p.get("slot", -1))
+		var is_me := _client != null and slot_num == _client.local_slot
+		var is_host := slot_num == _host_slot
+		var crown := "★" if is_host else "·"
+		var head := Label.new()
+		head.text = "%s %d" % [crown, slot_num]
+		head.custom_minimum_size = Vector2(32, 0)
+		row.add_child(head)
+		var name_label := Label.new()
+		var tag := " (me)" if is_me else ""
+		name_label.text = "%s%s" % [str(p.get("name", "")), tag]
+		name_label.custom_minimum_size = Vector2(110, 0)
+		row.add_child(name_label)
+		var detail := Label.new()
+		detail.text = _character_text(p)
+		detail.custom_minimum_size = Vector2(140, 0)
+		row.add_child(detail)
+		var ready_mark := Label.new()
+		ready_mark.text = "READY" if p.get("ready") == true else "..."
+		row.add_child(ready_mark)
+		_cards_box.add_child(row)
+
+
+func _character_text(p: Dictionary) -> String:
+	# C4 (amended) gives race, class and level. The current foundation lobby row has only
+	# `kit`, which is not a playable character: show it as a placeholder so the party sees
+	# the slot, but it will never pass the start check without net/T-038 landed.
+	if p.has("race") and p.has("class"):
+		var level := int(p.get("level", 1))
+		return "%s %s · lvl %d" % [str(p.get("race", "?")).capitalize(), str(p.get("class", "?")).capitalize(), level]
+	return "[awaiting sheets]"
+
+
+func _on_ready_toggled(pressed: bool) -> void:
+	if _client != null:
+		_client.set_ready(pressed)
+
+
+func _on_started(_sim: Sim) -> void:
+	_status_label.text = "Run started."
+	var driver := _client
+	_client = null
+	driver.get_parent().remove_child(driver)
+	run_began.emit(driver)
+
+
+func _on_failed(reason: String) -> void:
+	_status_label.text = "Connection lost: " + reason
+	_set_lobby_controls_visible(false)
+	if _client != null:
+		_client.queue_free()
+		_client = null
+
+
+func _on_refused(reason: String) -> void:
+	_refusal = reason
+	_refusal_label.text = "Refused: " + reason
+	# The relay keeps the room a lobby on a refusal; let the player try again or leave.
+	if _ready_button.button_pressed:
+		_ready_button.set_pressed_no_signal(false)
+		if _client != null:
+			_client.set_ready(false)
+
+
+func _on_run_closed(_run_id: String, _ticks: int, reason: String) -> void:
+	_status_label.text = "Run closed: " + reason
+
+
+func _on_back_pressed() -> void:
+	if _client != null:
+		_client.close()
+		_client = null
+	exited.emit()
+
+
+# ---------- HTTP with Bearer ------------------------------------------------------------
+
+## Api.post_json does not take headers; the C5 room routes need `authorization: Bearer <session>`.
+## This helper runs one request with the header attached, keeping the autoload untouched.
+func _bearer_post(path: String, body: Dictionary) -> Dictionary:
+	return await _bearer_request(HTTPClient.METHOD_POST, path, body)
+
+
+func _bearer_request(method: HTTPClient.Method, path: String, body: Dictionary) -> Dictionary:
+	var http := HTTPRequest.new()
+	add_child(http)
+	var headers := PackedStringArray(["Content-Type: application/json"])
+	var session := str(Wallet.get("session") if Wallet.get("session") != null else "")
+	if not session.is_empty():
+		headers.append("Authorization: Bearer " + session)
+	var payload := "" if method == HTTPClient.METHOD_GET else JSON.stringify(body)
+	var url := str(Api.base_url) + path
+	var err := http.request(url, headers, method, payload)
+	if err != OK:
+		http.queue_free()
+		return {"ok": false, "status": 0, "data": null}
+	var result: Array = await http.request_completed
+	http.queue_free()
+	var status: int = result[1]
+	var raw: PackedByteArray = result[3]
+	return {"ok": status >= 200 and status < 300, "status": status, "data": JSON.parse_string(raw.get_string_from_utf8())}
+
+
+func _handle_response_or_refusal(response: Dictionary) -> bool:
+	if bool(response.get("ok", false)):
+		return true
+	_status_label.text = _http_error(response)
+	return false
+
+
+func _http_error(response: Dictionary) -> String:
+	var status := int(response.get("status", 0))
+	var data: Variant = response.get("data")
+	var message := ""
+	if data is Dictionary:
+		message = str((data as Dictionary).get("error", ""))
+	match status:
+		0: return "No connection to the server."
+		401: return "Sign in with a wallet before opening a room."
+		403: return "Wallet does not own that character: %s" % message
+		404: return "That room does not exist."
+		409: return "Refused: %s" % message
+		_: return "Server said %d: %s" % [status, message]
+
+
+func _is_host() -> bool:
+	return _client != null and _client.is_host()
