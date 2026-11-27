@@ -21,12 +21,7 @@ const ATTACK_CUFF := -1          # attack_index for the shooter's cuff
 const ATTACK_SNARE := -2         # attack_index for Lay Snare
 
 const RADIUS := 8                # default body radius in pixels
-const HARD_CONTROL_IMMUNE := 90  # after a Root ends, no Root for 90 ticks (Status Effects)
-const NUMB_SLOW_PCT := 20
 const NUMB_BASE_TICKS := 45      # Numb's base length (Status Effects)
-const SLOW_CAP_PCT := 50
-const CHILL_SLOW_PCT := 30
-const POISON_EVERY := 15
 
 # identity (fixed at creation)
 var id: int = 0
@@ -50,9 +45,7 @@ var state: int = ST_IDLE
 var state_ticks: int = 0
 var target: int = -1             # slot of the delver it is fighting, or -1
 var threat: Array[int] = []      # one entry per party slot: damage removed
-var root_ticks: int = 0          # Root: no movement; may still strike
-var root_immune: int = 0         # ticks of Root immunity left
-var numb_ticks: int = 0          # Numb: -20% move speed (half for wardens and lords)
+var st := Status.new()           # Status Effects (status.gd): the same table as a delver's
 var table: int = 0               # bit per slot: delvers in its threat table
 var pattern: int = 0             # index of the next attack of the pattern
 var attack_index: int = 0        # the attack under way (ATTACK_CUFF, ATTACK_SNARE)
@@ -71,11 +64,6 @@ var back_off_cd: int = 0
 var snare_used: bool = false
 var ring: int = -1               # the lunger's place on the ring of 8, or -1
 var path: Array[int] = []        # tile keys still to walk (Grid)
-var chill_ticks: int = 0         # Chill: -30% move speed (half for wardens and lords)
-var poison_ticks: int = 0        # light poison from a delver's Tainted Shot
-var poison_age: int = 0
-var poison_slot: int = -1        # the delver whose poison it is: the kill is theirs
-var stun_immune: int = 0         # a stun, and 90 ticks after it, admit no new stun
 var pinned_ticks: int = 0        # a taunt pins the monster to its taunter (Threat rule 7)
 # a warden's pattern (warden.gd)
 var w_started: bool = false      # the fight clock has started
@@ -142,79 +130,56 @@ func in_table(slot: int) -> bool:
 	return (table >> slot) & 1 == 1
 
 
-## A status length after resistance: base x (100 - R) / 100, never below 25% of base (Status Effects).
-static func status_length(base: int, resist_pct: int) -> int:
-	return maxi(base * 25 / 100, base * (100 - clampi(resist_pct, 0, 100)) / 100)
+## A status from a delver (`slot`) for `base` ticks. Returns [the status that took hold, its
+## ticks], or ["", 0].
+func afflict(status: String, base: int, slot: int) -> Array:
+	return st.afflict(self, status, base, "", slot)
 
 
-## Roots for `base` ticks unless immune. Wardens and lords are immune to hard control; a variant
-## or a Named takes it for half. MR resists at MR / 2 percent. True when it took hold.
-func root(base: int) -> bool:
-	if boss() or root_immune > 0:
-		return false
-	var ticks := status_length(base, int(def.get("mr", 0)) / 2)
-	if role == "variant" or role == "named":
-		ticks /= 2
-	root_ticks = maxi(root_ticks, ticks)
-	return true
-
-
-## Numb for `base` ticks; a family that resists poison halves it (Family - Goblins).
-func numb(base: int) -> void:
-	var ticks := base / 2 if (def.get("resist", []) as Array).has("poison") else base
-	numb_ticks = maxi(numb_ticks, ticks)
-
-
-## Chill for `base` ticks; a family that resists cold (the rime) halves it.
-func chill(base: int) -> void:
-	var ticks := base / 2 if (def.get("resist", []) as Array).has("cold") else base
-	chill_ticks = maxi(chill_ticks, ticks)
-
-
-## Light poison for `base` ticks from a delver; a family that resists poison halves it. It
-## refreshes, never stacks.
-func poison(base: int, slot: int) -> void:
-	var ticks := base / 2 if (def.get("resist", []) as Array).has("poison") else base
-	if poison_ticks == 0:
-		poison_age = 0
-	poison_ticks = maxi(poison_ticks, ticks)
-	poison_slot = slot
-
-
-## A stun for `base` ticks (a variant or Named: `half`). Wardens and lords are immune, and no
-## stun lands within 90 ticks of the last one ending. MR resists at MR / 2 percent.
-func stun_length(base: int, half: int) -> int:
-	if boss() or stun_immune > 0:
+## A status's length on this monster (Status Effects): MR or PR from monsters.json; a warden or
+## lord is immune to hard control; a variant or Named takes hard control for half; a family
+## that resists the status's element halves it and one immune to it never receives it.
+func length_of(r: Dictionary, base: int) -> int:
+	var hard := int(r.get("hard", 0)) == 1
+	var element := String(r.get("element", ""))
+	if (hard and boss()) or (not element.is_empty() and (def.get("immune", []) as Array).has(element)):
 		return 0
-	var ticks := status_length(half if role == "variant" or role == "named" else base, int(def.get("mr", 0)) / 2)
-	stun_immune = ticks + HARD_CONTROL_IMMUNE
-	return ticks
+	var at: Dictionary = r.get("immune_at", {})
+	if not at.is_empty() and status_stat(String(at["stat"])) >= int(at["at"]):
+		return 0
+	var spec: Dictionary = r.get("resist", {})
+	var n := Status.resisted(r, base, status_stat(String(spec["stat"])) if not spec.is_empty() else 0)
+	if hard and (role == "variant" or role == "named"):
+		n /= 2
+	if not element.is_empty() and (def.get("resist", []) as Array).has(element):
+		n /= 2
+	return n
 
 
-## Move speed after slows, in pixels per second: they add to -50%; wardens take them at half.
+## A monster's resisting stats: MR and PR from its row; element resistance is its family's.
+func status_stat(code: String) -> int:
+	match code:
+		"MR":
+			return int(def.get("mr", 0))
+		"PR":
+			return int(def.get("pr", 0))
+	return 0
+
+
+func rooted() -> bool:
+	return st.stops("move")
+
+
+## Move speed after slows, in pixels per second: they add to -50%; wardens and lords take them
+## at half strength.
 func move_speed() -> int:
-	var slow := 0
-	if numb_ticks > 0:
-		slow += NUMB_SLOW_PCT / 2 if boss() else NUMB_SLOW_PCT
-	if chill_ticks > 0:
-		slow += CHILL_SLOW_PCT / 2 if boss() else CHILL_SLOW_PCT
-	return int(def.get("speed", 48)) * (100 - mini(slow, SLOW_CAP_PCT)) / 100
+	return int(def.get("speed", 48)) * (100 - mini(st.slow_pct(0, boss()), Status.SLOW_CAP_PCT)) / 100
 
 
-## Counts statuses down by one tick; called once per tick after the monster acts.
+## Counts statuses other than damage over time down by one tick; called once per tick after
+## the monster acts. Pulses tick at the start of the step (Sim._monster_pulses).
 func tick_statuses() -> void:
-	if root_ticks > 0:
-		root_ticks -= 1
-		if root_ticks == 0:
-			root_immune = HARD_CONTROL_IMMUNE
-	elif root_immune > 0:
-		root_immune -= 1
-	if numb_ticks > 0:
-		numb_ticks -= 1
-	if chill_ticks > 0:
-		chill_ticks -= 1
-	if stun_immune > 0:
-		stun_immune -= 1
+	st.tick(Status.OTHERS, 1, 0)
 	if pinned_ticks > 0:
 		pinned_ticks -= 1
 
@@ -231,9 +196,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(target)
 	for t in threat:
 		w.i(t)
-	w.i(root_ticks)
-	w.i(root_immune)
-	w.i(numb_ticks)
+	st.write_state(w)
 	w.i(table)
 	w.i(pattern)
 	w.i(attack_index)
@@ -254,11 +217,6 @@ func write_state(w: StateWriter) -> void:
 	w.i(path.size())
 	for k in path:
 		w.i(k)
-	w.i(chill_ticks)
-	w.i(poison_ticks)
-	w.i(poison_age)
-	w.i(poison_slot)
-	w.i(stun_immune)
 	w.i(pinned_ticks)
 	w.b(w_started)
 	w.i(w_phase)
