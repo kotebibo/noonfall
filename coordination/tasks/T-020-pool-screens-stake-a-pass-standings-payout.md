@@ -2,7 +2,7 @@
 id: T-020
 title: "Pool screens with own characters: stake, standings, payout"
 lane: chain
-status: review
+status: blocked
 owner: "alex+claude"
 claimed: 2026-11-27 20:37 UTC
 touches: [game/scenes/pool/]
@@ -20,3 +20,4 @@ Meets C5 (pool routes with entryLevel, levelCap and bestGrade). The three screen
 ## Notes
 
 - 2026-11-27 19:21 UTC: Rewritten by the lead for the change order of 2026-11-27 (SPEC cut; levelling and setup are the core; characters on chain from the roll; contracts C1, C3 to C8 amended and C9 to C11 added). Old title: Pool screens: stake a pass, standings, payout. Entrants bring their own characters; loaned to Alex.
+- 2026-11-27 21:10 UTC: Stake-band validation, standings and the payout receipt UI are integrated. A live payout needs T-018/T-035.

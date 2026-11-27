@@ -25,6 +25,7 @@ import type { ResimResult } from "../../src/net/verify.ts";
 export const VECTORS_DIR = fileURLToPath(new URL("../../../docs/vectors/", import.meta.url));
 
 export interface VectorRun {
+  rift?: number;
   file: string;
   fileBytes: number;
   headerHash: string;

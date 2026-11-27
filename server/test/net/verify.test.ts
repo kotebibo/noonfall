@@ -32,7 +32,7 @@ function finishedFrom(run: VectorRun, sheetsPath: string): FinishedRun {
     sheetsPath,
     inputHash: result.inputHash,
     seed: run.seed,
-    rift: 0,
+    rift: run.rift ?? 0,
     practice: true,
     players: run.sheets.map((sheetId, slot) => ({ slot, name: `P${slot}`, character: sheetId, wallet: "" })),
     sheets: run.sheets.map((id) => baseline(id)!),

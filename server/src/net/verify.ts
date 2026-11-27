@@ -150,10 +150,7 @@ export interface VerifyOptions {
   resim?: Resim;
 }
 
-/**
- * Judges a finished run and stores the verdict. Never rejects: a failure of the re-run itself is
- * a void run. Hands the chain work to the durable queue (which may retry for a long time).
- */
+/** Check the NFL header and paced rows before running Godot or recording a descent. */
 export function attemptRefusal(finished: FinishedRun): string | undefined {
   if (finished.practice) return undefined;
   if (!finished.seedCommit) return "the run record has no seed commitment";
@@ -185,6 +182,10 @@ export function attemptRefusal(finished: FinishedRun): string | undefined {
   return checkAttemptBound(span, decoded, rift);
 }
 
+/**
+ * Judges a finished run and stores the verdict. Never rejects: a failure of the re-run itself is
+ * a void run. Hands the chain work to the durable queue (which may retry for a long time).
+ */
 export async function verifyRun(finished: FinishedRun, store: RunStore, options: VerifyOptions = {}): Promise<RunRecord> {
   const doResim = options.resim ?? resim;
   const started = performance.now();

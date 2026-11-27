@@ -15,6 +15,8 @@ func _init() -> void:
 		{"name": "training_solo", "sheets": ["striker_b1"], "seed_tag": 101},
 		{"name": "training_trio", "sheets": ["vanguard_b1", "striker_b1", "ranger_b1"], "seed_tag": 102},
 		{"name": "training_five", "sheets": ["vanguard_b1", "striker_b1", "ranger_b1", "striker_b1", "vanguard_b1"], "seed_tag": 103},
+		{"name": "caves_solo", "sheets": ["striker_b1"], "seed_tag": 104, "rift": 2},
+		{"name": "rimehollow_trio", "sheets": ["vanguard_b1", "striker_b1", "ranger_b1"], "seed_tag": 105, "rift": 1},
 	]
 	for c: Dictionary in cases:
 		var ids: Array[String] = []
@@ -25,13 +27,15 @@ func _init() -> void:
 		for slot in ids.size():
 			sheets.append(Content.baseline(ids[slot]))
 			party.append({"slot": slot, "sheet": sheets[slot]})
-		var sim := Sim.create({"seed": seed, "rift": 0, "party": party})
+		var rift := int(c.get("rift", 0))
+		var sim := Sim.create({"seed": seed, "rift": rift, "party": party})
 		var log := Nfl.new()
 		log.sim_version = Sim.SIM_VERSION
 		log.players = ids.size()
 		log.seed = seed
+		log.rift = rift
 		log.sheet_hashes = sim.sheet_hashes()
-		while not sim.is_over() and sim.tick < 6000:
+		while not sim.is_over() and sim.tick < 20000:
 			var row := Pilot.row(sim)
 			log.add_row(row)
 			sim.step(row)
@@ -44,7 +48,7 @@ func _init() -> void:
 		for h in log.sheet_hashes:
 			hashes.append(h.hex_encode())
 		vectors.append({
-			"file": String(c["name"]) + ".nfl", "sheets": ids, "seed": seed.hex_encode(), "players": ids.size(),
+			"file": String(c["name"]) + ".nfl", "sheets": ids, "seed": seed.hex_encode(), "players": ids.size(), "rift": rift,
 			"fileBytes": bytes.size(), "headerHash": Nfl._sha(log.header_bytes()).hex_encode(),
 			"sheetHashes": hashes, "result": result,
 		})

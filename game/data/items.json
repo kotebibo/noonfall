@@ -31,5 +31,9 @@
   },
   "ration": {
     "number": 9, "name": "Ration", "kind": "consumable", "tier": 1, "asset": 0, "satiety": 400, "weight": 1000
+  },
+  "rimeseal_ring": {
+    "number": 9311, "name": "Rimeseal Ring", "kind": "relic", "tier": 4, "asset": 1, "slot": "trinket",
+    "cooldown": 1800, "seal_ticks": 300, "within": 150, "drawback": { "RES_FIRE": -10 }, "life": 80
   }
 }

@@ -2,7 +2,7 @@
 id: T-012
 title: "Reconnect and catch-up, absent and dropped slots, background tabs"
 lane: net
-status: in-progress
+status: review
 owner: "alex+claude"
 claimed: 2026-11-27 20:32 UTC
 touches: [server/src/net/relay.ts, game/net/lockstep_client.gd]
@@ -15,7 +15,7 @@ The rules in the design note Desync and Disconnect Rules: absent after 90 silent
 
 ## Definition of done
 
-- [x] Killing and restarting a client mid-run ends in a verified run with that character's result written
+- [ ] Killing and restarting a client mid-run ends in a verified run with that character's result written
 
 ## Notes
 
@@ -30,3 +30,4 @@ The rules in the design note Desync and Disconnect Rules: absent after 90 silent
 - Devnet dependency: none. The chain seam is untouched; T-040 (descent hooks) and T-013 (per-attempt HMAC seed) are not required. The result write path still uses the relay's random run seed as placed by T-039.
 - Browser entry point persistence (sessionStorage {code, token}) belongs to T-014 (the inbox/client message from 2026-11-27 states the helper contract: `open(code, token, server)` as already defined). No lobby UI changed in this task.
 - Follow-ups: T-040 will plumb the descent lock through the reconnect path (nothing to change in net); T-013 will swap the run seed.
+- 2026-11-27 21:09 UTC: Three real Godot clients completed 5,400 ticks after slot 1 was killed at tick 61 and relaunched with the same room token. All final hashes matched the independent headless verifier. A real devnet record requires T-033/T-035.

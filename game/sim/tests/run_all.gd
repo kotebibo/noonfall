@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "982433b8637d7ec3e4a179faae3391b07b2105cb964c6f6b913e0bac97b50443"
+const GOLDEN_HASH := "b6365f3e9d624feb0aeaca0bcbb05a3ca073a18ee9dfdcf05fef7e52fbdb4f6b"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -38,13 +38,21 @@ func _init() -> void:
 		"monster_numbers", "pack_sizes", "goblin", "attack_slots", "goblin_snare", "leash_search_return",
 		"goblin_slinger", "razorhound", "yeti", "staggers", "walls_and_paths", "essence_table", "essence_lines",
 		"essence_bar", "snare_trap", "soft_step", "lunge", "frost_slam", "winter_howl", "glacier_charge",
-		"essence_passives", "soul_power", "actives_in_the_yard", "dodge_and_stamina",
+		"essence_passives", "soul_power", "actives_in_the_yard", "caves_example_walk", "caves_layouts",
+		"caves_packs", "caves_meet_all_three", "caves_timer", "rimehollow_map", "hypothermia", "braziers",
+		"doors_and_seal", "rimehollow_spoils", "rimehollow_walk", "hoarfang_health", "hoarfang_rotation",
+		"hoarfang_phases", "hoarfang_charge", "hoarfang_icefall", "hoarfang_howl", "hoarfang_enrage",
+		"hoarfang_loot", "hoarfang_never_dodging", "dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
 	]:
 		_current = test
 		var before := _failures.size()
+		var checks_before := _checks
 		call("_test_" + test)
+		# A test that ran no checks did not run: a script it calls failed to compile.
+		if _checks == checks_before:
+			_failures.append("%s: ran no checks (a script it calls failed to load?)" % test)
 		print("%s  %s" % ["ok  " if _failures.size() == before else "FAIL", test])
 	if _failures.is_empty():
 		print("ALL SIM TESTS PASSED (%d checks)" % _checks)
@@ -1245,8 +1253,10 @@ func _test_goblin_snare() -> void:
 	_check(s.armed(), "it arms 30 ticks after it is placed")
 	d.x = s.x
 	d.y = s.y
-	var sprung := _run_events(sim, 1)
-	_eq(_of(sprung, "snare_sprung").size(), 1, "an armed snare springs on a delver within 16 px")
+	var stepped := _run_events(sim, 1)
+	_eq(_of(stepped, "snare_triggered").size(), 1, "stepped on, an armed snare warns")
+	var sprung := _run_events(sim, 15)
+	_eq(_of(sprung, "snare_sprung").size(), 1, "and springs 15 ticks later on a delver still in it")
 	_eq(d.root_ticks, 60, "and roots for 60 ticks")
 	var x0 := d.x
 	sim.step(SimInput.pack(1, 0, 0, 0))
@@ -1437,7 +1447,7 @@ func _test_walls_and_paths() -> void:
 	var path := g.find_path(0, 0, 4, 0)
 	_check(not path.is_empty(), "a way round the wall")
 	for k in path:
-		_check(not g.walls.has(k), "never through it")
+		_check(g.wall[k] == 0, "never through it")
 	_eq(path[-1], g.key(4, 0), "to the goal")
 	_eq(path.size(), 10, "the shortest way: down to row 3 and back up")
 	_check(not g.clear_line(8 << 16, 8 << 16, 72 << 16, 8 << 16), "the wall blocks the line")
@@ -1754,6 +1764,838 @@ func _test_actives_in_the_yard() -> void:
 		_check(d.bar_cd[int(c[2])] > 0, "%s works in the training yard" % id)
 		if id in ["lunge", "frost_slam", "glacier_charge"]:
 			_check(sim.monsters[0].hp < hp, "%s strikes the dummy" % id)
+
+
+static func _sha(parts: Array) -> PackedByteArray:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	for part: Variant in parts:
+		ctx.update(part if part is PackedByteArray else String(part).to_utf8_buffer())
+	return ctx.finish()
+
+
+const CAVES := 2
+
+
+static func _cave_seed(k: int) -> PackedByteArray:
+	var s := PackedByteArray()
+	s.resize(32)
+	for i in 32:
+		s[i] = (k * 37 + i * 11) & 0xFF
+	return s
+
+
+## Seeded Generation's worked example: the zone seed of "noonfall example bell" walks
+## 10, 9, 8, 4, 0, 1, and Floor 1's slice table names the rooms.
+func _test_caves_example_walk() -> void:
+	var zone := _sha([_sha([_sha(["noonfall example bell"]), "floor:1"]), "zone:north"])
+	var probe := Rng.stream(zone, Rng.STREAM_LAYOUT)
+	_eq([probe.next_u32(), probe.next_u32()], [393364202, 1765021958], "the example's first two layout draws")
+	var spec: Dictionary = Content.rift_by_number(CAVES)["layout"]
+	var built := Rooms.build(spec, Rng.stream(zone, Rng.STREAM_LAYOUT))
+	_eq(built["order"], [10, 9, 8, 4, 0, 1] as Array[int], "the walk is 10, 9, 8, 4, 0, 1")
+	var roles := Rooms.roles(built)
+	_eq([roles[10], roles[9], roles[8], roles[4], roles[0], roles[1]],
+			["entry", "first_fight", "gallery", "kennel", "cache", "rift_chamber"],
+			"cell 10 Entry, 9 First fight, 8 Gallery, 4 Kennel, 0 Cache, 1 Rift chamber")
+
+
+func _test_caves_layouts() -> void:
+	var spec: Dictionary = Content.rift_by_number(CAVES)["layout"]
+	var a := Rooms.build(spec, Rng.stream(_cave_seed(1), Rng.STREAM_LAYOUT))
+	var b := Rooms.build(spec, Rng.stream(_cave_seed(1), Rng.STREAM_LAYOUT))
+	_eq(a, b, "one seed always gives the same six rooms")
+	var differ := false
+	for k in range(2, 12):
+		if Rooms.build(spec, Rng.stream(_cave_seed(k), Rng.STREAM_LAYOUT))["order"] != a["order"]:
+			differ = true
+	_check(differ, "other seeds give other walks")
+	var ok_all := true
+	for k in 50:
+		var sim := Sim.create({"seed": _cave_seed(100 + k), "rift": CAVES, "party": [{"slot": 0, "sheet": _bare("striker_b1")}]})
+		var rooms: Array = sim.layout["rooms"]
+		var okay: bool = rooms.size() == 6
+		for r: Dictionary in rooms:
+			var tw := int(r["w"]) / 16
+			var th := int(r["h"]) / 16
+			okay = okay and tw >= 16 and tw <= 28 and th >= 10 and th <= 16
+		# The guard: a flood fill from the entry reaches every room.
+		var g := sim.grid
+		var start := g.key(Grid.tile_of(sim.delvers[0].x), Grid.tile_of(sim.delvers[0].y))
+		var seen := {start: true}
+		var queue: Array[int] = [start]
+		while not queue.is_empty():
+			var node: int = queue.pop_back()
+			for step: Array in [[0, -1], [1, 0], [0, 1], [-1, 0]]:
+				var tx: int = node % g.w + int(step[0])
+				var ty: int = node / g.w + int(step[1])
+				if not g.blocked(tx, ty) and not seen.has(g.key(tx, ty)):
+					seen[g.key(tx, ty)] = true
+					queue.append(g.key(tx, ty))
+		for r: Dictionary in rooms:
+			okay = okay and seen.has(g.key((int(r["x"]) + int(r["w"]) / 2) / 16, (int(r["y"]) + int(r["h"]) / 2) / 16))
+		var roles: Array = []
+		for r: Dictionary in rooms:
+			roles.append(String(r["role"]))
+		roles.sort()
+		okay = okay and roles == ["cache", "entry", "first_fight", "gallery", "kennel", "rift_chamber"]
+		ok_all = ok_all and okay
+	_check(ok_all, "on 50 seeds: six rooms of canon size, all six roles, every room reached from the entry")
+
+
+func _test_caves_packs() -> void:
+	var solo := Sim.create({"seed": _cave_seed(3), "rift": CAVES, "party": [{"slot": 0, "sheet": _bare("striker_b1")}]})
+	_eq(solo.monsters.size(), 12, "solo: 12 monsters")
+	_eq([solo.arena_w, solo.arena_h], [4 * 32 * 16, 3 * 20 * 16], "a 4 x 3 grid of 32 x 20 tile cells")
+	var by_role := {}
+	for m in solo.monsters:
+		var role := String(solo.layout["roles"][m.pack])
+		if not by_role.has(role):
+			by_role[role] = []
+		(by_role[role] as Array).append(m.kind)
+	for role: String in by_role:
+		(by_role[role] as Array).sort()
+	_eq(by_role, {"first_fight": ["goblin", "goblin"], "gallery": ["goblin", "goblin_slinger", "goblin_slinger"],
+			"kennel": ["razorhound", "razorhound", "razorhound"],
+			"rift_chamber": ["goblin", "goblin", "goblin_slinger", "razorhound"]}, "each room holds its slice pack")
+	_eq(solo.snares.size(), 1, "one goblin snare, in the Cache")
+	_check(solo.snares[0].armed(), "laid and armed")
+	_eq(int(solo.layout["rift_mouth"]["rift"]), 1, "the Rift chamber holds the mouth of the Rimehollow")
+	_eq(int(solo.time_limit), 18000, "a 10-minute timer")
+	var sheets: Array = []
+	for _k in 3:
+		sheets.append(_bare("striker_b1"))
+	var party: Array = []
+	for k in 3:
+		party.append({"slot": k, "sheet": sheets[k]})
+	var trio := Sim.create({"seed": _cave_seed(3), "rift": CAVES, "party": party})
+	_eq(trio.monsters.size(), 24, "a party of three meets 24")
+
+
+## A solo explorer walks the rooms in depth order (never attacking) and records which monster
+## types notice it: the layout always lets a delver meet all three.
+func _test_caves_meet_all_three() -> void:
+	var all_ok := true
+	for k in 10:
+		var sim := Sim.create({"seed": _cave_seed(k), "rift": CAVES, "party": [{"slot": 0, "sheet": _bare("vanguard_b1")}]})
+		var rooms: Array = (sim.layout["rooms"] as Array).duplicate()
+		rooms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a["depth"]) < int(b["depth"]) or (int(a["depth"]) == int(b["depth"]) and int(a["cell"]) < int(b["cell"])))
+		var kinds := {}
+		for m in sim.monsters:
+			kinds[m.id] = m.kind
+		var met := {}
+		var goal := 0
+		var path: Array[int] = []
+		var d := sim.delvers[0]
+		while not sim.is_over() and sim.tick < 18000 and met.size() < 3 and goal < rooms.size():
+			var r: Dictionary = rooms[goal]
+			var gx := (int(r["x"]) + int(r["w"]) / 2) << 16
+			var gy := (int(r["y"]) + int(r["h"]) / 2) << 16
+			if Geo.dist2_px(d.x, d.y, gx, gy) <= 24 * 24:
+				goal += 1
+				path.clear()
+				continue
+			if path.is_empty() or sim.tick % 30 == 0:
+				path = sim.grid.find_path(Grid.tile_of(d.x), Grid.tile_of(d.y), Grid.tile_of(gx), Grid.tile_of(gy))
+			var tx := gx
+			var ty := gy
+			while not path.is_empty():
+				var c := sim.grid.centre(path[0])
+				if Geo.dist2_px(d.x, d.y, c[0], c[1]) > 64:
+					tx = c[0]
+					ty = c[1]
+					break
+				path.remove_at(0)
+			var heading := Geo.heading(d.x, d.y, tx, ty)
+			sim.step(SimInput.pack(Geo.move_for(heading), heading, 0, 0))
+			for e: Dictionary in sim.events:
+				if e["type"] == "alert" and int(e["slot"]) == 0:
+					met[kinds[int(e["monster"])]] = true
+		var ok := met.has("goblin") and met.has("goblin_slinger") and met.has("razorhound")
+		if not ok:
+			print("      seed %d met %s by tick %d" % [k, str(met.keys()), sim.tick])
+		all_ok = all_ok and ok
+	_check(all_ok, "on 10 seeds a solo delver meets Goblins, Goblin Slingers and Razorhounds")
+
+
+## The floor's timer: no exit; at tick 18,000 the run ends ("timeout") and every living delver
+## returns. The pilot fights and may fall; a second delver waits in the Entry room.
+func _test_caves_timer() -> void:
+	var party := [{"slot": 0, "sheet": _fresh("striker_b1")}, {"slot": 1, "sheet": _fresh("ranger_b1")}]
+	var sim := Sim.create({"seed": _cave_seed(4), "rift": CAVES, "party": party})
+	while not sim.is_over() and sim.tick < 20000:
+		var row := Pilot.record(sim, 0) + SimInput.neutral()
+		sim.step(row)
+	var res := sim.result()
+	_eq(String(res["outcome"]), "timeout", "the run ends at the timer")
+	_eq(int(res["ticks"]), 18000, "at tick 18,000")
+	var waiter: Dictionary = res["delvers"][1]
+	_check(bool(waiter["alive"]) and waiter["death"] == null, "the living delver returns")
+	var fighter: Dictionary = res["delvers"][0]
+	_eq(bool(fighter["alive"]), sim.delvers[0].alive(), "C11 says whether the fighter stands")
+	_check(bool(fighter["alive"]) or (int(fighter["death"]["tick"]) > 0 and not String(fighter["death"]["cause"]).is_empty()), "a fall has its tick and cause")
+	_eq(int(fighter["xpGained"]), sim.delvers[0].xp, "C11 XP: a fresh character's gain is all its XP")
+	_eq((fighter["firstKills"] as Array).size(), sim.delvers[0].first_kills_run.size(), "C11 first kills")
+
+
+const RIME := 1
+
+
+static func _rime(ids: Array[String], seed_tag: int, bare: bool = true) -> Sim:
+	var party: Array = []
+	for slot in ids.size():
+		party.append({"slot": slot, "sheet": _bare(ids[slot]) if bare else Content.baseline(ids[slot]).duplicate(true)})
+	return Sim.create({"seed": _seed(seed_tag), "rift": RIME, "party": party})
+
+
+static func _brazier(sim: Sim, name: String) -> Brazier:
+	for z in sim.braziers:
+		if z.name == name:
+			return z
+	return null
+
+
+static func _door(sim: Sim, id: String) -> Dictionary:
+	for d in sim.doors:
+		if String(d["id"]) == id:
+			return d
+	return {}
+
+
+func _test_rimehollow_map() -> void:
+	var sim := _rime(["vanguard_b1"] as Array[String], 50)
+	_eq([sim.arena_w, sim.arena_h], [512, 1312], "32 x 82 tiles")
+	_check(sim.sealed(), "a sealed rift")
+	var d := sim.delvers[0]
+	_eq(Grid.tile_of(d.y), 79, "the party spawns on row 79")
+	_check(sim._in_room(d.x, d.y, "tunnel"), "in the entry tunnel")
+	_check(bool(_door(sim, "tunnel_hall")["open"]), "tunnel to hall is always open")
+	_check(not bool(_door(sim, "hall_den")["open"]) and not bool(_door(sim, "den_arena")["open"]), "the other doors start shut")
+	_check(sim.grid.blocked(15, 39) and sim.grid.blocked(16, 22), "a shut door is wall")
+	_eq(sim.braziers.size(), 7, "seven braziers")
+	_check(sim.grid.blocked(10, 47) and sim.grid.blocked(6, 4), "a brazier is one solid tile")
+	for p: Array in [[15, 5], [21, 10], [15, 15], [9, 10]]:
+		_check(sim.grid.blocked(int(p[0]) + 1, int(p[1]) + 1), "pillar at %s is solid 2 x 2" % str(p))
+	_check(not sim.grid.clear_line((15 * 16 - 40) << 16, (6 * 16) << 16, (17 * 16 + 40) << 16, (6 * 16) << 16), "a pillar blocks the line")
+	var counts := {}
+	for m in sim.monsters:
+		var room := String(m.def.get("room", "arena" if m.role == "warden" else ""))
+		counts[room] = int(counts.get(room, 0)) + 1
+	_eq(counts, {"hall": 1, "den": 2, "arena": 1}, "solo: 1 hall Yeti, 2 den Yetis, the warden")
+	var warden := sim.monsters[-1]
+	_eq([warden.kind, warden.role, warden.x >> 16, warden.y >> 16, warden.max_hp], ["hoarfang", "warden", 256, 176, 3300], "Hoarfang at (256, 176), 3,300 HP")
+	var trio := _rime(["vanguard_b1", "striker_b1", "ranger_b1"] as Array[String], 50)
+	var tc := {}
+	for m in trio.monsters:
+		tc[String(m.def.get("room", "arena"))] = int(tc.get(String(m.def.get("room", "arena")), 0)) + 1
+	_eq(tc, {"hall": 2, "den": 4, "arena": 1}, "for three: 2 and 4 Yetis")
+	_eq(trio.monsters[-1].max_hp, 8580, "Hoarfang for three: 8,580")
+	var fires := {}
+	var points := {}
+	for k in 40:
+		var s := _rime(["vanguard_b1"] as Array[String], 60 + k)
+		fires[s.braziers[s.first_fire].name] = true
+		points[[s.monsters[0].x, s.monsters[0].y]] = true
+		_check(s.braziers[s.first_fire].room == "arena", "the first fire is an arena brazier")
+	_eq(fires.size(), 4, "the seed chooses each of A1 to A4")
+	_eq(points.size(), 3, "the hall Yeti takes each of its three seeded points")
+
+
+func _test_hypothermia() -> void:
+	var sim := _rime(["vanguard_b1", "striker_b1"] as Array[String], 51)
+	var s := sim.delvers[1]
+	var pelted := _rime(["vanguard_b1"] as Array[String], 51, false)
+	for _k in 154:
+		sim.step(SimInput.neutral_row(2))
+		pelted.step(SimInput.neutral())
+	_eq(s.cold, 308, "154 ticks in the tunnel: 308 stacks")
+	_eq(String(sim.cold_stage(s)["name"]), "shivering", "Shivering")
+	_eq(pelted.delvers[0].cold, 154, "with Thick Pelt: 154")
+	_eq(String(pelted.cold_stage(pelted.delvers[0])["name"]), "warm", "still Warm")
+	var stages := {0: ["warm", 100, 0, 100, 25], 300: ["shivering", 90, 0, 100, 25], 600: ["stiff", 80, 2, 125, 25],
+			900: ["frostbitten", 70, 4, 150, 35], 1200: ["frozen", 70, 4, 150, 35]}
+	for stacks: int in stages:
+		s.cold = stacks
+		var st := sim.cold_stage(s)
+		_eq([String(st["name"]), int(st["speed"]), int(st["recovery"]), int(st["cold_taken"]), sim.dodge_cost(s)], stages[stacks], "stage at %d stacks" % stacks)
+	s.cold = 899
+	_eq(String(sim.cold_stage(s)["name"]), "stiff", "899 is still Stiff")
+	# A cold heavy of 52 on a Frostbitten delver: 78 before armour (MR 0 here).
+	s.cold = 900
+	var hp := s.hp
+	sim.hurt_delver(s, 52, sim.monsters[0], "cold")
+	_eq(hp - s.hp, 78, "52 x 150 / 100 = 78")
+	# Frozen: 3 fixed damage every 30 ticks.
+	s.cold = 1200
+	hp = s.hp
+	var fixed := 0
+	for _k in 60:
+		sim.step(SimInput.neutral_row(2))
+		fixed += sim.events.filter(func(e: Dictionary) -> bool: return e.has("fixed") and int(e["target"]) == 1).size()
+	_eq(fixed, 2, "Frozen: 3 fixed every 30 ticks")
+	_eq(hp - s.hp, 6, "6 in 60 ticks")
+	# Slows do not add: the larger applies.
+	s.cold = 600
+	var y_stiff := s.y
+	sim.step(SimInput.neutral() + SimInput.pack(13, 192, 0, 0))
+	_eq(y_stiff - s.y, ((s.speed * 80 / 100) << 16) / Fx.TICKS, "Stiff alone: 80% speed")
+	s.chill_ticks = 60
+	var y0 := s.y
+	sim.step(SimInput.neutral() + SimInput.pack(13, 192, 0, 0))
+	_eq(y0 - s.y, ((s.speed * 70 / 100) << 16) / Fx.TICKS, "Chill (-30%) beats Stiff (-20%), and they do not add")
+
+
+func _test_braziers() -> void:
+	var sim := _rime(["vanguard_b1"] as Array[String], 52)
+	var d := sim.delvers[0]
+	var h1 := _brazier(sim, "H1")
+	d.x = (10 * 16 + 8) << 16
+	d.y = (48 * 16 + 8) << 16
+	for _k in 23:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_check(not h1.lit(), "not lit after 23 ticks")
+	sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_check(h1.lit(), "a 24-tick channel lights it")
+	_eq(h1.ticks_left, 1800, "it burns 1,800 ticks")
+	var cold := 300
+	d.cold = cold
+	sim.step(SimInput.neutral())
+	_eq(d.cold, cold - 6, "within 64 px of fire: -6 a tick")
+	# Moving breaks a channel.
+	var h2 := _brazier(sim, "H2")
+	d.x = (21 * 16 + 8) << 16
+	d.y = (48 * 16 + 8) << 16
+	for _k in 20:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	sim.step(SimInput.pack(1, 0, SimInput.INTERACT, 0))
+	_eq(h2.channel_ticks, 0, "moving breaks the channel")
+	# Burnt out: spent for 900 ticks, then it can be lit again.
+	h1.ticks_left = 1
+	sim.step(SimInput.neutral())
+	_eq(h1.state, Brazier.SPENT, "after 1,800 ticks it is spent")
+	_eq(h1.ticks_left, 900, "for 900 ticks")
+	d.x = (10 * 16 + 8) << 16
+	d.y = (48 * 16 + 8) << 16
+	for _k in 30:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(h1.state, Brazier.SPENT, "a spent brazier cannot be lit")
+	h1.ticks_left = 1
+	sim.step(SimInput.neutral())
+	_eq(h1.state, Brazier.UNLIT, "then it is unlit again")
+	# Heat from two braziers does not add.
+	var both := _rime(["vanguard_b1"] as Array[String], 53)
+	_brazier(both, "A1").light(1800)
+	_brazier(both, "A4").light(1800)
+	var bd := both.delvers[0]
+	bd.x = (6 * 16 + 8) << 16
+	bd.y = (10 * 16 + 8) << 16
+	bd.cold = 600
+	both.step(SimInput.neutral())
+	_check(bd.cold == 594 or bd.cold == 602, "two fires warm no faster than one")
+
+
+func _test_doors_and_seal() -> void:
+	var sim := _rime(["vanguard_b1"] as Array[String], 54)
+	var hall: Array[Monster] = []
+	var den: Array[Monster] = []
+	for m in sim.monsters:
+		if String(m.def.get("room", "")) == "hall":
+			hall.append(m)
+		elif String(m.def.get("room", "")) == "den":
+			den.append(m)
+	_brazier(sim, "H1").light(1800)
+	_brazier(sim, "H2").light(1800)
+	sim.step(SimInput.neutral())
+	_check(not bool(_door(sim, "hall_den")["open"]), "both fires burning is not enough while a Yeti lives")
+	for m in hall:
+		_kill(sim, 0, m)
+	_brazier(sim, "H1").state = Brazier.UNLIT
+	sim.step(SimInput.neutral())
+	_check(not bool(_door(sim, "hall_den")["open"]), "nor is a clear hall with one fire out")
+	_brazier(sim, "H1").light(1800)
+	sim.step(SimInput.neutral())
+	_check(bool(_door(sim, "hall_den")["open"]), "the hall clear and both braziers burning on one tick: the den door opens")
+	_check(not sim.grid.blocked(15, 39), "and is floor")
+	for m in den:
+		_kill(sim, 0, m)
+	sim.step(SimInput.neutral())
+	_check(bool(_door(sim, "den_arena")["open"]), "the den clear: the arena door opens")
+	var d := sim.delvers[0]
+	d.x = (15 * 16 + 8) << 16
+	d.y = (18 * 16 + 8) << 16
+	sim.step(SimInput.neutral())
+	var entered := sim.first_in
+	_check(entered >= 0, "the first delver steps into the arena")
+	while sim.seal_tick < 0 and sim.tick < entered + 200:
+		sim.step(SimInput.neutral())
+	_eq(sim.seal_tick, entered + 90, "it seals 90 ticks later")
+	_check(not bool(_door(sim, "den_arena")["open"]) and sim.grid.blocked(15, 21), "the arena door shuts")
+	_check(sim.braziers[sim.first_fire].lit(), "and the seeded arena brazier burns from the seal")
+	_eq(sim.enrage_tick(), sim.seal_tick + 10800, "the enrage clock starts at the seal")
+	var late := _rime(["vanguard_b1"] as Array[String], 55)
+	_eq(late.enrage_tick(), 3600 + 10800, "unsealed, it starts at tick 3,600: 14,400 at most")
+
+
+func _test_rimehollow_spoils() -> void:
+	var sim := _rime(["vanguard_b1", "striker_b1"] as Array[String], 56)
+	var yeti: Monster = null
+	for m in sim.monsters:
+		if m.kind == "yeti":
+			yeti = m
+			break
+	sim._drop_orb(yeti, 1)
+	_eq(sim.orbs.size(), 1, "a Yeti orb for the killing blow")
+	_check(sim.orbs[0].held, "held")
+	_eq([sim.orbs_for(0).size(), sim.orbs_for(1).size()], [0, 0], "nobody sees it before the warden falls")
+	var warden := sim.monsters[-1]
+	_kill(sim, 0, warden)
+	var clear := sim.tick
+	sim.step(SimInput.neutral_row(2))
+	_eq(String(sim.result()["outcome"]), "clear", "the warden falls: clear")
+	_eq(int(sim.result()["clearTick"]), clear + 1, "clearTick is its fall")
+	_eq([sim.orbs_for(0).size(), sim.orbs_for(1).size()], [0, 1], "the orb appears for its killer alone")
+	while not sim.is_over() and sim.tick < clear + 2000:
+		sim.step(SimInput.neutral_row(2))
+	_eq(sim.tick, int(sim.result()["clearTick"]) + 900, "is_over() at clearTick + 900")
+	# 5% a Yeti kill inside the rift.
+	var drops := 0
+	for k in 400:
+		var s := _rime(["vanguard_b1"] as Array[String], 200 + k)
+		var y: Monster = s.monsters[0]
+		_kill(s, 0, y)
+		drops += s.orbs.size()
+	_check(drops >= 8 and drops <= 34, "about 5%% of Yeti kills drop an orb (%d of 400)" % drops)
+
+
+## A pilot party of three walks from the entry tunnel to the arena: fights the hall's Yetis,
+## lights both hall braziers, fights the den, and steps in until the arena seals.
+func _test_rimehollow_walk() -> void:
+	for seed_tag: int in [57, 58, 59]:
+		_walk_rimehollow(seed_tag)
+
+
+func _walk_rimehollow(seed_tag: int) -> void:
+	var sim := _rime(["vanguard_b1", "striker_b1", "ranger_b1"] as Array[String], seed_tag, false)
+	var spots := {0: [10, 48], 1: [21, 48], 2: [10, 48]}
+	while sim.seal_tick < 0 and not sim.is_over() and sim.tick < 9000:
+		var row := PackedByteArray()
+		for d in sim.delvers:
+			var rec := SimInput.neutral()
+			var hall_open := bool(_door(sim, "hall_den")["open"])
+			var den_open := bool(_door(sim, "den_arena")["open"])
+			var room := "hall" if not hall_open else ("den" if not den_open else "arena")
+			var fight := false
+			for m in sim.monsters:
+				if m.alive() and String(m.def.get("room", "")) == room and room != "arena":
+					fight = true
+			if not d.alive():
+				rec = SimInput.neutral()
+			elif fight:
+				rec = Pilot.record(sim, d.slot)
+			elif room == "hall":
+				var spot: Array = spots[d.slot]
+				var gx := (int(spot[0]) * 16 + 8) << 16
+				var gy := (int(spot[1]) * 16 + 8) << 16
+				if Geo.dist2_px(d.x, d.y, gx, gy) <= 36:
+					rec = SimInput.pack(0, 0, SimInput.INTERACT, 0)
+				else:
+					rec = _walker(sim, d, gx, gy)
+			else:
+				rec = _walker(sim, d, (16 * 16) << 16, (10 * 16) << 16)
+			row.append_array(rec)
+		sim.step(row)
+	_check(sim.seal_tick > 0, "seed %d: the party reaches the arena and it seals (tick %d)" % [seed_tag, sim.seal_tick])
+	var inside := 0
+	for d in sim.delvers:
+		if d.alive() and sim._in_room(d.x, d.y, "arena"):
+			inside += 1
+	_check(inside >= 1, "the living stand in the arena")
+
+
+## A record that walks a delver towards a point, by A* round walls.
+static func _walker(sim: Sim, d: Delver, gx: int, gy: int) -> PackedByteArray:
+	var tx := gx
+	var ty := gy
+	var step := (d.speed << 16) / Fx.TICKS
+	var direct := Geo.heading(d.x, d.y, gx, gy)
+	var units := SimInput.move_units(Geo.move_for(direct))
+	if not (sim.grid.clear_line(d.x, d.y, gx, gy) and sim.body_fits(d.x + Fx.mul(Geo.cos_u(units), step), d.y + Fx.mul(Geo.sin_u(units), step), Delver.RADIUS)):
+		var path := sim.grid.find_path(Grid.tile_of(d.x), Grid.tile_of(d.y), Grid.tile_of(gx), Grid.tile_of(gy))
+		while not path.is_empty():
+			var c := sim.grid.centre(path[0])
+			if Geo.dist2_px(d.x, d.y, c[0], c[1]) > 64:
+				tx = c[0]
+				ty = c[1]
+				break
+			path.remove_at(0)
+	var heading := Geo.heading(d.x, d.y, tx, ty)
+	return SimInput.pack(Geo.move_for(heading), heading, 0, 0)
+
+
+## A Rimehollow run with the party already in the arena (the fight clock running). `bon`
+## gives the test delvers deep health so the pattern can be watched; the rest is the Baseline.
+static func _hall(ids: Array[String], seed_tag: int, bon: int = 0) -> Sim:
+	var party: Array = []
+	for slot in ids.size():
+		var s := _bare(ids[slot])
+		if bon > 0:
+			s["stats"]["BON"] = bon
+		party.append({"slot": slot, "sheet": s})
+	var sim := Sim.create({"seed": _seed(seed_tag), "rift": RIME, "party": party})
+	for d in sim.delvers:
+		d.x = (32 + 200 + 16 * d.slot) << 16
+		d.y = (16 + 300) << 16
+	return sim
+
+
+static func _warden(sim: Sim) -> Monster:
+	for m in sim.monsters:
+		if m.role == "warden":
+			return m
+	return null
+
+
+## The tick each move's warning starts, relative to the fight clock's first tick.
+static func _warnings(sim: Sim, ticks: int, keep: Callable = Callable()) -> Array:
+	var w := _warden(sim)
+	var start := -1
+	var out: Array = []
+	for _k in ticks:
+		sim.step(SimInput.neutral_row(sim.delvers.size()))
+		if keep.is_valid():
+			keep.call(sim)
+		if start < 0 and w.w_started:
+			start = sim.tick - 1
+		for e: Dictionary in sim.events:
+			if e["type"] == "telegraph_start" and int(e["monster"]) == w.id and String(e["attack"]) != "volley":
+				out.append([int(e["tick"]) - start, String(e["attack"])])
+	return out
+
+
+static func _no_pillars(sim: Sim) -> void:
+	for k in sim.pillars.size():
+		if bool(sim.pillars[k]["standing"]):
+			sim.shatter_pillar(k)
+
+
+func _test_hoarfang_health() -> void:
+	var want := [3300, 5940, 8580, 11220, 13860]
+	for players in range(1, 6):
+		var ids: Array[String] = []
+		for _k in players:
+			ids.append("vanguard_b1")
+		_eq(_warden(_rime(ids, 70)).max_hp, want[players - 1], "Hoarfang for %d" % players)
+	var h := Content.monster("hoarfang")
+	_eq([int(h["radius"]), int(h["speed"]) / 30], [16, 2], "body radius 16, walks 2 px a tick")
+	_eq(int(h["moves"]["charge"]["speed"]), 8, "charges 8 px a tick")
+
+
+func _test_hoarfang_rotation() -> void:
+	var sim := _hall(["vanguard_b1"] as Array[String], 71, 600)
+	_no_pillars(sim)          # no pillar to Daze him: the bare rotation
+	var heal := func(s: Sim) -> void:
+		for d in s.delvers:
+			d.hp = d.max_hp
+			d.cold = 0
+	var got := _warnings(sim, 640, heal)
+	_eq(got.slice(0, 6), [[40, "cone"], [110, "cone"], [150, "charge"], [340, "cone"], [410, "cone"], [450, "charge"]],
+			"phase 1: Cleave at 40 and 110, Charge mark at 150, looping every 300")
+	# The Cleave: a 90 degree cone of 72 px aimed at the nearest delver, landing 20 ticks later for 52.
+	var c := _hall(["vanguard_b1", "striker_b1"] as Array[String], 72)
+	_no_pillars(c)
+	var w := _warden(c)
+	w.x = (32 + 224) << 16
+	w.y = (16 + 160) << 16
+	c.delvers[0].x = w.x + (40 << 16)
+	c.delvers[0].y = w.y
+	c.delvers[1].x = w.x - (100 << 16)
+	c.delvers[1].y = w.y
+	var hits: Array = []
+	var aimed := -1
+	for _k in 70:
+		c.delvers[0].x = w.x + (40 << 16)
+		c.delvers[0].y = w.y
+		c.step(SimInput.neutral_row(2))
+		for e: Dictionary in c.events:
+			if e["type"] == "telegraph_start" and String(e["attack"]) == "cone":
+				aimed = w.aim
+			if e["type"] == "hit" and int(e["target"]) <= 1 and int(e["by"]) == w.id:
+				hits.append([int(e["target"]), int(e["amount"])])
+	_eq(aimed, Geo.heading(w.lock_x, w.lock_y, c.delvers[0].x, c.delvers[0].y), "the Cleave aims at the nearest delver")
+	_eq(hits, [[0, 52 * 100 / 106]], "it hits that delver for 52 (49 after PR) and nobody behind him")
+
+
+func _test_hoarfang_phases() -> void:
+	var sim := _hall(["vanguard_b1", "striker_b1", "ranger_b1"] as Array[String], 73, 600)
+	_no_pillars(sim)
+	var w := _warden(sim)
+	var events: Array = []
+	for k in 2400:
+		for d in sim.delvers:
+			d.hp = d.max_hp
+			d.cold = 0
+		if k == 100:
+			w.hp = w.max_hp * 70 / 100 + 1
+		if k == 400:
+			w.hp = w.max_hp * 70 / 100
+		if k == 1100:
+			w.hp = w.max_hp * 35 / 100
+		sim.step(SimInput.neutral_row(3))
+		events.append_array(sim.events)
+	var roars := _of(events, "roar")
+	_eq(roars.size(), 2, "two phase changes")
+	_check(int(roars[0]["tick"]) > 400, "nothing changes above 70%")
+	_eq(int(_of(events, "phase")[0]["tick"]) - int(roars[0]["tick"]), 60, "a 60-tick roar")
+	var adds := _of(events, "add")
+	_eq(adds.size(), Sim.pack_size(2, 3), "Yetis follow the pack row: 4 for three")
+	_eq(int(adds[0]["tick"]) - int(roars[0]["tick"]), 30, "bursting from the wall on tick 30 of the first roar")
+	_eq([int(adds[0]["x"]) >> 16, int(adds[0]["y"]) >> 16], [32 + 64, 16 + 16], "the first at (64, 16)")
+	_eq([int(adds[3]["x"]) >> 16, int(adds[3]["y"]) >> 16], [32 + 288, 16 + 16], "the fourth at (288, 16)")
+	_eq(w.w_phase, 2, "phase 3 at 35%")
+	# A threshold is checked when an action ends: never inside a telegraph.
+	for r: Dictionary in roars:
+		var at := int(r["tick"])
+		_check(not events.any(func(e: Dictionary) -> bool: return e["type"] == "telegraph_start" and int(e["monster"]) == w.id and int(e["tick"]) == at), "a roar never starts in a telegraph")
+	# Phases are never skipped: from 100% straight to 10% still goes through phase 2.
+	var skip := _hall(["vanguard_b1"] as Array[String], 74, 600)
+	var sw := _warden(skip)
+	var phases: Array[int] = []
+	for k in 1200:
+		skip.delvers[0].hp = skip.delvers[0].max_hp
+		if k == 50:
+			sw.hp = sw.max_hp / 10
+		skip.step(SimInput.neutral())
+		for e: Dictionary in skip.events:
+			if e["type"] == "phase":
+				phases.append(int(e["phase"]))
+	_eq(phases, [2, 3], "10% health: phase 2, then phase 3 at the next action's end")
+	# The Yetis die with Hoarfang.
+	_kill(sim, 0, w)
+	for m in sim.monsters:
+		if int(m.def.get("add_of", -1)) == w.id:
+			_check(not m.alive(), "an add dies with its warden")
+
+
+func _test_hoarfang_charge() -> void:
+	var sim := _hall(["vanguard_b1", "striker_b1"] as Array[String], 75)
+	var w := _warden(sim)
+	w.x = (32 + 224) << 16
+	w.y = (16 + 160) << 16
+	# Slot 1 is farthest, straight through the eastern pillar at (320, 160).
+	sim.delvers[0].x = w.x
+	sim.delvers[0].y = w.y + (40 << 16)
+	sim.delvers[1].x = (32 + 420) << 16
+	sim.delvers[1].y = w.y
+	w.w_started = true
+	w.w_clock = 150
+	w.w_act = 3
+	var events: Array = []
+	for _k in 200:
+		sim.delvers[0].hp = sim.delvers[0].max_hp
+		sim.step(SimInput.neutral_row(2))
+		events.append_array(sim.events)
+	_eq(int(_of(events, "mark")[0]["slot"]), 1, "the Charge marks the farthest delver")
+	var shattered := _of(events, "pillar_shattered")
+	_eq(shattered.size(), 1, "a Charge that meets a pillar shatters it")
+	_eq(int(shattered[0]["pillar"]), 1, "the eastern pillar")
+	_check(not bool(sim.pillars[1]["standing"]) and not sim.grid.blocked(21, 10), "for the rest of the attempt; its tiles are floor")
+	var dazed := _of(events, "dazed")
+	_check(dazed.size() == 1 and int(dazed[0]["ticks"]) == 90, "and Dazes him for 90 ticks")
+	var frozen := _hall(["vanguard_b1", "striker_b1"] as Array[String], 75)
+	var fw := _warden(frozen)
+	fw.w_started = true
+	fw.w_daze = 90
+	var clock_before := fw.w_clock
+	for _k in 89:
+		frozen.step(SimInput.neutral_row(2))
+	_eq(fw.w_clock, clock_before, "the rotation clock is frozen while he is Dazed")
+	frozen.step(SimInput.neutral_row(2))
+	frozen.step(SimInput.neutral_row(2))
+	_eq(fw.w_clock, clock_before + 1, "and runs on after 90 ticks")
+	# Charge along an open line: delvers within 20 px of his centre take 52 blunt and 48 px knockback.
+	var open := _hall(["vanguard_b1", "striker_b1"] as Array[String], 76)
+	_no_pillars(open)
+	var ow := _warden(open)
+	ow.x = (32 + 100) << 16
+	ow.y = (16 + 100) << 16
+	open.delvers[1].x = (32 + 400) << 16
+	open.delvers[1].y = ow.y
+	open.delvers[0].x = (32 + 200) << 16
+	open.delvers[0].y = ow.y + (10 << 16)
+	ow.w_started = true
+	ow.w_clock = 150
+	ow.w_act = 3
+	var y0 := open.delvers[0].y
+	var hits: Array = []
+	for _k in 60:
+		open.step(SimInput.neutral_row(2))
+		for e: Dictionary in open.events:
+			if e["type"] == "hit" and int(e["target"]) == 0:
+				hits.append(int(e["amount"]))
+	_eq(hits, [52 * 100 / 106], "a delver beside the line is hit once for 52 blunt (49 after PR)")
+	_check(open.delvers[0].x != (32 + 200) << 16 or open.delvers[0].y != y0, "and knocked back")
+
+
+func _test_hoarfang_icefall() -> void:
+	var sim := _hall(["vanguard_b1", "striker_b1"] as Array[String], 77, 600)
+	_no_pillars(sim)
+	var w := _warden(sim)
+	w.w_started = true
+	w.w_phase = 1
+	w.w_clock = 70
+	w.w_act = 1
+	var fire := sim.braziers[sim.first_fire]
+	for z in sim.braziers:
+		if z.room == "arena":
+			fire = z
+			break
+	fire.light(1800)
+	sim.delvers[1].x = fire.x() + (20 << 16)
+	sim.delvers[1].y = fire.y()
+	var events: Array = []
+	for _k in 90:
+		for d in sim.delvers:
+			d.hp = d.max_hp
+		sim.step(SimInput.neutral_row(2))
+		events.append_array(sim.events)
+	var volleys := events.filter(func(e: Dictionary) -> bool: return e["type"] == "telegraph_start" and String(e.get("attack", "")) == "volley")
+	_eq(volleys.size(), 6, "three volleys, one circle on each of two delvers")
+	_eq([int(volleys[2]["tick"]) - int(volleys[0]["tick"]), int(volleys[4]["tick"]) - int(volleys[0]["tick"])], [24, 48], "24 ticks apart")
+	var cold_hits := events.filter(func(e: Dictionary) -> bool: return e["type"] == "hit" and int(e["target"]) == 1 and int(e["by"]) == w.id)
+	_check(not cold_hits.is_empty() and int(cold_hits[0]["tick"]) - int(volleys[0]["tick"]) == 36, "a circle lands 36 ticks after its mark")
+	_eq(int(cold_hits[0]["amount"]), 52, "52 cold (an element: MR 0, not PR)")
+	_eq(fire.state, Brazier.SPENT, "a circle over a burning brazier puts it out")
+	_check(fire.ticks_left > 0 and fire.ticks_left <= 300, "spent for 300 ticks instead of 900")
+
+
+func _test_hoarfang_howl() -> void:
+	var sim := _hall(["vanguard_b1", "striker_b1"] as Array[String], 78, 600)
+	var w := _warden(sim)
+	var centre := [(32 + 224) << 16, (16 + 160) << 16]
+	w.w_started = true
+	w.w_phase = 2
+	w.w_clock = 0
+	w.w_act = -1
+	# Slot 0 shelters behind the western pillar (centre (128, 160)) at its shelter point (88, 160).
+	var events: Array = []
+	for _k in 100:
+		sim.delvers[0].x = (32 + 88) << 16
+		sim.delvers[0].y = (16 + 160) << 16
+		sim.delvers[1].x = (32 + 300) << 16
+		sim.delvers[1].y = (16 + 290) << 16
+		for d in sim.delvers:
+			d.hp = d.max_hp
+		sim.step(SimInput.neutral_row(2))
+		events.append_array(sim.events)
+	_eq([w.x, w.y], centre, "phase 3 opens with a leap to the centre")
+	var tele := events.filter(func(e: Dictionary) -> bool: return e["type"] == "telegraph_start" and String(e["attack"]) == "howl")
+	_eq(tele.size(), 1, "Winter Howl")
+	var stuns := events.filter(func(e: Dictionary) -> bool: return e["type"] == "status" and String(e["status"]) == "stun")
+	_eq(stuns.size(), 1, "one stun")
+	_eq([int(stuns[0]["target"]), int(stuns[0]["ticks"])], [1, 60], "the delver in the open is stunned for 60 ticks")
+	_eq(int(stuns[0]["tick"]) - int(tele[0]["tick"]), 48, "48 ticks after the warning")
+	_eq(sim.delvers[0].stun_ticks, 0, "a standing pillar on the segment to his centre blocks the stun")
+	var d := sim.delvers[1]
+	var x0 := d.x
+	sim.step(SimInput.neutral() + SimInput.pack(1, 0, 0, 0))
+	_eq(d.x, x0, "a stunned delver accepts no input")
+
+
+func _test_hoarfang_enrage() -> void:
+	var sim := _hall(["vanguard_b1"] as Array[String], 79, 900)
+	while not sim.is_over() and sim.tick < 15000:
+		sim.delvers[0].hp = sim.delvers[0].max_hp
+		sim.delvers[0].cold = 0
+		sim.step(SimInput.neutral())
+	_check(sim.seal_tick > 0, "the arena sealed")
+	_eq(String(sim.result()["outcome"]), "enrage", "the attempt ends in an enrage")
+	_eq(int(sim.result()["ticks"]), sim.seal_tick + 10800, "10,800 ticks after the seal")
+	_eq(int(sim.result()["clearTick"]), 0, "with no clear")
+	_eq(sim.result()["items"], [], "and no items")
+
+
+func _test_hoarfang_loot() -> void:
+	var counts := [0, 0]
+	var seen_relic: Sim = null
+	for k in 300:
+		var sim := _rime(["vanguard_b1", "striker_b1"] as Array[String], 400 + k)
+		var w := _warden(sim)
+		for d in sim.delvers:
+			d.x = w.x + ((30 + 20 * d.slot) << 16)
+			d.y = w.y
+		var replica := Rng.stream(_seed(400 + k), Rng.STREAM_LOOT)
+		_kill(sim, 1, w)
+		var loot: Dictionary = sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "loot")[0]
+		var r := [replica.below(100), replica.below(100), replica.below(100)]
+		if [bool(loot["essence"]), bool(loot["relic"]), bool(loot["riftkey"])] != [r[0] < 33, r[1] < 33, r[2] < 66]:
+			_check(false, "loot draws: essence < 33, relic < 33, riftkey < 66 on the loot stream")
+			return
+		counts[0] += 1 if bool(loot["essence"]) else 0
+		counts[1] += 1 if bool(loot["relic"]) else 0
+		if bool(loot["relic"]) and seen_relic == null:
+			seen_relic = sim
+	_check(counts[0] > 60 and counts[0] < 140, "about a third drop the essence (%d of 300)" % counts[0])
+	_check(seen_relic != null, "a relic drops on some seed")
+	var sim := seen_relic
+	_check(sim.orbs_for(1).is_empty() and sim.items.size() == 1 and sim.items[0].held, "held for the killing blow until the spoils")
+	sim.step(SimInput.neutral_row(2))
+	var it := sim.items[0]
+	_check(not it.held and it.owner == 1, "the Rimeseal Ring appears beside its killer")
+	_eq(sim.result()["items"], [{"id": "rimeseal_ring", "asset": null, "holder": -1}], "C11: in remains until picked up")
+	sim.delvers[1].x = it.x
+	sim.delvers[1].y = it.y
+	sim.step(SimInput.neutral_row(2))
+	_eq(sim.result()["items"], [{"id": "rimeseal_ring", "asset": null, "holder": 1}], "C11: held by the slot that took it")
+	var xp := sim.result()["delvers"] as Array
+	_eq([int(xp[0]["xpGained"]), int(xp[1]["xpGained"])], [3, 3], "+3 warden XP to each delver within 240 px")
+
+
+## The note's never-dodges pilot: walks straight at its target (the adds first), attacks, uses
+## its actives on cooldown, never rolls, never leaves a telegraph.
+static func _reckless(sim: Sim, slot: int) -> PackedByteArray:
+	var d := sim.delvers[slot]
+	if not d.alive():
+		return SimInput.neutral()
+	var t: Monster = null
+	for m in sim.monsters:
+		if m.alive() and (int(m.def.get("add_of", -1)) >= 0 or m.role == "warden"):
+			if t == null or (t.role == "warden" and m.role != "warden"):
+				t = m
+	if t == null:
+		return SimInput.neutral()
+	var aim := Geo.heading(d.x, d.y, t.x, t.y)
+	var low := 0
+	if sim.tick % 2 == 0:
+		if d.active_cd == 0:
+			low |= Delver.ACTIVE_KEY
+		for k in mini(d.bar.size(), 3):
+			if d.bar_cd[k] == 0:
+				low |= Delver.BAR_KEYS[k]
+	var reach := int(d.weapon.get("range", 24)) - 4 + t.radius
+	if Geo.dist2_px(d.x, d.y, t.x, t.y) <= reach * reach or int(d.weapon.get("speed", 0)) > 0 and Geo.dist2_px(d.x, d.y, t.x, t.y) <= 120 * 120:
+		return SimInput.pack(0, aim, SimInput.ATTACK | low, 0)
+	return SimInput.pack(Geo.move_for(aim), aim, low, 0)
+
+
+## With the Baseline sheets the never-dodging pilot does not clear (the flawless pilot that
+## does is T-029's reference pilot).
+func _test_hoarfang_never_dodging() -> void:
+	var party: Array = []
+	var ids: Array[String] = ["vanguard_b1", "striker_b1", "ranger_b1"]
+	for k in 3:
+		party.append({"slot": k, "sheet": Content.baseline(ids[k]).duplicate(true)})
+	var sim := Sim.create({"seed": _seed(80), "rift": RIME, "party": party})
+	for d in sim.delvers:
+		d.x = (32 + 200 + 16 * d.slot) << 16
+		d.y = (16 + 300) << 16
+	while not sim.is_over() and sim.tick < 15000:
+		var row := PackedByteArray()
+		for d in sim.delvers:
+			row.append_array(_reckless(sim, d.slot))
+		sim.step(row)
+	_check(String(sim.result()["outcome"]) != "clear", "a never-dodging Baseline party does not clear (%s at %d)" % [String(sim.result()["outcome"]), sim.tick])
+	_eq(int(sim.result()["clearTick"]), 0, "no clear tick")
 
 
 func _test_dodge_and_stamina() -> void:

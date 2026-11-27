@@ -1,66 +1,564 @@
 {
   "training_dummy": {
-    "number": 1, "name": "Training Dummy", "grade": 9, "family": "constructs",
-    "behaviour": "none", "hp": 300, "pr": 0, "mr": 0, "speed": 0, "radius": 8
+    "number": 1,
+    "name": "Training Dummy",
+    "grade": 9,
+    "family": "constructs",
+    "behaviour": "none",
+    "hp": 300,
+    "pr": 0,
+    "mr": 0,
+    "speed": 0,
+    "radius": 8
   },
   "goblin": {
-    "number": 2, "name": "Goblin", "grade": 9, "family": "goblins", "essence": "goblin",
-    "behaviour": "chaser", "hp": 70, "pr": 0, "mr": 0, "speed": 64, "aggro": 112, "leash": 320, "radius": 6, "hold": 20,
-    "resist": ["poison"], "weak": [],
-    "attacks": [
-      { "id": "jab", "hit": "light", "intent": 6, "windup": 12, "active": 2, "recovery": 18, "shape": "cone", "range": 20, "arc": 21,
-        "damage": 14, "type": "slashing", "rider": { "status": "numb", "ticks": 45 } },
-      { "id": "jab", "hit": "light", "intent": 6, "windup": 12, "active": 2, "recovery": 18, "shape": "cone", "range": 20, "arc": 21,
-        "damage": 14, "type": "slashing", "rider": { "status": "numb", "ticks": 45 } },
-      { "id": "lunging_stab", "hit": "heavy", "intent": 6, "windup": 15, "active": 3, "recovery": 30, "shape": "line", "length": 40, "width": 12,
-        "damage": 45, "type": "piercing" }
+    "number": 2,
+    "name": "Goblin",
+    "grade": 9,
+    "family": "goblins",
+    "essence": "goblin",
+    "behaviour": "chaser",
+    "hp": 70,
+    "pr": 0,
+    "mr": 0,
+    "speed": 64,
+    "aggro": 112,
+    "leash": 320,
+    "radius": 6,
+    "hold": 20,
+    "resist": [
+      "poison"
     ],
-    "snare": { "below_hp": 35, "windup": 30, "recovery": 12, "arm": 30, "radius": 16, "root": 60, "lasts": 900, "disarm": 45 }
+    "weak": [],
+    "attacks": [
+      {
+        "id": "jab",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 14,
+        "type": "slashing",
+        "rider": {
+          "status": "numb",
+          "ticks": 45
+        }
+      },
+      {
+        "id": "jab",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 14,
+        "type": "slashing",
+        "rider": {
+          "status": "numb",
+          "ticks": 45
+        }
+      },
+      {
+        "id": "lunging_stab",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 15,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 40,
+        "width": 12,
+        "damage": 45,
+        "type": "piercing"
+      }
+    ],
+    "snare": {
+      "below_hp": 35,
+      "windup": 30,
+      "recovery": 12,
+      "arm": 30,
+      "spring": 15,
+      "radius": 16,
+      "root": 60,
+      "lasts": 900,
+      "disarm": 45
+    }
   },
   "goblin_slinger": {
-    "number": 3, "name": "Goblin Slinger", "grade": 9, "family": "goblins", "essence": "goblin_slinger",
-    "behaviour": "kiter", "hp": 70, "pr": 0, "mr": 0, "speed": 64, "aggro": 144, "leash": 320, "radius": 6, "hold_min": 96, "hold_max": 144,
-    "resist": ["poison"], "weak": [],
-    "back_off": { "within": 56, "ticks": 60, "every": 120 },
-    "attacks": [
-      { "id": "tainted_shot", "hit": "light", "intent": 6, "windup": 18, "active": 2, "recovery": 24, "shape": "projectile", "speed": 5, "range": 176,
-        "damage": 14, "type": "piercing", "rider": { "status": "poison", "ticks": 150 } },
-      { "id": "tainted_shot", "hit": "light", "intent": 6, "windup": 18, "active": 2, "recovery": 24, "shape": "projectile", "speed": 5, "range": 176,
-        "damage": 14, "type": "piercing", "rider": { "status": "poison", "ticks": 150 } },
-      { "id": "aimed_shot", "hit": "heavy", "intent": 6, "windup": 30, "active": 2, "recovery": 36, "shape": "projectile", "speed": 8, "range": 208,
-        "damage": 45, "type": "piercing" }
+    "number": 3,
+    "name": "Goblin Slinger",
+    "grade": 9,
+    "family": "goblins",
+    "essence": "goblin_slinger",
+    "behaviour": "kiter",
+    "hp": 70,
+    "pr": 0,
+    "mr": 0,
+    "speed": 64,
+    "aggro": 144,
+    "leash": 320,
+    "radius": 6,
+    "hold_min": 96,
+    "hold_max": 144,
+    "resist": [
+      "poison"
     ],
-    "cuff": { "id": "rap", "hit": "light", "intent": 6, "windup": 12, "active": 2, "recovery": 20, "shape": "cone", "range": 16, "arc": 21,
-      "damage": 7, "type": "blunt", "within": 24 }
+    "weak": [],
+    "back_off": {
+      "within": 56,
+      "ticks": 60,
+      "every": 120
+    },
+    "attacks": [
+      {
+        "id": "tainted_shot",
+        "hit": "light",
+        "intent": 6,
+        "windup": 18,
+        "active": 2,
+        "recovery": 24,
+        "shape": "projectile",
+        "speed": 5,
+        "range": 176,
+        "damage": 14,
+        "type": "piercing",
+        "rider": {
+          "status": "poison",
+          "ticks": 150
+        }
+      },
+      {
+        "id": "tainted_shot",
+        "hit": "light",
+        "intent": 6,
+        "windup": 18,
+        "active": 2,
+        "recovery": 24,
+        "shape": "projectile",
+        "speed": 5,
+        "range": 176,
+        "damage": 14,
+        "type": "piercing",
+        "rider": {
+          "status": "poison",
+          "ticks": 150
+        }
+      },
+      {
+        "id": "aimed_shot",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 30,
+        "active": 2,
+        "recovery": 36,
+        "shape": "projectile",
+        "speed": 8,
+        "range": 208,
+        "damage": 45,
+        "type": "piercing"
+      }
+    ],
+    "cuff": {
+      "id": "rap",
+      "hit": "light",
+      "intent": 6,
+      "windup": 12,
+      "active": 2,
+      "recovery": 20,
+      "shape": "cone",
+      "range": 16,
+      "arc": 21,
+      "damage": 7,
+      "type": "blunt",
+      "within": 24
+    }
   },
   "razorhound": {
-    "number": 4, "name": "Razorhound", "grade": 9, "family": "beasts", "essence": "razorhound",
-    "behaviour": "lunger", "hp": 70, "pr": 0, "mr": 0, "speed": 80, "aggro": 112, "aggro_wounded": 224, "leash": 320, "radius": 6, "hold": 20, "ring": 56,
-    "resist": [], "weak": ["lightning"],
+    "number": 4,
+    "name": "Razorhound",
+    "grade": 9,
+    "family": "beasts",
+    "essence": "razorhound",
+    "behaviour": "lunger",
+    "hp": 70,
+    "pr": 0,
+    "mr": 0,
+    "speed": 80,
+    "aggro": 112,
+    "aggro_wounded": 224,
+    "leash": 320,
+    "radius": 6,
+    "hold": 20,
+    "ring": 56,
+    "resist": [],
+    "weak": [
+      "lightning"
+    ],
     "attacks": [
-      { "id": "lunge", "hit": "heavy", "intent": 6, "windup": 18, "active": 4, "recovery": 30, "shape": "line", "length": 72, "width": 12, "travel": 16,
-        "damage": 45, "type": "slashing" },
-      { "id": "bite", "hit": "light", "intent": 6, "windup": 12, "active": 2, "recovery": 18, "shape": "cone", "range": 20, "arc": 21,
-        "damage": 14, "type": "slashing" },
-      { "id": "bite", "hit": "light", "intent": 6, "windup": 12, "active": 2, "recovery": 18, "shape": "cone", "range": 20, "arc": 21,
-        "damage": 14, "type": "slashing" }
+      {
+        "id": "lunge",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 18,
+        "active": 4,
+        "recovery": 30,
+        "shape": "line",
+        "length": 72,
+        "width": 12,
+        "travel": 16,
+        "damage": 45,
+        "type": "slashing"
+      },
+      {
+        "id": "bite",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 14,
+        "type": "slashing"
+      },
+      {
+        "id": "bite",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 14,
+        "type": "slashing"
+      }
     ]
   },
   "yeti": {
-    "number": 5, "name": "Yeti", "grade": 7, "family": "beasts", "essence": "yeti",
-    "behaviour": "chaser", "hp": 160, "pr": 0, "mr": 0, "speed": 60, "aggro": 112, "leash": 320, "radius": 10, "hold": 24,
-    "resist": ["cold"], "weak": ["lightning"], "rime": 1,
+    "number": 5,
+    "name": "Yeti",
+    "grade": 7,
+    "family": "beasts",
+    "essence": "yeti",
+    "behaviour": "chaser",
+    "hp": 160,
+    "pr": 0,
+    "mr": 0,
+    "speed": 60,
+    "aggro": 112,
+    "leash": 320,
+    "radius": 10,
+    "hold": 24,
+    "resist": [
+      "cold"
+    ],
+    "weak": [
+      "lightning"
+    ],
+    "rime": 1,
     "attacks": [
-      { "id": "claw", "hit": "light", "intent": 6, "windup": 12, "active": 2, "recovery": 20, "shape": "cone", "range": 24, "arc": 32,
-        "damage": 19, "type": "slashing" },
-      { "id": "claw", "hit": "light", "intent": 6, "windup": 12, "active": 2, "recovery": 10, "shape": "cone", "range": 24, "arc": 32,
-        "damage": 19, "type": "slashing" },
-      { "id": "frost_slam", "hit": "heavy", "intent": 6, "windup": 24, "active": 3, "recovery": 47, "shape": "circle", "radius": 40, "ahead": 0,
-        "starts_within": 40, "damage": 60, "type": "cold", "rider": { "status": "chill", "ticks": 60 } }
+      {
+        "id": "claw",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 20,
+        "shape": "cone",
+        "range": 24,
+        "arc": 32,
+        "damage": 19,
+        "type": "slashing"
+      },
+      {
+        "id": "claw",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 10,
+        "shape": "cone",
+        "range": 24,
+        "arc": 32,
+        "damage": 19,
+        "type": "slashing"
+      },
+      {
+        "id": "frost_slam",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 24,
+        "active": 3,
+        "recovery": 47,
+        "shape": "circle",
+        "radius": 40,
+        "ahead": 0,
+        "starts_within": 40,
+        "damage": 60,
+        "type": "cold",
+        "rider": {
+          "status": "chill",
+          "ticks": 60
+        }
+      }
     ]
   },
   "hoarfang": {
-    "number": 6, "name": "Hoarfang the Tyrant", "grade": 8, "family": "beasts", "essence": "hoarfang",
-    "behaviour": "none", "hp": 3300, "pr": 0, "mr": 0, "speed": 0, "radius": 12, "resist": ["cold"], "weak": ["lightning"]
+    "number": 6,
+    "name": "Hoarfang the Tyrant",
+    "grade": 8,
+    "family": "beasts",
+    "essence": "hoarfang",
+    "behaviour": "warden",
+    "hp": 3300,
+    "pr": 0,
+    "mr": 0,
+    "speed": 60,
+    "radius": 16,
+    "resist": [
+      "cold"
+    ],
+    "weak": [
+      "lightning"
+    ],
+    "passive": {
+      "id": "tyrants_hide",
+      "physical_taken_pct": 90,
+      "above_pct": 70
+    },
+    "hall": {
+      "x": 32,
+      "y": 16,
+      "w": 448,
+      "h": 320,
+      "centre": [
+        224,
+        160
+      ]
+    },
+    "phases": [
+      {
+        "from_pct": 100,
+        "cycle": 300,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 40,
+            "do": "cleave"
+          },
+          {
+            "at": 80,
+            "do": "stalk"
+          },
+          {
+            "at": 110,
+            "do": "cleave"
+          },
+          {
+            "at": 150,
+            "do": "charge"
+          },
+          {
+            "at": 270,
+            "do": "stalk"
+          }
+        ]
+      },
+      {
+        "from_pct": 70,
+        "cycle": 360,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 30,
+            "do": "cleave"
+          },
+          {
+            "at": 70,
+            "do": "icefall"
+          },
+          {
+            "at": 154,
+            "do": "stalk"
+          },
+          {
+            "at": 180,
+            "do": "cleave"
+          },
+          {
+            "at": 220,
+            "do": "charge"
+          },
+          {
+            "at": 340,
+            "do": "stalk"
+          }
+        ],
+        "adds": {
+          "at": 30,
+          "kind": "yeti",
+          "count": 2,
+          "points": [
+            [
+              64,
+              16
+            ],
+            [
+              384,
+              16
+            ],
+            [
+              160,
+              16
+            ],
+            [
+              288,
+              16
+            ],
+            [
+              16,
+              160
+            ],
+            [
+              432,
+              160
+            ]
+          ]
+        }
+      },
+      {
+        "from_pct": 35,
+        "cycle": 450,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "leap"
+          },
+          {
+            "at": 30,
+            "do": "howl"
+          },
+          {
+            "at": 96,
+            "do": "icefall"
+          },
+          {
+            "at": 180,
+            "do": "charge"
+          },
+          {
+            "at": 300,
+            "do": "stalk"
+          },
+          {
+            "at": 330,
+            "do": "cleave"
+          },
+          {
+            "at": 370,
+            "do": "stalk"
+          },
+          {
+            "at": 400,
+            "do": "cleave"
+          },
+          {
+            "at": 440,
+            "do": "stalk"
+          }
+        ]
+      }
+    ],
+    "roar": {
+      "ticks": 60
+    },
+    "moves": {
+      "cleave": {
+        "kind": "cone",
+        "hit": "heavy",
+        "telegraph": 20,
+        "recovery": 20,
+        "range": 72,
+        "arc": 32,
+        "damage": 52,
+        "type": "slashing",
+        "target": "nearest"
+      },
+      "charge": {
+        "kind": "charge",
+        "hit": "heavy",
+        "telegraph": 30,
+        "slot": 90,
+        "speed": 8,
+        "width": 32,
+        "reach": 20,
+        "damage": 52,
+        "type": "blunt",
+        "knockback": 48,
+        "target": "farthest",
+        "daze": 90,
+        "shards": {
+          "radius": 40,
+          "damage": 16,
+          "type": "cold"
+        }
+      },
+      "icefall": {
+        "kind": "volley",
+        "hit": "heavy",
+        "volleys": 3,
+        "every": 24,
+        "telegraph": 36,
+        "radius": 32,
+        "damage": 52,
+        "type": "cold",
+        "snuff": 300
+      },
+      "howl": {
+        "kind": "howl",
+        "telegraph": 48,
+        "status": "stun",
+        "ticks": 60,
+        "shelter": "pillars"
+      },
+      "leap": {
+        "kind": "leap",
+        "ticks": 30,
+        "to": [
+          224,
+          160
+        ]
+      },
+      "stalk": {
+        "kind": "stalk",
+        "target": "nearest"
+      }
+    },
+    "loot": {
+      "essence": 33,
+      "relic": {
+        "chance": 33,
+        "items": [
+          "rimeseal_ring"
+        ]
+      },
+      "riftkey": 66
+    }
   }
 }
