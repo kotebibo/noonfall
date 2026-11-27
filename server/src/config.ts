@@ -44,4 +44,11 @@ export const config = {
   trustProxy: process.env.TRUST_PROXY === "1",
   /** A headless re-run that takes longer than this is abandoned and the run rejected. */
   verifyTimeoutMs: Number(process.env.VERIFY_TIMEOUT_MS ?? 60_000),
+  /**
+   * Shared secret the relay HMACs the attempt id with to derive every non-practice seed (T-013).
+   * Non-practice `start` refuses when this is empty, in every environment: a dev machine that
+   * wants descents sets it explicitly (tests inject their own). Practice rooms are free to run
+   * without one because they never lock a character and never record on chain.
+   */
+  seedSecret: process.env.SEED_SECRET ?? "",
 };

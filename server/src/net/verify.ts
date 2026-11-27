@@ -15,8 +15,11 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { seam, type VerifiedRunNet, type VoidRun } from "./descent.ts";
 import { config } from "../config.ts";
+import { checkAttemptBound, type DecodedLog, type LiveSpan, type RiftBound } from "./attempt.ts";
+import { riftByNumber } from "./content.ts";
+import { decode, MAX_TICKS, NflError, RECORD_SIZE } from "./nfl.ts";
 import { HASH_EVERY } from "./protocol.ts";
-import type { FinishedRun } from "./relay.ts";
+import { SPOILS_TICKS, type FinishedRun } from "./relay.ts";
 import type { RunRecord, RunStore } from "./runs.ts";
 
 const run = promisify(execFile);
@@ -102,9 +105,68 @@ export function judge(finished: FinishedRun, result: ResimResult): string | unde
   return undefined;
 }
 
+/**
+ * T-013: the pre-chain attempt bound. Decodes the on-disk NFL file (so a tampered log cannot
+ * sneak past by matching metadata-vs-metadata), looks up the rift's tick limit, and runs the
+ * commitment + real-time + neutral-suffix checks of attempt.ts. Returns the refusal reason or
+ * undefined. Practice runs are skipped (never locked, never recorded).
+ */
+export function attemptRefusal(finished: FinishedRun): string | undefined {
+  if (finished.practice) return undefined;
+  if (!finished.seedCommit) return "the run record has no seed commitment";
+  let decoded: DecodedLog;
+  try {
+    const bytes = readFileSync(finished.nflPath);
+    const log = decode(bytes);
+    const rowSize = log.sheetHashes.length * RECORD_SIZE;
+    decoded = {
+      headerSeed: log.seed,
+      rowSize,
+      rows: log.rows,
+      ticks: log.rows.length / rowSize,
+    };
+  } catch (err) {
+    return `the log on disk could not be decoded: ${err instanceof NflError ? err.message : (err as Error).message}`;
+  }
+  const info = riftByNumber(finished.rift);
+  const riftTicks = info ? info.timeLimit + (info.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS;
+  const span: LiveSpan = {
+    attemptId: finished.id,
+    seedCommit: finished.seedCommit,
+    liveTicks: finished.liveTicks ?? 0,
+    elapsedMs: finished.elapsedMs ?? 0,
+    reason: finished.reason,
+  };
+  const rift: RiftBound = { ticks: riftTicks };
+  return checkAttemptBound(span, decoded, rift);
+}
+
 /** Judges a finished run and stores the verdict. Never rejects: a failure of the re-run itself is a void run. */
 export async function verifyRun(finished: FinishedRun, store: RunStore): Promise<RunRecord> {
   const started = performance.now();
+
+  // T-013: run the commitment and real-time check before resim or any chain write. A refusal
+  // here is a void run, but the chain still gets `onRunVoid` so the character unlocks through
+  // `abandon_descent`; no `record_descent` is sent for an attempt whose log did not belong to it.
+  const refusal = attemptRefusal(finished);
+  if (refusal) {
+    const record = store.update(finished.id, { status: "void", reason: refusal });
+    try {
+      const records = await seam().onRunVoid({
+        runId: finished.id,
+        room: finished.room,
+        practice: finished.practice,
+        rift: finished.rift,
+        players: finished.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })),
+        reason: refusal,
+      });
+      return store.update(finished.id, { records });
+    } catch (chainErr) {
+      console.error(`run ${finished.id}: onRunVoid failed:`, chainErr);
+      return record;
+    }
+  }
+
   let result: ResimResult;
   try {
     // A run nobody finished has nothing to confirm, so it is not worth a Godot process.

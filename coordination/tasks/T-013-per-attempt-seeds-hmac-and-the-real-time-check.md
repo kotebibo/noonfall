@@ -2,9 +2,9 @@
 id: T-013
 title: "Per-attempt seeds (HMAC) and the real-time check, for every descent"
 lane: net
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "alex+claude"
+claimed: 2026-11-27 20:32 UTC
 touches: [server/src/net/]
 depends: [T-003, T-038]
 ---

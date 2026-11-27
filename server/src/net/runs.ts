@@ -26,6 +26,12 @@ export interface RunRecord {
   /** True for a practice run: not locked on chain, not recorded on chain. */
   practice: boolean;
   seed: string;
+  /** SHA-256(seed) in hex, persisted before `start`; absent on practice records (T-013). */
+  seedCommit?: string;
+  /** Ticks closed while at least one slot was connected (T-013). Set at the natural end or on T-040's padding entry. */
+  liveTicks?: number;
+  /** Monotonic ms from `start` to the close of the last live tick (T-013). */
+  elapsedMs?: number;
   players: RunPlayer[];
   /** The C9 sheets, in slot order, so anyone can re-run the log. */
   sheets: Sheet[];
