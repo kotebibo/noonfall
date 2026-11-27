@@ -6,17 +6,20 @@ extends SceneTree
 
 const Resim := preload("res://sim/resim.gd")
 
-## bp per sub-stat point (design canon section 4). Every SPEC kit must spend exactly 900.
-const BP := {
-	"STR": 10, "AGI": 10, "BON": 10, "PR": 30, "END": 5, "REG": 30, "WGT": 5, "FLX": 5, "VIS": 5,
-	"CUT": 10, "PAIN": 5, "COG": 10, "MEN": 10, "FSP": 5, "SIX": 5, "LCK": 10, "CTL": 5, "ADP": 10,
-	"SOUL": 20, "SRG": 30, "MR": 30, "RST": 10,
-}
+## Every band I Baseline sheet spends exactly the 900 bp of a new character (Party Roles).
 const BASE_BUDGET := 900
+const TRIO: Array[String] = ["vanguard_b1", "striker_b1", "ranger_b1"]
+## The 37 sub-stats in C10 index order. stats.json must list exactly these.
+const C10_ORDER: Array[String] = [
+	"STR", "AGI", "BON", "PR", "END", "REG", "WGT", "FLX", "VIS", "CUT", "PAIN", "COG", "MEN", "FSP",
+	"SIX", "LCK", "CTL", "ADP", "SOUL", "SRG", "MR", "SEN_FIRE", "SEN_COLD", "SEN_LIGHTNING",
+	"SEN_EARTH", "SEN_POISON", "SEN_HOLY", "SEN_DARK", "RES_FIRE", "RES_COLD", "RES_LIGHTNING",
+	"RES_EARTH", "RES_POISON", "RES_HOLY", "RES_DARK", "MSN", "RST",
+]
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "08368b8aa0b8851832952de62f4f07909396b8bf756e0fb0a39eda98c5f31ecb"
+const GOLDEN_HASH := "7e4afd38596e288ddeab3c879ec8c41a12797eee8954b5da98a04e7022fb3ad4"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -26,7 +29,8 @@ var _current := ""
 func _init() -> void:
 	for test: String in [
 		"fx", "rng_reference", "geo", "input_record", "nfl_round_trip", "nfl_rejects_bad_files",
-		"combat_formulas", "kits_spend_the_budget", "determinism", "replay_matches_live_run",
+		"combat_formulas", "content_tables", "baseline_sheets", "sheet_refusals", "sheet_hash",
+		"determinism", "replay_matches_live_run",
 		"replay_detects_tampering", "run_ends", "dodge_and_stamina", "golden_run", "no_forbidden_calls",
 	]:
 		_current = test
@@ -61,23 +65,35 @@ static func _seed(tag: int) -> PackedByteArray:
 	return s
 
 
-static func _party(kits: Array[String]) -> Array:
+## The Baseline sheets of `ids`, in slot order.
+static func _sheets(ids: Array[String]) -> Array:
+	var out: Array = []
+	for id in ids:
+		out.append(Content.baseline(id).duplicate(true))
+	return out
+
+
+static func _party(ids: Array[String]) -> Array:
 	var party: Array = []
-	for slot in kits.size():
-		party.append({"slot": slot, "kit": kits[slot]})
+	var sheets := _sheets(ids)
+	for slot in sheets.size():
+		party.append({"slot": slot, "sheet": sheets[slot]})
 	return party
 
 
+static func _config(ids: Array[String], seed_tag: int) -> Dictionary:
+	return {"seed": _seed(seed_tag), "rift": 0, "party": _party(ids)}
+
+
 ## Plays a run with pilots and records it. Returns [sim, log].
-static func _pilot_run(kits: Array[String], seed_tag: int, max_ticks: int = 6000) -> Array:
-	var sim := Sim.create({"seed": _seed(seed_tag), "rift": 0, "class": 0, "party": _party(kits)})
+static func _pilot_run(ids: Array[String], seed_tag: int, max_ticks: int = 6000) -> Array:
+	var sim := Sim.create(_config(ids, seed_tag))
 	var log := Nfl.new()
 	log.sim_version = Sim.SIM_VERSION
-	log.players = kits.size()
+	log.players = ids.size()
 	log.seed = _seed(seed_tag)
 	log.rift = 0
-	log.run_class = 0
-	log.loadout_hashes = sim.loadout_hashes()
+	log.sheet_hashes = sim.sheet_hashes()
 	while not sim.is_over() and sim.tick < max_ticks:
 		var row := Pilot.row(sim)
 		log.add_row(row)
@@ -143,9 +159,8 @@ func _test_nfl_round_trip() -> void:
 	log.players = 3
 	log.seed = _seed(9)
 	log.rift = 1
-	log.run_class = 0
 	for k in 3:
-		log.loadout_hashes.append(_seed(40 + k))
+		log.sheet_hashes.append(_seed(40 + k))
 	var a := SimInput.pack(1, 0, 0, 0) + SimInput.pack(0, 64, SimInput.ATTACK, 0) + SimInput.neutral()
 	var b := SimInput.pack(9, 128, 0, 0) + SimInput.neutral() + SimInput.pack(3, 3, SimInput.DODGE, 0)
 	for _k in 300:
@@ -161,6 +176,8 @@ func _test_nfl_round_trip() -> void:
 	_eq(back.rows, log.rows, "rows survive")
 	_eq(back.seed, log.seed, "seed survives")
 	_eq(back.rift, 1, "rift survives")
+	_eq(bytes[42], Nfl.CLASS_OPEN, "the class byte is 1 (OPEN)")
+	_eq(back.sheet_hashes, log.sheet_hashes, "sheet hashes survive")
 	_eq(back.input_hash(), log.input_hash(), "input hash is stable")
 	var changed := Nfl.from_bytes(bytes)
 	changed.rows[5] = 77
@@ -173,9 +190,13 @@ func _test_nfl_rejects_bad_files() -> void:
 	log.sim_version = Sim.SIM_VERSION
 	log.players = 1
 	log.seed = _seed(2)
-	log.loadout_hashes.append(_seed(3))
+	log.sheet_hashes.append(_seed(3))
 	log.add_row(SimInput.neutral())
 	var bytes := log.to_bytes()
+	for class_byte: int in [0, 2]:
+		var other_class := bytes.duplicate()
+		other_class[42] = class_byte
+		_check(not Nfl.from_bytes(other_class).error.is_empty(), "class byte %d is refused" % class_byte)
 	var bad_magic := bytes.duplicate()
 	bad_magic[0] = 0x58
 	_check(not Nfl.from_bytes(bad_magic).error.is_empty(), "bad magic")
@@ -199,28 +220,169 @@ func _test_combat_formulas() -> void:
 	_eq(Combat.scaled_hp(100, "named", 3), 180, "named for three")
 
 
-func _test_kits_spend_the_budget() -> void:
-	var kits := Content.table("kits")
-	_check(kits.size() >= 3, "at least three kits")
-	for id: String in kits:
+func _test_content_tables() -> void:
+	var rows: Array = Content.table("stats").get("stats", [])
+	_eq(rows.size(), 37, "stats.json holds the 37 sub-stats")
+	_eq(Content.stat_order(), C10_ORDER, "stats.json is in C10 index order")
+	for k in rows.size():
+		var row: Dictionary = rows[k]
+		_eq(int(row.get("index", -1)), k, "stats.json index of %s" % String(row.get("code", "")))
+		_check([5, 10, 20, 30].has(int(row.get("bp", 0))), "%s has a canon bp price" % String(row.get("code", "")))
+		_check(["body", "mind", "spirit"].has(row.get("group", "")), "%s has a group" % String(row.get("code", "")))
+	var races := Content.table("races")
+	var weight := 0
+	var numbers: Array[int] = []
+	for id: String in races:
+		var r: Dictionary = races[id]
+		weight += int(r.get("weight", 0))
+		numbers.append(int(r.get("number", 0)))
+		var groups: Dictionary = r.get("groups", {})
+		_eq(int(groups.get("body", 0)) + int(groups.get("mind", 0)) + int(groups.get("spirit", 0)), 100, "%s group weights" % id)
+		_eq((r.get("looks", []) as Array).size(), 4, "%s has four looks" % id)
+		for table: String in ["floors", "ceilings"]:
+			for code: String in r.get(table, {}):
+				_check(C10_ORDER.has(code), "%s %s names a sub-stat: %s" % [id, table, code])
+		for code: String in r.get("favoured", []):
+			_check(C10_ORDER.has(code), "%s favours a sub-stat: %s" % [id, code])
+	_eq(weight, 100, "race weights sum to 100")
+	numbers.sort()
+	_eq(numbers, [1, 2, 3, 4, 5, 6] as Array[int], "race numbers follow C10")
+	var classes := Content.table("classes")
+	for id: String in classes:
+		var c: Dictionary = classes[id]
+		_check(not Content.item(String(c.get("weapon", ""))).is_empty(), "%s weapon is an item" % id)
+		var start: Array = c.get("start", [])
+		_check(not start.is_empty() and String((start[0] as Dictionary).get("id", "")) == String(c.get("weapon", "")), "%s starts with its weapon" % id)
+		for entry: Dictionary in start:
+			_check(not Content.item(String(entry.get("id", ""))).is_empty(), "%s start item %s exists" % [id, str(entry.get("id"))])
+	_eq(int(Content.class_def("vanguard").get("number", 0)), 1, "vanguard is class 1")
+	_eq(int(Content.class_def("ranger").get("number", 0)), 3, "ranger is class 3")
+
+
+func _test_baseline_sheets() -> void:
+	var bp := {}
+	for row: Dictionary in Content.table("stats").get("stats", []):
+		bp[String(row["code"])] = int(row["bp"])
+	# Party Roles: HP, stamina, soul power, speed and light recovery of the three band I sheets.
+	var want := {
+		"vanguard_b1": [183, 132, 40, 72, 12],
+		"striker_b1": [168, 132, 35, 77, 7],
+		"ranger_b1": [159, 140, 35, 76, 13],
+	}
+	for id: String in TRIO:
+		var sheet := Content.baseline(id)
+		_eq(Sheet.check(sheet), "", "%s is a C9 sheet" % id)
+		_eq(String(sheet.get("asset", "")), id, "%s asset is its key" % id)
 		var total := 0
-		var stats: Dictionary = kits[id]["stats"]
+		var stats: Dictionary = sheet.get("stats", {})
 		for code: String in stats:
-			_check(BP.has(code), "%s: unknown sub-stat %s" % [id, code])
-			total += int(BP.get(code, 0)) * int(stats[code])
+			total += int(bp.get(code, 0)) * int(stats[code])
 		_eq(total, BASE_BUDGET, "%s spends the base budget" % id)
-	var d := Delver.from_kit(0, "vanguard")
-	_eq(d.max_hp, 186, "vanguard max HP = 120 + 3 x 22")
-	_eq(d.max_stamina, 132, "vanguard stamina = 100 + 2 x 16")
-	_eq(d.max_soul, 34, "vanguard soul = 20 + 4 + 10 for level 2")
-	_eq(d.speed, 74, "vanguard speed = 72 x 103 / 100")
+		_eq(int(stats.get("LCK", 0)), 0, "%s has LCK 0" % id)
+		var d := Delver.from_sheet(0, sheet)
+		var w: Array = want[id]
+		_eq(d.max_hp, w[0], "%s max HP" % id)
+		_eq(d.max_stamina, w[1], "%s max stamina" % id)
+		_eq(d.max_soul, w[2], "%s max soul power" % id)
+		_eq(d.speed, w[3], "%s speed" % id)
+		_eq(d.recovery, w[4], "%s light recovery" % id)
+		_eq(d.weapon, Content.item(String(Content.class_def(d.class_id)["weapon"])), "%s weapon is its class's" % id)
+		# Survives exactly three benchmark heavy hits of 52 through the real hit path, dies to the fourth.
+		var sim := Sim.create({"seed": _seed(1), "rift": 0, "party": [{"slot": 0, "sheet": sheet}]})
+		var hero := sim.delvers[0]
+		for _k in 3:
+			sim.hurt_delver(hero, 52, sim.monsters[0])
+		_check(hero.alive(), "%s survives three heavy hits (%d HP left)" % [id, hero.hp])
+		sim.hurt_delver(hero, 52, sim.monsters[0])
+		_check(not hero.alive(), "%s dies to the fourth" % id)
+	var trained := Content.baseline("ranger_b1").duplicate(true)
+	trained["stats"]["BON"] = int(trained["stats"]["BON"]) + 1
+	_eq(Delver.from_sheet(0, trained).max_hp, 162, "one trained BON point adds 3 HP")
+	var quick := Content.baseline("striker_b1").duplicate(true)
+	quick["stats"]["AGI"] = 200
+	_eq(Delver.from_sheet(0, quick).speed, 93, "speed is capped at +30%")
+	_eq(Delver.from_sheet(0, quick).recovery, 5, "recovery is cut by 30% at most")
+	_eq(Delver.level_soul(5), 40, "levels 2 to 5 add 10 soul power each")
+	_eq(Delver.level_soul(7), 100, "levels 6 and 7 add 30 each")
+
+
+func _test_sheet_refusals() -> void:
+	var good := _config(["striker_b1"], 3)
+	_eq(Sim.config_error(good), "", "a Baseline config is accepted")
+	_check(Sim.create(good) != null, "and creates a run")
+	var cases := {}
+	var c := good.duplicate(true)
+	c["class"] = 1
+	cases["an old class key in the config"] = c
+	c = good.duplicate(true)
+	c["party"] = [{"slot": 0, "kit": "striker"}]
+	cases["an old kit member"] = c
+	c = good.duplicate(true)
+	c["party"][0]["kit"] = "striker"
+	cases["a kit key beside the sheet"] = c
+	c = good.duplicate(true)
+	c["party"][0]["slot"] = 1
+	cases["a party that does not start at slot 0"] = c
+	c = good.duplicate(true)
+	c["seed"] = PackedByteArray([1, 2, 3])
+	cases["a short seed"] = c
+	c = good.duplicate(true)
+	c["rift"] = 999
+	cases["an unknown rift"] = c
+	c = good.duplicate(true)
+	c["party"] = []
+	cases["an empty party"] = c
+	var sheet_cases := {
+		"an unknown sheet key": func(s: Dictionary) -> void: s["hp"] = 200,
+		"a missing sheet key": func(s: Dictionary) -> void: s.erase("zone"),
+		"an unknown race": func(s: Dictionary) -> void: s["race"] = "gnome",
+		"an unknown class": func(s: Dictionary) -> void: s["class"] = "paladin",
+		"an unknown sub-stat": func(s: Dictionary) -> void: s["stats"]["SPD"] = 3,
+		"a sub-stat of 0": func(s: Dictionary) -> void: s["stats"]["LCK"] = 0,
+		"a fractional sub-stat": func(s: Dictionary) -> void: s["stats"]["STR"] = 16.5,
+		"an unknown monster in firstKills": func(s: Dictionary) -> void: s["firstKills"] = ["goblin", "dragon"],
+		"firstKills out of order": func(s: Dictionary) -> void: s["firstKills"] = ["razorhound", "goblin"],
+		"an unknown essence": func(s: Dictionary) -> void: s["essences"][0]["id"] = "mimic",
+		"a colour the essence lacks": func(s: Dictionary) -> void: s["essences"][0]["colour"] = "blue",
+		"an extra key in an essence": func(s: Dictionary) -> void: s["essences"][0]["rated"] = 9,
+		"essence slots out of order": func(s: Dictionary) -> void: s["essences"].reverse(),
+		"an unknown item": func(s: Dictionary) -> void: s["items"].append({"id": "lantern", "count": 1}),
+		"an unknown element": func(s: Dictionary) -> void: s["attuned"] = "wind",
+		"an unknown zone": func(s: Dictionary) -> void: s["zone"] = "up",
+		"level 0": func(s: Dictionary) -> void: s["level"] = 0,
+	}
+	for what: String in sheet_cases:
+		c = good.duplicate(true)
+		(sheet_cases[what] as Callable).call(c["party"][0]["sheet"])
+		cases[what] = c
+	for what: String in cases:
+		var config: Dictionary = cases[what]
+		_check(not Sim.config_error(config).is_empty(), "refuses %s" % what)
+		_check(Sim.create(config) == null, "Sim.create returns null for %s" % what)
+	var from_json := good.duplicate(true)
+	from_json["party"][0]["sheet"] = JSON.parse_string(JSON.stringify(Content.baseline("striker_b1")))
+	_eq(Sim.config_error(from_json), "", "a sheet parsed from JSON (whole floats) is accepted")
+
+
+func _test_sheet_hash() -> void:
+	var sheet := Content.baseline("striker_b1")
+	var h := Content.sheet_hash(sheet, Sim.SIM_VERSION)
+	_eq(h.size(), 32, "32 bytes")
+	_eq(Content.sheet_hash(sheet.duplicate(true), Sim.SIM_VERSION), h, "the same sheet gives the same hash")
+	_check(Content.sheet_hash(sheet, Sim.SIM_VERSION + 1) != h, "the sim version is part of the hash")
+	var trained := sheet.duplicate(true)
+	trained["stats"]["BON"] = int(trained["stats"]["BON"]) + 1
+	_check(Content.sheet_hash(trained, Sim.SIM_VERSION) != h, "a trained point changes the hash")
+	var parsed: Dictionary = JSON.parse_string(JSON.stringify(sheet))
+	var sim := Sim.create({"seed": _seed(4), "rift": 0, "party": [{"slot": 0, "sheet": parsed}]})
+	_eq(sim.sheet_hashes()[0], h, "a sheet parsed from JSON hashes as the original")
+	_check(Content.canonical_json(sheet).begins_with('{"asset":"striker_b1","attuned":"fire","class":"striker"'), "canonical JSON sorts keys")
 
 
 func _test_determinism() -> void:
-	var kits: Array[String] = ["vanguard", "striker", "ranger"]
-	var a := Sim.create({"seed": _seed(7), "rift": 0, "class": 0, "party": _party(kits)})
-	var b := Sim.create({"seed": _seed(7), "rift": 0, "class": 0, "party": _party(kits)})
-	var other := Sim.create({"seed": _seed(8), "rift": 0, "class": 0, "party": _party(kits)})
+	var a := Sim.create(_config(TRIO, 7))
+	var b := Sim.create(_config(TRIO, 7))
+	var other := Sim.create(_config(TRIO, 8))
 	_check(a.state_hash() != other.state_hash(), "a different seed gives a different state")
 	var same := true
 	for _t in 600:
@@ -235,11 +397,11 @@ func _test_determinism() -> void:
 
 
 func _test_replay_matches_live_run() -> void:
-	var kits: Array[String] = ["vanguard", "striker"]
-	var run := _pilot_run(kits, 11)
+	var ids: Array[String] = ["vanguard_b1", "striker_b1"]
+	var run := _pilot_run(ids, 11)
 	var sim: Sim = run[0]
 	var log: Nfl = run[1]
-	var res := Resim.replay(Nfl.from_bytes(log.to_bytes()), PackedStringArray(kits))
+	var res := Resim.replay(Nfl.from_bytes(log.to_bytes()), _sheets(ids))
 	_check(not res.has("error"), "replays: " + str(res.get("error", "")))
 	_eq(res.get("stateHash", ""), sim.state_hash().hex_encode(), "final state hash")
 	_eq(res.get("ticks", -1), sim.tick, "ticks")
@@ -250,29 +412,31 @@ func _test_replay_matches_live_run() -> void:
 
 
 func _test_replay_detects_tampering() -> void:
-	var kits: Array[String] = ["striker"]
-	var run := _pilot_run(kits, 12)
+	var ids: Array[String] = ["striker_b1"]
+	var run := _pilot_run(ids, 12)
 	var sim: Sim = run[0]
 	var log: Nfl = run[1]
-	var honest := Resim.replay(log, PackedStringArray(kits))
+	var honest := Resim.replay(log, _sheets(ids))
 	# Delete the attack from one early row: a different run, so a different state.
 	var forged := Nfl.from_bytes(log.to_bytes())
 	for t in forged.ticks():
 		if (forged.rows[t * 4 + 2] & SimInput.ATTACK) != 0:
 			forged.rows[t * 4 + 2] = 0
 			break
-	var res := Resim.replay(forged, PackedStringArray(kits))
+	var res := Resim.replay(forged, _sheets(ids))
 	_check(res.get("stateHash", "") != sim.state_hash().hex_encode(), "a forged log does not reproduce the state")
 	_check(res.get("inputHash", "") != honest.get("inputHash", ""), "a forged log has a different input hash")
-	var wrong_kit := Resim.replay(log, PackedStringArray(["vanguard"]))
-	_check(wrong_kit.has("error"), "a different kit fails the loadout hash")
-	var wrong_count := Resim.replay(log, PackedStringArray(["striker", "ranger"]))
-	_check(wrong_count.has("error"), "a wrong number of kits is rejected")
+	var wrong_sheet := Resim.replay(log, _sheets(["vanguard_b1"] as Array[String]))
+	_check(wrong_sheet.has("error"), "a different sheet fails the sheet hash")
+	var trained: Dictionary = Content.baseline("striker_b1").duplicate(true)
+	trained["stats"]["BON"] = 17
+	_check(Resim.replay(log, [trained]).has("error"), "one trained point fails the sheet hash")
+	var wrong_count := Resim.replay(log, _sheets(["striker_b1", "ranger_b1"] as Array[String]))
+	_check(wrong_count.has("error"), "a wrong number of sheets is rejected")
 
 
 func _test_run_ends() -> void:
-	var kits: Array[String] = ["vanguard", "striker", "ranger"]
-	var run := _pilot_run(kits, 13)
+	var run := _pilot_run(TRIO, 13)
 	var sim: Sim = run[0]
 	_check(sim.is_over(), "a pilot party finishes the training rift")
 	_eq(String(sim.result()["outcome"]), "clear", "three pilots clear it")
@@ -282,8 +446,7 @@ func _test_run_ends() -> void:
 
 
 func _test_dodge_and_stamina() -> void:
-	var kits: Array[String] = ["striker"]
-	var sim := Sim.create({"seed": _seed(5), "rift": 0, "class": 0, "party": _party(kits)})
+	var sim := Sim.create(_config(["striker_b1"] as Array[String], 5))
 	var d := sim.delvers[0]
 	var full := d.stamina()
 	sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
@@ -302,8 +465,7 @@ func _test_dodge_and_stamina() -> void:
 
 
 func _test_golden_run() -> void:
-	var kits: Array[String] = ["vanguard", "striker", "ranger"]
-	var run := _pilot_run(kits, 21)
+	var run := _pilot_run(TRIO, 21)
 	var sim: Sim = run[0]
 	var got := sim.state_hash().hex_encode()
 	if GOLDEN_HASH == "REPLACE_ME":

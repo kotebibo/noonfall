@@ -14,7 +14,9 @@ const BASE_STAMINA := 100
 const STAMINA_PER_END := 2
 const BASE_SOUL := 20
 const BASE_SPEED := 72           # pixels per second
-const SPEED_CAP_PCT := 30
+const AGI_CAP := 60              # AGI moves speed and recovery by 0.5% a point: +30% and -30% at most
+const SOUL_PER_LEVEL_LOW := 10   # levels 2 to 5
+const SOUL_PER_LEVEL_HIGH := 30  # levels 6 to 10
 const DODGE_COST := 25
 const DODGE_TICKS := 14
 const DODGE_IMMUNE_UNTIL := 10   # immune on dodge ticks 1..10
@@ -25,15 +27,20 @@ const GUARD_SPEED_PCT := 50
 const GUARD_BLOCK_COST := 10
 const RADIUS := 6                # collision radius in pixels
 
-# identity (fixed at creation)
+# identity (fixed at creation, pinned by the sheet hash)
 var slot: int = 0
-var kit_id: String = ""
-var stats: Dictionary = {}
-var weapon: Dictionary = {}
+var sheet: Dictionary = {}       # the C9 sheet as given; read-only
+var asset: String = ""
+var name: String = ""
+var race_id: String = ""
+var class_id: String = ""
+var stats: Dictionary = {}       # sub-stat points, dealt plus trained (essence lines come later)
+var weapon: Dictionary = {}      # the class weapon's items.json entry
 var max_hp: int = 0
 var max_stamina: int = 0
 var max_soul: int = 0
 var speed: int = 0               # pixels per second
+var recovery: int = 0            # light attack recovery in ticks, after Agility
 
 # state
 var x: int = 0                   # 16.16 pixels
@@ -49,27 +56,43 @@ var guarding: bool = false
 var idle_ticks: int = 0          # ticks since stamina was last spent
 var prev_low: int = 0
 var prev_high: int = 0
+var level: int = 1               # rises inside the run as XP lands (T-025)
+var xp: int = 0
 
 
-static func from_kit(slot_index: int, id: String) -> Delver:
+## A delver from a C9 sheet that Sheet.check has passed. Stats come from the sheet;
+## weapon, passive and active come from the class (classes.json).
+static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	var d := Delver.new()
-	var kit := Content.kit(id)
+	var cls := Content.class_def(String(s["class"]))
 	d.slot = slot_index
-	d.kit_id = id
-	d.stats = kit.get("stats", {})
-	d.weapon = kit.get("weapon", {})
+	d.sheet = s
+	d.asset = String(s["asset"])
+	d.name = String(s["name"])
+	d.race_id = String(s["race"])
+	d.class_id = String(s["class"])
+	d.stats = s["stats"]
+	d.weapon = Content.item(String(cls.get("weapon", "")))
+	d.level = int(s["level"])
+	d.xp = int(s["xp"])
+	var agi := mini(d.stat("AGI"), AGI_CAP)
 	d.max_hp = BASE_HP + HP_PER_BON * d.stat("BON")
 	d.max_stamina = BASE_STAMINA + STAMINA_PER_END * d.stat("END")
-	var level: int = int(kit.get("level", 1))
-	var level_bonus := 0
-	for l in range(2, level + 1):
-		level_bonus += 10 if l <= 5 else 30
-	d.max_soul = BASE_SOUL + d.stat("SOUL") + level_bonus
-	d.speed = BASE_SPEED * (100 + mini(d.stat("AGI") / 2, SPEED_CAP_PCT)) / 100
+	d.max_soul = BASE_SOUL + d.stat("SOUL") + level_soul(d.level)
+	d.speed = BASE_SPEED * (200 + agi) / 200
+	d.recovery = int(d.weapon.get("recovery", 10)) * (200 - agi) / 200
 	d.hp = d.max_hp
 	d.stamina30 = d.max_stamina * 30
 	d.soul = d.max_soul
 	return d
+
+
+## Max soul power a level adds: +10 for each of levels 2 to 5, +30 for each of 6 to 10.
+static func level_soul(lvl: int) -> int:
+	var bonus := 0
+	for l in range(2, lvl + 1):
+		bonus += SOUL_PER_LEVEL_LOW if l <= 5 else SOUL_PER_LEVEL_HIGH
+	return bonus
 
 
 func stat(code: String) -> int:
@@ -104,3 +127,5 @@ func write_state(w: StateWriter) -> void:
 	w.i(idle_ticks)
 	w.i(prev_low)
 	w.i(prev_high)
+	w.i(level)
+	w.i(xp)

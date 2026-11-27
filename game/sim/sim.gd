@@ -3,7 +3,11 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 1           # bump on ANY change that alters results
+const SIM_VERSION := 2           # bump on ANY change that alters results (2 = character sheets)
+const SPOILS_TICKS := 900        # the spoils window of a sealed rift
+const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]
+const MEMBER_KEYS: Array[String] = ["sheet", "slot"]
+const MAX_PARTY := 5
 
 const OUT_RUNNING := 0
 const OUT_CLEAR := 1
@@ -25,7 +29,6 @@ var events: Array[Dictionary] = []
 
 var rift: Dictionary = {}
 var rift_number: int = 0
-var run_class: int = 0
 var seed: PackedByteArray = PackedByteArray()
 var outcome: int = OUT_RUNNING
 var deaths: int = 0
@@ -37,13 +40,13 @@ var _rng: Array[Rng] = []        # index = stream id
 var _next_id: int = FIRST_ENTITY_ID
 
 
+## The run of `config` (contract C1), or null when config_error() finds anything wrong with it.
 static func create(config: Dictionary) -> Sim:
+	if not config_error(config).is_empty():
+		return null
 	var s := Sim.new()
-	s.seed = config.get("seed", PackedByteArray())
-	if s.seed.size() != 32:
-		s.seed.resize(32)
-	s.rift_number = int(config.get("rift", 0))
-	s.run_class = int(config.get("class", 0))
+	s.seed = config["seed"]
+	s.rift_number = config["rift"]
 	s.rift = Content.rift_by_number(s.rift_number)
 	var arena: Dictionary = s.rift.get("arena", {})
 	s.arena_w = int(arena.get("w", 480))
@@ -55,8 +58,8 @@ static func create(config: Dictionary) -> Sim:
 	var party: Array = config.get("party", [])
 	var starts: Array = s.rift.get("starts", [])
 	for member: Dictionary in party:
-		var slot: int = int(member.get("slot", s.delvers.size()))
-		var d := Delver.from_kit(slot, String(member.get("kit", "")))
+		var slot: int = member["slot"]
+		var d := Delver.from_sheet(slot, Content.ints(member["sheet"]))
 		var start: Dictionary = starts[slot] if slot < starts.size() else {"x": 40 + 20 * slot, "y": 40}
 		d.x = int(start.get("x", 40)) << 16
 		d.y = int(start.get("y", 40)) << 16
@@ -109,10 +112,48 @@ func result() -> Dictionary:
 	return {"outcome": OUTCOME_NAMES[outcome], "ticks": tick, "deaths": deaths, "bossHp": boss_hp}
 
 
-func loadout_hashes() -> Array[PackedByteArray]:
+## "" when `config` is a valid C1 config, else the reason. Exactly the keys seed (32 bytes),
+## rift (a rift in rifts.json) and party (1 to 5 members, slots 0, 1, 2 ... in order), and each
+## member exactly slot and sheet, the sheet in C9 form (Sheet.check). Whole-number floats from
+## parsed JSON are accepted in a sheet; anything else of the wrong type is refused.
+static func config_error(config: Dictionary) -> String:
+	for key: Variant in config:
+		if not key is String or not CONFIG_KEYS.has(key):
+			return "config has an unknown key " + str(key)
+	for key in CONFIG_KEYS:
+		if not config.has(key):
+			return "config has no " + key
+	if not config["seed"] is PackedByteArray or (config["seed"] as PackedByteArray).size() != 32:
+		return "seed is not 32 bytes"
+	if not config["rift"] is int or Content.rift_by_number(config["rift"]).is_empty():
+		return "unknown rift " + str(config["rift"])
+	if not config["party"] is Array:
+		return "party is not an array"
+	var party: Array = config["party"]
+	if party.is_empty() or party.size() > MAX_PARTY:
+		return "a party has 1 to 5 members"
+	for index in party.size():
+		if not party[index] is Dictionary:
+			return "a member is not an object"
+		var member: Dictionary = party[index]
+		for key: Variant in member:
+			if not key is String or not MEMBER_KEYS.has(key):
+				return "member %d has an unknown key %s" % [index, str(key)]
+		if not member.get("slot") is int or int(member["slot"]) != index:
+			return "member %d is not in slot %d" % [index, index]
+		if not member.get("sheet") is Dictionary:
+			return "member %d has no sheet" % index
+		var why := Sheet.check(Content.ints(member["sheet"]))
+		if not why.is_empty():
+			return "slot %d: %s" % [index, why]
+	return ""
+
+
+## One sheet hash per slot (contract C9), for the log header.
+func sheet_hashes() -> Array[PackedByteArray]:
 	var out: Array[PackedByteArray] = []
 	for d in delvers:
-		out.append(Content.loadout_hash(d.kit_id, SIM_VERSION))
+		out.append(Content.sheet_hash(d.sheet, SIM_VERSION))
 	return out
 
 
@@ -173,7 +214,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 				d.state_ticks = 0
 		Delver.ST_RECOVER:
 			d.state_ticks += 1
-			if d.state_ticks >= int(d.weapon.get("recovery", 10)):
+			if d.state_ticks >= d.recovery:
 				d.state = Delver.ST_IDLE
 				d.state_ticks = 0
 		Delver.ST_DODGE:
@@ -215,11 +256,12 @@ func _delver_strike(d: Delver) -> void:
 			emit({"type": "death", "target": m.id})
 
 
-## Applies a monster's hit to a delver: dodge immunity, then guard, then death.
+## Applies a monster's hit to a delver: dodge immunity, then armour (PR), then guard, then death.
 func hurt_delver(d: Delver, amount: int, by: Monster) -> void:
 	if d.immune():
 		emit({"type": "dodged", "slot": d.slot, "by": by.id})
 		return
+	amount = Combat.armoured(amount, d.stat("PR"))
 	if d.guarding and Geo.angle_diff(d.aim, Geo.heading(d.x, d.y, by.x, by.y)) <= 64 \
 			and d.stamina30 >= Delver.GUARD_BLOCK_COST * 30:
 		amount = maxi(1, amount / 2)

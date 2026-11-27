@@ -1,167 +1,173 @@
 {
-  "kits": {
-    "ranger": {
-      "canonicalJson": "{\"essences\":[\"goblin_slinger\",\"razorhound\"],\"level\":2,\"name\":\"Ranger\",\"role\":\"scout\",\"sprite\":\"delver_elf\",\"stats\":{\"AGI\":14,\"BON\":12,\"COG\":10,\"END\":12,\"FLX\":8,\"LCK\":6,\"SIX\":8,\"SOUL\":7,\"STR\":10,\"VIS\":20},\"weapon\":{\"arc\":6,\"base\":10,\"guard\":0,\"id\":\"bow\",\"range\":160,\"recovery\":14,\"type\":2,\"windup\":6}}",
-      "loadoutHash": "a6d6da62b3683a4a9fb73d5e136fd4ed57827e98175cbc3cf323e1e6d22c1ec1"
-    },
-    "striker": {
-      "canonicalJson": "{\"essences\":[\"razorhound\",\"goblin\"],\"level\":2,\"name\":\"Striker\",\"role\":\"damage\",\"sprite\":\"delver_human\",\"stats\":{\"AGI\":16,\"BON\":14,\"COG\":6,\"CUT\":10,\"END\":14,\"FLX\":10,\"LCK\":6,\"SOUL\":5,\"STR\":16},\"weapon\":{\"arc\":40,\"base\":7,\"guard\":0,\"id\":\"twin_blades\",\"range\":22,\"recovery\":8,\"type\":0,\"windup\":2}}",
-      "loadoutHash": "0963a33330107bb1a77b2148887c5a472694d6dc30b916a5731ff2244e34da72"
-    },
-    "vanguard": {
-      "canonicalJson": "{\"essences\":[\"yeti\",\"goblin\"],\"level\":2,\"name\":\"Vanguard\",\"role\":\"tank\",\"sprite\":\"delver_barbarian\",\"stats\":{\"AGI\":6,\"BON\":22,\"COG\":4,\"END\":16,\"FSP\":6,\"MEN\":4,\"PAIN\":8,\"PR\":4,\"SOUL\":4,\"STR\":14,\"WGT\":10},\"weapon\":{\"arc\":48,\"base\":10,\"guard\":1,\"id\":\"axe_shield\",\"range\":26,\"recovery\":12,\"type\":0,\"windup\":4}}",
-      "loadoutHash": "e3567bc897071231149e641ce530433ab391597c492bd8ca5a55f9dd5ab1c91e"
-    }
-  },
   "runs": [
     {
       "file": "training_solo.nfl",
       "fileBytes": 181,
-      "headerHash": "84f1b17481f9a6bef732ec37ca31d58af47557e32c706195f21e75c515040c9d",
-      "kits": [
-        "striker"
-      ],
-      "loadoutHashes": [
-        "0963a33330107bb1a77b2148887c5a472694d6dc30b916a5731ff2244e34da72"
-      ],
+      "headerHash": "27fdb39b17e265aeb9dbe3406e7c2ac2b4c7b2df5db18f7bebf44d69f541cd0a",
       "players": 1,
       "result": {
         "bossHp": 0,
         "deaths": 0,
         "hashes": [
-          "79d2d2444ebb6da1",
-          "02e07c9a19d0c2dd",
-          "0eeff2b782b9c5ca",
-          "1b625779948c23df",
-          "743043ad3fe5a8f8",
-          "3c049bfdac64d425",
-          "2d1b8f14df389e7d",
-          "ca02103a401f87a1",
-          "e9f6dac948ff8fb8",
-          "994ea5e5dfc67eb5",
-          "275b8d0a6ebc1629",
-          "5f80204a82805347",
-          "0bde86e52f7b90a1",
-          "275583f4163314cd",
-          "1371edc46d86d8c2",
-          "59f09298cdac792a",
-          "54ae2c8c867c38d1",
-          "fa004c5bc7a81773",
-          "2067077a238a07eb",
-          "d6dc27e2f1d1ba1e",
-          "b4c3d938c267121c",
-          "aa73560b8a7c30a9",
-          "ca76dd171d64d629",
-          "f6c5658b802ccc93"
+          "03a3b41e74786f92",
+          "347d8f016506e950",
+          "828b384ba7428f28",
+          "48fe15eaebc68ff0",
+          "07943610c66f6ad0",
+          "bcdb89d08a47324e",
+          "48fc41ebd308c268",
+          "3aa6b0cc73f14b69",
+          "10e79405bb34bfaf",
+          "f1c8de42f5734995",
+          "781a09613fa5cb89",
+          "e784073307021924",
+          "353120f3b59c5cf8",
+          "b756bb9e27cbc911",
+          "3f47998b279255eb",
+          "bcb8ed3bc1df41fc",
+          "3f44dbc539aaa4d6",
+          "06e1f1b8cb26240a",
+          "5f8ffa2ba856d29c",
+          "30e24b2f9d543f7d",
+          "58909f5e17c964f4",
+          "a59e207531a4ce65",
+          "d346bb5214644fb8",
+          "c669b093209b9210",
+          "9613dd964bd91d2a",
+          "96360e1d2d65ddd3"
         ],
         "ignoredRows": 0,
-        "inputHash": "c04aba5a746126a90458d75ede179cdf630f57aa735e7a2edc1bb5d5094bca49",
+        "inputHash": "2c26cb299d4a1eec0d1e2dabb7f02058fb351e3cc86bce18dad5f93e1429a3ec",
         "outcome": "clear",
-        "simVersion": 1,
-        "stateHash": "f6c5658b802ccc933adaf054c0df9eec7895e13347af76d8482b2227c52eaf36",
-        "ticks": 705
+        "simVersion": 2,
+        "stateHash": "96360e1d2d65ddd3be48302ccb39715c9dc67d0c258b08ee222f30e139e84b6b",
+        "ticks": 762
       },
-      "seed": "3b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d14"
+      "seed": "3b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d14",
+      "sheetHashes": [
+        "88d05f790f4dd3fb93790dd42986543a20a338634f85e093e096534d47826f8b"
+      ],
+      "sheets": [
+        "striker_b1"
+      ]
     },
     {
       "file": "training_trio.nfl",
-      "fileBytes": 1440,
-      "headerHash": "79a2bb537c2be54b2c49f2572995270d7360a584d3f16831848da4f6740d9403",
-      "kits": [
-        "vanguard",
-        "striker",
-        "ranger"
-      ],
-      "loadoutHashes": [
-        "e3567bc897071231149e641ce530433ab391597c492bd8ca5a55f9dd5ab1c91e",
-        "0963a33330107bb1a77b2148887c5a472694d6dc30b916a5731ff2244e34da72",
-        "a6d6da62b3683a4a9fb73d5e136fd4ed57827e98175cbc3cf323e1e6d22c1ec1"
-      ],
+      "fileBytes": 1427,
+      "headerHash": "dd3177e267daa4f0cce8f92a9df4e0429893d1bf8a3e62e1b0fccf9eeed4abe9",
       "players": 3,
       "result": {
         "bossHp": 0,
         "deaths": 0,
         "hashes": [
-          "9000f1e928ebefcf",
-          "f8ab0d656baa15b7",
-          "c264eca3f5215c1d",
-          "a4cdb461a7db266b",
-          "1eb3c27d5215ee75",
-          "cd16aecb3e8573f2",
-          "aef2363509e31918",
-          "ad622ecbe59503a4",
-          "48a509d7dc98efac",
-          "76bfab81ed0cbaae",
-          "5c8ca68cfb2f83c7",
-          "3b33f657ce4f9a08",
-          "daf1b77963850133",
-          "6a3af316c22d9353",
-          "8c7da08ecda6b6e0",
-          "765da977798dda07",
-          "44b24daba3da9568",
-          "7e007150acf3ffc8",
-          "dfadbec560fb9f04"
+          "70173f19db71b1f1",
+          "c6c44eb2e8aa5356",
+          "5b4a1fe522464471",
+          "90018b6633bbdb33",
+          "b80104da84026ec6",
+          "7d97ddded9f40c8c",
+          "ec8ad643533c5dad",
+          "eab8dcf77856a9c8",
+          "2e6f32e6f00a06d0",
+          "13b9f336c32c83d1",
+          "14651f9486172762",
+          "bcf921844d06d344",
+          "c1f97fc5aaca77af",
+          "6eb940dc384fa352",
+          "14538af1faea50de",
+          "fa330a98dab7a39d",
+          "0bd9f2064a091b16",
+          "41023f0d51091ea3",
+          "5f758fc3cb671a3c",
+          "e5f60147c6e8088c",
+          "b7a2f080be5107f7"
         ],
         "ignoredRows": 0,
-        "inputHash": "0fd56dc5cea53330043063e194900634295e2fa1eeec6169877020c7afbd2494",
+        "inputHash": "32dc2871005b13e4a51723a58f3e808c2a2ff7e9db004b4740f2147218284398",
         "outcome": "clear",
-        "simVersion": 1,
-        "stateHash": "dfadbec560fb9f04e5217e06f4e0157513cecb133be75d733f5ec8e0b391224a",
-        "ticks": 563
+        "simVersion": 2,
+        "stateHash": "b7a2f080be5107f7a8779fe2c68b483be8d3fab829f20d0442ff4206c92bdb14",
+        "ticks": 620
       },
-      "seed": "5a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb020910171e252c33"
+      "seed": "5a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb020910171e252c33",
+      "sheetHashes": [
+        "40f3e7406fbd8d28bed63c032aafc0f2124b876cffd9fe27fed47f34d158b68b",
+        "88d05f790f4dd3fb93790dd42986543a20a338634f85e093e096534d47826f8b",
+        "5855aac4dd31d9c1b7fa234a0e089b06f63415f1b1e297258de190267b5a3841"
+      ],
+      "sheets": [
+        "vanguard_b1",
+        "striker_b1",
+        "ranger_b1"
+      ]
     },
     {
       "file": "training_five.nfl",
-      "fileBytes": 2892,
-      "headerHash": "014379d521d7f8f4c450cbc412ba228d882cd75b91279bec9078d96f54a40ae4",
-      "kits": [
-        "vanguard",
-        "striker",
-        "ranger",
-        "striker",
-        "vanguard"
-      ],
-      "loadoutHashes": [
-        "e3567bc897071231149e641ce530433ab391597c492bd8ca5a55f9dd5ab1c91e",
-        "0963a33330107bb1a77b2148887c5a472694d6dc30b916a5731ff2244e34da72",
-        "a6d6da62b3683a4a9fb73d5e136fd4ed57827e98175cbc3cf323e1e6d22c1ec1",
-        "0963a33330107bb1a77b2148887c5a472694d6dc30b916a5731ff2244e34da72",
-        "e3567bc897071231149e641ce530433ab391597c492bd8ca5a55f9dd5ab1c91e"
-      ],
+      "fileBytes": 2871,
+      "headerHash": "3a9cf6a6cb5440fa02792898e8648ab87ffd3b9b63a8fbe7829b6ed72aadca87",
       "players": 5,
       "result": {
         "bossHp": 0,
         "deaths": 0,
         "hashes": [
-          "e1b9d8d0460e2d2a",
-          "0f3238d3ee994885",
-          "70d6112d1598f69c",
-          "77a9ab50c055aa66",
-          "828d73d6c2c82a17",
-          "a7817a64316b8292",
-          "e2f818698c96706d",
-          "f020703262a23917",
-          "a685efd63fa52ff1",
-          "1fc0bca68311f20f",
-          "4a2dec59db9f7f33",
-          "2f1ce5d2443588e5",
-          "55e974fc3a71def5",
-          "4d3d43e6fd9ffbab",
-          "3dcb521fe074c199",
-          "e498893491700cc1",
-          "37864f2ba58a29cb",
-          "8c722d75940994b7"
+          "423a2a7df047211d",
+          "8db4165657401ab9",
+          "8e5b21da96b069c0",
+          "0320c8e467b3ecde",
+          "0b3d0707b6f646fb",
+          "919274d11e1b1b80",
+          "837a3b1f186e17eb",
+          "86c674be2694b9fc",
+          "d2f537a6dc3417c3",
+          "e8d049db5aa8cb62",
+          "476f019ebc51bc3e",
+          "dcca775b010648e6",
+          "a01bdefdab24bc89",
+          "404daa4c9d4f6fbc",
+          "962fce13ac7b033c",
+          "eb6e87155a57b320",
+          "6544174391dbfe9d",
+          "9c561d738a64578d",
+          "6c29f60e0a18eddc",
+          "d54f718f69a5c44e"
         ],
         "ignoredRows": 0,
-        "inputHash": "c905ac3935c741ae29105ca2f5bcb896c9af3778f4cc86ac6e754d32a8a27308",
+        "inputHash": "815cc73f69148f0da03e60a9c62361086a84c85af72dee3411b4774f35578f95",
         "outcome": "clear",
-        "simVersion": 1,
-        "stateHash": "8c722d75940994b7c4d8cf4a6f4ba078553737d54fe1468b548ed0eb804cf6b5",
-        "ticks": 536
+        "simVersion": 2,
+        "stateHash": "d54f718f69a5c44e6227ecc63b63da05b2f2d7493b6da7f09d2d7d19eb694dbf",
+        "ticks": 582
       },
-      "seed": "7980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f363d444b52"
+      "seed": "7980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f363d444b52",
+      "sheetHashes": [
+        "40f3e7406fbd8d28bed63c032aafc0f2124b876cffd9fe27fed47f34d158b68b",
+        "88d05f790f4dd3fb93790dd42986543a20a338634f85e093e096534d47826f8b",
+        "5855aac4dd31d9c1b7fa234a0e089b06f63415f1b1e297258de190267b5a3841",
+        "88d05f790f4dd3fb93790dd42986543a20a338634f85e093e096534d47826f8b",
+        "40f3e7406fbd8d28bed63c032aafc0f2124b876cffd9fe27fed47f34d158b68b"
+      ],
+      "sheets": [
+        "vanguard_b1",
+        "striker_b1",
+        "ranger_b1",
+        "striker_b1",
+        "vanguard_b1"
+      ]
     }
   ],
-  "simVersion": 1
+  "sheets": {
+    "ranger_b1": {
+      "canonicalJson": "{\"asset\":\"ranger_b1\",\"attuned\":\"fire\",\"class\":\"ranger\",\"essences\":[{\"colour\":\"grey\",\"grade\":9,\"id\":\"goblin_slinger\",\"slot\":0},{\"colour\":\"red\",\"grade\":9,\"id\":\"razorhound\",\"slot\":1}],\"firstKills\":[\"goblin\",\"goblin_slinger\",\"razorhound\"],\"items\":[{\"count\":1,\"id\":\"bow\"},{\"count\":1,\"id\":\"plain_clothes\"},{\"count\":1,\"id\":\"torch\"},{\"count\":2,\"id\":\"ration\"}],\"level\":2,\"look\":0,\"name\":\"Ranger Baseline\",\"race\":\"human\",\"stats\":{\"AGI\":12,\"BON\":13,\"COG\":10,\"END\":20,\"PR\":2,\"SIX\":10,\"SOUL\":5,\"STR\":14,\"VIS\":20},\"warded\":\"cold\",\"xp\":3,\"zone\":\"north\"}",
+      "sheetHash": "5855aac4dd31d9c1b7fa234a0e089b06f63415f1b1e297258de190267b5a3841"
+    },
+    "striker_b1": {
+      "canonicalJson": "{\"asset\":\"striker_b1\",\"attuned\":\"fire\",\"class\":\"striker\",\"essences\":[{\"colour\":\"red\",\"grade\":9,\"id\":\"razorhound\",\"slot\":0},{\"colour\":\"green\",\"grade\":9,\"id\":\"goblin\",\"slot\":1}],\"firstKills\":[\"goblin\",\"goblin_slinger\",\"razorhound\"],\"items\":[{\"count\":1,\"id\":\"twin_blades\"},{\"count\":1,\"id\":\"plain_clothes\"},{\"count\":1,\"id\":\"torch\"},{\"count\":2,\"id\":\"ration\"}],\"level\":2,\"look\":0,\"name\":\"Striker Baseline\",\"race\":\"human\",\"stats\":{\"AGI\":14,\"BON\":16,\"CUT\":10,\"END\":16,\"FLX\":10,\"PAIN\":10,\"PR\":2,\"SOUL\":5,\"STR\":16},\"warded\":\"cold\",\"xp\":3,\"zone\":\"north\"}",
+      "sheetHash": "88d05f790f4dd3fb93790dd42986543a20a338634f85e093e096534d47826f8b"
+    },
+    "vanguard_b1": {
+      "canonicalJson": "{\"asset\":\"vanguard_b1\",\"attuned\":\"fire\",\"class\":\"vanguard\",\"essences\":[{\"colour\":\"white\",\"grade\":7,\"id\":\"yeti\",\"slot\":0},{\"colour\":\"green\",\"grade\":9,\"id\":\"goblin\",\"slot\":1}],\"firstKills\":[\"goblin\",\"goblin_slinger\",\"razorhound\",\"yeti\"],\"items\":[{\"count\":1,\"id\":\"axe_shield\"},{\"count\":1,\"id\":\"plain_clothes\"},{\"count\":1,\"id\":\"torch\"},{\"count\":2,\"id\":\"ration\"}],\"level\":2,\"look\":0,\"name\":\"Vanguard Baseline\",\"race\":\"human\",\"stats\":{\"BON\":21,\"CUT\":3,\"END\":16,\"PAIN\":10,\"PR\":6,\"SOUL\":10,\"STR\":10,\"WGT\":10},\"warded\":\"cold\",\"xp\":6,\"zone\":\"north\"}",
+      "sheetHash": "40f3e7406fbd8d28bed63c032aafc0f2124b876cffd9fe27fed47f34d158b68b"
+    }
+  },
+  "simVersion": 2
 }

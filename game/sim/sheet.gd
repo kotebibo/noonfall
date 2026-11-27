@@ -1,0 +1,134 @@
+class_name Sheet
+## The character sheet (contract C9): the form check Sim.create runs on every party member.
+## It checks shape and ids only. It never judges whether a character is legal (race ceilings,
+## creation caps, budgets): the program deals and trains, and the simulation plays what it is given.
+
+const KEYS: Array[String] = [
+	"asset", "attuned", "class", "essences", "firstKills", "items", "level", "look", "name",
+	"race", "stats", "warded", "xp", "zone",
+]
+const ESSENCE_KEYS: Array[String] = ["colour", "grade", "id", "slot"]
+const ITEM_KEYS: Array[String] = ["count", "id"]
+const ELEMENTS: Array[String] = ["fire", "cold", "lightning", "earth", "poison", "holy", "dark"]
+const ZONES: Array[String] = ["north", "east", "south", "west"]
+const COLOURS: Array[String] = [
+	"red", "orange", "gold", "yellow", "green", "blue", "navy", "violet", "white", "grey", "brown",
+	"black", "rainbow",
+]
+const MAX_LEVEL := 10
+const ESSENCE_SLOTS := 11
+
+
+## "" when the sheet is in C9 form and every id is in the content data, else the reason.
+static func check(sheet: Dictionary) -> String:
+	var why := _exact_keys(sheet, KEYS, "sheet")
+	if not why.is_empty():
+		return why
+	for key: String in ["asset", "name", "race", "class", "attuned", "warded", "zone"]:
+		if not sheet[key] is String:
+			return "%s is not a string" % key
+	for key: String in ["look", "level", "xp"]:
+		if not sheet[key] is int:
+			return "%s is not a whole number" % key
+	if Content.race(sheet["race"]).is_empty():
+		return "unknown race " + String(sheet["race"])
+	var cls := Content.class_def(sheet["class"])
+	if cls.is_empty():
+		return "unknown class " + String(sheet["class"])
+	if Content.item(String(cls.get("weapon", ""))).is_empty():
+		return "class %s has no weapon in items.json" % String(sheet["class"])
+	if int(sheet["level"]) < 1 or int(sheet["level"]) > MAX_LEVEL or int(sheet["xp"]) < 0:
+		return "level or xp out of range"
+	if not ELEMENTS.has(sheet["attuned"]) or not ELEMENTS.has(sheet["warded"]):
+		return "unknown element"
+	if not ZONES.has(sheet["zone"]):
+		return "unknown zone"
+	why = _check_stats(sheet["stats"])
+	if why.is_empty():
+		why = _check_first_kills(sheet["firstKills"])
+	if why.is_empty():
+		why = _check_essences(sheet["essences"])
+	if why.is_empty():
+		why = _check_items(sheet["items"])
+	return why
+
+
+static func _exact_keys(d: Dictionary, keys: Array[String], what: String) -> String:
+	for key: Variant in d:
+		if not key is String or not keys.has(key):
+			return "%s has an unknown key %s" % [what, str(key)]
+	for key in keys:
+		if not d.has(key):
+			return "%s has no %s" % [what, key]
+	return ""
+
+
+static func _check_stats(value: Variant) -> String:
+	if not value is Dictionary:
+		return "stats is not an object"
+	var codes := Content.stat_order()
+	var stats: Dictionary = value
+	for code: Variant in stats:
+		if not codes.has(code):
+			return "unknown sub-stat " + str(code)
+		if not stats[code] is int or int(stats[code]) <= 0:
+			return "sub-stat %s must be a whole number above 0" % str(code)
+	return ""
+
+
+## Monster ids in ascending monster number, each once.
+static func _check_first_kills(value: Variant) -> String:
+	if not value is Array:
+		return "firstKills is not an array"
+	var last := 0
+	for id: Variant in value:
+		if not id is String or Content.monster(id).is_empty():
+			return "unknown monster in firstKills: " + str(id)
+		var number := int(Content.monster(id).get("number", 0))
+		if number <= last:
+			return "firstKills is not in ascending monster number"
+		last = number
+	return ""
+
+
+## Filled essence slots in ascending slot order.
+static func _check_essences(value: Variant) -> String:
+	if not value is Array:
+		return "essences is not an array"
+	var last := -1
+	for e: Variant in value:
+		if not e is Dictionary:
+			return "an essence is not an object"
+		var entry: Dictionary = e
+		var why := _exact_keys(entry, ESSENCE_KEYS, "essence")
+		if not why.is_empty():
+			return why
+		if not entry["slot"] is int or not entry["grade"] is int or not entry["id"] is String or not entry["colour"] is String:
+			return "an essence has a field of the wrong type"
+		var slot: int = entry["slot"]
+		if slot <= last or slot >= ESSENCE_SLOTS:
+			return "essence slots out of order or range"
+		last = slot
+		var def := Content.essence(entry["id"])
+		if def.is_empty():
+			return "unknown essence " + String(entry["id"])
+		if not COLOURS.has(entry["colour"]) or not (def.get("colours", []) as Array).has(entry["colour"]):
+			return "essence %s has no colour %s" % [String(entry["id"]), String(entry["colour"])]
+	return ""
+
+
+static func _check_items(value: Variant) -> String:
+	if not value is Array:
+		return "items is not an array"
+	for i: Variant in value:
+		if not i is Dictionary:
+			return "an item is not an object"
+		var entry: Dictionary = i
+		var why := _exact_keys(entry, ITEM_KEYS, "item")
+		if not why.is_empty():
+			return why
+		if not entry["id"] is String or not entry["count"] is int or int(entry["count"]) < 1:
+			return "an item has a field of the wrong type"
+		if Content.item(entry["id"]).is_empty():
+			return "unknown item " + String(entry["id"])
+	return ""
