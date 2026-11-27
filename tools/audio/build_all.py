@@ -17,7 +17,10 @@ from pathlib import Path
 import ambience
 import check_audio
 import music
+import music_full
 import sfx
+import sfx_full
+import voices_full
 import write_notes
 from dsp import MANIFEST, OUT_DIR
 
@@ -32,8 +35,11 @@ def main(argv: list[str]) -> int:
     if MANIFEST.exists():
         MANIFEST.unlink()
     sfx.main()
+    voices_full.main()            # creature voices and boss sounds
+    sfx_full.main()               # floor and rift ambience, city and economy one-shots
     ambience.main()
     music.main()
+    music_full.main()             # city, floors, rifts, fights, stingers
     print(f"rendered in {time.time() - t0:.1f} s")
     for old in CHECKS.glob("*.png"):
         old.unlink()
