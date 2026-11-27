@@ -12,7 +12,9 @@ extends Node
 ##   --fast <n>                   steps the simulation n times faster (presentation is unchanged)
 ##   --run-fixture <status>       the after-run screens read a canned run (verified, rejected, void,
 ##                                pending, writing) instead of the relay: to look at every verdict
-##   --shot <file.png> [--shot-delay <s>]   saves a screenshot after s seconds (not headless) and quits
+##   --shot <file.png> [--shot-delay <s>] [--shot-tick <n>]   saves a screenshot after s seconds, or
+##                                once the run reaches tick n, and quits (needs a window: headless
+##                                draws nothing, so it only quits)
 
 const KITS: Array[String] = ["vanguard", "striker", "ranger"]
 
@@ -34,7 +36,7 @@ func _ready() -> void:
 		driver.ended.connect(func(result: Dictionary) -> void:
 			print("SMOKE RESULT ", JSON.stringify(result))
 			var cleared: bool = result["outcome"] == "clear" or int(result.get("clearTick", 0)) > 0
-			get_tree().quit(0 if cleared else 1))
+			_quit(0 if cleared else 1))
 		_begin_run(driver)
 		driver.start(KITS, 0, 0)
 		_shot_later(args)
@@ -64,9 +66,41 @@ func _shot_later(args: PackedStringArray) -> void:
 	var at := args.find("--shot-delay")
 	if at >= 0 and at + 1 < args.size():
 		delay = float(args[at + 1])
-	await get_tree().create_timer(delay, true, false, true).timeout
-	get_viewport().get_texture().get_image().save_png(args[shot + 1])
-	get_tree().quit(0)
+	var tick_at := args.find("--shot-tick")
+	if tick_at >= 0 and tick_at + 1 < args.size():
+		# The run's own clock: the same moment whatever the machine's load.
+		var want := int(args[tick_at + 1])
+		while _run_tick() < want:
+			await get_tree().process_frame
+		await get_tree().process_frame
+	else:
+		await get_tree().create_timer(delay, true, false, true).timeout
+	var image := get_viewport().get_texture().get_image()
+	if image != null and not image.is_empty():
+		image.save_png(args[shot + 1])
+	else:
+		print("--shot: nothing drawn to save (headless); run with a window for a screenshot")
+	_quit(0)
+
+
+## The tick of the run being shown, or -1 when there is none yet.
+func _run_tick() -> int:
+	if _run == null:
+		return -1
+	for child in _run.get_children():
+		if child is RunDriver and (child as RunDriver).sim != null:
+			return (child as RunDriver).sim.tick
+	return -1
+
+
+## Quits once the run's players have let go of their streams: the audio server drops a stopped
+## playback on its next mix, and a quit before that reports the music and ambience as leaked.
+func _quit(code: int) -> void:
+	_end_run()
+	_clear_screen()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1, true, false, true).timeout
+	get_tree().quit(code)
 
 
 # ---------------------------------------------------------------- screens
