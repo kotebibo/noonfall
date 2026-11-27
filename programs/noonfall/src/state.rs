@@ -153,6 +153,9 @@ pub struct PartyEntry {
     /// The final state hash of the server's re-run.
     pub best_state_hash: [u8; 32],
     pub bump: u8,
+    /// Each member's character (its asset), in slot order (C6). Appended after `bump` so the
+    /// offsets of the fields above do not move.
+    pub characters: [Pubkey; MAX_PARTY_SIZE],
 }
 
 impl PartyEntry {
@@ -168,6 +171,11 @@ impl PartyEntry {
     /// so it appears here at most once.
     pub fn slot_of(&self, wallet: &Pubkey) -> Option<usize> {
         self.members[..self.member_count as usize].iter().position(|member| member == wallet)
+    }
+
+    /// Whether a character is one of the party's.
+    pub fn has_character(&self, asset: &Pubkey) -> bool {
+        self.characters[..self.member_count as usize].contains(asset)
     }
 
     pub fn paid_count(&self) -> u8 {
@@ -299,4 +307,241 @@ pub struct PoolSettled {
     pub results_hash: [u8; 32],
     pub rake: u64,
     pub refunded: bool,
+}
+
+// ------------------------------------------------------------------------------------------------
+// Characters (contract C10). Borsh, no padding: the field order below is the byte layout, and the
+// offsets in the comments include Anchor's 8-byte discriminator. `account_layouts` in the tests
+// checks every offset.
+
+/// One essence slot, 5 bytes. `id` is an `essences.json` number (0 = empty).
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Default, PartialEq, Eq, Debug, InitSpace)]
+pub struct EssenceSlot {
+    pub id: u16,
+    /// The printed grade, 1 (best) to 9.
+    pub grade: u8,
+    /// The rated grade the pool checks read: written by the authority from `essences.json`.
+    pub rated: u8,
+    /// Colour 1 to 13 (13 = rainbow, a warden essence).
+    pub colour: u8,
+}
+
+/// A character: 440 bytes with the discriminator. Never closed: a dead account is its epitaph.
+#[account]
+#[derive(InitSpace, Debug)]
+pub struct Character {
+    /// 8: the character's id, the PDA `["asset", owner, index]`.
+    pub asset: Pubkey,
+    /// 40: the wallet that rolled it; never changes.
+    pub owner: Pubkey,
+    /// 72: the wallet's n-th character, from 0.
+    pub index: u32,
+    /// 76: 0 rolled, 1 dealt, 2 alive, 3 in descent, 4 dead. The server's sweep filters on this byte.
+    pub state: u8,
+    /// 77: 1 to 6; 0 until dealt.
+    pub race: u8,
+    /// 78: 1 to 5; 0 until chosen.
+    pub class: u8,
+    /// 79: 1 to 10.
+    pub level: u8,
+    /// 80: cumulative.
+    pub xp: u32,
+    /// 84: bp; carries over.
+    pub training_unspent: u16,
+    /// 86: bp; unspent + spent = 30 × (level − 1).
+    pub training_spent: u16,
+    /// 88: element; meaningless until dealt.
+    pub attuned: u8,
+    /// 89: element.
+    pub warded: u8,
+    /// 90: zone.
+    pub zone: u8,
+    /// 91: 0 to 3.
+    pub look: u8,
+    /// 92: UTF-8, zero padded.
+    pub name: [u8; NAME_LEN],
+    /// 116: points per sub-stat, dealt plus trained, by C10 index; 37 used.
+    pub stats: [u8; STAT_SLOTS],
+    /// 164: slot order.
+    pub essences: [EssenceSlot; ESSENCE_SLOTS],
+    /// 219: bit n (byte n ÷ 8, bit n mod 8) set = monster `number` n killed.
+    pub first_kills: [u8; 64],
+    /// 283: set by the roll and any re-commit.
+    pub commit_slot: u64,
+    /// 291: public count of re-commits.
+    pub recommits: u8,
+    /// 292: the slot whose hash seeded the deal.
+    pub hash_slot: u64,
+    /// 300: zero until dealt; anyone can re-deal from it.
+    pub creation_seed: [u8; 32],
+    /// 332
+    pub rolled_ts: i64,
+    /// 340: the character's age: 12 are a year.
+    pub bells_entered: u16,
+    /// 342: descents recorded.
+    pub descents: u16,
+    /// 344
+    pub deepest_floor: u8,
+    /// 345: the run id while locked, else 0.
+    pub descent_id: u64,
+    /// 353: when the lock began.
+    pub descent_ts: i64,
+    /// 361: 0 while alive.
+    pub died_slot: u64,
+    /// 369: the input hash of the run it died in (C3).
+    pub death_input_hash: [u8; 32],
+    /// 401
+    pub death_tick: u32,
+    /// 405: a monster number; 32,768 + n for hazard n (later); 0 unknown.
+    pub death_cause: u16,
+    /// 407
+    pub bump: u8,
+    /// 408: zero; room for later fields without a resize.
+    pub reserved: [u8; 32],
+}
+
+impl Character {
+    /// Alive and not in a descent: what training, entering a pool and beginning a descent need.
+    pub fn require_alive(&self) -> Result<()> {
+        require!(self.state != STATE_DESCENT, NoonfallError::InDescent);
+        require!(self.state == STATE_ALIVE, NoonfallError::NotAlive);
+        Ok(())
+    }
+
+    /// Checks 3 and 4 of the entry check (C6): the level inside the band, and every filled
+    /// essence slot rated at or below the band's best grade.
+    pub fn require_in_band(&self, band: u8) -> Result<()> {
+        require!((1..=MAX_BAND).contains(&band), NoonfallError::InvalidPool);
+        let b = band as usize - 1;
+        require!(self.level >= BAND_ENTRY_LEVEL[b], NoonfallError::BelowBand);
+        require!(self.level <= BAND_LEVEL_CAP[b], NoonfallError::AboveBand);
+        require!(
+            self.essences.iter().all(|slot| slot.id == 0 || slot.rated >= BAND_BEST_GRADE[b]),
+            NoonfallError::EssenceAboveBand
+        );
+        Ok(())
+    }
+
+    pub fn has_killed(&self, monster: u16) -> bool {
+        self.first_kills[monster as usize / 8] & (1 << (monster % 8)) != 0
+    }
+
+    pub fn set_killed(&mut self, monster: u16) {
+        self.first_kills[monster as usize / 8] |= 1 << (monster % 8);
+    }
+}
+
+/// The level that cumulative XP reaches (canon section 5): 1 to 10.
+pub fn level_for(xp: u32) -> u8 {
+    XP_FOR_LEVEL.iter().rposition(|&need| xp >= need).map_or(1, |i| i as u8 + 1)
+}
+
+impl Character {
+    /// Clears the descent lock.
+    pub fn unlock(&mut self) {
+        self.descent_id = 0;
+    }
+}
+
+/// One per wallet, from its first roll; never closed. 81 bytes with the discriminator.
+#[account]
+#[derive(InitSpace, Debug)]
+pub struct WalletRecord {
+    /// 8
+    pub wallet: Pubkey,
+    /// 40: the asset of the wallet's living character (rolled, dealt, alive or in a descent),
+    /// all zero when none. Only a recorded death empties it.
+    pub living: Pubkey,
+    /// 72: characters rolled so far; the next one's index.
+    pub characters: u32,
+    /// 76
+    pub deaths: u32,
+    /// 80
+    pub bump: u8,
+}
+
+#[event]
+pub struct CharacterRolled {
+    pub asset: Pubkey,
+    pub owner: Pubkey,
+    pub index: u32,
+    pub commit_slot: u64,
+}
+
+#[event]
+pub struct CharacterDealt {
+    pub asset: Pubkey,
+    pub race: u8,
+    pub attuned: u8,
+    pub warded: u8,
+    pub zone: u8,
+    pub hash_slot: u64,
+    pub creation_seed: [u8; 32],
+}
+
+#[event]
+pub struct CharacterRecommitted {
+    pub asset: Pubkey,
+    pub commit_slot: u64,
+    pub recommits: u8,
+}
+
+/// Points of training for one sub-stat (`train`).
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub struct TrainPoint {
+    /// The C10 index, below 37.
+    pub stat: u8,
+    /// Whole points, above 0; each costs the sub-stat's bp per point.
+    pub points: u8,
+}
+
+#[event]
+pub struct ClassChosen {
+    pub asset: Pubkey,
+    pub class: u8,
+    pub name: [u8; NAME_LEN],
+    pub look: u8,
+}
+
+#[event]
+pub struct Trained {
+    pub asset: Pubkey,
+    pub spend: Vec<TrainPoint>,
+    pub training_unspent: u16,
+}
+
+#[event]
+pub struct DescentBegun {
+    pub asset: Pubkey,
+    pub descent_id: u64,
+    /// The pool of a pool attempt; the default key when none.
+    pub pool: Pubkey,
+    pub level: u8,
+}
+
+#[event]
+pub struct DescentRecorded {
+    pub asset: Pubkey,
+    pub descent_id: u64,
+    pub input_hash: [u8; 32],
+    pub xp: u32,
+    pub level: u8,
+    pub died: bool,
+}
+
+#[event]
+pub struct CharacterDied {
+    pub asset: Pubkey,
+    pub slot: u64,
+    pub input_hash: [u8; 32],
+    pub tick: u32,
+    pub cause: u16,
+    pub level: u8,
+}
+
+#[event]
+pub struct DescentAbandoned {
+    pub asset: Pubkey,
+    pub descent_id: u64,
+    pub by: Pubkey,
 }
