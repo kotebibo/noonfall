@@ -17,8 +17,19 @@ fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// game/data, or another copy of it named by NOONFALL_GAME_DATA (to check a sim branch's data).
+fn game_data(file: &str) -> PathBuf {
+    match std::env::var("NOONFALL_GAME_DATA") {
+        Ok(dir) => PathBuf::from(dir).join(file),
+        Err(_) => repo().join("game/data").join(file),
+    }
+}
+
 fn json(path: &str) -> Value {
-    let full = repo().join(path);
+    let full = match path.strip_prefix("game/data/") {
+        Some(file) => game_data(file),
+        None => repo().join(path),
+    };
     let text = std::fs::read_to_string(&full).unwrap_or_else(|e| panic!("{}: {e}", full.display()));
     serde_json::from_str(&text).unwrap()
 }
@@ -239,7 +250,7 @@ fn constants_match_game_data() {
         assert_eq!(classes[id]["number"].as_u64(), Some(number), "{id}");
     }
     // The bands, once game/data has them (sim/T-010 adds bands.json).
-    if let Ok(text) = std::fs::read_to_string(repo().join("game/data/bands.json")) {
+    if let Ok(text) = std::fs::read_to_string(game_data("bands.json")) {
         let bands: Value = serde_json::from_str(&text).unwrap();
         for b in 1..=5usize {
             let band = &bands[b.to_string()];

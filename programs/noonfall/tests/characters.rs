@@ -3,10 +3,7 @@
 
 mod common;
 
-use {
-    common::*,
-    noonfall::state::EssenceSlot,
-};
+use common::*;
 
 /// Rent is (128 + bytes) × 6,960 lamports.
 fn rent(bytes: usize) -> u64 {
@@ -387,4 +384,192 @@ fn recommit_is_the_authoritys_alone_and_only_once_the_window_has_passed() {
     // Only a rolled character can be re-committed.
     w.slot_window(3_000, 3_500, &[]);
     refused(w.recommit_as(&authority, &asset), NoonfallError::NotRolled);
+}
+
+// ------------------------------------------------------------------------------------------------
+// T-032: the class, the name, the look, and training
+
+#[test]
+fn choose_class_once_after_the_reveal() {
+    let mut w = World::new();
+    let owner = w.wallet();
+    let stranger = w.wallet();
+    let asset = w.roll(&owner).unwrap();
+
+    // Before the reveal there is nothing to choose for.
+    refused(w.choose(&owner, &asset, 1, name("Brannoc"), 2), NoonfallError::NotDealt);
+    let commit = w.character(&asset).commit_slot;
+    w.slot_window(commit, commit + 4, &[]);
+    w.reveal(&asset).unwrap();
+
+    refused(w.choose(&stranger, &asset, 1, name("Brannoc"), 2), NoonfallError::NotOwner);
+    for class in [0, 4, 5, 6, 255] {
+        refused(w.choose(&owner, &asset, class, name("Brannoc"), 2), NoonfallError::ClassNotAvailable);
+    }
+    refused(w.choose(&owner, &asset, 1, name("Brannoc"), LOOK_COUNT), NoonfallError::InvalidChoice);
+
+    let logs = w.choose(&owner, &asset, 1, name("Brannoc"), 3).unwrap();
+    assert_eq!(events(&logs), 1, "ClassChosen");
+    let c = w.character(&asset);
+    assert_eq!((c.state, c.class, c.look, c.name), (STATE_ALIVE, 1, 3, name("Brannoc")));
+    let data = w.raw(&character_pda(&asset));
+    assert_eq!((data[76], data[78], data[91]), (STATE_ALIVE, 1, 3));
+    assert_eq!(&data[92..99], b"Brannoc");
+
+    // Once, never changed.
+    refused(w.choose(&owner, &asset, 2, name("Brannoc"), 3), NoonfallError::NotDealt);
+    assert_eq!(w.character(&asset).class, 1);
+
+    // Each of the three classes of this version can be chosen.
+    for class in [2, 3] {
+        let other = w.wallet();
+        let asset = w.roll_and_reveal(&other);
+        w.choose(&other, &asset, class, name("Ilse"), 0).unwrap();
+        assert_eq!(w.character(&asset).class, class);
+    }
+}
+
+#[test]
+fn names_are_1_to_24_bytes_of_utf8_without_control_characters() {
+    let mut w = World::new();
+    let owner = w.wallet();
+    let asset = w.roll_and_reveal(&owner);
+    let mut invalid_utf8 = name("Bran");
+    invalid_utf8[4] = 0xff;
+    let mut cut_letter = name("Bra");
+    cut_letter[3] = 0xc3; // the first byte of a two-byte letter, and nothing after it
+    let mut after_padding = name("Bran");
+    after_padding[10] = b'x';
+    let mut leading_zero = [0u8; NAME_LEN];
+    leading_zero[1] = b'B';
+    let bad: Vec<(&str, [u8; NAME_LEN])> = vec![
+        ("empty", [0; NAME_LEN]),
+        ("a newline", name("Bran\nnoc")),
+        ("a tab", name("Bran\tnoc")),
+        ("delete", name("Bran\u{7f}")),
+        ("a C1 control (U+0085)", name("Bran\u{85}")),
+        ("invalid UTF-8", invalid_utf8),
+        ("a cut multi-byte letter", cut_letter),
+        ("bytes after the padding", after_padding),
+        ("a leading zero", leading_zero),
+    ];
+    for (what, n) in bad {
+        assert!(!noonfall::valid_name(&n), "{what}");
+        refused(w.choose(&owner, &asset, 1, n, 0), NoonfallError::InvalidChoice);
+    }
+    // 24 bytes exactly, with multi-byte letters and spaces, is a name.
+    let full = "Ærwyn Þórr of Lantern";
+    assert_eq!(full.len(), NAME_LEN);
+    w.choose(&owner, &asset, 1, name(full), 0).unwrap();
+    assert_eq!(&w.character(&asset).name, full.as_bytes());
+}
+
+#[test]
+fn training_spends_30_bp_per_level_within_the_race_ceilings() {
+    let mut w = World::new();
+    let owner = w.wallet();
+    let stranger = w.wallet();
+    let asset = w.alive(&owner);
+    // At level 1 there is no training to spend.
+    refused(w.train(&owner, &asset, &[(stat::BON, 1)]), NoonfallError::NotEnoughTraining);
+
+    // Level 2 as record_descent leaves it (the descent tests reach it for real): 30 bp unspent.
+    w.forge(&asset, |c| {
+        c.race = 3; // a Dwarf: no BON, END, PR or RST ceiling
+        c.level = 2;
+        c.xp = 3;
+        c.training_unspent = 30;
+    });
+    let before = w.character(&asset);
+    refused(w.train(&stranger, &asset, &[(stat::BON, 3)]), NoonfallError::NotOwner);
+    // 31 bp, or 60: too much.
+    refused(w.train(&owner, &asset, &[(stat::BON, 3), (stat::END, 1)]), NoonfallError::NotEnoughTraining);
+    refused(w.train(&owner, &asset, &[(stat::PR, 2)]), NoonfallError::NotEnoughTraining);
+
+    let logs = w.train(&owner, &asset, &[(stat::BON, 3)]).unwrap();
+    assert_eq!(events(&logs), 1, "Trained");
+    let c = w.character(&asset);
+    assert_eq!(c.stats[stat::BON as usize], before.stats[stat::BON as usize] + 3, "30 bp on BON adds 3 points");
+    assert_eq!((c.training_unspent, c.training_spent), (0, 30));
+    assert_eq!(c.training_unspent + c.training_spent, 30 * (c.level as u16 - 1));
+    for s in (0..STAT_SLOTS).filter(|&s| s != stat::BON as usize) {
+        assert_eq!(c.stats[s], before.stats[s], "{s} unchanged");
+    }
+    refused(w.train(&owner, &asset, &[(stat::BON, 1)]), NoonfallError::NotEnoughTraining);
+
+    // Unspent training carries over and spends in pieces: a 5 bp stat takes 6 points for 30, and
+    // a 30 bp stat the whole 30. Two levels later there are 60 bp more.
+    w.forge(&asset, |c| {
+        c.level = 4;
+        c.xp = 22;
+        c.training_unspent = 60;
+    });
+    w.train(&owner, &asset, &[(stat::END, 2), (stat::END, 2)]).unwrap();
+    w.train(&owner, &asset, &[(stat::END, 2), (stat::PR, 1)]).unwrap();
+    let after = w.character(&asset);
+    assert_eq!(after.stats[stat::END as usize], c.stats[stat::END as usize] + 6);
+    assert_eq!(after.stats[stat::PR as usize], c.stats[stat::PR as usize] + 1);
+    assert_eq!((after.training_unspent, after.training_spent), (0, 90));
+}
+
+#[test]
+fn every_training_refusal() {
+    let mut w = World::new();
+    let owner = w.wallet();
+    let asset = w.alive(&owner);
+    w.forge(&asset, |c| {
+        c.race = 1; // a Human: ceilings WGT 10 and REG 1 only
+        c.level = 10;
+        c.xp = 550;
+        c.training_unspent = 270;
+    });
+    // Each entry needs a sub-stat below 37 and points above zero; at most 37 entries; not none.
+    refused(w.train(&owner, &asset, &[(37, 1)]), NoonfallError::InvalidStat);
+    refused(w.train(&owner, &asset, &[(47, 1)]), NoonfallError::InvalidStat);
+    refused(w.train(&owner, &asset, &[(stat::BON, 0)]), NoonfallError::InvalidStat);
+    refused(w.train(&owner, &asset, &[(stat::BON, 1), (255, 1)]), NoonfallError::InvalidStat);
+    refused(w.train(&owner, &asset, &[]), NoonfallError::InvalidStat);
+    let many: Vec<(u8, u8)> = vec![(stat::END, 1); STAT_COUNT + 1];
+    refused(w.train(&owner, &asset, &many), NoonfallError::InvalidStat);
+    w.train(&owner, &asset, &many[1..]).unwrap();
+
+    // Ceilings: make it a Dwarf (AGI 6) and then an Elf (BON 14), and press on them.
+    w.forge(&asset, |c| {
+        c.race = 3;
+        c.stats[stat::AGI as usize] = 5;
+    });
+    refused(w.train(&owner, &asset, &[(stat::AGI, 2)]), NoonfallError::AboveCeiling);
+    refused(w.train(&owner, &asset, &[(stat::AGI, 1), (stat::AGI, 1)]), NoonfallError::AboveCeiling);
+    w.train(&owner, &asset, &[(stat::AGI, 1)]).unwrap();
+    assert_eq!(w.character(&asset).stats[stat::AGI as usize], 6);
+    refused(w.train(&owner, &asset, &[(stat::AGI, 1)]), NoonfallError::AboveCeiling);
+    w.forge(&asset, |c| {
+        c.race = 5;
+        c.stats[stat::BON as usize] = 13;
+    });
+    w.train(&owner, &asset, &[(stat::BON, 1)]).unwrap();
+    refused(w.train(&owner, &asset, &[(stat::BON, 1)]), NoonfallError::AboveCeiling);
+    // A dealt value already above a ceiling stays, and cannot be trained further.
+    w.forge(&asset, |c| c.stats[stat::BON as usize] = 16);
+    refused(w.train(&owner, &asset, &[(stat::BON, 1)]), NoonfallError::AboveCeiling);
+    assert_eq!(w.character(&asset).stats[stat::BON as usize], 16, "nothing lowers a stat");
+
+    // The creation caps do not bind training (STR's cap at the deal is 24; Elves have no STR ceiling).
+    w.forge(&asset, |c| c.stats[stat::STR as usize] = 24);
+    w.train(&owner, &asset, &[(stat::STR, 2)]).unwrap();
+    assert_eq!(w.character(&asset).stats[stat::STR as usize], 26);
+    // A byte is the hard limit: 255 points.
+    w.forge(&asset, |c| c.stats[stat::STR as usize] = 254);
+    refused(w.train(&owner, &asset, &[(stat::STR, 2)]), NoonfallError::AboveCeiling);
+
+    // Only an alive character trains.
+    for (state, error) in [
+        (STATE_ROLLED, NoonfallError::NotAlive),
+        (STATE_DEALT, NoonfallError::NotAlive),
+        (STATE_DEAD, NoonfallError::NotAlive),
+        (STATE_DESCENT, NoonfallError::InDescent),
+    ] {
+        w.forge(&asset, |c| c.state = state);
+        refused(w.train(&owner, &asset, &[(stat::END, 1)]), error);
+    }
 }

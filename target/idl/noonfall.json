@@ -18,6 +18,74 @@
   ],
   "instructions": [
     {
+      "name": "choose_class",
+      "docs": [
+        "The owner chooses the class (once), the name and the look of a dealt character."
+      ],
+      "discriminator": [
+        163,
+        50,
+        90,
+        117,
+        95,
+        218,
+        218,
+        62
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "class",
+          "type": "u8"
+        },
+        {
+          "name": "name",
+          "type": {
+            "array": [
+              "u8",
+              24
+            ]
+          }
+        },
+        {
+          "name": "look",
+          "type": "u8"
+        }
+      ]
+    },
+    {
       "name": "close_pool",
       "docs": [
         "Reveals the seed and closes the pool. Fails unless paid + rake equals the stakes, and",
@@ -1001,6 +1069,67 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "train",
+      "docs": [
+        "The owner spends unspent training on sub-stats, within the race's ceilings."
+      ],
+      "discriminator": [
+        27,
+        158,
+        209,
+        155,
+        170,
+        217,
+        179,
+        11
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "spend",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "TrainPoint"
+              }
+            }
+          }
+        }
+      ]
     }
   ],
   "accounts": [
@@ -1124,6 +1253,19 @@
       ]
     },
     {
+      "name": "ClassChosen",
+      "discriminator": [
+        235,
+        60,
+        208,
+        222,
+        91,
+        131,
+        141,
+        97
+      ]
+    },
+    {
       "name": "ClearPosted",
       "discriminator": [
         78,
@@ -1199,6 +1341,19 @@
         185,
         90,
         47
+      ]
+    },
+    {
+      "name": "Trained",
+      "discriminator": [
+        39,
+        162,
+        198,
+        128,
+        46,
+        95,
+        230,
+        85
       ]
     }
   ],
@@ -1844,6 +1999,35 @@
           {
             "name": "commit_slot",
             "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClassChosen",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "class",
+            "type": "u8"
+          },
+          {
+            "name": "name",
+            "type": {
+              "array": [
+                "u8",
+                24
+              ]
+            }
+          },
+          {
+            "name": "look",
+            "type": "u8"
           }
         ]
       }
@@ -2617,6 +2801,57 @@
           {
             "name": "bump",
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TrainPoint",
+      "docs": [
+        "Points of training for one sub-stat (`train`)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "stat",
+            "docs": [
+              "The C10 index, below 37."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "points",
+            "docs": [
+              "Whole points, above 0; each costs the sub-stat's bp per point."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Trained",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "spend",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "TrainPoint"
+                }
+              }
+            }
+          },
+          {
+            "name": "training_unspent",
+            "type": "u16"
           }
         ]
       }

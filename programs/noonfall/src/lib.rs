@@ -75,4 +75,14 @@ pub mod noonfall {
     pub fn recommit_character(ctx: Context<RecommitCharacter>) -> Result<()> {
         instructions::recommit_character::handle_recommit_character(ctx)
     }
+
+    /// The owner chooses the class (once), the name and the look of a dealt character.
+    pub fn choose_class(ctx: Context<ChooseClass>, class: u8, name: [u8; 24], look: u8) -> Result<()> {
+        instructions::choose_class::handle_choose_class(ctx, class, name, look)
+    }
+
+    /// The owner spends unspent training on sub-stats, within the race's ceilings.
+    pub fn train(ctx: Context<Train>, spend: Vec<TrainPoint>) -> Result<()> {
+        instructions::train::handle_train(ctx, spend)
+    }
 }

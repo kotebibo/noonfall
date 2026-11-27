@@ -461,3 +461,27 @@ pub struct CharacterRecommitted {
     pub commit_slot: u64,
     pub recommits: u8,
 }
+
+/// Points of training for one sub-stat (`train`).
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub struct TrainPoint {
+    /// The C10 index, below 37.
+    pub stat: u8,
+    /// Whole points, above 0; each costs the sub-stat's bp per point.
+    pub points: u8,
+}
+
+#[event]
+pub struct ClassChosen {
+    pub asset: Pubkey,
+    pub class: u8,
+    pub name: [u8; NAME_LEN],
+    pub look: u8,
+}
+
+#[event]
+pub struct Trained {
+    pub asset: Pubkey,
+    pub spend: Vec<TrainPoint>,
+    pub training_unspent: u16,
+}

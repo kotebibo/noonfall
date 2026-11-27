@@ -1,3 +1,4 @@
+pub mod choose_class;
 pub mod close_pool;
 pub mod create_pool;
 pub mod enter_party;
@@ -8,7 +9,9 @@ pub mod post_clear;
 pub mod recommit_character;
 pub mod reveal_character;
 pub mod roll_character;
+pub mod train;
 
+pub use choose_class::*;
 pub use close_pool::*;
 pub use create_pool::*;
 pub use enter_party::*;
@@ -19,3 +22,4 @@ pub use post_clear::*;
 pub use recommit_character::*;
 pub use reveal_character::*;
 pub use roll_character::*;
+pub use train::*;

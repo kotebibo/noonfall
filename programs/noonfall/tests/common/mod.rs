@@ -16,7 +16,7 @@ pub use {
         constants::*,
         error::NoonfallError,
         instruction as ix,
-        state::{Character, Config, Membership, PartyEntry, RiftPool, WalletRecord},
+        state::{Character, Config, EssenceSlot, Membership, PartyEntry, RiftPool, TrainPoint, WalletRecord},
         ClearParams, PoolParams,
     },
     solana_keypair::Keypair,
@@ -503,4 +503,59 @@ impl World {
         self.reveal(&asset).unwrap();
         asset
     }
+
+    pub fn choose_ix(&self, owner: &Pubkey, asset: &Pubkey, class: u8, name: [u8; NAME_LEN], look: u8) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::ChooseClass { class, name, look }.data(),
+            noonfall::accounts::ChooseClass { owner: *owner, character: character_pda(asset) }.to_account_metas(None),
+        )
+    }
+
+    pub fn choose(&mut self, signer: &Keypair, asset: &Pubkey, class: u8, name: [u8; NAME_LEN], look: u8) -> Sent {
+        let i = self.choose_ix(&signer.pubkey(), asset, class, name, look);
+        self.send_as(i, signer)
+    }
+
+    pub fn train_ix(&self, owner: &Pubkey, asset: &Pubkey, spend: Vec<TrainPoint>) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::Train { spend }.data(),
+            noonfall::accounts::Train { owner: *owner, character: character_pda(asset) }.to_account_metas(None),
+        )
+    }
+
+    pub fn train(&mut self, signer: &Keypair, asset: &Pubkey, spend: &[(u8, u8)]) -> Sent {
+        let spend = spend.iter().map(|&(stat, points)| TrainPoint { stat, points }).collect();
+        let i = self.train_ix(&signer.pubkey(), asset, spend);
+        self.send_as(i, signer)
+    }
+
+    /// A living Vanguard named Brannoc, rolled, revealed and given its class.
+    pub fn alive(&mut self, owner: &Keypair) -> Pubkey {
+        let asset = self.roll_and_reveal(owner);
+        self.choose(owner, &asset, 1, name("Brannoc"), 2).unwrap();
+        asset
+    }
+
+    /// Rewrites a character account in place: a test fixture for states the instructions take
+    /// many steps to reach. The instructions themselves are tested on accounts they wrote.
+    pub fn forge(&mut self, asset: &Pubkey, change: impl FnOnce(&mut Character)) {
+        let key = character_pda(asset);
+        let mut account = self.svm.get_account(&key).unwrap();
+        let mut c = Character::try_deserialize(&mut account.data.as_slice()).unwrap();
+        change(&mut c);
+        let mut data = Vec::new();
+        c.try_serialize(&mut data).unwrap();
+        assert_eq!(data.len(), account.data.len());
+        account.data = data;
+        self.svm.set_account(key, account).unwrap();
+    }
+}
+
+/// A name as the program takes it: the UTF-8 bytes, zero padded to 24.
+pub fn name(text: &str) -> [u8; NAME_LEN] {
+    let mut out = [0u8; NAME_LEN];
+    out[..text.len()].copy_from_slice(text.as_bytes());
+    out
 }
