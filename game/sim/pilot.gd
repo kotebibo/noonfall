@@ -219,6 +219,16 @@ static func _choose_record(sim: Sim, slot: int, patience: int) -> PackedByteArra
 		return SimInput.neutral()
 	var m_d2 := 0x7FFFFFFF if target == null else Geo.dist2_px(d.x, d.y, target.x, target.y)
 	var o_d2 := 0x7FFFFFFF if orb == null else Geo.dist2_px(d.x, d.y, orb.x, orb.y)
+	# Rally to the vanguard before drawing a second pack out of support range.
+	if scout == d and target != null and m_d2 > 32 * 32 and m_d2 < 220 * 220:
+		if m_d2 > 120 * 120 or target.target == slot or target.state == Monster.ST_IDLE:
+			for ally in sim.delvers:
+				if ally.alive() and ally.class_id == "vanguard":
+					if Geo.dist2_px(d.x, d.y, ally.x, ally.y) > 96 * 96:
+						var heading := Geo.heading(d.x, d.y, ally.x, ally.y)
+						return _walk(sim, d, ally.x, ally.y, -720 - ally.slot, heading,
+								sim.grid.clear_line(d.x, d.y, ally.x, ally.y))
+					break
 	var cover_threshold := 50
 	if sim.rift_number == 2 and d.hp * 100 < d.max_hp * cover_threshold and target != null:
 		var cover := _support_move(sim, d, target)
