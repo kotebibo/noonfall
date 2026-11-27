@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "0c6e26bc7baa34a65e0b3eea220b97544dd955be6e1670a56b02898088d010ee"
+const GOLDEN_HASH := "039a56deb33b5c08864438e5099719ad7224a6ee52fec99297e90c4116c89cfb"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -43,7 +43,8 @@ func _init() -> void:
 		"doors_and_seal", "rimehollow_spoils", "rimehollow_walk", "hoarfang_health", "hoarfang_rotation",
 		"hoarfang_phases", "hoarfang_charge", "hoarfang_icefall", "hoarfang_howl", "hoarfang_enrage",
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
-		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "margin_hits", "dodge_and_stamina",
+		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "margin_hits", "mender", "taunt",
+		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
 	]:
@@ -640,7 +641,7 @@ func _test_class_table() -> void:
 	var sim := Sim.create({"seed": _seed(31), "rift": 0, "party": [{"slot": 0, "sheet": mender}]})
 	var soul := sim.delvers[0].soul
 	_press(sim, Delver.ACTIVE_KEY)
-	_eq(_count(sim, "active"), 0, "the Mender's R does nothing in the slice")
+	_eq(_count(sim, "active"), 0, "a lone Mender's Mend has no ally to heal")
 	_eq(sim.delvers[0].soul, soul, "and costs nothing")
 
 
@@ -2924,6 +2925,76 @@ func _test_no_slice_ids() -> void:
 				if not keyed:
 					found.append("%s:%d names %s" % [file, n + 1, quoted])
 	_eq(found, [] as Array[String], "no simulation file names a content id")
+
+
+static func _mender_sheet() -> Dictionary:
+	var s := _bare("ranger_b1")
+	s["class"] = "mender"
+	s["items"] = [{"id": "hammer", "count": 1}]
+	return s
+
+
+## The Mender (Classes, Non-essence Powers, Threat): Mend heals one ally within 64 px for 30,
+## raised by Lampbearer to 36, then by the receiver's RST (at most +50%); 20 soul power, 600 ticks;
+## healing adds healed / 2 / engaged threat on every engaged monster.
+func _test_mender() -> void:
+	var striker := _bare("striker_b1")
+	striker["stats"]["RST"] = 20
+	var sim := _arena_sheets([_mender_sheet(), striker, _bare("vanguard_b1")],
+			[{"x": 100, "y": 100}, {"x": 140, "y": 100}, {"x": 100, "y": 200}],
+			[{"kind": "goblin", "x": 300, "y": 100, "role": "normal"}, {"kind": "goblin", "x": 300, "y": 200, "role": "normal"}, _dummy(460, 270)])
+	var mender := sim.delvers[0]
+	var hurt := sim.delvers[1]
+	_eq(String(mender.weapon["id"] if mender.weapon.has("id") else Content.class_def("mender")["weapon"]), "hammer", "the Mender wields the hammer")
+	_eq([int(mender.weapon["base"]), int(mender.weapon["type"])], [14, Combat.TYPE_BLUNT], "base 14, blunt")
+	hurt.hp = 50
+	for m in sim.monsters.slice(0, 2):
+		m.table = 1 << 1
+	var soul := mender.soul
+	sim.step(SimInput.pack(0, 0, Delver.ACTIVE_KEY, 0) + SimInput.neutral() + SimInput.neutral())
+	var heals := sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "heal")
+	_eq(heals.size(), 1, "Mend heals one ally")
+	_eq([int(heals[0]["slot"]), int(heals[0]["amount"])], [1, 36 * 120 / 100], "the one ahead: 30 x 120 / 100 = 36, then x 120 / 100 for RST 20 = 43")
+	_eq(mender.soul, soul - 20, "for 20 soul power")
+	_eq(mender.active_cd, 600, "and a 600-tick cooldown")
+	_eq([sim.monsters[0].threat[0], sim.monsters[1].threat[0], sim.monsters[2].threat[0]], [43 / 2 / 2, 43 / 2 / 2, 0], "healed / 2 / 2 engaged monsters on each engaged monster")
+	# Range and targets: nobody within 64 px, nothing happens; the Mender never heals itself.
+	var far := _arena_sheets([_mender_sheet(), _bare("striker_b1")], [{"x": 100, "y": 100}, {"x": 200, "y": 100}], [_dummy(460, 270)])
+	far.delvers[1].hp = 50
+	far.delvers[0].hp = 50
+	far.step(SimInput.pack(0, 0, Delver.ACTIVE_KEY, 0) + SimInput.neutral())
+	_eq(far.events.filter(func(e: Dictionary) -> bool: return e["type"] == "heal").size(), 0, "no ally within 64 px: no heal, and never itself")
+	# RST adds at most 50%; healing stops at the maximum.
+	var rich := _bare("striker_b1")
+	rich["stats"]["RST"] = 90
+	var cap := _arena_sheets([_mender_sheet(), rich], [{"x": 100, "y": 100}, {"x": 140, "y": 100}], [_dummy(460, 270)])
+	cap.delvers[1].hp = 10
+	_eq(cap.heal(cap.delvers[1], 30, cap.delvers[0]), 36 * 150 / 100, "RST 90 counts as 50: 36 x 150 / 100 = 54")
+	cap.delvers[1].hp = cap.delvers[1].max_hp - 5
+	_eq(cap.heal(cap.delvers[1], 30, cap.delvers[0]), 5, "no healing past the maximum")
+
+
+## Threat rule 7: a taunt lifts the user's stored threat to the top and pins the monster for 90.
+func _test_taunt() -> void:
+	var sim := _arena_sheets([_bare("vanguard_b1"), _bare("striker_b1")], [{"x": 100, "y": 100}, {"x": 104, "y": 100}],
+			[{"kind": "goblin", "x": 120, "y": 100, "role": "normal"}])
+	var g := sim.monsters[0]
+	Ai.alert(sim, g, 1)
+	g.table = 3
+	g.threat[0] = 5
+	g.threat[1] = 80
+	Ai.taunt(sim, g, 0, 90)
+	_eq([g.threat[0], g.target, g.pinned_ticks], [80, 0, 90], "the taunter's threat rises to the top; the monster is pinned to it")
+	g.threat[1] = 500
+	for _k in 60:
+		sim.step(SimInput.neutral_row(2))
+	_eq(g.target, 0, "no switch while pinned, whatever the threat")
+	var waited := 60
+	while g.target == 0 and waited < 200:   # the next think tick outside a telegraph (Threat rules 5 and 6)
+		sim.step(SimInput.neutral_row(2))
+		waited += 1
+	_eq(g.target, 1, "after the 90-tick pin the threat rule decides again")
+	_check(waited > 90 and waited <= 90 + 3 * 15 + 54, "within a few think ticks of the pin's end (%d)" % waited)
 
 
 func _test_dodge_and_stamina() -> void:

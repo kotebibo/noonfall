@@ -76,6 +76,7 @@ var poison_ticks: int = 0        # light poison from a delver's Tainted Shot
 var poison_age: int = 0
 var poison_slot: int = -1        # the delver whose poison it is: the kill is theirs
 var stun_immune: int = 0         # a stun, and 90 ticks after it, admit no new stun
+var pinned_ticks: int = 0        # a taunt pins the monster to its taunter (Threat rule 7)
 # a warden's pattern (warden.gd)
 var w_started: bool = false      # the fight clock has started
 var w_phase: int = 0
@@ -214,6 +215,8 @@ func tick_statuses() -> void:
 		chill_ticks -= 1
 	if stun_immune > 0:
 		stun_immune -= 1
+	if pinned_ticks > 0:
+		pinned_ticks -= 1
 
 
 func write_state(w: StateWriter) -> void:
@@ -256,6 +259,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(poison_age)
 	w.i(poison_slot)
 	w.i(stun_immune)
+	w.i(pinned_ticks)
 	w.b(w_started)
 	w.i(w_phase)
 	w.i(w_clock)

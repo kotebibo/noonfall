@@ -182,7 +182,7 @@ static func counted_threat(sim: Sim, m: Monster, slot: int) -> int:
 ## counted threat, farther 130%; the highest counted wins, then the lowest slot. Never between
 ## the first wind-up tick and the last active tick (the caller checks).
 static func _retarget(sim: Sim, m: Monster) -> void:
-	if m.target < 0 or m.table == 0:
+	if m.target < 0 or m.table == 0 or m.pinned_ticks > 0:
 		return
 	var current := counted_threat(sim, m, m.target)
 	var pick := m.target
@@ -197,6 +197,21 @@ static func _retarget(sim: Sim, m: Monster) -> void:
 			pick = d.slot
 			pick_threat = counted
 	m.target = pick
+
+
+## Threat rule 7, a taunt: the taunter's stored threat rises to the highest stored on the monster,
+## and the monster is pinned to them for `ticks` (90): no target checks run while pinned.
+static func taunt(sim: Sim, m: Monster, slot: int, ticks: int) -> void:
+	if not m.alive() or not sim.delvers[slot].alive():
+		return
+	var top := 0
+	for v in m.threat:
+		top = maxi(top, v)
+	m.threat[slot] = top
+	m.table |= 1 << slot
+	m.target = slot
+	m.pinned_ticks = ticks
+	sim.emit({"type": "taunt", "monster": m.id, "slot": slot, "ticks": ticks})
 
 
 ## Threat rule 9: the target left the table, so choose again at once among the rest: the highest
