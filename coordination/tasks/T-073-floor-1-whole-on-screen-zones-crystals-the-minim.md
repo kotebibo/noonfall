@@ -1,0 +1,23 @@
+---
+id: T-073
+title: "Floor 1 whole on screen: zones, crystals, the minimap, traps, hazards and curses"
+lane: client
+status: open
+owner: ""
+claimed: 
+touches: [game/scenes/world/, game/scenes/hud/]
+depends: [T-049, T-051, T-015]
+---
+
+## Goal
+
+Draws the generated Floor 1 from the sim's room graph with the cave tile families (each zone its own look), crystal light, the Stele chamber and the outer edge; a minimap of rooms seen this Bell; edge arrows for allies off screen; trap tells, the detection reveal and disarm progress; the field-stack meters of T-051, curse stacks and Withered on the party frames.
+
+## Definition of done
+
+- [ ] A whole Floor 1 run is readable at 640 x 360 integer scale on a projector (the readability rules of Controls and Feel)
+- [ ] Every trap and status has its icon and tell
+
+## Notes
+
+Milestone M2. Design: Telegraphs and Fairness, Controls and Feel. Art: tile families from tools/art.
