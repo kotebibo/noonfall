@@ -2,9 +2,9 @@
 id: T-043
 title: "Character screen: class, name and look"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "konstantine+claude"
+claimed: 2026-11-27 21:14 UTC
 touches: [game/scenes/character/]
 depends: [T-042, T-032]
 ---
@@ -18,4 +18,4 @@ Meets C5, C8 (portraits) and C10. After the reveal: three class cards (weapon, p
 - [ ] A dealt character becomes alive with the chosen class, name and look, and the screen shows the account's values
 
 ## Notes
-
+- 2026-11-27 21:47 UTC: Built on client/T-017-screens against the C10 surface through the Characters autoload; checked on its OFFLINE MOCK (one flag) with fixtures. The devnet check waits on T-035 (and T-032, T-033).

@@ -25,6 +25,7 @@ general/default_playback_type.web=0
 
 Api="*res://autoload/api.gd"
 Wallet="*res://autoload/wallet.gd"
+Characters="*res://autoload/characters.gd"
 
 [debug]
 
@@ -41,6 +42,10 @@ window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/stretch/scale_mode="fractional"
+
+[gui]
+
+theme/custom="res://assets/theme/noonfall.tres"
 
 [physics]
 

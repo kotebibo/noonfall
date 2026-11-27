@@ -16,6 +16,10 @@ func request_json(method: HTTPClient.Method, path: String, body: Dictionary = {}
 	var http := HTTPRequest.new()
 	add_child(http)
 	var headers := PackedStringArray(["Content-Type: application/json"])
+	# C5 sessions: a room route acts for a wallet, so send the session once signed in.
+	var wallet := get_node_or_null("/root/Wallet")
+	if wallet != null and wallet.get("session") is String and not String(wallet.get("session")).is_empty():
+		headers.append("authorization: Bearer " + String(wallet.get("session")))
 	var payload := "" if method == HTTPClient.METHOD_GET else JSON.stringify(body)
 	var err := http.request(base_url + path, headers, method, payload)
 	if err != OK:

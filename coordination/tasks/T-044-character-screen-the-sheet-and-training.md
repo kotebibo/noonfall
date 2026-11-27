@@ -2,9 +2,9 @@
 id: T-044
 title: "Character screen: the sheet and training"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "konstantine+claude"
+claimed: 2026-11-27 21:14 UTC
 touches: [game/scenes/character/]
 depends: [T-043]
 ---
@@ -18,4 +18,4 @@ Meets C5, C9 and C10. The alive state: race, class, level, XP to the next level,
 - [ ] Training 30 bp on BON shows 3 more points and 9 more HP after the transaction; a spend past a race ceiling is refused with the ceiling named; every number matches GET /api/characters/:asset
 
 ## Notes
-
+- 2026-11-27 21:47 UTC: Built on client/T-017-screens against the C10 surface through the Characters autoload; checked on its OFFLINE MOCK (one flag) with fixtures. The devnet check waits on T-035 (and T-032, T-033).
