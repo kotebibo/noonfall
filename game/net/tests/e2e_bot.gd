@@ -4,12 +4,12 @@ extends SceneTree
 ## Pilot.record and prints one JSON line with what its own simulation ended with.
 ##
 ##   godot --headless --path game -s res://net/tests/e2e_bot.gd -- --url http://127.0.0.1:8787
-##       (--room ABCD --token <token> | --create) [--kit striker] [--name Bot] [--players 3]
+##       --room ABCD --token <token> [--players 3]
 ##
 ## As host it starts once at least --players are in the room (default 1) and all are ready.
 ## Exits 0 when the relay closed the run after our simulation finished, 1 otherwise.
 
-const TIMEOUT_S := 180.0
+const TIMEOUT_S := 240.0
 
 var _client: LockstepClient = null
 var _opts: Dictionary = {}
@@ -33,15 +33,8 @@ func _run() -> void:
 	var url := str(_opts.get("url", "http://127.0.0.1:8787")).trim_suffix("/")
 	var room := str(_opts.get("room", ""))
 	var token := str(_opts.get("token", ""))
-	if _opts.has("create"):
-		var made := await _post(url + "/api/rooms", {"name": _opts.get("name", "Bot")})
-		if not made.has("code"):
-			_finish(1, {"error": "cannot create a room", "response": made})
-			return
-		room = str(made["code"])
-		token = str(made["token"])
 	if room.is_empty() or token.is_empty():
-		_finish(1, {"error": "pass --room and --token, or --create"})
+		_finish(1, {"error": "pass --room and --token"})
 		return
 
 	_client = LockstepClient.new()
@@ -59,8 +52,6 @@ func _run() -> void:
 
 
 func _on_joined(_room: String, _slot: int) -> void:
-	if _opts.has("kit"):
-		_client.choose_kit(str(_opts["kit"]))
 	_client.set_ready(true)
 
 
@@ -79,7 +70,7 @@ func _on_closed(run_id: String, relay_ticks: int, reason: String) -> void:
 		return  # `failed` reports a run that ended before our simulation did
 	var sim := _client.sim
 	_finish(0, {
-		"slot": _client.local_slot, "room": _client.room_code, "runId": run_id, "kit": sim.delvers[_client.local_slot].kit_id,
+		"slot": _client.local_slot, "room": _client.room_code, "runId": run_id, "character": sim.delvers[_client.local_slot].asset,
 		"outcome": _result["outcome"], "ticks": _result["ticks"], "deaths": _result["deaths"], "bossHp": _result["bossHp"],
 		"stateHash": sim.state_hash().hex_encode(), "relayTicks": relay_ticks, "reason": reason, "desyncTick": _desync_tick,
 	})

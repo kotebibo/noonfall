@@ -2,9 +2,9 @@
 id: T-038
 title: "Kits and SPEC out of the relay, rooms, log and verifier; sheets in their place"
 lane: net
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "alex+claude"
+claimed: 2026-11-27 20:24 UTC
 touches: [server/src/net/, server/src/index.ts, game/net/, server/test/net/]
 depends: [T-023, T-027]
 ---

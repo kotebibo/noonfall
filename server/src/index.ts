@@ -7,10 +7,12 @@ import { extname, join, resolve, sep } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { handlePoolRequest } from "./chain/hooks.ts";
 import { config } from "./config.ts";
+import { routeCharacterRequest, seam } from "./net/descent.ts";
 import { RateLimit } from "./net/ratelimit.ts";
 import { Relay, type Conn } from "./net/relay.ts";
-import { roomView } from "./net/rooms.ts";
+import { roomView, type JoinRequest } from "./net/rooms.ts";
 import { RunStore, runView } from "./net/runs.ts";
+import type { Sheet } from "./net/sheets.ts";
 import { verifyRun } from "./net/verify.ts";
 
 const MIME: Record<string, string> = {
@@ -143,9 +145,32 @@ export function createApp(options: AppOptions = {}): App {
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
   const webRoot = resolve(options.webDir ?? config.webDir);
 
+  /** Only the session wallet and its on-chain character may supply a starting sheet. */
+  async function resolveJoin(req: IncomingMessage, body: Record<string, unknown>): Promise<JoinRequest> {
+    const character = typeof body.character === "string" ? body.character : "";
+    const wallet = seam().sessionWallet(req) ?? "";
+    if (!character) {
+      // No character on the body: a room cannot be joined without one (contract C5).
+      throw new HttpError(400, "character is required");
+    }
+    if (!wallet) throw new HttpError(401, "sign in to join a room");
+    const view = await seam().checkCharacter(wallet, character).catch((err: Error & { status?: number }) => {
+      throw new HttpError(err.status ?? 503, err.message);
+    });
+    if (view.owner !== wallet) throw new HttpError(403, "wallet does not own this character");
+    if (view.state !== "alive") throw new HttpError(409, "character is not available for a descent");
+    if (view.asset !== character || view.sheet?.asset !== character) throw new HttpError(503, "inconsistent character account");
+    const sheet: Sheet = view.sheet;
+    return { wallet, character, sheet };
+  }
+
   async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     const parts = url.pathname.split("/").filter(Boolean);
     const [, resource, id, action] = parts;
+    if (resource === "session" || resource === "wallets" || resource === "characters") {
+      if (!(await routeCharacterRequest(req, res, url))) json(res, 404, { error: "not found" });
+      return;
+    }
     if (resource === "pools") {
       if (!(await handlePoolRequest(req, res, url))) json(res, 404, { error: "not found" });
       return;
@@ -157,11 +182,15 @@ export function createApp(options: AppOptions = {}): App {
       const wait = roomLimit.take(clientAddress(req));
       if (wait > 0) throw new HttpError(429, `too many rooms from this address; try again in ${wait} s`, { "retry-after": String(wait) });
       const body = await readBody(req);
-      const { room, player } = relay.rooms.create(body.name, body.rift);
+      if (body.practice !== undefined && typeof body.practice !== "boolean") throw new HttpError(400, "practice must be boolean");
+      const joinReq = await resolveJoin(req, body);
+      const { room, player } = relay.rooms.create(joinReq, body.rift, body.practice === true);
       return json(res, 201, { code: room.code, slot: player.slot, token: player.token });
     }
     if (req.method === "POST" && resource === "rooms" && action === "join" && parts.length === 4) {
-      const { player } = relay.rooms.join(id, (await readBody(req)).name);
+      const body = await readBody(req);
+      const joinReq = await resolveJoin(req, body);
+      const { player } = relay.rooms.join(id, joinReq);
       return json(res, 200, { slot: player.slot, token: player.token });
     }
     if (req.method === "GET" && resource === "rooms" && parts.length === 3) {

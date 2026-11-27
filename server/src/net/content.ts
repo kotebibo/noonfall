@@ -1,4 +1,4 @@
-// The parts of the content data (contract C7) the server needs: which kits and rifts exist.
+// The parts of the content data (contract C7) the server needs: which rifts exist.
 // It reads the same files the simulation reads, so the two can never list different ids.
 
 import { readFileSync } from "node:fs";
@@ -16,16 +16,6 @@ function table(name: string): Table {
     cache.set(name, loaded);
   }
   return loaded;
-}
-
-/** Every SPEC kit, keyed by id, in the file's order. */
-export function kits(): Table {
-  return table("kits");
-}
-
-/** The kit a player has until they choose one. */
-export function defaultKit(): string {
-  return Object.keys(kits())[0];
 }
 
 /** The numeric rift ids a run may be started in (the `.nfl` header's rift id). */

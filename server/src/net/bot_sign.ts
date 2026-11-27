@@ -1,4 +1,4 @@
-// Signs the C5 sign-in text for a headless bot (game/net/bot_client.gd). The bot has no ed25519
+﻿// Signs the C5 sign-in text for a headless bot (game/net/bot_client.gd). The bot has no ed25519
 // in GDScript; it spawns this helper instead. Reading the keypair happens here only, in a
 // separate process that never passes the secret back out: stdout is base58 public key and, with
 // a message, its ed25519 signature. The wallet path is the only argv the bot forwards.
@@ -107,7 +107,7 @@ function main(): number {
     keypair = readWallet(walletPath);
   } catch (err) {
     // Redact the file content; only the shape error is reported.
-    process.stderr.write("cannot read a valid wallet file\n");
+    process.stderr.write("cannot read wallet file\n");
     return 1;
   }
   const wallet = base58Encode(keypair.publicKey);

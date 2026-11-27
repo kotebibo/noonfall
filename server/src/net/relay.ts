@@ -4,15 +4,21 @@
 // writes the log as a `.nfl` file and hands it on to be re-run headless, the only judge.
 //
 // The clock is injected, so tests close ticks without real time passing.
+//
+// Before `start` the relay asks the chain seam to lock every character for the descent
+// (contract C5): a failed lock becomes `refused` and the room stays a lobby. A practice room
+// skips the lock: the sheets each player joined with are what the run uses.
 
-import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
+import { randomBytes as crand } from "node:crypto";
+import { seam as currentSeam, type ChainSeam } from "./descent.ts";
 import { config } from "../config.ts";
-import { encode, inputHash, loadoutHash, MAX_TICKS, RECORD_SIZE, TICK_RATE, type NflLog } from "./nfl.ts";
+import { encode, inputHash, MAX_TICKS, RECORD_SIZE, TICK_RATE, type NflLog } from "./nfl.ts";
 import { decodeClientFrame, encodeMessage, encodeTick, HASH_EVERY, parseClientMessage, ProtocolError } from "./protocol.ts";
-import type { ClientMessage, Outcome, ServerMessage } from "./protocol.ts";
+import type { ClientMessage, Outcome, ServerMessage, StartParty } from "./protocol.ts";
 import { lobbyPlayers, Rooms, type Player, type Room } from "./rooms.ts";
 import type { RunStore } from "./runs.ts";
+import { sheetHash, type Sheet } from "./sheets.ts";
 
 export interface Clock {
   /** Milliseconds on a clock that never goes backwards. */
@@ -49,8 +55,6 @@ export const REPEAT_TICKS = 6;
 export const END_LINGER_MS = 2000;
 /** The scheduled input lead announced in `start`. Advisory in version 1: the latest input wins. */
 export const INPUT_LEAD = 3;
-/** SPEC: rooms play the fixed kits. OPEN arrives with owned loadouts. */
-const RUN_CLASS = 0;
 const NEUTRAL = Buffer.alloc(RECORD_SIZE);
 
 /** A closed run, as handed to the verifier. */
@@ -58,10 +62,16 @@ export interface FinishedRun {
   id: string;
   room: string;
   nflPath: string;
+  sheetsPath: string;
   /** The log's input hash as the relay computed it. */
   inputHash: string;
   seed: string;
-  players: { slot: number; name: string; kit: string }[];
+  rift: number;
+  practice: boolean;
+  /** In slot order. The wallet is "" for a practice slot. */
+  players: { slot: number; name: string; character: string; wallet: string }[];
+  /** The C9 sheets in slot order, exactly what the verifier re-runs against. */
+  sheets: Sheet[];
   /** Ticks in the log. */
   ticks: number;
   reason: "over" | "abandoned";
@@ -73,6 +83,8 @@ export interface FinishedRun {
 
 interface Slot {
   player: Player;
+  /** The sheet used for this slot's run (from the chain lock, or the player's own in practice). */
+  sheet: Sheet;
   /** The latest INPUT since the previous close. */
   pending: Buffer | null;
   /** The last record the slot really sent. */
@@ -107,14 +119,16 @@ export class Relay {
   #clock: Clock;
   #store: RunStore;
   #onEnd: (run: FinishedRun) => void;
+  #seam: () => ChainSeam;
   #conns = new Map<Player, Conn>();
   #sessions = new Map<Conn, { room: Room; player: Player }>();
   #runs = new Map<Room, Run>();
 
-  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock }) {
+  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; seam?: () => ChainSeam }) {
     this.#clock = options.clock ?? realClock;
     this.#store = options.store;
     this.#onEnd = options.onEnd;
+    this.#seam = options.seam ?? currentSeam;
     this.rooms = new Rooms(() => this.#clock.now());
   }
 
@@ -210,14 +224,11 @@ export class Relay {
 
   #message(room: Room, player: Player, message: ClientMessage): void {
     switch (message.t) {
-      case "kit":
-        if (this.rooms.setKit(room, player, message.kit)) this.#lobby(room);
-        break;
       case "ready":
         if (this.rooms.setReady(room, player, message.ready)) this.#lobby(room);
         break;
       case "start":
-        this.#start(room, player);
+        void this.#start(room, player);
         break;
       case "over": {
         const run = this.#runs.get(room);
@@ -256,20 +267,46 @@ export class Relay {
   }
 
   /** The host starts the run once everyone with an open socket is ready. Anything else is ignored. */
-  #start(room: Room, by: Player): void {
+  async #start(room: Room, by: Player): Promise<void> {
     if (room.state !== "lobby" || room.host !== by) return;
     if (!room.players.every((p) => p.ready || !this.#conns.has(p))) return;
     // A player who joined over HTTP but never opened a socket is not in the party.
     for (const absent of room.players.filter((p) => !this.#conns.has(p))) this.#leave(room, absent);
+    if (room.players.length === 0) return;
+
+    const runId = crand(8).toString("hex");
+    // A practice room skips the chain lock entirely (C5): we read the sheets each player joined
+    // with. A descent goes through the chain seam; a failed lock becomes `refused`.
+    let sheets: Sheet[];
+    if (room.practice) {
+      sheets = room.players.map((p) => p.sheet);
+    } else {
+      try {
+        sheets = await this.#seam().beginDescent({
+          runId,
+          rift: room.rift,
+          practice: false,
+          characters: room.players.map((p) => p.character),
+        });
+      } catch (err) {
+        this.#send(by, { t: "refused", reason: (err as Error).message });
+        return;
+      }
+      if (room.state !== "lobby") return; // the room ended while we were waiting
+    }
+    if (sheets.length !== room.players.length) {
+      this.#send(by, { t: "refused", reason: "the chain hook returned the wrong number of sheets" });
+      return;
+    }
 
     const run: Run = {
-      id: randomBytes(8).toString("hex"),
+      id: runId,
       room,
-      // The per-attempt HMAC derivation arrives with pools; until then the seed is fresh randomness.
-      seed: randomBytes(32),
+      // The per-attempt HMAC derivation arrives with T-013; until then the seed is fresh randomness.
+      seed: crand(32),
       t0: 0,
       tick: 0,
-      slots: room.players.map((player) => ({ player, pending: null, last: NEUTRAL, missed: 0, claim: null, hashedTo: 0 })),
+      slots: room.players.map((player, slot) => ({ player, sheet: sheets[slot], pending: null, last: NEUTRAL, missed: 0, claim: null, hashedTo: 0 })),
       rows: [],
       hashes: [],
       firstHash: new Map(),
@@ -278,7 +315,7 @@ export class Relay {
       ended: false,
     };
     const seed = run.seed.toString("hex");
-    const party = room.players.map(({ slot, kit }) => ({ slot, kit }));
+    const party: StartParty[] = room.players.map((player, slot) => ({ slot, character: player.character, sheet: sheets[slot] }));
     this.rooms.start(room, run.id);
     this.#runs.set(room, run);
     this.#store.save({
@@ -286,12 +323,18 @@ export class Relay {
       room: room.code,
       status: "pending",
       rift: room.rift,
-      class: RUN_CLASS,
+      practice: room.practice,
       seed,
-      players: room.players.map(({ slot, name, kit }) => ({ slot, name, kit })),
+      players: room.players.map((player, slot) => ({
+        slot,
+        name: String((sheets[slot] as { name?: string })?.name ?? "Delver"),
+        character: player.character,
+        wallet: player.wallet,
+      })),
+      sheets,
       startedAt: new Date().toISOString(),
     });
-    this.#broadcast(room, { t: "start", runId: run.id, simVersion: config.simVersion, seed, rift: room.rift, class: RUN_CLASS, party, lead: INPUT_LEAD });
+    this.#broadcast(room, { t: "start", runId: run.id, simVersion: config.simVersion, seed, rift: room.rift, party, lead: INPUT_LEAD });
     run.t0 = this.#clock.now();
     this.#schedule(run);
   }
@@ -349,25 +392,47 @@ export class Relay {
       for (const player of stragglers) this.#disconnect(player, CLOSE_NORMAL, "run ended");
     }, END_LINGER_MS);
 
-    const players = room.players.map(({ slot, name, kit }) => ({ slot, name, kit }));
+    const sheets = run.slots.map((slot) => slot.sheet);
+    const players = run.slots.map((slot, index) => ({
+      slot: index,
+      name: String((slot.sheet as { name?: string })?.name ?? "Delver"),
+      character: slot.player.character,
+      wallet: slot.player.wallet,
+    }));
     const log: NflLog = {
       simVersion: config.simVersion,
       seed: run.seed,
       rift: room.rift,
-      runClass: RUN_CLASS,
-      loadoutHashes: players.map((p) => loadoutHash(p.kit)),
+      sheetHashes: sheets.map((sheet) => sheetHash(sheet)),
       rows: Buffer.concat(run.rows),
     };
     const nflPath = this.#store.nflPath(run.id);
+    const sheetsPath = this.#store.sheetsPath(run.id);
     const hash = inputHash(log).toString("hex");
     try {
       writeFileSync(nflPath, encode(log));
+      writeFileSync(sheetsPath, JSON.stringify(sheets));
     } catch (err) {
-      this.#store.update(run.id, { status: "rejected", end: reason, rows: run.tick, reason: `could not write the run log: ${(err as Error).message}` });
+      this.#store.update(run.id, { status: "void", end: reason, rows: run.tick, reason: `could not write the run log: ${(err as Error).message}` });
       return;
     }
     this.#store.update(run.id, { end: reason, rows: run.tick, inputHash: hash });
     const claims = run.slots.flatMap((slot, index) => (slot.claim ? [{ slot: index, ...slot.claim }] : []));
-    this.#onEnd({ id: run.id, room: room.code, nflPath, inputHash: hash, seed: run.seed.toString("hex"), players, ticks: run.tick, reason, claims, hashes: run.hashes });
+    this.#onEnd({
+      id: run.id,
+      room: room.code,
+      nflPath,
+      sheetsPath,
+      inputHash: hash,
+      seed: run.seed.toString("hex"),
+      rift: room.rift,
+      practice: room.practice,
+      players,
+      sheets,
+      ticks: run.tick,
+      reason,
+      claims,
+      hashes: run.hashes,
+    });
   }
 }
