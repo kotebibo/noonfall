@@ -1,19 +1,19 @@
 {
   "axe_shield": {
     "number": 1, "name": "Axe and shield", "kind": "weapon", "tier": 1, "asset": 0,
-    "family": "axe_shield", "type": 0, "base": 10, "windup": 6, "active": 3, "recovery": 12, "range": 28, "arc": 32, "guard": 1, "weight": 5000
+    "family": "axe_shield", "type": 0, "base": 10, "windup": 6, "active": 3, "recovery": 12, "range": 28, "arc": 32, "guard": 1, "heavy_windup": 12, "heavy_active": 3, "heavy_recovery": 24, "heavy_range": 32, "weight": 5000
   },
   "twin_blades": {
     "number": 2, "name": "Twin blades", "kind": "weapon", "tier": 1, "asset": 0,
-    "family": "twin_blades", "type": 0, "base": 7, "windup": 4, "active": 2, "recovery": 8, "range": 22, "arc": 21, "guard": 0, "weight": 2000
+    "family": "twin_blades", "type": 0, "base": 7, "windup": 4, "active": 2, "recovery": 8, "range": 22, "arc": 21, "guard": 0, "heavy_windup": 8, "heavy_active": 3, "heavy_recovery": 16, "heavy_range": 26, "weight": 2000
   },
   "bow": {
     "number": 3, "name": "Bow", "kind": "weapon", "tier": 1, "asset": 0,
-    "family": "bow", "type": 2, "base": 10, "windup": 8, "active": 1, "recovery": 14, "range": 160, "arc": 6, "guard": 0, "speed": 8, "weight": 1000
+    "family": "bow", "type": 2, "base": 10, "windup": 8, "active": 1, "recovery": 14, "range": 160, "arc": 6, "guard": 0, "speed": 8, "heavy_windup": 16, "heavy_active": 1, "heavy_recovery": 28, "heavy_range": 160, "weight": 1000
   },
   "spear": {
     "number": 4, "name": "Spear", "kind": "weapon", "tier": 1, "asset": 0,
-    "family": "spear", "type": 2, "base": 10, "windup": 7, "active": 2, "recovery": 14, "range": 44, "arc": 10, "guard": 0, "weight": 3000
+    "family": "spear", "type": 2, "base": 10, "windup": 7, "active": 2, "recovery": 14, "range": 44, "arc": 10, "guard": 0, "heavy_shape": "line", "heavy_range": 56, "weight": 3000
   },
   "hammer": {
     "number": 5, "name": "Hammer", "kind": "weapon", "tier": 1, "asset": 0,

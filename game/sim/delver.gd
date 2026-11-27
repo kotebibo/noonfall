@@ -22,11 +22,27 @@ const AGI_CAP := 60              # AGI moves speed and recovery by 0.5% a point:
 const SOUL_PER_LEVEL_LOW := 10   # levels 2 to 5
 const SOUL_PER_LEVEL_HIGH := 30  # levels 6 to 10
 const DODGE_COST := 25
-const DODGE_TICKS := 14
-const DODGE_IMMUNE_UNTIL := 10   # immune on dodge ticks 1..10
-const DODGE_SPEED_PCT := 220
-const STAMINA_REGEN_PER_S := 20
-const STAMINA_IDLE_TICKS := 30
+const DODGE_IMMUNE_UNTIL := 10   # immune on roll ticks 1..10
+## The roll (Controls and Feel): 5 px on each immune tick, then 2, 2, 1 and 1 on the four
+## recovery ticks: always 56 px, whatever the speed or slows. FLX shortens only the recovery
+## (-1 tick per 10 points, at most -4); a new roll waits 10 ticks after immunity ends.
+const ROLL_IMMUNE_PX := 5
+const ROLL_RECOVERY_PX: Array[int] = [2, 2, 1, 1]
+const ROLL_GAP := 10
+const STAMINA_IDLE_TICKS := 30   # regeneration starts after 30 idle ticks...
+const STAMINA_PULSE_EVERY := 3   # ...then every 3 ticks: 200 x (100 + END) / 100 hundredths
+const STAMINA_PULSE := 200
+const HEAVY_COST := 15
+const SPRINT_PX_S := 96          # sprint (hold the roll button) against a walk of 72
+const SPRINT_COST_PER_TICK := 50 # hundredths: 1 stamina every 2 ticks
+const CRIT_PCT := 150
+const CRIT_CAP := 15             # critical chance = LCK / 4 percent, at most 15
+## Hit-stun and knockback by hit class (Damage and Armour); PAIN takes 1 tick per 10 points
+## off the stun (at most 6), WGT 1% per point off the push (at most 50%). After a stun the
+## delver is steady for 20 ticks: hits still hurt but neither stun nor push.
+const HIT_STUN := {"light": 6, "heavy": 12, "crushing": 18}
+const HIT_PUSH := {"light": 0, "heavy": 24, "crushing": 48}
+const STEADY_TICKS := 20
 const GUARD_SPEED_PCT := 50
 const GUARD_BLOCK_COST := 10
 const GUARD_RAISE_TICKS := 2     # Guard blocks once held for 2 ticks (Controls and Feel)
@@ -72,6 +88,7 @@ var max_stamina: int = 0
 var max_soul: int = 0
 var speed: int = 0               # pixels per second
 var recovery: int = 0            # light attack recovery in ticks, after Agility
+var heavy_recovery: int = 0      # heavy attack recovery in ticks, after Agility
 var start_xp: int = 0            # the sheet's XP, so xpGained = xp - start_xp
 
 # state
@@ -79,7 +96,7 @@ var x: int = 0                   # 16.16 pixels
 var y: int = 0
 var aim: int = 0                 # angle units
 var hp: int = 0
-var stamina30: int = 0           # stamina x 30, so regeneration per tick is a whole number
+var stamina100: int = 0          # stamina in hundredths (Stamina and Soul Power)
 var soul100: int = 0             # soul power in hundredths, so regeneration stays whole
 var soul: int:
 	get:
@@ -129,6 +146,12 @@ var frozen_ticks: int = 0        # ticks spent Frozen: 3 fixed damage every 30
 var hit_tick: int = -1           # the last tick a hit landed on it (breaks a brazier channel)
 var stun_ticks: int = 0          # Stun: no input is accepted
 var stun_immune: int = 0         # hard control: no new stun for 90 ticks after one ends
+var heavy: bool = false          # the attack under way is a heavy attack
+var roll_ticks: int = 14         # the length of the roll under way
+var roll_ready: int = 0          # the first tick a new roll may start
+var hitstun_ticks: int = 0       # cannot act
+var steady_ticks: int = 0        # after a hit-stun: no stun and no push
+var sprinting: bool = false
 
 
 ## A delver from a C9 sheet that Sheet.check has passed. Stats come from the sheet;
@@ -151,7 +174,7 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	d.start_xp = d.xp
 	d.recompute()
 	d.hp = d.max_hp
-	d.stamina30 = d.max_stamina * 30
+	d.stamina100 = d.max_stamina * 100
 	d.soul100 = d.max_soul * 100
 	d.rebind()
 	return d
@@ -182,8 +205,9 @@ func recompute() -> void:
 	max_soul = BASE_SOUL + maxi(0, stat("SOUL")) + level_soul(level)
 	speed = BASE_SPEED * (200 + agi) / 200
 	recovery = int(weapon.get("recovery", 10)) * (200 - agi) / 200
+	heavy_recovery = int(weapon.get("heavy_recovery", 2 * int(weapon.get("recovery", 10)))) * (200 - agi) / 200
 	hp = mini(hp, max_hp)
-	stamina30 = mini(stamina30, max_stamina * 30)
+	stamina100 = mini(stamina100, max_stamina * 100)
 	soul100 = mini(soul100, max_soul * 100)
 
 
@@ -252,7 +276,50 @@ func alive() -> bool:
 
 
 func stamina() -> int:
-	return stamina30 / 30
+	return stamina100 / 100
+
+
+## The roll's length: 10 immune ticks and 4 recovery ticks, less 1 per 10 FLX (at most 4).
+func roll_length() -> int:
+	return DODGE_IMMUNE_UNTIL + ROLL_RECOVERY_PX.size() - mini(maxi(0, stat("FLX")) / 10, ROLL_RECOVERY_PX.size())
+
+
+## Pixels the roll covers on its tick k of n: 5 on each immune tick; the 6 px of the recovery
+## spread over the recovery ticks left (2, 2, 1, 1 at full length), so a roll is always 56 px.
+func roll_px(k: int, n: int) -> int:
+	if k <= DODGE_IMMUNE_UNTIL:
+		var px := ROLL_IMMUNE_PX
+		if k == DODGE_IMMUNE_UNTIL and n == DODGE_IMMUNE_UNTIL:
+			px += 6
+		return px
+	var r := n - DODGE_IMMUNE_UNTIL
+	var i := k - DODGE_IMMUNE_UNTIL - 1
+	if r == ROLL_RECOVERY_PX.size():
+		return ROLL_RECOVERY_PX[i]
+	return 6 / r + (1 if i < 6 % r else 0)
+
+
+## The attack under way's wind-up, active ticks and reach: the weapon's light attack, or its
+## heavy (base, wind-up and recovery doubled unless the weapon lists its own).
+func attack_windup() -> int:
+	return int(weapon.get("heavy_windup", 2 * int(weapon.get("windup", 4)))) if heavy else int(weapon.get("windup", 4))
+
+
+func attack_active() -> int:
+	return int(weapon.get("heavy_active", int(weapon.get("active", 1)))) if heavy else int(weapon.get("active", 1))
+
+
+func attack_recovery() -> int:
+	return heavy_recovery if heavy else recovery
+
+
+func attack_range() -> int:
+	return int(weapon.get("heavy_range", int(weapon.get("range", 24)))) if heavy else int(weapon.get("range", 24))
+
+
+## Critical chance in percent: LCK / 4, at most 15.
+func crit_chance() -> int:
+	return clampi(stat("LCK") / 4, 0, CRIT_CAP)
 
 
 ## True while a dodge roll or a Sidestep makes the delver immune to hits.
@@ -278,7 +345,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(y)
 	w.i(aim)
 	w.i(hp)
-	w.i(stamina30)
+	w.i(stamina100)
 	w.i(soul100)
 	w.i(state)
 	w.i(state_ticks)
@@ -337,6 +404,12 @@ func write_state(w: StateWriter) -> void:
 	w.i(hit_tick)
 	w.i(stun_ticks)
 	w.i(stun_immune)
+	w.b(heavy)
+	w.i(roll_ticks)
+	w.i(roll_ready)
+	w.i(hitstun_ticks)
+	w.i(steady_ticks)
+	w.b(sprinting)
 	for code in Content.stat_order():
 		w.i(stat(code))
 
