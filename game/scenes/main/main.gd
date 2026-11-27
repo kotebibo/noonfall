@@ -130,6 +130,9 @@ func _begin_run(driver: RunDriver) -> void:
 	var world := WorldView.new()
 	_run.add_child(world)
 	world.bind(driver, input)
+	# The lobby hands over an online driver during its first started signal.
+	if driver.sim != null:
+		world._on_started(driver.sim)
 	var hud := Hud.new()
 	_run.add_child(hud)
 	hud.bind(driver)
