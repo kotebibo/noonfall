@@ -4,24 +4,24 @@
     "behaviour": "none", "hp": 300, "pr": 0, "speed": 0
   },
   "goblin": {
-    "number": 2, "name": "Goblin", "grade": 9, "family": "goblins",
+    "number": 2, "name": "Goblin", "grade": 9, "family": "goblins", "essence": "goblin",
     "behaviour": "chaser", "hp": 70, "pr": 0, "speed": 60, "aggro": 120, "leash": 240,
     "attack": { "windup": 15, "recovery": 20, "range": 22, "arc": 40, "damage": 14 }
   },
   "goblin_slinger": {
-    "number": 3, "name": "Goblin Slinger", "grade": 9, "family": "goblins",
+    "number": 3, "name": "Goblin Slinger", "grade": 9, "family": "goblins", "essence": "goblin_slinger",
     "behaviour": "none", "hp": 70, "pr": 0, "speed": 0
   },
   "razorhound": {
-    "number": 4, "name": "Razorhound", "grade": 9, "family": "beasts",
+    "number": 4, "name": "Razorhound", "grade": 9, "family": "beasts", "essence": "razorhound",
     "behaviour": "none", "hp": 70, "pr": 0, "speed": 0
   },
   "yeti": {
-    "number": 5, "name": "Yeti", "grade": 7, "family": "beasts",
+    "number": 5, "name": "Yeti", "grade": 7, "family": "beasts", "essence": "yeti",
     "behaviour": "none", "hp": 160, "pr": 0, "speed": 0
   },
   "hoarfang": {
-    "number": 6, "name": "Hoarfang the Tyrant", "grade": 8, "family": "beasts",
+    "number": 6, "name": "Hoarfang the Tyrant", "grade": 8, "family": "beasts", "essence": "hoarfang",
     "behaviour": "none", "hp": 3300, "pr": 0, "speed": 0
   }
 }
