@@ -27,6 +27,7 @@ var _later: Array[Dictionary] = []
 var _next_voice: int = 0
 var _last_footstep: int = -1
 var _pending: Dictionary = {}     # loops asked for before the board was in the tree
+var _waiting: Dictionary = {}     # player -> the streamed loop it waits for
 
 
 ## Players are made here, so a run can ask for music before the view enters the tree.
@@ -69,6 +70,7 @@ func _exit_tree() -> void:
 	_music.stream = null
 	_ambience.stream = null
 	_streams.clear()
+	_waiting.clear()
 
 
 static func ensure_buses() -> void:
@@ -108,17 +110,51 @@ static func voice(prefix: String, move: String) -> String:
 func stream(sound: String) -> AudioStream:
 	if _streams.has(sound):
 		return _streams[sound]
-	var s: AudioStream = null
 	# Whether a sound loops is its import setting (the audio manifest's "loop": loops/ and
-	# music/ do, sfx/ never); the full-game creature voices are sfx/*.ogg.
+	# music/ do, sfx/ never); the full-game creature voices are sfx/*.ogg. On the web a
+	# creature's voice may be in a pack still on its way (asked for, and tried again next time),
+	# and music and ambience stream from the server (fetched, then played: _fetch()).
 	for path: String in ["res://assets/audio/sfx/%s.wav", "res://assets/audio/sfx/%s.ogg",
 			"res://assets/audio/loops/%s.ogg", "res://assets/audio/music/%s.ogg"]:
 		var p := path % sound
 		if ResourceLoader.exists(p):
-			s = load(p) as AudioStream
-			break
-	_streams[sound] = s
-	return s
+			var s := load(p) as AudioStream
+			_streams[sound] = s
+			return s
+		if not AssetPacks.pack_of(p).is_empty():
+			AssetPacks.want(AssetPacks.pack_of(p))
+			return null
+		if AssetPacks.streams(p):
+			_fetch(sound, p)
+			return null
+	_streams[sound] = null
+	return null
+
+
+## Fetches a streamed loop; a music or ambience player that asked for it starts when it comes.
+func _fetch(sound: String, path: String) -> void:
+	var loop := bool((_loops().get(path.trim_prefix("res://assets/audio/"), false)))
+	AssetPacks.stream(path, loop, func(s: AudioStream) -> void:
+		if s == null or not is_instance_valid(self):
+			return
+		_streams[sound] = s
+		for player: AudioStreamPlayer in _waiting.keys():
+			if String(_waiting[player]) == sound:
+				_waiting.erase(player)
+				_loop(player, sound))
+
+
+static var _loop_flags: Dictionary = {}
+
+
+## The audio manifest's loop flag of every file (by its path under assets/audio).
+static func _loops() -> Dictionary:
+	if _loop_flags.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
+		if parsed is Dictionary:
+			for path: String in parsed:
+				_loop_flags[path] = bool(((parsed as Dictionary)[path] as Dictionary).get("loop", false))
+	return _loop_flags
 
 
 ## A sound in the world at `at` (local pixels of the world view).
@@ -179,10 +215,12 @@ func ambience(sound: String) -> void:
 
 
 func stop_music() -> void:
+	_waiting.erase(_music)
 	_fade_out(_music)
 
 
 func stop_all() -> void:
+	_waiting.clear()
 	_fade_out(_music)
 	_fade_out(_ambience)
 
@@ -192,8 +230,13 @@ func _loop(player: AudioStreamPlayer, sound: String) -> void:
 		_pending[player] = sound
 		return
 	var s := stream(sound)
-	if s == null or muted:
+	if s == null:
+		if not _streams.has(sound):
+			_waiting[player] = sound      # streaming: it starts when it comes
 		return
+	if muted:
+		return
+	_waiting.erase(player)
 	if player.stream == s and player.playing:
 		return
 	player.stream = s

@@ -35,6 +35,7 @@ func _init() -> void:
 	_sounds()
 	_effects()
 	_gear()
+	_packs()
 	_hitboxes()
 	if _failures.is_empty():
 		print("ALL WORLD CHECKS PASSED (%d checks)" % _checks)
@@ -149,6 +150,39 @@ func _gear() -> void:
 	_check(SpriteBank.gear_key("delver/elf_mender_walk", 1).is_empty(), "tier 1 draws no overlay")
 	var pal := SpriteBank.overlay_palette()
 	_check(pal.size() == 24 and pal[0].is_equal_approx(Vector3(18, 18, 28) / 255.0), "the overlay palette starts with Ink")
+
+
+## The web build's split (assets/packs.json, tools/art/web_packs.py): every file a pack or a
+## stream names exists; nothing the content's own rifts draw or play waits for a pack; music
+## and ambience stream.
+func _packs() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(AssetPacks.INDEX))
+	_check(parsed is Dictionary, "packs.json reads")
+	if not parsed is Dictionary:
+		return
+	var doc: Dictionary = parsed
+	var packs: Dictionary = doc.get("packs", {})
+	for pack: String in packs:
+		for path: String in (packs[pack] as Dictionary).get("files", []):
+			_check(ResourceLoader.exists(path), "%s's %s exists" % [pack, path])
+	for path: String in (doc.get("streams", {}) as Dictionary):
+		_check(FileAccess.file_exists(path), "stream %s exists" % path)
+		_check(path.contains("/music/") or path.contains("/loops/"), "only music and ambience stream: " + path)
+	for kind: String in Content.table("monsters"):
+		for prefix: String in ["monster", "boss"]:
+			var path := "res://assets/sprites/%s/%s_idle.png" % [prefix, kind]
+			if ResourceLoader.exists(path):
+				_check(AssetPacks.pack_of(path).is_empty(), "%s is in the first load" % path)
+	for race in RACES:
+		for class_id in CLASSES:
+			_check(AssetPacks.pack_of("res://assets/sprites/delver/%s_%s_idle.png" % [race, class_id]).is_empty(),
+					"%s %s is in the first load" % [race, class_id])
+	for sound in SOUNDS:
+		for path: String in ["res://assets/audio/sfx/%s.wav" % sound, "res://assets/audio/sfx/%s.ogg" % sound]:
+			if FileAccess.file_exists(path):
+				_check(AssetPacks.pack_of(path).is_empty(), "sound %s is in the first load" % sound)
+	for looped: String in ["res://assets/audio/music/music_caves.ogg", "res://assets/audio/loops/cave_ambience.ogg"]:
+		_check((doc.get("streams", {}) as Dictionary).has(looped), looped + " streams")
 
 
 ## Every attack shape in the content, at every 8th aim: the drawn outline and Ai.in_shape agree.

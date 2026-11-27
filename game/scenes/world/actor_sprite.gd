@@ -72,11 +72,13 @@ func _common(material_in: ShaderMaterial) -> void:
 func show_frame(key: String, row: int, frame_index: int, flip: bool) -> void:
 	if not SpriteBank.has(key):
 		return
-	if key != strip:
+	if key != strip or texture == null:
 		texture = SpriteBank.texture(key)
 		strip = key
 		if kind == KIND_DELVER:
 			SpriteBank.set_gear(mat, key, tier)
+	elif kind == KIND_DELVER and tier > 1 and mat.get_shader_parameter("gear_overlay") == null:
+		SpriteBank.set_gear(mat, key, tier)   # the gear pack came after the sheet
 	var one_row := SpriteBank.rows(key) == 1
 	var r := 0 if one_row else row
 	var f := flip and not one_row

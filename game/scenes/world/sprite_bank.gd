@@ -52,15 +52,18 @@ static func info(key: String) -> Dictionary:
 	return _sheets.get(key, {})
 
 
+## A sheet's texture, or null while it is not here: on the web a sheet outside the first load
+## is in a pack, which this asks for (AssetPacks), and the caller draws nothing until it comes.
 static func texture(key: String) -> Texture2D:
 	_load()
 	if _textures.has(key):
 		return _textures[key]
 	var path := "res://assets/sprites/%s.png" % key
-	var tex: Texture2D = null
-	if ResourceLoader.exists(path):
-		tex = load(path) as Texture2D
-	_textures[key] = tex
+	if not AssetPacks.ready(path):
+		return null
+	var tex := load(path) as Texture2D
+	if tex != null:
+		_textures[key] = tex
 	return tex
 
 

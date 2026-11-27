@@ -20,6 +20,16 @@ var walls: Dictionary = {}     # Vector2i -> true
 var doors: Array[Dictionary] = []   # {x, y, w, h (tiles), open}: drawn over the walls they fill
 var _tex: Texture2D = null
 var _cells: Dictionary = {}    # cell name -> Vector2i (column, row)
+var _generation: int = -1      # AssetPacks.generation when the atlas was last looked for
+
+
+## An atlas in a pack that was still on its way is drawn once it arrives.
+func _process(_delta: float) -> void:
+	if _tex == null and AssetPacks.generation != _generation:
+		_generation = AssetPacks.generation
+		_tex = SpriteBank.texture("tiles/%s_atlas" % atlas)
+		if _tex != null:
+			queue_redraw()
 
 
 ## Arena size in pixels, the wall tiles as [tx, ty] pairs (or a Grid), and the atlas name.
