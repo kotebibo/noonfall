@@ -7,10 +7,18 @@ extends Node
 ##
 ## On desktop (no web feature, no bridge) every method returns the empty value in its
 ## type, so screens can be opened and tested without a wallet.
+##
+## LOCAL PLAY ON A DESKTOP BUILD: `-- --wallet <keypair file>` (or NOONFALL_WALLET) makes a
+## Solana keypair file on this machine the wallet, through server/src/chain/dev_wallet.ts (the
+## secret never enters this process). Transactions go to `--rpc <url>` (or NOONFALL_RPC_URL), by
+## default the server's in-memory chain at <Api.base_url>/api/dev/rpc (NOONFALL_CHAIN=fake). On
+## connect it is funded once by POST /api/guest/fund and topped up from the local faucet.
 
 const WalletBridge := preload("res://scenes/pool/wallet_bridge.gd")
 
 const POLL_INTERVAL_S: float = 0.1
+const DEV_HELPER := "res://../server/src/chain/dev_wallet.ts"
+const DEV_AIRDROP_LAMPORTS := 2_000_000_000
 
 signal connected(public_key: String)
 signal disconnected()
@@ -21,6 +29,9 @@ var session: String = ""
 
 var _bridge_installed: bool = false
 var _bridge_error: String = ""
+## Desktop local play: the keypair file and the RPC its transactions go to ("" when off).
+var _dev_file: String = ""
+var _dev_rpc: String = ""
 
 
 func _ready() -> void:
@@ -28,10 +39,20 @@ func _ready() -> void:
 		if Api.base_url.is_empty():
 			Api.base_url = str(JavaScriptBridge.eval("window.location.origin", true))
 		_install_bridge()
+		return
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--wallet")
+	_dev_file = args[at + 1] if at >= 0 and at + 1 < args.size() else OS.get_environment("NOONFALL_WALLET")
+	at = args.find("--rpc")
+	_dev_rpc = args[at + 1] if at >= 0 and at + 1 < args.size() else OS.get_environment("NOONFALL_RPC_URL")
 
 
 func is_available() -> bool:
-	return OS.has_feature("web") and _bridge_installed
+	return (OS.has_feature("web") and _bridge_installed) or _is_dev()
+
+
+func _is_dev() -> bool:
+	return not OS.has_feature("web") and not _dev_file.is_empty()
 
 
 func is_connected_to_wallet() -> bool:
@@ -41,6 +62,16 @@ func is_connected_to_wallet() -> bool:
 func connect_wallet() -> void:
 	if not is_available():
 		push_warning("Wallet.connect_wallet: no bridge (" + _bridge_error + ")")
+		return
+	if _is_dev():
+		var key: String = String(_dev_call(["pubkey"]).get("wallet", ""))
+		if key.is_empty():
+			return
+		# Funded once by the server (CR-001), then topped up from the local faucet for stakes.
+		await Api.post_json("/api/guest/fund", {"wallet": key})
+		await _dev_rpc_call("requestAirdrop", [key, DEV_AIRDROP_LAMPORTS])
+		public_key = key
+		connected.emit(public_key)
 		return
 	var pk: String = await _await_js("NFWallet.connect()")
 	if pk.is_empty():
@@ -52,6 +83,8 @@ func connect_wallet() -> void:
 func sign_and_send(transaction_base64: String) -> String:
 	if not is_available() or public_key.is_empty():
 		return ""
+	if _is_dev():
+		return await _dev_sign_and_send(transaction_base64)
 	var escaped: String = _js_escape(transaction_base64)
 	return await _await_js("NFWallet.signAndSend(\"" + escaped + "\")")
 
@@ -59,6 +92,8 @@ func sign_and_send(transaction_base64: String) -> String:
 func sign_message(text: String) -> String:
 	if not is_available() or public_key.is_empty():
 		return ""
+	if _is_dev():
+		return String(_dev_call(["sign-message", text.to_utf8_buffer().hex_encode()]).get("signature", ""))
 	var escaped: String = _js_escape(text)
 	return await _await_js("NFWallet.signMessage(\"" + escaped + "\")")
 
@@ -213,6 +248,77 @@ func train(asset: String, spend: Dictionary) -> bool:
 		return false
 	character_changed.emit(asset)
 	return true
+
+
+# --- desktop local play: the keypair-file wallet -----------------------------------------
+
+## Runs the helper with the wallet file and `args`; its one JSON line, or {} on failure.
+func _dev_call(args: Array) -> Dictionary:
+	var node_bin := OS.get_environment("NODE_BIN")
+	var argv: PackedStringArray = [ProjectSettings.globalize_path(DEV_HELPER), _dev_file]
+	for a: Variant in args:
+		argv.append(String(a))
+	var out: Array = []
+	var code := OS.execute(node_bin if not node_bin.is_empty() else "node", argv, out, true)
+	var text: String = String(out[0]) if not out.is_empty() else ""
+	for line: String in text.split("\n"):
+		var s := line.strip_edges()
+		if not s.begins_with("{"):
+			continue
+		var parsed: Variant = JSON.parse_string(s)
+		if parsed is Dictionary:
+			if (parsed as Dictionary).has("error"):
+				push_warning("Wallet (local): " + String((parsed as Dictionary)["error"]))
+				return {}
+			return parsed as Dictionary
+	push_warning("Wallet (local): the helper failed (exit %d)" % code)
+	return {}
+
+
+func _dev_rpc_url() -> String:
+	return _dev_rpc if not _dev_rpc.is_empty() else Api.base_url + "/api/dev/rpc"
+
+
+## One JSON-RPC call to the local chain: {"result": ...} or {"error": ...}.
+func _dev_rpc_call(method: String, params: Array) -> Dictionary:
+	var http := HTTPRequest.new()
+	add_child(http)
+	var body := JSON.stringify({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+	if http.request(_dev_rpc_url(), PackedStringArray(["Content-Type: application/json"]), HTTPClient.METHOD_POST, body) != OK:
+		http.queue_free()
+		return {"error": "no connection to " + _dev_rpc_url()}
+	var res: Array = await http.request_completed
+	http.queue_free()
+	var parsed: Variant = JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())
+	if parsed is Dictionary:
+		return parsed as Dictionary
+	return {"error": "status %d" % int(res[1])}
+
+
+## Signs with the keypair file, sends, and waits until the chain has it. The signature or "".
+func _dev_sign_and_send(transaction_base64: String) -> String:
+	var signed: String = String(_dev_call(["sign-tx", transaction_base64]).get("transaction", ""))
+	if signed.is_empty():
+		return ""
+	var sent: Dictionary = await _dev_rpc_call("sendTransaction", [signed, {"encoding": "base64"}])
+	if sent.has("error") or not sent.has("result"):
+		push_warning("Wallet (local): the transaction was refused: " + JSON.stringify(sent.get("error", "")))
+		return ""
+	var signature := String(sent["result"])
+	var deadline := Time.get_ticks_msec() + 30_000
+	while Time.get_ticks_msec() < deadline:
+		var status: Dictionary = await _dev_rpc_call("getSignatureStatuses", [[signature]])
+		var result: Variant = status.get("result")
+		var value: Variant = (result as Dictionary).get("value", []) if result is Dictionary else []
+		if value is Array and not (value as Array).is_empty() and (value as Array)[0] is Dictionary:
+			var s: Dictionary = (value as Array)[0]
+			if s.get("err") != null:
+				push_warning("Wallet (local): the transaction failed: " + JSON.stringify(s["err"]))
+				return ""
+			return signature
+		await get_tree().create_timer(0.4).timeout
+	push_warning("Wallet (local): the transaction was not confirmed in 30 s")
+	return ""
 
 
 # --- JavaScript bridge plumbing ---------------------------------------------------------

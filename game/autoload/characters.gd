@@ -9,7 +9,7 @@ extends Node
 ## characters kept in user://mock_chain.json, dealt, classed, trained and written the way C5 and
 ## C10 describe. Nothing it writes is on chain, and every screen showing its data says "mock".
 ## Set OFFLINE_MOCK to false once T-035 is merged. It is the only switch.
-const OFFLINE_MOCK := true
+const OFFLINE_MOCK := false
 
 signal connected(public_key: String)
 signal disconnected()
