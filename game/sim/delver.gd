@@ -299,11 +299,16 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	return d
 
 
-## Every held essence in slot order: the sheet's, then this run's absorbed ones.
+## Every held essence in slot order: the sheet's, then this run's absorbed ones; an upgrade absorbed
+## into a slot the sheet fills replaces that slot's entry (Warden and Floor-Lord Essences).
 func held_essences() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var upgraded := {}
+	for e in absorbed:
+		upgraded[int(e["slot"])] = true
 	for e: Dictionary in sheet.get("essences", []):
-		out.append(e)
+		if not upgraded.has(int(e["slot"])):
+			out.append(e)
 	for e in absorbed:
 		out.append(e)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["slot"]) < int(b["slot"]))
@@ -315,7 +320,7 @@ func held_essences() -> Array[Dictionary]:
 func recompute() -> void:
 	stats = base_stats.duplicate()
 	for e in held_essences():
-		var line: Dictionary = Content.essence(String(e["id"])).get("line", {})
+		var line := Content.essence_line(String(e["id"]), String(e["colour"]))
 		for code: String in line:
 			stats[code] = int(stats.get(code, 0)) + int(line[code])
 	# Rites (C9 M4): each held rite's packet adds, outside the race ceilings, the sheet's and this run's.

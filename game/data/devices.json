@@ -34,5 +34,11 @@
     "channel": 30,
     "reach": 24,
     "oil": 5400
+  },
+  "cracked_wall": {
+    "notice": 24,
+    "per_six": 2,
+    "hp": 60,
+    "blunt_pct": 200
   }
 }

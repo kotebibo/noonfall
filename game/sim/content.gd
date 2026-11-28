@@ -113,6 +113,20 @@ static func essence(id: String) -> Dictionary:
 	return table("essences").get(id, {})
 
 
+## True when the essence has a warden form of a normal line (essences.json `warden`; Warden and
+## Floor-Lord Essences): its rainbow orb carries that line and every active.
+static func has_warden_form(id: String) -> bool:
+	return not (essence(id).get("warden", {}) as Dictionary).is_empty()
+
+
+## The stat line an essence grants in a colour: a normal essence's rainbow is its warden form's line.
+static func essence_line(id: String, colour: String) -> Dictionary:
+	var def := essence(id)
+	if colour == "rainbow" and has_warden_form(id):
+		return def["warden"].get("line", {})
+	return def.get("line", {})
+
+
 static func monster(id: String) -> Dictionary:
 	return table("monsters").get(id, {})
 
