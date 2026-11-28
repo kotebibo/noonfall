@@ -5,7 +5,7 @@
 // Everything reaches the chain through a ChainAdapter, so the same code runs against a cluster
 // and against the fake chain of the tests.
 
-import { PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
+import { PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import type { Sheet } from "../net/sheets.ts";
 import { ChainTxError, isProgramError, type ChainAdapter } from "./adapter.ts";
 import { catalogue, type Catalogue } from "./catalogue.ts";
@@ -42,6 +42,7 @@ import {
   memberAddress,
   parseKey,
   poolAddress,
+  purseAddress,
   walletRecordAddress,
   type Decoded,
   type ProgramFeatures,
@@ -222,16 +223,37 @@ export class CharacterService {
   /** `GET /api/wallets/:wallet`. */
   async walletView(walletText: string): Promise<Decoded> {
     const wallet = key(walletText, "the wallet");
-    const data = await this.adapter.getAccount(walletRecordAddress(this.programId, wallet));
-    if (!data) return { wallet: wallet.toBase58(), living: null, characters: [], deaths: 0 };
-    const record = decodeWalletRecord(data);
-    const characters = Array.from({ length: record.characters }, (_, i) => assetAddress(this.programId, wallet, i).toBase58());
+    const address = purseAddress(this.programId, wallet);
+    const [data, balance] = await Promise.all([
+      this.adapter.getAccount(walletRecordAddress(this.programId, wallet)),
+      this.adapter.balance(address),
+    ]);
+    const lamports = this.#purseAmount(balance);
+    // C16 reserves enough for the largest M1 item before each mint, then charges the
+    // Rimeseal Ring's actual size for this estimate.
+    const minimumForMint = 7_736_160n;
+    const relicCost = 6_406_800n;
+    const mints = balance < minimumForMint ? 0 : Number(1n + (balance - minimumForMint) / relicCost);
+    const record = data ? decodeWalletRecord(data) : undefined;
+    const characters = Array.from({ length: record?.characters ?? 0 }, (_, i) => assetAddress(this.programId, wallet, i).toBase58());
     return {
       wallet: wallet.toBase58(),
-      living: record.living.equals(PublicKey.default) ? null : record.living.toBase58(),
+      living: !record || record.living.equals(PublicKey.default) ? null : record.living.toBase58(),
       characters,
-      deaths: record.deaths,
+      deaths: record?.deaths ?? 0,
+      purse: { address: address.toBase58(), lamports, mints },
     };
+  }
+
+  async purseLamports(walletText: string): Promise<number> {
+    const wallet = key(walletText, "the wallet");
+    return this.#purseAmount(await this.adapter.balance(purseAddress(this.programId, wallet)));
+  }
+
+  #purseAmount(lamports: bigint): number {
+    const amount = Number(lamports);
+    if (!Number.isSafeInteger(amount)) throw new ChainRefusal(503, "the purse balance cannot be represented exactly");
+    return amount;
   }
 
   /** `GET /api/characters/:asset`. */
@@ -244,6 +266,20 @@ export class CharacterService {
   async #unsigned(feePayer: PublicKey, ix: TransactionInstruction): Promise<string> {
     const tx = new Transaction({ feePayer, recentBlockhash: await this.adapter.recentBlockhash() }).add(ix);
     return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
+  }
+
+  /** C5 purse funding, signed and submitted by the wallet. */
+  async fundPurseTransaction(walletText: string, lamports: unknown): Promise<{ transaction: string }> {
+    const wallet = key(walletText, "the wallet");
+    if (typeof lamports !== "number" || !Number.isSafeInteger(lamports) || lamports <= 0) {
+      throw new ChainRefusal(400, "lamports must be a positive safe integer");
+    }
+    const ix = SystemProgram.transfer({
+      fromPubkey: wallet,
+      toPubkey: purseAddress(this.programId, wallet),
+      lamports: BigInt(lamports),
+    });
+    return { transaction: await this.#unsigned(wallet, ix) };
   }
 
   /** `POST /api/characters/roll`: the roll for the wallet to sign, and the asset it will create. */

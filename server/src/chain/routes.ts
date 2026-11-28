@@ -209,6 +209,11 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
     return sendJson(res, 200, await ctx.service().walletView(id));
   }
 
+  if (resource === "wallets" && parts.length === 4 && action === "purse" && method === "POST") {
+    const body = await readJson(req);
+    return sendJson(res, 200, await ctx.service().fundPurseTransaction(id, body.lamports));
+  }
+
   if (resource !== "characters" || extra !== undefined) return false;
 
   if (id === "roll" && parts.length === 3 && method === "POST") {

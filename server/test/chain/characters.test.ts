@@ -5,13 +5,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
-import { Keypair, PublicKey } from "@solana/web3.js";
+import { Keypair, PublicKey, SystemInstruction, Transaction } from "@solana/web3.js";
 import { canonicalJson } from "../../src/net/nfl.ts";
 import { sheetHash } from "../../src/net/sheets.ts";
 import { catalogue } from "../../src/chain/catalogue.ts";
 import { ChainRefusal } from "../../src/chain/characters.ts";
 import { Sessions } from "../../src/chain/sessions.ts";
-import { useChain, sessionWallet, checkCharacter, beginDescent, onRunVerified, onRunVoid, chain } from "../../src/chain/hooks.ts";
+import { useChain, sessionWallet, checkCharacter, beginDescent, onRunVerified, onRunVoid, chain, purseLamports } from "../../src/chain/hooks.ts";
 import {
   CHARACTER_SIZE,
   CHARACTER_STATE_OFFSET,
@@ -21,6 +21,7 @@ import {
   descentIdOf,
   encodeAccount,
   levelForXp,
+  purseAddress,
   runIdOf,
   walletRecordAddress,
   zeroAccount,
@@ -35,6 +36,44 @@ afterEach(() => {
 const VECTORS = JSON.parse(readFileSync(new URL("../../../docs/vectors/vectors.json", import.meta.url), "utf8")) as {
   sheets: Record<string, { canonicalJson: string; sheetHash: string }>;
 };
+
+const emptyPurse = (program: PublicKey, owner: PublicKey) => ({
+  address: purseAddress(program, owner).toBase58(), lamports: 0, mints: 0,
+});
+
+test("a wallet funds its own purse with an unsigned transfer and the views read the balance", async () => {
+  const w = world();
+  const owner = funded(w.fake);
+  const stranger = funded(w.fake);
+  const wallet = owner.publicKey.toBase58();
+  const path = `/api/wallets/${wallet}`;
+  const purse = purseAddress(w.fake.programId, owner.publicKey);
+  await withServer(async (call) => {
+    assert.deepEqual((await call("GET", path)).body.purse, emptyPurse(w.fake.programId, owner.publicKey));
+    for (const lamports of [undefined, "50000000", 0, -1, 1.5, 2 ** 53]) {
+      assert.equal((await call("POST", `${path}/purse`, { lamports })).status, 400);
+    }
+    assert.equal((await call("POST", "/api/wallets/not-a-key/purse", { lamports: 50_000_000 })).status, 400);
+    assert.equal((await call("POST", `${path}/purse/withdraw`, { lamports: 1 })).status, 404);
+
+    const fundedPurse = await call("POST", `${path}/purse`, { lamports: 50_000_000 });
+    assert.equal(fundedPurse.status, 200);
+    const tx = Transaction.from(Buffer.from(fundedPurse.body.transaction, "base64"));
+    assert.ok(tx.feePayer?.equals(owner.publicKey));
+    assert.equal(tx.signatures.length, 1);
+    assert.equal(tx.signatures[0].signature, null);
+    assert.equal(tx.instructions.length, 1);
+    const transfer = SystemInstruction.decodeTransfer(tx.instructions[0]);
+    assert.ok(transfer.fromPubkey.equals(owner.publicKey));
+    assert.ok(transfer.toPubkey.equals(purse));
+    assert.equal(transfer.lamports, 50_000_000n);
+    assert.equal(await purseLamports(wallet), 0, "building a transaction spends nothing");
+    await assert.rejects(signAndSend(w.fake, fundedPurse.body.transaction, stranger), /unknown signer/);
+    await signAndSend(w.fake, fundedPurse.body.transaction, owner);
+    assert.equal(await purseLamports(wallet), 50_000_000);
+    assert.deepEqual((await call("GET", path)).body.purse, { address: purse.toBase58(), lamports: 50_000_000, mints: 7 });
+  });
+});
 
 test("the account layouts are the sizes and offsets of C10", () => {
   const character = encodeAccount("Character", { ...zeroAccount("Character"), state: 3 });
@@ -86,14 +125,15 @@ test("roll, reveal, class and train over HTTP: each view matches the account", a
   const owner = funded(w.fake);
   const wallet = owner.publicKey.toBase58();
   await withServer(async (call) => {
-    assert.deepEqual((await call("GET", `/api/wallets/${wallet}`)).body, { wallet, living: null, characters: [], deaths: 0 });
+    const purse = emptyPurse(w.fake.programId, owner.publicKey);
+    assert.deepEqual((await call("GET", `/api/wallets/${wallet}`)).body, { wallet, living: null, characters: [], deaths: 0, purse });
 
     const roll = await call("POST", "/api/characters/roll", { wallet });
     assert.equal(roll.status, 200);
     assert.equal(roll.body.asset, assetAddress(w.fake.programId, owner.publicKey, 0).toBase58());
     await signAndSend(w.fake, roll.body.transaction, owner);
     const asset: string = roll.body.asset;
-    assert.deepEqual((await call("GET", `/api/wallets/${wallet}`)).body, { wallet, living: asset, characters: [asset], deaths: 0 });
+    assert.deepEqual((await call("GET", `/api/wallets/${wallet}`)).body, { wallet, living: asset, characters: [asset], deaths: 0, purse });
     assert.equal((await call("POST", "/api/characters/roll", { wallet })).status, 409, "one living character per wallet");
 
     let view = (await call("GET", `/api/characters/${asset}`)).body;
@@ -457,7 +497,10 @@ test("onRunVerified writes every delver's result, a death for ever, and a retry 
   assert.deepEqual(b.firstKills, ["goblin"]);
   assert.equal(c.death.cause, "unknown", "a hazard without a number is written as 0");
   assert.ok(w.logs.some((l) => /hypothermia/.test(l)));
-  assert.deepEqual(await w.svc.walletView(owners[1].publicKey.toBase58()), { wallet: owners[1].publicKey.toBase58(), living: null, characters: [assets[1]], deaths: 1 });
+  assert.deepEqual(await w.svc.walletView(owners[1].publicKey.toBase58()), {
+    wallet: owners[1].publicKey.toBase58(), living: null, characters: [assets[1]], deaths: 1,
+    purse: emptyPurse(w.fake.programId, owners[1].publicKey),
+  });
 
   // The durable queue retries after a crash: nothing is sent, nothing changes.
   const sent = w.fake.history.length;

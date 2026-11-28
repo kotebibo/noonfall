@@ -124,6 +124,11 @@ export function sessionWallet(req: IncomingMessage): string | undefined {
   return sessions.walletOf(req);
 }
 
+/** The C5 balance used by the city before planning item mints. */
+export async function purseLamports(wallet: string): Promise<number> {
+  return chain().purseLamports(wallet);
+}
+
 /** The pool a room's party entered, for the band check at admission and the lock (CR-004). */
 export function roomPool(code: string): { poolId: string; band: number; partyId: string } | undefined {
   if (!service) boot();
