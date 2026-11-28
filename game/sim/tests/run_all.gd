@@ -47,7 +47,7 @@ func _init() -> void:
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
 		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs",
 		"dodge_and_stamina",
-		"pilot_decide", "pilot_run_harness",
+		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
 	]:
 		_current = test
@@ -4941,6 +4941,63 @@ func _test_pilot_run_harness() -> void:
 	var patient_base := OS.get_user_data_dir() + "/t029_pilot_run_patient"
 	PilotRun.play(ids, 0, 33, Pilot.NEVER_DODGES, patient_base, 1800)
 	_check(FileAccess.get_file_as_bytes(patient_base + ".nfl") != data, "a different patience is a different run")
+
+
+## T-029 in the Rimehollow: Pilot.decide's look-ahead (lead_ticks) reads every hit that many
+## ticks later, the default is no look-ahead, the pilot rolls out of a mark it cannot walk out
+## of, a Baseline party that never dodges fails the rift, and the flawless party walks the
+## rooms to a sealed hall unhurt by any heavy hit.
+func _test_pilot_rimehollow() -> void:
+	var ids: Array[String] = ["vanguard_b1", "striker_b1", "ranger_b1"]
+	# A mark on the Vanguard: landing 10 ticks out it cannot be walked out of; offline the
+	# pilot walks for now, with 8 ticks of input delay it rolls now (it lands 2 after the input).
+	var marked := func(land_in: int) -> Sim:
+		var s := _hall(ids, 61)
+		var d := s.delvers[0]
+		s.marks.append({"x": d.x, "y": d.y, "radius": 32, "land": s.tick + land_in, "total": 36, "damage": 52,
+				"type": "cold", "snuff": 300, "by": _warden(s).id, "kind": "hoarfang"})
+		return s
+	var offline: Sim = marked.call(10)
+	var late: Sim = marked.call(10)
+	var rec_offline := Pilot.decide(offline, 0, 0)
+	_eq(rec_offline, Pilot.decide(offline, 0, 0, 0), "lead_ticks defaults to 0")
+	_check((rec_offline[2] & SimInput.DODGE) == 0, "offline, a mark 10 ticks out is walked from, not rolled")
+	var rec_late := Pilot.decide(late, 0, 0, 8)
+	_check((rec_late[2] & SimInput.DODGE) != 0, "with 8 ticks of look-ahead the same mark is rolled through now")
+	# The look-ahead is a shift of the clock: lead 8 on a mark 12 out decides as lead 0 on one 4 out.
+	var far: Sim = marked.call(12)
+	var near: Sim = marked.call(4)
+	_eq(Pilot.decide(far, 0, 0, 8), Pilot.decide(near, 0, 0, 0), "lead 8 on a mark 12 ticks out = lead 0 on one 4 ticks out")
+	# Never dodging, a Baseline party does not clear the rift.
+	var party: Array = []
+	for k in 3:
+		party.append({"slot": k, "sheet": Content.baseline(ids[k]).duplicate(true)})
+	var brave := Sim.create({"seed": _seed(62), "rift": RIME, "party": party})
+	while not brave.is_over() and brave.tick < 14400:
+		var row := PackedByteArray()
+		for d in brave.delvers:
+			row.append_array(Pilot.decide(brave, d.slot, Pilot.NEVER_DODGES))
+		brave.step(row)
+	_check(String(brave.result()["outcome"]) != "clear", "the never-dodges pilot fails the Rimehollow (%s at %d)" % [String(brave.result()["outcome"]), brave.tick])
+	# The flawless party: through the hall and the den, both hall fires lit, into a sealed hall
+	# with every delver standing and no heavy hit taken.
+	var sim := Sim.create({"seed": _seed(63), "rift": RIME, "party": party})
+	var heavy := 0
+	while sim.seal_tick < 0 and not sim.is_over() and sim.tick < 6000:
+		var row := PackedByteArray()
+		for d in sim.delvers:
+			row.append_array(Pilot.decide(sim, d.slot, 0))
+		sim.step(row)
+		for e: Dictionary in sim.events:
+			if String(e.get("type", "")) == "hit" and int(e.get("amount", 0)) >= 40 and int(e.get("target", -1)) < 3 and int(e.get("by", -1)) >= 3:
+				heavy += 1
+	_check(sim.seal_tick > 0, "the flawless party reaches the warden's hall and it seals (tick %d)" % sim.seal_tick)
+	var standing := 0
+	for d in sim.delvers:
+		if d.alive() and sim._in_room(d.x, d.y, "arena"):
+			standing += 1
+	_eq(standing, 3, "all three stand inside the sealed hall")
+	_eq(heavy, 0, "no heavy hit lands on the way")
 
 
 func _test_golden_run() -> void:
