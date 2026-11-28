@@ -2,7 +2,7 @@
 id: T-149
 title: "Darker floors with light sources"
 lane: client
-status: in-progress
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 22:17 UTC
 touches: [game/scenes/world/, game/assets/shaders/, game/scenes/hud/options_panel.gd, game/autoload/sound.gd, game/scenes/main/main.gd, tools/art/]
@@ -15,7 +15,7 @@ Floors are dark with light sources (owner's decision 2026-11-29): ambient darkne
 
 ## Definition of done
 
-- [ ] Screenshots before and after (Floor 1 quiet room, fight with telegraph, crystals, torches; Floor 2; a rift) in tools/art/previews/lighting/; frame times with 5 delvers measured; test-sim, world checks and an --autostart smoke run pass.
+- [x] Screenshots before and after (Floor 1 quiet room, fight with telegraph, crystals, torches; Floor 2; a rift) in tools/art/previews/lighting/; frame times with 5 delvers measured; test-sim, world checks and an --autostart smoke run pass.
 
 ## Notes
 
