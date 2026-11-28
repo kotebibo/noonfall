@@ -741,7 +741,9 @@ func _on_event(sim: Sim, e: Dictionary) -> void:
 	var local := driver.local_slot
 	match String(e.get("type", "")):
 		"telegraph_start":
-			_telegraph_at[int(e.get("monster", -1))] = int(e.get("tick", sim.tick))
+			# Kept only while the local delver lives: its death line reads the warning before it.
+			if sim.delvers[local].alive():
+				_telegraph_at[int(e.get("monster", -1))] = int(e.get("tick", sim.tick))
 		"gear_change":
 			if int(e.get("slot", -1)) == local:
 				var name := _piece_name(sim, local, int(e.get("piece", -1)))
