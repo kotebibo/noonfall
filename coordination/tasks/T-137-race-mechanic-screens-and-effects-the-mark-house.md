@@ -21,3 +21,4 @@ The three halls on the ward map with their next step, price and needs (C15 M4); 
 ## Notes
 
 Milestone M4. Design: Barbarians, Beastfolk, Dragonkin, Dunmarrow, C20.
+- T-145 (client, 2026-11-29): the assets are in. Boss and knight art carry the sim's ids and move names (tools/art/simids.py; the Ossuary Knight's order picks monster/ossuary_knight_<order>), so the naming gaps above are closed; every placeholder cue row and borrowed skill sound is replaced by its own sound (tools/audio/sfx_m4.py); map_m4.json holds an effect for every M4 event (event:<type>[:<sub>]), the curse stages, Reeling, the Words, senses and pact beast; game/assets/sprites/devices.json maps every device kind to its sheet and states; icons for items, statuses, marks, rites and every race mechanic are icons/<id>. The world view plays any M4 event without a drawing of its own from its row and effect (world_view._on_m4_event) until this task draws it.
