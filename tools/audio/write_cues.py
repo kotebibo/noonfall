@@ -223,6 +223,21 @@ EVENTS = {
     "reprieve": {"sound": "level_up", "at": "slot", "db": -4, "twin": "'reprieve!' over the delver"},
     "shards_lost": {"sound": "ui_error", "at": "slot", "db": -6, "twin": "-n shards over the delver"},
     "dive": {"sound": "sidestep", "at": "monster", "db": -6, "twin": "dust, and the ripple while it is under"},
+    # Placeholders (lead review sweep, 2026-11-28): M4 events the sim emits that had no row (T-114,
+    # T-115, T-121). Each borrows the nearest sound already in the first load; T-136 gives the
+    # floor-lord rows their own sounds and effects, T-135 the Stele, curse, font and mark rows.
+    "lord_wake": {"sound": "quake_rumble", "at": "flat", "db": -4, "twin": "the HUD's toast: the floor lord wakes, and whether a writ holds it", "placeholder": "T-136"},
+    "lord_rise": {"sound": "enrage", "at": "xy", "db": -2, "twin": "the lord rising where it stands, and its name", "placeholder": "T-136"},
+    "lord_leave": {"sound": "rift_pass", "at": "flat", "db": -4, "twin": "the lord gone from sight, and 'leashed' or 'Noonfall'", "placeholder": "T-136"},
+    "toll": {"sound": "bell_toll", "at": "flat", "db": -4, "twin": "-n% on the lord's health bar, and the fight's tolls so far", "placeholder": "T-136"},
+    "reeling": {"sound": "hoarfang_stagger", "at": "flat", "db": -4, "twin": "'reeling' on the lord's bar for its ticks", "placeholder": "T-136"},
+    "keyed": {"sound": "rift_channel", "at": "slot", "db": -4, "twin": "the lordstone's glow at the anchor, and 'keyed'", "placeholder": "T-136"},
+    "monster_sealed": {"sound": "guard_block", "at": "monster", "db": -4, "twin": "the Rimeseal Ring's seal over the monster for its ticks", "placeholder": "T-136"},
+    "stele": {"sound": "essence_orb_appear", "at": "slot", "db": -4, "twin": "the Stele lit, and the favoured rift's name", "placeholder": "T-135"},
+    "stele_refused": {"sound": "ui_error", "at": "slot", "db": -6, "twin": "the reason over the Stele", "placeholder": "T-135"},
+    "curse_stage": {"sound": "ui_error", "at": "slot", "db": -2, "twin": "the curse meter's new stage on the delver's frame", "placeholder": "T-135"},
+    "device": {"sound": "mend", "at": "slot", "db": -6, "twin": "the font's glow and the stacks it took off", "code": "kind font (T-115)", "placeholder": "T-135"},
+    "lasting_mark": {"sound": "enrage", "at": "slot", "db": -6, "twin": "the mark's sigil over the delver, and its line on the character card", "placeholder": "T-135"},
 }
 
 # The floor clock (T-072): a toll each second of the last `toll` ticks, amber and red thresholds.
