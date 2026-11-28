@@ -496,7 +496,7 @@
     ]
   },
   "offhand": {
-    "number": 20,
+    "number": 44,
     "name": "Off-hand",
     "kind": "armour",
     "tier": 1,
@@ -528,8 +528,8 @@
     }
   },
   "body": {
-    "number": 21,
-    "name": "Body armour",
+    "number": 40,
+    "name": "Body",
     "kind": "armour",
     "tier": 1,
     "asset": 0,
@@ -577,8 +577,8 @@
     }
   },
   "head": {
-    "number": 22,
-    "name": "Headgear",
+    "number": 41,
+    "name": "Head",
     "kind": "armour",
     "tier": 1,
     "asset": 0,
@@ -607,8 +607,8 @@
     }
   },
   "hands": {
-    "number": 23,
-    "name": "Handwear",
+    "number": 42,
+    "name": "Hands",
     "kind": "armour",
     "tier": 1,
     "asset": 0,
@@ -637,8 +637,8 @@
     }
   },
   "feet": {
-    "number": 24,
-    "name": "Footwear",
+    "number": 43,
+    "name": "Feet",
     "kind": "armour",
     "tier": 1,
     "asset": 0,
@@ -667,7 +667,7 @@
     }
   },
   "trinket": {
-    "number": 25,
+    "number": 45,
     "name": "Trinket",
     "kind": "armour",
     "tier": 1,
@@ -738,7 +738,7 @@
     }
   },
   "grip": {
-    "number": 26,
+    "number": 46,
     "name": "Grip",
     "kind": "armour",
     "tier": 1,
