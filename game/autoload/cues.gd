@@ -144,6 +144,16 @@ static func moment(name: String) -> String:
 	return String(section("moments").get(name, ""))
 
 
+## A weapon's swing by its family (items.json family): "axe_swing", "hammer_swing", "focus_bolt"...
+static func weapon_sound(family: String) -> String:
+	return String(section("weapons").get(family, "axe_swing"))
+
+
+## An active's sound: its id, or the file named for it ("snare_trap" -> "snare_trap_arm").
+static func active_sound(id: String) -> String:
+	return String(section("actives").get(id, id))
+
+
 ## An event's row: {sound, at, db, twin, why?, code?}; {} for a type the file does not know.
 static func event(type: String) -> Dictionary:
 	var row: Variant = section("events").get(type)

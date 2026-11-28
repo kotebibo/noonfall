@@ -20,7 +20,6 @@ const FIRST_ENTITY_ID := 16            # Sim: ids below are the delvers' slots
 const LARGE_HIT_PCT := 15              # a hit of 15% of the target's health uses the large impact
 const FALL_LEAD_TICKS := 7             # a ground travel (a shard) starts falling this many ticks before it lands
 const BOSS_LOW_PCT := 20                # a warden under 20% health: the fight theme's intensity 2
-const SWING: Dictionary = {"vanguard": "axe_swing", "striker": "twinblade_swing", "ranger": "bow_release"}
 ## A floor zone's crystal light (T-073): the glow under its clusters, by the zone's stone.
 const ZONE_GLOW: Dictionary = {"north": Color("ee8a34"), "east": Color("9bcf5a"), "south": Color("a57be0"),
 		"west": Color("8fb0c8"), "centre": Color("f9d25c")}
@@ -33,6 +32,7 @@ const ACTIVE_BODY: Dictionary = {
 const MARK_FALLBACK := "fx/hael_mark"
 ## The floating word for each row of the sim's status table (statuses.json).
 const STATUS_WORDS: Dictionary = {
+	"fallen": "Fallen in", "corroded": "Corroded", "mired": "Mired", "withered": "Withered",
 	"numb": "Numb", "chill": "Chilled", "poison": "Poisoned", "heavy_poison": "Heavily poisoned",
 	"root": "Rooted", "stun": "Stunned", "bleeding": "Bleeding", "paralysis": "Paralysed", "pin": "Pinned",
 	"hitstun": "Reeling",
@@ -50,6 +50,8 @@ var clock: float = 0.0                 # presentation seconds since the view was
 var alpha: float = 0.0                 # how far the display is between the last two ticks
 ## Previews only: draw every delver's gear and trails at this tier (0: their weapon's own).
 var tier_override: int = 0
+## Previews only: the camera looks here (world pixels) instead of at the local delver.
+var focus_override: Vector2 = Vector2.INF
 
 var tiles: TileLayer = null
 var ground: GroundLayer = null
@@ -83,6 +85,8 @@ var _floor_place: Dictionary = {}      # the floor's own place, for a party leav
 var _fighting: int = -1                # the boss whose theme plays, or -1
 ## Rooms and corridors of a generated floor seen this Bell (by index), for the minimap (T-073).
 var seen_rooms: Dictionary = {}
+## Delvers holding INTERACT on an orb (CR-010): slot -> {t0, orb}; FxLayer draws the hold ring.
+var absorbing: Dictionary = {}
 var seen_corridors: Dictionary = {}
 
 
@@ -326,6 +330,8 @@ func _make_props(s: Sim, atlas: String) -> void:
 ## The tile atlas of a run: a Bell descent's floor by its floors.json id ("lantern_caves"), when
 ## the art has it; a rift by TileLayer.atlas_for.
 static func atlas_of(s: Sim) -> String:
+	if s.bell_descent() and s.rift_now != 0:
+		return TileLayer.atlas_for(Content.rift_by_number(s.rift_now))
 	if s.bell_descent():
 		var table := Content.table("floors")
 		for id: String in table:
@@ -341,7 +347,7 @@ static func atlas_of(s: Sim) -> String:
 static func floor_look(s: Sim, atlas: String) -> Dictionary:
 	var layout := s.layout
 	var rooms: Array = layout.get("rooms", [])
-	if not layout.has("zones") or rooms.is_empty():
+	if s.rift_now != 0 or not layout.has("zones") or rooms.is_empty():
 		return {}
 	var cols := 0
 	var rows := 0
@@ -494,10 +500,11 @@ func _process(delta: float) -> void:
 		a.animate_delver(d, _moved(d.slot), clock, alpha, d.slot == slot)
 		if d.slot == slot and a.footstep:
 			sound.footstep(_surface, at)
+	var me := _delver(_sim, slot)
 	for m in _sim.monsters:
 		var a := actor(m.id)
 		a.position = entity_pos(m.id).round()
-		a.animate_monster(m, _moved(m.id), clock, alpha)
+		a.animate_monster(m, _moved(m.id), clock, alpha, m.hidden and _sees_hidden(_sim, me, m))
 	_animate_props(_sim)
 	_place_view(_sim)
 	if input != null:
@@ -506,6 +513,20 @@ func _process(delta: float) -> void:
 	ground.queue_redraw()
 	fx.queue_redraw()
 	over.queue_redraw()
+
+
+## A hidden ambusher shows as an outline inside a living party delver's trap detection
+## (24 + 2 x SIX px), or to the local delver's Tremor Sense (Sim.tremor_sees).
+func _sees_hidden(s: Sim, me: Delver, m: Monster) -> bool:
+	if me != null and s.tremor_sees(me, m):
+		return true
+	for d in s.delvers:
+		if not d.alive():
+			continue
+		var r := float(24 + 2 * d.stat("SIX"))
+		if latest_pos(d.slot).distance_squared_to(latest_pos(m.id)) <= r * r:
+			return true
+	return false
 
 
 func _moved(id: int) -> bool:
@@ -521,7 +542,7 @@ func _place_view(s: Sim) -> void:
 	var arena := Vector2(s.arena_w, s.arena_h)
 	var base := ((view - arena) / 2.0).floor()
 	if arena.x > view.x or arena.y > view.y:
-		var focus := entity_pos(local_slot())
+		var focus := entity_pos(local_slot()) if focus_override == Vector2.INF else focus_override
 		base = (view / 2.0 - focus).floor()
 		if arena.x > view.x:
 			base.x = clampf(base.x, view.x - arena.x - 16.0, 16.0)
@@ -579,7 +600,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 		"attack_strike":
 			var d := _delver(s, int(e["slot"]))
 			if d != null:
-				sound.play_at(String(SWING.get(d.class_id, "axe_swing")), latest_pos(d.slot))
+				sound.play_at(Cues.weapon_sound(String(d.weapon.get("family", ""))), latest_pos(d.slot))
 				# The weapon's trail on the strike, recoloured for the weapon's tier; a bow's
 				# arrow and trail fly with the sim's projectile.
 				fx.play(FxBook.weapon_key(d.weapon, bool(e.get("heavy", false))), {"caster": d.slot,
@@ -699,6 +720,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 				_play_row(type, at, 0.0 if orb_owner == local_slot() else -6.0)
 				moment.emit("orb", e)
 		"absorb":
+			absorbing.erase(int(e["slot"]))
 			_on_absorb(e)
 		"snare":
 			_play_row(type, Vector2(Fx.to_float(int(e["x"])), Fx.to_float(int(e["y"]))))
@@ -717,9 +739,12 @@ func _event(e: Dictionary, s: Sim) -> void:
 		"heal":
 			# What was actually restored (T-054); nothing shows for a heal into full health.
 			var amount := int(e.get("amount", 0))
+			var slot := int(e["slot"])
+			var healer := int(e.get("by", slot))
+			fx.play(FxBook.skill_key("mend"), {"caster": healer, "target": slot, "parts": ["travel", "impact"]})
 			if amount > 0:
-				var slot := int(e["slot"])
 				fx.text("+%d" % amount, latest_pos(slot) + Vector2(0, -24), Pal.VENOM, clock)
+			moment.emit("heal", e)
 		"spoils":
 			_play_row(type, Vector2.ZERO)
 			moment.emit("spoils", e)
@@ -727,6 +752,26 @@ func _event(e: Dictionary, s: Sim) -> void:
 			_on_over(e)
 		"noonfall", "quake", "mouth", "rift_enter", "rift_leave", "collapse", "channel_refused", "warden_roll":
 			_on_bell_event(type, e, s)
+		"collapsed", "rose", "revealed", "split", "blink":
+			_on_monster_event(type, e)
+		"horn", "alarm", "roam_join":
+			_play_row(type, Vector2.ZERO)
+			moment.emit(type, e)
+		"trap_seen", "trap_fired", "trap_disarmed":
+			_on_trap_event(type, e, s)
+		"curse":
+			var slot := int(e["slot"])
+			_play_row(type, latest_pos(slot))
+			fx.text("+%d curse" % int(e.get("added", 0)), latest_pos(slot) + Vector2(0, -30), Pal.SOUL_LIGHT, clock, true)
+			moment.emit(type, e)
+		"absorb_start":
+			_play_row(type, latest_pos(int(e["slot"])))
+			absorbing[int(e["slot"])] = {"t0": clock, "orb": int(e.get("orb", -1))}
+		"absorb_cancel":
+			var slot := int(e["slot"])
+			_play_row(type, latest_pos(slot))
+			absorbing.erase(slot)
+			fx.text(String(e.get("why", "")).replace("_", " "), latest_pos(slot) + Vector2(0, -30), Pal.IRON, clock)
 	# A family's extra strip for an event that names a monster (T-074): art, not code.
 	if e.has("monster") and type in ActorSprite.EXTRA_EVENTS:
 		var a := actor(int(e["monster"]))
@@ -843,12 +888,8 @@ func _hit_kind(e: Dictionary, s: Sim) -> Dictionary:
 	if not element.is_empty():
 		var tm := monster(target)
 		if tm != null:
-			if (tm.def.get("weak", []) as Array).has(element):
-				eff = "weak"
-			elif (tm.def.get("resist", []) as Array).has(element):
-				eff = "resist"
-			elif (tm.def.get("immune", []) as Array).has(element):
-				eff = "immune"
+			var aff := tm.affinity(element)
+			eff = "immune" if aff == 0 else ("weak" if aff > 100 else ("resist" if aff < 100 else ""))
 		else:
 			var d := _delver(s, target)
 			if d != null:
@@ -932,7 +973,7 @@ func _on_active(e: Dictionary, s: Sim) -> void:
 		ctx["target"] = target
 	ctx["parts"] = parts.filter(func(p: String) -> bool: return p != "impact" or FxBook.anchor(FxBook.entry(FxBook.skill_key(id)), "impact") != "target")
 	fx.play(FxBook.skill_key(id), ctx)
-	sound.play_at("snare_trap_arm" if id == "snare_trap" else id, at)
+	sound.play_at(Cues.active_sound(id), at)
 
 
 ## The definition of an active a delver used: its class active or a bound essence active.
@@ -991,7 +1032,10 @@ func _play_status(target: int, status: String, ticks: int) -> void:
 ## A telegraph's cue sound by class (heavy: a rising tick, crushing: a horn, lethal: a drone and
 ## the screen-edge flash) and the monster's own voice for the swing.
 func _on_telegraph(e: Dictionary, s: Sim) -> void:
-	var m := monster(int(e["monster"]))
+	if e.has("trap"):
+		_on_trap_telegraph(e)
+		return
+	var m := monster(int(e.get("monster", -1)))
 	if m == null:
 		return
 	if m.boss():
@@ -1189,6 +1233,92 @@ func _on_over(e: Dictionary) -> void:
 	moment.emit("over", e)
 
 
+# ------------------------------------------------------------------ Floor 1's monsters and hazards
+
+## Floor 1's monster events (T-050): the undead core's collapse and rise, an ambusher revealed,
+## the Slime's split and a blink, each with its voice (cues.json) and words.
+func _on_monster_event(type: String, e: Dictionary) -> void:
+	var id := int(e.get("monster", -1))
+	var m := monster(id)
+	var at := latest_pos(id)
+	var row := Cues.event(type)
+	var snd := String(row.get("sound", "")) if row.get("sound") is String else ""
+	if snd.begins_with("voice:") and m != null:
+		sound.voice_at(m.kind, snd.trim_prefix("voice:"), at, m.id, float(row.get("db", 0.0)), String(m.def.get("family", "")))
+	elif not snd.is_empty():
+		_play_row(type, at)
+	match type:
+		"collapsed":
+			fx.text("collapsed", at + Vector2(0, -20), Pal.IRON, clock)
+			fx.play("fx/death_puff", {"at": at + Vector2(0, -4), "scale": 0.7})
+		"rose":
+			fx.text("risen", at + Vector2(0, -28), Pal.SIGNAL, clock, true)
+		"revealed":
+			fx.text("ambush!" if bool(e.get("struck", false)) else "!", at + Vector2(0, -28), Pal.SIGNAL, clock, true, 1.2)
+			fx.play("fx/landing_dust", {"at": at})
+		"split":
+			fx.text("split", at + Vector2(0, -24), Pal.VENOM, clock)
+		"blink":
+			fx.play("fx/death_puff", {"at": at + Vector2(0, -6), "scale": 0.5})
+
+
+## A trap's telegraph (T-051): its tell where it lies; the ground layer draws its circle from
+## Sim.traps. Its warning class follows its telegraph ticks (24 for the heaviest, Hazards).
+func _on_trap_telegraph(e: Dictionary) -> void:
+	var at := Vector2(float(e.get("x", 0)), float(e.get("y", 0)))         # pixels
+	sound.play_at("trap_tell", at)
+	if int(e.get("ticks", 15)) >= 24:
+		sound.play_cue("telegraph_crushing", 0.0, true)
+	else:
+		sound.play_cue("telegraph_heavy", -4.0, true)
+	fx.text("trap!", at + Vector2(0, -18), Pal.SIGNAL, clock, true)
+
+
+func _on_trap_event(type: String, e: Dictionary, s: Sim) -> void:
+	var t := _trap(s, int(e.get("id", -1)))
+	var at := Vector2(float(e.get("x", 0)), float(e.get("y", 0))) if e.has("x") else \
+			(Vector2(Fx.to_float(t.x()), Fx.to_float(t.y())) if t != null else latest_pos(local_slot()))
+	match type:
+		"trap_seen":
+			_play_row(type, at)
+			fx.text("trap", at + Vector2(0, -16), Pal.LANTERN, clock)
+		"trap_fired":
+			_play_row(type, at)
+			fx.play("fx/landing_dust", {"at": at})
+			shake(1.0, 0.2)
+		"trap_disarmed":
+			_play_row(type, latest_pos(int(e.get("slot", local_slot()))))
+			fx.text("disarmed", at + Vector2(0, -16), Pal.LANTERN, clock)
+	moment.emit(type, e)
+
+
+static func _trap(s: Sim, id: int) -> Trap:
+	for t in s.traps:
+		if t.id == id:
+			return t
+	return null
+
+
+## The party went into an open rift or came back out (T-052): the sim's arena is the other place
+## now, so the tiles, the floor's look, the props and the actors are drawn again for it.
+func _rebuild_arena(s: Sim) -> void:
+	for child in actors.get_children():
+		child.queue_free()
+	_actors.clear()
+	_props.clear()
+	_telegraphs.clear()
+	_moves.clear()
+	_index(s)
+	var atlas := atlas_of(s)
+	tiles.configure(s.arena_w, s.arena_h, wall_tiles(s), atlas)
+	tiles.set_doors(s.doors)
+	tiles.set_floor(floor_look(s, atlas) if s.rift_now == 0 else {})
+	_make_props(s, atlas)
+	_sync_actors(s)
+	_snapshot(s)
+	_prev = _curr.duplicate()
+
+
 # ------------------------------------------------------------------ sound by place and event
 
 ## Plays an event's sound from its row in cues.json: flat on the Cues bus, or in the world at `at`.
@@ -1247,11 +1377,12 @@ func _on_bell_event(type: String, e: Dictionary, s: Sim) -> void:
 			shake(2.0, float(e.get("ticks", 90)) / 30.0)
 			fx.text("the ground shakes", me + Vector2(0, -44), Pal.LANTERN, clock, true, 2.0)
 		"mouth":
-			var at := Vector2(Fx.to_float(int(e.get("x", 0))), Fx.to_float(int(e.get("y", 0))))
+			var at := Vector2(float(e.get("x", 0)), float(e.get("y", 0)))       # pixels
 			_play_row(type, at)
 			fx.text("a rift's mouth", at + Vector2(0, -24), Pal.SOUL_LIGHT, clock, true, 2.0)
 		"rift_enter":
 			_play_row(type, me)
+			_rebuild_arena(s)
 			var where := Cues.rift_place(String(e.get("rift", "")))
 			if not where.is_empty():
 				_enter_place(where)
@@ -1259,6 +1390,7 @@ func _on_bell_event(type: String, e: Dictionary, s: Sim) -> void:
 			_play_row(type, me)
 			_fighting = -1
 			_director_call("end_fight", [false])
+			_rebuild_arena(s)
 			_enter_place(_floor_place)
 		"collapse":
 			_play_row(type, me)

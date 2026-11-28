@@ -11,15 +11,7 @@ extends Control
 signal closed()
 signal play_requested()
 
-const CLASSES: Array[String] = ["vanguard", "striker", "ranger"]
-const CLASS_TEXT := {
-	"vanguard": ["GUARD", "Hold block: frontal damage halved, threat x3, 10 stamina a blocked hit.",
-		"SHIELD BASH", "A 90 degree cone out to 24 px. Interrupts a normal monster's telegraph."],
-	"striker": ["REAR ARC", "Hits on a monster's rear half deal 125%. No other class gets it.",
-		"SIDESTEP", "A 40 px dash over 12 ticks, immune on ticks 1 to 8."],
-	"ranger": ["STEADY AIM", "Hits on a target more than 96 px away deal 115%.",
-		"PINNING SHOT", "An arrow for 120%: roots a normal monster for 45 ticks, numbs the rest."],
-}
+const COMPACT_ABOVE := 3          # more classes than this: compact cards, the picked one's text below
 const GROUP_NAMES := {"body": "BODY", "mind": "MIND", "spirit": "SPIRIT"}
 const ROW_H := 9
 
@@ -242,7 +234,7 @@ func _reload() -> void:
 	_debug_step()
 
 
-## Screenshot harness: `--char-step class|confirm|choose|train|train_write|ceiling` drives the
+## Screenshot harness: `--char-step class|class_mender|class_caster|confirm|choose|train|train_write|ceiling` drives the
 ## screen one step on from a fixture.
 func _debug_step() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -254,9 +246,9 @@ func _debug_step() -> void:
 	_debug_done = true
 	var step := args[at + 1]
 	match step:
-		"class", "confirm":
+		"class", "confirm", "class_mender", "class_caster":
 			_show_class()
-			_pick("striker", 2)
+			_pick("mender" if step == "class_mender" else ("caster" if step == "class_caster" else "striker"), 2)
 			_name_edit.text = "Brannoc Ironhand"
 			_refresh_confirm()
 			if step == "confirm":
@@ -551,12 +543,24 @@ func _marks_line(view: Dictionary) -> String:
 
 # ---------------------------------------------------------------- class, name and look (T-043)
 
+static func playable_classes() -> Array[String]:
+	var table := Content.table("classes")
+	var ids: Array[String] = []
+	for id: String in table:
+		if int((table[id] as Dictionary).get("playable", (table[id] as Dictionary).get("slice", 0))) == 1:
+			ids.append(id)
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		return int(Content.class_def(a).get("number", 0)) < int(Content.class_def(b).get("number", 0)))
+	return ids
+
+
 func _show_class() -> void:
 	_clear()
 	var race := String(_view.get("race", ""))
 	_heading(_left, "CHOOSE A CLASS. IT IS FOR LIFE")
-	for cls in CLASSES:
-		_left.add_child(_class_card(race, cls))
+	var classes := playable_classes()
+	for cls in classes:
+		_left.add_child(_class_card(race, cls, classes.size() > COMPACT_ABOVE))
 	# right: the portrait in its look, the name, the four looks, confirm
 	_heading(_right, "%s, LOOK %d" % [String(Content.race(race).get("name", race)).to_upper(), _pick_look])
 	_big_portrait = _picture(_right, UiKit.portrait(race, _pick_class, _pick_look), 2)
@@ -595,13 +599,13 @@ func _show_class() -> void:
 	_say("The class is chosen once and never changes. The name and the look are written with it.")
 
 
-func _class_card(race: String, cls: String) -> Control:
+func _class_card(race: String, cls: String, compact: bool = false) -> Control:
 	var def := Content.class_def(cls)
-	var text: Array = CLASS_TEXT[cls]
+	var text: Array = CharacterRules.CLASS_TEXT.get(cls, ["", "", String((def.get("active", {}) as Dictionary).get("id", "")).to_upper(), ""])
 	var card := Button.new()
 	card.toggle_mode = true
 	card.button_pressed = cls == _pick_class
-	card.custom_minimum_size = Vector2(364, 90)
+	card.custom_minimum_size = Vector2(364, 56 if compact else 90)
 	card.pressed.connect(func() -> void: _pick(cls, _pick_look))
 	# The chosen card is lit and ringed in Lantern; the others are dimmed.
 	card.add_theme_stylebox_override("pressed", UiKit.nine("ui/lobby_button_normal"))
@@ -626,7 +630,9 @@ func _class_card(race: String, cls: String) -> Control:
 	card.add_child(h)
 	var pic := TextureRect.new()
 	pic.texture = UiKit.portrait(race, cls, _pick_look)
-	pic.custom_minimum_size = Vector2(64, 64)
+	pic.custom_minimum_size = Vector2(44, 44) if compact else Vector2(64, 64)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pic.name = "Portrait"
 	h.add_child(pic)
@@ -644,21 +650,27 @@ func _class_card(race: String, cls: String) -> Control:
 	wl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(wl)
 	var passive := UiKit.label("%s  %s" % [text[0], text[1]], UiKit.ICE, true)
-	passive.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	passive.custom_minimum_size = Vector2(272, 0)
+	if compact:
+		passive.clip_text = true
+		passive.custom_minimum_size = Vector2(290, 0)
+	else:
+		passive.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		passive.custom_minimum_size = Vector2(272, 0)
 	v.add_child(passive)
 	var act: Dictionary = def.get("active", {})
 	var arow := HBoxContainer.new()
 	arow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(arow)
 	arow.add_child(UiKit.icon("icons/" + String(act.get("id", "")), 16))
-	var ad := UiKit.label("R  %s  %d STAMINA  %d S" % [text[2], int(act.get("cost", 0)), int(act.get("cooldown", 0)) / 30], UiKit.LANTERN, true)
+	var resource := "SOUL" if String(act.get("resource", "stamina")) == "soul" else "STAMINA"
+	var ad := UiKit.label("R  %s  %d %s  %d S" % [text[2], int(act.get("cost", 0)), resource, int(act.get("cooldown", 0)) / 30], UiKit.LANTERN, true)
 	ad.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	arow.add_child(ad)
-	var adesc := UiKit.label(text[3], UiKit.ICE, true)
-	adesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	adesc.custom_minimum_size = Vector2(272, 0)
-	v.add_child(adesc)
+	if not compact:
+		var adesc := UiKit.label(text[3], UiKit.ICE, true)
+		adesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		adesc.custom_minimum_size = Vector2(272, 0)
+		v.add_child(adesc)
 	return card
 
 
@@ -687,6 +699,10 @@ func _pick(cls: String, look: int) -> void:
 	if head != null:
 		head.text = "%s %s, LOOK %d" % [String(Content.race(race).get("name", race)).to_upper(),
 				String(Content.class_def(cls).get("name", cls)).to_upper(), look]
+	if _class_cards.size() > COMPACT_ABOVE and CharacterRules.CLASS_TEXT.has(cls):
+		# Compact cards: the picked class's whole text in the footer.
+		var text: Array = CharacterRules.CLASS_TEXT[cls]
+		_say("%s: %s" % [String(text[2]), String(text[3])])
 
 
 func _refresh_confirm() -> void:

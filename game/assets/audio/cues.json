@@ -1,5 +1,8 @@
 {
  "about": "What the client plays (python tools/audio/write_cues.py; read by scenes/world/cues.gd). voices: monster id -> creature set and pitch_scale (+-3% per instance on top); families: the set a monster with no row speaks with; bosses: sound prefix, fight theme and move -> sound; places: music and ambience by floor number, rift id and screen; fights: intensity 1 and 2 of each theme (one bar grid, crossfaded by playhead); events: every Sim.events type with its sound and visual twin.",
+ "actives": {
+  "snare_trap": "snare_trap_arm"
+ },
  "bosses": {
   "curator": {
    "fight": "lord",
@@ -284,6 +287,18 @@
    "sound": "essence_absorb",
    "twin": "the absorb effect and toast"
   },
+  "absorb_cancel": {
+   "at": "slot",
+   "db": -6,
+   "sound": "ui_back",
+   "twin": "the ring breaks, and the reason"
+  },
+  "absorb_start": {
+   "at": "slot",
+   "db": -10,
+   "sound": "essence_orb_appear",
+   "twin": "the hold ring round the orb"
+  },
   "active": {
    "at": "slot",
    "code": "the active's id",
@@ -295,6 +310,12 @@
    "db": -2,
    "sound": "footstep_stone_1",
    "twin": "landing dust"
+  },
+  "alarm": {
+   "at": "flat",
+   "db": -4,
+   "sound": "goblin_hornblower_alert",
+   "twin": "the HUD's toast: an alarm wakes a pack"
   },
   "alert": {
    "at": "monster",
@@ -312,6 +333,12 @@
    "code": "by class weapon",
    "sound": "swing",
    "twin": "the weapon trail"
+  },
+  "blink": {
+   "at": "monster",
+   "db": -4,
+   "sound": "sidestep",
+   "twin": "a puff where it stood"
   },
   "blocked": {
    "at": "slot",
@@ -348,6 +375,18 @@
    "at": "flat",
    "sound": "rift_collapse",
    "twin": "the collapse countdown and its number on every delver"
+  },
+  "collapsed": {
+   "at": "monster",
+   "db": -6,
+   "sound": "voice:death",
+   "twin": "the core lying where it fell, and 'collapsed'"
+  },
+  "curse": {
+   "at": "slot",
+   "db": -2,
+   "sound": "ui_error",
+   "twin": "+n curse over the delver and its frame's curse pips"
   },
   "dazed": {
    "at": "monster",
@@ -396,11 +435,22 @@
    "twin": "+n in green",
    "why": "the Mend's own active sounds"
   },
+  "hidden": {
+   "sound": null,
+   "twin": "only an outline, inside a delver's detection",
+   "why": "an ambusher hides in silence: that is the point"
+  },
   "hit": {
    "at": "target",
    "code": "armour, arrow and voice by target",
    "sound": "hit_flesh",
    "twin": "flash, number and impact on the target"
+  },
+  "horn": {
+   "at": "flat",
+   "db": -8,
+   "sound": "goblin_hornblower_alert",
+   "twin": "the HUD's toast: a pack gathers in that zone"
   },
   "interrupt": {
    "at": "monster",
@@ -471,6 +521,16 @@
    "sound": "quake_rumble",
    "twin": "a shake (if allowed) and 'the ground shakes'"
   },
+  "respawn": {
+   "sound": null,
+   "twin": null,
+   "why": "packs return out of sight"
+  },
+  "revealed": {
+   "at": "monster",
+   "sound": "voice:attack",
+   "twin": "the ambusher appearing, '!' and 'ambush' when it strikes"
+  },
   "rift_enter": {
    "at": "flat",
    "code": "the rift's music and ambience",
@@ -483,10 +543,20 @@
    "sound": "rift_pass",
    "twin": "the HUD's floor name"
   },
+  "roam_join": {
+   "sound": null,
+   "twin": "the HUD's toast: the roaming pack grows",
+   "why": "the horn before it sounded"
+  },
   "roar": {
    "at": "monster",
    "sound": "boss:roar",
    "twin": "the roar effect and a 2 px shake"
+  },
+  "rose": {
+   "at": "monster",
+   "sound": "voice:alert",
+   "twin": "the body getting up, and 'risen'"
   },
   "sealed": {
    "at": "flat",
@@ -520,6 +590,11 @@
    "sound": "trap_tell",
    "twin": "the snare's warning ring"
   },
+  "split": {
+   "at": "monster",
+   "sound": "voice:hurt",
+   "twin": "the copy spilling out beside it"
+  },
   "spoils": {
    "at": "flat",
    "sound": "spoils_open",
@@ -540,6 +615,11 @@
    "twin": "the status overlay and its word",
    "why": "the hit that brought it sounded"
   },
+  "strike": {
+   "sound": null,
+   "twin": "the attack's effect at the locked shape",
+   "why": "the attack voiced on its telegraph"
+  },
   "taunt": {
    "at": "monster",
    "db": -6,
@@ -552,6 +632,22 @@
    "sound": "telegraph",
    "twin": "the telegraph shape; lethal adds the edge flash"
   },
+  "trap_disarmed": {
+   "at": "slot",
+   "sound": "ui_confirm",
+   "twin": "the trap's icon dims, and 'disarmed'"
+  },
+  "trap_fired": {
+   "at": "xy",
+   "sound": "snare_trap_snap",
+   "twin": "the trap's burst where it lies"
+  },
+  "trap_seen": {
+   "at": "xy",
+   "db": -2,
+   "sound": "ui_hover",
+   "twin": "the trap's icon where it lies, and 'trap'"
+  },
   "warden_roll": {
    "at": "flat",
    "sound": "warden_roll",
@@ -561,6 +657,16 @@
    "sound": null,
    "twin": "+n XP",
    "why": "the first kill or level sounds"
+  },
+  "zone": {
+   "sound": null,
+   "twin": "the pool on the ground for its ticks",
+   "why": "the active that made it sounded"
+  },
+  "zone_end": {
+   "sound": null,
+   "twin": "the pool fades",
+   "why": "silent"
   }
  },
  "families": {
@@ -1028,6 +1134,10 @@
    "pitch": 1.0,
    "set": "slime"
   },
+  "slime_copy": {
+   "pitch": 1.22,
+   "set": "slime"
+  },
   "sprite": {
    "pitch": 1.0,
    "set": "sprite"
@@ -1084,5 +1194,13 @@
    "pitch": 1.0,
    "set": "yeti"
   }
+ },
+ "weapons": {
+  "axe_shield": "axe_swing",
+  "bow": "bow_release",
+  "focus": "focus_bolt",
+  "hammer": "hammer_swing",
+  "spear": "twinblade_swing",
+  "twin_blades": "twinblade_swing"
  }
 }

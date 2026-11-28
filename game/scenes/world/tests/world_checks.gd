@@ -227,6 +227,25 @@ func _cues() -> void:
 		var sound_name := String(snd)
 		if not sound_name.contains(":") and not sound_name in ["swing", "skill", "telegraph", "outcome"]:
 			_check(SoundBoard.load_sound(sound_name) != null, "event %s's sound %s loads" % [t, sound_name])
+	# Every class's weapon swings with a sound, every class and essence active has one (T-075, T-053).
+	for cid: String in Content.table("classes"):
+		var cdef := Content.class_def(cid)
+		var wfam := String(Content.item(String(cdef.get("weapon", ""))).get("family", ""))
+		_check(Cues.section("weapons").has(wfam) and SoundBoard.load_sound(Cues.weapon_sound(wfam)) != null, "%s's %s swings with a sound" % [cid, wfam])
+		var act := String((cdef.get("active", {}) as Dictionary).get("id", ""))
+		_check(SoundBoard.load_sound(Cues.active_sound(act)) != null, "%s's active %s has a sound" % [cid, act])
+		if int(cdef.get("playable", 0)) == 1:
+			_check(CharacterRules.CLASS_TEXT.has(cid), "class %s has its card text" % cid)
+	for essence: String in Content.table("essences"):
+		var acts: Dictionary = Content.essence(essence).get("actives", {})
+		for colour: String in acts:
+			for a: Dictionary in acts[colour]:
+				_check(SoundBoard.load_sound(Cues.active_sound(String(a.get("id", "")))) != null, "essence active %s has a sound" % a.get("id", ""))
+	# Every trap has its icon (T-073), and the warden's rolls theirs (T-076).
+	for trap: String in Content.table("traps"):
+		_check(SpriteBank.has("icons/trap_" + trap), "trap %s has its icon" % trap)
+	for icon: String in ["icons/roll_essence", "icons/relic_unknown", "icons/riftkey", "icons/status_curse", "icons/status_withered", "icons/status_fallen"]:
+		_check(SpriteBank.has(icon), icon + " is drawn")
 	# Volume settings persist.
 	var path := "user://settings_check.cfg"
 	var a := SoundDirector.new()

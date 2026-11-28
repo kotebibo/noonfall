@@ -13,7 +13,8 @@ const KIND_PLACEHOLDER := 4                 # a monster with no sheet yet: a lab
 ## Events that name a monster and play its strip of the same name once, when the art has one
 ## ("monster/<id>_<event>"): a family's extras (the Slime's split, the undead core's collapse and
 ## rise, an ambusher's reveal) are art, not code.
-const EXTRA_EVENTS: Array[String] = ["split", "collapse", "rise", "reveal", "hide", "burrow", "emerge", "summon", "enrage"]
+const EXTRA_EVENTS: Array[String] = ["split", "collapsed", "rose", "revealed", "hidden", "blink", "burrow", "emerge", "summon"]
+const HIDDEN_FADE := 0.35                   # an ambusher seen inside a delver's detection: an outline
 const FLASH_SECONDS := 2.0 / 30.0           # a two-frame flash at 30 ticks per second
 const CORPSE_SECONDS := 3.0                 # a fallen monster lies this long, then fades
 const CORPSE_FADE := 1.0
@@ -215,7 +216,9 @@ static func _progress(key: String, ticks: int, alpha: float, total: int) -> int:
 
 # ------------------------------------------------------------------ monsters
 
-func animate_monster(m: Monster, moving: bool, clock: float, _alpha: float) -> void:
+## `seen_hidden`: a hidden ambusher (Monster.hidden) is inside a party delver's detection, or the
+## local delver's Tremor Sense feels it; otherwise it is not drawn at all (T-050, T-053).
+func animate_monster(m: Monster, moving: bool, clock: float, _alpha: float, seen_hidden: bool = false) -> void:
 	var face := SpriteBank.facing(m.aim)
 	var t := clock + phase
 	outline = Color(1, 1, 1, 0)
@@ -223,6 +226,20 @@ func animate_monster(m: Monster, moving: bool, clock: float, _alpha: float) -> v
 	if kind == KIND_DUMMY or kind == KIND_PLACEHOLDER:
 		fade = _corpse_fade(m, clock)
 		queue_redraw()
+		apply_material(clock)
+		return
+	if m.state == Monster.ST_COLLAPSED and kind != KIND_BOSS:
+		# An undead's core: it lies as it fell (the death strip's last frame) until it rises.
+		var down := prefix + "_death"
+		show_frame(down, 0, SpriteBank.frames(down) - 1, false)
+		fade = 1.0
+		outline = Color(Pal.SOUL_LIGHT, 0.5)
+		apply_material(clock)
+		return
+	if m.hidden and m.alive():
+		fade = HIDDEN_FADE if seen_hidden else 0.0
+		outline = Color(Pal.SIGNAL, 0.8) if seen_hidden else Color(1, 1, 1, 0)
+		show_frame(prefix + "_idle", face.x, 0, face.y == 1)
 		apply_material(clock)
 		return
 	if not one_shot.is_empty() and m.alive():

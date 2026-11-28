@@ -279,6 +279,62 @@
   ],
   "rows": 3
  },
+ "monster/slime_copy_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/slime_copy_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/slime_copy_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/slime_copy_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
  "monster/slime_death": {
   "fps": 8,
   "frame": [

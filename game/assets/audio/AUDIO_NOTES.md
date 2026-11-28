@@ -68,6 +68,7 @@ or "thin" into parameter changes.
 | `sfx/bow_draw.wav` | 0.56 | Ranger draws the bow (wood creak, string tension).  |
 | `sfx/bow_release.wav` | 0.31 | Ranger looses the arrow.  |
 | `sfx/dodge_roll.wav` | 0.44 | dodge roll starts.  |
+| `sfx/focus_bolt.ogg` | 0.86 | Caster focus bolt is loosed. Caster focus bolt: a bright rising zap |
 | `sfx/footstep_snow_1.wav` | 0.17 | walking on snow in the Rimehollow (pick one of three at random).  |
 | `sfx/footstep_snow_2.wav` | 0.18 | walking on snow in the Rimehollow (pick one of three at random).  |
 | `sfx/footstep_snow_3.wav` | 0.18 | walking on snow in the Rimehollow (pick one of three at random).  |
@@ -75,6 +76,7 @@ or "thin" into parameter changes.
 | `sfx/footstep_stone_2.wav` | 0.24 | delver or monster walks on stone (pick one of three at random).  |
 | `sfx/footstep_stone_3.wav` | 0.24 | delver or monster walks on stone (pick one of three at random).  |
 | `sfx/guard_block.wav` | 0.35 | Guard blocks a hit (shield takes it).  |
+| `sfx/hammer_swing.ogg` | 1.07 | Mender hammer swing. Mender hammer swing: a heavy whoosh and the weight landing |
 | `sfx/hit_armour.wav` | 0.71 | a blow lands on armour (steel clang).  |
 | `sfx/hit_flesh.wav` | 0.27 | a blow lands on flesh.  |
 | `sfx/sling_stone.wav` | 0.39 | sling stone released.  |
@@ -87,9 +89,11 @@ or "thin" into parameter changes.
 
 | File | Seconds | Plays when |
 |---|---|---|
+| `sfx/mend.ogg` | 2.61 | Mender Mend (a heal on the target). Mender Mend: warm bells settling |
 | `sfx/pinning_shot.wav` | 0.65 | Ranger Pinning Shot (shot that fixes a target).  |
 | `sfx/shield_bash.wav` | 0.67 | Vanguard Shield Bash.  |
 | `sfx/sidestep.wav` | 0.23 | Striker Sidestep.  |
+| `sfx/spark.ogg` | 1.07 | Caster Spark (120 px bolt). Caster Spark: a crackling bolt |
 
 ### Essence actives
 
@@ -98,9 +102,11 @@ or "thin" into parameter changes.
 | `sfx/frost_slam.wav` | 1.17 | Yeti essence: Frost Slam (white shock, 40 px).  |
 | `sfx/glacier_charge.wav` | 1.06 | Hoarfang essence: Glacier Charge (96 px dash, knockback).  |
 | `sfx/lunge.wav` | 0.39 | Razorhound essence: Lunge (red dash and slash).  |
+| `sfx/mire.ogg` | 1.45 | Slime essence: Mire (a 32 px pool). Slime essence: Mire, a pool of jelly spreading |
 | `sfx/snare_trap_arm.wav` | 0.56 | Goblin essence: Snare Trap is set (arms after 30 ticks).  |
 | `sfx/snare_trap_snap.wav` | 0.40 | Snare Trap springs and roots an enemy.  |
 | `sfx/soft_step.wav` | 1.24 | Goblin Slinger essence: Soft Step (unseen).  |
+| `sfx/stonecloak.ogg` | 1.40 | Burrow Gnome essence: Stonecloak (unseen). Burrow Gnome essence: Stonecloak, grit settling, then a hush |
 | `sfx/winter_howl.wav` | 2.94 | Hoarfang essence: Winter Howl (48 px, stuns normal monsters).  |
 
 ### Monsters
@@ -597,7 +603,7 @@ or "thin" into parameter changes.
 | `sfx/stinger_noonfall_closing.ogg` | 10.87 | the Noonfall countdown reaches zero (the floor closes). Noonfall closing: the day's last light going out; the lantern motif falling in bronze, then a low toll |
 | `sfx/stinger_tithe_due.ogg` | 6.51 | the Tithe falls due in the city. The Tithe is due: two bronze tolls a semitone apart, a dry coin ring and a low horn |
 
-465 files, 37.9 MB in all (music/ 16.4 MB, loops/ 4.8 MB, sfx/ 16.7 MB).
+471 files, 38.0 MB in all (music/ 16.4 MB, loops/ 4.8 MB, sfx/ 16.8 MB).
 
 ## Notes for wiring
 

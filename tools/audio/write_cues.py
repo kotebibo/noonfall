@@ -31,6 +31,7 @@ LOOK_ALIKES = {
     "goblin_runt": ("goblin", 1.18),
     "ghoul_thrall": ("ghoul", 1.1),
     "puppet": ("marionettist", 1.22),
+    "slime_copy": ("slime", 1.22),         # the Slime's Split (T-050)
 }
 
 # A monster id the art and the voices do not know yet still speaks: its family's set.
@@ -90,6 +91,11 @@ MOMENTS = {
     "payout": "payout_coins", "bank": "bank_vault", "clan": "clan_join", "codex": "codex_page",
     "guild": "guild_board", "buy": "market_buy", "sell": "market_sell", "temple": "temple", "tithe_paid": "tithe_paid",
 }
+
+# The weapon swing by weapon family (items.json family), and the sound of an active whose id is not a file name.
+WEAPONS = {"axe_shield": "axe_swing", "twin_blades": "twinblade_swing", "spear": "twinblade_swing",
+           "bow": "bow_release", "hammer": "hammer_swing", "focus": "focus_bolt"}
+ACTIVES = {"snare_trap": "snare_trap_arm"}
 
 # Every event the simulation emits (C1 and its amendments): the sound it plays, where (`at`: the slot
 # or monster named by `by`, the event's own x and y, or flat on the Cues bus), and its visual twin
@@ -152,6 +158,29 @@ EVENTS = {
     "channel_refused": {"sound": "ui_error", "at": "flat", "twin": "the names of the barred, over the mouth"},
     "claim": {"sound": None, "twin": None, "why": "for the relay (game/net sends the C4 claim)"},
     "warden_roll": {"sound": "warden_roll", "at": "flat", "twin": "the three rolls as icons"},
+    # Floor 1's monsters (T-050)
+    "collapsed": {"sound": "voice:death", "at": "monster", "db": -6, "twin": "the core lying where it fell, and 'collapsed'"},
+    "rose": {"sound": "voice:alert", "at": "monster", "twin": "the body getting up, and 'risen'"},
+    "revealed": {"sound": "voice:attack", "at": "monster", "twin": "the ambusher appearing, '!' and 'ambush' when it strikes"},
+    "hidden": {"sound": None, "twin": "only an outline, inside a delver's detection", "why": "an ambusher hides in silence: that is the point"},
+    "split": {"sound": "voice:hurt", "at": "monster", "twin": "the copy spilling out beside it"},
+    "blink": {"sound": "sidestep", "at": "monster", "db": -4, "twin": "a puff where it stood"},
+    "strike": {"sound": None, "twin": "the attack's effect at the locked shape", "why": "the attack voiced on its telegraph"},
+    "horn": {"sound": "goblin_hornblower_alert", "at": "flat", "db": -8, "twin": "the HUD's toast: a pack gathers in that zone"},
+    "roam_join": {"sound": None, "twin": "the HUD's toast: the roaming pack grows", "why": "the horn before it sounded"},
+    "respawn": {"sound": None, "twin": None, "why": "packs return out of sight"},
+    # Hazards, traps and curses (T-051)
+    "trap_seen": {"sound": "ui_hover", "at": "xy", "db": -2, "twin": "the trap's icon where it lies, and 'trap'"},
+    "trap_fired": {"sound": "snare_trap_snap", "at": "xy", "twin": "the trap's burst where it lies"},
+    "trap_disarmed": {"sound": "ui_confirm", "at": "slot", "twin": "the trap's icon dims, and 'disarmed'"},
+    "alarm": {"sound": "goblin_hornblower_alert", "at": "flat", "db": -4, "twin": "the HUD's toast: an alarm wakes a pack"},
+    "curse": {"sound": "ui_error", "at": "slot", "db": -2, "twin": "+n curse over the delver and its frame's curse pips"},
+    # Essences of Floor 1 (T-053)
+    "zone": {"sound": None, "twin": "the pool on the ground for its ticks", "why": "the active that made it sounded"},
+    "zone_end": {"sound": None, "twin": "the pool fades", "why": "silent"},
+    # CR-010: absorbing takes touch plus a 20-tick Interact hold
+    "absorb_start": {"sound": "essence_orb_appear", "at": "slot", "db": -10, "twin": "the hold ring round the orb"},
+    "absorb_cancel": {"sound": "ui_back", "at": "slot", "db": -6, "twin": "the ring breaks, and the reason"},
 }
 
 # The floor clock (T-072): a toll each second of the last `toll` ticks, amber and red thresholds.
@@ -246,6 +275,7 @@ def main() -> None:
         "voices": voices,
         "families": {f: {"set": s, "pitch": p} for f, (s, p) in sorted(FAMILY_SETS.items())},
         "bosses": boss_rows, "places": places, "fights": FIGHTS, "stingers": STINGERS,
+        "weapons": WEAPONS, "actives": ACTIVES,
         "ui": UI, "moments": MOMENTS, "events": EVENTS,
     }
     named = _named(doc)
@@ -281,6 +311,7 @@ def _named(doc: dict) -> set[str]:
         out |= set(theme["tracks"])
     out |= set(doc["stingers"].values()) | set(doc["ui"].values()) | set(doc["moments"].values())
     out.add(doc["clock"]["toll_sound"])
+    out |= set(doc["weapons"].values()) | set(doc["actives"].values())
     for row in doc["events"].values():
         s = row.get("sound")
         if s and ":" not in s and s not in ("swing", "skill", "telegraph", "outcome"):

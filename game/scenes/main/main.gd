@@ -18,6 +18,8 @@ extends Node
 ##   --bots                       a party of three in the training yard (or in a Bell descent)
 ##   --bell <offset>              with --screen run: an offline Bell descent of Floor 1 entered <offset> Bell
 ##                                ticks after the ring (practice only: the real Bell is started by the relay)
+##   --seed <n>                   with --bell: a fixed floor seed (the same floor, packs and opening each time)
+##   --look <x>,<y>               the camera looks at these world pixels (screenshots of a place)
 ##   --fast <n>                   steps the simulation n times faster (presentation is unchanged)
 ##   --run-fixture <status>       the after-run screens read a canned run (verified, rejected, void,
 ##                                pending, writing) instead of the relay: to look at every verdict
@@ -238,12 +240,20 @@ func _start_bell(offset: int, with_bots: bool, autopilot: bool) -> void:
 	_clear_screen()
 	var sheets: Array = [Content.baseline("vanguard_b1")]
 	if with_bots:
-		sheets.append(Content.baseline("striker_b1"))
-		sheets.append(Content.baseline("ranger_b1"))
+		# A party of every playable class's Baseline (five once the Mender and Caster play).
+		for cls in CharacterScreen.playable_classes():
+			if cls != "vanguard" and not Content.baseline(cls + "_b1").is_empty():
+				sheets.append(Content.baseline(cls + "_b1"))
 	var driver := SheetDriver.new()
 	driver.autopilot = autopilot
 	_begin_run(driver, false, true, false)
-	driver.start_bell(sheets, offset)
+	var args := OS.get_cmdline_user_args()
+	var seed := PackedByteArray()
+	var at := args.find("--seed")
+	if at >= 0 and at + 1 < args.size():
+		for k in 32:
+			seed.append((k * 37 + 11 + int(args[at + 1]) * 7) & 0xFF)
+	driver.start_bell(sheets, offset, 0, seed)
 
 
 ## A canned GET /api/runs/:id answer for the screenshot harness (never used in a real run).
@@ -284,6 +294,11 @@ func _begin_run(driver: RunDriver, online: bool = false, practice: bool = true, 
 	# The lobby hands over an online driver during its first started signal.
 	if driver.sim != null:
 		world._on_started(driver.sim)
+	var look := OS.get_cmdline_user_args().find("--look")
+	if look >= 0 and look + 1 < OS.get_cmdline_user_args().size():
+		var xy := OS.get_cmdline_user_args()[look + 1].split(",")
+		if xy.size() == 2:
+			world.focus_override = Vector2(float(xy[0]), float(xy[1]))
 	var hud := Hud.new()
 	hud.online = online
 	hud.practice = practice

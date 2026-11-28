@@ -1,5 +1,7 @@
 """World events of a Bell descent (C1 as amended for M2): the floor clock's toll, the quake, the rift's
-mouth, the 90-tick channel, passing through a mouth, the collapse's pulse and the warden's three rolls.
+mouth, the 90-tick channel, passing through a mouth, the collapse's pulse and the warden's three rolls, a
+trap's tell; and the M2 classes and essences: the Mender's hammer and Mend, the Caster's focus and Spark,
+the Slime's Mire and the Burrow Gnome's Stonecloak.
 
     python tools/audio/sfx_world.py [name ...]
 
@@ -138,6 +140,85 @@ def trap_tell(r):
     return b
 
 
+def hammer_swing(r):
+    """The Mender's hammer: a heavy, slower whoosh and the weight landing."""
+    d = 0.55
+    n = n_of(d)
+    whoosh = sweep_noise(r, n, [(0, 300), (0.25, 900), (d, 250)], 2.0) * cv(n, [(0, 0), (0.18, 1.0), (0.4, 0.3), (d, 0)])
+    b = buf(d + 0.3)
+    put(b, 0.0, whoosh, 0.8)
+    put(b, 0.22, thud(95, 50, 0.12, 0.4, 0.03, 1.0), 0.5)
+    return reverb(b, IR_ROOM, 0.15)
+
+
+def focus_bolt(r):
+    """The Caster's focus looses a bolt: a bright rising zap with a glassy tail."""
+    d = 0.45
+    n = n_of(d)
+    f = cv(n, [(0, 600), (0.08, 1800), (d, 1200)], True)
+    zap = np.sin(2 * np.pi * np.cumsum(f) / 44100.0) * ex(n, 0.12)
+    b = buf(d + 0.4)
+    put(b, 0.0, zap, 0.6)
+    put(b, 0.0, nbp(r, n, 2500, 8000) * ex(n, 0.05), 0.35)
+    put(b, 0.04, glass(hz("A6"), 0.5, r, 0.12), 0.25)
+    return reverb(b, IR_ROOM, 0.2)
+
+
+def mend(r):
+    """Mend: lantern light settling on a wound, warm bells over a soft swell."""
+    d = 1.3
+    n = n_of(d)
+    swell = np.sin(2 * np.pi * hz("D4") * tt(n)) * cv(n, [(0, 0), (0.3, 0.5), (d, 0)])
+    b = buf(d + 0.8)
+    put(b, 0.0, swell, 0.35)
+    for k, note in enumerate(("D5", "F#5", "A5")):
+        put(b, 0.08 * k, bell(hz(note), 1.2, r, 0.6, 0.7), 0.3)
+    put(b, 0.2, shards(r, 0.8, 10, 2500, 6000, 0.03, 0.12, 1.2), 0.12)
+    return reverb(b, IR_HALL, 0.3)
+
+
+def spark(r):
+    """Spark: a crackling bolt that snaps out and lands."""
+    d = 0.7
+    n = n_of(d)
+    crack = nbp(r, n, 1800, 9000) * cv(n, [(0, 0), (0.02, 1.0), (0.12, 0.4), (0.3, 0.6), (d, 0)])
+    hum = np.sin(2 * np.pi * np.cumsum(cv(n, [(0, 220), (d, 330)], True)) / 44100.0) * ex(n, 0.25)
+    b = buf(d + 0.3)
+    put(b, 0.0, crack, 0.55)
+    put(b, 0.0, hum, 0.4)
+    for _ in range(9):
+        put(b, r.uniform(0.0, 0.4), click(r, r.uniform(2500, 6000), 8, 0.004, 0.02), r.uniform(0.2, 0.5))
+    return reverb(b, IR_ROOM, 0.15)
+
+
+def mire(r):
+    """The Slime's Mire: a pool of jelly spreading with a wet slap and bubbles."""
+    d = 1.1
+    n = n_of(d)
+    slap = lp(r.standard_normal(n), 700, 2) * cv(n, [(0, 0), (0.02, 1.0), (0.25, 0.3), (d, 0)])
+    b = buf(d + 0.3)
+    put(b, 0.0, slap, 0.7)
+    for _ in range(10):
+        m = n_of(0.08)
+        f0 = r.uniform(180, 420)
+        bub = np.sin(2 * np.pi * np.cumsum(cv(m, [(0, f0), (0.08, f0 * 1.8)], True)) / 44100.0) * ex(m, 0.03)
+        put(b, r.uniform(0.1, 0.9), bub, r.uniform(0.15, 0.35))
+    return reverb(b, IR_ROOM, 0.2)
+
+
+def stonecloak(r):
+    """The Burrow Gnome's Stonecloak: grit settling over the body, then a hush."""
+    d = 1.1
+    n = n_of(d)
+    grit = hp(lp(r.standard_normal(n), 2400, 2), 300, 2) * cv(n, [(0, 0), (0.1, 0.8), (0.6, 0.3), (d, 0)])
+    b = buf(d + 0.3)
+    put(b, 0.0, grit, 0.6)
+    put(b, 0.0, thud(70, 45, 0.15, 0.5, 0.04, 0.6), 0.3)
+    for _ in range(14):
+        put(b, r.uniform(0.0, 0.7), click(r, r.uniform(700, 1800), 5, 0.006, 0.03), r.uniform(0.08, 0.2))
+    return reverb(b, IR_ROOM, 0.2)
+
+
 SOUNDS = [
     ("bell_toll", bell_toll, "One bronze toll of the floor clock", "each second of the last 300 ticks before a floor closes (the floor clock)"),
     ("quake_rumble", quake_rumble, "The quake: a deep rumble, stones knocking", "the quake event: a rift is about to open on this floor (90 ticks)"),
@@ -148,16 +229,26 @@ SOUNDS = [
     ("warden_roll", warden_roll, "The warden's rolls: three soft rising chimes", "the warden_roll event: the warden's three rolls are revealed"),
     ("trap_tell", trap_tell, "A trap's tell: a dry ratchet and a rising tick", "a trap is stepped on and warns before it springs"),
 ]
+G_MOVE, G_CLASS, G_ESSENCE = "Movement and combat", "Class actives", "Essence actives"
+# (name, maker, description, plays when, group): the M2 classes and the Floor-1 essences.
+SOUNDS_M2 = [
+    ("hammer_swing", hammer_swing, "Mender hammer swing: a heavy whoosh and the weight landing", "Mender hammer swing", G_MOVE),
+    ("focus_bolt", focus_bolt, "Caster focus bolt: a bright rising zap", "Caster focus bolt is loosed", G_MOVE),
+    ("mend", mend, "Mender Mend: warm bells settling", "Mender Mend (a heal on the target)", G_CLASS),
+    ("spark", spark, "Caster Spark: a crackling bolt", "Caster Spark (120 px bolt)", G_CLASS),
+    ("mire", mire, "Slime essence: Mire, a pool of jelly spreading", "Slime essence: Mire (a 32 px pool)", G_ESSENCE),
+    ("stonecloak", stonecloak, "Burrow Gnome essence: Stonecloak, grit settling, then a hush", "Burrow Gnome essence: Stonecloak (unseen)", G_ESSENCE),
+]
 
 
 def main(argv: list[str] | None = None) -> None:
     names = set(argv or [])
     done = 0
-    for name, fn, desc, event in SOUNDS:
+    for name, fn, desc, event, group in [s + (G_WORLD,) for s in SOUNDS] + SOUNDS_M2:
         if names and name not in names:
             continue
         x = lead(finish(fn(R(name)), -3.5, 0.03, lufs_target=-17.0))      # -3.5: room for the codec's overshoot
-        write_ogg(name, x, False, desc, "sfx", event, G_WORLD, quality=QUALITY)
+        write_ogg(name, x, False, desc, "sfx", event, group, quality=QUALITY)
         done += 1
     print(f"sfx_world: {done} sounds")
 

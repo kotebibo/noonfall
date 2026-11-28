@@ -1087,6 +1087,14 @@
   "loop": false,
   "seconds": 1.89
  },
+ "sfx/focus_bolt.ogg": {
+  "desc": "Caster focus bolt: a bright rising zap",
+  "event": "Caster focus bolt is loosed",
+  "group": "Movement and combat",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.86
+ },
  "sfx/footstep_snow_1.wav": {
   "desc": "footstep_snow_1 (Movement and combat)",
   "event": "walking on snow in the Rimehollow (pick one of three at random)",
@@ -1558,6 +1566,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 1.59
+ },
+ "sfx/hammer_swing.ogg": {
+  "desc": "Mender hammer swing: a heavy whoosh and the weight landing",
+  "event": "Mender hammer swing",
+  "group": "Movement and combat",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.07
  },
  "sfx/hit_armour.wav": {
   "desc": "hit_armour (Movement and combat)",
@@ -2071,6 +2087,14 @@
   "loop": false,
   "seconds": 0.9
  },
+ "sfx/mend.ogg": {
+  "desc": "Mender Mend: warm bells settling",
+  "event": "Mender Mend (a heal on the target)",
+  "group": "Class actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.61
+ },
  "sfx/mimic_alert.ogg": {
   "desc": "mimic_alert (Mimic)",
   "event": "mimic notices a delver",
@@ -2102,6 +2126,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 0.39
+ },
+ "sfx/mire.ogg": {
+  "desc": "Slime essence: Mire, a pool of jelly spreading",
+  "event": "Slime essence: Mire (a 32 px pool)",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.45
  },
  "sfx/morrowgrim_death.ogg": {
   "desc": "morrowgrim_death (Morrowgrim)",
@@ -3055,6 +3087,14 @@
   "loop": false,
   "seconds": 1.24
  },
+ "sfx/spark.ogg": {
+  "desc": "Caster Spark: a crackling bolt",
+  "event": "Caster Spark (120 px bolt)",
+  "group": "Class actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.07
+ },
  "sfx/spoils_open.wav": {
   "desc": "spoils_open (Character moments)",
   "event": "the spoils window opens (loot and results)",
@@ -3182,6 +3222,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 6.51
+ },
+ "sfx/stonecloak.ogg": {
+  "desc": "Burrow Gnome essence: Stonecloak, grit settling, then a hush",
+  "event": "Burrow Gnome essence: Stonecloak (unseen)",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.4
  },
  "sfx/stormcoil_alert.ogg": {
   "desc": "stormcoil_alert (Stormcoil)",

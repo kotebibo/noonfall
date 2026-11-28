@@ -21253,6 +21253,20 @@
    ],
    "rows": 1
   },
+  "icons/riftkey": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/rimefox": {
    "fps": 1,
    "frame": [
@@ -21296,6 +21310,20 @@
    "rows": 1
   },
   "icons/roll": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/roll_essence": {
    "fps": 1,
    "frame": [
     16,
@@ -21785,6 +21813,20 @@
    ],
    "rows": 1
   },
+  "icons/status_fallen": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/status_fear": {
    "fps": 1,
    "frame": [
@@ -22220,6 +22262,90 @@
    "rows": 1
   },
   "icons/torch": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/trap_alarm": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/trap_curse_rune": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/trap_dart_wall": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/trap_goblin_snare": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/trap_pitfall": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/trap_spike_plate": {
    "fps": 1,
    "frame": [
     16,
@@ -25923,6 +26049,62 @@
    ],
    "frames": 4,
    "loop": false,
+   "pivot": [
+    12,
+    21
+   ],
+   "rows": 3
+  },
+  "monster/slime_copy_attack": {
+   "fps": 10,
+   "frame": [
+    24,
+    24
+   ],
+   "frames": 4,
+   "loop": false,
+   "pivot": [
+    12,
+    21
+   ],
+   "rows": 3
+  },
+  "monster/slime_copy_death": {
+   "fps": 8,
+   "frame": [
+    24,
+    24
+   ],
+   "frames": 4,
+   "loop": false,
+   "pivot": [
+    12,
+    21
+   ],
+   "rows": 1
+  },
+  "monster/slime_copy_idle": {
+   "fps": 6,
+   "frame": [
+    24,
+    24
+   ],
+   "frames": 2,
+   "loop": true,
+   "pivot": [
+    12,
+    21
+   ],
+   "rows": 3
+  },
+  "monster/slime_copy_move": {
+   "fps": 8,
+   "frame": [
+    24,
+    24
+   ],
+   "frames": 4,
+   "loop": true,
    "pivot": [
     12,
     21

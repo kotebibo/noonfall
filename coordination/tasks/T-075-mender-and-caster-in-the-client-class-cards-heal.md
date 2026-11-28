@@ -2,9 +2,9 @@
 id: T-075
 title: "Mender and Caster in the client: class cards, heal targeting, Spark and Mend, and 30 portraits"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 03:25 UTC
 touches: [game/scenes/, game/assets/sprites/]
 depends: [T-054, T-043]
 ---

@@ -2,9 +2,9 @@
 id: T-076
 title: "Open rifts in a Bell on screen: the quake, the mouth, the channel, the collapse and the warden's rolls"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 03:25 UTC
 touches: [game/scenes/world/, game/scenes/hud/]
 depends: [T-052, T-016]
 ---
