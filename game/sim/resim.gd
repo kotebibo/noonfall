@@ -96,6 +96,7 @@ static func replay(log: Nfl, sheets: Array, bell_seed: PackedByteArray = PackedB
 			return {"error": "sheet hash mismatch in slot %d" % slot}
 	var hashes: Array[String] = []
 	var ignored := 0
+	var reactions := Reactions.new(sim.delvers.size())
 	for t in log.ticks():
 		if sim.is_over():
 			ignored += 1
@@ -110,9 +111,13 @@ static func replay(log: Nfl, sheets: Array, bell_seed: PackedByteArray = PackedB
 			return {"error": bad}
 		stamps.append_array(written)
 		sim.step(log.row(t), stamps)
+		reactions.observe(sim)
 		if sim.tick % HASH_EVERY == 0 or sim.is_over():
 			hashes.append(sim.state_hash().slice(0, 8).hex_encode())
 	var res := sim.result()
+	# Each delver's reaction history (Reactions): read by net's flags, never part of the result.
+	for k in (res["delvers"] as Array).size():
+		res["delvers"][k]["reactions"] = reactions.out[k]
 	return {
 		"simVersion": Sim.SIM_VERSION,
 		"ticks": int(res["ticks"]),

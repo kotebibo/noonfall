@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -433,7 +433,11 @@ func _test_replay_matches_live_run() -> void:
 	var hashes: Array = res.get("hashes", [])
 	_check(hashes.size() >= sim.tick / 30, "a hash every 30 ticks")
 	_eq(res.get("clearTick", -1), int(sim.result()["clearTick"]), "clearTick")
-	_eq(res.get("delvers", []), sim.result()["delvers"], "C11 delvers")
+	var replayed: Array = (res.get("delvers", []) as Array).duplicate(true)
+	for e: Dictionary in replayed:
+		_check(e.get("reactions") is Array, "resim adds each delver's reactions")
+		e.erase("reactions")
+	_eq(replayed, sim.result()["delvers"], "C11 delvers (beside resim's reactions)")
 	_eq(res.get("items", null), [], "C11 items")
 
 
@@ -3357,6 +3361,7 @@ func _test_bell_resim() -> void:
 		live.step(r, PackedByteArray([Sim.STAMP_SALT, 4]) + Seeds.salt(key, t + 1) + written)
 	var res := Resim.replay(Nfl.from_bytes(log.to_bytes()), sheets, bs)
 	_check(not res.has("error"), "the Bell log replays: %s" % str(res.get("error", "")))
+	_check((res.get("delvers", []) as Array).all(func(e: Dictionary) -> bool: return e.get("reactions") is Array), "each delver entry carries its reactions")
 	_eq(String(res.get("stateHash", "")), live.state_hash().hex_encode(), "to the live run's state hash")
 	_eq([int(res.get("bell", 0)), int(res.get("floor", 0)), int(res.get("ignoredStamps", -1))], [EXAMPLE_BELL, 1, 1],
 			"with its Bell, its floor and the warden roll counted as ignored")
@@ -5683,6 +5688,25 @@ func _test_phials() -> void:
 	run.step(SimInput.pack(0, 0, 0, SimInput.ITEM_2) + SimInput.neutral())
 	_check(c.spent and (run.orbs.any(func(k: Orb) -> bool: return k.essence == "razorhound" and k.owner == 0)
 			or mate.absorbed.any(func(e: Dictionary) -> bool: return String(e["id"]) == "razorhound")), "and may open it (the orb the opener's, absorbed at once if it can be)")
+
+
+## Reaction history (net's T-064): one signed number per heavy telegraph that had the delver in its
+## shape and that it rolled for, the roll's start tick minus the land tick; a rolling pilot against
+## a goblin's Lunging Stab shows negative ones (rolled before it landed). resim writes them.
+func _test_reactions() -> void:
+	var sim := _arena_sheets([_bare("striker_b1")], [{"x": 100, "y": 144}], [{"kind": "goblin", "x": 150, "y": 144, "role": "normal"}])
+	var r := Reactions.new(1)
+	for _k in 900:
+		if sim.is_over():
+			break
+		sim.delvers[0].hp = sim.delvers[0].max_hp
+		sim.step(Pilot.record(sim, 0))
+		r.observe(sim)
+	var got: Array = r.out[0]
+	_check(not got.is_empty() and got.all(func(v: int) -> bool: return v <= 0 and v >= -Pilot.DODGE_LEAD - 2),
+			"a pilot that rolls just before a heavy lands shows small negative reactions (%s)" % str(got))
+	var cone := {"shape": "cone", "x": 100 << 16, "y": 100 << 16, "aim": 0, "range": 20, "arc": 21}
+	_eq([Reactions.inside(cone, 110 << 16, 100 << 16), Reactions.inside(cone, 90 << 16, 100 << 16)], [true, false], "a cone holds what is ahead of it")
 
 
 func _test_taunt() -> void:
