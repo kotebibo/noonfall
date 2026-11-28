@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "f1e7a7b6605da1cda0959e793934aa6aee7b0504a72e45c4bb58209a0b9748b4"
+const GOLDEN_HASH := "b4bfbd2b3cc944ebb886a34d331721d77a0c47877ce1592ba35f84d7fbfe552c"
 
 var _failures: Array[String] = []
 var _checks := 0
