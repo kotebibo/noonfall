@@ -10,7 +10,9 @@ Output (game/assets/sprites/):
                                plays (warm for fire and sparks, cold for frost), measured from its pixels
 
 Both wall pieces are drawn for the three-quarter view: the frame's bottom row is the foot of the wall face
-(pivot 8, 23), so the iron sits on the face's 16 rows and the flame rises over the wall top above it. They
+(pivot 8, 23), so the iron sits on the face's 16 rows and the flame rises over the wall top above it.
+Their light (the manifest's "light") is centred on the floor just in front of the face, so it pools where
+the delvers walk and lights the face, not the wall tops behind. They
 are decoration: the renderer places them on the walls of lit rooms from the floor's layout and never on
 walkable floor, and their light changes no result (Light and Hunger: distance only, the sim's lights).
 
@@ -193,9 +195,9 @@ def build() -> None:
     (SPRITES / "tiles").mkdir(parents=True, exist_ok=True)
     note = "wall decoration of a lit room: pivot is the foot of the wall face; loops while shown; lights 80 px (torch) and 104 px (brazier)"
     fam.sheet(torch_strip(), "tiles", "wall_torch", (W, H), FRAMES, fps=8, loop=True, pivot=(8, 23),
-              extra={"note": note, "light": {"colour": "flame", "radius": 80, "power": 0.8, "at": [8, 4]}})
+              extra={"note": note, "light": {"colour": "flame", "radius": 80, "power": 0.8, "at": [8, 30]}})
     fam.sheet(brazier_strip(), "tiles", "wall_brazier", (W, H), FRAMES, fps=8, loop=True, pivot=(8, 23),
-              extra={"note": note, "light": {"colour": "flame", "radius": 104, "power": 0.9, "at": [8, 5]}})
+              extra={"note": note, "light": {"colour": "flame", "radius": 104, "power": 0.9, "at": [8, 30]}})
     fam.write()
     # The effect light map reads the merged manifest: merge first so this family's sheets are in it.
     import manifest

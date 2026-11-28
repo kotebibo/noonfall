@@ -517,6 +517,8 @@ func _lighting() -> void:
 					if s.grid.blocked(tx, ty):
 						continue
 					var c := Vector2(tx * Grid.TILE + 8, ty * Grid.TILE + 8)
+					if not view.has_point(c):
+						continue            # the pass is given the regions of what it draws only
 					var covered := false
 					for rect: Rect2 in reg["rooms"] + reg["floors"]:
 						if rect.has_point(c):

@@ -9,7 +9,7 @@
   "light": {
    "at": [
     8,
-    5
+    30
    ],
    "colour": "flame",
    "power": 0.9,
@@ -33,7 +33,7 @@
   "light": {
    "at": [
     8,
-    4
+    30
    ],
    "colour": "flame",
    "power": 0.8,
