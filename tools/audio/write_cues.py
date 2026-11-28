@@ -205,6 +205,9 @@ EVENTS = {
     "phial": {"sound": "essence_orb_appear", "at": "slot", "db": -6, "twin": "the phial filling or opening"},
     "summon": {"sound": "voice:alert", "at": "monster", "db": -4, "twin": "the summon rising"},
     "unsummon": {"sound": None, "twin": "a puff where the summon stood", "why": "its death or end is enough"},
+    # The Shale Wyrm (T-082)
+    "surface": {"sound": "quake_rumble", "at": "monster", "db": -4, "twin": "dust where it breaks the ground, and 'surfaces!'"},
+    "dive": {"sound": "sidestep", "at": "monster", "db": -6, "twin": "dust, and the ripple while it is under"},
 }
 
 # The floor clock (T-072): a toll each second of the last `toll` ticks, amber and red thresholds.

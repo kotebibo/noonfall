@@ -29,6 +29,8 @@ func _draw() -> void:
 	_draw_bogs(sim)
 	_draw_shards(sim)
 	_draw_finds(sim)
+	_draw_wards(sim)
+	_draw_burrows(sim)
 	_draw_shadows(sim)
 	_draw_items(sim)
 	_draw_snares(sim)
@@ -58,6 +60,41 @@ func _draw_shards(sim: Sim) -> void:
 		var at := Vector2(Fx.to_float(sh.x), Fx.to_float(sh.y))
 		var bob := floorf(sin(view.clock * 3.0 + float(sh.id)) * 1.5)
 		draw_texture_rect(tex, Rect2(at + Vector2(-5, -10 + bob), Vector2(10, 10)), false)
+
+
+## An Orc Shaman's Warding Chant (T-082): while it is active its family within the radius takes
+## less; the circle shows who stands inside it.
+func _draw_wards(sim: Sim) -> void:
+	for m in sim.monsters:
+		if not m.alive() or m.state != Monster.ST_ACTIVE:
+			continue
+		var atk := m.attack()
+		if String(atk.get("shape", "")) != "ward":
+			continue
+		var at := view.entity_pos(m.id)
+		var r := float(int(atk.get("radius", 96)))
+		var pulse := 0.5 + 0.5 * sin(view.clock * 4.0)
+		draw_circle(at, r, Color(Pal.SOUL_DARK, 0.12 + 0.05 * pulse))
+		draw_arc(at, r, 0.0, TAU, 64, Color(Pal.SOUL_LIGHT, 0.55), 1.0)
+
+
+## A burrowed Shale Wyrm (T-082): unseen and unhittable, but a delver who would spot a trap there
+## (24 + 2 x SIX px) sees the ground ripple over it.
+func _draw_burrows(sim: Sim) -> void:
+	for m in sim.monsters:
+		if not m.alive() or not m.burrowed:
+			continue
+		var near := false
+		for d in sim.delvers:
+			var sight := 24 + 2 * maxi(0, d.stat("SIX"))
+			if d.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) <= sight * sight:
+				near = true
+		if not near:
+			continue
+		var at := view.entity_pos(m.id)
+		for k in 3:
+			var t := fposmod(view.clock * 1.2 + float(k) / 3.0, 1.0)
+			_ellipse(at, 4.0 + 12.0 * t, Color(Pal.TAN, 0.45 * (1.0 - t)))
 
 
 ## Items lying on the ground and the remains of the dead (C1 M3 `ground`, `remains`), once the sim

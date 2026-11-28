@@ -524,6 +524,8 @@ func _process(delta: float) -> void:
 	for m in _sim.monsters:
 		var a := actor(m.id)
 		a.position = entity_pos(m.id).round()
+		# A Shale Wyrm underground is unseen (T-082): the ground layer draws its ripple instead.
+		a.visible = not m.burrowed
 		a.animate_monster(m, _moved(m.id), clock, alpha, m.hidden and _sees_hidden(_sim, me, m))
 	_animate_props(_sim)
 	_place_view(_sim)
@@ -796,6 +798,12 @@ func _event(e: Dictionary, s: Sim) -> void:
 			_on_false_sky(type, e, s)
 		"chest", "drop", "remains", "take", "phial", "summon", "unsummon":
 			_on_find(type, e)
+		"surface", "dive":
+			var id := int(e.get("monster", -1))
+			var at := latest_pos(id)
+			_play_row(type, at)
+			fx.play("fx/landing_dust", {"at": at})
+			fx.text("surfaces!" if type == "surface" else "dives", at + Vector2(0, -24), Pal.SIGNAL if type == "surface" else Pal.IRON, clock, type == "surface")
 	# A family's extra strip for an event that names a monster (T-074): art, not code.
 	if e.has("monster") and type in ActorSprite.EXTRA_EVENTS:
 		var a := actor(int(e["monster"]))

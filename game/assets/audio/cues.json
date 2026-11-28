@@ -411,6 +411,12 @@
    "sound": "rift_pass",
    "twin": "the new floor, its name on the HUD, and +XP for a first opening"
   },
+  "dive": {
+   "at": "monster",
+   "db": -6,
+   "sound": "sidestep",
+   "twin": "dust, and the ripple while it is under"
+  },
   "dodge": {
    "at": "slot",
    "sound": "dodge_roll",
@@ -707,6 +713,12 @@
    "db": -4,
    "sound": "voice:alert",
    "twin": "the summon rising"
+  },
+  "surface": {
+   "at": "monster",
+   "db": -4,
+   "sound": "quake_rumble",
+   "twin": "dust where it breaks the ground, and 'surfaces!'"
   },
   "take": {
    "at": "slot",

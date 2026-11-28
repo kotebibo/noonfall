@@ -160,6 +160,11 @@ class Above:
 		var pulse := 0.5 + 0.5 * sin(layer.view.clock * 3.0)
 		draw_arc(at, r, 0.0, TAU, 48, Color(UiKit.SOUL_LIGHT, 0.35 + 0.25 * pulse), 1.0)
 		draw_arc(at, r - 3.0, 0.0, TAU, 48, Color(UiKit.SOUL_DARK, 0.3), 1.0)
+		# The hold (T-081: Sim.ring_ticks of the ring's 90): the ring fills as the party holds it.
+		var held: Variant = s.get("ring_ticks")
+		if held is int and int(held) > 0:
+			var f := clampf(float(int(held)) / float(int(ring.get("ticks", 90))), 0.0, 1.0)
+			draw_arc(at, r + 2.0, -PI / 2.0, -PI / 2.0 + TAU * f, 48, UiKit.LANTERN, 2.0)
 
 	func _flares(s: Sim) -> void:
 		var tex := UiKit.tex("icons/flare")

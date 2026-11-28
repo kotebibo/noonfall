@@ -221,7 +221,7 @@
    ]
   },
   "boss_morrowgrim": {
-   "bytes": 269166,
+   "bytes": 268210,
    "files": [
     "res://assets/sprites/boss/morrowgrim_death.png",
     "res://assets/sprites/boss/morrowgrim_dread_howl.png",
@@ -235,8 +235,7 @@
     "res://assets/sprites/fx/morrowgrim_dread_howl.png",
     "res://assets/sprites/fx/morrowgrim_lope.png",
     "res://assets/sprites/fx/morrowgrim_rake.png",
-    "res://assets/sprites/fx/morrowgrim_shroud.png",
-    "res://assets/sprites/fx/undead_raise.png"
+    "res://assets/sprites/fx/morrowgrim_shroud.png"
    ]
   },
   "boss_mute_sovereign": {
@@ -404,13 +403,12 @@
    ]
   },
   "fam_beasts": {
-   "bytes": 124438,
+   "bytes": 104957,
    "files": [
     "res://assets/sprites/fx/manticore_tail_spike.png",
     "res://assets/sprites/fx/melee_gore.png",
     "res://assets/sprites/fx/ridge_stalker_skewer.png",
     "res://assets/sprites/fx/rimefox_snowveil.png",
-    "res://assets/sprites/fx/shale_wyrm_ripple.png",
     "res://assets/sprites/fx/stormcoil_arc.png",
     "res://assets/sprites/monster/manticore_attack.png",
     "res://assets/sprites/monster/manticore_death.png",
@@ -436,11 +434,6 @@
     "res://assets/sprites/monster/rimefox_death.png",
     "res://assets/sprites/monster/rimefox_idle.png",
     "res://assets/sprites/monster/rimefox_move.png",
-    "res://assets/sprites/monster/shale_wyrm_attack.png",
-    "res://assets/sprites/monster/shale_wyrm_burrow.png",
-    "res://assets/sprites/monster/shale_wyrm_death.png",
-    "res://assets/sprites/monster/shale_wyrm_idle.png",
-    "res://assets/sprites/monster/shale_wyrm_move.png",
     "res://assets/sprites/monster/stormcoil_attack.png",
     "res://assets/sprites/monster/stormcoil_death.png",
     "res://assets/sprites/monster/stormcoil_idle.png",
@@ -595,17 +588,6 @@
     "res://assets/sprites/monster/ruin_sentry_move.png"
    ]
   },
-  "fam_orcs": {
-   "bytes": 13591,
-   "files": [
-    "res://assets/sprites/fx/orc_hex_bolt.png",
-    "res://assets/sprites/monster/orc_shaman_attack.png",
-    "res://assets/sprites/monster/orc_shaman_chant.png",
-    "res://assets/sprites/monster/orc_shaman_death.png",
-    "res://assets/sprites/monster/orc_shaman_idle.png",
-    "res://assets/sprites/monster/orc_shaman_move.png"
-   ]
-  },
   "fam_scaled": {
    "bytes": 54126,
    "files": [
@@ -666,7 +648,7 @@
    ]
   },
   "fam_undead": {
-   "bytes": 97568,
+   "bytes": 83512,
    "files": [
     "res://assets/sprites/fx/grave_knell.png",
     "res://assets/sprites/monster/barrow_knight_attack.png",
@@ -677,18 +659,10 @@
     "res://assets/sprites/monster/charnel_golem_death.png",
     "res://assets/sprites/monster/charnel_golem_idle.png",
     "res://assets/sprites/monster/charnel_golem_move.png",
-    "res://assets/sprites/monster/ghoul_thrall_attack.png",
-    "res://assets/sprites/monster/ghoul_thrall_death.png",
-    "res://assets/sprites/monster/ghoul_thrall_idle.png",
-    "res://assets/sprites/monster/ghoul_thrall_move.png",
     "res://assets/sprites/monster/grave_regent_attack.png",
     "res://assets/sprites/monster/grave_regent_death.png",
     "res://assets/sprites/monster/grave_regent_idle.png",
     "res://assets/sprites/monster/grave_regent_move.png",
-    "res://assets/sprites/monster/gravefiend_attack.png",
-    "res://assets/sprites/monster/gravefiend_death.png",
-    "res://assets/sprites/monster/gravefiend_idle.png",
-    "res://assets/sprites/monster/gravefiend_move.png",
     "res://assets/sprites/monster/ossuary_knight_lance_attack.png",
     "res://assets/sprites/monster/ossuary_knight_lance_death.png",
     "res://assets/sprites/monster/ossuary_knight_lance_idle.png",
@@ -1348,7 +1322,7 @@
    ]
   },
   "sfx_monsters": {
-   "bytes": 2114117,
+   "bytes": 2058561,
    "files": [
     "res://assets/audio/sfx/aegis_wisp_alert.ogg",
     "res://assets/audio/sfx/aegis_wisp_attack.ogg",
@@ -1458,10 +1432,6 @@
     "res://assets/audio/sfx/ruin_sentry_attack.ogg",
     "res://assets/audio/sfx/ruin_sentry_death.ogg",
     "res://assets/audio/sfx/ruin_sentry_hurt.ogg",
-    "res://assets/audio/sfx/shale_wyrm_alert.ogg",
-    "res://assets/audio/sfx/shale_wyrm_attack.ogg",
-    "res://assets/audio/sfx/shale_wyrm_death.ogg",
-    "res://assets/audio/sfx/shale_wyrm_hurt.ogg",
     "res://assets/audio/sfx/siren_queen_alert.ogg",
     "res://assets/audio/sfx/siren_queen_attack.ogg",
     "res://assets/audio/sfx/siren_queen_death.ogg",
