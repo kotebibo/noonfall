@@ -12,9 +12,11 @@ notes: a 90 degree cone of 72 px reach is drawn 72 px long.
 Effects that belong to the boss's body (a swing, a dash's trail, a landing, a cast around him) are drawn at the
 boss's own scale, Z (2 for a rift warden at 128 px, 1.5 for a lord at 192 px; see body()): every size below is in
 design pixels and the drawing kit samples it at Z times the resolution, so the effect keeps the one-pixel
-outline while it grows with the body. Such an effect that covers an area also carries radius_px (its drawn
-radius), so the game fits it to the radius the simulation gives (FxLayer._scale). Areas set by the room (a ring
-across the hall, a circle under a delver) stay at Z = 1.
+outline while it grows with the body. A swing's reach follows the bigger body as the simulation will (the lead's
+rule with T-140: a shape measured from the boss's centre grows by his radius increase, RADIUS below), its band
+grows by Z, and it carries radius_px (its drawn reach) so the game fits it to the reach the simulation gives
+(FxLayer._scale). Areas set by the room (a ring across the hall, a circle under a delver, a circle struck ahead of
+him) stay at Z = 1.
 
 The effect map is game/assets/sprites/fx/map_bosses.json (see the brief for its keys).
 """
@@ -45,6 +47,30 @@ _GROUP = "misc"
 Z = 1.0
 WARDEN_Z = 2.0  # the rift wardens: 64 px designs drawn into 128 px frames
 LORD_Z = 1.5  # the lords: 128 px designs drawn into 192 px frames
+
+# Each boss's radius at its old size and the one suggested at its new size (tools/art/boss_lineup.py
+# --footprints, sent to sim with T-140; only Hoarfang's old radius is in game/data, the others are measured
+# from the old art the same way). A shape measured from his centre grows by the difference.
+RADIUS = {
+    "hoarfang": (16, 31), "grusk": (13, 22), "halrec": (11, 19), "veyran": (10, 17), "foreman": (13, 22),
+    "ferrun": (14, 23), "orc_warchief": (12, 19), "hael": (13, 22), "ocul": (13, 22), "likeness": (9, 15),
+    "last_vigil": (9, 15), "morrowgrim": (32, 42), "hollowmaw": (44, 57), "vhal": (25, 32), "curator": (19, 24),
+    "mute_sovereign": (21, 27), "leagueswallow": (42, 54), "nightfather": (25, 31), "dawnkeeper": (19, 24),
+}
+
+
+def reach(boss, r):
+    """A reach measured from the boss's centre at his new size (output pixels)."""
+    old, new = RADIUS[boss]
+    return r + (new - old)
+
+
+def swing(boss, z, n, r, hw_deg, thick, pal, **kw):
+    """A boss's swing at his new size: the reach grown by his radius increase, the band by z (at most 60% of the
+    reach). Returns frames, pivot and the design reach for add(area=...); call inside body(z)."""
+    R = reach(boss, r) / z
+    fr, pv = swing_frames(n, R, hw_deg, min(thick, 0.6 * R), pal, **kw)
+    return fr, pv, R
 
 
 @contextmanager
@@ -217,7 +243,7 @@ def swing_frames(n, r, hw_deg, thick, pal, ribs=0, curve=0.06, fleck=None, margi
         cx = w - r - margin - 2 + 0.0
         cx = r * (-math.cos(hw)) + 4
     frames = []
-    g = rng(r * 7 + hw_deg)
+    g = rng(int(round(r * 7 + hw_deg)))
     for f in range(n):
         head_p = min(1.0, (f + 1) / max(1, n - 2))
         tail_p = max(0.0, (f - 1) / max(1, n - 1)) * 0.85
@@ -391,8 +417,8 @@ def landing(n=5, r=28, pal="earth", seed=1):
 def hoarfang():
     group("hoarfang")
     with body(WARDEN_Z):
-        fr, pv = swing_frames(5, 72, 45, 20, PAL["steel"], curve=0.07, fleck=RIME)
-        add("hoarfang_cleave", fr, 16, pivot=pv, area=72)
+        fr, pv, R = swing("hoarfang", WARDEN_Z, 5, 72, 45, 20, PAL["steel"], curve=0.07, fleck=RIME)
+        add("hoarfang_cleave", fr, 16, pivot=pv, area=R)
     key("boss:hoarfang:cleave", cast=fxid("hoarfang_cleave"), anchor="caster", rotate=True)
 
     # Charge: a dust and ice trail behind him, pivot at his front edge on the right
@@ -446,8 +472,8 @@ def hoarfang():
 def warchief():
     group("warchief")
     with body(WARDEN_Z):
-        fr, pv = swing_frames(5, 48, 75, 15, PAL["steel"], curve=0.1, fleck=RIME)
-        add("orc_warchief_cleave", fr, 16, pivot=pv, area=48)
+        fr, pv, R = swing("orc_warchief", WARDEN_Z, 5, 48, 75, 15, PAL["steel"], curve=0.1, fleck=RIME)
+        add("orc_warchief_cleave", fr, 16, pivot=pv, area=R)
     key("boss:orc_warchief:cleave", cast=fxid("orc_warchief_cleave"), anchor="caster", rotate=True)
 
     def cracks(a, f, cx, cy, front):
@@ -506,8 +532,8 @@ def warchief():
 def grusk():
     group("grusk")
     with body(WARDEN_Z):
-        fr, pv = swing_frames(5, 64, 60, 20, PAL["cold"], curve=0.08, fleck=WHITE)
-        add("grusk_sweep", fr, 16, pivot=pv, area=64)
+        fr, pv, R = swing("grusk", WARDEN_Z, 5, 64, 60, 20, PAL["cold"], curve=0.08, fleck=WHITE)
+        add("grusk_sweep", fr, 16, pivot=pv, area=R)
     key("boss:grusk:sweep", cast=fxid("grusk_sweep"), anchor="caster", rotate=True)
 
     fr, pv = wave_frames(6, 0, 40, PAL["cold"], band=10, sparks=(6, WHITE),
@@ -556,13 +582,12 @@ def grusk():
 def last_vigil():
     group("last_vigil")
     with body(WARDEN_Z):
-        fr, pv = swing_frames(5, 72, 45, 20, PAL["steel"], curve=0.07, fleck=SOUL_LIGHT)
-        add("last_vigil_cut", fr, 16, pivot=pv, area=72)
+        fr, pv, R = swing("last_vigil", WARDEN_Z, 5, 72, 45, 20, PAL["steel"], curve=0.07, fleck=SOUL_LIGHT)
+        add("last_vigil_cut", fr, 16, pivot=pv, area=R)
     key("boss:last_vigil:cut", cast=fxid("last_vigil_cut"), anchor="caster", rotate=True)
 
-    with body(WARDEN_Z):
-        fr, pv = wave_frames(5, 0, 32, PAL["steel"], band=9, sparks=(5, WHITE))
-        add("last_vigil_hilt", fr, 14, pivot=pv, area=32)
+    fr, pv = wave_frames(5, 0, 32, PAL["steel"], band=9, sparks=(5, WHITE))
+    add("last_vigil_hilt", fr, 14, pivot=pv)
     key("boss:last_vigil:hilt", impact=fxid("last_vigil_hilt"), anchor="caster", note="circle 32 px in front of him")
 
     fr = []
@@ -608,8 +633,8 @@ def ferrun():
         for k in range(5):
             put(a, cx + 22 + g.random() * 40 + f * 3, cy + (g.random() - 0.5) * 70, FLAME)
     with body(WARDEN_Z):
-        fr, pv = swing_frames(5, 64, 45, 22, PAL["steel"], curve=0.06, fleck=FLAME, fx_extra=sparks)
-        add("ferrun_hammer", fr, 16, pivot=pv, area=64)
+        fr, pv, R = swing("ferrun", WARDEN_Z, 5, 64, 45, 22, PAL["steel"], curve=0.06, fleck=FLAME, fx_extra=sparks)
+        add("ferrun_hammer", fr, 16, pivot=pv, area=R)
     key("boss:ferrun:hammer", cast=fxid("ferrun_hammer"), anchor="caster", rotate=True)
 
     def anvil(a, f, cx, cy, front):
@@ -674,8 +699,8 @@ def ferrun():
 def hael():
     group("hael")
     with body(WARDEN_Z):
-        fr, pv = swing_frames(5, 72, 45, 20, PAL["ash"], curve=0.06, fleck=RIME)
-        add("hael_strike", fr, 16, pivot=pv, area=72)
+        fr, pv, R = swing("hael", WARDEN_Z, 5, 72, 45, 20, PAL["ash"], curve=0.06, fleck=RIME)
+        add("hael_strike", fr, 16, pivot=pv, area=R)
     key("boss:hael:strike", cast=fxid("hael_strike"), anchor="caster", rotate=True)
 
     fr, pv = beam_frames(4, 32, 24, PAL["dark"])
@@ -830,8 +855,8 @@ def ocul():
     key("boss:ocul:stilling", cast=fxid("ocul_stilling"), anchor="caster", note="the court; game scales to it")
 
     with body(WARDEN_Z):
-        fr, pv = swing_frames(5, 56, 45, 14, PAL["fire"], curve=0.08, fleck=FLAME)
-        add("ocul_lash", fr, 16, pivot=pv, area=56)
+        fr, pv, R = swing("ocul", WARDEN_Z, 5, 56, 45, 14, PAL["fire"], curve=0.08, fleck=FLAME)
+        add("ocul_lash", fr, 16, pivot=pv, area=R)
     key("boss:ocul:lash", cast=fxid("ocul_lash"), anchor="caster", rotate=True)
     key("boss:ocul:blinking_eye", reuse=fxid("ocul_eyes"))
 
@@ -839,8 +864,8 @@ def ocul():
 def morrowgrim():
     group("morrowgrim")
     with body(LORD_Z):
-        fr, pv = swing_frames(5, 56, 60, 18, PAL["shadow"], ribs=3, curve=0.08, fleck=ICE)
-        add("morrowgrim_rake", fr, 16, pivot=pv, area=56)
+        fr, pv, R = swing("morrowgrim", LORD_Z, 5, 56, 60, 18, PAL["shadow"], ribs=3, curve=0.08, fleck=ICE)
+        add("morrowgrim_rake", fr, 16, pivot=pv, area=R)
     key("boss:morrowgrim:rake", cast=fxid("morrowgrim_rake"), anchor="caster", rotate=True)
 
     fr = []
@@ -973,15 +998,16 @@ def hollowmaw():
 def veyran():
     group("veyran")
     fr = []
-    W, H = 56, 20
+    k = reach("veyran", 48) / 48 / WARDEN_Z  # the thrust's length at the new reach, in design pixels
+    W, H = 56 * k, 20
     _z = body(WARDEN_Z)
     _z.__enter__()
     for f in range(4):
         a = canvas(W, H)
-        x1 = [26, 50, 52, 52][f]
+        x1 = [26, 50, 52, 52][f] * k
         _, _, gx, gy = grid(W, H, 0.0, 0.0)
         t = np.clip((gx - 3) / max(1, x1 - 3), 0.0, 1.0)
-        hh = (1 + np.floor(3 * t)) if x1 > 30 else np.ones_like(t)
+        hh = (1 + np.floor(3 * t)) if x1 > 30 * k else np.ones_like(t)
         m = (gx >= 3) & (gx < x1) & (gy >= 10 - hh) & (gy < 10 + hh)
         m |= (gx >= x1) & (gx < x1 + 3) & (gy >= 9) & (gy < 11)
         paint(a, m, PAL["steel"], 1)
@@ -996,8 +1022,8 @@ def veyran():
     key("boss:veyran:thrusts", cast=fxid("veyran_thrust"), anchor="caster", rotate=True, note="three, 20 ticks apart, 48 px")
 
     with body(WARDEN_Z):
-        fr, pv = swing_frames(5, 72, 60, 20, PAL["blood"], curve=0.07, fleck=EMBER)
-        add("veyran_crimson_arc", fr, 16, pivot=pv, area=72)
+        fr, pv, R = swing("veyran", WARDEN_Z, 5, 72, 60, 20, PAL["blood"], curve=0.07, fleck=EMBER)
+        add("veyran_crimson_arc", fr, 16, pivot=pv, area=R)
     key("boss:veyran:crimson_arc", cast=fxid("veyran_crimson_arc"), anchor="caster", rotate=True)
 
     def mist_extra(a, f, cx, cy, front):
@@ -1035,8 +1061,8 @@ def veyran():
 def halrec():
     group("halrec")
     with body(WARDEN_Z):
-        fr, pv = swing_frames(5, 64, 45, 18, PAL["steel"], curve=0.07, fleck=SOUL_LIGHT)
-        add("halrec_cut", fr, 16, pivot=pv, area=64)
+        fr, pv, R = swing("halrec", WARDEN_Z, 5, 64, 45, 18, PAL["steel"], curve=0.07, fleck=SOUL_LIGHT)
+        add("halrec_cut", fr, 16, pivot=pv, area=R)
     key("boss:halrec:cut", cast=fxid("halrec_cut"), anchor="caster", rotate=True)
 
     fr = []
@@ -1100,8 +1126,8 @@ def halrec():
 def curator():
     group("curator")
     with body(LORD_Z):
-        fr, pv = swing_frames(5, 72, 45, 18, PAL["steel"], curve=0.07, fleck=FAIR)
-        add("curator_index", fr, 16, pivot=pv, area=72)
+        fr, pv, R = swing("curator", LORD_Z, 5, 72, 45, 18, PAL["steel"], curve=0.07, fleck=FAIR)
+        add("curator_index", fr, 16, pivot=pv, area=R)
     key("boss:curator:index", cast=fxid("curator_index"), anchor="caster", rotate=True)
 
     # shelve: the bookcase topples away, slams, pages fly
@@ -1138,8 +1164,8 @@ def curator():
 def foreman():
     group("foreman")
     with body(WARDEN_Z):
-        fr, pv = swing_frames(5, 64, 45, 16, PAL["steel"], curve=0.07, fleck=FLAME)
-        add("foreman_pick_swing", fr, 16, pivot=pv, area=64)
+        fr, pv, R = swing("foreman", WARDEN_Z, 5, 64, 45, 16, PAL["steel"], curve=0.07, fleck=FLAME)
+        add("foreman_pick_swing", fr, 16, pivot=pv, area=R)
     key("boss:foreman:pick_swing", cast=fxid("foreman_pick_swing"), anchor="caster", rotate=True)
 
     def rocks(a, f, cx, cy, front):
@@ -1164,10 +1190,11 @@ def foreman():
 def likeness():
     group("likeness")
     with body(WARDEN_Z):
-        fr, pv = wave_frames(5, 0, 32, PAL["glass"], band=9, sparks=(5, WHITE),
+        R = reach("likeness", 32) / WARDEN_Z
+        fr, pv = wave_frames(5, 0, R, PAL["glass"], band=9, sparks=(5, WHITE),
                              extra=lambda a, f, cx, cy, front: shards(a, cx, cy, 6, 6, front + 3, PAL["glass"], 440 + f,
                                                                       1.8))
-        add("likeness_face_turn", fr, 14, pivot=pv, area=32)
+        add("likeness_face_turn", fr, 14, pivot=pv, area=R)
     key("boss:likeness:face_turn", cast=fxid("likeness_face_turn"), anchor="caster", note="circle 32 px")
 
     fr = []
@@ -1202,8 +1229,8 @@ def likeness():
 def mute_sovereign():
     group("mute_sovereign")
     with body(LORD_Z):
-        fr, pv = swing_frames(5, 64, 60, 20, PAL["ash"], curve=0.08, fleck=RIME)
-        add("mute_sovereign_sceptre_arc", fr, 16, pivot=pv, area=64)
+        fr, pv, R = swing("mute_sovereign", LORD_Z, 5, 64, 60, 20, PAL["ash"], curve=0.08, fleck=RIME)
+        add("mute_sovereign_sceptre_arc", fr, 16, pivot=pv, area=R)
     key("boss:mute_sovereign:sceptre_arc", cast=fxid("mute_sovereign_sceptre_arc"), anchor="caster", rotate=True)
 
     fr, pv = beam_frames(4, 32, 24, PAL["ash"])
@@ -1252,8 +1279,8 @@ def mute_sovereign():
 def vhal():
     group("vhal")
     with body(LORD_Z):
-        fr, pv = swing_frames(5, 64, 90, 18, PAL["poison"], curve=0.04, fleck=VENOM)
-        add("vhal_censer_swing", fr, 16, pivot=pv, area=64)
+        fr, pv, R = swing("vhal", LORD_Z, 5, 64, 90, 18, PAL["poison"], curve=0.04, fleck=VENOM)
+        add("vhal_censer_swing", fr, 16, pivot=pv, area=R)
     key("boss:vhal:censer_swing", cast=fxid("vhal_censer_swing"), anchor="caster", rotate=True, note="180 deg arc, 64 px")
 
     def oozes(a, f, cx, cy, front):
@@ -1338,8 +1365,8 @@ def lords():
 
     # Nightfather
     with body(LORD_Z):
-        fr, pv = swing_frames(5, 72, 70, 22, PAL["shadow"], curve=0.08, fleck=ICE)
-        add("nightfather_reaping_arm", fr, 16, pivot=pv, area=72)
+        fr, pv, R = swing("nightfather", LORD_Z, 5, 72, 70, 22, PAL["shadow"], curve=0.08, fleck=ICE)
+        add("nightfather_reaping_arm", fr, 16, pivot=pv, area=R)
     key("boss:nightfather:reaping_arm", cast=fxid("nightfather_reaping_arm"), anchor="caster", rotate=True)
 
     key("boss:nightfather:grasp", reuse="fx/nightfather_grasp", anchor="target", note="circle 28 px, Root 45 ticks; drawn in fam_lords")

@@ -3,16 +3,16 @@
   "body_scale": 1.5,
   "fps": 16,
   "frame": [
-   122,
-   170
+   90,
+   126
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    4,
-   84
+   63
   ],
-  "radius_px": 108,
+  "radius_px": 77,
   "rows": 1
  },
  "fx/curator_shelve": {
@@ -117,16 +117,16 @@
   "body_scale": 2.0,
   "fps": 16,
   "frame": [
-   146,
-   204
+   90,
+   126
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    6,
-   102
+   62
   ],
-  "radius_px": 128,
+  "radius_px": 73,
   "rows": 1
  },
  "fx/ferrun_lodestar": {
@@ -204,16 +204,16 @@
   "body_scale": 2.0,
   "fps": 16,
   "frame": [
-   146,
-   204
+   90,
+   126
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    6,
-   102
+   62
   ],
-  "radius_px": 128,
+  "radius_px": 73,
   "rows": 1
  },
  "fx/frost_slam": {
@@ -276,16 +276,16 @@
   "body_scale": 2.0,
   "fps": 16,
   "frame": [
-   146,
-   244
+   90,
+   150
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    6,
-   122
+   74
   ],
-  "radius_px": 128,
+  "radius_px": 73,
   "rows": 1
  },
  "fx/hael_lance": {
@@ -320,16 +320,16 @@
   "body_scale": 2.0,
   "fps": 16,
   "frame": [
-   162,
-   226
+   98,
+   138
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    6,
-   112
+   68
   ],
-  "radius_px": 144,
+  "radius_px": 81,
   "rows": 1
  },
  "fx/hael_toll": {
@@ -364,16 +364,16 @@
   "body_scale": 2.0,
   "fps": 16,
   "frame": [
-   146,
-   204
+   90,
+   124
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    6,
-   102
+   62
   ],
-  "radius_px": 128,
+  "radius_px": 72,
   "rows": 1
  },
  "fx/halrec_lunge": {
@@ -564,16 +564,16 @@
   "body_scale": 2.0,
   "fps": 16,
   "frame": [
-   162,
-   226
+   104,
+   146
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    6,
-   112
+   72
   ],
-  "radius_px": 144,
+  "radius_px": 87,
   "rows": 1
  },
  "fx/hoarfang_pillar_shatter": {
@@ -681,32 +681,30 @@
   "body_scale": 2.0,
   "fps": 16,
   "frame": [
-   162,
-   226
+   96,
+   134
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    6,
-   112
+   66
   ],
-  "radius_px": 144,
+  "radius_px": 78,
   "rows": 1
  },
  "fx/last_vigil_hilt": {
-  "body_scale": 2.0,
   "fps": 14,
   "frame": [
-   148,
-   148
+   74,
+   74
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
-   74,
-   74
+   37,
+   37
   ],
-  "radius_px": 64,
   "rows": 1
  },
  "fx/last_vigil_lunge": {
@@ -799,16 +797,16 @@
   "body_scale": 2.0,
   "fps": 14,
   "frame": [
-   148,
-   148
+   96,
+   96
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
-   74,
-   74
+   48,
+   48
   ],
-  "radius_px": 64,
+  "radius_px": 38,
   "rows": 1
  },
  "fx/likeness_shatterglass": {
@@ -858,16 +856,16 @@
   "body_scale": 1.5,
   "fps": 16,
   "frame": [
-   98,
-   162
+   80,
+   132
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    4,
-   81
+   66
   ],
-  "radius_px": 84,
+  "radius_px": 66,
   "rows": 1
  },
  "fx/morrowgrim_shroud": {
@@ -944,16 +942,16 @@
   "body_scale": 1.5,
   "fps": 16,
   "frame": [
-   110,
-   183
+   82,
+   138
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    4,
-   92
+   69
   ],
-  "radius_px": 96,
+  "radius_px": 70,
   "rows": 1
  },
  "fx/mute_sovereign_seal": {
@@ -1016,16 +1014,16 @@
   "body_scale": 1.5,
   "fps": 16,
   "frame": [
-   122,
-   220
+   92,
+   164
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    4,
-   110
+   81
   ],
-  "radius_px": 108,
+  "radius_px": 78,
   "rows": 1
  },
  "fx/nightfather_snuff": {
@@ -1103,16 +1101,16 @@
   "body_scale": 2.0,
   "fps": 16,
   "frame": [
-   130,
-   182
+   82,
+   114
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    6,
-   90
+   56
   ],
-  "radius_px": 112,
+  "radius_px": 65,
   "rows": 1
  },
  "fx/ocul_mirror": {
@@ -1205,16 +1203,16 @@
   "body_scale": 2.0,
   "fps": 16,
   "frame": [
-   114,
-   208
+   72,
+   130
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    6,
-   104
+   64
   ],
-  "radius_px": 96,
+  "radius_px": 55,
   "rows": 1
  },
  "fx/orc_warchief_loom": {
@@ -1264,16 +1262,16 @@
   "body_scale": 2.0,
   "fps": 16,
   "frame": [
-   162,
-   272
+   96,
+   160
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    6,
-   136
+   80
   ],
-  "radius_px": 144,
+  "radius_px": 79,
   "rows": 1
  },
  "fx/veyran_feast_heal": {
@@ -1323,7 +1321,7 @@
   "body_scale": 2.0,
   "fps": 16,
   "frame": [
-   112,
+   64,
    40
   ],
   "frames": 4,
@@ -1338,16 +1336,16 @@
   "body_scale": 1.5,
   "fps": 16,
   "frame": [
-   110,
-   210
+   84,
+   159
   ],
   "frames": 5,
   "loop": false,
   "pivot": [
    4,
-   105
+   80
   ],
-  "radius_px": 96,
+  "radius_px": 71,
   "rows": 1
  },
  "fx/vhal_last_rite": {
