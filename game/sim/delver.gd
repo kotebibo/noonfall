@@ -74,6 +74,7 @@ const OVERLOADED := 2            # exhausted: no roll, no sprint
 const LADEN_SPEED_PCT := 90
 const LADEN_ROLL_RECOVERY := 6
 const IDLE_AFTER := 900          # neutral records in a row that make a slot idle
+const CARRIED_KINDS: Array[String] = ["consumable", "draught", "tool"]   # weighed by the pack's counts
 const TORCH_PX := 96
 const UNLIT_PX := 32
 const SATIETY_MAX := 1000
@@ -167,6 +168,9 @@ var blocked_hp: int = 0          # and of damage blocked under Guard
 var satiety: int = 1000          # Light and Hunger: 1,000 at every start, 1 less every 30 ticks
 var hunger: int = 0              # 0 fed, 1 hungry (250 or less), 2 starving (0)
 var pack: Array[Dictionary] = [] # carried stacks {id, count}, in the sheet's order
+var worn: Array[Dictionary] = [] # worn pieces {id, slot, pattern, tier} (Budget.worn_pieces)
+var gear_ticks: int = 0          # a gear change's channel left (150 standing still)
+var gear_piece: int = -1         # the sheet index of the piece going on
 var buttons: Array[String] = ["", ""]   # the stacks on ITEM_1 and ITEM_2 (C9 button)
 var torch_lit: bool = false
 var torch_burning: bool = false  # a torch has been lit this run (it burns for the Bell)
@@ -210,11 +214,20 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	d.xp = int(s["xp"])
 	d.start_xp = d.xp
 	d.curses = int(s.get("curses", 0))   # C9: persistent stacks, 15 to 30, or absent
-	# The pack: every sheet entry but the worn kit (the class weapon and the plain clothes), and
-	# the two buttons as the sheet sets them (C9 M3).
+	# Worn pieces (C9 M3): a tiered weapon's base is its tier's (bands.json gear) times its family's
+	# share; the pack: every entry not worn, and the two buttons as the sheet sets them.
+	d.worn = Budget.worn_pieces(s)
+	for piece in d.worn:
+		if String(piece["slot"]) == "weapon" and int(piece["tier"]) > 0:
+			var tier_base := int((Content.table("bands").get(str(int(piece["tier"])), {}).get("gear", {}) as Dictionary).get("base", 10))
+			d.weapon = d.weapon.duplicate()
+			d.weapon["base"] = tier_base * int(d.weapon.get("share", 100)) / 100
+	var worn_ids := {}
+	for piece in d.worn:
+		worn_ids[String(piece["id"]) + ":" + String(piece["slot"])] = true
 	for it: Dictionary in s.get("items", []):
 		var id := String(it["id"])
-		if id == String(cls.get("weapon", "")) or id == "plain_clothes":
+		if it.has("slot") or ((id == String(cls.get("weapon", "")) and worn_ids.has(id + ":weapon")) or (id == "plain_clothes" and worn_ids.has(id + ":body"))):
 			continue
 		d.pack.append({"id": id, "count": int(it["count"])})
 		if it.has("button"):
@@ -246,6 +259,11 @@ func recompute() -> void:
 		var line: Dictionary = Content.essence(String(e["id"])).get("line", {})
 		for code: String in line:
 			stats[code] = int(stats.get(code, 0)) + int(line[code])
+	# Worn gear (Equipment Tiers): each piece's pattern line at its tier.
+	for piece in worn:
+		var gl := Budget.piece_line(piece)
+		for code: String in gl:
+			stats[code] = int(stats.get(code, 0)) + int(gl[code])
 	# Withered (Hazards): from 15 curse stacks every Body sub-stat counts as 90%, rounded down.
 	var curse := Status.row("curse")
 	if curses >= int(curse.get("withered_at", 15)):
@@ -387,9 +405,15 @@ func light_px() -> int:
 ## Load (Equipment Tiers, Noonshards): everything carried, in grams rounded down to kilograms,
 ## against 30 kg + 1 kg per STR. LIGHT up to 60%, LADEN to 100%, OVERLOADED beyond.
 func load_state() -> int:
-	var grams := shard_grams + int(weapon.get("weight", 0))
+	# Everything carried: every piece of equipment on the sheet, worn or packed, at its pattern's
+	# weight; the pack's consumables and tools as many as are left; and the shards.
+	var grams := shard_grams
+	for it: Dictionary in sheet.get("items", []):
+		if not CARRIED_KINDS.has(String(Content.item(String(it["id"])).get("kind", ""))):
+			grams += Budget.piece_grams(it) * int(it.get("count", 1))
 	for it in pack:
-		grams += int(Content.item(String(it["id"])).get("weight", 0)) * int(it["count"])
+		if CARRIED_KINDS.has(String(Content.item(String(it["id"])).get("kind", ""))):
+			grams += int(Content.item(String(it["id"])).get("weight", 0)) * int(it["count"])
 	var cap := CARRY_BASE_KG + maxi(0, stat("STR"))
 	var kg := grams / 1000
 	if kg * 100 > cap * 100:
@@ -538,6 +562,13 @@ func write_state(w: StateWriter) -> void:
 	w.i(draught_ready)
 	w.i(rummage_button)
 	w.i(rummage_ticks)
+	w.i(gear_ticks)
+	w.i(gear_piece)
+	w.i(worn.size())
+	for piece in worn:
+		w.i(int(Content.item(String(piece["id"])).get("number", 0)))
+		w.i(Sheet.SLOTS.find(String(piece["slot"])))
+		w.i(int(piece["tier"]))
 	w.b(idle)
 	w.i(portals_run.size())
 	for n in portals_run:

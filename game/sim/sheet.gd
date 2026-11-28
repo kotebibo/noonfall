@@ -17,7 +17,8 @@ const FLOORS := 10
 const BAR_PLACES := 6
 const ESSENCE_KEYS: Array[String] = ["colour", "grade", "id", "slot"]
 const ITEM_KEYS: Array[String] = ["count", "id"]
-const ITEM_OPTIONAL: Array[String] = ["button"]   # C9 M3; T-084 and later tasks add the rest
+const ITEM_OPTIONAL: Array[String] = ["asset", "button", "colour", "essence", "pattern", "rift", "slot", "tier", "wear"]   # C9 M3
+const SLOTS: Array[String] = ["weapon", "offhand", "body", "head", "hands", "feet", "trinket1", "trinket2"]
 const ELEMENTS: Array[String] = ["fire", "cold", "lightning", "earth", "poison", "holy", "dark"]
 const ZONES: Array[String] = ["north", "east", "south", "west"]
 const COLOURS: Array[String] = [
@@ -174,6 +175,7 @@ static func _check_items(value: Variant) -> String:
 	if not value is Array:
 		return "items is not an array"
 	var buttons := {}
+	var slots := {}
 	for i: Variant in value:
 		if not i is Dictionary:
 			return "an item is not an object"
@@ -185,6 +187,9 @@ static func _check_items(value: Variant) -> String:
 			return "an item has a field of the wrong type"
 		if Content.item(entry["id"]).is_empty():
 			return "unknown item " + String(entry["id"])
+		why = _check_piece(entry, slots)
+		if not why.is_empty():
+			return why
 		if entry.has("button"):
 			# C9 M3: a button holds a consumable (a draught or another), one entry a button.
 			var kind := String(Content.item(entry["id"]).get("kind", ""))
@@ -193,4 +198,45 @@ static func _check_items(value: Variant) -> String:
 			if buttons.has(int(entry["button"])):
 				return "two items on one button"
 			buttons[int(entry["button"])] = true
+	if slots.has("offhand") and slots.has("weapon") and int(Content.item(String(slots["weapon"])).get("hands", 1)) == 2:
+		return "a two-handed weapon with an off-hand"
+	var relics := {}
+	for slot: String in slots:
+		var id := String(slots[slot])
+		if String(Content.item(id).get("kind", "")) == "relic":
+			if relics.has(id):
+				return "two copies of one relic worn"
+			relics[id] = true
+	return ""
+
+
+## C9 M3: a worn piece names a slot its entry can fill, at most one entry a slot; a pattern is one of
+## its entry's, with a tier of 1 to 5; wear is a count; asset only on a piece of tier 2 or more or a
+## relic; essence and colour only on a phial; rift only on a riftkey.
+static func _check_piece(entry: Dictionary, slots: Dictionary) -> String:
+	var item := Content.item(String(entry["id"]))
+	if entry.has("slot"):
+		var slot: Variant = entry["slot"]
+		if not slot is String or not SLOTS.has(slot):
+			return "an unknown slot"
+		var fits := String(item.get("slot", ""))
+		var kind := String(item.get("kind", ""))
+		if not (fits == slot or (fits == "trinket" and String(slot).begins_with("trinket")) or (kind == "relic" and ["head", "hands", "feet", "trinket1", "trinket2"].has(slot))):
+			return "an item in a slot it cannot fill"
+		if slots.has(slot):
+			return "two items in one slot"
+		slots[slot] = String(entry["id"])
+	if entry.has("pattern") or entry.has("tier"):
+		if not entry.get("pattern") is String or not (item.get("patterns", {}) as Dictionary).has(entry.get("pattern")):
+			return "an unknown pattern"
+		if not entry.get("tier") is int or int(entry["tier"]) < 1 or int(entry["tier"]) > 5:
+			return "a tier is 1 to 5"
+	if entry.has("wear") and (not entry["wear"] is int or int(entry["wear"]) < 0):
+		return "wear is a count"
+	if entry.has("asset") and (not entry["asset"] is String or (int(entry.get("tier", 0)) < 2 and String(item.get("kind", "")) != "relic")):
+		return "an asset on an item that cannot be one"
+	if (entry.has("essence") or entry.has("colour")) and String(item.get("kind", "")) != "phial":
+		return "an orb outside a phial"
+	if entry.has("rift") and String(item.get("kind", "")) != "riftkey":
+		return "a rift outside a riftkey"
 	return ""

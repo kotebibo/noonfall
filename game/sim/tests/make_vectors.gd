@@ -66,6 +66,7 @@ func _init() -> void:
 	var mf := FileAccess.open(out_dir.path_join("margins.json"), FileAccess.WRITE)
 	mf.store_string(JSON.stringify(margins, "  ") + "\n")
 	mf.close()
+	_audit_json(out_dir)
 	var bell_runs: Array = [_bell_run(out_dir)]
 	_bell_json(out_dir)
 	var doc := {"simVersion": Sim.SIM_VERSION, "runs": vectors, "bellRuns": bell_runs, "sheets": sheets_canonical}
@@ -177,6 +178,65 @@ static func _opening_json(o: Dictionary, cooldown: int) -> Dictionary:
 	var rift: Variant = null if String(o["rift"]).is_empty() else String(o["rift"])
 	return {"riftCooldown": cooldown, "rift": rift, "number": int(o["number"]),
 			"quakeTick": null if rift == null else int(o["quake_tick"]), "anchorDraw": int(o["anchor_draw"])}
+
+
+## docs/vectors/audit.json (C9 M3, for the server's port of Budget.audit and of the structural
+## refusals): each case a whole sheet, the band it is audited for, and the expected code (null passes).
+## Structural codes are what Sheet.check refuses; the rest are Budget.audit's.
+static func _audit_json(out_dir: String) -> void:
+	var cases: Array = []
+	var add := func(name: String, sheet: Dictionary, band: int, code: Variant) -> void:
+		var structural := ["ERR_SLOT", "ERR_TWO_IN_SLOT", "ERR_TWO_HANDED", "ERR_RELIC_TWICE", "ERR_BUTTON", "ERR_PATTERN", "ERR_ASSET"].has(code)
+		var got: Variant = null
+		if not Sheet.check(sheet).is_empty():
+			got = code if structural else "SHEET:" + Sheet.check(sheet)
+		elif not Budget.audit(sheet, band).is_empty():
+			got = Budget.audit(sheet, band)
+		if got != code:
+			push_error("audit.json case %s: got %s, want %s" % [name, str(got), str(code)])
+		cases.append({"name": name, "sheet": sheet, "band": band, "code": code})
+	var piece := func(base: String, extra: Array) -> Dictionary:
+		var s: Dictionary = Content.baseline(base).duplicate(true)
+		for e: Dictionary in extra:
+			(s["items"] as Array).append(e)
+		return s
+	for id: String in ["vanguard_b1", "striker_b1", "ranger_b1", "mender_b1", "caster_b1"]:
+		add.call(id, Content.baseline(id).duplicate(true), 1, null)
+	add.call("tier-1 set", piece.call("vanguard_b1", [{"id": "body", "count": 1, "slot": "body", "pattern": "mail", "tier": 1},
+			{"id": "head", "count": 1, "slot": "head", "pattern": "helm", "tier": 1}, {"id": "hands", "count": 1, "slot": "hands", "pattern": "gauntlets", "tier": 1},
+			{"id": "feet", "count": 1, "slot": "feet", "pattern": "sabatons", "tier": 1}, {"id": "trinket", "count": 1, "slot": "trinket1", "pattern": "charm_cold", "tier": 1},
+			{"id": "trinket", "count": 1, "slot": "trinket2", "pattern": "lens", "tier": 1}]), 1, null)
+	add.call("brute axe", piece.call("vanguard_b1", [{"id": "axe_shield", "count": 1, "slot": "weapon", "pattern": "brute", "tier": 1}]), 1, null)
+	var t2 := [{"id": "body", "count": 1, "slot": "body", "pattern": "mail", "tier": 2}]
+	add.call("tier-2 mail in band I", piece.call("vanguard_b1", t2), 1, "ERR_GEAR")
+	add.call("tier-2 mail in band II", piece.call("vanguard_b1", t2), 2, null)
+	var low: Dictionary = Content.baseline("striker_b1").duplicate(true)
+	low["stats"]["STR"] = int(low["stats"]["STR"]) - 2
+	add.call("under 900 bp", low, 1, "ERR_BASE")
+	var frail: Dictionary = Content.baseline("striker_b1").duplicate(true)
+	frail["stats"]["BON"] = 9
+	frail["stats"]["COG"] = 7
+	add.call("BON under 10", frail, 1, "ERR_BASE")
+	var rich: Dictionary = Content.baseline("striker_b1").duplicate(true)
+	rich["stats"]["COG"] = 4
+	add.call("over the training budget", rich, 1, "ERR_TRAINING")
+	add.call("an unknown pattern", piece.call("vanguard_b1", [{"id": "body", "count": 1, "slot": "body", "pattern": "scale", "tier": 1}]), 1, "ERR_PATTERN")
+	add.call("a slot it cannot fill", piece.call("vanguard_b1", [{"id": "body", "count": 1, "slot": "head", "pattern": "mail", "tier": 1}]), 1, "ERR_SLOT")
+	add.call("two in one slot", piece.call("vanguard_b1", [{"id": "head", "count": 1, "slot": "head", "pattern": "helm", "tier": 1},
+			{"id": "head", "count": 1, "slot": "head", "pattern": "hood", "tier": 1}]), 1, "ERR_TWO_IN_SLOT")
+	add.call("a two-handed bow with an off-hand", piece.call("ranger_b1", [{"id": "bow", "count": 1, "slot": "weapon", "pattern": "edge", "tier": 1},
+			{"id": "offhand", "count": 1, "slot": "offhand", "pattern": "round", "tier": 1}]), 1, "ERR_TWO_HANDED")
+	add.call("one relic twice", piece.call("vanguard_b1", [{"id": "rimeseal_ring", "count": 1, "slot": "trinket1"},
+			{"id": "rimeseal_ring", "count": 1, "slot": "trinket2"}]), 1, "ERR_RELIC_TWICE")
+	var bt: Dictionary = Content.baseline("vanguard_b1").duplicate(true)
+	bt["items"][2]["button"] = 1
+	add.call("a torch on a button", bt, 1, "ERR_BUTTON")
+	add.call("an asset on tier 1", piece.call("vanguard_b1", [{"id": "body", "count": 1, "slot": "body", "pattern": "mail", "tier": 1, "asset": "x"}]), 1, "ERR_ASSET")
+	var doc := {"about": "Budget.audit and the structural refusals of Sheet.check (C9 M3), written by make_vectors.gd. code null passes; ERR_BASE, ERR_TRAINING, ERR_ESSENCE, ERR_GEAR and ERR_RELICS are Budget.audit's; ERR_SLOT, ERR_TWO_IN_SLOT, ERR_TWO_HANDED, ERR_RELIC_TWICE, ERR_BUTTON, ERR_PATTERN and ERR_ASSET are the sheet's.",
+			"simVersion": Sim.SIM_VERSION, "cases": cases}
+	var f := FileAccess.open(out_dir.path_join("audit.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(doc, "  ") + "\n")
+	f.close()
 
 
 static func _seed(tag: int) -> PackedByteArray:
