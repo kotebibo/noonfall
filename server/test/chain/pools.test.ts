@@ -8,7 +8,8 @@ import { afterEach, test } from "node:test";
 import type { Keypair } from "@solana/web3.js";
 import { ChainRefusal } from "../../src/chain/characters.ts";
 import { beginDescent, onRunVerified, onRunVoid, pools, roomPool, useChain } from "../../src/chain/hooks.ts";
-import { memberAddress, poolAddress } from "../../src/chain/layout.ts";
+import { FIRST_FEATURES, configAddress, memberAddress, poolAddress } from "../../src/chain/layout.ts";
+import type { PublicKey } from "@solana/web3.js";
 import { character, funded, levelTwo, patch, runId, signAndSend, withServer, world, type World } from "./helpers.ts";
 
 afterEach(() => {
@@ -213,6 +214,7 @@ test("a pool from creation to an exact-sum close: clears, payouts in order, the 
   w.fake.advanceClock(600);
 
   const authorityBefore = await w.fake.balance(w.fake.authority);
+  const treasuryBefore = await w.fake.balance(w.fake.read("Config", configAddress(w.fake.programId))!.treasury as PublicKey);
   const balances = async () => Promise.all(Object.values(parties).flat().map((m) => w.fake.balance(m.owner.publicKey)));
   const before = await balances();
   const settled = await svc.settleDue();
@@ -224,7 +226,9 @@ test("a pool from creation to an exact-sum close: clears, payouts in order, the 
   // 13 stakes of 0.05 SOL: 650,000,000 in. Rake 10% of the 600,000,000 of the four full parties.
   // One paid place (N = 4): BBBB takes the 540,000,000 pot, 180,000,000 each; EEEE's stake goes back.
   assert.deepEqual(gained, [0n, 0n, 0n, 180_000_000n, 180_000_000n, 180_000_000n, 0n, 0n, 0n, 0n, 0n, 0n, 50_000_000n]);
-  assert.equal((await w.fake.balance(w.fake.authority)) - authorityBefore, 60_000_000n, "the rake goes to the authority");
+  const treasury = w.fake.read("Config", configAddress(w.fake.programId))!.treasury as PublicKey;
+  assert.equal((await w.fake.balance(treasury)) - treasuryBefore, 60_000_000n, "the rake goes to the treasury (CR-006)");
+  assert.ok((await w.fake.balance(w.fake.authority)) <= authorityBefore, "and none of it to the authority");
   const pool = w.fake.read("RiftPool", poolAddress(w.fake.programId, BigInt(poolId)))!;
   assert.equal(pool.closed, true);
   assert.equal(pool.paid_lamports + 60_000_000n, pool.total_lamports, "paid + rake = stakes");
@@ -283,16 +287,21 @@ test("too few full parties: every stake goes back, no rake, and the close says r
   w.fake.advanceClock(3_600);
   const before = await Promise.all(ms.map((m) => w.fake.balance(m.owner.publicKey)));
   const authorityBefore = await w.fake.balance(w.fake.authority);
+  const treasury = w.fake.read("Config", configAddress(w.fake.programId))!.treasury as PublicKey;
+  const treasuryBefore = await w.fake.balance(treasury);
   const settled = await pools().settle(poolId, { force: true });
   assert.equal(settled.state, "closed");
   assert.equal(settled.refund, true);
   const after = await Promise.all(ms.map((m) => w.fake.balance(m.owner.publicKey)));
   assert.deepEqual(after.map((x, i) => x - before[i]), [ENTRY, ENTRY, ENTRY, ENTRY]);
-  assert.equal(await w.fake.balance(w.fake.authority), authorityBefore, "no rake on a refund");
+  assert.equal(await w.fake.balance(treasury), treasuryBefore, "no rake on a refund");
+  assert.equal(w.fake.read("RiftPool", poolAddress(w.fake.programId, BigInt(poolId))), undefined, "a refunded pool's account is closed (CR-006)");
+  assert.ok((await w.fake.balance(w.fake.authority)) > authorityBefore, "its rent goes back to the authority");
 });
 
 test("the pool seed is kept before create_pool and revealed at the close against its commitment", async () => {
-  const w = world();
+  // PR #26's build keeps a refunded pool's account, so the revealed seed can be read there.
+  const w = world(FIRST_FEATURES);
   const { poolId, seedCommitment } = await open(w);
   const seed = pools().seedOf(BigInt(poolId));
   const { createHash } = await import("node:crypto");

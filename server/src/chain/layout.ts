@@ -42,6 +42,12 @@ export const MIN_MAX_CLASS = 3;
 export const WAY_OUT_SECONDS = 604_800;
 /** The Metaplex Core program, which holds each character's asset in the core-asset build (CR-008). */
 export const CORE_PROGRAM_ID = "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d";
+/** The seeds of the item assets of the core-asset build (T-037, CR-009). */
+export const ITEM_SEED = "item";
+export const ITEMS_SEED = "items";
+export const PURSE_SEED = "purse";
+/** At most this many items in one DescentRecord (C11). */
+export const MAX_ITEMS_OUT = 8;
 /** `reveal_character` asks for this many compute units (C6). */
 export const REVEAL_COMPUTE_UNITS = 400_000;
 
@@ -80,8 +86,8 @@ export const PROGRAM_ERRORS = [
   "ClassNotAvailable", "InvalidChoice", "NotAlive", "InDescent", "NotInDescent", "WrongDescent", "TooEarlyToAbandon",
   "InvalidStat", "AboveCeiling", "NotEnoughTraining", "LevelMismatch", "AlreadyKilled", "InvalidEssence", "SlotTaken",
   "BelowBand", "AboveBand", "EssenceAboveBand", "NotPartyCharacter", "ItemsNotEnabled",
-  // 6054, T-022 (CR-006)
-  "PoolIdUsed", "WrongTreasury",
+  // 6054, T-022 (CR-006); 6056, T-037 (CR-009)
+  "PoolIdUsed", "WrongTreasury", "InvalidItem",
 ] as const;
 export type ProgramErrorName = (typeof PROGRAM_ERRORS)[number];
 export const ERROR_BASE = 6000;
@@ -126,17 +132,27 @@ export interface ProgramFeatures {
   classGate: boolean;
   /** CR-006 (T-022): Config.treasury and last_pool_id, the pool's sim_version and way out, close_pool's treasury. */
   treasury: boolean;
-  /** CR-008 (T-036): the Core asset's accounts in roll_character and choose_class (the core-asset build). */
+  /**
+   * The core-asset build: the Core asset's accounts in roll_character and choose_class (CR-008,
+   * T-036) and the item assets record_descent mints (CR-009, T-037). A build flag: the Config
+   * does not show it, so the server takes it from NOONFALL_CORE_ASSET=1.
+   */
   coreAsset: boolean;
 }
 
-/** The build target/idl/noonfall.json describes (the class gate of chain/m1-program-finish, cf32775). */
-export const IDL_FEATURES: ProgramFeatures = { classGate: true, treasury: false, coreAsset: false };
+/** The build target/idl/noonfall.json describes: chain/m1-program-finish (T-022 and the class gate, 05526ed). */
+export const IDL_FEATURES: ProgramFeatures = { classGate: true, treasury: true, coreAsset: false };
 export const ALL_FEATURES: ProgramFeatures = { classGate: true, treasury: true, coreAsset: true };
+/** PR #26's build (chain/T-030-characters), before T-022 and the gate. */
+export const FIRST_FEATURES: ProgramFeatures = { classGate: false, treasury: false, coreAsset: false };
 
-/** The features of the build that wrote this Config (its length says which fields it has). */
+/**
+ * The features of the build that wrote this Config, from its length: 41 bytes for PR #26's, 82
+ * once T-022 and the class gate are in (treasury and last_pool_id, then max_class).
+ */
 export function featuresOfConfig(data: Buffer, coreAsset = false): ProgramFeatures {
-  return { classGate: data.length >= 8 + 32 + 1 + 1, treasury: data.length >= 8 + 32 + 1 + 1 + 32 + 8, coreAsset };
+  const finished = data.length >= 8 + 32 + 1 + 32 + 8 + 1;
+  return { classGate: finished, treasury: finished, coreAsset };
 }
 
 /** The structs the accounts and instructions use, by IDL name: every field of every build. */
@@ -203,11 +219,10 @@ export const ALL_TYPES: Record<string, Field[]> = {
   Config: [
     { name: "authority", type: "pubkey" },
     { name: "bump", type: "u8" },
-    // Appended after bump, so the offsets above stay: CR-003, then CR-006 (taken to follow
-    // max_class; idl.test.ts holds the order to the IDL once T-022 lands on m1-program-finish).
-    { name: "max_class", type: "u8", feature: "classGate" },
+    // Appended after bump, so the offsets above stay: T-022's two (CR-006), then the gate (CR-003).
     { name: "treasury", type: "pubkey", feature: "treasury" },
     { name: "last_pool_id", type: "u64", feature: "treasury" },
+    { name: "max_class", type: "u8", feature: "classGate" },
   ],
   Character: [
     { name: "asset", type: "pubkey" },
@@ -389,7 +404,26 @@ function read(r: Reader, type: BorshType, types: Record<string, Field[]>): unkno
  */
 function readStruct(r: Reader, fields: Field[], types: Record<string, Field[]>, tolerant = false): Decoded {
   const out: Decoded = {};
-  for (const field of fields) out[field.name] = tolerant && field.feature && r.at >= r.buf.length ? zeroValue(field.type) : read(r, field.type, types);
+  let ended = false;
+  for (const field of fields) {
+    if (tolerant && field.feature) {
+      const at = r.at;
+      try {
+        if (!ended) {
+          out[field.name] = read(r, field.type, types);
+          continue;
+        }
+      } catch (err) {
+        if (!(err instanceof RangeError)) throw err;
+        r.at = at;
+      }
+      // The build that wrote this account ends before this field: it reads as zero.
+      ended = true;
+      out[field.name] = zeroValue(field.type);
+      continue;
+    }
+    out[field.name] = read(r, field.type, types);
+  }
   return out;
 }
 
@@ -550,6 +584,27 @@ export function partyAddress(programId: PublicKey, pool: PublicKey, partyId: big
 
 export function memberAddress(programId: PublicKey, pool: PublicKey, wallet: PublicKey): PublicKey {
   return pda(programId, [Buffer.from(MEMBER_SEED), pool.toBuffer(), wallet.toBuffer()]);
+}
+
+/** A wallet's purse (CR-009): a system-owned address that pays for its item assets. */
+export function purseAddress(programId: PublicKey, wallet: PublicKey): PublicKey {
+  return pda(programId, [Buffer.from(PURSE_SEED), wallet.toBuffer()]);
+}
+
+/** The Noonfall items collection (CR-009). */
+export function itemsCollectionAddress(programId: PublicKey): PublicKey {
+  return pda(programId, [Buffer.from(ITEMS_SEED)]);
+}
+
+/**
+ * An item asset (CR-009): `["item", the finder's character asset, descents u16, place u8]`, where
+ * `descents` is the character's count after the record (the descent's number, from 1) and
+ * `place` the item's index in the record.
+ */
+export function itemAddress(programId: PublicKey, asset: PublicKey, descents: number, place: number): PublicKey {
+  const d = Buffer.alloc(2);
+  d.writeUInt16LE(descents);
+  return pda(programId, [Buffer.from(ITEM_SEED), asset.toBuffer(), d, Buffer.from([place])]);
 }
 
 /** The run id (16 hex, 8 bytes) as the u64 `descent_id`: its 8 bytes read little-endian (C11). */

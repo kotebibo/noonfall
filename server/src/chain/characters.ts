@@ -561,7 +561,7 @@ export class CharacterService {
         for (const why of dropped) this.#log(`run ${run.runId} slot ${player.slot}: ${why}`);
         const membership = new PublicKey(account.reserved);
         step = recordDescentIx(this.programId, this.adapter.authority, account.asset, account.owner, record,
-          membership.equals(PublicKey.default) ? undefined : membership);
+          membership.equals(PublicKey.default) ? undefined : membership, await this.features(), account.descents);
       }
       if (i === 0) partner = step;
       steps.push(step);

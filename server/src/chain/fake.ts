@@ -295,6 +295,7 @@ export class FakeChain implements ChainAdapter {
     if (!decoded) throw new Fault("unknown instruction");
     const { def, args } = decoded;
     const keys = this.#accountsOf(def, ix, signers);
+    if (ix.keys.length > def.accounts.length && !(def.name === "record_descent" && this.features.coreAsset)) throw new Fault(`${def.name}: ${ix.keys.length - def.accounts.length} accounts too many`);
     const handler = HANDLERS[def.name];
     if (!handler) throw new Fault(`the fake does not run ${def.name}`);
     handler.call(this, keys, args, signers);
@@ -303,7 +304,8 @@ export class FakeChain implements ChainAdapter {
 
   /** Names an instruction's accounts and checks the signer and writable flags the program declares. */
   #accountsOf(def: InstructionDef, ix: TransactionInstruction, signers: Set<string>): Record<string, PublicKey | undefined> {
-    if (ix.keys.length !== def.accounts.length) throw new Fault(`${def.name}: ${def.accounts.length} accounts expected, got ${ix.keys.length}`);
+    // Remaining accounts may follow (the item assets of record_descent in the core-asset build).
+    if (ix.keys.length < def.accounts.length) throw new Fault(`${def.name}: ${def.accounts.length} accounts expected, got ${ix.keys.length}`);
     const out: Record<string, PublicKey | undefined> = {};
     def.accounts.forEach((a, i) => {
       const meta = ix.keys[i];
@@ -555,7 +557,9 @@ export class FakeChain implements ChainAdapter {
       require_(e.id > 0 && e.grade >= 1 && e.grade <= 9 && e.rated >= 1 && e.rated <= e.grade && e.colour >= 1 && e.colour <= 13, "InvalidEssence");
       essences[e.slot] = { id: e.id, grade: e.grade, rated: e.rated, colour: e.colour };
     }
+    // The fake mints no item asset: the core-asset build's items are not run here (records send none yet).
     require_((r.items as unknown[]).length === 0, "ItemsNotEnabled");
+    if (this.features.coreAsset) require_(!!k.owner && k.owner.equals(c.owner), "NotOwner");
     if (membership) {
       require_(membership.recorded_pool_descents < 0xffff, "MathOverflow");
       membership.recorded_pool_descents += 1;

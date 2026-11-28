@@ -1,7 +1,8 @@
-// The server against each build of the program (ProgramFeatures, layout.ts): the class gate of
-// CR-003 (the committed IDL), the treasury, pool sim version, rising ids and way out of CR-006
-// (T-022), and the Core asset accounts of CR-008 (T-036), each on the fake chain running that
-// build; and accounts written by an older build, which the server still reads.
+// The server against each build of the program (ProgramFeatures, layout.ts), each on the fake
+// chain running that build: PR #26's; chain/m1-program-finish's (the committed IDL), with the
+// class gate of CR-003 and the treasury, pool sim version, rising ids and way out of CR-006
+// (T-022); and its core-asset build, with the Core asset accounts of CR-008 (T-036) and the item
+// accounts of CR-009 (T-037). Accounts an older build wrote still decode.
 
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -13,10 +14,11 @@ import { isProgramError } from "../../src/chain/adapter.ts";
 import { ChainRefusal, encodeName } from "../../src/chain/characters.ts";
 import { FakeChain } from "../../src/chain/fake.ts";
 import { beginDescent, onRunVerified, pools, useChain } from "../../src/chain/hooks.ts";
-import { chooseClassIx, closePoolIx, instructionsFor, rollCharacterIx, setMaxClassIx } from "../../src/chain/instructions.ts";
+import { chooseClassIx, closePoolIx, instructionsFor, recordDescentIx, rollCharacterIx, setMaxClassIx } from "../../src/chain/instructions.ts";
 import {
   ALL_FEATURES,
   CORE_PROGRAM_ID,
+  FIRST_FEATURES,
   IDL_FEATURES,
   WAY_OUT_SECONDS,
   accountDiscriminator,
@@ -24,7 +26,9 @@ import {
   decodeAccount,
   encodeFields,
   featuresOfConfig,
+  itemAddress,
   poolAddress,
+  purseAddress,
   typesFor,
   type ProgramFeatures,
 } from "../../src/chain/layout.ts";
@@ -34,7 +38,7 @@ afterEach(() => {
   useChain(undefined);
 });
 
-const TREASURY: ProgramFeatures = { classGate: true, treasury: true, coreAsset: false };
+const TREASURY: ProgramFeatures = IDL_FEATURES;
 
 function build(features: ProgramFeatures, treasury = Keypair.generate().publicKey): World & { treasury: PublicKey } {
   const fake = new FakeChain({ features, treasury });
@@ -67,16 +71,35 @@ test("the class gate (CR-003): choose_class takes 1 to Config.max_class, which o
   assert.equal((await w.svc.view(asset)).class, "mender");
 });
 
-test("an account an older build wrote still decodes: a Config from before the gate has no gate", async () => {
+test("an account an older build wrote still decodes, and the Config's length tells the build", async () => {
   const w = build(IDL_FEATURES);
   const old = Buffer.concat([accountDiscriminator("Config"), w.fake.authority.toBuffer(), Buffer.from([254])]);
-  assert.deepEqual(featuresOfConfig(old), { classGate: false, treasury: false, coreAsset: false });
-  assert.deepEqual(decodeAccount("Config", old), { authority: w.fake.authority, bump: 254, max_class: 0, treasury: PublicKey.default, last_pool_id: 0n });
-  const gate = Buffer.concat([old, Buffer.from([3])]);
-  assert.deepEqual(featuresOfConfig(gate), IDL_FEATURES);
-  const t022 = Buffer.concat([gate, Keypair.generate().publicKey.toBuffer(), Buffer.alloc(8)]);
-  assert.deepEqual(featuresOfConfig(t022, true), ALL_FEATURES);
+  assert.deepEqual(featuresOfConfig(old), FIRST_FEATURES, "PR #26's Config is 41 bytes");
+  assert.deepEqual(decodeAccount("Config", old), { authority: w.fake.authority, bump: 254, treasury: PublicKey.default, last_pool_id: 0n, max_class: 0 });
+  const treasury = Keypair.generate().publicKey;
+  const final = Buffer.concat([old, treasury.toBuffer(), Buffer.from([7, 0, 0, 0, 0, 0, 0, 0]), Buffer.from([3])]);
+  assert.deepEqual(featuresOfConfig(final), IDL_FEATURES, "chain/m1-program-finish's is 82: treasury, last_pool_id, max_class");
+  assert.deepEqual(featuresOfConfig(final, true), ALL_FEATURES);
+  assert.deepEqual(decodeAccount("Config", final), { authority: w.fake.authority, bump: 254, treasury, last_pool_id: 7n, max_class: 3 });
+  assert.deepEqual(decodeAccount("Config", (await w.fake.getAccount(configAddress(w.fake.programId)))!).max_class, 3);
   assert.throws(() => decodeAccount("Config", old.subarray(0, 30)), /account data ends/);
+});
+
+test("PR #26's build: no gate (every class), no treasury, ids one above the largest pool", async () => {
+  const w = build(FIRST_FEATURES);
+  assert.deepEqual(await w.svc.features(), FIRST_FEATURES);
+  assert.equal(await w.svc.maxClass(), 5);
+  await assert.rejects(w.svc.setMaxClass(5), (err: ChainRefusal) => err.status === 409);
+  const owner = funded(w.fake);
+  const asset = await character(w, owner, "dealt");
+  await signAndSend(w.fake, (await w.svc.classTransaction(asset, { class: "mender", name: "Mira", look: 0 })).transaction, owner);
+  const { poolId, members } = await fullPool(w);
+  assert.equal(poolId, "1");
+  w.fake.advanceClock(3_600 + 600);
+  const settled = await pools().settle(poolId);
+  assert.deepEqual([settled.state, settled.refund], ["closed", true]);
+  assert.ok(await pools().pool(1n), "PR #26 keeps a refunded pool's account");
+  assert.equal(members.length, 4);
 });
 
 /** A full pool of four parties of one, with level-2 members. */
@@ -171,9 +194,24 @@ test("the core-asset build (CR-008): roll and class name the asset and the Core 
   const cls = chooseClassIx(w.fake.programId, owner.publicKey, new PublicKey(asset), 1, encodeName("Brannoc"), 0, ALL_FEATURES);
   assert.deepEqual(cls.keys.map((k) => k.isWritable), [true, true, false, true, false, false], "owner pays the longer name; the asset is renamed");
   assert.equal(cls.keys[3].pubkey.toBase58(), asset);
-  // The builds differ only where CR-008 says: everything else is the treasury build's.
+  // The builds differ only where CR-008 and CR-009 say: everything else is the treasury build's.
   for (const [name, def] of Object.entries(instructionsFor(ALL_FEATURES))) {
-    if (name !== "roll_character" && name !== "choose_class") assert.deepEqual(def, instructionsFor(TREASURY)[name], name);
+    if (!["roll_character", "choose_class", "record_descent", "create_item_collection"].includes(name)) assert.deepEqual(def, instructionsFor(TREASURY)[name], name);
   }
+  // record_descent names the holder, its purse, the collection and Core, then each item at its address.
+  const record = { descent_id: 1n, input_hash: Buffer.alloc(32), xp_gained: 0, level: 2, first_kills: [], essences: [], bells: 0, floor: 1, death: null, items: [{ id: 9311, asset: null }] };
+  const rec = recordDescentIx(w.fake.programId, w.fake.authority, new PublicKey(asset), owner.publicKey, record, undefined, ALL_FEATURES, 4);
+  assert.equal(rec.keys.length, 11);
+  assert.ok(rec.keys[6].pubkey.equals(purseAddress(w.fake.programId, owner.publicKey)) && rec.keys[6].isWritable);
+  assert.ok(rec.keys[10].pubkey.equals(itemAddress(w.fake.programId, new PublicKey(asset), 5, 0)) && rec.keys[10].isWritable, "the item at its fifth descent, place 0");
+  // A descent recorded in this build carries the core accounts (no item: the records send none yet).
+  const run = runId(3);
+  await beginDescent({ runId: run, rift: 2, characters: [asset] });
+  await onRunVerified({
+    runId: run, ranks: true, practice: false, rift: 2, players: [{ slot: 0, character: asset, wallet: owner.publicKey.toBase58() }],
+    outcome: "timeout", ticks: 18_000, clearTick: 0, deaths: 0, inputHash: "ab".repeat(32), stateHash: "cd".repeat(32),
+    delvers: [{ slot: 0, asset, xpGained: 3, xp: 3, level: 2, firstKills: ["goblin"], essences: [], alive: true, death: null }],
+  });
+  assert.equal((await w.svc.view(asset)).level, 2);
   assert.equal(encodeFields(typesFor(ALL_FEATURES).PoolParams, { rift_id: 1, class: 1, band: 1, party_size: 1, entry_lamports: 1n, closes_ts: 1n, rake_bps: 0, min_parties: 4, seed_commitment: Buffer.alloc(32), sim_version: 13 }).length, 2 + 1 + 1 + 1 + 8 + 8 + 2 + 1 + 32 + 2);
 });

@@ -5,10 +5,14 @@
 
 import { PublicKey, SystemProgram, SYSVAR_SLOT_HASHES_PUBKEY, TransactionInstruction } from "@solana/web3.js";
 import {
+  ALL_FEATURES,
   CORE_PROGRAM_ID,
   IDL_FEATURES,
   assetAddress,
   characterAddress,
+  itemAddress,
+  itemsCollectionAddress,
+  purseAddress,
   configAddress,
   decodeFields,
   encodeFields,
@@ -146,6 +150,9 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
       accounts: [
         acc("authority", false, true), acc("config"), acc("character", true), acc("wallet_record", true),
         acc("membership", true, false, true),
+        // CR-009 (T-037): the holder, its purse that pays each mint, the items collection, Core;
+        // then one writable remaining account per item, at its itemAddress.
+        ...(f.coreAsset ? [acc("owner"), acc("purse", true), acc("items", true), acc("core_program"), acc("system_program")] : []),
       ],
       args: [{ name: "record", type: { defined: "DescentRecord" } }],
     },
@@ -155,6 +162,14 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
       args: [],
     },
   ];
+  if (f.coreAsset) {
+    defs.push({
+      name: "create_item_collection",
+      // CR-009: once per deploy, the collection every item asset goes into (update authority Config).
+      accounts: [acc("authority", true, true), acc("config"), acc("items", true), acc("core_program"), acc("system_program")],
+      args: [],
+    });
+  }
   if (f.classGate) {
     defs.push({
       name: "set_max_class",
@@ -264,13 +279,41 @@ export function beginDescentIx(
   );
 }
 
-export function recordDescentIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, owner: PublicKey, record: Decoded, membership?: PublicKey): TransactionInstruction {
-  return buildInstruction(
+/**
+ * `record_descent`. In the core-asset build it also names the holder, its purse, the items
+ * collection and Core, and each item of `record.items` follows as a writable account at its
+ * address (CR-009): `descents` is the character's count before this record.
+ */
+export function recordDescentIx(
+  programId: PublicKey,
+  authority: PublicKey,
+  asset: PublicKey,
+  owner: PublicKey,
+  record: Decoded,
+  membership?: PublicKey,
+  features: ProgramFeatures = IDL_FEATURES,
+  descents = 0,
+): TransactionInstruction {
+  const ix = buildInstruction(
     programId,
-    INSTRUCTIONS.record_descent,
-    { authority, config: configAddress(programId), character: characterAddress(programId, asset), wallet_record: walletRecordAddress(programId, owner), membership },
+    instructionsFor(features).record_descent,
+    {
+      authority, config: configAddress(programId), character: characterAddress(programId, asset), wallet_record: walletRecordAddress(programId, owner), membership,
+      owner, purse: purseAddress(programId, owner), items: itemsCollectionAddress(programId), core_program: core, system_program: system,
+    },
     { record },
   );
+  if (features.coreAsset) {
+    (record.items as unknown[]).forEach((_, place) => ix.keys.push({ pubkey: itemAddress(programId, asset, descents + 1, place), isWritable: true, isSigner: false }));
+  }
+  return ix;
+}
+
+/** `create_item_collection` (CR-009, core-asset build): the items collection, once per deploy. */
+export function createItemCollectionIx(programId: PublicKey, authority: PublicKey): TransactionInstruction {
+  return buildInstruction(programId, instructionsFor(ALL_FEATURES).create_item_collection, {
+    authority, config: configAddress(programId), items: itemsCollectionAddress(programId), core_program: core, system_program: system,
+  });
 }
 
 export function abandonDescentIx(programId: PublicKey, signer: PublicKey, asset: PublicKey): TransactionInstruction {
