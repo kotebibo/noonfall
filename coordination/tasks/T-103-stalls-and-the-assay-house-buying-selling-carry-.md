@@ -2,7 +2,7 @@
 id: T-103
 title: "Stalls and the Assay House: buying, selling, carry limits and the two item buttons"
 lane: client
-status: review
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 04:31 UTC
 touches: [game/scenes/city/]
@@ -27,3 +27,4 @@ Built on the stand-in, ready for review: `stall_panel.gd` (every good `items.jso
 
 Waits on: net T-089 (`GET /api/city/prices`, `GET city`, `PUT loadout`, `buy`, `sell`, `appraise`, `search`, `GET /api/city/assay`, and `loadoutOf` into the sheet) and chain T-096 (the sheet read from `loadoutOf`) and T-095/T-100 (`sign_burn` for an asset sold). The stalls read `items.json` prices, which T-080 already ships.
 - 2026-11-28 04:34 UTC: On the stand-in: stalls, the Assay House, pack and buttons; waits on net T-089 and chain T-096
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #53); buying, selling and the buttons pass on the live server (tools/test-city-live.cmd). The next descent's sheet reading loadoutOf is chain T-096's (noted there).

@@ -2,7 +2,7 @@
 id: T-035
 title: "Server chain hooks for characters: devnet deploy, sessions, the character view, transactions, the reveal crank, the descent calls"
 lane: chain
-status: review
+status: done
 owner: "nutsa"
 claimed: 2026-11-28 00:39 UTC
 touches: [server/src/chain/, server/test/chain/, server/scripts/]
@@ -29,3 +29,4 @@ Meets C5 (the chain routes and the hooks seam), C9 (sheetOf) and C10. Devnet dep
 - 2026-11-28 00:26 UTC: nutsa verified the reveal fix on this loan branch. The API caller and sweep share pending reveal and recommit work per character. The regression saw two sends before the fix and one after it. All 218 server tests and 1442 simulation checks passed. Pool account integration waits for CR-007. The lead integration branch already has the provisional T-034 builder at 04e0cc7. Devnet remains deferred.
 - 2026-11-28 00:42 UTC: nutsa aligned the server hooks and fake with the accepted CR-007 programme and regenerated IDL. Pool starts and retries use the canonical membership; records use the saved lock; voids get no credit. All 219 server tests ran with zero skips, and the 1491 simulation checks passed. The devnet demo remains deferred by the owner.
 - 2026-11-28 03:00 UTC: Konstantine+claude (integration for Nutsa): code on main with PR #27 (c13796f); server 284/284 on main. Stays in review: the DoD's devnet run is deferred by the owner (Nutsa's notes). Net's CR-004 side (relay passes roomPool's poolId) is on main, so the hooks now light up with no net edit.
+- 2026-11-28 19:21 UTC: Review sweep (lead): code on main (PR #27); the server chain tests pass on the fake chain. Only the devnet script run is left: moved to T-011.

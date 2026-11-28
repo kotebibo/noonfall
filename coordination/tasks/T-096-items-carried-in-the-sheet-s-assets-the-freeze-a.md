@@ -21,3 +21,4 @@ Meets C9, C10 and C16. sheetOf lists the item assets a character carries (its lo
 ## Notes
 
 Milestone M3. Design: Ghosts and Remains (rule 21), Item Assets.
+- Review sweep (lead), acceptance left from client T-103: the next descent's sheet shows the city loadout's items and buttons (sheetOf reads loadoutOf).

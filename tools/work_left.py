@@ -41,8 +41,24 @@ def board() -> dict[str, tuple[str, str, str]]:
     """task id -> (lane, best status, owner) across every origin branch."""
     git("fetch", "--quiet", "origin")
     refs = [r for r in git("for-each-ref", "--format=%(refname)", "refs/remotes/origin").split() if not r.endswith("/HEAD")]
+    # A branch already merged into main says nothing main does not, and its old statuses would
+    # override main's newer ones (a task reopened on main still read "review" from old branches).
+    merged = {r.strip() for r in git("branch", "-r", "--merged", "origin/main", "--format=%(refname)").split()}
+    main_ref = "refs/remotes/origin/main"
+    refs = [main_ref] + [r for r in refs if r != main_ref and r not in merged]
     best: dict[str, tuple[str, str, str]] = {}
+    source: dict[str, tuple[str, str]] = {}  # task id -> (ref, file) its status was read from
     seen: dict[str, str] = {}  # blob sha -> text: most task files are identical across branches
+    times: dict[tuple[str, str], int] = {}
+
+    def changed(ref: str, f: str) -> int:
+        """When ref last changed file f (seconds), so newer information wins over a higher status."""
+        key = (ref, f)
+        if key not in times:
+            out = git("log", "-1", "--format=%ct", ref, "--", f).strip()
+            times[key] = int(out) if out else 0
+        return times[key]
+
     for ref in refs:
         for line in git("ls-tree", ref, "coordination/tasks/").splitlines():
             parts = line.split(None, 3)
@@ -61,9 +77,16 @@ def board() -> dict[str, tuple[str, str, str]]:
             if not st or not ln:
                 continue
             new = (ln.group(1), st.group(1), ow.group(1).strip() if ow else "")
-            old = best.get(m.group(1))
-            if old is None or RANK.get(new[1], 0) > RANK.get(old[1], 0):
-                best[m.group(1)] = new
+            tid = m.group(1)
+            old = best.get(tid)
+            if old is None:
+                best[tid], source[tid] = new, (ref, f)
+            elif new[1] != old[1]:
+                # An unmerged branch overrides main (or another branch) only where it changed the
+                # task more recently, so a claim on a feature branch shows and a stale one does not.
+                o_ref, o_file = source[tid]
+                if changed(ref, f) > changed(o_ref, o_file):
+                    best[tid], source[tid] = new, (ref, f)
     return best
 
 

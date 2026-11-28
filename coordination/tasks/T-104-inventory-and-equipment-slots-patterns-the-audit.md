@@ -2,7 +2,7 @@
 id: T-104
 title: "Inventory and equipment: slots, patterns, the audit preview, weight and wear"
 lane: client
-status: review
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 04:34 UTC
 touches: [game/scenes/city/, game/scenes/hud/]
@@ -27,3 +27,4 @@ Built on the stand-in, ready for review: `equipment_panel.gd` (the eight slots w
 
 Waits on: sim T-084 (the equipment entries and patterns in `items.json`, `bands.json` `gear`, `Budget.audit` and `docs/vectors/audit.json`, the delver's gear change field, the `gear_change` event) and T-086 (`wear`); net T-093 (the registry's wear, repairs and salvage). The DoD's "same audit result as Budget.audit" is met by construction once T-084 lands: the preview then shows the sim's verdict.
 - 2026-11-28 04:37 UTC: On the stand-in: equipment, audit preview, forge, HUD gear channel; waits on sim T-084/T-086 and net T-093
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #53); the audit preview calls Budget.audit now that T-084 is on main, and the live check holds the preview's code equal to the server's.
