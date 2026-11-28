@@ -180,10 +180,16 @@ fn one_living_character_per_wallet() {
     let mut w = World::new();
     let ana = w.wallet();
     let ben = w.wallet();
+    let stale_roll = w.roll_ix(&ana.pubkey(), 0);
     let first = w.roll(&ana).unwrap();
+    let balance = w.lamports(&ana.pubkey());
 
-    // The next roll would take index 1, but the wallet still has a living character.
-    refused(w.roll(&ana).map(|_| vec![]), NoonfallError::HasLivingCharacter);
+    // A transaction prepared before the first roll still points at the now occupied index 0.
+    // Both it and a fresh request for index 1 must fail before allocating a character.
+    let next_roll = w.roll_ix(&ana.pubkey(), 1);
+    refused(w.send_as(stale_roll, &ana), NoonfallError::HasLivingCharacter);
+    refused(w.send_as(next_roll, &ana), NoonfallError::HasLivingCharacter);
+    assert_eq!(w.lamports(&ana.pubkey()), balance, "no rent was charged");
     let record = w.wallet_record(&ana.pubkey());
     assert_eq!((record.living, record.characters), (first, 1));
     assert!(w.svm.get_account(&character_pda(&asset_pda(&ana.pubkey(), 1))).is_none(), "nothing was created");
