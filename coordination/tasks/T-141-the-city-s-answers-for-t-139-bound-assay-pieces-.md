@@ -2,7 +2,7 @@
 id: T-141
 title: "The city's answers for T-139: bound, assay pieces, finds by name, 503 on the temple, the real Budget.audit and the Tithe view"
 lane: net
-status: in-progress
+status: review
 owner: "alex+codex"
 claimed: 2026-11-28 21:16 UTC
 touches: [server/src/city/, server/test/city/]
@@ -25,3 +25,4 @@ C18: `year` remains the calendar year; `owedYear` identifies the year to which `
 The loadout editor has no run band, stats, essences or rites. It checks gear and relics against band V, the least restrictive band, and checks the rift's actual band when loadoutOf is called with a rift. The full Budget.audit port checks base, training, essence and rite budgets when supplied a sheet; Sim.create remains responsible for those checks on real descents. The present chain implementation does not call the city loadoutOf seam, so actual-band checking at descent depends on connecting that seam outside T-141's permitted paths.
 
 During a deferred-year debt, amount is the stored debt base, including the carried year; debt.amount includes any grace surcharge.
+- 2026-11-28 21:26 UTC: All six T-139 asks answered; Budget.audit ported (budget.json and audit.json vectors pass); 437 pass, 0 fail, 17 Godot skips
