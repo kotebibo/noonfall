@@ -3,7 +3,21 @@ name: ci
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "coordination/**"
+      - "docs/**"
+      - "**/*.md"
   pull_request:
+    paths-ignore:
+      - "coordination/**"
+      - "docs/**"
+      - "**/*.md"
+
+# Actions minutes are limited on a free private repo: a newer push to the same branch or pull
+# request cancels the run it makes stale, and paperwork-only commits (inbox, board, docs) run nothing.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   sim:
