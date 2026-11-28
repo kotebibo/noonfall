@@ -439,6 +439,24 @@
   "reuse": "fx/hollowmaw_tongue",
   "travel": "fx/hollowmaw_tongue"
  },
+ "boss:orc_overlord:cleave": {
+  "reuse": "boss:orc_warchief:cleave"
+ },
+ "boss:orc_overlord:loom": {
+  "reuse": "boss:orc_warchief:loom"
+ },
+ "boss:orc_overlord:shaman_ward": {
+  "reuse": "boss:orc_warchief:shaman_ward"
+ },
+ "boss:orc_overlord:skull_splitter": {
+  "reuse": "boss:orc_warchief:skull_splitter"
+ },
+ "boss:orc_overlord:war_banner": {
+  "reuse": "boss:orc_warchief:war_banner"
+ },
+ "boss:orc_overlord:war_cry": {
+  "reuse": "boss:orc_warchief:war_cry"
+ },
  "boss:orc_warchief:cleave": {
   "anchor": "caster",
   "cast": "fx/orc_warchief_cleave",

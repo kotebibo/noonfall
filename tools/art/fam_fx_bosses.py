@@ -1874,6 +1874,9 @@ def build(only: list[str] | None = None) -> None:
                                               "note": "three false shapes on the wedge borders"})
     MAP.setdefault("boss:orc_warchief:shaman_ward", {"anchor": "target", "reuse": "fx/orc_ward",
                                                     "note": "on the channelling shaman for its 300 ticks"})
+    # The Orc Overlord (fam_overlord.py) strikes with the Warchief's moves: his keys reuse the Warchief's.
+    for k in [k for k in MAP if k.startswith("boss:orc_warchief:")]:
+        MAP.setdefault(k.replace("boss:orc_warchief:", "boss:orc_overlord:"), {"reuse": k})
     (OUT / "map_bosses.json").write_text(json.dumps(simids.rename_map_keys(MAP), indent=1, sort_keys=True) + "\n",
                                          encoding="utf-8")
     print(f"fam_fx_bosses: {len(STRIPS)} strips, {total} frames, {len(MAP)} map keys")

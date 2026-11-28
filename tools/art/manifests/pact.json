@@ -1,0 +1,226 @@
+{
+ "monster/pact_ember_lynx_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/pact_ember_lynx_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/pact_ember_lynx_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/pact_ember_lynx_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/pact_slate_wolf_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/pact_slate_wolf_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/pact_slate_wolf_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/pact_slate_wolf_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/pact_snow_hare_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/pact_snow_hare_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/pact_snow_hare_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/pact_snow_hare_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/pact_tar_bear_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/pact_tar_bear_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 1
+ },
+ "monster/pact_tar_bear_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/pact_tar_bear_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ }
+}

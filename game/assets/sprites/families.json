@@ -20,6 +20,7 @@
    "last_vigil",
    "likeness",
    "ocul",
+   "orc_overlord",
    "orc_warchief",
    "ser_halrec",
    "the_foreman"
@@ -37,6 +38,10 @@
   "beasts": [
    "manticore",
    "omen_crow",
+   "pact_ember_lynx",
+   "pact_slate_wolf",
+   "pact_snow_hare",
+   "pact_tar_bear",
    "ramhorn",
    "razorhound",
    "redbellow",
@@ -110,14 +115,15 @@
   ],
   "undead": [
    "barrow_knight",
+   "blood_thrall",
    "charnel_golem",
    "ghoul",
    "ghoul_thrall",
    "grave_regent",
    "gravefiend",
-   "ossuary_knight_lance",
-   "ossuary_knight_leech",
-   "ossuary_knight_ward",
+   "ossuary_knight",
+   "ossuary_knight_grey",
+   "ossuary_knight_white",
    "wraith"
   ]
  }
