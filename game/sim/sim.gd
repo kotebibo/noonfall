@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 19          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses)
+const SIM_VERSION := 20          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -58,6 +58,13 @@ var roams: Array[Dictionary] = []     # a Bell floor's roaming packs, one a zone
 var room_packs: Array[Dictionary] = []   # a Bell floor's room packs, for respawn (Monster Drops)
 var zones: Array[Dictionary] = []     # ground zones: {id, x, y, radius, until, status, slot} (Mire)
 var traps: Array[Trap] = []           # a Bell floor's traps (Hazards, traps.json)
+# open rifts in a Bell descent (Rift Rules, C1, C12, C13)
+var opening: Dictionary = {}          # the floor's scheduled opening: {rift, number, quake (Bell tick), x, y}, or {}
+var mouth_open: bool = false          # the mouth stands at the anchor, until the floor closes
+var channel_ticks: int = 0            # the leader's channel at the mouth: 90 ticks take the party in
+var rift_runs: Array[Dictionary] = []    # {rift, number, opening, enterTick, clearTick, rolls, wx, wy}
+var _saved: Dictionary = {}           # the floor's place while the party is inside a rift
+var _left_floor_at: Array[int] = []   # [x, y] of the mouth, where the party comes back
 var telegraphs: Array[Dictionary] = []
 var events: Array[Dictionary] = []
 
@@ -231,9 +238,14 @@ func _build_compass(party: Array) -> Array:
 	return Floorgen.starts(_floor_built, seed, party_id, zones_of, tether)
 
 
-## The floor's packs (Floorgen.packs), in room order.
+## The floor's packs (Floorgen.packs), in room order; its scheduled rift opening (C12).
 func _fill_compass(players: int) -> void:
 	var f := Content.floor_by_number(floor)
+	var o := Seeds.opening(seed, f, rift_cooldown)
+	var anchors: Array = layout.get("anchors", [])
+	if not String(o["rift"]).is_empty() and not anchors.is_empty() and Content.table("rifts").has(String(o["rift"])):
+		var a: Dictionary = anchors[int(o["anchor_draw"]) % anchors.size()]
+		opening = {"rift": String(o["rift"]), "number": int(o["number"]), "quake": int(o["quake_tick"]), "x": int(a["x"]), "y": int(a["y"])}
 	var by_pack := {}
 	for p: Dictionary in Floorgen.packs(_floor_built, f, seed, players):
 		var m := Monster.spawn(_next_id, String(p["kind"]), int(p["x"]), int(p["y"]), players, "normal")
@@ -412,6 +424,206 @@ func _step_respawns() -> void:
 		emit({"type": "respawn", "pack": int(p["pack"]), "members": members.size()})
 
 
+## The floor's opening (Rift Rules, C12): at the quake's Bell tick the floor shakes for 90 ticks,
+## then a mouth stands at the anchor until the floor closes. A party that passed the gate after the
+## quake finds it standing. On the floor, the leader (the lowest living slot) holding Interact within
+## 24 px for 90 ticks takes every living member in, unless one is barred by their riftBells.
+func _step_opening(inputs: PackedByteArray) -> void:
+	var now := bell_offset + tick
+	var quake := int(opening["quake"])
+	if not mouth_open:
+		if now == quake:
+			emit({"type": "quake", "rift": String(opening["rift"]), "ticks": QUAKE_TICKS})
+		if now >= quake + QUAKE_TICKS:
+			mouth_open = true
+			emit({"type": "mouth", "rift": String(opening["rift"]), "x": int(opening["x"]), "y": int(opening["y"])})
+		return
+	if rift_now != 0 or _entered(String(opening["rift"])):
+		return
+	var leader := -1
+	for d in delvers:
+		if d.alive():
+			leader = d.slot
+			break
+	if leader < 0:
+		return
+	var d := delvers[leader]
+	var at := leader * SimInput.SIZE
+	var interact := at + SimInput.SIZE <= inputs.size() and (inputs[at + 2] & SimInput.INTERACT) != 0
+	var near := Geo.dist2_px(d.x, d.y, int(opening["x"]) << 16, int(opening["y"]) << 16) <= MOUTH_PX * MOUTH_PX
+	if not interact or not near:
+		channel_ticks = 0
+		return
+	if channel_ticks == 0:
+		var barred: Array[int] = []
+		for m in delvers:
+			if m.alive() and _barred(m, String(opening["rift"])):
+				barred.append(m.slot)
+		if not barred.is_empty():
+			emit({"type": "channel_refused", "rift": String(opening["rift"]), "slots": barred})
+			return
+	channel_ticks += 1
+	if channel_ticks >= CHANNEL_TICKS:
+		channel_ticks = 0
+		_enter_rift()
+
+
+## Rift Rules rule 3: a character enters rift r again only from Bell riftBells[r] + 4 (C9).
+func _barred(d: Delver, rift_id: String) -> bool:
+	var bells: Dictionary = d.sheet.get("riftBells", {})
+	return bells.has(rift_id) and bell < int(bells[rift_id]) + RIFT_BELLS
+
+
+func _entered(rift_id: String) -> bool:
+	for r in rift_runs:
+		if String(r["rift"]) == rift_id:
+			return true
+	return false
+
+
+## The party goes in whole (Rift Rules): the floor's place is kept as it stands, its clock runs, and
+## the rift is built in this party's own copy from child(floor seed, "rift:<number>:<opening>"),
+## scaled for the members who enter.
+func _enter_rift() -> void:
+	_saved = {}
+	for name in PLACE_FIELDS:
+		_saved[name] = get(name)
+	_saved["_layout_rng"] = _rng[Rng.STREAM_LAYOUT]
+	_saved["_spawns_rng"] = _rng[Rng.STREAM_SPAWNS]
+	_left_floor_at = [int(opening["x"]), int(opening["y"])]
+	var def: Dictionary = (Content.table("rifts")[String(opening["rift"])] as Dictionary).duplicate(true)
+	def["kind"] = "open"
+	monsters = []
+	projectiles = []
+	snares = []
+	braziers = []
+	doors = []
+	pillars = []
+	marks = []
+	telegraphs = []
+	trails = {}
+	zones = []
+	traps = []
+	roams = []
+	room_packs = []
+	_floor_built = {}
+	first_in = -1
+	seal_tick = -1
+	first_fire = -1
+	rift = def
+	var rift_seed := Seeds.child(seed, "rift:%d:0" % int(opening["number"]))
+	_rng[Rng.STREAM_LAYOUT] = Rng.stream(rift_seed, Rng.STREAM_LAYOUT)
+	_rng[Rng.STREAM_SPAWNS] = Rng.stream(rift_seed, Rng.STREAM_SPAWNS)
+	var entering := 0
+	for d in delvers:
+		if d.alive():
+			entering += 1
+	var starts := _build_map(entering)
+	var k := 0
+	for d in delvers:
+		if not d.alive():
+			continue
+		var start: Dictionary = starts[k] if k < starts.size() else {"x": 40, "y": 40}
+		d.x = int(start.get("x", 40)) << 16
+		d.y = int(start.get("y", 40)) << 16
+		d.rifts_entered.append(String(opening["rift"]))
+		k += 1
+	_fill_map(entering)
+	rift_now = int(opening["number"])
+	rift_runs.append({"rift": String(opening["rift"]), "number": rift_now, "opening": 0, "enterTick": tick, "clearTick": 0,
+			"rolls": null, "wx": 0, "wy": 0, "pulse": 0})
+	emit({"type": "rift_enter", "rift": String(opening["rift"])})
+
+
+## Inside an open rift (Rift Rules): the warden's death is the clear (a claim for the relay to
+## stamp its rolls); the rift stays 1,800 ticks, then returns the party to the mouth. From
+## min(seal, entry + room budget) + enrage time the rift collapses: every 30 ticks each living
+## delver takes fixed 10, 20, 30 ... until the clear.
+func _step_open_rift() -> void:
+	var run: Dictionary = rift_runs[rift_runs.size() - 1]
+	if int(run["clearTick"]) == 0:
+		var had := false
+		var alive := false
+		for m in monsters:
+			if _is_boss(m):
+				had = true
+				alive = alive or m.alive()
+				if not m.alive():
+					run["wx"] = m.x
+					run["wy"] = m.y
+		if had and not alive:
+			run["clearTick"] = tick
+			emit({"type": "claim", "kind": "warden", "rift": rift_now, "opening": 0})
+			return
+		var start := int(run["enterTick"]) + int(rift.get("room_budget", 3600))
+		if seal_tick >= 0:
+			start = mini(start, seal_tick)
+		var at := start + int(rift.get("enrage", 10800))
+		var c: Dictionary = rift.get("collapse", {})
+		var every := int(c.get("every", 30))
+		if tick >= at and (tick - at) % every == 0:
+			run["pulse"] = int(run["pulse"]) + 1
+			var amount := int(c.get("first", 10)) + int(c.get("step", 10)) * (int(run["pulse"]) - 1)
+			emit({"type": "collapse", "pulse": int(run["pulse"]), "amount": amount})
+			for d in delvers:
+				if d.alive():
+					_lose_hp(d, amount, -1, String(run["rift"]), true)
+		return
+	if tick >= int(run["clearTick"]) + RIFT_STAYS:
+		_leave_rift()
+
+
+## Back through the mouth: the floor's place as the party left it, everyone living at the anchor.
+func _leave_rift() -> void:
+	var left := String(rift_runs[rift_runs.size() - 1]["rift"])
+	for name in PLACE_FIELDS:
+		set(name, _saved[name])
+	_rng[Rng.STREAM_LAYOUT] = _saved["_layout_rng"]
+	_rng[Rng.STREAM_SPAWNS] = _saved["_spawns_rng"]
+	_saved = {}
+	rift_now = 0
+	var k := 0
+	for d in delvers:
+		if not d.alive():
+			continue
+		d.cold = 0                 # the Rimehollow's stacks clear on leaving the rift
+		d.frozen_ticks = 0
+		d.x = (int(_left_floor_at[0]) + int(Floorgen.CLUSTER[k % Floorgen.CLUSTER.size()][0])) << 16
+		d.y = (int(_left_floor_at[1]) + int(Floorgen.CLUSTER[k % Floorgen.CLUSTER.size()][1])) << 16
+		k += 1
+	emit({"type": "rift_leave", "rift": left})
+
+
+## A warden's rolls arrive stamped (C13): applied only if this rift's warden is dead in this copy,
+## its rolls are not yet made and the party is still inside. The essence drops below 33, the relic
+## below 33, the riftkey below 66; the essence drops its orb where the warden fell (relics and
+## riftkeys become items in M3, C16).
+func _warden_roll(payload: PackedByteArray) -> void:
+	var number := payload.decode_u16(0)
+	var opened := payload[2]
+	var run: Dictionary = rift_runs[rift_runs.size() - 1] if not rift_runs.is_empty() else {}
+	if run.is_empty() or rift_now != number or int(run["number"]) != number or opened != int(run["opening"]) \
+			or int(run["clearTick"]) == 0 or run["rolls"] != null:
+		_ignore_stamp(STAMP_WARDEN_ROLL)
+		return
+	var rolls := {"essence": payload[3] < Seeds.ESSENCE_BELOW, "relic": payload[4] < Seeds.RELIC_BELOW, "riftkey": payload[5] < Seeds.RIFTKEY_BELOW}
+	run["rolls"] = rolls
+	emit({"type": "warden_roll", "rift": String(run["rift"]), "essence": rolls["essence"], "relic": rolls["relic"], "riftkey": rolls["riftkey"]})
+	if bool(rolls["essence"]):
+		for m in monsters:
+			if _is_boss(m) and not m.alive() and m.def.has("essence"):
+				_drop_orb(m, -1)
+				break
+
+
+func _rift_results() -> Array:
+	var out: Array = []
+	for r in rift_runs:
+		out.append({"rift": String(r["rift"]), "opening": int(r["opening"]), "enterTick": int(r["enterTick"]),
+				"clearTick": int(r["clearTick"]), "rolls": r["rolls"]})
+	return out
+
+
 ## One tick of a field counter (Hazards: one stack frame for every field): exposed, it rises by
 ## `gain` every `gain_every` ticks to the field's max; sheltered, it falls by its loss every
 ## `loss_every` ticks to 0. Returns the new count.
@@ -580,6 +792,16 @@ func _step_trails() -> void:
 
 
 ## A kill's experience (Levelling and Experience).
+
+const PLACE_FIELDS: Array[String] = ["grid", "layout", "arena_w", "arena_h", "monsters", "projectiles", "snares", "braziers",
+		"doors", "first_in", "seal_tick", "first_fire", "pillars", "marks", "telegraphs", "trails", "zones", "traps", "roams",
+		"room_packs", "rift", "_floor_built"]
+const CHANNEL_TICKS := 90
+const QUAKE_TICKS := 90
+const MOUTH_PX := 24              # the leader channels within 24 px of the two-tile mouth
+const RIFT_STAYS := 1800          # after the clear the rift stays open, then returns the party
+const RIFT_BELLS := 4             # rift r is entered again only from Bell riftBells[r] + 4
+
 
 ## True for a Bell descent (C1), false for a rift run.
 func bell_descent() -> bool:
@@ -1092,7 +1314,7 @@ func _warden_loot(m: Monster, killer: Delver) -> void:
 func _step_items() -> void:
 	var touch := (ItemDrop.RADIUS + Delver.RADIUS) * (ItemDrop.RADIUS + Delver.RADIUS)
 	for it in items:
-		if it.held or not it.on_ground:
+		if it.held or not it.on_ground or it.place != rift_now:
 			continue
 		for d in delvers:
 			if d.alive() and (it.owner < 0 or it.owner == d.slot) and Geo.dist2_px(d.x, d.y, it.x, it.y) <= touch:
@@ -1142,6 +1364,8 @@ func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) 
 	if bell_descent() and bell_offset + tick + 1 >= close_tick:
 		_noonfall()
 		return
+	if not opening.is_empty():
+		_step_opening(inputs)
 	for d in delvers:
 		var at := d.slot * SimInput.SIZE
 		if at + SimInput.SIZE <= inputs.size() and SimInput.valid(inputs, at):
@@ -1155,9 +1379,11 @@ func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) 
 		for m in monsters:
 			Ai.step(self, m)
 	_step_trails()
-	if bell_descent():
+	if bell_descent() and rift_now == 0:
 		_step_roams()
 		_step_respawns()
+	if rift_now > 0:
+		_step_open_rift()
 	_step_marks()
 	_step_orbs()
 	_step_items()
@@ -1200,6 +1426,8 @@ func _apply_stamps(stamps: PackedByteArray) -> void:
 					_salt = payload
 				else:
 					_ignore_stamp(kind)
+			STAMP_WARDEN_ROLL:
+				_warden_roll(payload)
 			STAMP_ABSENT:
 				var slot := payload[0]
 				if slot < delvers.size() and payload[1] <= 1:
@@ -1268,7 +1496,8 @@ func result() -> Dictionary:
 	return {
 		"outcome": OUTCOME_NAMES[outcome], "ticks": tick, "clearTick": clear_tick, "deaths": deaths,
 		"bossHp": boss_hp, "delvers": per_delver, "items": _item_results(),
-		"bell": bell, "floor": floor, "opening": null, "rifts": [], "idle": false, "ignoredStamps": ignored_stamps,
+		"bell": bell, "floor": floor, "opening": null if opening.is_empty() else {"rift": String(opening["rift"]), "quakeTick": int(opening["quake"])},
+		"rifts": _rift_results(), "idle": false, "ignoredStamps": ignored_stamps,
 	}
 
 
@@ -1425,6 +1654,28 @@ func state_hash() -> PackedByteArray:
 		w.i(int(mk["y"]))
 		w.i(int(mk["land"]))
 		w.i(int(mk["by"]))
+	w.b(mouth_open)
+	w.i(channel_ticks)
+	w.i(rift_now)
+	w.i(rift_runs.size())
+	for r in rift_runs:
+		w.i(int(r["number"]))
+		w.i(int(r["enterTick"]))
+		w.i(int(r["clearTick"]))
+		w.i(int(r["pulse"]))
+		var rolls: Variant = r["rolls"]
+		w.i(-1 if rolls == null else (1 if bool(rolls["essence"]) else 0) + (2 if bool(rolls["relic"]) else 0) + (4 if bool(rolls["riftkey"]) else 0))
+	if not _saved.is_empty():
+		# The floor kept aside while the party is inside: it still decides what comes after.
+		for m: Monster in _saved["monsters"]:
+			m.write_state(w)
+		for t: Trap in _saved["traps"]:
+			t.write_state(w)
+		for r in _saved["roams"]:
+			w.i(int(r["at"]))
+			w.i(int(r["dead_at"]))
+		for p in _saved["room_packs"]:
+			w.i(int(p["next"]))
 	for d in delvers:
 		d.write_state(w)
 	# every other entity in id order: each list is in id order, so merge them
@@ -1447,7 +1698,7 @@ func state_hash() -> PackedByteArray:
 func orbs_for(slot: int) -> Array[Orb]:
 	var out: Array[Orb] = []
 	for o in orbs:
-		if o.open_to(slot):
+		if o.open_to(slot) and o.place == rift_now:
 			out.append(o)
 	return out
 
@@ -2134,7 +2385,7 @@ func _monster_fell(m: Monster, killer: Delver) -> void:
 				add.state = Monster.ST_DEAD
 				free_slot_of(add)
 				emit({"type": "death", "target": add.id, "by": -1})
-		if m.def.has("loot"):
+		if m.def.has("loot") and rift_now == 0:
 			_warden_loot(m, killer)
 
 
@@ -2147,7 +2398,7 @@ func _essence_roll(m: Monster, killer: Delver) -> void:
 		return
 	var grade := int(m.def.get("grade", 9))
 	var bp := 50 if grade >= 7 else (100 if grade >= 4 else 200)
-	if sealed():
+	if sealed() or rift_now > 0:
 		bp *= RIFT_DROP_MULT
 	if rng(Rng.STREAM_LOOT).chance_bp(bp):
 		_drop_orb(m, killer.slot if sealed() and killer != null else -1)
@@ -2162,6 +2413,7 @@ func _drop_orb(m: Monster, owner: int) -> void:
 		return
 	var colour := String(colours[0] if colours.size() == 1 else colours[rng(Rng.STREAM_LOOT).below(colours.size())])
 	var o := Orb.drop(_next_id, essence, colour, owner, m.x, m.y)
+	o.place = rift_now
 	_next_id += 1
 	o.held = sealed() and spoils_end == 0
 	orbs.append(o)
@@ -2178,7 +2430,7 @@ func _emit_orb(o: Orb) -> void:
 func _step_orbs() -> void:
 	var touch := (Orb.RADIUS + Delver.RADIUS) * (Orb.RADIUS + Delver.RADIUS)
 	for o in orbs:
-		if o.held:
+		if o.held or o.place != rift_now:
 			continue
 		for d in delvers:
 			if d.alive() and o.open_to(d.slot) and Geo.dist2_px(d.x, d.y, o.x, o.y) <= touch and _can_absorb(d, o):
