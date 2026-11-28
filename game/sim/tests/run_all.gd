@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "6edc9b1af3cf4e0557f8ff2864ad756c8969a1f809c37f0f7b4599767aaae54d"
+const GOLDEN_HASH := "3ad320ccfc44c63ca55fba108c0fba64d941ee938936a892c0a26ec15a3f11f2"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -2976,6 +2976,7 @@ func _test_no_slice_ids() -> void:
 			ids[String(room["id"])] = true
 	for key in Sheet.KEYS:
 		ids.erase(key)          # C9's field names ("attuned") are the contract's words, not content
+	ids.erase("mimic")          # and C1 M3's chest event field
 	var dir := DirAccess.open("res://sim")
 	var found: Array[String] = []
 	for file in dir.get_files():
@@ -5342,6 +5343,145 @@ func _test_relic_quickening() -> void:
 	sim.tick = Delver.SOUL_REGEN_EVERY * 10 - 1
 	sim.step(SimInput.neutral())
 	_eq(d.soul100, 0, "no soul regeneration under Lethargy")
+
+
+## A Bell descent of Floor 2 from the example Bell, `offset` ticks in.
+static func _bell_config_two(sheets: Array, offset: int) -> Dictionary:
+	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
+	var party: Array = []
+	for slot in sheets.size():
+		party.append({"slot": slot, "sheet": sheets[slot]})
+	return {"seed": Seeds.floor_seed(bs, 2), "party_seed": Seeds.party_seed(bs, String(sheets[0]["asset"])), "floor": 2,
+			"bell": EXAMPLE_BELL, "bell_offset": offset, "tether": true, "rift_cooldown": 0, "next_seeds": [], "party": party}
+
+
+## Holds Interact still on chest `c` with slot 0 for `ticks` ticks (the others neutral).
+static func _open(sim: Sim, c: Chest, ticks: int) -> Array:
+	var d := sim.delvers[0]
+	d.x = c.x
+	d.y = c.y + (6 << 16)
+	var seen: Array = []
+	for _k in ticks:
+		var row := SimInput.pack(0, 0, SimInput.INTERACT, 0)
+		for _o in sim.delvers.size() - 1:
+			row += SimInput.neutral()
+		sim.step(row)
+		seen.append_array(sim.events)
+	return seen
+
+
+## Chests (floors.json chest, Floor 1's Cache): one in each zone's Cache room, the same for every
+## party of the Bell; Interact held still 30 ticks opens it, spilling 60 shards and a ration;
+## moving or damage breaks the opening; a piece at its chance, listed in C11 items with its holder.
+func _test_chests() -> void:
+	var f := Content.floor_by_number(1)
+	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
+	var built := Floorgen.build(f, Seeds.floor_seed(bs, 1))
+	var placed := Floorgen.chests(built, f, Seeds.floor_seed(bs, 1))
+	_eq(placed.size(), 4, "a chest in each of the four zones")
+	var in_cache := true
+	for p: Dictionary in placed:
+		var zone: Dictionary = built["zones"][String(p["zone"])]
+		in_cache = in_cache and int(zone["cache"]) == int(p["room"]) and int(p["room"]) != int(zone["far"]) and not bool(p["cursed"])
+	_check(in_cache, "in its Cache room, never the far room")
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1")], 0))
+	var other := Sim.create(_bell_config([_bare("ranger_b1")], 0))
+	_eq([sim.chests.size(), sim.chests.map(func(c: Chest) -> Array: return [c.x, c.y])], [4, other.chests.map(func(c: Chest) -> Array: return [c.x, c.y])],
+			"every party of the Bell finds the same chests")
+	var c: Chest = sim.chests.filter(func(k: Chest) -> bool: return k.mimic < 0)[0]
+	sim.monsters.clear()
+	var d := sim.delvers[0]
+	_open(sim, c, 20)
+	sim.step(SimInput.pack(1, 0, SimInput.INTERACT, 0) + SimInput.neutral())
+	_eq([d.open_ticks, c.opened], [0, false], "moving breaks the opening")
+	_open(sim, c, 10)
+	sim._lose_hp(d, 1, -1, "test", false)
+	_eq(d.open_ticks, 0, "and so does damage")
+	d.torch_burning = true
+	var seen := _open(sim, c, 30)
+	_check(c.opened and _of(seen, "chest").size() == 1 and not bool(_of(seen, "chest")[0]["mimic"]), "30 ticks of Interact held still open it")
+	_check(not d.torch_lit, "and Interact beside a chest never lights the torch")
+	_check(_of(seen, "shard").any(func(e: Dictionary) -> bool: return int(e["value"]) == 60), "it spills 60 shards")
+	_check(sim.ground().any(func(g: Dictionary) -> bool: return String(g["item"]) == "ration") or d.held_count("ration") > 2, "and a ration")
+	var rations := d.held_count("ration")
+	for _k in 3:
+		sim.step(SimInput.neutral_row(2))
+	_eq(d.held_count("ration"), rations + (1 if rations == 2 else 0), "touched, the ration goes into the pack")
+	_eq(sim.chest_view().size(), 3, "the view lists the three chests still shut")
+	# A piece at its chance (forced here), listed in C11 with its holder and its weight carried.
+	var spec: Dictionary = f["chest"]["piece"]
+	var chance := int(spec["chance"])
+	spec["chance"] = 100
+	var c2: Chest = sim.chests.filter(func(k: Chest) -> bool: return not k.opened and k.mimic < 0)[0]
+	_open(sim, c2, 30)
+	spec["chance"] = chance
+	var piece: Array = sim.items.filter(func(it: ItemDrop) -> bool: return not it.pattern.is_empty())
+	_check(piece.size() == 1 and (piece[0] as ItemDrop).tier == 1 and (spec["from"] as Array).has((piece[0] as ItemDrop).item),
+			"a tier-1 piece of a listed entry and pattern")
+	for _k in 3:
+		sim.step(SimInput.neutral_row(2))
+	var found := sim.result()["items"] as Array
+	_check(found.size() == 1 and int(found[0]["holder"]) == 0 and int(found[0]["tier"]) == 1 and found[0].has("pattern"),
+			"C11 lists the find with its pattern, tier and holder")
+	_eq(d.found_grams, Budget.piece_grams({"id": (piece[0] as ItemDrop).item, "pattern": (piece[0] as ItemDrop).pattern}), "and its weight is carried")
+
+
+## Floor 2's barrow chests (the Barrowfields): double shards (300 to 600) and +5 curse stacks on the
+## opener, by MR as every curse; a draught taken only under its carry limit.
+func _test_barrow_chests() -> void:
+	var sim := Sim.create(_bell_config_two([_bare("vanguard_b1")], 0))
+	var west := Floorgen.ZONES.find("west")
+	var barrow: Array = sim.chests.filter(func(k: Chest) -> bool: return k.zone == west)
+	_check(barrow.size() == 1 and (barrow[0] as Chest).cursed, "the Barrowfields' chest is cursed")
+	_check(sim.chests.filter(func(k: Chest) -> bool: return k.cursed).size() == 1, "and no other")
+	var c: Chest = barrow[0]
+	c.mimic = -1
+	sim.monsters.clear()
+	var d := sim.delvers[0]
+	var seen := _open(sim, c, 30)
+	_check(_of(seen, "shard").any(func(e: Dictionary) -> bool: return int(e["value"]) == 600), "double shards: 600")
+	_eq(d.curses, maxi(1, 5 * (100 - d.stat("MR") / 2) / 100), "+5 curse stacks on the opener, by MR")
+	d.pack = [{"id": "small_draught", "count": 6}]
+	_check(not sim._can_take(d, "medium_draught"), "six draughts of any kind fill the shared limit")
+	d.pack = [{"id": "small_draught", "count": 5}]
+	_check(sim._can_take(d, "medium_draught") and sim._can_take(d, "ration"), "five leave room")
+
+
+## The Mimic (Family - Constructs): a chest is one when below(100) < 2; it wakes as a delver begins to
+## open it, straight into its Snapping Lid (15 ticks, 60 piercing); Bite, Bite, Tongue (60, pulls 32
+## px); weak to blunt; it drops the chest's contents and its own shard.
+func _test_mimic() -> void:
+	var spec: Dictionary = Content.floor_by_number(1)["chest"]
+	var rate := int(spec["mimic"])
+	spec["mimic"] = 100
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1")], 0))
+	spec["mimic"] = rate
+	var c: Chest = sim.chests[0]
+	var m: Monster = sim.monsters.filter(func(k: Monster) -> bool: return k.id == c.mimic)[0]
+	_check(m.hidden and m.chest == c.id and m.x == c.x and m.y == c.y, "a hidden Mimic sits on the chest")
+	_eq([int(m.def["grade"]), m.max_hp, m.affinity("blunt")], [7, 160, 150], "grade 7, 160 HP, weak to blunt")
+	for o in sim.monsters.duplicate():
+		if o != m:
+			sim.monsters.erase(o)
+	var seen := _open(sim, c, 1)
+	_check(not m.hidden and _of(seen, "reveal").size() == 1 and m.state == Monster.ST_WINDUP and m.attack_index == Monster.ATTACK_OPENING,
+			"the first tick of opening wakes it into its Snapping Lid")
+	_check(_of(seen, "chest").size() == 1 and bool(_of(seen, "chest")[0]["mimic"]), "the chest event says it is a Mimic")
+	_eq([int(m.attack()["windup"]), int(m.attack()["damage"]), String(m.attack()["type"])], [15, 60, "piercing"], "15 ticks, 60 piercing")
+	_eq((m.attacks() as Array).map(func(a: Dictionary) -> String: return String(a["id"])), ["bite", "bite", "tongue"], "then Bite, Bite, Tongue")
+	var d := sim.delvers[0]
+	d.x = m.x + (60 << 16)
+	d.y = m.y
+	var before := d.x
+	sim.monster_hits(d, m, m.attacks()[2])
+	_eq((before - d.x) >> 16, 32, "the Tongue pulls 32 px, with no knockback")
+	d.hp = d.max_hp
+	sim.events.clear()
+	m.hp = 1
+	sim._hit_monster(d, m, 100)
+	var shards := _of(sim.events, "shard")
+	_check(shards.size() == 2, "it drops its own shard and the chest's")
+	_check(sim.items.any(func(it: ItemDrop) -> bool: return it.item == "ration"), "and the chest's ration")
 
 
 func _test_taunt() -> void:

@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 29          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve)
+const SIM_VERSION := 30          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -62,6 +62,7 @@ var room_packs: Array[Dictionary] = []   # a Bell floor's room packs, for respaw
 var zones: Array[Dictionary] = []     # ground zones: {id, x, y, radius, until, status, slot} (Mire)
 var traps: Array[Trap] = []           # a Bell floor's traps (Hazards, traps.json)
 var shards: Array[Shard] = []         # noonshards on the ground
+var chests: Array[Chest] = []         # a Bell floor's chests (floors.json chest)
 var flares: Array[Dictionary] = []    # thrown flares: {id, slot, x, y, lands, until}
 var summons: Array[Dictionary] = []   # delvers' summons: {id, owner, kind, x, y, hp, until, next, speed, damage, every, reach}
 var shard_rest: int = 0               # the party remainder of the split (Loot Rules)
@@ -291,6 +292,7 @@ func _fill_compass(players: int) -> void:
 		var entry: Dictionary = room_packs[by_pack[m.pack]]
 		(entry["makeup"] as Array).append([String(p["kind"]), int(p["x"]), int(p["y"])])
 		(entry["members"] as Array).append(m)
+	_place_chests(f, players)
 	for p: Dictionary in Floorgen.traps(_floor_built, f, seed):
 		var t := Trap.place(_next_id, String(p["kind"]), int(p["tx"]), int(p["ty"]))
 		_next_id += 1
@@ -665,6 +667,7 @@ func _enter_rift() -> void:
 	traps = []
 	roams = []
 	room_packs = []
+	chests = []
 	_floor_built = {}
 	first_in = -1
 	seal_tick = -1
@@ -1102,7 +1105,7 @@ func _step_trails() -> void:
 
 const PLACE_FIELDS: Array[String] = ["grid", "layout", "arena_w", "arena_h", "monsters", "projectiles", "snares", "braziers",
 		"doors", "first_in", "seal_tick", "first_fire", "pillars", "marks", "telegraphs", "trails", "zones", "traps", "roams",
-		"room_packs", "rift", "_floor_built"]
+		"room_packs", "rift", "_floor_built", "chests"]
 const CHANNEL_TICKS := 90
 const QUAKE_TICKS := 90
 const MOUTH_PX := 24              # the leader channels within 24 px of the two-tile mouth
@@ -1628,11 +1631,31 @@ func _step_items() -> void:
 		if it.place != rift_now:
 			continue
 		for d in delvers:
-			if d.alive() and not d.absent and (it.owner < 0 or it.owner == d.slot) and Geo.dist2_px(d.x, d.y, it.x, it.y) <= touch:
+			if d.alive() and not d.absent and (it.owner < 0 or it.owner == d.slot) and Geo.dist2_px(d.x, d.y, it.x, it.y) <= touch \
+					and _can_take(d, it.item):
 				it.on_ground = false
 				it.holder = d.slot
+				if Delver.CARRIED_KINDS.has(String(Content.item(it.item).get("kind", ""))):
+					d.add_item(it.item, 1)       # a good goes into the pack
+				elif not it.pattern.is_empty():
+					d.found_grams += Budget.piece_grams({"id": it.item, "pattern": it.pattern})
 				emit({"type": "pickup", "slot": d.slot, "item": it.item, "id": it.id, "x": it.x >> 16, "y": it.y >> 16})
 				break
+
+
+## A good is taken only under its carry limit (items.json carry; the draughts share theirs, limit).
+func _can_take(d: Delver, id: String) -> bool:
+	var def := Content.item(id)
+	var carry := int(def.get("carry", 0))
+	if not Delver.CARRIED_KINDS.has(String(def.get("kind", ""))) or carry <= 0:
+		return true
+	var shared := String(def.get("limit", ""))
+	var held := 0
+	for it in d.pack:
+		var other := Content.item(String(it["id"]))
+		if String(it["id"]) == id or (not shared.is_empty() and String(other.get("limit", "")) == shared):
+			held += int(it["count"])
+	return held < carry
 
 
 ## C11 items: every mintable item of the run, in entity id order, with the slot carrying it at
@@ -1640,7 +1663,8 @@ func _step_items() -> void:
 func _item_results() -> Array:
 	var out: Array = []
 	for it in items:
-		if int(Content.item(it.item).get("asset", 0)) != 1:
+		# C11 M3: pieces, relics, riftkeys and filled phials; goods go to the pack (C11 goods).
+		if it.pattern.is_empty() and not Sheet.ASSET_KINDS.has(String(Content.item(it.item).get("kind", ""))):
 			continue
 		var holder := it.holder if it.holder >= 0 and delvers[it.holder].alive() else -1
 		var e := {"id": it.item, "asset": null, "holder": holder}
@@ -2104,8 +2128,10 @@ func state_hash() -> PackedByteArray:
 	for d in delvers:
 		d.write_state(w)
 	# every other entity in id order: each list is in id order, so merge them
-	var lists: Array = [monsters, projectiles, orbs, snares, braziers, items, shards]
-	var at: Array[int] = [0, 0, 0, 0, 0, 0, 0]
+	var lists: Array = [monsters, projectiles, orbs, snares, braziers, items, shards, chests]
+	var at: Array[int] = []
+	at.resize(lists.size())
+	at.fill(0)
 	while true:
 		var pick := -1
 		for k in lists.size():
@@ -2154,6 +2180,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 		_step_gear(d, move)
 	elif (low & SimInput.INTERACT) != 0 and (d.prev_low & SimInput.INTERACT) == 0 and (high & SimInput.SKILL_PAGE) != 0:
 		_start_gear(d)
+	_step_chest(d, move, low)
 	_step_torch(d, move, low)
 	d.mend_target = _heal_target(d, d.active, aim) if String(d.active.get("kind", "")) == "heal" else -1
 	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row.
@@ -2840,6 +2867,10 @@ func kill_monster(m: Monster, slot: int) -> void:
 	free_slot_of(m)
 	emit({"type": "death", "target": m.id, "by": slot})
 	_monster_fell(m, delvers[slot] if slot >= 0 and slot < delvers.size() else null)
+	if m.chest >= 0:
+		for c in chests:
+			if c.id == m.chest:
+				_spill_chest(c, m.x, m.y, null)   # a Mimic drops its chest's contents
 	var split := m.trait_def("split")
 	if not split.is_empty() and not m.minion:
 		_split(m, split)
@@ -3165,6 +3196,133 @@ func _draw_in(sh: Shard) -> void:
 		sh.y += dy * step / len
 
 
+## Chests (floors.json chest): each in a zone's Cache room, a Mimic hidden on some (Floorgen.chests).
+func _place_chests(f: Dictionary, players: int) -> void:
+	var k := 0
+	for p: Dictionary in Floorgen.chests(_floor_built, f, seed):
+		var c := Chest.new()
+		c.id = _next_id
+		_next_id += 1
+		c.x = int(p["x"]) << 16
+		c.y = int(p["y"]) << 16
+		c.zone = Floorgen.ZONES.find(String(p["zone"]))
+		c.cursed = bool(p["cursed"])
+		chests.append(c)
+		if bool(p["mimic"]):
+			var m := Monster.spawn(_next_id, String(f.get("chest", {}).get("strain", "")), int(p["x"]), int(p["y"]), players, "normal")
+			_next_id += 1
+			m.pack = Floorgen.CHEST_PACK + k
+			m.chest = c.id
+			c.mimic = m.id
+			monsters.append(m)
+		k += 1
+
+
+## The unopened chest within reach of a delver (the lowest id), or null.
+func _chest_beside(d: Delver) -> Chest:
+	var reach := int(Content.floor_by_number(floor).get("chest", {}).get("reach", 16)) if bell_descent() else 16
+	for c in chests:
+		if not c.opened and Geo.dist2_px(d.x, d.y, c.x, c.y) <= reach * reach:
+			return c
+	return null
+
+
+## Opening a chest: Interact held still beside it for its open ticks, broken by moving, letting go or
+## damage. The first tick of an opening wakes a Mimic, which goes straight into its Opening Strike.
+func _step_chest(d: Delver, move: int, low: int) -> void:
+	var holding := (low & SimInput.INTERACT) != 0 and move == 0
+	if not holding:
+		d.open_chest = -1
+		d.open_ticks = 0
+		return
+	var c := _chest_beside(d)
+	if c == null:
+		d.open_chest = -1
+		d.open_ticks = 0
+		return
+	if c.mimic >= 0:
+		for m in monsters:
+			if m.id == c.mimic and m.alive():
+				c.opened = true
+				emit({"type": "chest", "id": c.id, "x": c.x >> 16, "y": c.y >> 16, "mimic": true})
+				if m.hidden:
+					Ai._ambush(self, m, d.slot)
+				return
+	if d.open_chest != c.id:
+		d.open_chest = c.id
+		d.open_ticks = 0
+	d.open_ticks += 1
+	if d.open_ticks >= int(Content.floor_by_number(floor).get("chest", {}).get("open_ticks", 30)):
+		d.open_chest = -1
+		d.open_ticks = 0
+		_spill_chest(c, c.x, c.y, d)
+
+
+## A chest's contents on the ground at x, y, from the loot stream (the party's luck): its shards (a
+## cursed chest's doubled, with its curse stacks on the opener), its goods, one good drawn from its
+## draws, and a piece at its chance, one tier higher at `higher`: an entry of `from` and one of its
+## patterns, both drawn.
+func _spill_chest(c: Chest, x: int, y: int, opener: Delver) -> void:
+	c.opened = true
+	var f := Content.floor_by_number(floor)
+	var spec: Dictionary = f.get("chest", {})
+	var zone_def: Dictionary = (f.get("zones", {}) as Dictionary).get(Floorgen.ZONES[c.zone], {})
+	var cursed: Dictionary = zone_def.get("cursed_chest", {}) if c.cursed else {}
+	emit({"type": "chest", "id": c.id, "x": c.x >> 16, "y": c.y >> 16, "mimic": c.mimic >= 0})
+	var worth := int(spec.get("shards", 0)) * int(cursed.get("shards_pct", 100)) / 100
+	if worth > 0:
+		shards.append(Shard.drop(_next_id, int(spec.get("grade", 9)), worth, x, y, rift_now))
+		emit({"type": "shard", "id": _next_id, "grade": int(spec.get("grade", 9)), "value": worth, "x": x >> 16, "y": y >> 16})
+		_next_id += 1
+	for g: Dictionary in spec.get("goods", []):
+		for _n in int(g.get("count", 1)):
+			_drop_item(String(g["id"]), x, y, -1, "")
+	var draws: Array = spec.get("draws", [])
+	if not draws.is_empty():
+		_drop_item(String(draws[rng(Rng.STREAM_LOOT).below(draws.size())]), x, y, -1, "")
+	var piece: Dictionary = spec.get("piece", {})
+	var from: Array = piece.get("from", [])
+	if not from.is_empty() and rng(Rng.STREAM_LOOT).below(100) < int(piece.get("chance", 0)):
+		var tier := int(piece.get("tier", 1)) + (1 if rng(Rng.STREAM_LOOT).below(100) < int(piece.get("higher", 0)) else 0)
+		var id := String(from[rng(Rng.STREAM_LOOT).below(from.size())])
+		var patterns: Array = (Content.item(id).get("patterns", {}) as Dictionary).keys()
+		patterns.sort()
+		if not patterns.is_empty():
+			_drop_item(id, x, y, -1, "", String(patterns[rng(Rng.STREAM_LOOT).below(patterns.size())]), tier)
+	if opener != null and not cursed.is_empty():
+		add_curse(opener, int(cursed.get("curse", 5)))
+
+
+## A tongue's pull (Family - Constructs, the Mimic): the struck delver is drawn up to `px` toward the
+## monster, stopping at its reach.
+func _pull(d: Delver, m: Monster, px: int) -> void:
+	var heading := Geo.heading(d.x, d.y, m.x, m.y)
+	var stop := (m.radius + Delver.RADIUS) * (m.radius + Delver.RADIUS)
+	var left := px
+	while left > 0 and d.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) > stop:
+		var step := mini(4, left)
+		left -= step
+		_shift(d, Fx.mul(Geo.cos_u(heading), step << 16), Fx.mul(Geo.sin_u(heading), step << 16))
+
+
+## Read-only views (C1 M3): the items lying where the party is, and the chests not yet opened (a
+## Mimic's among them: its tell is the client's to draw).
+func ground() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for it in items:
+		if it.on_ground and not it.held and it.place == rift_now:
+			out.append({"id": it.id, "item": it.item, "x": it.x >> 16, "y": it.y >> 16})
+	return out
+
+
+func chest_view() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for c in chests:
+		if not c.opened:
+			out.append({"id": c.id, "x": c.x >> 16, "y": c.y >> 16, "cursed": c.cursed})
+	return out
+
+
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
 ## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
 ## hungry, none starving; a quarter of it while any monster has the delver in its table.
@@ -3307,7 +3465,7 @@ func _beside_interactable(d: Delver) -> bool:
 			return true
 	if mouth_open and rift_now == 0 and Geo.dist2_px(d.x, d.y, int(opening["x"]) << 16, int(opening["y"]) << 16) <= MOUTH_PX * MOUTH_PX:
 		return true
-	return false
+	return _chest_beside(d) != null
 
 
 ## Flares (Light and Hunger): one lands 15 ticks after the throw and lights 240 px for 600 ticks;
@@ -3903,6 +4061,9 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool, 
 			d.using = ""
 			d.use_ticks = 0
 		d.torch_hold = 0
+		if d.open_chest >= 0:
+			d.open_chest = -1            # damage breaks a chest's opening
+			d.open_ticks = 0
 	var hit := {"type": "hit", "target": d.slot, "by": by_id, "amount": amount}
 	if fixed:
 		hit["fixed"] = true
@@ -3948,7 +4109,10 @@ func _damage_lands(st: Status, target: int) -> void:
 
 ## A monster's attack lands on a delver (Ai calls this on each active tick it hits).
 func monster_hits(d: Delver, m: Monster, atk: Dictionary) -> void:
-	if hurt_delver(d, int(atk.get("damage", 10)), m, String(atk.get("type", "slashing")), String(atk.get("hit", "light"))) and d.alive():
+	# A pull (the Mimic's Tongue) draws the delver in instead of pushing it away.
+	if hurt_delver(d, int(atk.get("damage", 10)), m, String(atk.get("type", "slashing")), String(atk.get("hit", "light")), 0 if atk.has("pull") else -1) and d.alive():
+		if atk.has("pull"):
+			_pull(d, m, int(atk["pull"]))
 		var rider: Dictionary = atk.get("rider", {})
 		if not rider.is_empty():
 			_afflict(d, String(rider.get("status", "")), int(rider.get("ticks", 0)), m.kind)

@@ -2,7 +2,7 @@
 id: T-085
 title: "Finds: chests and the Mimic, equipment and relic drops, and the first four-digit relics"
 lane: sim
-status: in-progress
+status: done
 owner: "Andria+Claude"
 claimed: 2026-11-28 07:04 UTC
 touches: [game/sim/loot.gd, game/sim/relics.gd, game/data/items.json, game/data/relics.json]
@@ -15,8 +15,8 @@ Meets C7 (relics.json: number, tier, primary number, audit value, cooldown, draw
 
 ## Definition of done
 
-- [ ] A Rimehollow clear with a relic roll lists the relic in result.json with its holder; a capped relic moves to the next entry
-- [ ] Tests for each relic's rule and for the reprieve
+- [x] A Rimehollow clear with a relic roll lists the relic in result.json with its holder; a capped relic moves to the next entry
+- [x] Tests for each relic's rule and for the reprieve
 
 ## Notes
 
