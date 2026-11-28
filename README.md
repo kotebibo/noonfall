@@ -46,10 +46,10 @@ godot --headless --path game -s res://sim/resim.gd -- --in docs/vectors/training
 
 | Path | What it is | Lane |
 |---|---|---|
-| `game/sim/`, `game/data/` | The deterministic simulation and its content data | sim |
-| `game/net/`, `server/src/net/` | Lockstep client, relay, verifier, HTTP API | net |
-| `programs/noonfall/`, `server/src/chain/` | The Solana program, pools and payouts | chain |
-| `game/scenes/`, `game/assets/`, `game/autoload/` | Everything the player sees and hears | client |
+| `game/sim/`, `game/data/`, `docs/vectors/` | The deterministic simulation, its content data and the shared vectors | sim |
+| `game/net/`, `server/` | Lockstep client, relay, verifier, HTTP API, city, the server's chain client | net |
+| `programs/noonfall/`, `target/idl/`, `docs/vectors/chain/` | The Solana program, its IDL and its vectors | chain |
+| `game/scenes/`, `game/assets/`, `game/autoload/`, `game/sim/pilot*.gd` | Everything the player sees and hears, the wallet bridge, the reference pilots | client |
 | `docs/`, `coordination/`, `tools/` | Contracts, setup, the task board, scripts | lead |
 
 ## How a result is verified
