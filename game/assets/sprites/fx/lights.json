@@ -281,6 +281,81 @@
    "power": 0.43,
    "radius": 36
   },
+  "fx/m4_anvil": {
+   "colour": "flame",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/m4_dread_howl": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/m4_dread_presence": {
+   "colour": "soul_light",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/m4_ferrun_exposed": {
+   "colour": "flame",
+   "power": 0.7,
+   "radius": 68
+  },
+  "fx/m4_firedamp": {
+   "colour": "flame",
+   "power": 0.82,
+   "radius": 76
+  },
+  "fx/m4_firedamp_ring": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/m4_lord_rise": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 92
+  },
+  "fx/m4_monster_sealed": {
+   "colour": "frost",
+   "power": 0.51,
+   "radius": 48
+  },
+  "fx/m4_monster_sealed_hold": {
+   "colour": "frost",
+   "power": 0.48,
+   "radius": 44
+  },
+  "fx/m4_stele": {
+   "colour": "soul_light",
+   "power": 0.48,
+   "radius": 44
+  },
+  "fx/m4_upgrade": {
+   "colour": "flame",
+   "power": 0.64,
+   "radius": 60
+  },
+  "fx/m4_word_burn": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 88
+  },
+  "fx/m4_word_burn_cast": {
+   "colour": "flame",
+   "power": 0.42,
+   "radius": 36
+  },
+  "fx/m4_word_fall": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/m4_word_stay": {
+   "colour": "soul_light",
+   "power": 0.65,
+   "radius": 60
+  },
   "fx/mimic_tongue": {
    "colour": "flame",
    "power": 0.55,
