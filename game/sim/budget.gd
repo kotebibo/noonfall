@@ -41,7 +41,7 @@ static func audit(sheet: Dictionary, band: int) -> String:
 		return "ERR_TRAINING"
 	for e: Dictionary in sheet.get("essences", []):
 		var def := Content.essence(String(e.get("id", "")))
-		var line: Dictionary = def.get("line", {})
+		var line := Content.essence_line(String(e.get("id", "")), String(e.get("colour", "")))
 		var net := 0
 		var pos := 0
 		for code: String in line:
@@ -49,8 +49,8 @@ static func audit(sheet: Dictionary, band: int) -> String:
 			net += v
 			pos += maxi(0, v)
 		var want := ESSENCE_NET[clampi(int(def.get("grade", 9)), 1, 9)]
-		if String(def.get("kind", "normal")) == "warden":
-			want = want * 3 / 2
+		if String(def.get("kind", "normal")) == "warden" or (String(e.get("colour", "")) == "rainbow" and Content.has_warden_form(String(e.get("id", "")))):
+			want = want * 3 / 2         # a warden essence, or the warden form of a normal one
 		if net != want or pos > 2 * want:
 			return "ERR_ESSENCE"
 	var b: Dictionary = Content.table("bands").get(str(clampi(band, 1, 5)), {})

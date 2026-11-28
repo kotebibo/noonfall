@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 48          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman)
+const SIM_VERSION := 49          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -37,6 +37,8 @@ const SPOILS_OFFSET_PX := 16     # held orbs appear this far east of their owner
 const PACK_K := 50               # pack size: base x (100 + 50 x (players - 1)) / 100 (Party Scaling)
 const PACK_RING_PX := 20         # extra pack members stand on a ring of 8 this far from the spawn point
 const SLIME_SLOW_PCT := 20       # a slime tile: -20% move speed while on it (Hazards)
+const CRACK_ID := "cracked_wall"   # the Shaft's crack: its door and its device kind
+const BACK_DOOR_ID := "back_door"   # the drift's door into the lift hall, shut by the seal
 const SHARD_K := 60              # shard row: 100 + 60 x (players - 1) percent (Party Scaling)
 const SHARD_MULT := {"variant": 150, "named": 300, "warden": 3000, "lord": 10000}   # percent of the grade value
 
@@ -54,6 +56,7 @@ var doors: Array[Dictionary] = []   # the Rimehollow's doors: {id, x, y, w, h (t
 var first_in: int = -1           # the tick the first delver stepped into the arena
 var seal_tick: int = -1          # the tick the arena sealed
 var first_fire: int = -1         # the arena brazier lit at the seal, by the seed
+var crack: Dictionary = {}       # the Shaft's cracked wall: {side, x, y, w, h (tiles), cx, cy (the cache), mimic, seen, damage}
 var pillars: Array[Dictionary] = []   # {tx, ty, standing}: 2 x 2 tiles each
 var clouds: Array[Dictionary] = []    # Blackdamp's clouds: {id, x, y, radius, until}
 var lit_until: int = 0                # Firedamp lights the whole hall until this tick
@@ -699,6 +702,7 @@ func _enter_rift() -> void:
 	first_in = -1
 	seal_tick = -1
 	first_fire = -1
+	crack = {}
 	rift = def
 	var rift_seed := Seeds.child(seed, "rift:%d:%d" % [int(opening["number"]), int(opening.get("opening", 0))])
 	_rng[Rng.STREAM_LAYOUT] = Rng.stream(rift_seed, Rng.STREAM_LAYOUT)
@@ -1153,7 +1157,7 @@ func _step_trails() -> void:
 ## A kill's experience (Levelling and Experience).
 
 const PLACE_FIELDS: Array[String] = ["grid", "layout", "arena_w", "arena_h", "monsters", "projectiles", "snares", "braziers",
-		"doors", "first_in", "seal_tick", "first_fire", "pillars", "marks", "telegraphs", "trails", "zones", "traps", "roams",
+		"doors", "first_in", "seal_tick", "first_fire", "crack", "pillars", "marks", "telegraphs", "trails", "zones", "traps", "roams",
 		"room_packs", "rift", "_floor_built", "chests"]
 const CHANNEL_TICKS := 90
 const QUAKE_TICKS := 90
@@ -1289,8 +1293,33 @@ func _build_map(players: int) -> Array:
 		open.append([int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])])
 		rooms_view.append({"id": String(r["id"]), "x": int(r["x"]) * Grid.TILE, "y": int(r["y"]) * Grid.TILE,
 				"w": int(r["w"]) * Grid.TILE, "h": int(r["h"]) * Grid.TILE})
+	# The Shaft's side tunnel (Rift - The Verdigris Shaft): one of the map's cracked walls, a layout
+	# draw mod its count (west, north, east); its tunnel, seam chamber and drift are open floor
+	# behind the wall, and the cache is a Mimic when a second draw mod 4 is 0.
+	var hidden_view: Array = []
+	var cracks: Array = map.get("cracks", [])
+	var cracked := {}
+	if not cracks.is_empty():
+		var lay := rng(Rng.STREAM_LAYOUT)
+		var side := lay.below(cracks.size())
+		cracked = cracks[side]
+		var cr: Array = cracked["crack"]
+		var cache: Dictionary = rift.get("cache", {})
+		crack = {"side": side, "x": int(cr[0]), "y": int(cr[1]), "w": int(cr[2]), "h": int(cr[3]),
+				"cx": int(cracked["chest"][0]), "cy": int(cracked["chest"][1]),
+				"mimic": lay.below(maxi(1, int(cache.get("mimic", 4)))) == 0, "seen": false, "damage": 0}
+		for o: Array in cracked["open"]:
+			open.append([int(o[0]), int(o[1]), int(o[2]), int(o[3])])
+			hidden_view.append({"x": int(o[0]) * Grid.TILE, "y": int(o[1]) * Grid.TILE, "w": int(o[2]) * Grid.TILE, "h": int(o[3]) * Grid.TILE})
 	grid = Grid.from_open(w, h, open)
-	for door: Dictionary in map["doors"]:
+	var map_doors: Array = (map["doors"] as Array).duplicate()
+	if not cracked.is_empty():
+		var cr: Array = cracked["crack"]
+		var bk: Array = cracked["back"]
+		map_doors.append({"id": CRACK_ID, "x": int(cr[0]), "y": int(cr[1]), "w": int(cr[2]), "h": int(cr[3]),
+				"opens": {"broken": int(device(CRACK_ID).get("hp", 60))}})
+		map_doors.append({"id": BACK_DOOR_ID, "x": int(bk[0]), "y": int(bk[1]), "w": int(bk[2]), "h": int(bk[3]), "opens": "always"})
+	for door: Dictionary in map_doors:
 		var d := door.duplicate()
 		d["open"] = false
 		doors.append(d)
@@ -1321,6 +1350,8 @@ func _build_map(players: int) -> Array:
 			arena_fires.append(k)
 	first_fire = arena_fires[rng(Rng.STREAM_LAYOUT).below(arena_fires.size())] if not arena_fires.is_empty() else -1
 	layout = {"rooms": rooms_view, "doors": doors, "pillars": map["pillars"]}
+	if not hidden_view.is_empty():
+		layout["hidden"] = hidden_view       # the side tunnel's floor: drawn once the wall breaks
 	var row := int(map["spawn_row"])
 	var tunnel: Dictionary = map["rooms"][0]
 	var starts: Array = []
@@ -1374,6 +1405,92 @@ func _fill_map(players: int) -> void:
 	_next_id += 1
 	boss.pack = 0
 	monsters.append(boss)
+	_place_cache()
+
+
+## The seam chamber's cache (Rift - The Verdigris Shaft): one chest, a Mimic on the seeded 1 in 4,
+## else 600 shards by the party's shard row.
+func _place_cache() -> void:
+	var cache: Dictionary = rift.get("cache", {})
+	if crack.is_empty() or cache.is_empty():
+		return
+	var px := int(crack["cx"]) * Grid.TILE + Grid.TILE / 2
+	var py := int(crack["cy"]) * Grid.TILE + Grid.TILE / 2
+	var c := Chest.new()
+	c.id = _next_id
+	_next_id += 1
+	c.x = px << 16
+	c.y = py << 16
+	c.cache = int(cache.get("shards", 600)) * (100 + SHARD_K * (delvers.size() - 1)) / 100
+	chests.append(c)
+	if bool(crack["mimic"]):
+		c.cache = 0                  # the Mimic is the cache: its own kill is the reward
+		var m := Monster.spawn(_next_id, String(cache.get("strain", "")), px, py, delvers.size(), "normal")
+		_next_id += 1
+		m.pack = Floorgen.CHEST_PACK
+		m.chest = c.id
+		c.mimic = m.id
+		monsters.append(m)
+
+
+## The cracked wall's nearest point to a 16.16 position, 16.16.
+func _crack_nearest(x: int, y: int) -> Array[int]:
+	var x0 := (int(crack["x"]) * Grid.TILE) << 16
+	var y0 := (int(crack["y"]) * Grid.TILE) << 16
+	var x1 := ((int(crack["x"]) + int(crack["w"])) * Grid.TILE << 16) - 1
+	var y1 := ((int(crack["y"]) + int(crack["h"])) * Grid.TILE << 16) - 1
+	return [clampi(x, x0, x1), clampi(y, y0, y1)]
+
+
+## Noticing the crack: a delver within 24 px + 2 px per point of Sixth sense of the wall sees it,
+## and then the whole party does (the lowest slot is named).
+func _step_crack() -> void:
+	if bool(crack["seen"]):
+		return
+	var conf := device(CRACK_ID)
+	for d in delvers:
+		if not d.alive():
+			continue
+		var r := int(conf.get("notice", 24)) + int(conf.get("per_six", 2)) * maxi(0, d.stat("SIX"))
+		var p := _crack_nearest(d.x, d.y)
+		if Geo.dist2_px(d.x, d.y, p[0], p[1]) <= r * r:
+			crack["seen"] = true
+			emit({"type": "device", "id": CRACK_ID, "kind": CRACK_ID, "state": "shut", "slot": d.slot})
+			return
+
+
+## A melee strike that reaches the cracked wall: the weapon's hit with the stat step (no critical,
+## no armour), blunt counting double; the wall breaks at 60 and its door opens.
+func _strike_crack(d: Delver, pct: int, range_px: int, arc: int, line: bool) -> void:
+	if crack.is_empty():
+		return
+	var conf := device(CRACK_ID)
+	var hp := int(conf.get("hp", 60))
+	if int(crack["damage"]) >= hp:
+		return
+	var p := _crack_nearest(d.x, d.y)
+	var hit := false
+	if line:
+		hit = Ai.in_shape(_line_probe(d), {"shape": "line", "length": range_px, "width": int(d.weapon.get("heavy_width", 12))}, p[0], p[1])
+	else:
+		hit = Geo.in_arc(d.x, d.y, d.aim, p[0], p[1], range_px, arc)
+	if not hit:
+		return
+	var weapon_type := int(d.weapon.get("type", Combat.TYPE_SLASHING))
+	var amount := int(d.weapon.get("base", 10)) * pct / 100 * (100 + d.stat("STR") + Combat.type_bonus(weapon_type, d.stats)) / 100
+	if weapon_type == Combat.TYPE_BLUNT:
+		amount = amount * int(conf.get("blunt_pct", 200)) / 100
+	crack["damage"] = mini(hp, int(crack["damage"]) + maxi(Combat.MIN_DAMAGE, amount))
+	if int(crack["damage"]) >= hp:
+		emit({"type": "device", "id": CRACK_ID, "kind": CRACK_ID, "state": "broken", "slot": d.slot})
+
+
+## True when the arena seal shuts this door (its `shuts`: one door id, or a list).
+static func _seal_shuts(seal: Dictionary, id: String) -> bool:
+	var shuts: Variant = seal.get("shuts", "")
+	if shuts is Array:
+		return (shuts as Array).has(id)
+	return String(shuts) == id
 
 
 func _set_door(index: int, open: bool) -> void:
@@ -1475,12 +1592,14 @@ func _step_rift(inputs: PackedByteArray) -> void:
 		var door := doors[k]
 		if bool(door["open"]) or typeof(door["opens"]) != TYPE_DICTIONARY:
 			continue
-		if String(door["id"]) == String(seal.get("shuts", "")) and seal_tick >= 0:
+		if _seal_shuts(seal, String(door["id"])) and seal_tick >= 0:
 			continue
 		var rule: Dictionary = door["opens"]
 		var opens := true
 		if rule.has("clear"):
 			opens = opens and _room_clear(String(rule["clear"]))
+		if rule.has("broken"):
+			opens = opens and not crack.is_empty() and int(crack["damage"]) >= int(rule["broken"])
 		if rule.has("lit"):
 			for z in braziers:
 				if z.room == String(rule["lit"]) and not z.lit():
@@ -1498,7 +1617,7 @@ func _step_rift(inputs: PackedByteArray) -> void:
 	if seal_tick < 0 and first_in >= 0 and tick >= first_in + int(seal.get("after", 90)):
 		seal_tick = tick
 		for k in doors.size():
-			if String(doors[k]["id"]) == String(seal.get("shuts", "")):
+			if _seal_shuts(seal, String(doors[k]["id"])):
 				_set_door(k, false)
 		if first_fire >= 0:
 			braziers[first_fire].light(int(conf.get("burn", 1800)))
@@ -2194,6 +2313,11 @@ func state_hash() -> PackedByteArray:
 	w.i(first_in)
 	w.i(seal_tick)
 	w.i(first_fire)
+	if not crack.is_empty():
+		w.i(int(crack["side"]))
+		w.b(bool(crack["mimic"]))
+		w.b(bool(crack["seen"]))
+		w.i(int(crack["damage"]))
 	for p in pillars:
 		w.b(bool(p["standing"]))
 	w.i(marks.size())
@@ -2900,6 +3024,7 @@ func _delver_strike(d: Delver) -> void:
 			hit = Geo.in_arc(d.x, d.y, d.aim, m.x, m.y, range_px, arc)
 		if hit:
 			_hit_monster(d, m, pct, d.heavy, true, "", true, d.opener)
+	_strike_crack(d, pct, range_px, arc, line)
 	d.opener = false
 
 
@@ -3511,6 +3636,15 @@ func _step_chest(d: Delver, move: int, low: int) -> void:
 ## patterns, both drawn.
 func _spill_chest(c: Chest, x: int, y: int, opener: Delver) -> void:
 	c.opened = true
+	if c.cache >= 0:
+		# A rift's cache (the Shaft's seam chest): its shards only; a Mimic's cache holds nothing.
+		emit({"type": "chest", "id": c.id, "x": c.x >> 16, "y": c.y >> 16, "mimic": c.mimic >= 0})
+		if c.cache > 0:
+			var grade := int((rift.get("cache", {}) as Dictionary).get("grade", 9))
+			shards.append(Shard.drop(_next_id, grade, c.cache, x, y, rift_now))
+			emit({"type": "shard", "id": _next_id, "grade": grade, "value": c.cache, "x": x >> 16, "y": y >> 16})
+			_next_id += 1
+		return
 	var f := Content.floor_by_number(floor)
 	var spec: Dictionary = f.get("chest", {})
 	var zone_def: Dictionary = (f.get("zones", {}) as Dictionary).get(Floorgen.ZONES[c.zone], {})
@@ -4258,6 +4392,8 @@ func rift_clock() -> int:
 
 ## The Iron Barrow (Rift - The Iron Barrow): the lodestone pull, the basin and the drop-hammer.
 func _step_barrow(inputs: PackedByteArray) -> void:
+	if not crack.is_empty():
+		_step_crack()
 	var pull: Dictionary = Content.table("fields").get("lodestone_pull", {}) if (rift.get("fields", []) as Array).has("lodestone_pull") else {}
 	if not pull.is_empty():
 		_step_pull(pull)
@@ -4421,6 +4557,11 @@ func devices_view() -> Array[Dictionary]:
 	for dv: Dictionary in (rift.get("map", {}) as Dictionary).get("devices", []):
 		out.append({"id": String(dv.get("id", "")), "kind": String(dv.get("kind", "")), "x": int(dv["x"]) * Grid.TILE + Grid.TILE / 2,
 				"y": int(dv["y"]) * Grid.TILE + Grid.TILE / 2, "state": ""})
+	if not crack.is_empty() and bool(crack["seen"]):
+		# The cracked wall shows once noticed: shut, then broken.
+		out.append({"id": CRACK_ID, "kind": CRACK_ID, "x": int(crack["x"]) * Grid.TILE + int(crack["w"]) * Grid.TILE / 2,
+				"y": int(crack["y"]) * Grid.TILE + int(crack["h"]) * Grid.TILE / 2,
+				"state": "broken" if int(crack["damage"]) >= int(device(CRACK_ID).get("hp", 60)) else "shut"})
 	return out
 
 
@@ -4857,6 +4998,8 @@ func _drop_orb(m: Monster, owner: int) -> void:
 	if colours.is_empty():
 		return
 	var colour := String(colours[0] if colours.size() == 1 else colours[rng(Rng.STREAM_LOOT).below(colours.size())])
+	if _is_boss(m) and Content.has_warden_form(essence):
+		colour = "rainbow"           # a warden of an ordinary kind drops its essence's warden form
 	var o := Orb.drop(_next_id, essence, colour, owner, m.x, m.y)
 	o.place = rift_now
 	_next_id += 1
@@ -4908,17 +5051,16 @@ func free_slot(d: Delver) -> int:
 ## The checks of Essence Rules, in order: a free slot, a race the essence allows, and no skill
 ## the orb would grant already held.
 func _can_absorb(d: Delver, o: Orb) -> bool:
-	if free_slot(d) < 0:
-		return false
 	var def := Content.essence(o.essence)
 	var races: Array = def.get("races", [])
 	if not races.is_empty() and not races.has(d.race_id):
 		return false
+	if _upgrade_slot(d, o) >= 0:
+		return true                  # the one exception to No Duplicates: no free slot needed
+	if free_slot(d) < 0:
+		return false
 	var held := {}
-	for e: Dictionary in d.sheet.get("essences", []):
-		for skill in _skills(String(e["id"]), String(e["colour"])):
-			held[skill] = true
-	for e in d.absorbed:
+	for e in d.held_essences():
 		for skill in _skills(String(e["id"]), String(e["colour"])):
 			held[skill] = true
 	for skill in _skills(o.essence, o.colour):
@@ -4946,12 +5088,40 @@ static func _skill_id(skill: Dictionary) -> String:
 
 
 func _absorb(d: Delver, o: Orb) -> void:
-	var index := free_slot(d)
 	var grade := int(Content.essence(o.essence).get("grade", 9))
+	var up := _upgrade_slot(d, o)
+	if up >= 0:
+		# Upgrading (Warden and Floor-Lord Essences): the rainbow orb replaces the slot's normal
+		# version in place, its line and every active; this run's own entry changes colour, a
+		# sheet slot gains an entry naming it (C11 M4).
+		var done := false
+		for e in d.absorbed:
+			if int(e["slot"]) == up:
+				e["colour"] = o.colour
+				e["grade"] = grade
+				done = true
+		if not done:
+			d.absorbed.append({"slot": up, "id": o.essence, "colour": o.colour, "grade": grade})
+		d.lines_due = true
+		o.alive = false
+		emit({"type": "upgrade", "slot": d.slot, "essence": o.essence, "index": up})
+		return
+	var index := free_slot(d)
 	d.absorbed.append({"slot": index, "id": o.essence, "colour": o.colour, "grade": grade})
 	d.lines_due = true
 	o.alive = false
 	emit({"type": "absorb", "slot": d.slot, "essence": o.essence, "colour": o.colour, "index": index})
+
+
+## The slot a rainbow orb would upgrade: one holding the normal version of the same essence (its
+## warden form exists), else -1.
+func _upgrade_slot(d: Delver, o: Orb) -> int:
+	if o.colour != "rainbow" or not Content.has_warden_form(o.essence):
+		return -1
+	for e in d.held_essences():
+		if String(e["id"]) == o.essence and String(e["colour"]) != "rainbow":
+			return int(e["slot"])
+	return -1
 
 
 ## The spoils window opens: every held orb and item appears beside its owner (orbs to the east,

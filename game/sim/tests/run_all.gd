@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "b9bc353ec038243c3c125daefd1f8022055f7bc84608e36684e9ac9bffe913a1"
+const GOLDEN_HASH := "6d8015748a64d61f70d9fe1db98c7a016d8713e8d7aad7fddd5894066f7b707a"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft", "shaft_seam",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -6539,7 +6539,7 @@ func _test_verdigris_shaft() -> void:
 	sim.step(SimInput.neutral())
 	_eq(d.lamp_oil, 5399, "an open lamp burns a tick of oil a tick")
 	# The keg.
-	var keg := Sim._device_xy({"x": 8, "y": 45})
+	var keg := Sim._device_xy({"x": 17, "y": 45})
 	d.x = keg[0]
 	d.y = keg[1] + (12 << 16)
 	d.lamp_oil = 100
@@ -6547,7 +6547,7 @@ func _test_verdigris_shaft() -> void:
 		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
 	_eq(d.lamp_oil, 5400, "30 ticks at a keg refill it")
 	# The shutter, in the lift hall.
-	d.x = (3 * Grid.TILE + 60) << 16
+	d.x = (12 * Grid.TILE + 60) << 16
 	d.y = (1 * Grid.TILE + 200) << 16
 	for _k in 10:
 		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
@@ -6574,6 +6574,194 @@ func _test_verdigris_shaft() -> void:
 	Warden._begin(sim, w, fire)
 	Warden._tick_move(sim, w, fire, int(fire["telegraph"]))
 	_check(sim.clouds.is_empty() and sim.is_lit(d.x + (300 << 16), d.y), "Firedamp consumes its clouds and lights the hall for 60 ticks")
+
+
+## The open tiles reachable from a tile, as grid keys.
+static func _flood(g: Grid, start: Array) -> Dictionary:
+	var seen := {g.key(int(start[0]), int(start[1])): true}
+	var todo: Array = [start]
+	while not todo.is_empty():
+		var at: Array = todo.pop_back()
+		for step: Array in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
+			var nx := int(at[0]) + int(step[0])
+			var ny := int(at[1]) + int(step[1])
+			if not g.blocked(nx, ny) and not seen.has(g.key(nx, ny)):
+				seen[g.key(nx, ny)] = true
+				todo.append([nx, ny])
+	return seen
+
+
+func _test_shaft_seam() -> void:
+	# The side, a layout draw mod 3, and the cache, a second draw mod 4: every side and both caches occur.
+	var sides := {}
+	var mimics := {}
+	var plain_seed := -1
+	var mimic_seed := -1
+	for t in 40:
+		var probe := Sim.create({"seed": _seed(700 + t), "rift": 4, "party": _party(["vanguard_b1"] as Array[String])})
+		sides[int(probe.crack["side"])] = true
+		mimics[bool(probe.crack["mimic"])] = true
+		if bool(probe.crack["mimic"]) and mimic_seed < 0:
+			mimic_seed = 700 + t
+		if not bool(probe.crack["mimic"]) and plain_seed < 0:
+			plain_seed = 700 + t
+	_eq([sides.size(), mimics.size()], [3, 2], "the wall is west, north or east by the seed, and the cache is a Mimic on some seeds")
+	# Each side: the seam chamber is sealed off from the main path until its wall breaks, and its
+	# drift reaches the lift hall.
+	for t in 40:
+		var each := Sim.create({"seed": _seed(700 + t), "rift": 4, "party": _party(["vanguard_b1"] as Array[String])})
+		var k := int(each.crack["side"])
+		if not sides.has(k):
+			continue
+		sides.erase(k)
+		var chest := [int(each.crack["cx"]), int(each.crack["cy"])]
+		for door in each.doors.size():
+			each._set_door(door, String(each.doors[door]["id"]) != "cracked_wall" and String(each.doors[door]["id"]) != "back_door")
+		var shut_reach := _flood(each.grid, [25, 45])
+		_check(not shut_reach.has(each.grid.key(int(chest[0]), int(chest[1]))), "side %d: the cache is out of reach behind the wall" % k)
+		each.crack["damage"] = 60
+		for door in each.doors.size():
+			if String(each.doors[door]["id"]) == "cracked_wall":
+				each._set_door(door, true)
+		_check(_flood(each.grid, [25, 45]).has(each.grid.key(int(chest[0]), int(chest[1]))), "side %d: broken, the tunnel reaches the cache" % k)
+		for door in each.doors.size():
+			each._set_door(door, String(each.doors[door]["id"]) == "back_door")
+		_check(not _flood(each.grid, [25, 45]).has(each.grid.key(int(chest[0]), int(chest[1]))), "side %d: the wall whole, the sorting floor cannot reach it" % k)
+		_check(_flood(each.grid, [24, 6]).has(each.grid.key(int(chest[0]), int(chest[1]))), "side %d: the drift leads to the hall's back door" % k)
+	sides = {0: true, 1: true, 2: true}
+	var sim := Sim.create({"seed": _seed(plain_seed), "rift": 4, "party": _party(["vanguard_b1"] as Array[String])})
+	var d := sim.delvers[0]
+	var cr := sim.crack
+	var cache: Array[Chest] = sim.chests.filter(func(c: Chest) -> bool: return c.cache >= 0)
+	_eq([cache.size(), cache[0].cache, cache[0].mimic], [1, 600, -1], "solo, the seam chest holds 600 shards (the shard row at 100)")
+	for m in sim.monsters.duplicate():
+		sim.monsters.erase(m)
+	var tx := int(cr["x"]) * Grid.TILE
+	var ty := int(cr["y"]) * Grid.TILE
+	var wall_tile := [int(cr["x"]), int(cr["y"])]
+	_check(sim.grid.blocked(int(wall_tile[0]), int(wall_tile[1])), "the cracked wall is wall")
+	# Noticing: 24 px + 2 px per point of Sixth sense, from the room side.
+	var dir: Array = [[1, 0], [0, 1], [-1, 0]][int(cr["side"])]
+	var r := 24 + 2 * d.stat("SIX")
+	var face := sim._crack_nearest((tx + int(cr["w"]) * Grid.TILE / 2) << 16, (ty + int(cr["h"]) * Grid.TILE / 2) << 16)
+	var ex := (tx + int(cr["w"]) * Grid.TILE - 1) if int(dir[0]) > 0 else (tx if int(dir[0]) < 0 else face[0] >> 16)
+	var ey := (ty + int(cr["h"]) * Grid.TILE - 1) if int(dir[1]) > 0 else face[1] >> 16
+	d.x = (ex + int(dir[0]) * (r + 2)) << 16
+	d.y = (ey + int(dir[1]) * (r + 2)) << 16
+	sim.step(SimInput.neutral())
+	_check(not bool(sim.crack["seen"]), "beyond 24 + 2 x SIX px it is not seen")
+	d.x = (ex + int(dir[0]) * r) << 16
+	d.y = (ey + int(dir[1]) * r) << 16
+	sim.events.clear()
+	sim.step(SimInput.neutral())
+	var seen := sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "device" and e["kind"] == "cracked_wall")
+	_eq([bool(sim.crack["seen"]), seen.size(), String(seen[0]["state"]) if not seen.is_empty() else ""], [true, 1, "shut"], "within it the party sees the crack")
+	_check(sim.devices_view().any(func(v: Dictionary) -> bool: return v["id"] == "cracked_wall" and v["state"] == "shut"), "the crack shows in the devices view")
+	# Breaking: the weapon's hit with the stat step, blunt counting double; 60 breaks it.
+	d.x = (ex + int(dir[0]) * 8) << 16
+	d.y = (ey + int(dir[1]) * 8) << 16
+	d.aim = Geo.heading(d.x, d.y, face[0], face[1])
+	var wt := int(d.weapon.get("type", Combat.TYPE_SLASHING))
+	var hit := int(d.weapon.get("base", 10)) * (100 + d.stat("STR") + Combat.type_bonus(wt, d.stats)) / 100
+	if wt == Combat.TYPE_BLUNT:
+		hit *= 2
+	sim._strike_crack(d, 100, d.attack_range(), int(d.weapon.get("arc", 32)), false)
+	_eq(int(sim.crack["damage"]), mini(60, hit), "one light hit")
+	d.weapon = d.weapon.duplicate()
+	d.weapon["type"] = Combat.TYPE_BLUNT
+	sim._strike_crack(d, 100, d.attack_range(), int(d.weapon.get("arc", 32)), false)
+	var blunt := int(d.weapon.get("base", 10)) * (100 + d.stat("STR") + Combat.type_bonus(Combat.TYPE_BLUNT, d.stats)) / 100 * 2
+	_eq(int(sim.crack["damage"]), mini(60, mini(60, hit) + blunt), "a blunt hit counts double")
+	d.aim = (d.aim + 128) % 256
+	var before := int(sim.crack["damage"])
+	sim._strike_crack(d, 100, d.attack_range(), int(d.weapon.get("arc", 32)), false)
+	_eq(int(sim.crack["damage"]), before, "a swing facing away does not reach it")
+	d.aim = Geo.heading(d.x, d.y, face[0], face[1])
+	sim.events.clear()
+	while int(sim.crack["damage"]) < 60:
+		sim._strike_crack(d, 100, d.attack_range(), int(d.weapon.get("arc", 32)), false)
+	_check(sim.events.any(func(e: Dictionary) -> bool: return e["type"] == "device" and e["state"] == "broken"), "60 breaks it")
+	sim.step(SimInput.neutral())
+	_check(not sim.grid.blocked(int(wall_tile[0]), int(wall_tile[1])), "and the wall is open floor")
+	_check(sim.devices_view().any(func(v: Dictionary) -> bool: return v["id"] == "cracked_wall" and v["state"] == "broken"), "shown broken")
+	# The tunnel runs to the seam chamber and the drift to the hall's back door, always open.
+	var back: Array = sim.doors.filter(func(x: Dictionary) -> bool: return x["id"] == "back_door")
+	_check(back.size() == 1 and bool(back[0]["open"]), "the drift's back door is open")
+	# The cache spills its shards when opened.
+	var c := cache[0]
+	d.x = c.x
+	d.y = c.y + (6 << 16)
+	for _k in 30:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	var paid := sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "shard")
+	_eq([c.opened, paid.size(), int(paid[0]["value"]) if not paid.is_empty() else 0], [true, 1, 600], "the seam chest: 600 shards")
+	# The seal shuts either door into the arena.
+	var hall := Sim._device_xy({"x": 24, "y": 12})
+	d.x = hall[0]
+	d.y = hall[1]
+	for _k in 95:
+		sim.step(SimInput.neutral())
+	back = sim.doors.filter(func(x: Dictionary) -> bool: return x["id"] == "back_door")
+	var pump: Array = sim.doors.filter(func(x: Dictionary) -> bool: return x["id"] == "pump_hall")
+	_eq([sim.seal_tick >= 0, bool(back[0]["open"]), bool(pump[0]["open"])], [true, false, false], "the seal shuts the pump door and the back door")
+	# Three delvers: 600 x 220 / 100; a Mimic's cache is the Mimic and holds nothing more.
+	var trio := Sim.create({"seed": _seed(plain_seed), "rift": 4, "party": _party(["vanguard_b1", "striker_b1", "ranger_b1"] as Array[String])})
+	_eq(trio.chests.filter(func(x: Chest) -> bool: return x.cache >= 0)[0].cache, 1320, "three delvers: 1,320 shards")
+	var mim := Sim.create({"seed": _seed(mimic_seed), "rift": 4, "party": _party(["vanguard_b1"] as Array[String])})
+	var mc: Chest = mim.chests.filter(func(x: Chest) -> bool: return x.cache >= 0)[0]
+	var mm: Array = mim.monsters.filter(func(m: Monster) -> bool: return m.id == mc.mimic)
+	_eq([mc.cache, mm.size(), String(mm[0].kind) if not mm.is_empty() else ""], [0, 1, "mimic"], "the 1 in 4: the cache is a Mimic")
+	var shards_before := mim.shards.size()
+	mim.kill_monster(mm[0], 0)
+	_eq(mim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "shard" and int(e["value"]) == 600).size(), 0, "its death spills no cache shards")
+	_check(mim.shards.size() >= shards_before, "only its own kill's shard")
+	# The warden Burrow Gnome: x3/2 with Endurance making up 90 bp; the Foreman drops it rainbow.
+	var bp := {}
+	for row: Dictionary in Content.table("stats")["stats"]:
+		bp[String(row["code"])] = int(row["bp"])
+	var line := Content.essence_line("burrow_gnome", "rainbow")
+	var net := 0
+	var pos := 0
+	for code: String in line:
+		net += int(bp[code]) * int(line[code])
+		pos += maxi(0, int(bp[code]) * int(line[code]))
+	_eq([net, pos <= 180, int(Content.essence("burrow_gnome")["warden"]["rated"])], [90, true, 7], "the warden Burrow Gnome: 90 bp net, rated 7")
+	_eq(Content.essence_line("burrow_gnome", "brown"), Content.essence("burrow_gnome")["line"], "the brown orb keeps the normal line")
+	_eq(Sheet.check(_holding("vanguard_b1", [["burrow_gnome", "rainbow"]])), "", "a sheet may hold the warden form in rainbow")
+	_check(not Sheet.check(_holding("vanguard_b1", [["goblin", "rainbow"]])).is_empty(), "but not a rainbow with no warden form")
+	var fm := Sim.create({"seed": _seed(plain_seed), "rift": 4, "party": _party(["vanguard_b1"] as Array[String])})
+	var foreman: Monster = fm.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	fm.orbs.clear()
+	fm._drop_orb(foreman, -1)
+	_eq([fm.orbs.size(), fm.orbs[0].essence, fm.orbs[0].colour], [1, "burrow_gnome", "rainbow"], "the Foreman's roll gives the warden Burrow Gnome")
+	# Upgrading in place: a full delver holding the brown essence absorbs the rainbow orb into its slot.
+	var sheet := _holding("vanguard_b1", [["goblin", "green"], ["burrow_gnome", "brown"]])
+	sheet["level"] = 2
+	var up := _arena_sheets([sheet], [{"x": 100, "y": 100}], [_dummy(400, 250)])
+	var ud := up.delvers[0]
+	_eq(up.free_slot(ud), -1, "every slot is full")
+	var six := ud.stat("SIX")
+	var end := ud.stat("END")
+	var brown := Orb.drop(800, "burrow_gnome", "brown", -1, ud.x, ud.y)
+	up.orbs.append(brown)
+	up.step(SimInput.neutral())
+	_check(brown.alive, "a second brown orb passes through (No Duplicates)")
+	brown.alive = false
+	var rainbow := Orb.drop(801, "burrow_gnome", "rainbow", -1, ud.x, ud.y)
+	up.orbs.append(rainbow)
+	up.events.clear()
+	up.step(SimInput.neutral())
+	var ev := up.events.filter(func(e: Dictionary) -> bool: return e["type"] == "upgrade")
+	_eq([rainbow.alive, ev.size(), int(ev[0]["index"]) if not ev.is_empty() else -1, String(ev[0]["essence"]) if not ev.is_empty() else ""],
+			[false, 1, 1, "burrow_gnome"], "the rainbow orb upgrades slot 1 in place")
+	up.step(SimInput.neutral())
+	_eq([ud.stat("SIX") - six, ud.stat("END") - end, ud.held_essences().size(), String(ud.held_essences()[1]["colour"])], [4, 2, 2, "rainbow"],
+			"its line replaces the normal one (SIX +12 for +8, END +2), one slot still")
+	_eq(ud.descent_result()["essences"], [{"slot": 1, "id": "burrow_gnome", "colour": "rainbow", "grade": 9}], "C11: the upgrade names the filled slot in rainbow")
+	var again := Orb.drop(802, "burrow_gnome", "rainbow", -1, ud.x, ud.y)
+	up.orbs.append(again)
+	up.step(SimInput.neutral())
+	_check(again.alive, "a held warden form is not upgraded again")
 
 
 func _test_taunt() -> void:

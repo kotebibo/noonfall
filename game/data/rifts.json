@@ -607,33 +607,33 @@
     "room_budget": 3600,
     "enrage": 10800,
     "map": {
-      "w": 32,
+      "w": 50,
       "h": 74,
       "rooms": [
         {
           "id": "adit",
-          "x": 12,
+          "x": 21,
           "y": 55,
           "w": 8,
           "h": 18
         },
         {
           "id": "sorting_floor",
-          "x": 5,
+          "x": 14,
           "y": 39,
           "w": 22,
           "h": 14
         },
         {
           "id": "pump_room",
-          "x": 7,
+          "x": 16,
           "y": 21,
           "w": 18,
           "h": 16
         },
         {
           "id": "lift_hall",
-          "x": 3,
+          "x": 12,
           "y": 1,
           "w": 26,
           "h": 18
@@ -642,7 +642,7 @@
       "doors": [
         {
           "id": "adit_sorting",
-          "x": 15,
+          "x": 24,
           "y": 53,
           "w": 2,
           "h": 2,
@@ -652,7 +652,7 @@
         },
         {
           "id": "sorting_pump",
-          "x": 15,
+          "x": 24,
           "y": 37,
           "w": 2,
           "h": 2,
@@ -662,7 +662,7 @@
         },
         {
           "id": "pump_hall",
-          "x": 15,
+          "x": 24,
           "y": 19,
           "w": 2,
           "h": 2,
@@ -675,7 +675,7 @@
       "pillars": [],
       "solids": [
         [
-          15,
+          24,
           9,
           2,
           2
@@ -685,59 +685,59 @@
       "points": {
         "adit": [
           [
-            14,
+            23,
             58
           ],
           [
-            17,
+            26,
             58
           ],
           [
-            14,
+            23,
             63
           ],
           [
-            17,
+            26,
             63
           ]
         ],
         "sorting_floor": [
           [
-            8,
+            17,
             42
           ],
           [
-            23,
+            32,
             42
           ],
           [
-            8,
+            17,
             49
           ],
           [
-            23,
+            32,
             49
           ],
           [
-            15,
+            24,
             45
           ]
         ],
         "pump_room": [
           [
-            10,
+            19,
             24
           ],
           [
-            21,
+            30,
             24
           ],
           [
-            10,
+            19,
             33
           ],
           [
-            21,
+            30,
             33
           ]
         ]
@@ -773,36 +773,153 @@
           "id": "rack",
           "kind": "lamp_rack",
           "room": "adit",
-          "x": 16,
+          "x": 25,
           "y": 69
         },
         {
           "id": "sorting_keg",
           "kind": "oil_keg",
           "room": "sorting_floor",
-          "x": 8,
+          "x": 17,
           "y": 45
         },
         {
           "id": "pump_keg",
           "kind": "oil_keg",
           "room": "pump_room",
-          "x": 10,
+          "x": 19,
           "y": 28
+        }
+      ],
+      "cracks": [
+        {
+          "side": "west",
+          "crack": [
+            13,
+            49,
+            1,
+            2
+          ],
+          "open": [
+            [
+              9,
+              30,
+              4,
+              22
+            ],
+            [
+              5,
+              22,
+              10,
+              8
+            ],
+            [
+              12,
+              20,
+              2,
+              2
+            ]
+          ],
+          "back": [
+            12,
+            19,
+            2,
+            1
+          ],
+          "chest": [
+            9,
+            25
+          ]
+        },
+        {
+          "side": "north",
+          "crack": [
+            35,
+            37,
+            1,
+            2
+          ],
+          "open": [
+            [
+              35,
+              20,
+              4,
+              17
+            ],
+            [
+              39,
+              13,
+              10,
+              8
+            ]
+          ],
+          "back": [
+            38,
+            14,
+            1,
+            2
+          ],
+          "chest": [
+            43,
+            16
+          ]
+        },
+        {
+          "side": "east",
+          "crack": [
+            36,
+            49,
+            1,
+            2
+          ],
+          "open": [
+            [
+              37,
+              30,
+              4,
+              22
+            ],
+            [
+              35,
+              22,
+              10,
+              8
+            ],
+            [
+              36,
+              20,
+              2,
+              2
+            ]
+          ],
+          "back": [
+            36,
+            19,
+            2,
+            1
+          ],
+          "chest": [
+            40,
+            25
+          ]
         }
       ]
     },
     "seal": {
       "room": "lift_hall",
       "after": 90,
-      "shuts": "pump_hall"
+      "shuts": [
+        "pump_hall",
+        "back_door"
+      ]
     },
     "fields": [
       "dark"
     ],
     "devices": {
       "lamp_rack": {},
-      "oil_keg": {}
+      "oil_keg": {},
+      "cracked_wall": {}
     },
     "rule": "arena_seal",
     "rule_args": {},
@@ -813,7 +930,7 @@
     ],
     "warden": {
       "kind": "the_foreman",
-      "x": 256,
+      "x": 400,
       "y": 120
     },
     "tell": "verdigris",
@@ -834,7 +951,13 @@
         "weight": 50
       }
     ],
-    "lesson": "Carry your own light, and share it."
+    "lesson": "Carry your own light, and share it.",
+    "cache": {
+      "shards": 600,
+      "grade": 9,
+      "mimic": 4,
+      "strain": "mimic"
+    }
   },
   "iron_barrow": {
     "number": 5,
