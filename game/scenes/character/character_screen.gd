@@ -479,6 +479,16 @@ func _show_reveal() -> void:
 	link_row.modulate.a = 0.0
 	_left.add_child(link_row)
 	_explorer(link_row, "The slot on Explorer", "block", str(int(roll.get("hashSlot", 0))))
+	# C5 M4 `gift`: born holding a Barbarian's Last Gift, in its one slot (C20).
+	var gift: Dictionary = _view.get("gift", {}) if _view.get("gift") is Dictionary else {}
+	if not gift.is_empty():
+		var g := HBoxContainer.new()
+		g.add_theme_constant_override("separation", 4)
+		link_row.add_child(g)
+		g.add_child(UiKit.icon("icons/last_gift", 16))
+		var ess := String(Content.essence(String(gift.get("id", ""))).get("name", "an essence"))
+		g.add_child(UiKit.label("BORN HOLDING A LAST GIFT: %s (%s), FROM %s" % [ess.to_upper(), String(gift.get("colour", "")).to_upper(),
+				UiKit.short(String(gift.get("giver", "")))], UiKit.LANTERN, true))
 	_heading(_right, "SUB-STATS DEALT")
 	var grid := GridContainer.new()
 	grid.columns = 2
