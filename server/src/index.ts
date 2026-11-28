@@ -21,18 +21,18 @@ import { installMarket } from "./city/market.ts";
 import { installWrits } from "./city/writs.ts";
 import { backup, ship } from "./db/backup.ts";
 import { openDatabase, type Database } from "./db/db.ts";
-import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
+import { bellAt, bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
 import { BellBook } from "./net/bells.ts";
 import { ChainQueue } from "./net/chainQueue.ts";
 import { routeCharacterRequest, routeDevRequest, routeLordRequest, seam } from "./net/descent.ts";
-import { campRelics, lordById } from "./net/content.ts";
+import { campRelics, lordById, riftByNumber } from "./net/content.ts";
 import { LordBook } from "./net/lords.ts";
 import { adminSigned, authorityPublicKey, Flags } from "./net/flags.ts";
 import { RateLimit } from "./net/ratelimit.ts";
 import { Relay, type Conn } from "./net/relay.ts";
 import { roomView, type JoinRequest } from "./net/rooms.ts";
 import { RunStore, runView } from "./net/runs.ts";
-import { commitment, serverBellSeed } from "./net/seeds.ts";
+import { commitment, practiceSeed, serverBellSeed } from "./net/seeds.ts";
 import type { Sheet } from "./net/sheets.ts";
 import { keptLog, VerifyQueue, type Resim } from "./net/verify.ts";
 import { VerifyPool } from "./net/workers.ts";
@@ -360,11 +360,32 @@ export function createApp(options: AppOptions = {}): App {
       const view = bells.view(bell);
       return view ? json(res, 200, view) : json(res, 404, { error: "that Bell is not committed yet" });
     }
+    if (req.method === "GET" && resource === "rifts" && action === "practice" && parts.length === 4) {
+      const rift = /^\d+$/.test(id) ? Number(id) : NaN;
+      if (riftByNumber(rift)?.kind !== "sealed") throw new HttpError(404, "no such sealed rift");
+      const week = Math.floor(bellAt(wall()) / 336);
+      return json(res, 200, { rift, week, seed: practiceSeed(rift, week).toString("hex") });
+    }
+    if (req.method === "GET" && resource === "ladder" && parts.length === 3) {
+      const rift = /^\d+$/.test(id) ? Number(id) : NaN;
+      const info = riftByNumber(rift);
+      if (info?.kind !== "sealed") throw new HttpError(404, "no such sealed rift");
+      const band = Number(url.searchParams.get("band") ?? info.band);
+      const week = Number(url.searchParams.get("week") ?? Math.floor(bellAt(wall()) / 336));
+      if (!Number.isSafeInteger(band) || band < 1 || !Number.isSafeInteger(week) || week < 0) throw new HttpError(400, "band and week must be whole numbers");
+      const clears = store.ladderClears().filter((r) => r.rift === rift && band === info.band && Math.floor(bellAt(Date.parse(r.startedAt)) / 336) === week)
+        .map((r) => ({ party: r.players.map((p) => p.character), clearTick: r.result!.clearTick!, deaths: r.result!.deaths, runId: r.id }))
+        .sort((a, b) => a.clearTick - b.clearTick || a.runId.localeCompare(b.runId));
+      return json(res, 200, { rift, band, week, clears });
+    }
     if (req.method === "POST" && resource === "rooms" && parts.length === 2) {
       const wait = roomLimit.take(clientAddress(req));
       if (wait > 0) throw new HttpError(429, `too many rooms from this address; try again in ${wait} s`, { "retry-after": String(wait) });
       const body = await readBody(req);
       if (body.practice !== undefined && typeof body.practice !== "boolean") throw new HttpError(400, "practice must be boolean");
+      if (body.ladder !== undefined && typeof body.ladder !== "boolean") throw new HttpError(400, "ladder must be boolean");
+      if (body.ladder === true && (body.practice === true || body.bell !== undefined || typeof body.rift !== "number" || riftByNumber(body.rift)?.kind !== "sealed")) throw new HttpError(400, "a ladder room requires a sealed rift and is a real descent");
+      if (body.ladder === true && (!Number.isFinite(riftByNumber(body.rift as number)?.timeLimit) || (riftByNumber(body.rift as number)?.timeLimit ?? 0) <= 0)) throw new HttpError(409, "this rift is not ready for a descent");
       // A party post for a Bell (C5 as amended for M2): the current Bell while its gate is open,
       // or the next; any other Bell is 409 "gate". A Bell room has no rift and is never practice.
       let bell: { bell: number; floor: number; solo: boolean } | null = null;
@@ -377,7 +398,7 @@ export function createApp(options: AppOptions = {}): App {
         bell = { bell: body.bell, floor: ENTRY_FLOOR, solo: body.solo === true };
       }
       const joinReq = await resolveJoin(req, body);
-      const { room, player } = relay.rooms.create(joinReq, body.rift, body.practice === true, bell);
+      const { room, player } = relay.rooms.create(joinReq, body.rift, body.practice === true, bell, body.ladder === true);
       return json(res, 201, { code: room.code, slot: player.slot, token: player.token });
     }
     if (req.method === "POST" && resource === "rooms" && action === "join" && parts.length === 4) {
