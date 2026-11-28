@@ -25,4 +25,4 @@ Meets C6, C10 and C11 (DescentRecord). begin_descent locks an alive character an
   - `abandon_descent()`: the authority at once; anyone from `descent_ts + 7,200` s inclusive. The record that arrives after an abandon meets `NotInDescent`.
   - *Reading chosen (C6 over canon):* C6's choice checks the band again at every pool attempt, so a character that levels past the cap between attempts cannot play the next one. `_canon` section 11 says instead 'a character that levels past the band cap during its attempts keeps its place in that pool'. The program follows C6 (and the task); the lead is asked to settle the canon line.
   - 'A locked character cannot enter' is tested in T-034, where entries take characters.
-
+- 2026-11-28 00:14 UTC: nutsa verified lock ownership, the matching record ID, retry refusal, progression and epitaph writes, and both abandon paths in LiteSVM. The pool-specific band exception and pending account changes are tracked under T-034 and CR-007.

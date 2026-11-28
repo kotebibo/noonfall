@@ -2,7 +2,7 @@
 id: T-034
 title: "Pool entry with characters: the band check in enter_party and join_party"
 lane: chain
-status: review
+status: blocked
 owner: "Konstantine+claude (loan for Nutsa)"
 claimed: 2026-11-27 23:22 UTC
 touches: [programs/]
@@ -26,4 +26,4 @@ Meets C6 (the entry check) and C10. enter_party and join_party take the member's
   - Layout: `PartyEntry` 330 → 503 bytes (characters, best_descent_id, attempts_begun appended after `bump`), `Membership` 42 → 76 (character, descents_at_entry). No earlier offset moves.
   - The pool tests' harness gives every member a level-2 character through real instructions (roll, reveal, class, one descent), so they take about 40 s instead of 13 s; the exact-sum and property tests pass unchanged in substance.
   - Server: `server/src/chain/pools.ts` still accepts class 0 (C5 says class 1 only); left for the server-hooks work (T-035, T-018) so as not to collide with it.
-
+- 2026-11-28 00:14 UTC: nutsa verified entry checks, ranked clear data and the exact-sum settlement tests. The begin_descent band exception compares different populations and can skip a required re-check after voids and outside progression. CR-007 proposes counting matched, recorded pool descents. The T-035 builder on its loan branch also lacks the membership account used here.

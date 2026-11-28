@@ -2,7 +2,7 @@
 id: T-032
 title: "choose_class and train"
 lane: chain
-status: review
+status: blocked
 owner: "Konstantine+claude (loan for Nutsa)"
 claimed: 2026-11-27 23:10 UTC
 touches: [programs/]
@@ -25,3 +25,4 @@ Meets C6 and C10. choose_class(class, name, look): owner, state dealt, class 1 t
   - Tests in tests/characters.rs: every refusal of both, 30 bp on BON adds 3 points, carried-over training spent in pieces. Training states past level 1 are set up with a test fixture (`World::forge`, which rewrites the account); T-033's tests reach level 2 through a real descent.
   - `constants_match_game_data` (tests/deal.rs) checks the hand-written tables against game/data; `NOONFALL_GAME_DATA=<dir>` points it at another copy. It passes against this branch's data and against sim/T-010-deal-port's (its stats.json `deal` block and bands.json).
 - 2026-11-28, follow-up asked by the lead (through the coordinator): the full game is the target and Mender and Caster are milestone 2, so `choose_class` accepts every class number of classes.json, 1 to `MAX_CLASS` (one constant in constants.rs, now 5), and refuses 0 and anything above with `ClassNotAvailable`. The trunk's classes.json already lists mender 4 and caster 5 (slice 0); `constants_match_game_data` fails if `MAX_CLASS` stops matching its numbers. Classes 4 and 5 are tested. This differs from C6's 'class 1 to 3 in this version': CR-003 proposes the new text.
+- 2026-11-28 00:14 UTC: nutsa verified owner, state, name, look and training checks and matched the constants against current main data. The loan change admits classes 4 and 5 while frozen C6 and this task specify 1 to 3. Hold for CR-003 and consuming-lane agreement on class availability.
