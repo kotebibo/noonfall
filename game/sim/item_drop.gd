@@ -21,6 +21,13 @@ var ticks_left: int = LIFETIME   # on the ground; it vanishes at 0
 var rift: String = ""            # a riftkey's rift (C9)
 var pattern: String = ""         # a piece's pattern and tier (C9)
 var tier: int = 0
+var asset: String = ""           # an item asset carried in (C9 asset), "" for a find
+var from: int = -1               # the slot that carried it in, -1 for a find (C11 M3)
+var index: int = -1              # its place in that sheet's items
+var taken: int = -1              # the slot from whose remains its holder took it, or -1
+var remains: int = -1            # the remains it lies in (entity id), or -1
+var wear: int = -1               # durability left; -1 for what never wears
+var wear_start: int = -1
 
 
 func write_state(w: StateWriter) -> void:
@@ -39,3 +46,9 @@ func write_state(w: StateWriter) -> void:
 	var pat: Dictionary = patterns.get(pattern, {})
 	w.i(int(pat.get("number", -1)))
 	w.i(tier)
+	w.i(from)
+	w.i(index)
+	w.i(taken)
+	w.i(remains)
+	w.i(wear)
+	w.i(wear_start)

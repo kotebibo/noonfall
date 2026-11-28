@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 30          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic)
+const SIM_VERSION := 31          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -63,6 +63,7 @@ var zones: Array[Dictionary] = []     # ground zones: {id, x, y, radius, until, 
 var traps: Array[Trap] = []           # a Bell floor's traps (Hazards, traps.json)
 var shards: Array[Shard] = []         # noonshards on the ground
 var chests: Array[Chest] = []         # a Bell floor's chests (floors.json chest)
+var remains: Array[Remains] = []      # the party's dead, where they fell (Ghosts and Remains)
 var flares: Array[Dictionary] = []    # thrown flares: {id, slot, x, y, lands, until}
 var summons: Array[Dictionary] = []   # delvers' summons: {id, owner, kind, x, y, hp, until, next, speed, damage, every, reach}
 var shard_rest: int = 0               # the party remainder of the split (Loot Rules)
@@ -136,6 +137,7 @@ static func create(config: Dictionary) -> Sim:
 			s._crit.append(Rng.slot_stream(s.seed, Rng.STREAM_CRIT, slot))
 	s._crit_salted.resize(party.size())
 	s._crit_salted.fill(false)
+	s._carry_in(party)
 	var arena: Dictionary = s.rift.get("arena", {})
 	s.arena_w = int(arena.get("w", 480))
 	s.arena_h = int(arena.get("h", 288))
@@ -522,6 +524,8 @@ func _descend(f: Dictionary) -> void:
 	marks = []
 	telegraphs = []
 	shards = []
+	chests = []
+	remains = []                     # remains left on the floor above are lost with it
 	orbs = orbs.filter(func(o: Orb) -> bool: return o.held)
 	items = items.filter(func(it: ItemDrop) -> bool: return not it.on_ground)
 	opening = {}
@@ -814,6 +818,9 @@ func _drop_item(item: String, x: int, y: int, owner: int, rift_id: String, patte
 	drop.rift = rift_id
 	drop.pattern = pattern
 	drop.tier = tier
+	var most := Budget.wear_max({"id": item, "pattern": pattern, "tier": tier})
+	drop.wear = most if most > 0 else -1     # a find comes new
+	drop.wear_start = drop.wear
 	drop.held = sealed() and spoils_end == 0
 	items.append(drop)
 	if not drop.held:
@@ -1666,13 +1673,23 @@ func _item_results() -> Array:
 		# C11 M3: pieces, relics, riftkeys and filled phials; goods go to the pack (C11 goods).
 		if it.pattern.is_empty() and not Sheet.ASSET_KINDS.has(String(Content.item(it.item).get("kind", ""))):
 			continue
+		if it.holder >= 0 and it.holder == it.from:
+			_sync_wear(it)
 		var holder := it.holder if it.holder >= 0 and delvers[it.holder].alive() else -1
-		var e := {"id": it.item, "asset": null, "holder": holder}
+		var e := {"id": it.item}
 		if not it.pattern.is_empty():
 			e["pattern"] = it.pattern
 			e["tier"] = it.tier
 		if not it.rift.is_empty():
 			e["rift"] = it.rift
+		e["asset"] = it.asset if not it.asset.is_empty() else null
+		e["from"] = it.from
+		e["index"] = it.index
+		e["holder"] = holder
+		e["taken"] = it.taken
+		if it.wear >= 0:
+			e["wear"] = it.wear
+			e["wearSpent"] = it.wear_start - it.wear
 		out.append(e)
 	return out
 
@@ -2128,7 +2145,7 @@ func state_hash() -> PackedByteArray:
 	for d in delvers:
 		d.write_state(w)
 	# every other entity in id order: each list is in id order, so merge them
-	var lists: Array = [monsters, projectiles, orbs, snares, braziers, items, shards, chests]
+	var lists: Array = [monsters, projectiles, orbs, snares, braziers, items, shards, chests, remains]
 	var at: Array[int] = []
 	at.resize(lists.size())
 	at.fill(0)
@@ -2181,6 +2198,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	elif (low & SimInput.INTERACT) != 0 and (d.prev_low & SimInput.INTERACT) == 0 and (high & SimInput.SKILL_PAGE) != 0:
 		_start_gear(d)
 	_step_chest(d, move, low)
+	_step_take(d, move, low)
 	_step_torch(d, move, low)
 	d.mend_target = _heal_target(d, d.active, aim) if String(d.active.get("kind", "")) == "heal" else -1
 	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row.
@@ -2201,6 +2219,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 		if d.bar_cd[k] > 0:
 			d.bar_cd[k] -= 1
 	_step_relics(d)
+	_step_wear(d)
 	if tick > 0 and tick % Delver.SOUL_REGEN_EVERY == 0 and not d.st.stops("soul_regen"):
 		d.soul100 = mini(d.max_soul * 100, d.soul100 + d.max_soul * (100 + maxi(0, d.stat("SRG"))) / 100)
 	if d.unseen_ticks > 0:
@@ -3023,7 +3042,7 @@ func _step_gear(d: Delver, move: int) -> void:
 	if d.gear_ticks > 0:
 		return
 	var put := _sheet_with(d, d.gear_piece)
-	d.worn = Budget.worn_pieces(put)
+	d.set_worn(Budget.worn_pieces(put))
 	d.recompute()
 	emit({"type": "gear_change", "slot": d.slot, "piece": d.gear_piece, "done": true, "error": null})
 	d.gear_piece = -1
@@ -3085,6 +3104,10 @@ func _use_relic(d: Delver, b: int) -> void:
 			d.quicken_ticks = int(r.get("ticks", 600))
 	d.relic_cd[b - 1] = int(r.get("cooldown", 0))
 	emit({"type": "use", "slot": d.slot, "item": id, "button": b})
+	for piece in d.worn:
+		if String(piece["id"]) == id:
+			# One use per activation; a relic with a life and an active loses 10 minutes (Wear and Repair).
+			_wear(d, int(piece["index"]), 1 if r.has("uses") else USE_MINUTES)
 
 
 ## A relic's windows count down each tick; when №1648's ends, Lethargy follows.
@@ -3125,32 +3148,11 @@ func _reprieve(d: Delver, by_kind: String) -> void:
 	var r := d.relic_def("cheat_death")
 	d.hp = maxi(1, d.max_hp * int(r.get("hp_pct", 10)) / 100)
 	d.reprieve_spent = true
-	d.cheat_charges -= 1
-	emit({"type": "reprieve", "slot": d.slot, "by": by_kind, "hp": d.hp, "charges": d.cheat_charges})
-	if d.cheat_charges > 0:
-		return
-	var items: Array = d.sheet.get("items", [])
-	for k in items.size():
-		var it: Dictionary = items[k]
-		if it.has("slot") and String(it["id"]) == String(_relic_id(r)):
-			emit({"type": "wear", "slot": d.slot, "piece": k, "state": "broken"})
-	var keep: Array[Dictionary] = []
 	for piece in d.worn:
-		if Content.relic(String(piece["id"])) != r:
-			keep.append(piece)
-	d.worn = keep
-	var hp_before := d.hp
-	d.recompute()
-	d.hp = mini(hp_before, d.max_hp)
-
-
-## The relics.json id of a relic entry.
-static func _relic_id(r: Dictionary) -> String:
-	var relics := Content.table("relics")
-	for id: String in relics:
-		if relics[id] == r:
-			return id
-	return ""
+		if int(Content.relic(String(piece["id"])).get("reprieve", 0)) == 1:
+			_wear(d, int(piece["index"]), 1)      # a charge is its wear; at 0 it crumbles
+			break
+	emit({"type": "reprieve", "slot": d.slot, "by": by_kind, "hp": d.hp, "charges": d.charges()})
 
 
 ## №7007 Gambler's Torc's drawback: each heavy- or crushing-class hit destroys 10% of the shards
@@ -3323,6 +3325,197 @@ func chest_view() -> Array[Dictionary]:
 	return out
 
 
+## Wear (Wear and Repair): it counts inside the Hollow, rifts and pool attempts included, never in
+## the training yard.
+func wears_here() -> bool:
+	return bell_descent() or sealed()
+
+
+const WEAR_TICKS := 1800         # one point of durability is one minute
+const USE_MINUTES := 10          # a relic with a life loses 10 minutes per activation
+const ARMOUR_SLOTS: Array[String] = ["body", "head", "hands", "feet"]
+
+
+## Every worn piece and every relic with a life loses 1 a 1,800 ticks worn (on the run's 1,800th tick,
+## 3,600th and so on).
+func _step_wear(d: Delver) -> void:
+	if (tick + 1) % WEAR_TICKS != 0 or not wears_here():
+		return
+	for piece in d.worn:
+		var relic := Content.relic(String(piece["id"]))
+		if int(piece.get("max", 0)) > 0 and (relic.is_empty() or relic.has("life")):
+			_wear(d, int(piece["index"]), 1)
+
+
+## Worn pieces in these slots lose 1.
+func _wear_slots(d: Delver, slots: Array[String]) -> void:
+	if not wears_here():
+		return
+	for piece in d.worn:
+		if slots.has(String(piece["slot"])) and int(piece.get("max", 0)) > 0:
+			_wear(d, int(piece["index"]), 1)
+
+
+## Sheet entry `index` loses n points: it fades below 30% of its maximum and breaks at 0, each with
+## a wear event (C1 M3), and the delver's lines follow.
+func _wear(d: Delver, index: int, n: int) -> void:
+	if not d.wears.has(index) or n <= 0:
+		return
+	var before := int(d.wears[index])
+	var after := maxi(0, before - n)
+	if after == before:
+		return
+	d.wears[index] = after
+	var most := Budget.wear_max(d.sheet["items"][index])
+	var f := most * 30 / 100
+	if after == 0:
+		emit({"type": "wear", "slot": d.slot, "piece": index, "state": "broken"})
+	elif before >= f and after < f:
+		emit({"type": "wear", "slot": d.slot, "piece": index, "state": "fade"})
+	if after < f or after == 0:
+		var hp := d.hp
+		d.recompute()
+		d.hp = mini(hp, d.max_hp)
+
+
+## The items carried in (C11 M3): every piece other than the bound kit, relic, riftkey and filled
+## phial of each sheet, by slot and then in sheet order, take the first entity ids, held by their
+## carrier.
+func _carry_in(party: Array) -> void:
+	for member: Dictionary in party:
+		var sheet: Dictionary = Content.ints(member["sheet"])
+		var list: Array = sheet.get("items", [])
+		for k in list.size():
+			var e: Dictionary = list[k]
+			var kind := String(Content.item(String(e["id"])).get("kind", ""))
+			if not ((e.has("pattern") and int(e.get("tier", 0)) >= 1) or Sheet.ASSET_KINDS.has(kind)):
+				continue
+			var it := ItemDrop.new()
+			it.id = _next_id
+			_next_id += 1
+			it.item = String(e["id"])
+			it.pattern = String(e.get("pattern", ""))
+			it.tier = int(e.get("tier", 0))
+			it.rift = String(e.get("rift", ""))
+			it.asset = String(e.get("asset", ""))
+			it.from = int(member["slot"])
+			it.index = k
+			it.holder = it.from
+			it.on_ground = false
+			var most := Budget.wear_max(e)
+			it.wear = int(e.get("wear", most)) if most > 0 else -1
+			it.wear_start = it.wear
+			items.append(it)
+
+
+## A carried-in item's wear as its carrier's sheet holds it now.
+func _sync_wear(it: ItemDrop) -> void:
+	if it.from >= 0 and it.wear >= 0 and it.taken < 0:
+		it.wear = int(delvers[it.from].wears.get(it.index, it.wear))
+
+
+## A death leaves remains (Ghosts and Remains) holding the purse, every item the delver carried and
+## its goods, where it fell, for its own party to take. A pool attempt leaves none (its goods go to
+## the Guild, C11) and the training yard none.
+func _leave_remains(d: Delver) -> void:
+	for it in items:
+		if it.holder == d.slot and not it.on_ground:
+			if it.from == d.slot:
+				_sync_wear(it)
+	if sealed() or not wears_here():
+		return
+	var r := Remains.new()
+	r.id = _next_id
+	_next_id += 1
+	r.slot = d.slot
+	r.x = d.x
+	r.y = d.y
+	r.place = rift_now
+	r.shards = d.shards
+	r.grams = d.shard_grams
+	for g: Dictionary in d.goods():
+		r.goods.append(g)
+	d.shards = 0
+	d.shard_grams = 0
+	d.pack = []
+	for it in items:
+		if it.holder == d.slot and not it.on_ground:
+			it.holder = -1
+			it.remains = r.id
+	remains.append(r)
+	emit({"type": "remains", "id": r.id, "slot": d.slot, "x": r.x >> 16, "y": r.y >> 16})
+
+
+## Remains within reach of a delver with something left to take (the lowest id), or null.
+func _remains_beside(d: Delver) -> Remains:
+	for r in remains:
+		if r.place == rift_now and r.slot != d.slot and _has_left(r) \
+				and Geo.dist2_px(d.x, d.y, r.x, r.y) <= Remains.REACH_PX * Remains.REACH_PX:
+			return r
+	return null
+
+
+func _has_left(r: Remains) -> bool:
+	return r.shards > 0 or not r.goods.is_empty() or items.any(func(it: ItemDrop) -> bool: return it.remains == r.id)
+
+
+## Taking from remains: Interact held still beside them for 60 ticks takes one thing, broken by
+## moving, letting go or damage.
+func _step_take(d: Delver, move: int, low: int) -> void:
+	var r: Remains = _remains_beside(d) if (low & SimInput.INTERACT) != 0 and move == 0 else null
+	if r == null:
+		d.take_remains = -1
+		d.take_ticks = 0
+		return
+	if d.take_remains != r.id:
+		d.take_remains = r.id
+		d.take_ticks = 0
+	d.take_ticks += 1
+	if d.take_ticks < Remains.TAKE_TICKS:
+		return
+	d.take_remains = -1
+	d.take_ticks = 0
+	_take_one(d, r)
+
+
+## One thing from remains: the purse (80% to the taker, the rest destroyed), else the first item by
+## entity id, else the first good the taker can carry.
+func _take_one(d: Delver, r: Remains) -> void:
+	if r.shards > 0:
+		var got := r.shards * Remains.PURSE_PCT / 100
+		d.shards += got
+		d.shard_grams += r.grams * Remains.PURSE_PCT / 100
+		r.shards = 0
+		r.grams = 0
+		emit({"type": "take", "slot": d.slot, "remains": r.id, "item": "", "shards": got})
+		return
+	for it in items:
+		if it.remains == r.id:
+			it.remains = -1
+			it.holder = d.slot
+			it.taken = r.slot
+			if not it.pattern.is_empty():
+				d.found_grams += Budget.piece_grams({"id": it.item, "pattern": it.pattern})
+			emit({"type": "take", "slot": d.slot, "remains": r.id, "item": it.item, "id": it.id})
+			return
+	for k in r.goods.size():
+		var g: Dictionary = r.goods[k]
+		if _can_take(d, String(g["id"])):
+			d.add_item(String(g["id"]), int(g["count"]))
+			r.goods.remove_at(k)
+			emit({"type": "take", "slot": d.slot, "remains": r.id, "item": String(g["id"]), "count": int(g["count"])})
+			return
+
+
+## The remains view (C1 M3): {id, slot, x, y} where the party is.
+func remains_view() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for r in remains:
+		if r.place == rift_now:
+			out.append({"id": r.id, "slot": r.slot, "x": r.x >> 16, "y": r.y >> 16})
+	return out
+
+
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
 ## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
 ## hungry, none starving; a quarter of it while any monster has the delver in its table.
@@ -3465,7 +3658,7 @@ func _beside_interactable(d: Delver) -> bool:
 			return true
 	if mouth_open and rift_now == 0 and Geo.dist2_px(d.x, d.y, int(opening["x"]) << 16, int(opening["y"]) << 16) <= MOUTH_PX * MOUTH_PX:
 		return true
-	return _chest_beside(d) != null
+	return _chest_beside(d) != null or _remains_beside(d) != null
 
 
 ## Flares (Light and Hunger): one lands 15 ticks after the throw and lights 240 px for 600 ticks;
@@ -4013,9 +4206,12 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 		d.blocked_hp += amount - maxi(1, amount / 2)
 		amount = maxi(1, amount / 2)
 		_spend(d, Delver.GUARD_BLOCK_COST)
+		_wear_slots(d, ["offhand"])            # a shield loses 1 per blocked hit
 		emit({"type": "blocked", "slot": d.slot, "by": by_id})
 		_lose_hp(d, amount, by_id, by_kind, false, {"dtype": damage_type, "class": hit_class})
 		return true
+	if hit_class != "light":
+		_wear_slots(d, ARMOUR_SLOTS)           # armour loses 1 more per heavy or crushing hit taken
 	_lose_hp(d, amount, by_id, by_kind, false, {"dtype": damage_type, "class": hit_class})
 	if d.alive():
 		_stagger_delver(d, hit_class, from_x, from_y, push)
@@ -4064,6 +4260,9 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool, 
 		if d.open_chest >= 0:
 			d.open_chest = -1            # damage breaks a chest's opening
 			d.open_ticks = 0
+		if d.take_remains >= 0:
+			d.take_remains = -1          # and a take from remains
+			d.take_ticks = 0
 	var hit := {"type": "hit", "target": d.slot, "by": by_id, "amount": amount}
 	if fixed:
 		hit["fixed"] = true
@@ -4081,6 +4280,7 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool, 
 	d.death_cause = by_kind
 	deaths += 1
 	emit({"type": "death", "target": d.slot, "cause": by_kind})
+	_leave_remains(d)
 	for m in monsters:
 		m.threat[d.slot] = 0
 		m.table &= ~(1 << d.slot)

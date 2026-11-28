@@ -178,7 +178,12 @@ var brace_ticks: int = 0         # №8142: PR and MR +40, half speed, no roll
 var steady_relic_ticks: int = 0  # №2907: no knockback and no new statuses
 var quicken_ticks: int = 0       # №1648: essence cooldowns -30%; Lethargy when it ends
 var reprieve_spent: bool = false # the one reprieve of the descent, from all sources
-var cheat_charges: int = 0       # №7350's charges left (its wear)
+var take_remains: int = -1       # the remains being taken from (its entity id), or -1
+var take_ticks: int = 0
+var weapon_base: int = 0         # a tiered weapon's base before breaking (half when broken)
+var wears: Dictionary = {}       # sheet index -> durability left, for every piece and relic that wears
+var wear_start: Dictionary = {}  # sheet index -> durability at the start (C11 wearSpent)
+var _relics: Dictionary = {}     # effect -> the worn relic's entry, faded, none broken (recompute)
 var open_chest: int = -1         # the chest being opened (its entity id), or -1
 var open_ticks: int = 0          # Interact held still on it so far
 var found_grams: int = 0         # the weight of the pieces picked up in this run
@@ -227,12 +232,21 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	d.curses = int(s.get("curses", 0))   # C9: persistent stacks, 15 to 30, or absent
 	# Worn pieces (C9 M3): a tiered weapon's base is its tier's (bands.json gear) times its family's
 	# share; the pack: every entry not worn, and the two buttons as the sheet sets them.
-	d.worn = Budget.worn_pieces(s)
+	# Wear (C9 M3 wear, Wear and Repair): the sheet's, or full for a new piece, for everything that wears.
+	var sheet_items: Array = s.get("items", [])
+	for k in sheet_items.size():
+		var entry: Dictionary = sheet_items[k]
+		var most := Budget.wear_max(entry)
+		if most > 0:
+			d.wears[k] = int(entry.get("wear", most))
+			d.wear_start[k] = int(d.wears[k])
+	d.set_worn(Budget.worn_pieces(s))
 	for piece in d.worn:
 		if String(piece["slot"]) == "weapon" and int(piece["tier"]) > 0:
 			var tier_base := int((Content.table("bands").get(str(int(piece["tier"])), {}).get("gear", {}) as Dictionary).get("base", 10))
 			d.weapon = d.weapon.duplicate()
-			d.weapon["base"] = tier_base * int(d.weapon.get("share", 100)) / 100
+			d.weapon_base = tier_base * int(d.weapon.get("share", 100)) / 100
+			d.weapon["base"] = d.weapon_base
 	var worn_ids := {}
 	for piece in d.worn:
 		worn_ids[String(piece["id"]) + ":" + String(piece["slot"])] = true
@@ -240,8 +254,6 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 		var id := String(it["id"])
 		if it.has("slot") and it.has("button"):
 			d.buttons[int(it["button"]) - 1] = id     # an active relic on its button (C9 M3)
-		if it.has("slot") and int(Content.relic(id).get("reprieve", 0)) == 1:
-			d.cheat_charges = int(it.get("wear", Content.relic(id).get("uses", 0)))
 		if it.has("slot") or ((id == String(cls.get("weapon", "")) and worn_ids.has(id + ":weapon")) or (id == "plain_clothes" and worn_ids.has(id + ":body"))):
 			continue
 		d.pack.append({"id": id, "count": int(it["count"])})
@@ -274,11 +286,26 @@ func recompute() -> void:
 		var line: Dictionary = Content.essence(String(e["id"])).get("line", {})
 		for code: String in line:
 			stats[code] = int(stats.get(code, 0)) + int(line[code])
-	# Worn gear (Equipment Tiers): each piece's pattern line at its tier.
+	# Worn gear (Equipment Tiers): each piece's pattern line at its tier; below 30% of its durability
+	# each positive counts at its fade (never below 1), and a broken piece has no line (Wear and Repair).
+	_relics = {}
+	if weapon_base > 0:
+		weapon["base"] = weapon_base
 	for piece in worn:
+		var pct := Budget.fade_pct(piece_wear(piece), int(piece.get("max", 0)))
+		var relic := Content.relic(String(piece["id"]))
+		if not relic.is_empty():
+			if pct > 0:
+				_relics[String(relic.get("effect", ""))] = _faded(relic, pct)
+			continue
+		if pct == 0:
+			if String(piece["slot"]) == "weapon" and weapon_base > 0:
+				weapon["base"] = weapon_base / 2     # a broken weapon strikes for half its base
+			continue
 		var gl := Budget.piece_line(piece)
 		for code: String in gl:
-			stats[code] = int(stats.get(code, 0)) + int(gl[code])
+			var v := int(gl[code])
+			stats[code] = int(stats.get(code, 0)) + (maxi(1, v * pct / 100) if v > 0 else v)
 	# Withered (Hazards): from 15 curse stacks every Body sub-stat counts as 90%, rounded down.
 	var curse := Status.row("curse")
 	if curses >= int(curse.get("withered_at", 15)):
@@ -286,9 +313,12 @@ func recompute() -> void:
 			var code := String(row["code"])
 			if String(row.get("group", "")) == "body" and stats.has(code):
 				stats[code] = int(stats[code]) * int(curse.get("body_pct", 90)) / 100
-	# A relic's drawback (Relic Catalogue): its sub-stat terms while worn (№9311's fire resistance).
+	# A relic's drawback (Relic Catalogue): its sub-stat terms while worn (№9311's fire resistance);
+	# a broken relic has none.
 	var codes := Content.stat_order()
 	for piece in worn:
+		if Budget.fade_pct(piece_wear(piece), int(piece.get("max", 0))) == 0:
+			continue
 		var drawback: Dictionary = Content.relic(String(piece["id"])).get("drawback", {})
 		for code: String in drawback:
 			if codes.has(code):
@@ -297,6 +327,8 @@ func recompute() -> void:
 	max_hp = BASE_HP + HP_PER_BON * maxi(0, stat("BON"))
 	max_stamina = BASE_STAMINA + STAMINA_PER_END * maxi(0, stat("END"))
 	for piece in worn:
+		if Budget.fade_pct(piece_wear(piece), int(piece.get("max", 0))) == 0:
+			continue
 		var drawback: Dictionary = Content.relic(String(piece["id"])).get("drawback", {})
 		max_hp = max_hp * int(drawback.get("max_hp_pct", 100)) / 100          # №7350
 		max_stamina = maxi(1, max_stamina + int(drawback.get("max_stamina", 0)))   # №2907
@@ -397,19 +429,46 @@ func stat(code: String) -> int:
 	return v
 
 
-## The worn relic whose effect is `effect` (relics.json), or {}.
+## The worn relic whose effect is `effect` (relics.json), its primary number faded, or {} when
+## none is worn or it is broken (Wear and Repair).
 func relic_def(effect: String) -> Dictionary:
-	for piece in worn:
-		var r := Content.relic(String(piece["id"]))
-		if String(r.get("effect", "")) == effect:
-			return r
-	return {}
+	return _relics.get(effect, {})
+
+
+## A relic's entry with its primary number at a fade percentage (rounded down, never below 1).
+static func _faded(relic: Dictionary, pct: int) -> Dictionary:
+	var key := String(relic.get("primary", ""))
+	if pct >= 100 or key.is_empty() or not relic.get(key) is int or int(relic[key]) <= 0:
+		return relic
+	var out := relic.duplicate()
+	out[key] = maxi(1, int(relic[key]) * pct / 100)
+	return out
 
 
 ## True while the delver holds an unspent reprieve (Reckoned Relics rule 7): a reprieve relic worn
 ## with a charge left, and none spent this descent.
 func reprieve_ready() -> bool:
-	return not reprieve_spent and cheat_charges > 0 and not relic_def("cheat_death").is_empty()
+	return not reprieve_spent and not relic_def("cheat_death").is_empty()
+
+
+## The charges of a worn reprieve relic (its wear), or 0.
+func charges() -> int:
+	for piece in worn:
+		if int(Content.relic(String(piece["id"])).get("reprieve", 0)) == 1:
+			return piece_wear(piece)
+	return 0
+
+
+## The worn list, each piece with its maximum durability.
+func set_worn(list: Array[Dictionary]) -> void:
+	worn = list
+	for piece in worn:
+		piece["max"] = Budget.wear_max(piece)
+
+
+## A worn piece's durability left (its sheet index's), or 0 for what never wears.
+func piece_wear(piece: Dictionary) -> int:
+	return int(wears.get(int(piece.get("index", -1)), 0))
 
 
 func alive() -> bool:
@@ -630,7 +689,8 @@ func write_state(w: StateWriter) -> void:
 	w.i(steady_relic_ticks)
 	w.i(quicken_ticks)
 	w.b(reprieve_spent)
-	w.i(cheat_charges)
+	w.i(take_remains)
+	w.i(take_ticks)
 	w.i(open_chest)
 	w.i(open_ticks)
 	w.i(found_grams)
@@ -639,6 +699,12 @@ func write_state(w: StateWriter) -> void:
 		w.i(Content.code(String(piece["id"])))
 		w.i(Sheet.SLOTS.find(String(piece["slot"])))
 		w.i(int(piece["tier"]))
+		w.i(int(piece.get("index", -1)))
+	var keys := wears.keys()
+	keys.sort()
+	for k: int in keys:
+		w.i(k)
+		w.i(int(wears[k]))
 	w.b(idle)
 	w.i(portals_run.size())
 	for n in portals_run:
@@ -712,7 +778,18 @@ func descent_result() -> Dictionary:
 		"portals": portals_run.duplicate(),
 		"contribution": {"damage": dealt, "healing": healed_given, "blocked": blocked_hp},
 		"idle": idle,
+		"goods": goods() if alive() else [],
 	}
+
+
+## C11 M3 goods: the stacks carried out (consumables, tools), by ascending id, none empty.
+func goods() -> Array:
+	var out: Array = []
+	for it in pack:
+		if int(it["count"]) > 0:
+			out.append({"id": String(it["id"]), "count": int(it["count"])})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["id"]) < String(b["id"]))
+	return out
 
 
 ## C11 `curses`: the living keep their stacks only from 15 (the rest fade at Noonfall); the dead
