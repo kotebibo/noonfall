@@ -22,6 +22,12 @@
 // its first INPUT since. Written stamps go into the TICK frame and the log's body, so every
 // client, the catch-up and the re-run step exactly the same records. The relay never checks a
 // claim against the game: a stamp the simulation refuses changes nothing but its count.
+//
+// M4 (C4, C13 as amended): on the first tick of a Bell descent the relay stamps a `lord_wake`
+// for each floor lord the party can reach that wakes this Bell (the same lords for every party
+// of the Bell, the LordBook's reading), in lord-number order, each with the room's writ byte;
+// and a war camp chief's `claim` gets one warden_roll per floor, drawn from
+// child(bell seed, "chief:<floor>:<party>"), followed by its relic_pick.
 
 import { writeFileSync } from "node:fs";
 import { randomBytes as crand } from "node:crypto";
@@ -30,14 +36,15 @@ import { bellTick, closeTick, gateClosed, gateOpen, nextBell } from "./bell.ts";
 import type { BellBook } from "./bells.ts";
 import type { Database } from "../db/db.ts";
 import type { ChainQueue } from "./chainQueue.ts";
-import { floorsBelow, riftByNumber, riftRelics } from "./content.ts";
+import { campRelics, floorsBelow, riftByNumber, riftRelics, type LordInfo } from "./content.ts";
+import { LordBook } from "./lords.ts";
 import { config } from "../config.ts";
 import { seam as currentSeam, type ChainSeam, type VoidRun } from "./descent.ts";
 import { encode, FLAG_BELL, FLAG_SALTED, FLAG_TETHERED, inputHash, MAX_TICKS, RECORD_SIZE, TICK_RATE, type NflLog } from "./nfl.ts";
-import { absentStamp, relicPickStamp, wardenRollStamp } from "./stamps.ts";
+import { absentStamp, chiefPickStamp, chiefRollStamp, lordWakeStamp, relicPickStamp, wardenRollStamp } from "./stamps.ts";
 import { decodeClientFrame, encodeMessage, encodeTick, HASH_EVERY, parseClientMessage, ProtocolError } from "./protocol.ts";
 import type { ClientMessage, Outcome, ServerMessage, StartMessage, StartParty } from "./protocol.ts";
-import { lobbyBell, lobbyPlayers, Rooms, tethered, type Player, type Room } from "./rooms.ts";
+import { lobbyBell, lobbyPlayers, Rooms, tethered, writsOf, type Player, type Room } from "./rooms.ts";
 import { floorSeed, partySeed, salt as tickSalt, saltKey, serverBellSeed } from "./seeds.ts";
 import type { RunStore } from "./runs.ts";
 import { sheetHash, type Sheet } from "./sheets.ts";
@@ -130,6 +137,10 @@ export interface FinishedRun {
   claims: { slot: number; tick: number; outcome: Outcome }[];
   /** Every warden claim the relay stamped (C13): who sent it first, the tick it saw, and the tick of its stamp. */
   wardenClaims?: { slot: number; rift: number; opening: number; seen: number; stamped: number }[];
+  /** The lords stamped awake on the first tick (C13 M4), in lord-number order, with the party's writ for each. */
+  lords?: { lord: string; number: number; writ: boolean }[];
+  /** Every chief claim the relay stamped (C4 M4): who sent it, the floor, the tick it saw and the tick of its stamp. */
+  chiefClaims?: { slot: number; floor: number; seen: number; stamped: number }[];
   /** Every state hash a client reported. */
   hashes: { slot: number; tick: number; hash: string }[];
 }
@@ -188,6 +199,10 @@ interface Run {
   /** "rift:opening" of every claim already stamped: later claims for it are ignored. */
   claimed: Set<string>;
   wardenClaims: NonNullable<FinishedRun["wardenClaims"]>;
+  /** The floors the party can reach this Bell: its entry floor, then next_seeds' (C12 M3). */
+  floors: number[];
+  lords: NonNullable<FinishedRun["lords"]>;
+  chiefClaims: NonNullable<FinishedRun["chiefClaims"]>;
   seedCommit?: string;
   maxTicks: number;
   liveTicks?: number;
@@ -215,6 +230,10 @@ export class Relay {
   #bells?: BellBook;
   /** The registry's mask of a rift's capped relics for relic_pick (C13 M3); 0 without a registry. */
   #relicMask: (rift: number) => number;
+  /** The same for a floor's war camp list (C13 M4). */
+  #campMask: (floor: number) => number;
+  /** The lords that wake in a Bell for the floors a party reaches (C13 M4): the server's LordBook. */
+  #lordWakes: (bell: number, floors: number[]) => LordInfo[];
   #store: RunStore;
   #onEnd: (run: FinishedRun) => void;
   #seam: () => ChainSeam;
@@ -227,11 +246,29 @@ export class Relay {
   /** "code:bell" of every post the gate has started once: a refused one is left to its host. */
   #gateTried = new Set<string>();
 
-  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; wall?: WallClock; bells?: BellBook; seam?: ChainSeam | (() => ChainSeam); chain?: ChainQueue; db?: Database; relicMask?: (rift: number) => number }) {
+  constructor(options: {
+    store: RunStore;
+    onEnd: (run: FinishedRun) => void;
+    clock?: Clock;
+    wall?: WallClock;
+    bells?: BellBook;
+    seam?: ChainSeam | (() => ChainSeam);
+    chain?: ChainQueue;
+    db?: Database;
+    relicMask?: (rift: number) => number;
+    campMask?: (floor: number) => number;
+    lordWakes?: (bell: number, floors: number[]) => LordInfo[];
+  }) {
     this.#clock = options.clock ?? realClock;
     this.#wall = options.wall ?? Date.now;
     this.#bells = options.bells;
     this.#relicMask = options.relicMask ?? (() => 0);
+    this.#campMask = options.campMask ?? (() => 0);
+    if (options.lordWakes) this.#lordWakes = options.lordWakes;
+    else {
+      const book = new LordBook(options.db);
+      this.#lordWakes = (bell, floors) => book.wakings(bell, floors);
+    }
     this.#store = options.store;
     this.#onEnd = options.onEnd;
     this.#chain = options.chain;
@@ -390,6 +427,12 @@ export class Relay {
     this.#lobby(room);
   }
 
+  /** The party filed a writ for `lord` on its Bell (C15 M4): its waking stamp carries writ 1, and the lobby says so. */
+  writ(room: Room, lord: string): void {
+    this.rooms.addWrit(room, lord);
+    this.#lobby(room);
+  }
+
   /** Takes a player out of a lobby and tells everyone whose slot moved down their new slot. */
   #leave(room: Room, player: Player): void {
     const moved = room.players.filter((p) => p.slot > player.slot);
@@ -419,6 +462,21 @@ export class Relay {
         // its rolls on the loot stream), and only the first claim for a rift and opening counts.
         const run = this.#runs.get(room);
         if (!run || !run.bellSeed || run.room.practice) break;
+        if (message.kind === "chief") {
+          // C4 M4, C13 M4: one chief roll per floor the party can reach; later claims are ignored.
+          // A floor without a war camp (floors.json `camp`, T-120) has no chief to roll for.
+          const key = `chief:${message.floor}`;
+          if (!run.floors.includes(message.floor) || run.claimed.has(key) || campRelics(message.floor) === undefined) break;
+          run.claimed.add(key);
+          const party = run.slots[0].player.character;
+          run.pendingStamps.push(chiefRollStamp(run.bellSeed, message.floor, party));
+          if (campRelics(message.floor)!.length) {
+            const pick = chiefPickStamp(run.bellSeed, message.floor, party, this.#campMask(message.floor));
+            if (pick) run.pendingStamps.push(pick);
+          }
+          run.chiefClaims.push({ slot: player.slot, floor: message.floor, seen: message.tick, stamped: run.tick + 1 });
+          break;
+        }
         const key = `${message.rift}:${message.opening}`;
         if (run.claimed.has(key)) break;
         run.claimed.add(key);
@@ -586,6 +644,11 @@ export class Relay {
         const rift = riftByNumber(room.rift);
         maxTicks = Math.min(MAX_TICKS, rift ? rift.timeLimit + (rift.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS);
       }
+      // C13 M4: the lords that wake this Bell on the floors the party reaches, each with the
+      // party's writ byte, stamped on the first tick before any other written stamp.
+      const floors = bell !== null ? [room.floor, ...floorsBelow(room.floor)] : [];
+      const writs = writsOf(room);
+      const lords = bell !== null ? this.#lordWakes(bell, floors).map((l) => ({ lord: l.id, number: l.number, writ: writs.includes(l.id) })) : [];
       const run: Run = {
         maxTicks,
         id: runId,
@@ -605,9 +668,12 @@ export class Relay {
         bellSeed: bellBytes,
         saltKey: bellBytes ? saltKey(bellBytes, roster[0].character) : undefined,
         stamps: new Map(),
-        pendingStamps: [],
+        pendingStamps: lords.map((l) => lordWakeStamp(l.number, l.writ)),
         claimed: new Set(),
         wardenClaims: [],
+        floors,
+        lords,
+        chiefClaims: [],
         seedCommit,
         t0: 0,
         tick: 0,
@@ -946,6 +1012,8 @@ export class Relay {
       salted: run.salted,
       tether: run.tether,
       wardenClaims: run.wardenClaims,
+      ...(run.lords.length ? { lords: run.lords } : {}),
+      ...(run.chiefClaims.length ? { chiefClaims: run.chiefClaims } : {}),
     };
     const nflPath = this.#store.nflPath(run.id);
     const sheetsPath = this.#store.sheetsPath(run.id);
@@ -970,7 +1038,15 @@ export class Relay {
       liveTicks: run.liveTicks ?? run.tick,
       elapsedMs: run.elapsedMs ?? this.#clock.now() - run.t0,
     };
-    this.#store.update(run.id, { end: reason, rows: run.tick, inputHash: hash, ...span, ...(run.wardenClaims.length ? { wardenClaims: run.wardenClaims } : {}) });
+    this.#store.update(run.id, {
+      end: reason,
+      rows: run.tick,
+      inputHash: hash,
+      ...span,
+      ...(run.wardenClaims.length ? { wardenClaims: run.wardenClaims } : {}),
+      ...(run.lords.length ? { lords: run.lords } : {}),
+      ...(run.chiefClaims.length ? { chiefClaims: run.chiefClaims } : {}),
+    });
     const claims = run.slots.flatMap((slot, index) => (slot.claim ? [{ slot: index, ...slot.claim }] : []));
     this.#onEnd({
       id: run.id,

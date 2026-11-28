@@ -2,7 +2,7 @@
 // floors' close ticks and rift chances for the Bell (C12).
 // It reads the same files the simulation reads, so the two can never list different ids.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { config } from "../config.ts";
 
@@ -17,6 +17,18 @@ function table(name: string): Table {
     cache.set(name, loaded);
   }
   return loaded;
+}
+
+/** A content file a later sim task adds ({} until it exists): lords.json arrives with T-121. */
+function optional(name: string): Table {
+  const path = join(config.gameDir, "data", `${name}.json`);
+  if (!cache.has(name) && !existsSync(path)) return {};
+  return table(name);
+}
+
+/** Forgets the files read, so a test can point config.gameDir at a fixture. */
+export function clearContent(): void {
+  cache.clear();
 }
 
 /** The numeric rift ids a run may be started in (the `.nfl` header's rift id). */
@@ -118,4 +130,60 @@ export function riftRelics(number: number): boolean {
     if (Number(rift.number) === number) return Array.isArray(rift.relics) && rift.relics.length > 0;
   }
   return false;
+}
+
+/** A floor lord of lords.json (C7 M4) as the server reads it: the schedule, the writ and the trophies. */
+export interface LordInfo {
+  id: string;
+  /** 1 to 255: the lord_wake stamp's lord, the regalia's ItemRef number and LordFirst's seed. */
+  number: number;
+  name: string;
+  floor: number;
+  grade: number;
+  /** Awake in Bell b when b mod interval = phase. */
+  interval: number;
+  phase: number;
+  /** The default writ price (2 x its grade's shard). */
+  writ: number;
+  monster: string;
+  /** The regalia's id, name and life, when the entry has one. */
+  regalia?: { id: string; name: string; life: number };
+}
+
+/** Every lord of lords.json, in ascending number; [] until the file exists (sim T-121, T-122). */
+export function lords(): LordInfo[] {
+  return Object.entries(optional("lords"))
+    .map(([id, l]) => {
+      const r = l.regalia as Record<string, unknown> | undefined;
+      return {
+        id,
+        number: Number(l.number),
+        name: String(l.name ?? id),
+        floor: Number(l.floor ?? 0),
+        grade: Number(l.grade ?? 0),
+        interval: Number(l.interval ?? 0),
+        phase: Number(l.phase ?? 0),
+        writ: Number(l.writ ?? 0),
+        monster: String(l.monster ?? id),
+        ...(r && typeof r.id === "string" ? { regalia: { id: r.id, name: String(r.name ?? r.id), life: Number(r.life ?? 0) } } : {}),
+      };
+    })
+    .filter((l) => Number.isInteger(l.number) && l.number >= 1 && l.number <= 255 && l.interval > 0)
+    .sort((a, b) => a.number - b.number);
+}
+
+/** The lord by id, or undefined. */
+export function lordById(id: string): LordInfo | undefined {
+  return lords().find((l) => l.id === id);
+}
+
+/** The war camp of a floor (floors.json `camp`, C7 M4, T-120): its relics list, or undefined when the floor has none. */
+export function campRelics(floor: number): string[] | undefined {
+  for (const f of Object.values(table("floors"))) {
+    if (Number(f.number) !== floor) continue;
+    const camp = f.camp as Record<string, unknown> | undefined;
+    if (!camp) return undefined;
+    return Array.isArray(camp.relics) ? (camp.relics as unknown[]).map((r) => String((r as { relic?: unknown })?.relic ?? r)) : [];
+  }
+  return undefined;
 }

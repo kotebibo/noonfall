@@ -51,6 +51,12 @@ export const SCHEDULE: readonly PriceStep[] = [
   /** Returned goods are redeemed at this percent of assay, the sealed rift's at the second. */
   { name: "redeem", price: 10, fromBell: 0, announced: 0 },
   { name: "redeem_sealed", price: 20, fromBell: 0, announced: 0 },
+  /**
+   * C15 M4 (T-127): each floor lord's writ, per party, from lords.json's `writ` (2 x its grade's
+   * shard). A good, so never marked up. A lord without a step here is priced by lords.json.
+   */
+  { name: "writ:morrowgrim", price: 3000, fromBell: 0, announced: 0 },
+  { name: "writ:old_hollowmaw", price: 10_000, fromBell: 0, announced: 0 },
 ];
 
 /** The levers of Sinks and Faucets, pulled in this order if the stock rises and eased in reverse. */
@@ -58,6 +64,11 @@ export const LEVER_ORDER = ["assay_rate", "repair_share", "board", "guild_fees",
 
 /** The levers pulled so far, in the order they were pulled. None in M3. */
 export const LEVERS_PULLED: readonly string[] = [];
+
+/** True when the schedule holds a price called `name`. */
+export function hasPrice(name: string, schedule: readonly PriceStep[] = SCHEDULE): boolean {
+  return schedule.some((s) => s.name === name);
+}
 
 /** The price of `name` at Bell `bell`: the last step that applies by then. */
 export function priceAt(name: string, bell: number, schedule: readonly PriceStep[] = SCHEDULE): number {

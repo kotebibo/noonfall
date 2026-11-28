@@ -18,12 +18,15 @@ import { installTithe } from "./city/tithe.ts";
 import { installTemple } from "./city/temple.ts";
 import { installGuild, type GuildRooms } from "./city/guild.ts";
 import { installMarket } from "./city/market.ts";
+import { installWrits } from "./city/writs.ts";
 import { backup, ship } from "./db/backup.ts";
 import { openDatabase, type Database } from "./db/db.ts";
 import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
 import { BellBook } from "./net/bells.ts";
 import { ChainQueue } from "./net/chainQueue.ts";
-import { routeCharacterRequest, routeDevRequest, seam } from "./net/descent.ts";
+import { routeCharacterRequest, routeDevRequest, routeLordRequest, seam } from "./net/descent.ts";
+import { campRelics, lordById } from "./net/content.ts";
+import { LordBook } from "./net/lords.ts";
 import { adminSigned, authorityPublicKey, Flags } from "./net/flags.ts";
 import { RateLimit } from "./net/ratelimit.ts";
 import { Relay, type Conn } from "./net/relay.ts";
@@ -202,6 +205,10 @@ export function createApp(options: AppOptions = {}): App {
   // The Guild's Tether reaches the relay's rooms, which exist once the relay is built below.
   let guildRooms: GuildRooms | undefined;
   installGuild(city, () => guildRooms);
+  // The floor lords' calendar (C13 M4, C15 M4): one reading of the switch per Bell, shared by the
+  // Guild's schedule, the writs and the relay's waking stamps.
+  const lordBook = new LordBook(db);
+  installWrits(city, lordBook, () => guildRooms);
   setCity(city);
   // The pools' anti-bot checks and flags (T-064).
   const flags = new Flags(db);
@@ -227,6 +234,8 @@ export function createApp(options: AppOptions = {}): App {
     wall,
     bells: config.seedSecret ? bells : undefined,
     relicMask: (rift) => city.items?.relicMask(rift) ?? 0,
+    campMask: (floor) => city.items?.maskOf(campRelics(floor) ?? []) ?? 0,
+    lordWakes: (bell, floors) => lordBook.wakings(bell, floors),
     onEnd: (run) => void verifier.enqueue(run),
   });
   guildRooms = {
@@ -234,6 +243,10 @@ export function createApp(options: AppOptions = {}): App {
     tether: (code) => {
       const room = relay.rooms.get(code);
       if (room) relay.tether(room);
+    },
+    writ: (code, lord) => {
+      const room = relay.rooms.get(code);
+      if (room) relay.writ(room, lord);
     },
   };
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
@@ -295,6 +308,11 @@ export function createApp(options: AppOptions = {}): App {
       if (!(await handlePoolRequest(req, res, url))) json(res, 404, { error: "not found" });
       return;
     }
+    // A lord's world-first record (C5 M4): the chain's, 503 until its hook exists.
+    if (resource === "lords" && parts.length === 4 && action === "first") {
+      if (!(await routeLordRequest(req, res, url))) json(res, 404, { error: "not found" });
+      return;
+    }
     // Local play on the in-memory chain only (NOONFALL_CHAIN=fake); 404 everywhere else.
     if (resource === "dev") {
       if (!(await routeDevRequest(req, res, url))) json(res, 404, { error: "not found" });
@@ -306,6 +324,18 @@ export function createApp(options: AppOptions = {}): App {
       if (!key) throw new HttpError(503, "the server has no authority key");
       if (!adminSigned(req, key, Math.floor(wall() / 1000))) throw new HttpError(401, "sign the request with the authority key");
       return json(res, 200, { flags: flags.list() });
+    }
+    // The per-lord switch (C13 M4): keep a lord asleep in every Bell not yet read, or let it wake
+    // on its schedule again. Never wakes one off schedule. Signed by the authority key.
+    if (req.method === "POST" && resource === "admin" && id === "lords" && parts.length === 4) {
+      const key = authorityPublicKey();
+      if (!key) throw new HttpError(503, "the server has no authority key");
+      if (!adminSigned(req, key, Math.floor(wall() / 1000))) throw new HttpError(401, "sign the request with the authority key");
+      const body = await readBody(req);
+      if (!lordById(action)) throw new HttpError(404, "no such lord");
+      if (typeof body.asleep !== "boolean") throw new HttpError(400, "asleep must be true or false");
+      lordBook.setAsleep(action, body.asleep, wall());
+      return json(res, 200, { lord: action, asleep: body.asleep });
     }
     if (req.method === "GET" && resource === "health" && parts.length === 2) {
       return json(res, 200, { ok: true, simVersion: config.simVersion });

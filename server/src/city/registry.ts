@@ -5,7 +5,8 @@
 
 import type { Database } from "../db/db.ts";
 
-export type AssetState = "owed" | "free" | "carried" | "listed" | "guild" | "burnt";
+/** `seized` (C16 M4): a floor lord's trophy taken by the Guild at the gate from a writless kill; never minted. */
+export type AssetState = "owed" | "free" | "carried" | "listed" | "guild" | "burnt" | "seized";
 /** A good piece's states (C16), plus `assay` for one in the Assay House's stock. */
 export type GoodState = "pack" | "vault" | "guild" | "lost" | "assay" | "worn";
 

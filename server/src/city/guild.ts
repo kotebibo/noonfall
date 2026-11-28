@@ -26,9 +26,21 @@ export function soulGrade(grades: number[]): number {
 
 /** The relay's rooms as the Guild sees them (index.ts sets it). */
 export interface GuildRooms {
-  get(code: string): { code: string; state: string; bell: number | null; solo: boolean; tether?: boolean; host: { slot: number; wallet: string; character: string }; players: { slot: number; wallet: string; character: string }[] } | undefined;
+  get(code: string): {
+    code: string;
+    state: string;
+    bell: number | null;
+    floor?: number;
+    solo: boolean;
+    tether?: boolean;
+    writs?: { lord: string; bell: number }[];
+    host: { slot: number; wallet: string; character: string };
+    players: { slot: number; wallet: string; character: string }[];
+  } | undefined;
   /** Marks the room Tethered and tells its lobby. */
   tether(code: string): void;
+  /** Files a writ for the room's Bell and tells its lobby (C15 M4). */
+  writ?(code: string, lord: string): void;
 }
 
 export function installGuild(city: City, rooms: () => GuildRooms | undefined): void {

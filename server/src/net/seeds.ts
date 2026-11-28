@@ -95,6 +95,15 @@ export function wardenDraws(seed: Uint8Array, rift: number, opening: number, par
   return [w.readUInt32LE(0) % 100, w.readUInt32LE(4) % 100, w.readUInt32LE(8) % 100];
 }
 
+/**
+ * The war camp chief's draws (C13 M4): w = child(bell seed, "chief:<floor>:<party>"), the
+ * essence, relic and (unused) third draw as for a warden, and the relic pick u32le(w[12..16]).
+ */
+export function chiefDraws(seed: Uint8Array, floor: number, partyId: string): { draws: [number, number, number]; pick: number } {
+  const w = child(seed, `chief:${floor}:${partyId}`);
+  return { draws: [w.readUInt32LE(0) % 100, w.readUInt32LE(4) % 100, w.readUInt32LE(8) % 100], pick: w.readUInt32LE(12) };
+}
+
 /** A floor's scheduled rift opening as this Bell drew it (C12 steps 1 to 4). */
 export interface Opening {
   /** The rift's content id, or null when nothing opens. */

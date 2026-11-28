@@ -48,6 +48,10 @@ export interface SettleRun {
   sheets: Sheet[];
   delvers?: unknown[];
   items?: unknown[];
+  /** The log's input hash (C3), for the world's first lord kills (C5 M4). */
+  inputHash?: string;
+  /** The result's floor lords (C1 M4): `[{lord, riseTick, killTick, writ, tolls}]`. */
+  lords?: unknown[];
 }
 
 /** One delver's C11 entry as the city reads it. */
@@ -143,7 +147,11 @@ export class City {
     await this.tithes?.condemnDue();
     await this.bank?.burnForfeits();
     await this.market?.sweep();
+    await this.lordFirsts?.();
   }
+
+  /** Sends the world's first lord kills still waiting for the chain (T-127), once installed. */
+  lordFirsts?: () => Promise<void>;
 
   /** Adds a part to the city state. */
   part(fn: StatePart): void {

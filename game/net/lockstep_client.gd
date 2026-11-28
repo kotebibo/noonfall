@@ -304,11 +304,17 @@ func _apply_rows() -> void:
 
 
 ## C1 `claim` events of the tick just stepped become C4 `claim` messages: the relay stamps the
-## warden's rolls on its next tick. A practice room or a pool attempt ignores them (C4).
+## warden's rolls on its next tick. A practice room or a pool attempt ignores them (C4). A
+## hidden boss's claim (kind `chief`, C4 M4) names its floor instead of a rift.
 func _send_claims() -> void:
 	for event: Dictionary in sim.events:
-		if str(event.get("type", "")) == "claim":
-			_send_text(NetProtocol.claim_message(str(event.get("kind", "warden")), int(event.get("rift", 0)), int(event.get("opening", 0)), sim.tick))
+		if str(event.get("type", "")) != "claim":
+			continue
+		var kind := str(event.get("kind", "warden"))
+		if kind == "chief":
+			_send_text(NetProtocol.chief_claim_message(int(event.get("floor", 0)), sim.tick))
+		else:
+			_send_text(NetProtocol.claim_message(kind, int(event.get("rift", 0)), int(event.get("opening", 0)), sim.tick))
 
 
 func _send_input() -> void:

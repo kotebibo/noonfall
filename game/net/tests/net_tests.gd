@@ -234,6 +234,11 @@ func _test_stamped_tick_frame() -> void:
 	for h in hexes:
 		_check(NetProtocol.decode_tick(h.hex_decode(), 2).is_empty(), "malformed: " + h)
 	_eq(NetProtocol.claim_message("warden", 1, 0, 9031), '{"t":"claim","kind":"warden","rift":1,"opening":0,"tick":9031}', "claim")
+	_eq(NetProtocol.chief_claim_message(2, 13020), '{"t":"claim","kind":"chief","floor":2,"tick":13020}', "chief claim (C4 M4)")
+	# C13 M4: lord_wake(Morrowgrim, writ 1) then lord_wake(2, writ 0) on the first tick.
+	var woken := NetProtocol.decode_tick("03010000000102030410ffff0f820205020101050202 00".replace(" ", "").hex_decode(), 2)
+	_check(not woken.is_empty(), "a lord_wake stamp decodes")
+	_eq((woken.get("stamps", PackedByteArray()) as PackedByteArray).hex_encode(), "0502010105020200", "the wakings in order")
 
 
 func _test_client_steps_stamps_and_sends_claims() -> void:

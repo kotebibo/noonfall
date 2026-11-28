@@ -189,14 +189,15 @@ export interface StartParty {
   sheet: Record<string, unknown>;
 }
 
-/** The kinds of claim a client may send (C4 as amended for M2). */
-export const CLAIM_KINDS = ["warden"] as const;
+/** The kinds of claim a client may send (C4 as amended for M2 and M4). */
+export const CLAIM_KINDS = ["warden", "chief"] as const;
 
 export type ClientMessage =
   | { t: "ready"; ready: boolean }
   | { t: "start" }
   | { t: "over"; tick: number; outcome: Outcome }
-  | { t: "claim"; kind: "warden"; rift: number; opening: number; tick: number };
+  | { t: "claim"; kind: "warden"; rift: number; opening: number; tick: number }
+  | { t: "claim"; kind: "chief"; floor: number; tick: number };
 
 /** A rift run's `start` (C4): the training yard, a practice room, rift 2, a sealed pool attempt. */
 export interface RiftStart {
@@ -233,7 +234,7 @@ export type StartMessage = RiftStart | BellStart;
 
 export type ServerMessage =
   | { t: "hello"; room: string; slot: number }
-  | { t: "lobby"; players: LobbyPlayer[]; host: number; bell: number | null; gate: { opens: number; closes: number } | null; tether: boolean }
+  | { t: "lobby"; players: LobbyPlayer[]; host: number; bell: number | null; gate: { opens: number; closes: number } | null; tether: boolean; writs: string[] }
   | { t: "refused"; reason: string }
   | StartMessage
   | { t: "desync"; tick: number }
@@ -268,6 +269,13 @@ export function parseClientMessage(text: string): ClientMessage {
     case "claim": {
       const { kind, rift, opening, tick } = message;
       if (!CLAIM_KINDS.includes(kind as "warden")) throw new ProtocolError("claim.kind is not a known claim");
+      if (kind === "chief") {
+        // C4 M4: a hidden boss's claim names its floor, not a rift.
+        const floor = message.floor;
+        if (typeof floor !== "number" || !Number.isInteger(floor) || floor < 1 || floor > 0xff) throw new ProtocolError("claim.floor out of range");
+        if (typeof tick !== "number" || !Number.isInteger(tick) || tick < 0 || tick > MAX_TICKS) throw new ProtocolError("claim.tick out of range");
+        return { t: "claim", kind: "chief", floor, tick };
+      }
       if (typeof rift !== "number" || !Number.isInteger(rift) || rift < 1 || rift > 0xffff) throw new ProtocolError("claim.rift out of range");
       if (typeof opening !== "number" || !Number.isInteger(opening) || opening < 0 || opening > 0xff) throw new ProtocolError("claim.opening out of range");
       if (typeof tick !== "number" || !Number.isInteger(tick) || tick < 0 || tick > MAX_TICKS) throw new ProtocolError("claim.tick out of range");

@@ -43,6 +43,14 @@ export const NAMES: Readonly<Record<string, EntryClass>> = {
   redeem_fee: "sink",
   death_duty: "sink",
   tithe: "sink",
+  // C14 M4: a lord's writ for a room's Bell, split like the Tether (T-127); the race halls and
+  // the temple's lift of a lasting mark (T-128).
+  writ: "sink",
+  marks: "sink",
+  pact: "sink",
+  feed: "sink",
+  words: "sink",
+  mark_lift: "sink",
 };
 
 export const FAUCETS = Object.keys(NAMES).filter((n) => NAMES[n] === "faucet");
