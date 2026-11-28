@@ -2,7 +2,7 @@
 id: T-107
 title: "The False Sky on screen: darkness, torches and flares, glints, hunger, and Floor 2's glades"
 lane: client
-status: in-progress
+status: review
 owner: "Konstantine+claude"
 claimed: 2026-11-28 04:44 UTC
 touches: [game/scenes/world/, game/scenes/hud/]
@@ -28,3 +28,4 @@ Built on the sim now on main (T-080 light and hunger, T-081 portals and Floor 2,
 Floor 2's roster (T-082 parts one and two): the Shale Wyrm's surface and dive, with its ripple where a delver would spot a trap (24 + 2 x SIX px) while it is burrowed, and the Orc Shaman's Warding Chant drawn while it is active; the ring fills with `Sim.ring_ticks`.
 
 Waits on: sim T-083 for Floor 2's essences, and T-085 to T-087 for chests, ground items, remains and phials (their events and the `ground` and `remains` views are handled and drawn the moment the sim emits and keeps them).
+- 2026-11-28 05:13 UTC: Dark mask, glints, torches, flares, hunger, item buttons, portal ring and descent, Floor 2 regions, star pools, bogs, wyrm and ward on the sim now on main; waits on sim T-083 and T-085 to T-087
