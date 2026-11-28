@@ -1,7 +1,12 @@
 """The Noonfall bitmap fonts, written as BMFont text files that Godot 4 imports natively.
 
-    game/assets/fonts/noonfall.fnt        capitals 7 px tall, 1 px spacing, ASCII 32 to 126
+    game/assets/fonts/noonfall.fnt        capitals 7 px tall, 1 px spacing, ASCII 32 to 126 and EXTRA
     game/assets/fonts/noonfall_small.fnt  capitals 5 px tall, for dense HUD numbers (lower case is small capitals)
+
+EXTRA is the handful of typographic marks the screens use past ASCII (the middle dot, the
+dashes, the ellipsis, the host's star, arrows, curly quotes, the degree sign). Anything else
+(a name typed in another script) falls back at run time to the engine's own font
+(UiKit.install_font_fallbacks), so no character ever draws as a box.
 
 The glyphs are white; the game tints them. Both fonts are original, drawn here pixel by pixel.
 The same tables draw the text baked into the UI images (draw / text_img), so art and game agree.
@@ -133,6 +138,21 @@ _g("|", ["#", "#", "#", "#", "#", "#", "#", "#", "#"])
 _g("}", ["#..", ".#.", ".#.", "..#", ".#.", ".#.", "#.."])
 _g("~", [".##.#", "#.##."], 2)
 
+# past ASCII (EXTRA)
+_g("\u00b7", ["#"], 3)                                                # middle dot
+_g("\u2013", ["####"], 3)                                             # en dash
+_g("\u2014", ["######"], 3)                                           # em dash
+_g("\u2026", ["#.#.#"], 6)                                            # ellipsis
+_g("\u2605", ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", ".#...#."])  # star
+_g("\u00d7", ["#.#", ".#.", "#.#"], 2)                                # times
+_g("\u2018", ["#", "#"])                                              # left single quote
+_g("\u2019", ["#", "#"])                                              # right single quote
+_g("\u201c", ["#.#", "#.#"])                                          # left double quote
+_g("\u201d", ["#.#", "#.#"])                                          # right double quote
+_g("\u2192", ["..#..", "...#.", "#####", "...#.", "..#.."], 1)        # right arrow
+_g("\u2190", ["..#..", ".#...", "#####", ".#...", "..#.."], 1)        # left arrow
+_g("\u00b0", [".#.", "#.#", ".#."])                                   # degree
+
 # ---------------------------------------------------------------- the 5 px font
 _S: dict[str, tuple[int, list[str]]] = {}
 
@@ -187,11 +207,26 @@ _s("{", [".##", ".#.", "#..", ".#.", ".##"])
 _s("|", ["#", "#", "#", "#", "#", "#"])
 _s("}", ["##.", ".#.", "..#", ".#.", "##."])
 _s("~", [".#.#", "#.#."], 1)
+_s("\u00b7", ["#"], 2)                                                # middle dot
+_s("\u2013", ["####"], 2)                                             # en dash
+_s("\u2014", ["#####"], 2)                                            # em dash
+_s("\u2026", ["#.#.#"], 4)                                            # ellipsis
+_s("\u2605", ["..#..", "#####", ".###.", ".#.#.", "#...#"])           # star
+_s("\u00d7", ["#.#", ".#.", "#.#"], 1)                                # times
+_s("\u2018", ["#", "#"])                                              # left single quote
+_s("\u2019", ["#", "#"])                                              # right single quote
+_s("\u201c", ["#.#", "#.#"])                                          # left double quote
+_s("\u201d", ["#.#", "#.#"])                                          # right double quote
+_s("\u2192", ["..#.", "####", "..#."], 1)                             # right arrow
+_s("\u2190", [".#..", "####", ".#.."], 1)                             # left arrow
+_s("\u00b0", [".#.", "#.#", ".#."])                                   # degree
 for _c in "abcdefghijklmnopqrstuvwxyz":
     _S[_c] = _S[_c.upper()]
 _S[" "] = (0, [])
 
 SPACE = {"big": 3, "small": 2}
+# The characters past ASCII both fonts carry, packed after ASCII in this order.
+EXTRA = "\u00b7\u2013\u2014\u2026\u2605\u00d7\u2018\u2019\u201c\u201d\u2192\u2190\u00b0"
 FONTS = {
     "big": {"glyphs": _M, "line": 10, "base": 7, "name": "noonfall", "cap": 7},
     "small": {"glyphs": _S, "line": 8, "base": 5, "name": "noonfall_small", "cap": 5},
@@ -272,7 +307,7 @@ def _pow2(n: int) -> int:
 def write_font(font: str) -> list[str]:
     spec = FONTS[font]
     glyphs = spec["glyphs"]
-    chars = [chr(i) for i in range(32, 127)]
+    chars = [chr(i) for i in range(32, 127)] + list(EXTRA)
     for c in chars:
         if c != " " and c not in glyphs:
             raise KeyError(f"{font}: missing glyph {c!r}")
@@ -332,6 +367,7 @@ def build() -> dict:
         "Pack my box with five dozen liquor jugs. 0123456789",
         "HP 120/120  STR 10  AGI 12  Lv 7  x3  +15%  25.5s  (a) [b] {c}",
         "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
+        "\u2605 0  \u00b7 1  POOL #3 \u00b7 band 1 \u2013 2 \u2014 wait\u2026  3\u00d7  \u2190 back  next \u2192  \u201cquote\u201d \u2018it\u2019s\u2019  -5\u00b0",
     ]
     for name, small in (("noonfall 7 px", False), ("noonfall small 5 px", True)):
         s.title(name)
@@ -341,7 +377,7 @@ def build() -> dict:
             s.add(text_img(line, RIME, small), None, k=3, gap=0)
             s.newline()
     s.title("every glyph, 4x")
-    allc = "".join(chr(i) for i in range(33, 127))
+    allc = "".join(chr(i) for i in range(33, 127)) + EXTRA
     for small in (False, True):
         for i in range(0, len(allc), 32):
             s.add(text_img(allc[i:i + 32], ICE, small), None, k=4, gap=0)

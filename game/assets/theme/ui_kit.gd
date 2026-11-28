@@ -67,6 +67,31 @@ static func font_small() -> Font:
 	return load(FONT_SMALL_PATH) as Font
 
 
+## Gives both bitmap fonts the engine's own font as a fallback, so a character they do not carry
+## (a name typed in another script; tools/art/font.py draws ASCII and its EXTRA marks) shows as
+## a letter rather than a box. The fonts are shared resources, so the theme and every label see
+## it. main calls this once at boot.
+static func install_font_fallbacks() -> void:
+	var engine_font := ThemeDB.get_default_theme().default_font
+	if engine_font == null:
+		return
+	for path: String in [FONT_PATH, FONT_SMALL_PATH]:
+		var f := load(path) as Font
+		if f != null and f != engine_font and f.fallbacks.is_empty():
+			var fallbacks: Array[Font] = [engine_font]
+			f.fallbacks = fallbacks
+
+
+## A number from JSON as the screens write it: a whole value without ".0" (JSON numbers arrive
+## as floats: a band of 1 is 1.0), anything else as it is; "?" for a missing one.
+static func num(v: Variant) -> String:
+	if v == null:
+		return "?"
+	if v is float and is_finite(v) and float(v) == floorf(v) and absf(v) < 1e15:
+		return str(int(v))
+	return str(v)
+
+
 ## The manifest entry of a sheet ("ui/hud_bar_frame"), or {}.
 static func entry(key: String) -> Dictionary:
 	if _manifest.is_empty():
