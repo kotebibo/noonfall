@@ -1,5 +1,5 @@
 {
- "about": "The light each effect strip gives while it plays (tools/art/fam_lights.py, T-145): colour is a palette name, radius in world pixels, power 0 to 1. Presentation only.",
+ "about": "The light each effect strip gives while it plays (tools/art/fam_lights.py, T-149): colour is a palette name, radius in world pixels, power 0 to 1. Presentation only.",
  "lights": {
   "fx/blank_idol_bolt_cold": {
    "colour": "frost",

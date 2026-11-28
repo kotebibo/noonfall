@@ -2,7 +2,7 @@ class_name OptionsPanel
 extends Control
 ## Sound, screen and controls, on two pages. SOUND AND SCREEN: the five volumes of the mixer (master,
 ## music, effects, voices, interface), mute, screen shake (Controls and Feel: at most 2 px, and it can
-## be turned off), the floors' Darkness (T-145: from the floor's own mood at 100% down to none, for
+## be turned off), the floors' Darkness (T-149: from the floor's own mood at 100% down to none, for
 ## eyes that need more light; the rule's dark of an unlit place never changes) and the first-time
 ## hints (on or off, or every hint shown again). CONTROLS: every
 ## keyboard and mouse binding, rebound by clicking it and pressing the new key or button (Esc keeps

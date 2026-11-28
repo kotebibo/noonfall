@@ -1,6 +1,6 @@
 class_name DarkLayer
 extends Node2D
-## The dark of the floors and their lights (Light and Hunger, Telegraphs and Fairness; T-107, T-145).
+## The dark of the floors and their lights (Light and Hunger, Telegraphs and Fairness; T-107, T-149).
 ## Presentation only: it reads the sim and never writes it, and nothing here changes a result.
 ##
 ## Two darks (dark_mask.gdshader draws both in one full-screen pass):

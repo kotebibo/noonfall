@@ -5,7 +5,7 @@ extends Node
 ##  - The mixer: buses Music (with Score under it, the music that ducks), Ambience, SFX, Voices,
 ##    Cues (telegraph cues and character moments, never ducked) and UI, at the start mix of
 ##    cues.json; the player's five volumes (master, music, effects, voices, interface), mute,
-##    screen shake and the floors' Darkness (T-145: the mood only, never the rule's dark), kept in
+##    screen shake and the floors' Darkness (T-149: the mood only, never the rule's dark), kept in
 ##    user://settings.cfg.
 ##  - Music and ambience by place, crossfaded; the fight themes with both intensities started
 ##    together and crossfaded by playhead over one bar; stingers with the score ducked under them.
@@ -38,7 +38,7 @@ var settings_path: String = SETTINGS
 var volumes: Dictionary = {"master": 1.0, "music": 1.0, "effects": 1.0, "voices": 1.0, "interface": 1.0}
 var muted: bool = false
 var shake: bool = true
-## The Darkness setting (T-145): 1 the floors' own mood, down to 0 for no mood at all.
+## The Darkness setting (T-149): 1 the floors' own mood, down to 0 for no mood at all.
 var darkness: float = 1.0
 
 var _score: Array[AudioStreamPlayer] = []      # place music, crossfaded between the two

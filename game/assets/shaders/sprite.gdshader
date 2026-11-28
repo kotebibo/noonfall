@@ -15,7 +15,7 @@
 // Flash: the renderer's two-frame white hit flash (Art Requirements rule 11).
 // Outline: a one-pixel rim outside the sprite (the local delver's outline, the roll's
 // immune ticks). Fade: Soft Step's faded delver and the corpse that fades away.
-// Shade (T-145): the dark of the floor at the body's feet (DarkLayer.body_shade): rgb the light's
+// Shade (T-149): the dark of the floor at the body's feet (DarkLayer.body_shade): rgb the light's
 // colour it adds, a how dark it is (Ink over the sprite's own pixels, never over its outline or rim).
 // Rim: a faint cold one-pixel rim outside the sprite in the mood's dark, when it has no outline.
 shader_type canvas_item;

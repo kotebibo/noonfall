@@ -11,7 +11,7 @@ extends SceneTree
 ##  - the Bell's clock (T-072, C12): the next Bell and its gate from the clock, a Bell descent's
 ##    floor clock from the sim's views (the worked example: through the gate at 4:00, the HUD starts
 ##    at 8:00), amber and red, and exactly ten tolls in the last 300 ticks
-##  - the dark and its lights (T-145): the pass's rule test agrees with Sim.is_lit on Floor 1's floor,
+##  - the dark and its lights (T-149): the pass's rule test agrees with Sim.is_lit on Floor 1's floor,
 ##    the walls it lights round a lit room hold no walkable floor outside the rooms, the wall torches
 ##    and braziers stand on wall faces of lit rooms only, the same each time from the floor's seed, and
 ##    their light and every effect's never counts for the rule; a body takes far less of the mood than
@@ -472,7 +472,7 @@ func _controls() -> void:
 	_check(Feedback.why_nothing(sim, d, "dodge", false).is_empty(), "a roll that should go says nothing")
 
 
-## T-145: the dark is presentation, and never lighter than the rule.
+## T-149: the dark is presentation, and never lighter than the rule.
 func _lighting() -> void:
 	var seed := PackedByteArray()
 	for k in 32:

@@ -1,6 +1,6 @@
 class_name WallLights
 extends Node2D
-## The wall torches and wall braziers of a lit room (T-145): decoration, placed by the client from the
+## The wall torches and wall braziers of a lit room (T-149): decoration, placed by the client from the
 ## floor's layout and its seed, never by the sim, and never on walkable floor. Each piece hangs on the
 ## north wall face of a lit room (the only wall the three-quarter view shows from inside a room):
 ## braziers flank the room's corners and its doorways when the room's draw says so, torches run

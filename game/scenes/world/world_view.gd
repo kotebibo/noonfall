@@ -4,7 +4,7 @@ extends Node2D
 ## between ticks so 30 simulation ticks look smooth at any frame rate, and turns Sim.events
 ## into effects, sound and the character moments (C1). Layers, bottom to top:
 ##   tiles (TileLayer: floor, walls, doors), decals (the bog, the bodies' shadows), the dark's pass
-##   (DarkLayer.mask, T-145: the floor's mood and the rule's dark, with the lights), wall lights
+##   (DarkLayer.mask, T-149: the floor's mood and the rule's dark, with the lights), wall lights
 ##   (WallLights: torches and braziers), ground (snares, telegraphs, items, finds), actors (y-sorted
 ##   ActorSprites, each shaded by the dark at its feet, and the props: braziers, pillars), dark (what
 ##   the dark never hides: telegraphs on a dark floor, glints, flares), fx (FxLayer: every effect
@@ -61,8 +61,8 @@ var tiles: TileLayer = null
 var ground: GroundLayer = null
 var actors: Node2D = null
 var fx: FxLayer = null
-var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107, T-145)
-var walls: WallLights = null            # the wall torches and braziers of a lit room (T-145)
+var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107, T-149)
+var walls: WallLights = null            # the wall torches and braziers of a lit room (T-149)
 var over: OverLayer = null
 var sound: SoundBoard = null
 
@@ -568,7 +568,7 @@ func _process(delta: float) -> void:
 
 
 ## A body takes the dark at its feet: a share of the mood with a faint cold rim, all of the rule's
-## dark (DarkLayer.body_shade, T-145). Out of the dark, nothing.
+## dark (DarkLayer.body_shade, T-149). Out of the dark, nothing.
 func _shade(a: ActorSprite, at: Vector2, shaded: bool) -> void:
 	if not shaded:
 		a.shade = Color(0, 0, 0, 0)

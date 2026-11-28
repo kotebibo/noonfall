@@ -1,10 +1,10 @@
 ---
-id: T-145
+id: T-149
 title: "Darker floors with light sources"
 lane: client
 status: in-progress
 owner: "Konstantine+claude"
-claimed: 2026-11-28 22:04 UTC
+claimed: 2026-11-28 22:17 UTC
 touches: [game/scenes/world/, game/assets/shaders/, game/scenes/hud/options_panel.gd, game/autoload/sound.gd, game/scenes/main/main.gd, tools/art/]
 depends: []
 ---

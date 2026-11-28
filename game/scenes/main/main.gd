@@ -32,7 +32,7 @@ extends Node
 ##                                once the run reaches tick n, and quits (needs a window: headless
 ##                                draws nothing, so it only quits)
 ##   --perf <seconds> [--perf-from <tick>]   frame times of the run, uncapped (vsync off), with the dark's
-##                                pass (T-145) and without it, alternating every 30 frames so both see the
+##                                pass (T-149) and without it, alternating every 30 frames so both see the
 ##                                same fight; prints PERF lines and quits (needs a window)
 ##   --tour [--tour-portal <tick>] [--tour-direct]  every slot of a Bell descent is played by the tour pilot (TourPilot):
 ##                                it fights, opens chests, channels into the rift and heads for the portal
