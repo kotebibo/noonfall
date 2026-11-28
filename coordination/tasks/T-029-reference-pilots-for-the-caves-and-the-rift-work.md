@@ -2,7 +2,7 @@
 id: T-029
 title: "Reference pilots for the caves and the rift (worked by Alex on loan)"
 lane: sim
-status: in-progress
+status: review
 owner: "Konstantine+claude (loan for Alex)"
 claimed: 2026-11-28 00:43 UTC
 touches: [game/sim/pilot.gd, game/sim/pilot_run.gd, game/sim/tests/]
@@ -72,3 +72,17 @@ Not yet landed, needs upstream work:
 - 2026-11-27 21:10 UTC: Pilots now handle slice monster telegraphs and projectiles, class abilities and lesson orbs. Ten-seed progression checks await Lantern Caves (T-028) and Hoarfang (T-009).
 - 2026-11-27 21:51 UTC: SIM_VERSION 10 includes both Lantern Caves and Hoarfang. Fresh parties earned all three first kills and survived on eight of ten seeds, with independent replay checks. Hoarfang still needs a verified kill and the three patience margins. Seed 1: flawless party reached enrage alive at tick 12219; never-dodges wiped at 1273.
 - 2026-11-27 22:07 UTC: Lantern Caves now passes all ten fixed seeds (1-10). All three fresh characters survived to tick 18000 and earned goblin, goblin_slinger and razorhound on every seed; every log replay matched. The archer regroups with the vanguard near a pack. Rimehollow seed 1 still has no warden kill for patience 0/6/12; never-dodges wipes.
+
+2026-11-28 (Konstantine+claude, on loan for Alex). Branch sim/T-029-pilots-alex-loan, merged with main at SIM_VERSION 20, PR for Andria's review.
+
+- `Pilot.decide(sim, slot, patience, lead_ticks: int = 0)`: the look-ahead for online clients. The record is applied `lead_ticks` ticks after `sim.tick`, and every telegraph, mark and rotation clock is read that much later. The default 0 changes nothing offline (golden hash and vectors untouched). `pilot_run.gd --lead N` plays with that delay.
+- Rimehollow: a new policy, the section at the end of pilot.gd. It predicts every hit from the views and the warden's rotation, scores each step, and strikes only when it can still leave. Holder, striker and archer hold a formation by the home fire, fires are relit on the same wall, Icefall is kept off the fires, the warden's Charge is kept off the pillars, and howls are sheltered. Alex's `_warden_evade`, `_sidestep` and `_sealed_route` are gone.
+- Caves: after the lessons the party fights whatever is attacking one of them before retiring (seed 4 lost its Vanguard to a Slinger at the retreat).
+- New test `pilot_rimehollow`. `pilot_acceptance.py` gains `--lead` and a table row.
+- Acceptance (`pilot_acceptance.py`, every log replayed through resim):
+  - Caves: 10 of 10 seeds, all three standing at the timer with goblin, goblin_slinger and razorhound each.
+  - Rimehollow, patience 0: 10 of 10 seeds clear, no deaths; warden death ticks 9,631 to 12,243, the fight about 8,800 ticks on average, 144 to 2,735 ticks before the enrage.
+  - Never-dodges: 10 of 10 seeds fail (wipe at ticks 818 to 4,262, mostly to the hall and den Yetis).
+  - Patience 6 and 12: patience 6 clears 9 of 10 and patience 12 clears 7 of 10, but the three are 300 ticks apart on only 1 seed (seed 2: 10,463 / 11,276 / 11,742). A fight changes path chaotically with any timing change (about ±500 ticks), and a steady per-strike delay pushed most runs into the enrage. Solo Baselines (seed 1) do not clear yet: Vanguard and Striker reach the enrage at 990 and 249 HP, the Ranger dies.
+- Definition of done: the caves part and the never-dodges part are met, and so is the Rimehollow clear at patience 0. The patience spacing (300 ticks apart on every seed) is not met, so the box stays unchecked; options are in the PR.
+- 2026-11-28 03:36 UTC: PR for Andria: Rimehollow clears 10/10 at patience 0, caves 10/10, never-dodges fails 10/10; patience 6/12 spacing met on 1/10 seeds (box unchecked)
