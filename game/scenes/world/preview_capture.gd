@@ -27,4 +27,4 @@ static func run(node: Node) -> void:
 		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 		image.save_png(path)
 		print("SHOT ", path)
-	node.get_tree().quit(0)
+	SoundDirector.quit_when_silent(node.get_tree())

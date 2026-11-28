@@ -21,7 +21,7 @@ const CLASS_OPEN := 1           # the only class byte (C3); any other is refused
 const FLAG_BELL := 1
 const FLAG_TETHERED := 2
 const FLAG_SALTED := 4
-const WRITTEN_STAMPS := {2: 6, 3: 2}   # C13 kinds that may be written, and their sizes
+const WRITTEN_STAMPS := {2: 6, 3: 2, 4: 6, 5: 2}   # C13 kinds that may be written, and their sizes
 
 var version: int = 1            # 1 (NFL1) or 2 (NFL2)
 var sim_version: int = 0

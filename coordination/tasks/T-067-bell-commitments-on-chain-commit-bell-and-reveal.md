@@ -3,8 +3,8 @@ id: T-067
 title: "Bell commitments on chain: commit_bell and reveal_bell"
 lane: chain
 status: review
-owner: "Konstantine+claude (loan for Nutsa)"
-claimed: 2026-11-28 03:19 UTC
+owner: "nutsa"
+claimed: 2026-11-28 19:10 UTC
 touches: [programs/noonfall/src/, server/src/chain/bells.ts, server/src/chain/hooks.ts, server/test/chain/]
 depends: [T-047]
 ---
@@ -23,3 +23,4 @@ Meets C6 and C12. A Bell account (PDA ["bell", bell_id u32]) holds the commitmen
 Milestone M2. Design: Seeded Generation, On-chain and Off-chain. Owner: keep Bell accounts or reap them each season (about 0.0016 SOL a Bell, 48 Bells a day).
 - 2026-11-28 03:31 UTC: Loan for Nutsa: Bell account (94 B, C6 M2 layout), commit_bell (authority pays 1,545,120; BellStarted from bell_id x 1800; init makes one commitment per Bell), reveal_bell (anyone; TooEarlyToReveal before ring + 1800, AlreadyRevealed, BellSeedMismatch), events BellCommitted/BellRevealed, all M2 errors 6057-6067 (6060 named BellSeedMismatch: 6015 is SeedMismatch). LiteSVM tests/bells.rs (5) with docs/vectors/bell.json. Server: bells.ts BellService, hooks commitBell(bellId, Uint8Array) / revealBell(bellId, Uint8Array) as net's BellHooks call them, idempotent (a retry returns the signature already on chain via the new adapter.signatures), refuses late, early and wrong seeds before sending; fake runs both; test/chain/bells.test.ts (6). Devnet DoD waits for a deploy and net's scheduler on main.
 - 2026-11-28 03:54 UTC: nutsa recorded the lead decision at eaf2ff2. CR-011 is accepted: error 6060 is BellSeedMismatch. Review, scheduler integration and devnet acceptance are separate.
+- 2026-11-28 19:15 UTC: nutsa integrated main 857de5a and fixed Bell hooks so concurrent requests share a result only if their payloads match. Passed 2,218 simulation checks and 437 server tests. Local SBPF v0 and Core suites are pending Ubuntu setup. Devnet acceptance and the Bell retention decision are still open.

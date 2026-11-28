@@ -1,0 +1,23 @@
+---
+id: T-136
+title: "Floor-lord fights on screen: the waking, tolls and Reeling, the leash warning, the Shroud's hidden allies, the pit and its anchors, the war camp's drums, and the lord schedule and writs"
+lane: client
+status: open
+owner: ""
+claimed: 
+touches: [game/scenes/, game/assets/]
+depends: [T-120, T-121, T-122, T-127]
+---
+
+## Goal
+
+The crystals dimming and Morrowgrim's rising, the lanterns and the Shroud's wedges with allies hidden, Doubts, Fear on the HUD; Old Hollowmaw's shelf in the dark, the pull, anchors with their shelterings left, Shelf Break's cracked ring; tolls and Reeling, the leash countdown and the enrage book; seized trophies shown as seized after the run; the war camp's three drums with the 2,700-tick window and the banner's colour; the Guild's lord schedule (GET /api/lords) and filing a writ from the lobby.
+
+## Definition of done
+
+- [ ] Both lords and the Warchief play on screen from recorded logs
+- [ ] The writ flow works against a test server
+
+## Notes
+
+Milestone M4. Design: Floor Lords, Boss - Morrowgrim, Boss - Old Hollowmaw, Boss - The Orc Warchief.

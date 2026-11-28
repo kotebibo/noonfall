@@ -493,4 +493,4 @@ func _shoot_all(dir: String) -> void:
 		var path := "%s/%02d_%s.png" % [dir, i, String(_pages[i]["name"]).replace(":", "_")]
 		get_viewport().get_texture().get_image().save_png(path)
 		print("SHOT ", path)
-	get_tree().quit(0)
+	SoundDirector.quit_when_silent(get_tree())

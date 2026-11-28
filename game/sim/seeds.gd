@@ -88,6 +88,11 @@ static func warden_draws(bell: PackedByteArray, rift_number: int, opening: int, 
 	return [w.decode_u32(0) % 100, w.decode_u32(4) % 100, w.decode_u32(8) % 100]
 
 
+## The relic pick of the same warden draws (C13 M3 relic_pick): u32le(w[12..16]).
+static func relic_pick(bell: PackedByteArray, rift_number: int, opening: int, party_id: String) -> int:
+	return child(bell, "warden:%d:%d:%s" % [rift_number, opening, party_id]).decode_u32(12)
+
+
 ## The floor's scheduled rift opening (C12, Rift Rules) from o = child(floor seed, "rifts"), with
 ## u(i) = bytes 4i to 4i + 3 of o as a u32 LE:
 ## 1. a rift opens when u(0) mod 100 < the floor's rift_chance;
@@ -127,6 +132,50 @@ static func opening(floor_seed_bytes: PackedByteArray, floor_def: Dictionary, co
 	var close := int(floor_def.get("close_tick", 0))
 	return {"rift": String(chosen["_id"]), "number": int(chosen["number"]),
 			"quake_tick": close * 10 / 100 + o.decode_u32(8) % (close * 20 / 100 + 1), "anchor_draw": o.decode_u32(12)}
+
+
+## The Stele's redraw (C12 M4): from the same o = child(floor seed, "rifts"), step 1 skipped (a rift
+## opens); the eligible rifts are the floor's with offering 1, their bit clear in `cooldown`, and a
+## map (a draft cannot be entered); the favoured rift weighs 70 and every other 10; with r = u(1) mod W
+## in ascending number the first whose running total exceeds r opens. The quake tick and the anchor
+## are the scheduled ones, from u(2) and u(3). {rift: "" ...} when nothing is eligible.
+static func offering_opening(floor_seed_bytes: PackedByteArray, floor_def: Dictionary, cooldown: int, favours: String) -> Dictionary:
+	var o := child(floor_seed_bytes, "rifts")
+	var close := int(floor_def.get("close_tick", 0))
+	var out := {"rift": "", "number": 0, "quake_tick": close * 10 / 100 + o.decode_u32(8) % (close * 20 / 100 + 1), "anchor_draw": o.decode_u32(12)}
+	var eligible: Array = []
+	var table := Content.table("rifts")
+	for id: String in table:
+		var r: Dictionary = table[id]
+		var n := int(r.get("number", 0))
+		if int(r.get("floor", 0)) == int(floor_def.get("number", -1)) and int(r.get("offering", 0)) == 1 and (cooldown >> n) & 1 == 0 and r.has("map"):
+			eligible.append([n, id])
+	eligible.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
+	var pick := stele_pick(o.decode_u32(4), eligible, favours)
+	if pick >= 0:
+		out["rift"] = String(eligible[pick][1])
+		out["number"] = int(eligible[pick][0])
+	return out
+
+
+const STELE_FAVOURED := 70
+const STELE_OTHER := 10
+
+
+## The index in `eligible` ([[number, id]] by ascending number) that u(1) = `u` picks, or -1.
+static func stele_pick(u: int, eligible: Array, favours: String) -> int:
+	var total := 0
+	for e: Array in eligible:
+		total += STELE_FAVOURED if String(e[1]) == favours else STELE_OTHER
+	if total == 0:
+		return -1
+	var r := u % total
+	var running := 0
+	for k in eligible.size():
+		running += STELE_FAVOURED if String(eligible[k][1]) == favours else STELE_OTHER
+		if running > r:
+			return k
+	return eligible.size() - 1
 
 
 static func u32le(n: int) -> PackedByteArray:

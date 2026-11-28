@@ -17,8 +17,8 @@ TODO
 
 ## Acknowledged by (tick your lane when your side is ready)
 
-- [ ] net
+- [x] net (on loan for Alex, 2026-11-28: no net change; INTERACT already travels in C2 and the relay never reads it)
 - [ ] chain
-- [ ] client
+- [x] client (2026-11-28: the hold ring and the cancel words from absorb_start, absorb_cancel and absorb are drawn by game/scenes/world/over_layer.gd; cues.json has their sounds)
 
 When every consuming lane has ticked, the requester changes docs/CONTRACTS.md and the code in one pull request and sets status: closed.

@@ -4,17 +4,38 @@
 import { createReadStream, statSync, type Stats } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 import { handlePoolRequest } from "./chain/hooks.ts";
 import { config } from "./config.ts";
+import { City, setCity, unsetCity } from "./city/city.ts";
+import { isCityPath } from "./city/http.ts";
+import { Ledger } from "./city/ledger.ts";
+import { installBank } from "./city/bank.ts";
+import { installItems } from "./city/forge.ts";
+import { installShops } from "./city/shops.ts";
+import { installTithe } from "./city/tithe.ts";
+import { installTemple } from "./city/temple.ts";
+import { installGuild, type GuildRooms } from "./city/guild.ts";
+import { installMarket } from "./city/market.ts";
+import { installWrits } from "./city/writs.ts";
+import { backup, ship } from "./db/backup.ts";
+import { openDatabase, type Database } from "./db/db.ts";
+import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
+import { BellBook } from "./net/bells.ts";
 import { ChainQueue } from "./net/chainQueue.ts";
-import { routeCharacterRequest, routeDevRequest, seam } from "./net/descent.ts";
+import { routeCharacterRequest, routeDevRequest, routeLordRequest, seam } from "./net/descent.ts";
+import { campRelics, lordById } from "./net/content.ts";
+import { LordBook } from "./net/lords.ts";
+import { adminSigned, authorityPublicKey, Flags } from "./net/flags.ts";
 import { RateLimit } from "./net/ratelimit.ts";
 import { Relay, type Conn } from "./net/relay.ts";
 import { roomView, type JoinRequest } from "./net/rooms.ts";
 import { RunStore, runView } from "./net/runs.ts";
+import { commitment, serverBellSeed } from "./net/seeds.ts";
 import type { Sheet } from "./net/sheets.ts";
-import { verifyRun } from "./net/verify.ts";
+import { keptLog, VerifyQueue, type Resim } from "./net/verify.ts";
+import { VerifyPool } from "./net/workers.ts";
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -32,6 +53,10 @@ const WS_MAX_PAYLOAD = 1024;
 const WS_MAX_BUFFERED = 1024 * 1024;
 const WS_PING_MS = 15_000;
 const SWEEP_MS = 60_000;
+/** How often the seed scheduler commits the next Bells and reveals the past ones (T-058). */
+const BELL_SWEEP_MS = 30_000;
+/** How often the nightly backup checks whether its hour has come (T-060). */
+const BACKUP_CHECK_MS = 10 * 60_000;
 
 /** A refusal with its HTTP status. RoomError has the same shape. */
 class HttpError extends Error {
@@ -127,32 +152,108 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, root: string, pa
 }
 
 export interface App {
+  /** The shard ledger (C14). */
+  ledger: Ledger;
+  /** Dunmarrow's services (C15 to C19). */
+  city: City;
   server: Server;
   relay: Relay;
   store: RunStore;
+  bells: BellBook;
+  /** The server database (T-060). */
+  db: Database;
   /** Stops the timers and closes every socket, so a test process can exit. */
   close(): Promise<void>;
 }
 
 export interface AppOptions {
   dataDir?: string;
+  /** Replaces the headless re-run (tests without Godot); the server's own is the worker pool. */
+  resim?: Resim;
   webDir?: string;
   roomsPerMinute?: number;
+  /** Unix milliseconds; tests pick the instant a Bell route or a Bell start sees (C12). */
+  wall?: () => number;
 }
 
 /** Builds the server without listening, so tests and the end-to-end script can pick their own port and directories. */
 export function createApp(options: AppOptions = {}): App {
   const dataDir = options.dataDir ?? config.dataDir;
-  const store = new RunStore(join(dataDir, "runs"));
+  // One database for the lanes' tables, its migrations applied at start (T-060). The logs stay
+  // files under runs/ beside it.
+  const db = openDatabase(join(dataDir, "noonfall.db"));
+  const store = new RunStore(join(dataDir, "runs"), db);
   const chainQueue = new ChainQueue({ dir: join(dataDir, "chain-queue"), seam: seam(), store });
+  const wall = options.wall ?? Date.now;
+  // The Bell record and its commit and reveal schedule (C12, T-058). Without a secret no Bell
+  // can be seeded, so the scheduler stays off and the Bell routes answer 503.
+  const bells = new BellBook({ db, wall, hooks: () => seam() });
+  // The verifier (T-061): persistent headless workers when VERIFY_WORKERS > 0, and a durable
+  // queue, so a run closed before a restart is still judged after it.
+  const pool = !options.resim && config.verifyWorkers > 0 ? new VerifyPool({ dir: join(dataDir, "workers") }) : undefined;
+  // The shard ledger (C14): verified descents bank their delvers' shards (T-063).
+  const ledger = new Ledger(db, wall);
+  // The city's services, writing through the ledger (C14, C15 to C19).
+  const city = new City({ db, ledger, wall, readBody });
+  // Each installs its settlement step; their order is C15's: drop and board, goods, items, then deaths.
+  installShops(city);
+  installItems(city);
+  installTithe(city);
+  installBank(city);
+  installTemple(city);
+  installMarket(city);
+  // The Guild's Tether reaches the relay's rooms, which exist once the relay is built below.
+  let guildRooms: GuildRooms | undefined;
+  installGuild(city, () => guildRooms);
+  // The floor lords' calendar (C13 M4, C15 M4): one reading of the switch per Bell, shared by the
+  // Guild's schedule, the writs and the relay's waking stamps.
+  const lordBook = new LordBook(db);
+  installWrits(city, lordBook, () => guildRooms);
+  setCity(city);
+  // The pools' anti-bot checks and flags (T-064).
+  const flags = new Flags(db);
+  const verifier = new VerifyQueue(store, { chain: chainQueue, bells: config.seedSecret ? bells : undefined, ledger, flags, settle: (run) => city.settleRun(run), resim: options.resim ?? pool?.resim });
   // Any run left `pending` from a previous process is voided (with its outbox set) so the
-  // chain queue's `resume()` picks it up through `pendingChainOutbox` below. A crash in that
-  // very gap is covered by the same scan (contract C5, T-040).
-  store.recoverPending();
+  // chain queue's `resume()` picks it up through `pendingChainOutbox` below, unless its log was
+  // closed and only its re-run was waiting. A crash in that very gap is covered by the same
+  // scan (contract C5, T-040).
+  store.recoverPending(new Set(verifier.stored()));
   chainQueue.resume();
-  const relay = new Relay({ store, chain: chainQueue, onEnd: (run) => void verifyRun(run, store, { chain: chainQueue }).catch((err) => console.error(`run ${run.id}: verification failed:`, err)) });
+  verifier.resume();
+  let bellSweeping: Promise<void> = Promise.resolve();
+  const sweepBells = () => {
+    if (config.seedSecret) bellSweeping = bells.sweep().catch((err) => console.error("bells: the seed scheduler failed:", err));
+    // The city's chain work (record_tithe, condemnations, forfeit burns) is retried on the same beat.
+    void city.sweep().catch((err) => console.error("city: the sweep failed:", err));
+  };
+  sweepBells();
+  const relay = new Relay({
+    store,
+    db,
+    chain: chainQueue,
+    wall,
+    bells: config.seedSecret ? bells : undefined,
+    relicMask: (rift) => city.items?.relicMask(rift) ?? 0,
+    campMask: (floor) => city.items?.maskOf(campRelics(floor) ?? []) ?? 0,
+    lordWakes: (bell, floors) => lordBook.wakings(bell, floors),
+    onEnd: (run) => void verifier.enqueue(run),
+  });
+  guildRooms = {
+    get: (code) => relay.rooms.get(code),
+    tether: (code) => {
+      const room = relay.rooms.get(code);
+      if (room) relay.tether(room);
+    },
+    writ: (code, lord) => {
+      const room = relay.rooms.get(code);
+      if (room) relay.writ(room, lord);
+    },
+  };
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
   const webRoot = resolve(options.webDir ?? config.webDir);
+
+  /** Every wallet that acts on the server, with when it was first and last seen (T-060). */
+  const seenWallet = db.prepare("INSERT INTO accounts (wallet, first_seen, last_seen) VALUES (?, ?, ?) ON CONFLICT (wallet) DO UPDATE SET last_seen = excluded.last_seen");
 
   /** Only the session wallet and its on-chain character may supply a starting sheet. */
   async function resolveJoin(req: IncomingMessage, body: Record<string, unknown>, code?: string): Promise<JoinRequest> {
@@ -163,6 +264,10 @@ export function createApp(options: AppOptions = {}): App {
       throw new HttpError(400, "character is required");
     }
     if (!wallet) throw new HttpError(401, "sign in to join a room");
+    // C18: a character at the end of grace is barred from Bells until it pays (TITHE_CONDEMN off).
+    if (city.tithes?.barred(character)) throw new HttpError(409, "tithe");
+    const nowIso = new Date(wall()).toISOString();
+    seenWallet.run(wallet, nowIso, nowIso);
     // Joining a room whose party staked in a pool: the character must be in its band (CR-004).
     let band: number | undefined;
     try {
@@ -180,9 +285,21 @@ export function createApp(options: AppOptions = {}): App {
     return { wallet, character, sheet };
   }
 
+  /** SHA-256 of a Bell's seed (C12), or null while the server has no secret to seed Bells with. */
+  function bellCommitment(bell: number): string | null {
+    return config.seedSecret ? commitment(serverBellSeed(bell)).toString("hex") : null;
+  }
+
   async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     const parts = url.pathname.split("/").filter(Boolean);
     const [, resource, id, action] = parts;
+    // The city's paths (C5 as amended for M3): /api/city/*, /api/market*, /api/economy/*, a
+    // room's Tether, and the city's sub-paths of /api/characters/:asset/ (the shard balance of
+    // C14 among them), answered before the chain's /api/characters/*.
+    if (isCityPath(parts)) {
+      if (!(await city.handle(req, res, url))) json(res, 404, { error: "not found" });
+      return;
+    }
     if (resource === "session" || resource === "wallets" || resource === "characters" || resource === "guest") {
       if (!(await routeCharacterRequest(req, res, url))) json(res, 404, { error: "not found" });
       return;
@@ -191,21 +308,76 @@ export function createApp(options: AppOptions = {}): App {
       if (!(await handlePoolRequest(req, res, url))) json(res, 404, { error: "not found" });
       return;
     }
+    // A lord's world-first record (C5 M4): the chain's, 503 until its hook exists.
+    if (resource === "lords" && parts.length === 4 && action === "first") {
+      if (!(await routeLordRequest(req, res, url))) json(res, 404, { error: "not found" });
+      return;
+    }
     // Local play on the in-memory chain only (NOONFALL_CHAIN=fake); 404 everywhere else.
     if (resource === "dev") {
       if (!(await routeDevRequest(req, res, url))) json(res, 404, { error: "not found" });
       return;
     }
+    // Flags held for review (T-064), for a request signed by the authority key.
+    if (req.method === "GET" && resource === "admin" && id === "flags" && parts.length === 3) {
+      const key = authorityPublicKey();
+      if (!key) throw new HttpError(503, "the server has no authority key");
+      if (!adminSigned(req, key, Math.floor(wall() / 1000))) throw new HttpError(401, "sign the request with the authority key");
+      return json(res, 200, { flags: flags.list() });
+    }
+    // The per-lord switch (C13 M4): keep a lord asleep in every Bell not yet read, or let it wake
+    // on its schedule again. Never wakes one off schedule. Signed by the authority key.
+    if (req.method === "POST" && resource === "admin" && id === "lords" && parts.length === 4) {
+      const key = authorityPublicKey();
+      if (!key) throw new HttpError(503, "the server has no authority key");
+      if (!adminSigned(req, key, Math.floor(wall() / 1000))) throw new HttpError(401, "sign the request with the authority key");
+      const body = await readBody(req);
+      if (!lordById(action)) throw new HttpError(404, "no such lord");
+      if (typeof body.asleep !== "boolean") throw new HttpError(400, "asleep must be true or false");
+      lordBook.setAsleep(action, body.asleep, wall());
+      return json(res, 200, { lord: action, asleep: body.asleep });
+    }
     if (req.method === "GET" && resource === "health" && parts.length === 2) {
       return json(res, 200, { ok: true, simVersion: config.simVersion });
+    }
+    // C5 as amended for M2: the Bell whose gate is open, else the next, with its gate, its
+    // commitment and the close of each floor it rebuilds.
+    if (req.method === "GET" && resource === "bells" && id === "next" && parts.length === 3) {
+      const bell = nextBell(wall());
+      return json(res, 200, { ...bellSchedule(bell), commitment: bellCommitment(bell) });
+    }
+    // A Bell's party board (C5 as amended for M2, T-062): its open posts, oldest first.
+    if (req.method === "GET" && resource === "bells" && action === "parties" && parts.length === 4) {
+      const bell = /^\d{1,10}$/.test(id) ? Number(id) : NaN;
+      if (!validBellId(bell)) throw new HttpError(400, "a bell id is a whole number");
+      return json(res, 200, relay.parties(bell));
+    }
+    // A Bell's commitment, and after its reveal its seed and openings (C5 as amended for M2).
+    if (req.method === "GET" && resource === "bells" && parts.length === 3) {
+      const bell = /^\d{1,10}$/.test(id) ? Number(id) : NaN;
+      if (!validBellId(bell)) throw new HttpError(400, "a bell id is a whole number");
+      if (!config.seedSecret) throw new HttpError(503, "the server has no SEED_SECRET: no Bell is seeded");
+      const view = bells.view(bell);
+      return view ? json(res, 200, view) : json(res, 404, { error: "that Bell is not committed yet" });
     }
     if (req.method === "POST" && resource === "rooms" && parts.length === 2) {
       const wait = roomLimit.take(clientAddress(req));
       if (wait > 0) throw new HttpError(429, `too many rooms from this address; try again in ${wait} s`, { "retry-after": String(wait) });
       const body = await readBody(req);
       if (body.practice !== undefined && typeof body.practice !== "boolean") throw new HttpError(400, "practice must be boolean");
+      // A party post for a Bell (C5 as amended for M2): the current Bell while its gate is open,
+      // or the next; any other Bell is 409 "gate". A Bell room has no rift and is never practice.
+      let bell: { bell: number; floor: number; solo: boolean } | null = null;
+      if (body.bell !== undefined) {
+        if (!validBellId(body.bell)) throw new HttpError(400, "bell is a bell id");
+        if (body.rift !== undefined) throw new HttpError(400, "a Bell room has no rift");
+        if (body.practice === true) throw new HttpError(400, "a Bell room is never practice");
+        if (!postableBells(wall()).includes(body.bell)) throw new HttpError(409, "gate");
+        if (body.solo !== undefined && typeof body.solo !== "boolean") throw new HttpError(400, "solo must be boolean");
+        bell = { bell: body.bell, floor: ENTRY_FLOOR, solo: body.solo === true };
+      }
       const joinReq = await resolveJoin(req, body);
-      const { room, player } = relay.rooms.create(joinReq, body.rift, body.practice === true);
+      const { room, player } = relay.rooms.create(joinReq, body.rift, body.practice === true, bell);
       return json(res, 201, { code: room.code, slot: player.slot, token: player.token });
     }
     if (req.method === "POST" && resource === "rooms" && action === "join" && parts.length === 4) {
@@ -217,6 +389,25 @@ export function createApp(options: AppOptions = {}): App {
     if (req.method === "GET" && resource === "rooms" && parts.length === 3) {
       const room = relay.rooms.get(id);
       return room ? json(res, 200, roomView(room)) : json(res, 404, { error: "no such room" });
+    }
+    // The run's log for the public re-run (C5 as amended for M2, T-061): the `.nfl` bytes once
+    // the run has ended, sent compressed to a client that takes gzip.
+    if (req.method === "GET" && resource === "runs" && action === "log" && parts.length === 4) {
+      const record = store.get(id);
+      const kept = record && record.end && record.status !== "pending" ? keptLog(store, id) : undefined;
+      if (!kept) return json(res, 404, { error: "no log for that run yet" });
+      const gzipOk = String(req.headers["accept-encoding"] ?? "").includes("gzip");
+      const body = kept.gzip && !gzipOk ? gunzipSync(kept.bytes) : kept.bytes;
+      res.writeHead(200, {
+        "content-type": "application/octet-stream",
+        "content-disposition": `attachment; filename="${id}.nfl"`,
+        "cache-control": "public, max-age=86400, immutable",
+        "x-content-type-options": "nosniff",
+        vary: "accept-encoding",
+        ...(kept.gzip && gzipOk ? { "content-encoding": "gzip" } : {}),
+        "content-length": String(body.length),
+      });
+      return void res.end(body);
     }
     if (req.method === "GET" && resource === "runs" && parts.length === 3) {
       const record = store.get(id);
@@ -295,19 +486,53 @@ export function createApp(options: AppOptions = {}): App {
     relay.sweep();
     roomLimit.sweep();
   }, SWEEP_MS);
+  const bellSweep = setInterval(sweepBells, BELL_SWEEP_MS);
+  // The gate starts ready posts and carries the rest over (T-062).
+  const gateClock = setInterval(() => relay.gateTick(), 1000);
+  gateClock.unref();
+  // The nightly backup: once a day, in its hour, the database snapshot and the logs to
+  // config.backupDir, then shipped by config.backupCommand (T-060).
+  let backedUpOn = "";
+  const nightly = setInterval(() => {
+    const now = new Date(wall());
+    const day = now.toISOString().slice(0, 10);
+    if (!config.backupDir || now.getUTCHours() !== config.backupHour || backedUpOn === day) return;
+    backedUpOn = day;
+    try {
+      const manifest = backup(db, dataDir, config.backupDir);
+      console.log(`backup: ${manifest.runs} runs, ${manifest.logs} log files to ${config.backupDir}`);
+      void ship(config.backupCommand, config.backupDir).catch((err) => console.error("backup: shipping failed:", err));
+    } catch (err) {
+      console.error("backup: failed:", err);
+    }
+  }, BACKUP_CHECK_MS);
+  nightly.unref();
   ping.unref();
   sweep.unref();
+  bellSweep.unref();
 
   return {
+    ledger,
+    city,
     server,
     relay,
     store,
-    close() {
+    bells,
+    db,
+    async close() {
       clearInterval(ping);
       clearInterval(sweep);
+      clearInterval(bellSweep);
+      clearInterval(gateClock);
+      clearInterval(nightly);
       chainQueue.stop();
       for (const ws of sockets.clients) ws.terminate();
-      return new Promise((done) => server.close(() => done()));
+      await new Promise<void>((done) => server.close(() => done()));
+      // Work already under way finishes before the database closes under it.
+      await Promise.allSettled([verifier.close(), chainQueue.drain(), bellSweeping]);
+      await pool?.close();
+      unsetCity(city);
+      db.close();
     },
   };
 }

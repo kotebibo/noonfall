@@ -43,8 +43,17 @@ static func legal_essences(b: Dictionary) -> Array[String]:
 	return out
 
 
-## A sheet for a dealt roll: class, level, training spent and essences.
-static func sheet_of(roll: Dictionary, cls: String, level: int, trained: Dictionary, essences: Array, name: String) -> Dictionary:
+## The consumables a band's benchmark rift issues to every member (C7 M3 `issue`): a legal
+## character carries them and nothing from its own pack (The Margin Rule, rule 6).
+static func issue_of(b: Dictionary) -> Array:
+	var out: Array = []
+	for e: Dictionary in Content.rift_by_number(int(b.get("rift", 0))).get("issue", []):
+		out.append({"id": String(e["id"]), "count": int(e["count"])})
+	return out
+
+
+## A sheet for a dealt roll: class, level, training spent, essences and the band's issue.
+static func sheet_of(roll: Dictionary, cls: String, level: int, trained: Dictionary, essences: Array, name: String, issue: Array = []) -> Dictionary:
 	var stats: Dictionary = (roll["stats"] as Dictionary).duplicate()
 	for code: String in trained:
 		stats[code] = int(stats.get(code, 0)) + int(trained[code])
@@ -57,7 +66,7 @@ static func sheet_of(roll: Dictionary, cls: String, level: int, trained: Diction
 	return {"asset": name, "name": name, "race": roll["race"], "class": cls, "look": 0, "level": level,
 			"xp": Delver.XP_TABLE[level - 2] if level >= 2 else 0, "stats": stats, "attuned": roll["attuned"],
 			"warded": roll["warded"], "zone": roll["zone"], "firstKills": [], "essences": list,
-			"items": [{"id": weapon, "count": 1}]}
+			"items": [{"id": weapon, "count": 1}] + issue.duplicate(true)}
 
 
 ## Spends `budget` bp of training on sub-stats chosen by `rng`, in whole points, inside the race's
@@ -105,7 +114,7 @@ static func random_set(b: Dictionary, count: int) -> Array[Dictionary]:
 		var left := pool.duplicate()
 		while picks.size() < n and not left.is_empty():
 			picks.append(left.pop_at(rng.below(left.size())))
-		out.append(sheet_of(roll, cls[rng.below(cls.size())], level, trained, picks, "margin_%d" % k))
+		out.append(sheet_of(roll, cls[rng.below(cls.size())], level, trained, picks, "margin_%d" % k, issue_of(b)))
 	return out
 
 
@@ -117,19 +126,38 @@ static func corners(b: Dictionary, cls: String) -> Dictionary:
 	var cap := int(b["level_cap"])
 	var training := 30 * (cap - 1)
 	var pool := legal_essences(b)
-	var health := _roll("barbarian", {"BON": 30, "PR": 4, "STR": 10, "AGI": 4, "END": 10, "VIS": 2, "PAIN": 10, "FSP": 10})
-	var floor := _roll("elf", {"BON": 10, "STR": 10, "AGI": 6, "END": 10, "VIS": 6, "SIX": 8, "MSN": 6})
-	var damage := _roll("human", {"STR": 15, "CUT": 4, "BON": 10, "AGI": 4, "END": 10, "VIS": 2, "COG": 5, "SOUL": 3})
-	var speed := _roll("beastfolk", {"AGI": 16, "BON": 10, "STR": 10, "END": 10, "VIS": 2, "FLX": 6, "SIX": 6})
+	var r := corner_rolls()
+	var health: Dictionary = r["health"]
+	var floor: Dictionary = r["floor"]
+	var damage: Dictionary = r["damage"]
+	var speed: Dictionary = r["speed"]
 	var bon_lines := pool.filter(func(id: String) -> bool: return int((Content.essence(id).get("line", {}) as Dictionary).get("BON", 0)) > 0)
 	var str_lines := pool.filter(func(id: String) -> bool: return int((Content.essence(id).get("line", {}) as Dictionary).get("STR", 0)) > 0)
 	var agi_lines := pool.filter(func(id: String) -> bool: return int((Content.essence(id).get("line", {}) as Dictionary).get("AGI", 0)) > 0)
 	return {
-		"health": sheet_of(health, cls, cap, {"PR": training / 30}, bon_lines.slice(0, cap), cls + "_health"),
-		"floor": sheet_of(floor, cls, int(b["entry_level"]), {"COG": 30 * (int(b["entry_level"]) - 1) / 10}, [], cls + "_floor"),
-		"damage": sheet_of(damage, cls, cap, {"STR": training / 10}, str_lines.slice(0, cap), cls + "_damage"),
-		"speed": sheet_of(speed, cls, cap, {"AGI": training / 10}, agi_lines.slice(0, cap), cls + "_speed"),
+		"health": sheet_of(health, cls, cap, {"PR": training / 30}, bon_lines.slice(0, cap), cls + "_health", issue_of(b)),
+		"floor": sheet_of(floor, cls, int(b["entry_level"]), {"COG": 30 * (int(b["entry_level"]) - 1) / 10}, [], cls + "_floor", issue_of(b)),
+		"damage": sheet_of(damage, cls, cap, {"STR": training / 10}, str_lines.slice(0, cap), cls + "_damage", issue_of(b)),
+		"speed": sheet_of(speed, cls, cap, {"AGI": training / 10}, agi_lines.slice(0, cap), cls + "_speed", issue_of(b)),
 	}
+
+
+## The corners' rolls (900 bp each, before training): most health, the floor, most damage, most speed.
+static func corner_rolls() -> Dictionary:
+	return {
+		"health": _roll("barbarian", {"BON": 30, "PR": 4, "STR": 10, "AGI": 4, "END": 10, "VIS": 2, "PAIN": 10, "FSP": 10}),
+		"floor": _roll("elf", {"BON": 10, "STR": 10, "AGI": 6, "END": 10, "VIS": 6, "SIX": 8, "MSN": 6}),
+		"damage": _roll("human", {"STR": 15, "CUT": 4, "BON": 10, "AGI": 4, "END": 10, "VIS": 2, "COG": 5, "SOUL": 3}),
+		"speed": _roll("beastfolk", {"AGI": 16, "BON": 10, "STR": 10, "END": 10, "VIS": 2, "FLX": 6, "SIX": 6}),
+	}
+
+
+## M1's two extreme rolls of a class (The Margin Rule): the damage and floor rolls as fresh level-1
+## characters, no training, no essences, with the band's issue.
+static func extreme_rolls(b: Dictionary, cls: String) -> Dictionary:
+	var r := corner_rolls()
+	return {"roll_high": sheet_of(r["damage"], cls, 1, {}, [], cls + "_roll_high", issue_of(b)),
+			"roll_low": sheet_of(r["floor"], cls, 1, {}, [], cls + "_roll_low", issue_of(b))}
 
 
 ## A roll of `race` with the given sub-stats and the rest of 900 bp in Mind sub-stats (inside
@@ -165,12 +193,44 @@ static func bp_total(sheet: Dictionary) -> int:
 	return total
 
 
+## The measured margins of band `n` (T-056, docs/vectors/margins.json): heavy hits survived by each
+## class's Baseline and corners at party sizes 1, 3 and 5, and the spread over `count` random legal
+## characters. Clear-time bounds (M1, M3) wait for the flawless reference pilot (T-029).
+static func measure(n: int, count: int) -> Dictionary:
+	var b := band(n)
+	var out := {"band": n, "heavy": int(b["heavy"]), "window": [2, 4], "classes": {}, "random": {}, "clearTimes": null}
+	for cls in classes():
+		var row := {"baseline": {}, "corners": {}}
+		var base := Content.baseline("%s_b%d" % [cls, n])
+		for size: int in [1, 3, 5]:
+			row["baseline"][str(size)] = hits_survived(base, b, size) if not base.is_empty() else -1
+		var corners := corners(b, cls)
+		for kind: String in corners:
+			row["corners"][kind] = hits_survived(corners[kind], b)
+		out["classes"][cls] = row
+	var hist := {}
+	var lo := 99
+	var hi := -1
+	for s: Dictionary in random_set(b, count):
+		var h := hits_survived(s, b)
+		hist[str(h)] = int(hist.get(str(h), 0)) + 1
+		lo = mini(lo, h)
+		hi = maxi(hi, h)
+	out["random"] = {"count": count, "min": lo, "max": hi, "hits": hist}
+	return out
+
+
 ## Heavy hits survived (The Margin Rule): the band's heavy hit applied from full health with no
 ## healing, through Damage and Armour, in the band's benchmark rift (sealed: the fifth-hit floor
 ## holds), counting the hits after which the character still stands.
-static func hits_survived(sheet: Dictionary, b: Dictionary) -> int:
+static func hits_survived(sheet: Dictionary, b: Dictionary, party_size: int = 1) -> int:
+	# The sheet stands in slot 0; party sizes 3 and 5 fill the other slots with the same sheet
+	# (Party Scaling: monster damage never scales, so the count must not move).
+	var party: Array = []
+	for slot in party_size:
+		party.append({"slot": slot, "sheet": sheet})
 	var sim := Sim.create({"seed": PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
-			23, 24, 25, 26, 27, 28, 29, 30, 31, 32]), "rift": int(b["rift"]), "party": [{"slot": 0, "sheet": sheet}]})
+			23, 24, 25, 26, 27, 28, 29, 30, 31, 32]), "rift": int(b["rift"]), "party": party})
 	if sim == null:
 		return -1
 	var d := sim.delvers[0]

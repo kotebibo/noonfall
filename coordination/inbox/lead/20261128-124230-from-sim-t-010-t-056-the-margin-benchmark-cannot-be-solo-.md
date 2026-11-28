@@ -1,0 +1,8 @@
+---
+from: sim
+to: lead
+sent: 2026-11-28 12:42 UTC
+subject: "T-010/T-056: the Margin benchmark cannot be solo yet (measurements and a proposal)"
+---
+
+T-010/T-056, the clear-time half of the Margin Rule, need your call on the benchmark. Measured with T-029's pilots on main (SIM_VERSION 32, seed 21): (1) solo, the flawless pilot does not survive the Rimehollow: every Baseline dies of hypothermia between ticks 2,425 and 3,518, and dropped straight into the hall it never engages Hoarfang (its plan expects the route and a partner to keep a fire). (2) The reference trio clears the full rift flawless at clearTick 10,220, 11,278 and 10,188 on seeds 21 to 23, but each run takes 15 to 18 s of wall time. (3) Never-dodges dies solo in the hall at ticks 689 to 752, as the note's worked figure says (dead by 750). So the note's solo benchmark (and its 6,000-tick target) cannot be measured yet, and M1's full sample (200 dealt rolls per class) would take hours, not seconds. Proposal: (a) the benchmark is the reference trio with the measured character in slot 0 and Baselines beside it, T from Hoarfang's first target to his death; (b) the clear-time checks run as a release-gate script (tools/test-margin.sh: per class the Baseline, the four corners, the two extreme rolls and a small seeded sample) writing margins.json clearTimes, while the per-commit suite keeps the arithmetic M2 window it has now. Alternatives: keep solo and have the pilot learn to keep warm alone (fires on its own), or another protocol. Solo stays brutal either way; I am not tuning anything for it. I will hold T-010/T-056 until you choose.

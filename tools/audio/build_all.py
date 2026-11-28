@@ -20,7 +20,9 @@ import music
 import music_full
 import sfx
 import sfx_full
+import sfx_world
 import voices_full
+import write_cues
 import write_notes
 from dsp import MANIFEST, OUT_DIR
 
@@ -37,6 +39,7 @@ def main(argv: list[str]) -> int:
     sfx.main()
     voices_full.main()            # creature voices and boss sounds
     sfx_full.main()               # floor and rift ambience, city and economy one-shots
+    sfx_world.main()              # the Bell's world events: toll, quake, mouth, channel, collapse, rolls
     ambience.main()
     music.main()
     music_full.main()             # city, floors, rifts, fights, stingers
@@ -44,6 +47,7 @@ def main(argv: list[str]) -> int:
     for old in CHECKS.glob("*.png"):
         old.unlink()
     status = check_audio.main(["--png", str(CHECKS)])
+    write_cues.main()             # cues.json: what the client plays for each monster, place and event
     write_notes.main()
     return status
 

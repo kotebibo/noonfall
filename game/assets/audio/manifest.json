@@ -439,6 +439,14 @@
   "loop": false,
   "seconds": 3.64
  },
+ "sfx/bell_toll.ogg": {
+  "desc": "One bronze toll of the floor clock",
+  "event": "each second of the last 300 ticks before a floor closes (the floor clock)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.63
+ },
  "sfx/blank_idol_alert.ogg": {
   "desc": "blank_idol_alert (Blank Idol)",
   "event": "blank idol notices a delver",
@@ -1079,6 +1087,14 @@
   "loop": false,
   "seconds": 1.89
  },
+ "sfx/focus_bolt.ogg": {
+  "desc": "Caster focus bolt: a bright rising zap",
+  "event": "Caster focus bolt is loosed",
+  "group": "Movement and combat",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.86
+ },
  "sfx/footstep_snow_1.wav": {
   "desc": "footstep_snow_1 (Movement and combat)",
   "event": "walking on snow in the Rimehollow (pick one of three at random)",
@@ -1550,6 +1566,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 1.59
+ },
+ "sfx/hammer_swing.ogg": {
+  "desc": "Mender hammer swing: a heavy whoosh and the weight landing",
+  "event": "Mender hammer swing",
+  "group": "Movement and combat",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.07
  },
  "sfx/hit_armour.wav": {
   "desc": "hit_armour (Movement and combat)",
@@ -2063,6 +2087,14 @@
   "loop": false,
   "seconds": 0.9
  },
+ "sfx/mend.ogg": {
+  "desc": "Mender Mend: warm bells settling",
+  "event": "Mender Mend (a heal on the target)",
+  "group": "Class actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.61
+ },
  "sfx/mimic_alert.ogg": {
   "desc": "mimic_alert (Mimic)",
   "event": "mimic notices a delver",
@@ -2094,6 +2126,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 0.39
+ },
+ "sfx/mire.ogg": {
+  "desc": "Slime essence: Mire, a pool of jelly spreading",
+  "event": "Slime essence: Mire (a 32 px pool)",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.45
  },
  "sfx/morrowgrim_death.ogg": {
   "desc": "morrowgrim_death (Morrowgrim)",
@@ -2559,6 +2599,14 @@
   "loop": false,
   "seconds": 0.39
  },
+ "sfx/quake_rumble.ogg": {
+  "desc": "The quake: a deep rumble, stones knocking",
+  "event": "the quake event: a rift is about to open on this floor (90 ticks)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.37
+ },
  "sfx/ramhorn_alert.ogg": {
   "desc": "ramhorn_alert (Ramhorn)",
   "event": "ramhorn notices a delver",
@@ -2655,6 +2703,14 @@
   "loop": false,
   "seconds": 0.39
  },
+ "sfx/rift_channel.ogg": {
+  "desc": "The 90-tick channel at a mouth: air drawn in, bells building",
+  "event": "the party starts the 90-tick channel at a rift's mouth",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.94
+ },
  "sfx/rift_clear.wav": {
   "desc": "rift_clear (End states)",
   "event": "the rift is cleared (victory)",
@@ -2662,6 +2718,30 @@
   "kind": "wav",
   "loop": false,
   "seconds": 4.48
+ },
+ "sfx/rift_collapse.ogg": {
+  "desc": "A collapse pulse: stone grinding shut and a hard knock",
+  "event": "the collapse event: each pulse of a rift's collapse (fixed damage)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.49
+ },
+ "sfx/rift_mouth.ogg": {
+  "desc": "A rift's mouth: a tear in the air and a cold shimmer",
+  "event": "the mouth event: a rift's mouth shows at the edge of sight",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.46
+ },
+ "sfx/rift_pass.ogg": {
+  "desc": "Through a mouth: a rush of air closing behind",
+  "event": "the rift_enter and rift_leave events",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.51
  },
  "sfx/rimefox_alert.ogg": {
   "desc": "rimefox_alert (Rimefox)",
@@ -3007,6 +3087,14 @@
   "loop": false,
   "seconds": 1.24
  },
+ "sfx/spark.ogg": {
+  "desc": "Caster Spark: a crackling bolt",
+  "event": "Caster Spark (120 px bolt)",
+  "group": "Class actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.07
+ },
  "sfx/spoils_open.wav": {
   "desc": "spoils_open (Character moments)",
   "event": "the spoils window opens (loot and results)",
@@ -3134,6 +3222,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 6.51
+ },
+ "sfx/stonecloak.ogg": {
+  "desc": "Burrow Gnome essence: Stonecloak, grit settling, then a hush",
+  "event": "Burrow Gnome essence: Stonecloak (unseen)",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.4
  },
  "sfx/stormcoil_alert.ogg": {
   "desc": "stormcoil_alert (Stormcoil)",
@@ -3310,6 +3406,14 @@
   "kind": "wav",
   "loop": false,
   "seconds": 0.42
+ },
+ "sfx/trap_tell.ogg": {
+  "desc": "A trap's tell: a dry ratchet and a rising tick",
+  "event": "a trap is stepped on and warns before it springs",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.59
  },
  "sfx/trench_colossus_alert.ogg": {
   "desc": "trench_colossus_alert (Trench Colossus)",
@@ -3542,6 +3646,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 0.92
+ },
+ "sfx/warden_roll.ogg": {
+  "desc": "The warden's rolls: three soft rising chimes",
+  "event": "the warden_roll event: the warden's three rolls are revealed",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.38
  },
  "sfx/werewolf_alert.ogg": {
   "desc": "werewolf_alert (Werewolf)",

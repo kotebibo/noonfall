@@ -1635,6 +1635,18 @@
   },
   "tint_hint": "goblin"
  },
+ "monster:slime_copy:attack": {
+  "cast": "fx/melee_bite",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "goblin"
+ },
  "monster:sprite:attack": {
   "cast": "fx/melee_stab",
   "anchor": "caster",

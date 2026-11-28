@@ -21,3 +21,4 @@ Meets C6 and C10. choose_class accepts class 4 (mender) and 5 (caster); ClassNot
 
 Milestone M2. A short task: a good first pick after the slice.
 - 2026-11-28 03:19 UTC: Loan for Nutsa: LiteSVM test a_mender_and_a_caster_descend_are_recorded_and_play_a_band_i_pool (classes 4 and 5 through set_max_class(5), a descent each, a band I pool attempt with a death); the class gate test already covered ClassNotAvailable. Server: test/chain/classes.test.ts (the class route refuses Mender and Caster at max_class 3 and builds them at 5, their sheets carry classes.json kits, the portrait route serves all 30 race and class PNGs byte for byte). No program code changed. Devnet DoD waits for a deploy; set_max_class(5) is deploy.ts --max-class 5.
+- 2026-11-28 19:15 UTC: nutsa rechecked the class gate, Mender and Caster, and all 30 portraits against fetched main 857de5a. Devnet acceptance is still open.

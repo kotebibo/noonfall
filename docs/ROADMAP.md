@@ -4,8 +4,8 @@ On 2026-11-28 the owner decided to build the whole game designed in the vault, n
 
 **How to use it**
 
-- M2 and M3 are cut into task files: `coordination/tasks/T-047` to `T-108`. Claim them as usual (`python tools/coord.py claim T-NNN --who "<person>+<agent>"`).
-- M4 to M9 have one backlog line per task below. When half of a milestone's tasks are done, the lead turns the next milestone's lines into task files with `coord.py new`, starting with that milestone's contracts task.
+- M2, M3 and M4 are cut into task files: `coordination/tasks/T-047` to `T-108` and `T-112` to `T-137` (T-109 to T-111 are sim tasks made along the way). Claim them as usual (`python tools/coord.py claim T-NNN --who "<person>+<agent>"`).
+- M5 to M9 have one backlog line per task below. When half of a milestone's tasks are done, the lead turns the next milestone's lines into task files with `coord.py new`, starting with that milestone's contracts task.
 - Every milestone opens with a lead task that writes its contracts into `docs/CONTRACTS.md` ahead of the code (as on 2026-11-27). Lanes start on the parts the contracts fix first.
 - **Owner** marks a decision only the owner can take (law, money, tokens, custody). **Lead** marks a design choice the lead settles in the vault and records in the lead log.
 - Design references are vault note titles; `docs/design/viewer.html` has them all.
@@ -249,7 +249,7 @@ On 2026-11-28 the owner decided to build the whole game designed in the vault, n
 
 **Risks.** Floor-lord health against the compressed timers is unmeasured (Risks row 8): a five-player Morrowgrim needs about 34 damage per delver per second. Measure with five reference pilots before the numbers are frozen. Race mechanics must hold the Margin Rule at the band cap. Five wardens and both Floor-1 lords have no essence written yet.
 
-**Owner.** Writ prices and riftkey sale prices are shard faucets and sinks (accept them in Sinks and Faucets). Permanent rites written on chain outside the stat budget (Iron Barrow) are a policy line.
+**Owner.** Writ prices and riftkey sale prices are shard faucets and sinks (accept them in Sinks and Faucets), and so are the race halls' prices. Permanent rites written on chain outside the stat budget (Iron Barrow) are a policy line. T-112 adds: the Vampire's band (recommended: band II, rated 5), who pays a `Bloodline`'s rent (default: the owner's wallet), whether the Assay House buys regalia and lordstones (default: no), and the Last Gift as a death a player chooses for a gain.
 
 **Backlog**
 
@@ -279,6 +279,44 @@ On 2026-11-28 the owner decided to build the whole game designed in the vault, n
 - client: The four rifts on screen: rim colours, lamps and oil, the lodestone's hum, the curse meter, Grusk's thaw.
 - client: Floor-lord fights: tolls and Reeling, the leash warning, the Shroud's hidden allies, the pit.
 - client: Race mechanic screens and effects: the mark-house, pact beasts, heart sets and Words.
+
+**Tasks** (cut from the backlog above on 2026-11-28; the contracts are T-112's, in `docs/CONTRACTS.md`)
+
+| Task | Lane | Short title | Needs |
+|---|---|---|---|
+| T-112 | lead | M4 contracts (C20 and the M4 blocks), the lord and warden essences, the Vampire's band | T-079 |
+| T-113 | sim | The rift sheet and devices.json | T-112, T-052 |
+| T-114 | sim | The Cartographer's Stele and offerings | T-112, T-113, T-082 |
+| T-115 | sim | Sanguine Bastion and Ser Halrec | T-112, T-113, T-051 |
+| T-116 | sim | Duke Veyran and the Vampire essence | T-115, T-085 |
+| T-117 | sim | The Verdigris Shaft and the Foreman | T-113, T-080, T-085 |
+| T-118 | sim | The Iron Barrow, Ferrun and the two rites | T-113, T-084 |
+| T-119 | sim | Grusk, the Rimefox and the Troll orb | T-113, T-052 |
+| T-120 | sim | The war camp's Warchief and Overlord | T-112, T-082, T-083 |
+| T-121 | sim | The floor-lord frame and lordstones | T-112, T-049, T-059 |
+| T-122 | sim | Morrowgrim and Old Hollowmaw | T-121 |
+| T-123 | sim | Barbarians | T-112, T-084 |
+| T-124 | sim | Beastfolk and deal.gd v2 | T-112, T-083 |
+| T-125 | sim | Dragonkin | T-124 |
+| T-126 | sim | Margin Rule, band I with M4 | T-056, T-115, T-117, T-118, T-119, T-123, T-124, T-125 |
+| T-127 | net | Writs, the lord calendar, lord_wake, the chief's claim | T-112, T-059, T-091 |
+| T-128 | net | The race halls, the Last Gift desk, the lift | T-112, T-088, T-091 |
+| T-129 | net | Stele offerings in the city, the free ladder, practice seeds | T-112, T-058, T-089 |
+| T-130 | chain | Bloodline accounts (C20) | T-112, T-066, T-071 |
+| T-131 | chain | The deal v2 and its vectors | T-112 |
+| T-132 | chain | Last Gift | T-130, T-098, T-099 |
+| T-133 | chain | Rites, lasting marks, lord essences, record_descent v3 | T-112, T-066, T-096 |
+| T-134 | chain | Regalia, lordstones, LordFirst, band I pools | T-133, T-095, T-068 |
+| T-135 | client | The four rifts on screen | T-114, T-115, T-117, T-118, T-119, T-076 |
+| T-136 | client | Floor-lord fights and writs on screen | T-120, T-121, T-122, T-127 |
+| T-137 | client | Race mechanic screens and effects | T-130, T-128, T-123, T-124, T-125 |
+
+| Lane | Person | M4 tasks | Note |
+|---|---|---|---|
+| sim | Andria | 14 | The critical path again: T-113, T-121 and T-123 to T-125 unblock the rest; lend agents for the data-heavy rifts |
+| net | Alex | 3 | |
+| chain | Nutsa | 5 | T-130 and T-131 first; both start from the contracts alone |
+| client | Konstantine | 3 | Plus T-112 |
 
 ---
 
@@ -559,7 +597,8 @@ Each is legal, money, tokens or custody. Each blocks only the milestone named.
 | 6 | Custody of the delegate authority over player items | M3 | Market and Fees, T-097 |
 | 7 | Whether an heir may be another player's wallet | M3 | Death and Inheritance |
 | 8 | Condemnation by an unpaid Tithe (permadeath by tax) | M3 | The Tithe |
-| 9 | Writ and riftkey prices as faucets and sinks; permanent rites on chain | M4 | Floor Lords, Rift - The Iron Barrow |
+| 9 | Writ, riftkey and race-hall prices as faucets and sinks; permanent rites on chain; who pays a Bloodline's rent; regalia and lordstones at the Assay House; the Last Gift as a chosen death | M4 | Floor Lords, Rift - The Iron Barrow, C20 |
+| 20 | The Vampire's band: rated 5 (band II, T-047's reading) or by the warden rule (band IV); recorded `rated` grades are permanent on chain | M4 (before the first Sanguine Bastion opens on mainnet) | Vampire Essence, T-112 |
 | 10 | The shard question: (a), (b) or (c) above | M9 (default (a)) | On-chain and Off-chain, Never Sold |
 | 11 | Real-money pools in any market, only after a lawyer there answers in writing | M9 | Legal Landscape, Rift Passes |
 | 12 | The wallet rail (USDC between wallets), the treasury, marked shards | M9 | Market and Fees |
@@ -591,7 +630,7 @@ These are design choices, not money. Each is settled in the contracts task of it
   - The posted essence prices.
   - Summon slots in the threat table.
   - Hunger in the slice.
-- **M4:** the missing lord and warden essences; Keen and the Mender's link to the Triune Lamp.
+- **M4 (T-112):** the missing lord and warden essences (written); the Stele's weights; the quake window; the Verdigris Shaft's roster; the war drums; lord waking by phase and stamp. Keen and the Mender's link to the Triune Lamp move to M5 and M6, where Keen and priests arrive.
 - **M5:** whether Keen takes a slot; whether fragments trade; the Named rosters.
 - **M6:** the remains rule (Item Assets against Ghosts and Remains); the last-words lexicon.
 - **M7 and M8:** the band IV warden; the second Floor 7 lord; Floors 8 to 10.
