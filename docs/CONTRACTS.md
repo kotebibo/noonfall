@@ -6,19 +6,23 @@ These are the only places where the four lanes touch. Code on both sides of a co
 
 **The amendments of 2026-11-27** follow that day's change order: SPEC is cut, levelling and the build are the core mechanic, and every character is an on-chain asset from its roll. They were written by the lead ahead of the code. Each amended or new contract ends with **Code that must change**, by lane, so tasks can be made from it. Until a list is done, the code and this file disagree, and this file is the target. Where the design left a choice, the choice is stated in one line marked *Choice:*.
 
+**The amendments of 2026-11-28 (milestone 2, task T-047)** add the Bell: one committed seed per Bell shared by every party (C12), server facts stamped onto exact ticks of the log (C13), and what those two change in C1, C3 to C7 and C9 to C11. Each is a dated block at the end of its contract, ending with **Code that must change** by lane and task (T-048 to T-078). Until a task lands, the text above its block is what the code does and the block is the target. Every *Choice:* line in them is also written in the vault note it settles.
+
 | # | Contract | Owner | Consumers | Status |
 |---|---|---|---|---|
-| C1 | Simulation API | sim | net, client, verifier | frozen (amended 2026-11-27) |
+| C1 | Simulation API | sim | net, client, verifier | frozen (amended 2026-11-27, 2026-11-28) |
 | C2 | Input record | sim | net, client | frozen |
-| C3 | Merged input log (`.nfl`) and input hash | sim | net, chain | frozen (amended 2026-11-27) |
-| C4 | Relay protocol (WebSocket) | net | client | frozen (amended 2026-11-27) |
-| C5 | Server HTTP API and the headless verifier | net | client, chain | draft: fields may be added, not removed (amended 2026-11-27) |
-| C6 | Program instructions | chain | net (server), client | draft until the first devnet deploy (amended 2026-11-27) |
-| C7 | Content data (`game/data/*.json`) | sim | client, chain | draft: fields may be added, not removed (amended 2026-11-27) |
+| C3 | Merged input log (`.nfl`) and input hash | sim | net, chain | frozen (amended 2026-11-27, 2026-11-28) |
+| C4 | Relay protocol (WebSocket) | net | client | frozen (amended 2026-11-27, 2026-11-28) |
+| C5 | Server HTTP API and the headless verifier | net | client, chain | draft: fields may be added, not removed (amended 2026-11-27, 2026-11-28) |
+| C6 | Program instructions | chain | net (server), client | draft until the first devnet deploy (amended 2026-11-27, 2026-11-28) |
+| C7 | Content data (`game/data/*.json`) | sim | client, chain, net | draft: fields may be added, not removed (amended 2026-11-27, 2026-11-28) |
 | C8 | Asset naming | client | sim (ids only), chain (portraits) | frozen (amended 2026-11-27) |
-| C9 | Character sheet | sim | net, chain, client | draft: fields may be added, not removed (new 2026-11-27) |
-| C10 | Character account and asset | chain | sim, net, client | draft until the first devnet deploy (new 2026-11-27) |
-| C11 | Descent result | sim | net, chain | draft: fields may be added, not removed (new 2026-11-27) |
+| C9 | Character sheet | sim | net, chain, client | draft: fields may be added, not removed (new 2026-11-27, amended 2026-11-28) |
+| C10 | Character account and asset | chain | sim, net, client | draft until the first devnet deploy (new 2026-11-27, amended 2026-11-28) |
+| C11 | Descent result | sim | net, chain | draft: fields may be added, not removed (new 2026-11-27, amended 2026-11-28) |
+| C12 | Bell schedule and seeds | net | sim, chain, client | frozen (new 2026-11-28) |
+| C13 | Stamped events | net | sim, client, verifier | frozen (new 2026-11-28) |
 
 Units used everywhere: **ticks** (30 per second), **pixels** (16 px tiles), **16.16 fixed point** inside the simulation (`Fx.ONE` = 65536 = 1.0), **angle units** 0 to 255 (0 = east, 64 = south, 128 = west, 192 = north; the screen's y axis points down), integers only.
 
@@ -85,6 +89,57 @@ Events the character mechanics add (every event also carries `"tick"`):
 - sim: `sim.gd` takes the new config and refuses unknown keys (the `test_sim_config_keys` guard of the Never Sold note), drops `class` and `run_class`, replaces `loadout_hashes()` with `sheet_hashes()`, adds `clearTick`, `delvers`, `items` and the spoils window, and sets `SIM_VERSION` to 2. `delver.gd` replaces `from_kit` with `from_sheet` (stats from the sheet plus essence lines, weapon, passive and active from the class) and writes its new fields in `write_state()`. First kills, XP, levels inside the run, first-lesson orbs (from the sheet's `firstKills`) and absorption are new. `content.gd` replaces `kit()` and `loadout_hash()` (C7, C9). `pilot.gd` and the tests play Baseline sheets.
 - client: `game/scenes/` builds the party from the sheets in `start` (C4) and plays the new events.
 
+### C1 amendment of 2026-11-28 (M2): descents on the Bell
+
+```gdscript
+static func create(config: Dictionary) -> Sim
+# A rift run (the training yard, a practice room, the slice's rift 2, a sealed pool attempt) is unchanged:
+#   { "seed", "rift", "party" }
+# A Bell descent (C12):
+# { "seed":          PackedByteArray (32),  # the entry floor's seed, child(bell seed, "floor:<n>"): layout and spawns
+#   "party_seed":    PackedByteArray (32),  # child(bell seed, "party:<party id>"): loot, crit and ai, this party's own
+#   "floor":         int,    # the entry floor's number in floors.json (1 in M2)
+#   "bell":          int,    # bell_id
+#   "bell_offset":   int,    # the Bell tick at which the relay sent `start`; sim tick 0. 0 <= bell_offset < the floor's close_tick
+#   "tether":        bool,   # true: the party starts together in slot 0's zone (every party in M2)
+#   "rift_cooldown": int,    # bitmask: bit r set = rift number r may not open this Bell (C12)
+#   "party":         as before }
+# Exactly one of "rift" and "floor". A Bell descent holds all six Bell keys, a rift run none of them.
+
+func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) -> void
+# `stamps` is this tick's stamp records (C13), salt first. Without it a step is the step of M1.
+```
+
+**Timing.** Sim tick k is Bell tick `bell_offset + k`. The floor closes at its `close_tick` (floors.json, Bell ticks), so the run's last tick is `close_tick − bell_offset`. Noonfall resolves at the start of that step, before movement and damage: every delver with 1 HP or more is returned alive with what it carries, no hit due on that tick lands, the outcome is `"timeout"` and `is_over()` becomes true (Noonfall and Extraction rule 4). It reaches into an open rift the same way, and no warden roll is made. A wipe still ends the run at once. *Choice:* the outcome keeps the name `"timeout"`, which every lane already reads; screens call it Noonfall.
+
+**Streams.** In a Bell descent `layout` and `spawns` are seeded from the floor seed's children and `loot`, `crit:<slot>` and `ai` from `child(party_seed, "floor:<n>")` (C12), each with `Rng.stream` and `Rng.slot_stream` as now. A rift run keeps one seed for all of them. A salted tick re-seeds `loot` and each `crit:<slot>` on its first draw of that tick (C12).
+
+**Read-only views** gain `bell`, `bell_offset`, `floor` (0 in a rift run), `close_tick` (the Bell tick at which the current floor closes, 0 in a rift run), `next_close_tick` (that of floors.json `next`, 0 if none) and `rift_now` (the number of the open rift the party is inside, 0 on the floor). The HUD's time left is `close_tick − (bell_offset + tick)`.
+
+**Events** gain:
+
+| Event | Fields |
+|---|---|
+| `noonfall` | `slots` (the living, returned) |
+| `quake` | `rift` (content id), `ticks` (90) |
+| `mouth` | `rift`, `x`, `y` |
+| `rift_enter`, `rift_leave` | `rift` |
+| `collapse` | `pulse`, `amount` |
+| `channel_refused` | `rift`, `slots` (the living members barred by their `riftBells`, C9) |
+| `claim` | `kind` (`"warden"`), `rift` (number), `opening`: the warden of an open rift has died in a Bell descent; `game/net/` sends the C4 `claim` on it |
+| `warden_roll` | `rift`, `essence`, `relic`, `riftkey` (booleans), on the tick its stamp is applied |
+| `stamp_ignored` | `kind`: a stamp the state did not allow (C13) |
+
+**Result** gains `"bell"` (0 for a rift run), `"floor"` (the deepest floor reached), `"opening"` (`{"rift": "rimehollow", "quakeTick": 4629}` or `null`: the floor's scheduled opening as this copy drew it, which the server checks against its Bell record), `"rifts"` (`[{"rift": "rimehollow", "opening": 0, "enterTick": 6120, "clearTick": 9030, "rolls": {"essence": false, "relic": true, "riftkey": true} | null}]`, the open rifts the party entered), `"idle"` (any delver's C11 `idle`) and `"ignoredStamps"`; `clearTick` keeps its meaning (the first warden death of the run, 0 if none) and `delvers` follows C11 as amended.
+
+**Canonical state.** After the tick the stream gains the Bell keys of the config (`bell`, `bell_offset`, `floor`, `tether` as 0 or 1, `rift_cooldown`; zeros in a rift run), then every field the M2 tasks add.
+
+**Code that must change**
+
+- sim: T-048 the Bell config and its refusals, `step(inputs, stamps)`, the private streams and the salt re-seed, Noonfall at the close tick, the views, `noonfall`, the result's `bell`, `floor` and `ignoredStamps`, and a `SIM_VERSION` bump. T-049 the floor's labels and starts (C12). T-052 the opening, `quake`, `mouth`, `rift_enter` and `rift_leave`, `collapse`, `claim`, `warden_roll` and the result's `opening` and `rifts`. T-055 `idle`.
+- client: T-072 the clock from `close_tick`, `bell_offset` and `tick`, and Noonfall's moment from `noonfall`; T-076 the rift events; T-077 the result; T-078 the toll, the quake and Noonfall's cue from these events.
+- net: T-059 builds the Bell config from `start` in `game/net/`, passes each TICK's stamps to `step` and sends `claim` on the event.
+
 ## C2. Input record
 
 Four bytes per player per tick:
@@ -133,6 +188,39 @@ Implementations: `game/sim/nfl.gd` (`class_name Nfl`) and `server/src/net/nfl.ts
 - sim: `nfl.gd` refuses a class byte other than 1 and names the slot hashes sheet hashes. `docs/vectors/` is regenerated with class 1 and the Baseline sheets of `baselines.json`: `vectors.json` holds `sheets` (canonical JSON and sheet hash) in place of `kits`.
 - net: `nfl.ts` the same; `loadoutHash()` becomes `sheetHash(sheet)`, taking a sheet rather than a kit id.
 
+### C3 amendment of 2026-11-28 (M2): header v2 and stamp records
+
+**Header v2** (88 + 32 × players bytes):
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic `NFL2` |
+| 4 | 2 | sim version, u16 LE |
+| 6 | 1 | tick rate (30) |
+| 7 | 1 | players (1 to 5) |
+| 8 | 32 | seed: the entry floor's seed for a Bell descent, else the run seed |
+| 40 | 2 | place, u16 LE: the entry floor's number when flag bit 0 is set, else the rift id |
+| 42 | 1 | class, always 1 (OPEN) |
+| 43 | 1 | flags: bit 0 Bell descent, bit 1 Tethered, bit 2 salted; bits 3 to 7 zero |
+| 44 | 4 | bell id, u32 LE (0 unless a Bell descent) |
+| 48 | 4 | bell offset, u32 LE (0 unless a Bell descent) |
+| 52 | 32 | party seed (zero unless a Bell descent) |
+| 84 | 4 | rift cooldown, u32 LE (C12; 0 unless a Bell descent) |
+| 88 | 32 × players | sheet hash of each slot (C9) |
+
+A party of 3 has a 184-byte header. Byte 43, reserved in v1, carries the flags. Writers write `NFL2` for every run once T-057 lands (practice and pool attempts with flags 0 and zero Bell fields); readers keep reading `NFL1`. `MAX_TICKS` stays 54,000 until floors 6 and deeper (M7).
+
+**Body v2** is v1's groups `[count u8, 1 to 255][row]` plus **stamp groups** `[0][stamp record]` (C13). A count of 0 introduces one stamp record, which belongs to the first tick of the next row group; several may stand in a row, in order. A writer starts a new row group at every stamped tick. Salts are never written (C13).
+
+**Input hash:** `h0 = SHA-256(header)`; for tick n, `hn = SHA-256(h(n−1) ‖ row n ‖ S n)`, where `S n` is tick n's written stamp records concatenated in order. A tick without stamps hashes exactly as in v1, so stamps change the hash only where they stand.
+
+**Size.** A five-player Floor-1 run is at most 21,600 × 20 = 432,000 bytes of rows before run-length encoding, plus 3 bytes and the payload for each written stamp (9 for a warden roll, 5 for an absent mark).
+
+**Code that must change**
+
+- sim: T-048 `nfl.gd` reads and writes v2 and stamp records and hands each tick's stamps to `Sim.step`; `docs/vectors/` regenerated with v2 headers, plus one Bell vector with a `warden_roll` and an `absent` stamp.
+- net: T-057 `nfl.ts` v2 and the relay writing it; T-059 stamp records in the body and the hash. (The chain takes the input hash as before, in `death_input_hash` and `post_clear`.)
+
 ## C4. Relay protocol (amended 2026-11-27)
 
 WebSocket at `/ws?room=<code>&token=<token>` (the token comes from joining a room, C5).
@@ -175,6 +263,29 @@ Rules:
 
 - net: `protocol.ts` (lobby players, `refused`, `start` without `class` and with sheets, no `kit` message), `relay.ts` (the lock before `start` through `beginDescent`, sheets in `start`, the neutral fill to the time limit), `rooms.ts` (players carry a wallet and a character instead of a kit).
 - client: the lobby scene shows characters, not kits, and handles `refused`.
+
+### C4 amendment of 2026-11-28 (M2): Bell rooms, stamped TICK frames and claims
+
+| Direction | Message |
+|---|---|
+| server → client | `lobby` gains `"bell": 987654` (null for a rift room) and `"gate": {"opens": <unix s>, "closes": <unix s>}` (null for a rift room) |
+| server → client | A Bell descent's `start`: `{"t":"start","runId":"...","simVersion":14,"seed":"<floor seed, 64 hex>","partySeed":"<64 hex>","floor":1,"bell":987654,"bellOffset":7200,"tether":true,"riftCooldown":0,"salted":true,"party":[...],"lead":3}`. It has no `rift`. A rift run's `start` is unchanged and has none of these keys |
+| client → server | `{"t":"claim","kind":"warden","rift":1,"opening":0,"tick":9031}` when the client's simulation emits the C1 `claim` event; `tick` is the tick it saw and is only logged |
+| server → client | `{"t":"refused","reason":"gate"}` when the host starts a Bell room outside its gate; the room stays a lobby, bound to the next Bell |
+
+**TICK frame:** `[03][tick u32 LE][players × 4 bytes][mask u8]`, then `[salt: 4 bytes]` if mask bit 6 is set, then `[n u8][n stamp records]` (C13) if mask bit 7 is set. Mask bits 0 to 4 are the substituted slots as before and bit 5 is zero, so a frame with bits 5 to 7 clear is exactly the M1 frame. Size: 6 + 4 × players, plus 4 with a salt, plus 1 and the records with stamps.
+
+Rules:
+
+- **Bell rooms.** A room made with `bell` (C5) is a party post for that Bell. Its `start` goes ahead only while the gate is open (C12); rooms whose members are all ready when the gate opens are started at the gate, in the order they were made. The lock still comes first. `bell_offset` is the Bell tick at which the relay sends `start`, so a lock that confirms in the gate's last seconds may give an offset a little past 8,999; the gate is checked when the start is asked for.
+- **The end.** A Bell descent's ticks run to `close_tick − bell_offset` (C12). Every client sends `over` there, and the neutral fill of a party that pulled the plug runs to it.
+- **Stamps** (C13): a salt on every tick of a salted run; one `warden_roll` per rift and opening, on the next tick the relay closes after the first `claim` for it; `absent` when a slot crosses 90 silent ticks and when it sends again. A claim in a practice room or a pool attempt is ignored, and so is any claim after the first for the same rift and opening.
+- **Catch-up** (T-012) replays the frames as sent, salts and stamps included.
+
+**Code that must change**
+
+- net: T-057 `start` with the Bell keys and the end at the close tick; T-059 salts and stamps in TICK frames, `claim`, `absent` from the relay's absent mark, and in `game/net/` the Bell config, the stamps passed to `Sim.step` and `claim` sent on the event; T-062 Bell rooms, `refused` `"gate"` and a party carried to the next Bell.
+- client: T-072 the lobby shows the room's Bell and the gate's countdown.
 
 ## C5. Server HTTP API and the headless verifier (amended 2026-11-27)
 
@@ -285,6 +396,48 @@ A practice run gets the same statuses and sends nothing to the chain.
 - sim: `resim.gd` takes `--sheets` and writes `clearTick`, `delvers` and `items`.
 - client: `api.gd` sends the session header; screens for the roll, the reveal, the class, training and the epitaph call the Wallet autoload (C10).
 
+### C5 amendment of 2026-11-28 (M2): Bells, shards, logs and history
+
+| Method and path | Body | Response | Lane |
+|---|---|---|---|
+| `GET /api/bells/next` | | `{"bell": 987654, "ts": <unix s of the ring>, "gate": {"opens", "closes"}, "commitment": "<64 hex>", "floors": [{"floor": 1, "closeTick": 21600, "closesTs": <unix s>}]}`; the Bell whose gate is open, else the next | net (T-057) |
+| `GET /api/bells/:id` | | `{"bell", "ts", "commitment", "revealed": false, "seed": null, "openings": null, "tx": {"commit": "<signature>" \| null, "reveal": "<signature>" \| null}}`; after the reveal `seed` is the 64-hex seed and `openings` is `[{"floor": 1, "rift": "rimehollow" \| null, "quakeTick": 4629 \| null}]` | net (T-058) |
+| `GET /api/bells/:id/parties` | | `[{"code", "leader", "level", "players", "ready"}]`: that Bell's open party posts, oldest first | net (T-062) |
+| `POST /api/rooms` | also `{"bell": 987654, "character": "<asset>"}`, with no `rift`: a party post for the current Bell (gate open) or the next one | as before, or 409 `{"error": "gate"}` for any other Bell | net (T-062) |
+| `GET /api/rooms/:code` | | gains `"bell"` (null for a rift room) | net |
+| `GET /api/runs/:id` | | gains `"bell"`, `"bellOffset"`, `"floor"`, `"salted"`, and `result` as in C1 and C11 | net |
+| `GET /api/runs/:id/log` | | the `.nfl` bytes (`application/octet-stream`), kept compressed for as long as any of the run's characters exists; 404 until the run has ended | net (T-061) |
+| `GET /api/characters/:asset/shards` | | `{"asset", "balance": 4210, "entries": [{"runId", "source": "drop", "amount": 4210, "ts"}]}`, newest first; answered by `index.ts` before it hands `/api/characters/*` to the chain | net (T-063) |
+| `GET /api/characters/:asset/history` | | `{"asset", "events": [{"event": "CharacterRolled", "signature", "slot", "ts", "data": {...}}]}`, oldest first, from the indexer | chain (T-069) |
+| `GET /api/epitaphs` | `?limit=50&before=<cursor>` | `{"epitaphs": [{"asset", "name", "race", "class", "level", "cause", "tick", "inputHash", "diedTs"}], "next": "<cursor>" \| null}`, highest level first, then the most recent death | chain (T-069) |
+
+The character view gains `"curses"`, `"portals"`, `"riftBells"` and `"lastBell"` (C10 as amended). In M2 every shard entry has source `drop` and the key (run id, asset), so a retry credits once; the ledger itself is C14 (M3). Practice runs and `void` runs credit nothing.
+
+**The verifier with the Bell seed:**
+
+```
+godot --headless --path game -s res://sim/resim.gd -- --in run.nfl --sheets run.sheets.json [--bell-seed <64 hex>] --out result.json
+```
+
+`--bell-seed` is required for a Bell descent. `resim.gd` checks the header's seed against `child(bell seed, "floor:<n>")` and its party seed against `child(bell seed, "party:<slot-0 asset>")`, derives each tick's salt, checks every `warden_roll` against its derivation (C13), and refuses (`{"error"}`, exit 1) on any mismatch. The server passes the seed it derives from its secret; after the reveal anyone passes the published one. The output gains the C1 keys `bell`, `floor`, `opening`, `rifts`, `idle` and `ignoredStamps`, and the C11 delver keys. Before the re-run the server checks the header's Bell, offset and rift cooldown against its own record, and after it the output's `opening`; a mismatch is `void`, because the fault is ours.
+
+**Verdicts.** A staked run whose result has `idle` true is `rejected`, as "an idle member" already was. `VerifiedRun` gains `bell` (0 for a rift run), `bellOffset`, `floor` and the C11 delver keys.
+
+**The seam** gains:
+
+| Function | Called by | Does |
+|---|---|---|
+| `commitBell(bellId, commitment): Promise<string>` | net's seed scheduler (T-058), no later than the ring of the Bell before | sends `commit_bell` (C6); returns the signature |
+| `revealBell(bellId, seed): Promise<string>` | the same, at the reveal time (C12) | sends `reveal_bell` |
+| `beginDescent({runId, rift?, floor?, bell?, poolId?, characters})` | as before; a Bell descent passes `bell` and `floor` and no `rift` | migrates any v1 character first (C10), then locks |
+
+**Code that must change**
+
+- net: T-060 the tables behind these routes (Bells and their rift record, rooms, runs, shard entries); T-057 `/api/bells/next`; T-058 `/api/bells/:id`, the commitment schedule, the record checks and `--bell-seed` from the secret; T-061 the log route and its retention; T-062 Bell rooms and `/api/bells/:id/parties`; T-063 the shards route; T-064 `idle` and the contribution floor in the verdict.
+- chain: T-066 `beginDescent` with the migration and DescentRecord v2 from `VerifiedRun`; T-067 `commitBell` and `revealBell`; T-069 history and epitaphs; T-070 batching inside `beginDescent` and `onRunVerified`.
+- sim: T-048 `resim.gd --bell-seed` and its checks.
+- client: T-072 the next Bell; T-077 the shard balance and the character's new state.
+
 ## C6. Program instructions (amended 2026-11-27)
 
 Anchor program `noonfall` in `programs/noonfall`. Seeds are byte strings; numbers are little-endian. Account layouts of the characters are in C10.
@@ -379,6 +532,41 @@ Checks, in order, with the error each raises:
 - net: nothing beyond C5.
 - client: nothing directly; it reaches the program only through the Wallet autoload (C10).
 
+### C6 amendment of 2026-11-28 (M2): Bell commitments, Character v2 and record_descent v2
+
+| Instruction | Signer | Accounts | Arguments | Effect |
+|---|---|---|---|---|
+| `commit_bell(bell_id, commitment)` | authority (pays) | authority, config, bell (created), system program | `bell_id: u32`, `commitment: [u8; 32]` | Creates `Bell` (PDA `["bell", bell_id u32 LE]`). Refused once `unix_timestamp ≥ bell_id × 1,800` (`BellStarted`). Emits `BellCommitted {bell_id, commitment}` |
+| `reveal_bell(seed)` | anyone (pays the fee) | payer, bell | `seed: [u8; 32]` | Refused before `bell_id × 1,800 + 1,800` (`TooEarlyToReveal`), once revealed (`AlreadyRevealed`), or unless SHA-256(seed) = commitment (`SeedMismatch`). Writes `seed` and `revealed_ts`. Emits `BellRevealed {bell_id, seed}` |
+| `migrate_character()` | authority (pays) | authority, config, character, system program | none | Reallocates a 440-byte v1 `Character` to 600 bytes (C10), `version` 2, new fields zero; any state, dead included. `AlreadyMigrated` for a v2 account |
+
+**`Bell`, 94 bytes:** discriminator 8, `version` u8 at 8 (1), `bell_id` u32 at 9, `commitment` [u8; 32] at 13, `seed` [u8; 32] at 45 (zero until revealed), `committed_ts` i64 at 77, `revealed_ts` i64 at 85 (0 until revealed), `bump` u8 at 93. Rent (128 + 94) × 6,960 = 1,545,120 lamports, paid by the authority; 48 Bells a day. Never closed in M2: keeping or reaping them each season is the owner's decision (T-067).
+
+**Changes to the M1 instructions**
+
+- `roll_character` creates a v2 `Character` of 600 bytes.
+- Every instruction that reads a `Character` accepts 440 bytes (v1) or 600 (v2). `begin_descent` and `record_descent` need v2 (`NeedsMigration`); the server sends `migrate_character` first, in the same transaction where it fits.
+- `record_descent` takes DescentRecord v2 (C11). After the M1 checks, in order: `bell_id` is 0 or above `last_bell` (`StaleBell`), and when above, `bells_entered` + 1 and `last_bell` = `bell_id` (this replaces v1's `bells`); `portals` sets no bit already in `first_portals` (`PortalTwice`); `curses` is 0 or 15 to 30 (`InvalidCurses`) and becomes `curse_stacks`; `rifts` is empty when `bell_id` is 0, each rift is 1 to 31 (`InvalidRift`) and at least `RIFT_REOPEN_BELLS` after its `rift_bells` entry (`RiftTooSoon`), and its entry becomes `bell_id`. `DescentRecorded` gains `bell_id`.
+- `choose_class` already takes classes 1 to 5 (CR-003); T-065 adds the Mender and Caster tests.
+
+**Constants:** `BELL_SEED` `"bell"`, `BELL_SECONDS` 1,800, `BELL_REVEAL_SECONDS` 1,800 (after the ring), `CHARACTER_V1_SIZE` 440, `CHARACTER_V2_SIZE` 600, `MAX_OPEN_RIFT` 31, `RIFT_REOPEN_BELLS` 4 (a rift entered at Bell b may be entered again from b + 4), `CURSE_PERSIST` 15, `CURSE_LIMIT` 30.
+
+**Errors,** appended after 6053:
+
+| Code | Error | Code | Error |
+|---|---|---|---|
+| 6054 | `BellStarted` | 6060 | `InvalidCurses` |
+| 6055 | `TooEarlyToReveal` | 6061 | `InvalidRift` |
+| 6056 | `AlreadyRevealed` | 6062 | `RiftTooSoon` |
+| 6057 | `SeedMismatch` | 6063 | `NeedsMigration` |
+| 6058 | `StaleBell` | 6064 | `AlreadyMigrated` |
+| 6059 | `PortalTwice` | | |
+
+**Code that must change**
+
+- chain: T-067 `Bell`, `commit_bell`, `reveal_bell` and LiteSVM tests (refused at the ring, a wrong seed, too early); T-066 Character v2, `migrate_character`, `record_descent` v2 with a test for each refusal, and the migration rehearsed on a copy of devnet state; T-065 classes 4 and 5 tested; T-071 version bytes on every account type; T-070 batching; T-068 schedules pools with the M1 pool instructions unchanged.
+- net: the chain queue carries `commitBell`, `revealBell` and the migrations (T-058, with T-066 for the devnet upgrade).
+
 ## C7. Content data (amended 2026-11-27)
 
 `game/data/*.json`, read by the simulation through `game/sim/content.gd` and by the server through `server/src/net/content.ts`. Integers and strings only; no floats. Ids are lowercase snake case and never change once shipped. **A `number` never changes and is never reused either**: the program stores numbers, not ids (C10).
@@ -401,6 +589,44 @@ Rift ids: 0 = `training` (the foundation's test arena), 1 = `rimehollow`, 2 = `l
 - sim: `kits.json` becomes `baselines.json` in C9 form; `classes.json`, `races.json`, `stats.json` and `items.json` are written; `essences.json`, `monsters.json` and `rifts.json` gain the fields above (the Lantern Caves as rift 2); `content.gd` gains `baseline()`, `class_def()`, `race()`, `item()`, `stat_order()` and loses `kit()`.
 - net: `content.ts` drops `kits()` and `defaultKit()` and reads `rifts.json` `kind` and `time_limit`.
 - chain: reads `races.json`, `stats.json`, `essences.json` (rated grade) and `monsters.json` (numbers) to build sheets and descent records.
+
+### C7 amendment of 2026-11-28 (M2)
+
+**New files**
+
+| File | Holds |
+|---|---|
+| `floors.json` | Floors keyed by id (floor 1 is `lantern_caves`): `number` (1 to 10; the Undercroft is 11), `name`, `band`, `close_tick` (C12), `rebuilt` (1 for floors 1 to 5 and the Undercroft), `rift_chance` (in 100; floor 1 is 60), `next` (the floor its portal leads to, 0 for none), `portal_open` (0 in M2: placed and shut). The generator's own fields (zones with their ids, cells, room counts, families and light; the centre and the outer edge; the rift anchors in the order the opening's step 4 counts them; pack budgets; roaming packs) are read only by the sim (T-049) |
+| `traps.json` | Traps keyed by id: `number` (a death cause is 32,768 + n, C10), `name`, `damage` (fixed damage by band, five values), `telegraph` (ticks; at least 15, and 24 for damage of half the band's Baseline HP or more), `curse` (stacks added, 0 for none), and the sim's own trigger, detection and disarm fields (T-051) |
+| `fields.json` | Field effects keyed by id, the frame of Hazards: the Rimehollow's hypothermia moves here from `rifts.json`, with heat, blight and gloom for later floors. `number` (a death cause is 49,152 + n), `name`, `gain`, `loss`, `max` and `stages` (each its threshold and effects); read only by the sim (T-051) |
+| `families.json` | Monster families keyed by id: `name` and `affinity` (`{damage type: percent}`, 150 weak, 50 resistant, 0 immune); read only by the sim (T-050) |
+| `traits.json` | Monster traits keyed by id (`ethereal`, `rime`, `shade`, `undead_core`, ...) with their integers; read only by the sim (T-050) |
+| `statuses.json` | On main since T-110 (this row answers sim's message of 2026-11-27 23:55). Statuses for delvers and monsters keyed by id: `number`, `base` (ticks), `slow`, `element`, `resist` (`stat`, `div`, `cap`), `stack` (`refresh`, `stacks`, `none`), `pulse`, `hard`, `stops` and the rest of the Status Effects table; the curse constants join it under `curse` (T-051). Read only by the sim |
+| `bands.json` | On main. Bands keyed by number: `floors`, `entry_level`, `level_cap`, `best_grade`, `warden`, `heavy`, `baseline_hp`, `rift`, `race_mechanic_cap`. Read by the sim; the program's band constants (C6) must equal it |
+
+**New fields**
+
+| File | Gains |
+|---|---|
+| `monsters.json` | `archetype` (`skirmisher`, `shooter`, `brute`, `ambusher`; `summoner`, `caster`, `flier`, `tower` and `swarm` as their first users arrive), `traits` (ids), `affinity` (overrides of the family's), `attacks` (the data-driven attack list of the family notes) (T-050) |
+| `essences.json` | `skill` on the passive and on every active: a skill id, which No Duplicates compares (T-053); `mechanic` (a tag); and an optional `rated`, which overrides the kind's rule for the rated grade (C10) |
+| `classes.json` | `playable` (1 for all five once T-054 lands; `slice` stays as written); the Caster's `attuned` and `spark` as in the Classes note. Passives and actives dispatch on `kind`, as T-109 made them (sim's message of 2026-11-27 22:55) |
+| `items.json` | `focus` per the choice below |
+| `rifts.json` | `kind` gains `open` (a rift entered only by its quake, never by a room or a pool); `weight` (0 to 10) on every rift that opens on its `floor` by quake, the Rimehollow 10 while its `kind` stays `sealed` for its pools; such a rift's `number` is 1 to 31 (C10); `room_budget`, `enrage` and `collapse` (`{"first": 10, "step": 10, "every": 30}`) (T-052) |
+| `baselines.json` | `mender_b1` and `caster_b1`, keeping the five-class mean Baseline HP at 170 (T-054) |
+
+Rift 2 (`lantern_caves`, the slice's North Warrens alone) stays for practice and tests; the whole floor is `floors.json` floor 1.
+
+*Choice:* the Caster's weapon is the **focus**, the sixth family, one-handed: tier-1 base 10, `type` 3 (magic in the attuned element, through element sensitivity and MR), a light bolt of 96 px at 6 px a tick with the bow's timings (wind-up 8, active 1, recovery 14; heavy 16, 1, 28, double damage), weight 500 g. Spark, at 120 px, out-reaches it. The **staff** is a different family, the mages' (Non-essence Powers, M6). Classes and Equipment Tiers now say so.
+
+*Choice:* the Vampire's essence rates its printed grade 5, band II, as its own note, Duke Veyran, the Sanguine Bastion and the Bulwark build say; the warden rule of two grades better does not apply to it. Its `essences.json` entry carries `rated` 5, and the Warden and Floor-Lord Essences table now reads band II.
+
+**Code that must change**
+
+- sim: T-049 `floors.json`; T-050 the monster fields, `families.json` and `traits.json`; T-051 `traps.json`, `fields.json` and the curse constants; T-052 the rift fields; T-053 `skill` and `mechanic`; T-054 `playable`, the focus and the two Baselines; T-056 the Margin Rule on all five band I Baselines.
+- net: `content.ts` reads `floors.json` (`close_tick`, `rift_chance`, `next`) and the rifts' `number`, `floor` and `weight`, for the relay's end tick (T-057) and the Bell record (T-058).
+- chain: the hook reads `rated` before the kind's rule and the trap and field numbers for death causes (T-066).
+- client: floor names and close ticks (T-072, T-073), trap ids for the tells (T-073), monster ids and families for the renderer (T-074), the five playable classes (T-075).
 
 ## C8. Asset naming (amended 2026-11-27)
 
@@ -464,6 +690,23 @@ What the simulation receives for each party member, in place of a kit. It is der
 - chain: `sheetOf(account)` in `server/src/chain/`, used by `beginDescent`, the character view and the metadata JSON.
 - sim: `Delver.from_sheet`, `Content.sheet_hash`, and `baselines.json` in this form.
 - net: `nfl.ts` `sheetHash(sheet)`; the relay stores `<run id>.sheets.json`.
+
+### C9 amendment of 2026-11-28 (M2): curses, portals and rift Bells
+
+| Key | Type | From the account (C10 v2) | Meaning |
+|---|---|---|---|
+| `curses` | int | `curse_stacks` | Persistent curse stacks, 15 to 30. The run starts with them |
+| `portals` | array of ints | each set bit n − 1 of `first_portals` → floor n | Floors whose portal the character has opened, ascending. A later first opening pays +2 XP (none opens in M2) |
+| `riftBells` | object | each `rift_bells[r]` above 0 → `{rift id: bell id}` | The Bell of the character's last entry into each open rift. It may enter rift r again only from Bell `riftBells[r] + 4` (Rift Rules rule 3) |
+
+All three are optional keys in `Sheet.OPTIONAL_KEYS` (as CR-002's `bar`): absent means 0 or empty, and a sheet whose value would be 0 or empty omits the key, so each character has one canonical sheet.
+
+A mouth refuses the 90-tick channel while any living member is barred by its `riftBells`, and the `channel_refused` event (C1) names who. *Choice:* a party is one simulation and goes in whole (Rift Rules rule 5), so one member's cooldown holds the party back.
+
+**Code that must change**
+
+- chain: T-066 `sheetOf` writes the three keys from Character v2.
+- sim: T-048 `Sheet` accepts them; T-051 starts the run with `curses`; T-052 reads `riftBells` and refuses the barred channel; `portals` is read but no portal opens in M2. (Sheets pass through the net lane unchanged.)
 
 ## C10. Character account and asset (new 2026-11-27)
 
@@ -584,6 +827,32 @@ func train(asset: String, spend: Dictionary) -> bool          # spend = {"BON": 
 - chain: the program (C6), the server side (C5), and `wallet.gd` with this surface over the browser wallet bridge.
 - client: the roll, reveal, class, training and epitaph screens, built against this surface.
 
+### C10 amendment of 2026-11-28 (M2): Character v2
+
+*Choice:* v2 grows the account by realloc to 600 bytes rather than spending the 32 reserved bytes: the heir alone (M3) needs a 32-byte key, and the per-rift Bell table needs 128. Offsets 0 to 439 keep their v1 meaning, so the sweep on `state` and every v1 reader still work, and a reader tells v1 from v2 by the account's length.
+
+| Offset | Size | Field | Type | Meaning |
+|---|---|---|---|---|
+| 440 | 1 | `version` | u8 | 2 |
+| 441 | 2 | `first_portals` | u16 | Bit n − 1 set: the character has opened floor n's portal (floors 1 to 10; bit 10 is kept for the Undercroft's door) |
+| 443 | 1 | `curse_stacks` | u8 | Persistent curse stacks: 0, or 15 to 30 |
+| 444 | 4 | `last_bell` | u32 | The last Bell recorded, so `bells_entered` counts each Bell once |
+| 448 | 128 | `rift_bells` | [u32; 32] | By open-rift number 1 to 31 (0 unused): the Bell of the character's last entry, 0 for never |
+| 576 | 24 | `reserved_v2` | [u8; 24] | Zero |
+
+v1's `reserved` bytes at 408 stay for the heir and the Tithe year (M3). **Curses:** stacks under 15 fade at Noonfall; at 15 or more the character keeps them all until cured, to a limit of 30, Withered meanwhile (every Body sub-stat counts 90%); a delver adds n × (100 − MR ÷ 2) ÷ 100 stacks, at least 1, for a source of n (the decision of T-047, now in Hazards, Status Effects and Stats and Sub-stats).
+
+`death_cause` (offset 405) is now: a monster `number` 1 to 511; 32,768 + n for trap n (`traps.json`); 49,152 + n for field effect n (`fields.json`); 0 unknown.
+
+**Rent** of a v2 `Character`: (128 + 600) × 6,960 = 5,066,880 lamports, so a first roll with its `WalletRecord` is 6,521,520 lamports (about 0.0065 SOL; canon section 10 now says so). Migrating a v1 account costs the authority 160 × 6,960 = 1,113,600.
+
+The character view (C5) gains `"version"`, `"curses"`, `"portals"` (floor numbers), `"riftBells"` (`{rift id: bell}`) and `"lastBell"`.
+
+**Code that must change**
+
+- chain: T-066 the v2 layout, `migrate_character`, `roll_character` at 600 bytes, the view and `sheetOf` with the new fields, and the death-cause decoding; T-071 the version byte.
+- client: T-077 and T-073 show the curses and the character's new state from the view.
+
 ## C11. Descent result (new 2026-11-27)
 
 What the simulation reports per delver when a run ends, how the verifier hands it to the chain hook, and what `record_descent` receives.
@@ -643,3 +912,161 @@ A `void` run calls `onRunVoid`, which sends `abandon_descent` for every locked c
 - sim: the per-delver tracking, `result()` and `resim.gd` output as above.
 - net: `verify.ts` passes `delvers`, `items`, `clearTick`, the sheets and the rift on; `runs.ts` stores them.
 - chain: `onRunVerified` and `onRunVoid` build and send `post_clear`, `record_descent` and `abandon_descent`.
+
+### C11 amendment of 2026-11-28 (M2): the haul, curses, portals, rifts, contribution and idle
+
+Each `delvers` entry gains:
+
+```json
+{ "shards": 4210, "portals": [], "curses": 0, "rifts": ["rimehollow"],
+  "contribution": {"damage": 1840, "healing": 0, "blocked": 312}, "idle": false }
+```
+
+| Key | Meaning |
+|---|---|
+| `shards` | Noonshards carried out: what a living delver holds at Noonfall or at the end of a sealed run; 0 for the dead, whose haul is lost until remains exist (M3) |
+| `portals` | Floors whose portal it opened for the first time in this run, ascending (empty in M2) |
+| `curses` | Its persistent stacks after the run: 0 if it held under 15 at the end, else 15 to 30; for the dead, the stacks at death |
+| `rifts` | Open rifts it entered in this run, in order of entry |
+| `contribution` | HP of damage dealt, of healing given and of damage blocked under Guard |
+| `idle` | It held the neutral record for 900 consecutive ticks while alive (Anti-bot and Anti-collusion) |
+
+The result gains `bell`, `floor`, `opening`, `rifts`, `idle` and `ignoredStamps` (C1). A warden's three rolls are reported in the result's `rifts[].rolls`; the relic and the riftkey become items in M3 (C16), so `items` stays as in M1.
+
+**DescentRecord v2**
+
+```rust
+pub struct DescentRecord {
+    pub descent_id: u64,
+    pub input_hash: [u8; 32],
+    pub xp_gained: u32,                // includes +2 for each first portal
+    pub level: u8,
+    pub first_kills: Vec<u16>,
+    pub essences: Vec<EssenceIn>,
+    pub bell_id: u32,                  // the Bell entered; 0 for a rift run. Replaces v1's `bells`
+    pub floor: u8,                     // the deepest floor reached (the result's `floor`, or the rift's)
+    pub portals: u16,                  // bit n - 1: floor n's portal first opened in this run
+    pub curses: u8,                    // C11 `curses`
+    pub rifts: Vec<u8>,                // open-rift numbers entered, at most 8; empty when bell_id is 0
+    pub death: Option<DeathIn>,        // cause encoded as in C10
+    pub items: Vec<ItemOut>,           // empty until item assets ship
+}
+```
+
+`shards`, `contribution` and `idle` stay off chain: the shard credit (T-063, C14) and the anti-bot checks (T-064) read them from the result.
+
+**Code that must change**
+
+- sim: T-055 `shards`, `contribution` and `idle`; T-051 `curses`; T-052 `rifts`; T-048 `bell` and `floor`.
+- net: T-063 credits the living delvers' `shards` after a `verified` or `rejected` verdict; T-064 reads `idle` and `contribution`; `runs.ts` stores the new keys.
+- chain: T-066 builds DescentRecord v2 from `VerifiedRun`.
+- client: T-077 the haul screen from `delvers`.
+
+## C12. Bell schedule and seeds (new 2026-11-28)
+
+The Hollow opens every 30 minutes on one seed. This contract fixes the clock and the gate, the floors' close ticks, the seed tree, what each party receives, the rift opening, the salt, and when a seed is committed and revealed. Owner: net (the relay and the seed scheduler). The simulation, the chain (the `Bell` account, C6) and the client read it.
+
+**The clock**
+
+| Name | Rule |
+|---|---|
+| `bell_id` | floor(unix seconds ÷ 1,800). Bell b rings at b × 1,800 s UTC, on the hour and the half hour |
+| Bell tick | floor(milliseconds since the ring × 30 ÷ 1,000). The relay reads it once per party, at `start` |
+| The gate | open for Bell ticks 0 to 8,999 (the first 300 s). Only then does the relay start a Bell party (C4) |
+| `bell_offset` | the Bell tick at which the relay sends `start` (its `t0`); sim tick k is Bell tick `bell_offset + k` |
+| Close tick | `floors.json` `close_tick`, counted from the ring, as below |
+
+| Floor | 1 | 2 | 3 | 4 | 5 | Undercroft | 6 | 7 | 8 to 10 |
+|---|---|---|---|---|---|---|---|---|---|
+| `close_tick` | 21,600 | 28,800 | 36,000 | 45,000 | 54,000 | 54,000 | 72,000 | 90,000 | 108,000 |
+
+A party on floor n plays to sim tick `close_tick − bell_offset`, where Noonfall falls (C1). After `start` nothing reads a wall clock: the relay's schedule runs from `t0` as before (C4). *Worked example:* a party through the gate at 4:00 has `bell_offset` 7,200 and plays 21,600 − 7,200 = 14,400 ticks of Floor 1; its HUD starts at 8:00. Rift runs (practice rooms, the slice's rift 2, sealed pool attempts) ignore the Bell and keep their own `time_limit`.
+
+**The seed tree.** `child(parent, label) = SHA-256(parent ‖ label)`, the label in ASCII, numbers in decimal without padding.
+
+```
+bell seed = HMAC-SHA256(SEED_SECRET, "bell:" + bell_id)
+├─ floor:<n>                          the floor seed: shared, sent to each party that enters floor n
+│  ├─ zone:<id>                       layout and spawns of a zone: north, east, south, west, centre, edge
+│  │  └─ room:<i>                     layout and spawns of the zone's room i, i in cell-index order
+│  ├─ start:<party>                   a Tethered party's start room
+│  ├─ start:<party>:<slot>            an untethered member's start room
+│  └─ rifts                           the floor's rift opening (below)
+├─ party:<party>                      the party seed: private, sent only to that party
+│  └─ floor:<n>                       seeds loot, crit:<slot> and ai on floor n (Rng.stream, Rng.slot_stream)
+├─ salt:<party>                       the party's salt key: never sent to a client
+├─ warden:<rift>:<opening>:<party>    the three warden draws (C13)
+└─ events                             the Bell's world events (a later milestone)
+```
+
+`<party>` is the **party id**: the base58 asset of the party's slot-0 character. *Choice:* a character enters a Bell once, so the id is unique within the Bell, and the server cannot choose a party's luck by choosing its id.
+
+`layout` and `spawns` come from shared seeds, so every party of a Bell walks the same rooms and meets the same packs; `loot`, `crit` and `ai` come from the party seed, so each party has its own dice (Seeded Generation rule 6). Below the floor seed the tree is read only by the simulation; it is written here so the notes and the vectors agree. The server derives only the bell, floor, party, salt, rifts and warden nodes.
+
+**What each party receives:** in `start` (C4), the seed of the floor it enters and its own party seed. Never the bell seed, another party's seed or a salt key. *Choice:* a client gets the whole floor seed at the gate, not each zone's seed as its party enters (Seeded Generation rule 7). Players of a Bell share routes anyway, the private dice are out of reach either way, and seeds on zone entry would need a stamped seed and a simulation that waits at zone borders. A deeper floor's seed (portals, M3) will reach the party as a stamp when it opens the portal (a C13 kind to come).
+
+**Starts.** Each delver's zone is the one dealt at its roll (C9 `zone`), for life. A Tethered party starts in slot 0's zone, in the edge room drawn from `start:<party>`, all within 48 px; an untethered member starts in its own zone, in the edge room drawn from `start:<party>:<slot>`. Every party is Tethered in M2 (the Guild sells the Tether in M3). *Choice:* Character Creation (the zone is the character's gate for life, a Tether moves the party to its leader's gate) wins over the per-Bell zone draw of Parties and Tether and Seeded Generation, which now say so; the room is still drawn each Bell.
+
+**The rift opening** (Rift Rules) uses `o = child(floor seed, "rifts")`, with u(i) = bytes 4i to 4i + 3 of `o` as a u32 LE:
+
+1. A rift opens when u(0) mod 100 < the floor's `rift_chance` (Floor 1: 60).
+2. The eligible rifts are the `rifts.json` entries of this floor with `weight` above 0 and their bit clear in `rift_cooldown`, in ascending `number`; W is their total weight, and with W = 0 nothing opens. With r = u(1) mod W, the first eligible rift whose running total of weight exceeds r opens.
+3. Quake tick, a Bell tick: `close × 10 ÷ 100 + u(2) mod (close × 20 ÷ 100 + 1)`; on Floor 1, 2,160 to 6,480.
+4. Anchor: u(3) mod the number of the floor's rift anchors, in the order `floors.json` and the generator list them (T-049).
+
+`rift_cooldown` of Bell b is the mask of the rifts that opened (steps 1 and 2) in Bells b − 1, b − 2 and b − 3, whether or not anyone played them. The server keeps that record (T-058) and gives every party of the Bell the same mask; after the reveals anyone can rebuild it. A character's own three-Bell rule is its sheet's `riftBells` (C9). A Stele offering (M3) changes only that party's copy, never the record. *Choice:* the opening is drawn from hash bytes, not from a generator stream, so the server keeps the three-Bell record without running the simulation and both lanes test the same vector.
+
+**The salt.** `salt_key = child(bell seed, "salt:<party>")`; the salt of tick n is the first 4 bytes of `HMAC-SHA256(salt_key, u32le(n))`. A Bell descent is salted (C3 flag bit 2): each TICK frame carries its tick's salt (C13), and on its first draw in a salted tick n the `loot` stream, and each slot's `crit:<slot>` stream, is re-seeded as `Rng.seeded(decode_s64(SHA-256(party floor seed ‖ name ‖ u32le(n) ‖ salt), 0), stream id)`, where the party floor seed is `child(party seed, "floor:<n>")` and `name` is `loot` or `crit:<slot>` in ASCII. A client sends its inputs for tick n before it can know that salt, so it cannot see whether a kill on tick n rolls an essence. Pool attempts stay unsalted in M2: their salt could only be checked once a key outside the pool seed is published, which C26 (M9) takes up before real stakes.
+
+**Commit and reveal**
+
+| What | When | Where |
+|---|---|---|
+| The commitment, SHA-256(bell seed) | no later than the ring of Bell b − 1, 1,800 s ahead | `GET /api/bells/:id` (C5) and the `Bell` account through `commit_bell` (C6), which refuses once Bell b has rung |
+| The bell seed | at b × 1,800 + 1,800 s: the ring of Bell b + 1, when b's last rebuilt floor (5 and the Undercroft, 54,000) has closed | `GET /api/bells/:id` and `reveal_bell`, which checks the hash and the time |
+
+After the reveal anyone can derive every floor seed, party seed, salt and warden draw of the Bell, rebuild its rift record and re-run any of its logs (C5 `--bell-seed`). The secret rotates each season, the first commitments under the new secret published before the change (T-058). Floors 6 and deeper (M7) outlast this reveal and will need their own seeds (C25).
+
+**Vectors:** `docs/vectors/bell.json`, written by sim (T-048) and checked by net (T-058) and chain (T-067): with `SEED_SECRET` `"noonfall example secret"` and Bell 987,654, the bell seed and its commitment, `floor:1`, the party seed and salt key for one party id, the salts of ticks 1 to 3, the Floor-1 opening with cooldown 0 and again with the opened rift's bit set, and one set of warden draws.
+
+**Code that must change**
+
+- net: T-057 the clock, the gate, `bell_offset`, the close ticks and `/api/bells/next`; T-058 the bell, floor, party and salt seeds, the commitment schedule and reveal, the rift record and `rift_cooldown`, and the verifier's seed checks; T-061 `--bell-seed`; T-062 Bell rooms.
+- sim: T-048 the Bell config, the private streams, the salt re-seed and `bell.json`; T-049 the floor's labels and starts; T-052 the opening, steps 1 to 4.
+- chain: T-067 the `Bell` account, `commit_bell`, `reveal_bell`, and the hooks `commitBell` and `revealBell` (C5).
+- client: T-072 the next Bell, the gate and the floor clock.
+
+## C13. Stamped events (new 2026-11-28)
+
+Some facts come from the server, not from the players' inputs: the per-tick salt, a warden's rolls, a slot gone silent. The relay stamps each onto an exact tick; the stamp travels in the TICK frame (C4) and is written to the log (C3), so each run still re-runs alone. Owner: net (the relay is the only writer). The simulation applies stamps, the client steps them and the verifier re-runs them.
+
+**A stamp record** is `[kind u8][len u8][payload: len bytes]`, and `len` must be its kind's size.
+
+| Kind | Name | Payload | Stamped | Written to the body | The simulation |
+|---|---|---|---|---|---|
+| 1 | `salt` | 4: the tick's salt (C12) | on every tick of a salted run | never: the re-run derives it | re-seeds `loot` and `crit` on their first draw in the tick |
+| 2 | `warden_roll` | 6: rift number u16 LE, opening u8, then the essence, relic and riftkey draws, u8 each (0 to 99) | on the next tick the relay closes after the first `claim` for that rift and opening | yes | applies it only if that rift's warden is dead in this copy, its rolls are not yet made and the party is still inside; otherwise ignores it |
+| 3 | `absent` | 2: slot u8, state u8 (1 absent, 0 back) | on the tick the relay marks a slot absent (90 silent ticks) and on the tick after its first INPUT since | yes | while absent the slot earns no XP and takes no shard share (Parties and Tether rule 11) |
+| 4 to 255 | reserved | | for later contracts: a deeper floor's seed (M3), relic supply, linked runs (C22), remains (C24), persistent floors (C25) | | |
+
+An unknown kind or a wrong length is a malformed log (`Nfl` and `nfl.ts` refuse it) or a malformed frame (the client closes the connection).
+
+**The warden draws** come from `w = child(bell seed, "warden:<rift number>:<opening>:<party>")`: the essence draw is u32le(w[0..4]) mod 100, the relic draw u32le(w[4..8]) mod 100 and the riftkey draw u32le(w[8..12]) mod 100 (Rift Loot Rolls). The essence drops below 33, the relic below 33 and the riftkey below 66. `opening` is 0 for the floor's scheduled opening; keyed openings (M4) count up from 1. A sealed pool attempt keeps its rolls on the loot stream and has no claim.
+
+**Rules**
+
+1. **The relay stamps facts, never outcomes.** A stamp holds a derivation from the committed seed or the relay's own observation. The relay never simulates and never checks a claim against the game.
+2. **On the next closed tick.** A stamp goes on the first tick the relay closes after it holds the fact, and acts at the start of that tick's step, before anything moves.
+3. **The simulation applies only what its own state allows.** A stamp its state refuses changes nothing but `ignoredStamps` and a `stamp_ignored` event. The relay makes one `warden_roll` per rift and opening and ignores later claims, so a forged or early claim can only spend the party's own roll.
+4. **Every written stamp is in the input hash** (C3). The salt is neither written nor hashed: it is a function of the committed seed.
+5. **Order:** within a tick the salt comes first, then the written stamps in the order the relay made them; `Sim.step` receives them as one byte array in that order.
+
+*Choice:* the salt rides in every frame but is never written. Four incompressible bytes a tick would add 86 kB to each Floor-1 log, which is kept for the life of its characters, and a written salt would still have to be checked against its derivation. The re-run derives it from `--bell-seed`, so the log stays the record of what the players and the relay chose.
+
+*Choice:* `absent` is one of the first kinds, because the haul split (T-055) needs Parties and Tether's absent rule, and that rule is only deterministic if the mark is in the log.
+
+**Code that must change**
+
+- net: T-059 the salt, `warden_roll` from `claim`, `absent` from the relay's mark, stamps in TICK frames and the body, and in `game/net/` the stamps handed to `Sim.step`; T-012's catch-up replays them.
+- sim: T-048 `step(inputs, stamps)`, the stamp records in `nfl.gd`, `resim.gd` deriving the salt; T-052 `warden_roll`; T-055 `absent`.
+- client: T-076 the warden's rolls revealed from `warden_roll`.
