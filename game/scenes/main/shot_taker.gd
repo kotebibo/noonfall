@@ -61,12 +61,23 @@ func _on_ticked(sim: Sim) -> void:
 		if type in MOMENTS and not _seen.has(type):
 			_seen[type] = true
 			_later("%06d-%s" % [sim.tick, type], 0.35)
+	if sim.tick % 1800 == 0:
+		print("shots: tick %d, %d delvers standing, %d monsters" % [sim.tick, _standing(sim), sim.monsters.size()])
 	if every > 0 and sim.tick >= _next_tick:
 		_next_tick = sim.tick + every
 		_later("%06d-every" % sim.tick, 0.0)
 
 
-func _on_ended(_result: Dictionary) -> void:
+static func _standing(sim: Sim) -> int:
+	var n := 0
+	for d in sim.delvers:
+		if d.alive():
+			n += 1
+	return n
+
+
+func _on_ended(result: Dictionary) -> void:
+	print("shots: the run ended: ", JSON.stringify(result.get("outcome", "?")), " at tick ", result.get("ticks", "?"))
 	await get_tree().create_timer(Hud.NOONFALL_HOLD_S + 2.0, true, false, true).timeout
 	await _save("zz-after-run-1")
 	await get_tree().create_timer(4.0, true, false, true).timeout
