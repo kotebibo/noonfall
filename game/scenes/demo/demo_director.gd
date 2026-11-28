@@ -374,9 +374,10 @@ func show_cursor(on: bool) -> void:
 
 # ---------------------------------------------------------------- runs
 
-## A sheet of the trailer's party: a Baseline of the class with its race, look and name; fresh,
-## so every kill is a first kill and every slot is open for an orb.
-static func party_sheets(size: int = 5, bon: int = 0) -> Array:
+## A sheet of the trailer's party: a Baseline of the class with its race, look and name; fresh
+## (no first kills, no essences) so every kill is a first kill and every slot is open for an orb,
+## or a veteran: the Baseline's own first kills and essences, as a rift's party carries them.
+static func party_sheets(size: int = 5, bon: int = 0, fresh: bool = true) -> Array:
 	var out: Array = []
 	for i in mini(size, PARTY.size()):
 		var p: Dictionary = PARTY[i]
@@ -386,8 +387,9 @@ static func party_sheets(size: int = 5, bon: int = 0) -> Array:
 		sheet["race"] = p["race"]
 		sheet["look"] = p["look"]
 		sheet["name"] = p["name"]
-		sheet["firstKills"] = []
-		sheet["essences"] = []
+		if fresh:
+			sheet["firstKills"] = []
+			sheet["essences"] = []
 		if bon > 0:
 			(sheet["stats"] as Dictionary)["BON"] = bon
 		out.append(sheet)
@@ -638,7 +640,7 @@ func _floor1() -> void:
 ## channelling into it and the Rimehollow beyond. Long walks are fast-forwarded (cut from the clip).
 func _rift() -> void:
 	TourPilot.direct = not _args.has("--no-direct")
-	var driver := start_bell(int(_arg("--offset", "0")), 1, true, party_sheets(5, int(_arg("--bon", "0"))))
+	var driver := start_bell(int(_arg("--offset", "0")), 1, true, party_sheets(5, int(_arg("--bon", "0")), not _args.has("--veteran")))
 	log_events(driver, [])
 	var world := find_class("WorldView") as WorldView
 	var opening: Dictionary = driver.sim.opening
@@ -682,7 +684,7 @@ func _hoarfang() -> void:
 	var number := int(_arg("--rift", "1"))
 	var preview: GDScript = load("res://scenes/world/world_preview.gd")
 	var staged: int = preview.call("_stage_arena", number)
-	var driver := start_rift(staged, party_sheets(5, int(_arg("--bon", "0"))))
+	var driver := start_rift(staged, party_sheets(5, int(_arg("--bon", "0")), not _args.has("--veteran")))
 	log_events(driver, [])
 	await fast_forward(driver, int(_arg("--ff", "0")))
 	mark("live")
@@ -923,7 +925,16 @@ func _boss(id: String) -> void:
 		_show(d, d.prefix + "_idle", 1, true, true)
 		party.append(d)
 	mark("boss:%s" % id)
-	await wait(1.1)
+	if LORDS.has(id):
+		# A floor lord wakes: the lord's rise effect (map_m4 event:lord_rise), and its rise strip where it has one.
+		var rise := boss.prefix + "_rise"
+		if SpriteBank.has(rise):
+			_show(boss, rise, 1, false, false, boss.prefix + "_idle")
+		if FxBook.has("event:lord_rise"):
+			_fx.play("event:lord_rise", {"caster": boss.entity, "at": boss.position})
+		await wait(maxf(1.1, SpriteBank.length(rise) + 0.3 if SpriteBank.has(rise) else 1.1))
+	else:
+		await wait(1.1)
 	var moves: Array = stage[1]
 	var n := 0
 	for move: String in moves:
@@ -952,6 +963,14 @@ func _boss(id: String) -> void:
 		_fx.stop("boss")
 	if n == 0:
 		await wait(2.0)
+	if id in _arg("--deaths", "hoarfang").split(","):
+		# The kill: the death strip held on its last frame, and the spoils' sparkle where it fell.
+		mark("boss:%s:death" % id)
+		_show(boss, boss.prefix + "_death", 0, false, false)
+		await wait(SpriteBank.length(boss.prefix + "_death"))
+		if FxBook.has("world:item_drop_sparkle"):
+			_fx.play("world:item_drop_sparkle", {"at": boss.position + Vector2(0, -4)})
+		await wait(1.4)
 	await wait(0.3)
 
 
