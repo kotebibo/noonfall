@@ -17612,6 +17612,20 @@
    ],
    "rows": 1
   },
+  "icons/abyss": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/abyss_lantern": {
    "fps": 1,
    "frame": [
@@ -17822,6 +17836,20 @@
    ],
    "rows": 1
   },
+  "icons/blooded": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/bone_tithe": {
    "fps": 1,
    "frame": [
@@ -17892,7 +17920,63 @@
    ],
    "rows": 1
   },
+  "icons/bottomless": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/boulder_toss": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/branch_ember": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/branch_feral": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/branch_iron": {
    "fps": 1,
    "frame": [
     16,
@@ -18060,6 +18144,62 @@
    ],
    "rows": 1
   },
+  "icons/clan_ember_lynx": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/clan_slate_wolf": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/clan_snow_hare": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/clan_tar_bear": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/coin_ward": {
    "fps": 1,
    "frame": [
@@ -18089,6 +18229,20 @@
    "rows": 1
   },
   "icons/deep_form": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/deep_nose": {
    "fps": 1,
    "frame": [
     16,
@@ -18229,6 +18383,62 @@
    "rows": 1
   },
   "icons/draught_soul": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/dread": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/dread_howl": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/dread_presence": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/duke_veyran": {
    "fps": 1,
    "frame": [
     16,
@@ -19852,6 +20062,20 @@
    ],
    "rows": 1
   },
+  "icons/ferrun": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/flare": {
    "fps": 1,
    "frame": [
@@ -20048,6 +20272,20 @@
    ],
    "rows": 1
   },
+  "icons/grimlight": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/ground_stomp": {
    "fps": 1,
    "frame": [
@@ -20062,7 +20300,63 @@
    ],
    "rows": 1
   },
+  "icons/grusk": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/hael": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/heart_body": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/heart_mind": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/heart_spirit": {
    "fps": 1,
    "frame": [
     16,
@@ -20188,7 +20482,35 @@
    ],
    "rows": 1
   },
+  "icons/hollowmaw_regalia": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/hunker": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/inhale": {
    "fps": 1,
    "frame": [
     16,
@@ -20230,7 +20552,49 @@
    ],
    "rows": 1
   },
+  "icons/kindled": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/knit_flesh": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/lantern_heart": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/last_gift": {
    "fps": 1,
    "frame": [
     16,
@@ -20314,7 +20678,35 @@
    ],
    "rows": 1
   },
+  "icons/long_ears": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/loom": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/lordstone": {
    "fps": 1,
    "frame": [
     16,
@@ -20370,7 +20762,105 @@
    ],
    "rows": 1
   },
+  "icons/mark_forsworn": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/mark_quarry": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/mark_stage_1": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/mark_stage_2": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/mark_stage_3": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/mark_stage_4": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/mark_stage_5": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/mark_stage_6": {
    "fps": 1,
    "frame": [
     16,
@@ -20399,6 +20889,132 @@
    "rows": 1
   },
   "icons/martyrs_casket": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/material_1": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/material_2": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/material_3": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/material_4": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/material_5": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/material_6": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/material_7": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/material_8": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/material_9": {
    "fps": 1,
    "frame": [
     16,
@@ -20552,7 +21168,35 @@
    ],
    "rows": 1
   },
+  "icons/morrowgrim": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/mote_lance": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/night_eyes": {
    "fps": 1,
    "frame": [
     16,
@@ -20622,6 +21266,62 @@
    ],
    "rows": 1
   },
+  "icons/offering_iron_barrow": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/offering_rimehollow": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/offering_sanguine_bastion": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/offering_verdigris_shaft": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/ogre": {
    "fps": 1,
    "frame": [
@@ -20636,7 +21336,35 @@
    ],
    "rows": 1
   },
+  "icons/old_hollowmaw": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/omen_crow": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/orc_overlord": {
    "fps": 1,
    "frame": [
     16,
@@ -20692,7 +21420,63 @@
    ],
    "rows": 1
   },
+  "icons/ossuary_knight_warden": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/overclock": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/pact_empower": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/pact_sense": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/pact_summon": {
    "fps": 1,
    "frame": [
     16,
@@ -20931,6 +21715,20 @@
    "rows": 1
   },
   "icons/ramhorn": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/ramhorn_warden": {
    "fps": 1,
    "frame": [
     16,
@@ -21392,6 +22190,34 @@
    ],
    "rows": 1
   },
+  "icons/rite_anvil_rite": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/rite_quicksilver_draught": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/rivet_volley": {
    "fps": 1,
    "frame": [
@@ -21547,6 +22373,34 @@
    "rows": 1
   },
   "icons/searing_eye": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/ser_halrec": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/set_jaw": {
    "fps": 1,
    "frame": [
     16,
@@ -21770,6 +22624,20 @@
    ],
    "rows": 1
   },
+  "icons/snowveil_skill": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/soft_step": {
    "fps": 1,
    "frame": [
@@ -21896,7 +22764,35 @@
    ],
    "rows": 1
   },
+  "icons/status_dread": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/status_exhaustion": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/status_exposed": {
    "fps": 1,
    "frame": [
     16,
@@ -21938,6 +22834,48 @@
    ],
    "rows": 1
   },
+  "icons/status_forsworn": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/status_forsworn_bound": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/status_forsworn_marked": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/status_frostbitten": {
    "fps": 1,
    "frame": [
@@ -21953,6 +22891,20 @@
    "rows": 1
   },
   "icons/status_frozen": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/status_hallowed": {
    "fps": 1,
    "frame": [
     16,
@@ -22078,6 +23030,34 @@
    ],
    "rows": 1
   },
+  "icons/status_raw_mark": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/status_reeling": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/status_root": {
    "fps": 1,
    "frame": [
@@ -22121,6 +23101,20 @@
    "rows": 1
   },
   "icons/status_stun": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/status_thawing": {
    "fps": 1,
    "frame": [
     16,
@@ -22316,6 +23310,20 @@
    ],
    "rows": 1
   },
+  "icons/the_foreman": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "icons/thrice_risen": {
    "fps": 1,
    "frame": [
@@ -22359,6 +23367,20 @@
    "rows": 1
   },
   "icons/torch": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/trail": {
    "fps": 1,
    "frame": [
     16,
@@ -22499,6 +23521,20 @@
    "rows": 1
   },
   "icons/undertow": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/undying_heart": {
    "fps": 1,
    "frame": [
     16,
@@ -22737,6 +23773,76 @@
    "rows": 1
   },
   "icons/wooden_double": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/word_burn": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/word_fall": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/word_mend": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/word_stay": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "icons/writ": {
    "fps": 1,
    "frame": [
     16,
