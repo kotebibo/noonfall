@@ -622,7 +622,7 @@ func _show_boss(sim: Sim) -> void:
 		# A mark at each phase's threshold (monsters.json phases[k].from_pct; the first is 100).
 		var phases: Array = boss.def.get("phases", [])
 		for p: Variant in phases:
-			var pct := int((p as Dictionary).get("from_pct", 100)) if p is Dictionary else int(p)
+			var pct := int((p as Dictionary).get("from_pct", (p as Dictionary).get("below_pct", 100))) if p is Dictionary else int(p)
 			if pct >= 100 or pct <= 0:
 				continue
 			var mk := UiKit.icon("ui/hud_phase_mark", 5)
