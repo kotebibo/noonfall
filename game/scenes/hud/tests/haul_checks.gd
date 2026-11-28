@@ -1,7 +1,7 @@
 extends SceneTree
 ## The haul screen against the verdict (T-077). Plays a real Bell descent of Floor 1 for a party of
-## three Baselines near the floor's close: slots 0 and 1 by the reference pilot, slot 2 walking into
-## the fights without striking, rolling or guarding, until it dies. The after-run screen is then
+## three Baselines a minute before the floor closes, every slot by the reference pilot and slot 2
+## never striking, rolling or guarding: on the first seed two of the party fall and one returns. The after-run screen is then
 ## opened on that result with a canned verdict (AfterRun.fixture) whose `result` is the re-run's:
 ##  - every row says what the verdict says: the living's shards, XP and level, the dead's cause and
 ##    HAUL LOST, the first kills and essences, and the line that the screen and the verdict agree;
@@ -12,8 +12,8 @@ extends SceneTree
 ## Ends with ALL HAUL CHECKS PASSED, or exits with code 1.
 
 const RUN_TIMEOUT_S := 300.0
-const LEFT_TICKS := 7200            # the descent starts this many ticks before the floor closes
-const SEEDS: Array[int] = [3, 5, 7, 9, 11, 13, 2, 4]
+const LEFT_TICKS := 1800            # the descent starts this many ticks before the floor closes
+const SEEDS: Array[int] = [5, 3, 7, 9, 11, 13, 2, 4]
 
 var _failures: Array[String] = []
 var _checks: int = 0
@@ -38,6 +38,8 @@ func _process(delta: float) -> bool:
 
 
 func _main() -> void:
+	# No character routes here: the written box reads back nothing, without the offline mock.
+	root.get_node("/root/Characters").set("offline_mock", false)
 	_AfterRun = load("res://scenes/hud/after_run.gd")
 	_Driver = load("res://net/run_driver.gd")
 	var played := _play()
@@ -109,7 +111,7 @@ func _play() -> Dictionary:
 		while not sim.is_over():
 			var row := PackedByteArray()
 			for d in sim.delvers:
-				var rec := Pilot.decide(sim, d.slot, 6)
+				var rec := Pilot.decide(sim, d.slot, 0)
 				if d.slot == 2:
 					rec[2] = 0      # walks into the fight and never strikes, rolls or guards
 					rec[3] = 0
