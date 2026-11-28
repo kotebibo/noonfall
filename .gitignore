@@ -42,3 +42,6 @@ __pycache__/
 
 # agent worktrees
 .worktrees/
+
+# Throwaway keys for a local validator (tools/e2e); never committed
+.local-keys/

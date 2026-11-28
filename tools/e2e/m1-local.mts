@@ -15,6 +15,13 @@
 //   clock --advance <s>                            the chain's clock moves on; settlement runs
 //   show [--wallets a,b]                           the characters' views
 //
+// Against a real local validator (the server run with NOONFALL_RPC_URL), pass --rpc <url> and
+// --authority <keypair file> (the Config authority, the server's too) and set NOONFALL_POOL_SECRET
+// the same as the server's, so the pool seeds agree:
+//   init                                           the program's Config, naming the authority
+//   pool [--party-size 3] [--closes-in 900]        create_pool through the chain lane's PoolService
+//   settle --pool <id> [--force]                   pay_out and close_pool once entries have closed
+//
 // Wallet files live in <dir>/wallets/<name>.json (never in the repository). Local play only.
 
 import { spawn } from "node:child_process";
@@ -22,6 +29,13 @@ import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { loadOrCreate, signTransaction } from "../../server/src/chain/dev_wallet.ts";
+import { Web3Adapter, clusterOf } from "../../server/src/chain/adapter.ts";
+import { CharacterService } from "../../server/src/chain/characters.ts";
+import { idlProgramId, readKeypair } from "../../server/src/chain/env.ts";
+import { initializeIx } from "../../server/src/chain/instructions.ts";
+import { configAddress } from "../../server/src/chain/layout.ts";
+import { PoolService } from "../../server/src/chain/pools.ts";
+import { readFileSync } from "node:fs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const { positionals, values } = parseArgs({
@@ -38,6 +52,9 @@ const { positionals, values } = parseArgs({
     "closes-in": { type: "string", default: "900" },
     entry: { type: "string", default: "50000000" },
     advance: { type: "string", default: "0" },
+    rpc: { type: "string", default: "" },
+    authority: { type: "string", default: "" },
+    force: { type: "boolean", default: false },
   },
 });
 const URL_ = values.url!.replace(/\/$/, "");
@@ -63,10 +80,25 @@ async function api(method: string, path: string, body?: unknown, session?: strin
   return { status: res.status, data };
 }
 
+/** JSON-RPC to the chain: the local validator's own RPC with --rpc, else the server's in-memory chain. */
 async function rpc(method: string, params: unknown[]): Promise<any> {
-  const { data } = await api("POST", "/api/dev/rpc", { jsonrpc: "2.0", id: 1, method, params });
+  const body = { jsonrpc: "2.0", id: 1, method, params };
+  const data: any = values.rpc
+    ? await (await fetch(values.rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json()
+    : (await api("POST", "/api/dev/rpc", body)).data;
   if (data?.error) throw new Error(`${method}: ${JSON.stringify(data.error)}`);
   return data.result;
+}
+
+/** Only localhost: this tool never touches devnet or mainnet. */
+function localAdapter(): Web3Adapter {
+  if (!values.rpc || clusterOf(values.rpc) !== "localnet") throw new Error("--rpc must be a local validator (127.0.0.1 or localhost)");
+  if (!values.authority) throw new Error("--authority <keypair file> is required");
+  return new Web3Adapter({ rpcUrl: values.rpc, programId: idlProgramId(), authority: readKeypair(readFileSync(values.authority, "utf8")) });
+}
+
+function poolService(): PoolService {
+  return new PoolService(new CharacterService(localAdapter()), { stateFile: join(DIR, "pools-script.json") });
 }
 
 const walletFile = (name: string) => join(DIR, "wallets", `${name}.json`);
@@ -75,10 +107,17 @@ const names = () => values.wallets!.split(",").map((s) => s.trim()).filter(Boole
 /** Signs the server's transaction with the wallet file and sends it to the local chain. */
 async function signAndSend(name: string, base64: string): Promise<string> {
   const signed = signTransaction(loadOrCreate(walletFile(name)), base64);
-  const signature = await rpc("sendTransaction", [signed, { encoding: "base64" }]);
-  const status = await rpc("getSignatureStatuses", [[signature]]);
-  if (!status.value[0] || status.value[0].err) throw new Error(`transaction ${signature} not confirmed`);
-  return signature;
+  // The server's blockhash is read at "confirmed"; a "finalized" preflight would not know it yet.
+  const signature = await rpc("sendTransaction", [signed, { encoding: "base64", preflightCommitment: "confirmed" }]);
+  // A validator needs a moment; the in-memory chain answers at once. Wait for "confirmed",
+  // the commitment the server reads at.
+  for (let i = 0; i < 60; i++) {
+    const status = (await rpc("getSignatureStatuses", [[signature]])).value[0];
+    if (status?.err) throw new Error(`transaction ${signature} failed: ${JSON.stringify(status.err)}`);
+    if (status && (!values.rpc || status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized")) return signature;
+    await sleep(500);
+  }
+  throw new Error(`transaction ${signature} not confirmed in 30 s`);
 }
 
 async function must(label: string, p: Promise<{ status: number; data: any }>): Promise<any> {
@@ -91,8 +130,10 @@ async function makeCharacter(spec: string): Promise<void> {
   const [name, cls = "vanguard"] = spec.split(":");
   const kp = loadOrCreate(walletFile(name));
   const wallet = kp.publicKey.toBase58();
+  // The guest purse funds three wallets an hour per address; the faucet tops every wallet up.
   await api("POST", "/api/guest/fund", { wallet });
   await rpc("requestAirdrop", [wallet, 2_000_000_000]);
+  for (let i = 0; i < 60 && BigInt((await rpc("getBalance", [wallet, { commitment: "confirmed" }])).value) === 0n; i++) await sleep(500);
   const existing = await must(`${name} wallet`, api("GET", `/api/wallets/${wallet}`));
   let asset: string = existing.living ?? "";
   if (!asset) {
@@ -188,7 +229,22 @@ try {
   else if (command === "join") await joinBots(values.code!, names());
   else if (command === "room") await botRoom(values.rift!, names(), values.pool!);
   else if (command === "stake") await stake(values.pool!, values.code!, names());
-  else if (command === "pool") {
+  else if (command === "init") {
+    const adapter = localAdapter();
+    if (await adapter.getAccount(configAddress(adapter.programId))) log(`Config exists at ${configAddress(adapter.programId).toBase58()}`);
+    else log(`initialize: ${await adapter.send([initializeIx(adapter.programId, adapter.authority, adapter.authority)])}`);
+    log(`program ${adapter.programId.toBase58()}, authority ${adapter.authority.toBase58()}`);
+  } else if (command === "pool" && values.rpc) {
+    const adapter = localAdapter();
+    const created = await poolService().create({
+      rift: 1, band: 1, partySize: Number(values["party-size"]), entryLamports: BigInt(values.entry!),
+      closesTs: (await adapter.now()) + Number(values["closes-in"]),
+    });
+    log(`pool ${created.poolId} opened (${created.signature.slice(0, 10)})`);
+    console.log(JSON.stringify(created));
+  } else if (command === "settle") {
+    log(JSON.stringify(await poolService().settle(values.pool!, { force: values.force })));
+  } else if (command === "pool") {
     const created = await must("pool", api("POST", "/api/dev/pools", { rift: 1, band: 1, partySize: Number(values["party-size"]), entryLamports: values.entry, closesIn: Number(values["closes-in"]) }));
     log(`pool ${created.poolId} opened (${created.signature.slice(0, 10)})`);
     console.log(JSON.stringify(created));
