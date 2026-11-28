@@ -48,6 +48,10 @@ pub const MAX_ATTEMPTS: u8 = 3;
 /// closing time is verified after it), and never once payouts have begun. 600 s on devnet.
 pub const CLEAR_WINDOW_SECONDS: i64 = 600;
 
+/// The way out if the server disappears: this long after the closing time anyone may send
+/// `pay_out`, for stakes given back only (a week, the first design's figure).
+pub const WAY_OUT_SECONDS: i64 = 604_800;
+
 // ------------------------------------------------------------------------------------------------
 // Characters (contracts C6 and C10). Bands are indexed from band I: `BAND_ENTRY_LEVEL[band - 1]`.
 
@@ -83,10 +87,14 @@ pub const STATE_DEAD: u8 = 4;
 /// Races 1 to 6, in the draw order of the Races Overview note.
 pub const RACE_COUNT: usize = 6;
 /// Classes are numbered from 1 (classes.json `number`): 1 vanguard, 2 striker, 3 ranger,
-/// 4 mender, 5 caster. `choose_class` accepts 1 to `MAX_CLASS`; a new class is this one line
-/// (and `constants_match_game_data` fails until it matches classes.json).
+/// 4 mender, 5 caster. `MAX_CLASS` is every class the program knows; a new class is this one
+/// line (and `constants_match_game_data` fails until it matches classes.json).
 pub const CLASS_FIRST: u8 = 1;
 pub const MAX_CLASS: u8 = 5;
+/// `choose_class` accepts 1 to `Config::max_class` (C6, CR-003): `initialize` sets it to the
+/// three classes of milestone 1, and `set_max_class` moves it from this up to `MAX_CLASS` (5 in
+/// milestone 2, once the simulation's Mender and Caster are complete), with no upgrade.
+pub const MIN_MAX_CLASS: u8 = 3;
 /// Looks are palettes 0 to 3.
 pub const LOOK_COUNT: u8 = 4;
 /// A name is 1 to 24 bytes of UTF-8, then zero padding.
@@ -99,8 +107,69 @@ pub const ZONE_COUNT: u8 = 4;
 pub const MAX_COLOUR: u8 = 13;
 /// Monster numbers that have a first-kill bit: 1 to 511.
 pub const MAX_MONSTER: u16 = 511;
-/// Item assets do not ship yet: `record_descent` refuses any item (`ItemsNotEnabled`).
-pub const ITEMS_ENABLED: bool = false;
+/// Item assets (C10, C11): with the `core-asset` feature `record_descent` mints each mintable
+/// item a living delver carries out as a Core asset. Without it every item is refused
+/// (`ItemsNotEnabled`), as it was before item assets shipped.
+pub const ITEMS_ENABLED: bool = cfg!(feature = "core-asset");
+
+/// The origin of the Core asset's `uri` (C6, C10): `<origin>/api/characters/`, the server's
+/// character routes (C5). One per deploy, so it is fixed at build time: set
+/// `NOONFALL_METADATA_BASE` when building for a cluster; unset, it is the local server.
+pub const METADATA_BASE: &str = match option_env!("NOONFALL_METADATA_BASE") {
+    Some(base) => base,
+    None => "http://localhost:8787/api/characters/",
+};
+/// The rest of the `uri` after the asset address: the C5 metadata route.
+pub const METADATA_FILE: &str = "/metadata.json";
+/// The Core asset's name until `choose_class` sets the chosen one (C10).
+pub const UNREVEALED_NAME: &str = "Unrevealed delver";
+
+// ------------------------------------------------------------------------------------------------
+// Item assets (C10, T-037; feature `core-asset`).
+
+/// An item asset's address: `["item", the finder's character asset, its descents u16, the
+/// item's place u8 in the record]`. `descents` is the count after this record is written (the
+/// descent's number, from 1), so a retried record can never mint twice.
+pub const ITEM_SEED: &[u8] = b"item";
+/// The one Noonfall items collection: `["items"]`, update authority the `Config` PDA.
+pub const ITEMS_SEED: &[u8] = b"items";
+/// A wallet's purse: `["purse", wallet]`, a program address that holds only lamports (owned by
+/// the system program). The owner funds it with a plain transfer; each mint takes its rent there.
+pub const PURSE_SEED: &[u8] = b"purse";
+/// At most this many items in one `DescentRecord` (C11).
+pub const MAX_ITEMS_OUT: usize = 8;
+/// The royalty every item asset carries, all of it to `Config::treasury` (the Trade Fee note).
+pub const ITEM_ROYALTY_BPS: u16 = 500;
+/// The origin of an item asset's `uri`: `<origin>/api/items/`, fixed at build time from
+/// `NOONFALL_ITEM_METADATA_BASE` like `METADATA_BASE`; unset, the local server.
+pub const ITEM_METADATA_BASE: &str = match option_env!("NOONFALL_ITEM_METADATA_BASE") {
+    Some(base) => base,
+    None => "http://localhost:8787/api/items/",
+};
+/// The collection's name and the rest of its `uri` after `ITEM_METADATA_BASE`.
+pub const ITEMS_COLLECTION_NAME: &str = "Noonfall items";
+pub const ITEMS_COLLECTION_FILE: &str = "collection.json";
+/// The largest item asset the program mints, in bytes (the Rimeseal Ring with its five plugins
+/// is measured by `tests/items.rs`, which fails if one grows past this). A purse must hold the
+/// rent of this many bytes, Core's creation fee and its own rent-exempt minimum to pay a mint.
+pub const ITEM_ASSET_MAX_BYTES: usize = 640;
+/// The creation fee Core's mainnet build keeps in each new asset (CR-008).
+pub const CORE_CREATE_FEE: u64 = 1_500_000;
+
+/// A mintable item (`items.json` `asset` 1) as the program knows it: its content number, tier
+/// and name. `items_match_game_data` fails until this list matches `game/data/items.json`.
+pub struct MintableItem {
+    pub number: u16,
+    pub tier: u8,
+    pub name: &'static str,
+}
+
+/// Every mintable item. The slice has one: Hoarfang's relic.
+pub const MINTABLE_ITEMS: &[MintableItem] = &[MintableItem { number: 9311, tier: 4, name: "Rimeseal Ring" }];
+
+pub fn mintable_item(number: u16) -> Option<&'static MintableItem> {
+    MINTABLE_ITEMS.iter().find(|item| item.number == number)
+}
 
 /// The 37 sub-stats in C10 index order; `Character::stats` has room for 48.
 pub const STAT_COUNT: usize = 37;

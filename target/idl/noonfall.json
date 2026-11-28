@@ -183,7 +183,8 @@
     {
       "name": "choose_class",
       "docs": [
-        "The owner chooses the class (once), the name and the look of a dealt character."
+        "The owner chooses the class (once, 1 to `Config::max_class`), the name and the look of a",
+        "dealt character."
       ],
       "discriminator": [
         163,
@@ -198,6 +199,9 @@
       "accounts": [
         {
           "name": "owner",
+          "docs": [
+            "With `core-asset` it also pays the rent of the asset's longer name, so it is writable."
+          ],
           "signer": true
         },
         {
@@ -226,6 +230,28 @@
               }
             ]
           }
+        },
+        {
+          "name": "config",
+          "docs": [
+            "Holds the class gate, `max_class` (C6, CR-003), in both builds; with `core-asset` it is",
+            "also the Core asset's update authority."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         }
       ],
       "args": [
@@ -251,8 +277,9 @@
     {
       "name": "close_pool",
       "docs": [
-        "Reveals the seed and closes the pool. Fails unless paid + rake equals the stakes, and",
-        "unless `refund` is what the program derives from its own counters."
+        "Reveals the seed and closes the pool, the rake to the treasury. Fails unless paid + rake",
+        "equals the stakes, and unless `refund` is what the program derives from its own counters.",
+        "A refunded pool's account is closed."
       ],
       "discriminator": [
         140,
@@ -268,7 +295,8 @@
         {
           "name": "authority",
           "docs": [
-            "Signs the close and receives the rake."
+            "Signs the close. Receives the rent of a refunded pool, whose account is closed; it paid",
+            "that rent in `create_pool`."
           ],
           "writable": true,
           "signer": true,
@@ -315,6 +343,13 @@
               }
             ]
           }
+        },
+        {
+          "name": "treasury",
+          "docs": [
+            "Receives the rake (nothing for a refunded pool, but it is named all the same)."
+          ],
+          "writable": true
         }
       ],
       "args": [
@@ -368,6 +403,10 @@
         },
         {
           "name": "config",
+          "docs": [
+            "Writable: it keeps the highest pool id opened."
+          ],
+          "writable": true,
           "pda": {
             "seeds": [
               {
@@ -598,7 +637,8 @@
     {
       "name": "initialize",
       "docs": [
-        "One-time setup: records the server key that may open pools and post results."
+        "One-time setup: records the server key that may open pools and post results, and the",
+        "treasury that receives the rake."
       ],
       "discriminator": [
         175,
@@ -643,6 +683,10 @@
       "args": [
         {
           "name": "authority",
+          "type": "pubkey"
+        },
+        {
+          "name": "treasury",
           "type": "pubkey"
         }
       ]
@@ -818,7 +862,8 @@
     {
       "name": "pay_out",
       "docs": [
-        "Pays one member (a share of a prize, or a stake back) after entries have stopped."
+        "Pays one member (a share of a prize, or a stake back) after entries have stopped. Anyone",
+        "may give stakes back from a week after the closing time (the way out)."
       ],
       "discriminator": [
         122,
@@ -832,11 +877,12 @@
       ],
       "accounts": [
         {
-          "name": "authority",
-          "signer": true,
-          "relations": [
-            "config"
-          ]
+          "name": "signer",
+          "docs": [
+            "The authority; or anyone once WAY_OUT_SECONDS have passed since the closing time, for",
+            "stakes given back only (the way out if the server disappears)."
+          ],
+          "signer": true
         },
         {
           "name": "config",
@@ -1106,7 +1152,8 @@
     {
       "name": "record_descent",
       "docs": [
-        "Writes a verified run's result (C11) and unlocks the character, alive or dead for ever."
+        "Writes a verified run's result (C11) and unlocks the character, alive or dead for ever.",
+        "With `core-asset`, mints each mintable item a living delver carried out, from its purse."
       ],
       "discriminator": [
         48,
@@ -1349,7 +1396,7 @@
           "docs": [
             "The character's id: the PDA `[\"asset\", owner, index]` of the wallet's count. Without the",
             "`core-asset` feature nothing is created here (C10's fallback); a later instruction can mint",
-            "the asset at this address."
+            "the asset at this address. With it, Core creates the asset here, signed by this PDA."
           ],
           "pda": {
             "seeds": [
@@ -1407,6 +1454,57 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "set_max_class",
+      "docs": [
+        "Sets the class gate: `choose_class` accepts 1 to `max_class` (3 to `MAX_CLASS`). The",
+        "authority's alone; milestone 1 plays 3 classes, milestone 2 raises it to 5."
+      ],
+      "discriminator": [
+        38,
+        79,
+        8,
+        252,
+        13,
+        214,
+        39,
+        137
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "max_class",
+          "type": "u8"
+        }
+      ]
     },
     {
       "name": "train",
@@ -2017,6 +2115,21 @@
       "code": 6053,
       "name": "ItemsNotEnabled",
       "msg": "Item assets are not enabled yet"
+    },
+    {
+      "code": 6054,
+      "name": "PoolIdUsed",
+      "msg": "A pool id must be above every pool id opened before"
+    },
+    {
+      "code": 6055,
+      "name": "WrongTreasury",
+      "msg": "The rake goes only to the treasury named in Config"
+    },
+    {
+      "code": 6056,
+      "name": "InvalidItem",
+      "msg": "An item must be a mintable item carried out by a living delver, at most 8, each with its asset account in order"
     }
   ],
   "types": [
@@ -2595,7 +2708,8 @@
     {
       "name": "Config",
       "docs": [
-        "Who may open pools, co-sign entries, post verified clears and settle: the Noonfall server."
+        "Who may open pools, co-sign entries, post verified clears and settle: the Noonfall server.",
+        "Also the update authority of every Core asset and the holder of their permanent delegates."
       ],
       "type": {
         "kind": "struct",
@@ -2606,6 +2720,32 @@
           },
           {
             "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "treasury",
+            "docs": [
+              "41: receives the rake. A key that signs nothing here, so a leaked server key does not",
+              "also hold the revenue (Program Accounts note). Appended after `bump` so the offsets",
+              "above stay (CR-006)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "last_pool_id",
+            "docs": [
+              "73: the highest pool id opened so far. `create_pool` takes only a higher one, so the id",
+              "of a refunded pool, whose account `close_pool` closes, can never open again over its old",
+              "`PartyEntry` and `Membership` accounts (CR-006)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_class",
+            "docs": [
+              "81: the highest class `choose_class` accepts (C6, CR-003): 3 from `initialize`, raised",
+              "to `MAX_CLASS` by `set_max_class`. 82 bytes in all with the discriminator."
+            ],
             "type": "u8"
           }
         ]
@@ -2881,7 +3021,9 @@
     {
       "name": "ItemOut",
       "docs": [
-        "An item asset carried out by this delver (C11); refused until item assets ship."
+        "A mintable item carried out by this delver (C11): `id` its `items.json` number, `asset` set",
+        "for an item asset carried in (refused: not yet) and `None` for a new find, which is minted",
+        "with `core-asset` (T-037) and refused without it."
       ],
       "type": {
         "kind": "struct",
@@ -3240,6 +3382,10 @@
                 32
               ]
             }
+          },
+          {
+            "name": "sim_version",
+            "type": "u16"
           }
         ]
       }
@@ -3313,6 +3459,13 @@
                 32
               ]
             }
+          },
+          {
+            "name": "sim_version",
+            "docs": [
+              "The simulation version that judges every party (`Sim.SIM_VERSION`), above 0."
+            ],
+            "type": "u16"
           }
         ]
       }
@@ -3545,6 +3698,23 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "sim_version",
+            "docs": [
+              "The simulation version that judges every party of this pool (`Sim.SIM_VERSION`, the u16",
+              "of the log header, C3), fixed when the pool opens. Appended after `bump`."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "way_out",
+            "docs": [
+              "Set by the first payout sent by someone other than the authority, which is allowed only",
+              "WAY_OUT_SECONDS after the closing time and before any prize: from then on the pool is a",
+              "refunded pool, every stake goes back and no rake is taken."
+            ],
+            "type": "bool"
           }
         ]
       }

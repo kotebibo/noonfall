@@ -143,7 +143,9 @@ fn a_roll_creates_both_accounts_at_the_c10_offsets() {
     let first_roll = before - w.lamports(&owner.pubkey());
     assert_eq!(rent(440), 3_953_280);
     assert_eq!(rent(81), 1_454_640);
-    assert_eq!(first_roll, 5_407_920, "a first roll costs the rent of both accounts and nothing else");
+    // With core-asset the wallet also pays the Core asset's rent (core_asset.rs checks it).
+    let asset_rent = w.lamports(&asset_pda(&owner.pubkey(), 0));
+    assert_eq!(first_roll, 5_407_920 + asset_rent, "a first roll costs the rent of both accounts and nothing else");
 
     let asset = asset_pda(&owner.pubkey(), 0);
     let data = w.raw(&character_pda(&asset));
@@ -172,7 +174,10 @@ fn a_roll_creates_both_accounts_at_the_c10_offsets() {
     assert_eq!(data[80], Pubkey::find_program_address(&[WALLET_SEED, owner.pubkey().as_ref()], &noonfall::id()).1);
 
     // Without the core-asset feature no account exists at the asset address (C10's fallback).
+    #[cfg(not(feature = "core-asset"))]
     assert!(w.svm.get_account(&asset).map_or(true, |a| a.lamports == 0 && a.data.is_empty()));
+    #[cfg(feature = "core-asset")]
+    assert_eq!(w.svm.get_account(&asset).unwrap().owner, mpl_core::ID, "the Core asset is at the character's address");
 }
 
 #[test]
@@ -409,7 +414,8 @@ fn choose_class_once_after_the_reveal() {
     w.reveal(&asset).unwrap();
 
     refused(w.choose(&stranger, &asset, 1, name("Brannoc"), 2), NoonfallError::NotOwner);
-    for class in [0, MAX_CLASS + 1, 255] {
+    // The gate starts at the three classes of milestone 1 (CR-003): Mender and Caster wait.
+    for class in [0, 4, 5, MAX_CLASS + 1, 255] {
         refused(w.choose(&owner, &asset, class, name("Brannoc"), 2), NoonfallError::ClassNotAvailable);
     }
     refused(w.choose(&owner, &asset, 1, name("Brannoc"), LOOK_COUNT), NoonfallError::InvalidChoice);
@@ -426,13 +432,60 @@ fn choose_class_once_after_the_reveal() {
     refused(w.choose(&owner, &asset, 2, name("Brannoc"), 3), NoonfallError::NotDealt);
     assert_eq!(w.character(&asset).class, 1);
 
-    // Every class of classes.json can be chosen: Mender (4) and Caster (5) too.
-    for class in 2..=MAX_CLASS {
+    // Every class below the gate can be chosen.
+    for class in 2..=MIN_MAX_CLASS {
         let other = w.wallet();
         let asset = w.roll_and_reveal(&other);
         w.choose(&other, &asset, class, name("Ilse"), 0).unwrap();
         assert_eq!(w.character(&asset).class, class);
     }
+}
+
+#[test]
+fn the_class_gate_opens_mender_and_caster_without_an_upgrade() {
+    let mut w = World::new();
+    let stranger = w.wallet();
+    // initialize starts the gate at the three classes of milestone 1.
+    assert_eq!(w.config_account().max_class, 3);
+    assert_eq!(MIN_MAX_CLASS, 3);
+    // Config (82 bytes): authority 8, bump 40, treasury 41, last_pool_id 73, max_class 81.
+    let config = w.raw(&w.config);
+    assert_eq!(config.len(), 82);
+    assert_eq!(&config[8..40], w.authority.pubkey().as_ref());
+    assert_eq!(&config[41..73], w.treasury.as_ref());
+    assert_eq!(u64_at(&config, 73), 0, "no pool opened yet");
+    assert_eq!(config[81], 3, "max_class is the last byte");
+
+    // Only the authority moves it, and only from 3 to MAX_CLASS (5).
+    refused(w.set_max_class_as(&stranger, 5), NoonfallError::Unauthorized);
+    for n in [0, 1, 2, MAX_CLASS + 1, 255] {
+        refused(w.set_max_class(n), NoonfallError::InvalidChoice);
+    }
+    assert_eq!(w.config_account().max_class, 3);
+
+    // Dealt characters waiting for a class while the gate is at 3: Mender and Caster refused.
+    let (a, b, c) = (w.wallet(), w.wallet(), w.wallet());
+    let (asset_a, asset_b, asset_c) = (w.roll_and_reveal(&a), w.roll_and_reveal(&b), w.roll_and_reveal(&c));
+    refused(w.choose(&a, &asset_a, 4, name("Ilse"), 0), NoonfallError::ClassNotAvailable);
+    refused(w.choose(&b, &asset_b, 5, name("Orrin"), 1), NoonfallError::ClassNotAvailable);
+
+    // Milestone 2: the gate opens to all five, and the same characters can take them.
+    w.set_max_class(MAX_CLASS).unwrap();
+    assert_eq!(w.config_account().max_class, MAX_CLASS);
+    w.choose(&a, &asset_a, 4, name("Ilse"), 0).unwrap();
+    w.choose(&b, &asset_b, 5, name("Orrin"), 1).unwrap();
+    assert_eq!((w.character(&asset_a).class, w.character(&asset_b).class), (4, 5));
+    for class in [0, MAX_CLASS + 1, 255] {
+        refused(w.choose(&c, &asset_c, class, name("Wren"), 2), NoonfallError::ClassNotAvailable);
+    }
+
+    // The gate may come back down to 3 (never below); a class once chosen is kept.
+    w.set_max_class(4).unwrap();
+    refused(w.choose(&c, &asset_c, 5, name("Wren"), 2), NoonfallError::ClassNotAvailable);
+    w.set_max_class(MIN_MAX_CLASS).unwrap();
+    refused(w.choose(&c, &asset_c, 4, name("Wren"), 2), NoonfallError::ClassNotAvailable);
+    w.choose(&c, &asset_c, 3, name("Wren"), 2).unwrap();
+    assert_eq!((w.character(&asset_a).class, w.character(&asset_b).class, w.character(&asset_c).class), (4, 5, 3));
 }
 
 #[test]

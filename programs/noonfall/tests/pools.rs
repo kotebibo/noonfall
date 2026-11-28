@@ -89,7 +89,7 @@ fn rule(pool: &RiftPool, parties: &[Standing]) -> Settlement {
     Settlement { refund, rake, totals, order }
 }
 
-/// Pays out a settlement and closes the pool; returns the authority's gain, which must be the rake.
+/// Pays out a settlement and closes the pool; returns the treasury's gain, which must be the rake.
 fn settle(w: &mut World, pool_id: u64, parties: &[Standing], wallets: &[Vec<Keypair>], s: &Settlement) -> u64 {
     for &i in &s.order {
         for (slot, share) in split(s.totals[i], parties[i].members.len()).into_iter().enumerate() {
@@ -105,11 +105,13 @@ fn settle(w: &mut World, pool_id: u64, parties: &[Standing], wallets: &[Vec<Keyp
 #[test]
 fn account_sizes() {
     // Discriminator included. Rent is (128 + bytes) × 6,960 lamports.
-    assert_eq!(8 + Config::INIT_SPACE, 41);
-    assert_eq!(8 + RiftPool::INIT_SPACE, 227);
+    // 41 and 227 before T-022: Config appends the treasury (32), the last pool id (8) and the
+    // class gate (1, CR-003); RiftPool the sim version (2) and the way-out flag (1).
+    assert_eq!(8 + Config::INIT_SPACE, 82);
+    assert_eq!(8 + RiftPool::INIT_SPACE, 230);
     // 330 and 42 before the characters were added (C6): PartyEntry appends the characters
-    // (5 × 32), the best clear's descent id (8) and the attempts begun (5); Membership the
-    // character (32) and its descents at entry (2).
+    // (5 × 32) and the best clear's descent id (8); Membership the character (32), its
+    // descents at entry (2) and its recorded pool descents (2, CR-007).
     assert_eq!(8 + PartyEntry::INIT_SPACE, 498);
     assert_eq!(8 + Membership::INIT_SPACE, 78);
 }
@@ -172,10 +174,12 @@ fn four_parties_of_three_are_paid_and_the_pool_closes_on_the_exact_sum() {
     let pool = w.pool(POOL);
     assert_eq!((pool.prize_parties, pool.top_payout, pool.parties_in_payment), (1, 540_000_000, 0));
 
-    // The rake goes to the authority, to the lamport (the fee was paid by another key).
-    let before = w.authority_lamports();
+    // The rake goes to the treasury, to the lamport, and the authority gains nothing (the fee
+    // was paid by another key).
+    let (treasury, authority) = (w.treasury_lamports(), w.authority_lamports());
     assert_eq!(events(&w.close(POOL, false).unwrap()), 1, "PoolSettled");
-    assert_eq!(w.authority_lamports() - before, rake);
+    assert_eq!(w.treasury_lamports() - treasury, rake);
+    assert_eq!(w.authority_lamports(), authority);
     assert_eq!(w.held(POOL), 0, "nothing but rent is left in the pool account");
 
     let pool = w.pool(POOL);
@@ -249,12 +253,20 @@ fn too_few_complete_parties_can_only_be_refunded() {
         }
     }
     refused(w.close(POOL, false), NoonfallError::RefundRequired);
-    assert_eq!(w.close_and_count(POOL, true), 0, "no rake: the authority gains nothing");
-
     let pool = w.pool(POOL);
-    assert!(pool.closed);
     assert_eq!((pool.paid_lamports, pool.refunded_lamports), (pool.total_lamports, pool.total_lamports));
+    assert_eq!(w.close_and_count(POOL, true), 0, "no rake: the treasury gains nothing");
+
+    // A refunded pool has nothing to record: its account is closed and the authority has its
+    // rent back (`close_and_count` checks both). Only PoolSettled remains, and a second close
+    // finds no pool.
+    assert!(!w.exists(&pool_pda(POOL)));
     assert_eq!(w.held(POOL), 0);
+    refused_code(w.close(POOL, true), ACCOUNT_NOT_INITIALIZED);
+    // Its id never opens again, or its old parties and memberships would come back with it.
+    let authority = w.authority.insecure_clone();
+    refused(w.create_pool_as(&authority, POOL, w.params(3, 4)), NoonfallError::PoolIdUsed);
+    assert!(w.exists(&party_pda(POOL, 1)) && w.exists(&member_pda(POOL, &parties[0][0].pubkey())));
 }
 
 #[test]
@@ -377,12 +389,22 @@ fn entering_or_joining_after_the_closing_time_or_the_close_is_refused() {
     refused(w.join(POOL, 1, &late), NoonfallError::EntriesClosed);
     assert_eq!(w.pool(POOL).total_lamports, ENTRY);
 
-    // One stake, never filled: refunded and closed. After the close, entry is refused for that too.
+    // One stake, never filled: refunded and closed, account and all. After the close there is
+    // no pool to enter.
     let first = w.party(POOL, 1).members[0];
     w.pay(POOL, 1, &first, ENTRY).unwrap();
     w.close(POOL, true).unwrap();
-    refused(w.enter(POOL, 2, &late), NoonfallError::PoolClosed);
-    refused(w.join(POOL, 1, &late), NoonfallError::PoolClosed);
+    refused_code(w.enter(POOL, 2, &late), ACCOUNT_NOT_INITIALIZED);
+    refused_code(w.join(POOL, 1, &late), ACCOUNT_NOT_INITIALIZED);
+    // A paid pool's account stays, and entry is refused because it is closed.
+    w.create_pool(POOL + 1, 1, 4);
+    let solo: Vec<Keypair> = (1..=4).map(|party_id| w.seat_party(POOL + 1, party_id, 1).remove(0)).collect();
+    w.post_clear(POOL + 1, 1, 5_000, 0, 1).unwrap();
+    w.advance(OPEN_FOR);
+    w.pay(POOL + 1, 1, &solo[0].pubkey(), 4 * ENTRY - 4 * ENTRY / 10).unwrap();
+    w.close(POOL + 1, false).unwrap();
+    refused(w.enter(POOL + 1, 5, &late), NoonfallError::PoolClosed);
+    refused(w.join(POOL + 1, 1, &late), NoonfallError::PoolClosed);
 }
 
 #[test]
@@ -503,8 +525,10 @@ fn a_wrong_seed_is_refused() {
     refused(w.close_as(&authority, POOL, commitment(&SEED), true), NoonfallError::SeedMismatch);
     assert_eq!(w.pool(POOL).seed, [0; 32], "no seed is revealed until the close");
 
-    w.close_as(&authority, POOL, SEED, true).unwrap();
-    assert_eq!(w.pool(POOL).seed, SEED);
+    // The seed is revealed in PoolSettled (this refunded pool's account is closed with it).
+    let logs = w.close_as(&authority, POOL, SEED, true).unwrap();
+    assert_eq!(events(&logs), 1, "PoolSettled");
+    assert!(!w.exists(&pool_pda(POOL)));
 }
 
 #[test]
@@ -681,7 +705,7 @@ fn the_payout_examples_close_their_pools() {
     expected[5] = 875_000_000; // party 6: 175,000,000 each, 3.5 times
     expected[10] = 150_000_000;
     assert_eq!(s.totals, expected);
-    assert_eq!(settle(&mut w, POOL, &parties, &wallets, &s), 250_000_000, "the rake reached the authority");
+    assert_eq!(settle(&mut w, POOL, &parties, &wallets, &s), 250_000_000, "the rake reached the treasury");
     assert_eq!(w.held(POOL), 0);
     assert_eq!(w.party(POOL, 7).payouts, [275_000_000; 5]);
 
@@ -787,6 +811,7 @@ fn pool_parameters_are_checked() {
         ("band 0", PoolParams { band: 0, ..good.clone() }),
         ("band 6", PoolParams { band: MAX_BAND + 1, ..good.clone() }),
         ("no commitment", PoolParams { seed_commitment: [0; 32], ..good.clone() }),
+        ("no sim version", PoolParams { sim_version: 0, ..good.clone() }),
     ];
     for (i, (what, params)) in bad.into_iter().enumerate() {
         let sent = w.create_pool_as(&authority, 100 + i as u64, params);
@@ -810,7 +835,174 @@ fn pool_parameters_are_checked() {
     assert_eq!((pool.pool_id, pool.rift_id, pool.class, pool.band, pool.party_size), (201, 1, CLASS_OPEN, MAX_BAND, 5));
     assert_eq!((pool.entry_lamports, pool.rake_bps, pool.min_parties), (MIN_ENTRY_LAMPORTS, MAX_RAKE_BPS, MIN_PARTIES));
     assert_eq!((pool.seed_commitment, pool.seed, pool.closed), (commitment(&SEED), [0; 32], false));
-    // A pool id is used once.
-    let again = w.params(3, 4);
-    assert!(w.create_pool_as(&authority, 201, again).is_err());
+    assert_eq!((pool.sim_version, pool.way_out), (SIM_VERSION, false));
+    // A pool id is used once (the account exists, so the system program refuses to create it),
+    // and ids only rise: none below the highest opened so far either, so the id of a refunded
+    // pool, whose account the close removes, never opens again.
+    assert_eq!(w.account::<Config>(&w.config).last_pool_id, 201);
+    assert!(w.create_pool_as(&authority, 201, w.params(3, 4)).is_err());
+    for id in [200, 1] {
+        refused(w.create_pool_as(&authority, id, w.params(3, 4)), NoonfallError::PoolIdUsed);
+    }
+    w.create_pool_as(&authority, 1_000, w.params(3, 4)).unwrap();
+    assert_eq!(w.account::<Config>(&w.config).last_pool_id, 1_000);
+}
+
+// ------------------------------------------------------------------------------------------------
+// T-022: the treasury, the way out, closing refunded pools, and pools of up to 60 parties.
+
+#[test]
+fn the_rake_goes_only_to_the_treasury() {
+    let mut w = World::new();
+    w.create_pool(POOL, 1, 4);
+    let solo: Vec<Keypair> = (1..=4).map(|party_id| w.seat_party(POOL, party_id, 1).remove(0)).collect();
+    w.post_clear(POOL, 1, 5_000, 0, 1).unwrap();
+    w.advance(OPEN_FOR);
+    w.pay(POOL, 1, &solo[0].pubkey(), 180_000_000).unwrap();
+
+    // Naming any other account for the rake, the authority's own included, is refused.
+    let authority = w.authority.insecure_clone();
+    for wrong in [authority.pubkey(), solo[0].pubkey(), Pubkey::new_unique()] {
+        let i = Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::ClosePool { results_hash: RESULTS, seed: SEED, refund: false }.data(),
+            noonfall::accounts::ClosePool { authority: authority.pubkey(), config: w.config, pool: pool_pda(POOL), treasury: wrong }
+                .to_account_metas(None),
+        );
+        refused(w.send_as(i, &authority), NoonfallError::WrongTreasury);
+    }
+    assert_eq!(w.account::<Config>(&w.config).treasury, w.treasury);
+    assert_eq!(w.close_and_count(POOL, false), 20_000_000);
+}
+
+#[test]
+fn after_a_week_anyone_may_give_the_stakes_back() {
+    let mut w = World::new();
+    // A pool that would pay a prize: four solo parties and a clear. Then the server goes.
+    w.create_pool(POOL, 1, 4);
+    let solo: Vec<Keypair> = (1..=4).map(|party_id| w.seat_party(POOL, party_id, 1).remove(0)).collect();
+    w.post_clear(POOL, 1, 5_000, 0, 1).unwrap();
+    let key = |i: usize| solo[i].pubkey();
+    let stranger = w.wallet();
+
+    // Before the closing time nobody pays; after it, only the authority, for a week.
+    w.advance(OPEN_FOR);
+    refused(w.pay_as(&stranger, POOL, 2, &key(1), ENTRY), NoonfallError::Unauthorized);
+    w.advance(WAY_OUT_SECONDS - 1);
+    refused(w.pay_as(&stranger, POOL, 2, &key(1), ENTRY), NoonfallError::Unauthorized);
+    refused(w.pay_as(&solo[1], POOL, 2, &key(1), ENTRY), NoonfallError::Unauthorized);
+    assert!(!w.pool(POOL).way_out);
+
+    // A week after the closing time the way out opens: stakes back, exactly, and nothing else.
+    w.advance(1);
+    refused(w.pay_as(&stranger, POOL, 1, &key(0), 180_000_000), NoonfallError::WrongAmount);
+    refused(w.pay_as(&stranger, POOL, 1, &key(0), ENTRY + 1), NoonfallError::WrongAmount);
+    refused(w.pay_as(&stranger, POOL, 1, &stranger.pubkey(), ENTRY), NoonfallError::WrongMember);
+    let before = w.lamports(&key(1));
+    let logs = w.pay_as(&stranger, POOL, 2, &key(1), ENTRY).unwrap();
+    assert_eq!(events(&logs), 1, "MemberPaid");
+    assert_eq!(w.lamports(&key(1)) - before, ENTRY);
+    let pool = w.pool(POOL);
+    assert!(pool.way_out && pool.is_refund(), "the way out makes the pool a refunded pool");
+    assert_eq!((pool.paid_lamports, pool.refunded_lamports), (ENTRY, ENTRY));
+
+    // A member may take their own stake back; the authority, if it returns, can only refund too.
+    w.pay_as(&solo[2], POOL, 3, &key(2), ENTRY).unwrap();
+    refused(w.pay(POOL, 1, &key(0), 180_000_000), NoonfallError::WrongAmount);
+    w.pay(POOL, 1, &key(0), ENTRY).unwrap();
+    refused(w.close(POOL, true), NoonfallError::PayoutMismatch);
+    w.pay_as(&stranger, POOL, 4, &key(3), ENTRY).unwrap();
+    refused(w.pay_as(&stranger, POOL, 4, &key(3), ENTRY), NoonfallError::AlreadyPaid);
+
+    // Every stake is back. The close (the authority's, with the seed) is a refund: no rake.
+    refused(w.close(POOL, false), NoonfallError::RefundRequired);
+    assert_eq!(w.close_and_count(POOL, true), 0);
+}
+
+#[test]
+fn the_way_out_stays_shut_once_a_prize_is_paid() {
+    let mut w = World::new();
+    // Eight solo parties: two places. The authority pays first place, then goes.
+    w.create_pool(POOL, 1, 4);
+    let solo: Vec<Keypair> = (1..=8).map(|party_id| w.seat_party(POOL, party_id, 1).remove(0)).collect();
+    w.post_clear(POOL, 1, 5_000, 0, 1).unwrap();
+    w.post_clear(POOL, 2, 5_100, 0, 1).unwrap();
+    w.advance(OPEN_FOR);
+    w.pay(POOL, 1, &solo[0].pubkey(), 200_000_000).unwrap();
+    w.advance(WAY_OUT_SECONDS);
+    let stranger = w.wallet();
+    // The stakes are prize money now: only the authority can finish paying them.
+    refused(w.pay_as(&stranger, POOL, 3, &solo[2].pubkey(), ENTRY), NoonfallError::NotARefund);
+    assert!(!w.pool(POOL).way_out);
+    w.pay(POOL, 2, &solo[1].pubkey(), 160_000_000).unwrap();
+    assert_eq!(w.close_and_count(POOL, false), 40_000_000);
+}
+
+/// The property test of T-022: pools of up to 60 parties, of every party size, with unfilled
+/// parties, ties and a pool nobody cleared, settled with what the published rule says. Every
+/// pool closes on the exact sum, the treasury gains exactly the rake, the authority only the
+/// rent of a refunded pool (`close_and_count`), and nothing is left behind. Deterministic, so a
+/// failure can be replayed.
+#[test]
+fn pools_of_up_to_60_parties_close_on_the_exact_sum() {
+    struct Lcg(u64);
+    impl Lcg {
+        fn below(&mut self, n: u64) -> u64 {
+            self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (self.0 >> 33) % n
+        }
+    }
+    let mut rng = Lcg(60);
+    let mut w = World::new();
+    // (complete parties, party size): the edge of 60 at sizes 1, 2 and 5, and random shapes.
+    let mut shapes: Vec<(usize, u8)> = vec![(60, 1), (60, 2), (60, 5)];
+    for _ in 0..3 {
+        shapes.push((4 + rng.below(57) as usize, 1 + rng.below(5) as u8));
+    }
+    let mut most_places = 0;
+    for (n, &(full, party_size)) in shapes.iter().enumerate() {
+        let pool_id = 300 + n as u64;
+        let unfilled = if party_size > 1 { rng.below(3) as usize } else { 0 };
+        let params = PoolParams {
+            entry_lamports: MIN_ENTRY_LAMPORTS + rng.below(30_000_000),
+            rake_bps: [0, 1, 999, 1_000, 2_000][rng.below(5) as usize],
+            min_parties: MIN_PARTIES + rng.below(3) as u8,
+            ..w.params(party_size, MIN_PARTIES)
+        };
+        w.create_pool_with(pool_id, params);
+        let mut wallets = Vec::new();
+        for party_id in 1..=(full + unfilled) as u64 {
+            let size = if party_id as usize <= full { party_size as usize } else { 1 + rng.below(party_size as u64 - 1) as usize };
+            wallets.push(w.seat_party_quick(pool_id, party_id, size));
+        }
+        // Most pools: about half the complete parties clear, up to three times, with ticks close
+        // enough for ties. The last pool: nobody clears, so it is refunded.
+        let nobody = n == shapes.len() - 1;
+        for party_id in 1..=full as u64 {
+            if nobody || rng.below(2) == 0 {
+                continue;
+            }
+            for attempt in 1..=1 + rng.below(3) as u8 {
+                w.post_clear(pool_id, party_id, 5_000 + rng.below(8) as u32, rng.below(3) as u8, attempt).unwrap();
+            }
+        }
+        w.advance(OPEN_FOR);
+
+        let ids: Vec<u64> = (1..=(full + unfilled) as u64).collect();
+        let parties = standings(&w, pool_id, &ids);
+        let pool = w.pool(pool_id);
+        assert_eq!(pool.full_parties as usize, full);
+        let s = rule(&pool, &parties);
+        assert_eq!(s.refund, pool.is_refund(), "pool {pool_id}: the program derives the same refund");
+        if !s.refund {
+            let places = s.order.iter().filter(|&&i| parties[i].members.len() == party_size as usize).count();
+            most_places = most_places.max(places);
+        }
+        let rake = settle(&mut w, pool_id, &parties, &wallets, &s);
+        assert_eq!(rake, s.rake, "pool {pool_id}");
+        assert_eq!(w.held(pool_id), 0, "pool {pool_id}");
+    }
+    // Sixty complete parties pay (60 + 2) ÷ 5 = 12 places when enough of them cleared and the
+    // floor allows it.
+    assert!(most_places >= 10, "most paid places {most_places}");
 }

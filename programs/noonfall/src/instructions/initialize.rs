@@ -17,10 +17,15 @@ pub struct Initialize<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// One-time setup. `init` makes a second call fail, so the authority cannot be replaced.
-pub fn handle_initialize(ctx: Context<Initialize>, authority: Pubkey) -> Result<()> {
+/// One-time setup. `init` makes a second call fail, so neither key can be replaced. The
+/// treasury only receives (the rake, and the royalty of item assets): it signs nothing here.
+/// Characters start with the three classes of milestone 1 (`MIN_MAX_CLASS`, CR-003).
+pub fn handle_initialize(ctx: Context<Initialize>, authority: Pubkey, treasury: Pubkey) -> Result<()> {
     let config = &mut ctx.accounts.config;
     config.authority = authority;
     config.bump = ctx.bumps.config;
+    config.treasury = treasury;
+    config.last_pool_id = 0;
+    config.max_class = MIN_MAX_CLASS;
     Ok(())
 }
