@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "6d8015748a64d61f70d9fe1db98c7a016d8713e8d7aad7fddd5894066f7b707a"
+const GOLDEN_HASH := "3fcd584b536f32f09cd51a3fd7478f7e954e018b5cabf4d9a5252f4e9ac36cca"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -4338,6 +4338,31 @@ func _test_contribution_and_idle() -> void:
 	for k in 1200:
 		busy.step(SimInput.pack(1 if k % 600 == 0 else 0, 0, 0, 0))
 	_check(not busy.delvers[0].idle, "one input every 600 ticks keeps a slot from idling")
+	# C11 as amended 2026-11-29: the spoils window never counts toward idle.
+	var still := Sim.create({"seed": _seed(91), "rift": 1, "party": _party(["vanguard_b1", "striker_b1"] as Array[String])})
+	var boss: Monster = still.monsters.filter(func(x: Monster) -> bool: return x.role == "warden")[0]
+	for x in still.monsters.duplicate():
+		if x != boss:
+			still.monsters.erase(x)
+	still.step(SimInput.pack(1, 0, 0, 0) + SimInput.pack(1, 0, 0, 0))
+	still.kill_monster(boss, 0)
+	var spoils_ticks := 0
+	while not still.is_over() and spoils_ticks < 2000:
+		still.step(SimInput.neutral_row(2))
+		spoils_ticks += 1
+	_eq([still.is_over(), spoils_ticks >= Sim.SPOILS_TICKS, still.delvers[0].idle, bool(still.result()["idle"])], [true, true, false, false],
+			"standing still through the whole spoils window is not idle")
+	var lazy := Sim.create({"seed": _seed(91), "rift": 1, "party": _party(["vanguard_b1", "striker_b1"] as Array[String])})
+	var lboss: Monster = lazy.monsters.filter(func(x: Monster) -> bool: return x.role == "warden")[0]
+	for x in lazy.monsters.duplicate():
+		if x != lboss:
+			lazy.monsters.erase(x)
+	for _k in Delver.IDLE_AFTER:
+		lazy.step(SimInput.neutral_row(2))
+	lazy.kill_monster(lboss, 0)
+	while not lazy.is_over():
+		lazy.step(SimInput.neutral_row(2))
+	_check(lazy.delvers[0].alive() and lazy.delvers[0].idle and bool(lazy.result()["idle"]), "900 neutral ticks before the kill are idle")
 
 
 ## A Lantern Caves run reports each delver's shards in result.json (the re-run's output).

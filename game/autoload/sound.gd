@@ -4,8 +4,9 @@ extends Node
 ## sound_board.gd), so it carries across screens.
 ##  - The mixer: buses Music (with Score under it, the music that ducks), Ambience, SFX, Voices,
 ##    Cues (telegraph cues and character moments, never ducked) and UI, at the start mix of
-##    cues.json; the player's five volumes (master, music, effects, voices, interface), mute and
-##    screen shake, kept in user://settings.cfg.
+##    cues.json; the player's five volumes (master, music, effects, voices, interface), mute,
+##    screen shake and the floors' Darkness (T-149: the mood only, never the rule's dark), kept in
+##    user://settings.cfg.
 ##  - Music and ambience by place, crossfaded; the fight themes with both intensities started
 ##    together and crossfaded by playhead over one bar; stingers with the score ducked under them.
 ##  - The interface: every button clicks (back buttons sound back) and hovers; the screens'
@@ -37,6 +38,8 @@ var settings_path: String = SETTINGS
 var volumes: Dictionary = {"master": 1.0, "music": 1.0, "effects": 1.0, "voices": 1.0, "interface": 1.0}
 var muted: bool = false
 var shake: bool = true
+## The Darkness setting (T-149): 1 the floors' own mood, down to 0 for no mood at all.
+var darkness: float = 1.0
 
 var _score: Array[AudioStreamPlayer] = []      # place music, crossfaded between the two
 var _score_on: int = 0
@@ -152,6 +155,14 @@ func set_shake(on: bool) -> void:
 	settings_changed.emit()
 
 
+## The floors' Darkness, an accessibility setting: it lightens the mood's dark only (DarkLayer).
+func set_darkness(value: float) -> void:
+	darkness = clampf(value, 0.0, 1.0)
+	DarkLayer.darkness_setting = darkness
+	save_settings()
+	settings_changed.emit()
+
+
 func _apply() -> void:
 	for group: String in GROUPS:
 		var v := float(volumes.get(group, 1.0))
@@ -171,7 +182,9 @@ func load_settings() -> void:
 			volumes[group] = clampf(float(cfg.get_value("audio", group, 1.0)), 0.0, 1.0)
 		muted = bool(cfg.get_value("audio", "muted", false))
 		shake = bool(cfg.get_value("view", "shake", true))
+		darkness = clampf(float(cfg.get_value("view", "darkness", 1.0)), 0.0, 1.0)
 	WorldView.shake_enabled = shake
+	DarkLayer.darkness_setting = darkness
 	_apply()
 
 
@@ -182,6 +195,7 @@ func save_settings() -> void:
 		cfg.set_value("audio", group, snappedf(float(volumes[group]), 0.01))
 	cfg.set_value("audio", "muted", muted)
 	cfg.set_value("view", "shake", shake)
+	cfg.set_value("view", "darkness", snappedf(darkness, 0.01))
 	cfg.save(settings_path)
 
 
