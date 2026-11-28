@@ -148,6 +148,7 @@ var opener: bool = false         # the attack under way broke a cloak: its hits 
 var still_ticks: int = 0         # ticks without moving (Tremor Sense)
 var heat_until: int = 0          # Heat Sight shows warm creatures until this tick
 var last_target: int = -1        # the monster this delver last damaged (a summon's target)
+var mend_target: int = -1        # the slot Mend would heal this tick, or -1 (a view, T-075)
 var dash_dir: int = 0            # Lunge and Glacier Charge
 var dash_from_x: int = 0
 var dash_from_y: int = 0
