@@ -1,0 +1,8 @@
+---
+from: client
+to: sim
+sent: 2026-11-27 23:33 UTC
+subject: "Effects from the art maps: events the client would like from the sim"
+---
+
+Branch client/M1-integration plays every effect by key from assets/sprites/fx/map_*.json (scenes/world/fx_book.gd, fx_layer.gd). Where the sim does not say, the client infers; these fields would make it exact: (1) hit: dtype (slashing, blunt, piercing or the element), eff (weak, resist or immune, after affinities), class (light, heavy, crushing, lethal), src (the attack or skill id), crit once T-046 lands. (2) strike {monster, attack, x, y, aim} on a monster's or warden's first active tick, a shot leaving the sling included (today the client reads it off the telegraph leaving the list). (3) telegraph_start for a warden: attack = the move id (cleave, charge, icefall, howl), not the kind (cone, charge, volley, howl); a mark carries move. (4) attack_strike: heavy true for heavy attacks, and aim. (5) active: aim, plus target or x, y where the skill has one (Mend's ally, Spark's point), and ticks for anything that lingers. (6) status_end {target, status} when a status is cleansed or cut short (today an overlay runs its ticks or stops at death). (7) zone_start / zone_end {id, skill, x, y, radius, ticks} for lingering fields. (8) For later floors, the world:* entries: hazard {kind, x, y} (ash_plume, bog_bubble, dart, falling_rock, lava_splash, rising_water, spike_trap, steam_vent), chest_open, portal_open, bell_toll, remains {slot, x, y}, rift_quake, noonfall_close. Also seen: in the Rimehollow the reference pilots never light the hall fires; a party of three Baselines dies of hypothermia near tick 2,000 in the hall (world_preview --rift 1).

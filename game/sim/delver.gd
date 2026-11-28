@@ -124,6 +124,10 @@ var bar: Array[Dictionary] = []  # {essence, active}: the hotbar's bound actives
 var bar_cd: Array[int] = []      # ticks of cooldown left, one per bar place
 var melee_hits: int = 0          # Numbing Edge counts every 4th melee hit, never reset
 var unseen_ticks: int = 0        # Soft Step: unseen, cannot be noticed or chosen
+var cloaked: bool = false        # the unseen time is a Stonecloak: moving or damage also ends it
+var cloak_opener: bool = false   # and the attack that ends it is a critical hit
+var opener: bool = false         # the attack under way broke a cloak: its hits are critical
+var still_ticks: int = 0         # ticks without moving (Tremor Sense)
 var dash_dir: int = 0            # Lunge and Glacier Charge
 var dash_from_x: int = 0
 var dash_from_y: int = 0
@@ -139,6 +143,7 @@ var roll_ready: int = 0          # the first tick a new roll may start
 var hitstun_ticks: int = 0       # cannot act
 var steady_ticks: int = 0        # after a hit-stun: no stun and no push
 var sprinting: bool = false
+var absent: bool = false          # stamped absent (C13): earns no XP, takes no shard share
 
 
 ## A delver from a C9 sheet that Sheet.check has passed. Stats come from the sheet;
@@ -395,6 +400,10 @@ func write_state(w: StateWriter) -> void:
 		w.i(bar_cd[k])
 	w.i(melee_hits)
 	w.i(unseen_ticks)
+	w.b(cloaked)
+	w.b(cloak_opener)
+	w.b(opener)
+	w.i(still_ticks)
 	w.i(dash_dir)
 	w.i(dash_from_x)
 	w.i(dash_from_y)
@@ -411,6 +420,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(hitstun_ticks)
 	w.i(steady_ticks)
 	w.b(sprinting)
+	w.b(absent)
 	for code in Content.stat_order():
 		w.i(stat(code))
 
@@ -436,8 +446,14 @@ func status_stat(code: String) -> int:
 
 
 ## Walking speed after slows (Status Effects): they add, after Adaptability, to -50% at most.
-func slowed(speed_px_s: int) -> int:
-	return speed_px_s * (100 - mini(st.slow_pct(stat("ADP"), false), Status.SLOW_CAP_PCT)) / 100
+## `extra` is a ground slow that adds with them (a slime trail, Hazards).
+func slowed(speed_px_s: int, extra: int = 0) -> int:
+	return speed_px_s * (100 - mini(st.slow_pct(stat("ADP"), false) + extra, Status.SLOW_CAP_PCT)) / 100
+
+
+## Armour after Corroded stacks (Family - Aberrations): PR minus 2 a stack, never below 0.
+func armour_pr() -> int:
+	return maxi(0, stat("PR") - st.count("corroded") * int(Status.row("corroded").get("pr_minus", 2)))
 
 
 ## This delver's C11 descent result at the end of the run.

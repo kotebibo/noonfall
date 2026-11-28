@@ -1,0 +1,78 @@
+{
+  "lantern_caves": {
+    "number": 1,
+    "name": "The Lantern Caves",
+    "band": 1,
+    "close_tick": 21600,
+    "rebuilt": 1,
+    "rift_chance": 60,
+    "next": 2,
+    "portal_open": 0,
+    "generator": "compass_rose",
+    "zone_rooms": [
+      6,
+      8
+    ],
+    "budget": [
+      4,
+      6
+    ],
+    "centre_budget": [
+      6,
+      8
+    ],
+    "light": 160,
+    "zones": {
+      "north": {
+        "family": "goblins",
+        "monsters": [
+          "goblin",
+          "goblin_slinger"
+        ]
+      },
+      "east": {
+        "family": "beasts",
+        "monsters": [
+          "razorhound"
+        ]
+      },
+      "south": {
+        "family": "fey",
+        "monsters": [
+          "burrow_gnome"
+        ]
+      },
+      "west": {
+        "family": "undead",
+        "monsters": [
+          "ghoul"
+        ]
+      }
+    },
+    "singles": {
+      "kind": "slime",
+      "regions": [
+        "north",
+        "east",
+        "south",
+        "west",
+        "centre",
+        "edge"
+      ]
+    },
+    "roaming": {
+      "base": 2,
+      "most": 3,
+      "cap": 20,
+      "pause": 90,
+      "horn": 90,
+      "join_clear": 320,
+      "respawn": 5400
+    },
+    "respawn": {
+      "after": 3600,
+      "clear": 480,
+      "every": 150
+    }
+  }
+}

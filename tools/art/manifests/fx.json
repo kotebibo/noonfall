@@ -1,0 +1,354 @@
+{
+ "fx/arrow": {
+  "faces": "right",
+  "fps": 12,
+  "frame": [
+   16,
+   8
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   8,
+   4
+  ],
+  "rows": 1
+ },
+ "fx/block_spark": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/brazier_flame": {
+  "fps": 8,
+  "frame": [
+   16,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   8,
+   22
+  ],
+  "rows": 1
+ },
+ "fx/chill": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   12,
+   12
+  ],
+  "rows": 1
+ },
+ "fx/death_puff": {
+  "fps": 12,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/frost_burst": {
+  "fps": 15,
+  "frame": [
+   80,
+   80
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   40,
+   40
+  ],
+  "radius_px": 40,
+  "rows": 1
+ },
+ "fx/glacier_charge": {
+  "faces": "right",
+  "fps": 14,
+  "frame": [
+   32,
+   16
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   31,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/hit_heavy": {
+  "fps": 20,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   12,
+   12
+  ],
+  "rows": 1
+ },
+ "fx/hit_light": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/howl_ring": {
+  "fps": 12,
+  "frame": [
+   96,
+   96
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   48,
+   48
+  ],
+  "radius_px": 48,
+  "rows": 1
+ },
+ "fx/icefall_impact": {
+  "fps": 14,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 1
+ },
+ "fx/icefall_shard": {
+  "fps": 12,
+  "frame": [
+   16,
+   32
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   8,
+   31
+  ],
+  "rows": 1
+ },
+ "fx/level_up": {
+  "fps": 12,
+  "frame": [
+   32,
+   48
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   16,
+   40
+  ],
+  "rows": 1
+ },
+ "fx/lunge_trail": {
+  "faces": "right",
+  "fps": 16,
+  "frame": [
+   32,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   31,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/numb": {
+  "fps": 10,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/orb_absorb": {
+  "fps": 12,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1,
+  "tint": "grey key: multiply by the essence colour"
+ },
+ "fx/orb_float": {
+  "fps": 8,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1,
+  "tint": "grey key: multiply by the essence colour"
+ },
+ "fx/pin_root": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   12,
+   19
+  ],
+  "rows": 1
+ },
+ "fx/poison": {
+  "fps": 8,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/roll_dust": {
+  "fps": 14,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   12
+  ],
+  "rows": 1
+ },
+ "fx/shield_bash": {
+  "faces": "right",
+  "fps": 16,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   10,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/sling_stone": {
+  "fps": 12,
+  "frame": [
+   8,
+   8
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   4,
+   4
+  ],
+  "rows": 1
+ },
+ "fx/snare_trap": {
+  "fps": 8,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "arming",
+   "armed_0",
+   "armed_1",
+   "snapped"
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/telegraph_edge": {
+  "fps": 10,
+  "frame": [
+   12,
+   4
+  ],
+  "frames": 3,
+  "loop": true,
+  "note": "repeat along the edge; rows 0-1 are the 2 px edge",
+  "pivot": [
+   6,
+   0
+  ],
+  "rows": 1,
+  "tile_along": "x"
+ }
+}

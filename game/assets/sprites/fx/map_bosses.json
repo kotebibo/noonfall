@@ -1,0 +1,620 @@
+{
+ "boss:curator:frost_slam": {
+  "anchor": "caster",
+  "impact": "fx/frost_slam"
+ },
+ "boss:curator:index": {
+  "anchor": "caster",
+  "cast": "fx/curator_index",
+  "rotate": true
+ },
+ "boss:curator:lunge": {
+  "anchor": "caster",
+  "reuse": "fx/lunge_trail",
+  "rotate": true,
+  "travel": "fx/lunge_trail"
+ },
+ "boss:curator:shelve": {
+  "anchor": "ground",
+  "impact": "fx/curator_shelve",
+  "note": "64 x 32 px fall, away from the Curator",
+  "rotate": true
+ },
+ "boss:curator:snare_trap": {
+  "anchor": "ground",
+  "reuse": "fx/snare_trap"
+ },
+ "boss:curator:winter_howl": {
+  "anchor": "caster",
+  "reuse": "fx/howl_ring"
+ },
+ "boss:dawnkeeper:gloria": {
+  "anchor": "caster",
+  "cast": "fx/dawnkeeper_gloria",
+  "note": "ring 64 to 128 px"
+ },
+ "boss:dawnkeeper:lance_of_morning": {
+  "anchor": "line",
+  "impact": "fx/dawnkeeper_lance_impact",
+  "note": "24 px wide, gnomon to the rim",
+  "travel": "fx/dawnkeeper_lance_of_morning"
+ },
+ "boss:dawnkeeper:mercy": {
+  "anchor": "ground",
+  "note": "circle 32 px: the gift then the burst; drawn in fam_lords",
+  "reuse": "fx/dawnkeeper_mercy"
+ },
+ "boss:dawnkeeper:noonfall": {
+  "anchor": "caster",
+  "cast": "fx/dawnkeeper_noonfall",
+  "impact": "fx/world_noonfall_close",
+  "note": "whole dial: build-up then a 60-tick flash; scale to 176 px"
+ },
+ "boss:dawnkeeper:second_sun": {
+  "anchor": "caster",
+  "cast": "fx/dawnkeeper_second_sun",
+  "note": "40 deg wedge, loops while it turns",
+  "rotate": true
+ },
+ "boss:ferrun:forge_brand": {
+  "anchor": "caster",
+  "cast": "fx/ferrun_forge_brand",
+  "note": "ring 48 to 112 px"
+ },
+ "boss:ferrun:hammer": {
+  "anchor": "caster",
+  "cast": "fx/ferrun_hammer",
+  "rotate": true
+ },
+ "boss:ferrun:leap": {
+  "anchor": "ground",
+  "impact": "fx/landing_dust"
+ },
+ "boss:ferrun:lodestar": {
+  "anchor": "caster",
+  "cast": "fx/ferrun_lodestar",
+  "note": "the pull towards him, 42 ticks"
+ },
+ "boss:ferrun:verdict": {
+  "anchor": "ground",
+  "impact": "fx/ferrun_verdict",
+  "note": "circle 56 px round the anvil"
+ },
+ "boss:ferrun:volley": {
+  "anchor": "line",
+  "impact": "fx/ferrun_rivet_impact",
+  "travel": "fx/ferrun_rivet"
+ },
+ "boss:foreman:blackdamp": {
+  "anchor": "ground",
+  "reuse": "fx/foreman_blackdamp"
+ },
+ "boss:foreman:cave_in": {
+  "anchor": "ground",
+  "impact": "fx/foreman_cave_in",
+  "travel": "fx/foreman_rubble"
+ },
+ "boss:foreman:firedamp": {
+  "anchor": "ground",
+  "impact": "fx/foreman_firedamp",
+  "note": "at every cloud, 16 px beyond its edge"
+ },
+ "boss:foreman:pick_swing": {
+  "anchor": "caster",
+  "cast": "fx/foreman_pick_swing",
+  "rotate": true
+ },
+ "boss:foreman:shift_change": {
+  "anchor": "ground",
+  "reuse": "fx/burrow_gnome_dust"
+ },
+ "boss:grusk:breath": {
+  "anchor": "caster",
+  "reuse": "fx/grusk_breath",
+  "rotate": true,
+  "travel": "fx/grusk_breath"
+ },
+ "boss:grusk:deep_cold": {
+  "anchor": "caster",
+  "cast": "fx/grusk_deep_cold",
+  "note": "whole hall: game scales this to the hall (448 px)"
+ },
+ "boss:grusk:floe_toss": {
+  "anchor": "ground",
+  "impact": "fx/grusk_floe_impact",
+  "travel": "fx/grusk_floe"
+ },
+ "boss:grusk:smother": {
+  "anchor": "ground",
+  "impact": "fx/grusk_smother",
+  "note": "40 px blast then 40 to 72 px splash ring"
+ },
+ "boss:grusk:sweep": {
+  "anchor": "caster",
+  "cast": "fx/grusk_sweep",
+  "rotate": true
+ },
+ "boss:hael:lance": {
+  "anchor": "line",
+  "note": "beam 24 px wide: tile along the line",
+  "travel": "fx/hael_lance"
+ },
+ "boss:hael:leap": {
+  "anchor": "ground",
+  "impact": "fx/landing_dust"
+ },
+ "boss:hael:mark_quarry": {
+  "anchor": "target",
+  "reuse": "fx/hael_mark"
+ },
+ "boss:hael:raise_walls": {
+  "anchor": "ground",
+  "impact": "fx/hael_wall_rise",
+  "note": "one 32 px segment, repeat along the outline"
+ },
+ "boss:hael:strike": {
+  "anchor": "caster",
+  "cast": "fx/hael_strike",
+  "rotate": true
+ },
+ "boss:hael:toll": {
+  "anchor": "caster",
+  "cast": "fx/hael_toll",
+  "note": "whole court; game scales to the court"
+ },
+ "boss:halrec:cut": {
+  "anchor": "caster",
+  "cast": "fx/halrec_cut",
+  "rotate": true
+ },
+ "boss:halrec:lunge": {
+  "anchor": "caster",
+  "note": "160 px dash, 32 px wide",
+  "rotate": true,
+  "travel": "fx/halrec_lunge"
+ },
+ "boss:halrec:oath": {
+  "anchor": "caster",
+  "cast": "fx/halrec_oath_strike",
+  "impact": "fx/halrec_oath_of_ruin",
+  "note": "whole hall: three sigils; the existing oath_strike lands on each delver"
+ },
+ "boss:halrec:shackle_ring": {
+  "anchor": "caster",
+  "cast": "fx/halrec_shackle_ring",
+  "note": "ring 40 to 104 px"
+ },
+ "boss:hoarfang:charge": {
+  "anchor": "caster",
+  "note": "trail drawn behind the dash, 32 px wide, pivot at his front",
+  "rotate": true,
+  "travel": "fx/hoarfang_charge_dust"
+ },
+ "boss:hoarfang:cleave": {
+  "anchor": "caster",
+  "cast": "fx/hoarfang_cleave",
+  "rotate": true
+ },
+ "boss:hoarfang:howl": {
+  "anchor": "caster",
+  "cast": "fx/landing_dust_cold",
+  "impact": "fx/howl_ring",
+  "note": "leap landing dust, then the existing howl_ring"
+ },
+ "boss:hoarfang:icefall": {
+  "anchor": "ground",
+  "reuse": "fx/icefall_impact",
+  "travel": "fx/icefall_shard"
+ },
+ "boss:hoarfang:pillar_shards": {
+  "anchor": "ground",
+  "impact": "fx/hoarfang_pillar_shatter"
+ },
+ "boss:hoarfang:stagger": {
+  "anchor": "caster",
+  "reuse": "fx/hit_heavy"
+ },
+ "boss:hollowmaw:disgorge": {
+  "anchor": "ground",
+  "impact": "fx/hollowmaw_disgorge_impact",
+  "travel": "fx/hollowmaw_tooth"
+ },
+ "boss:hollowmaw:inhale": {
+  "anchor": "caster",
+  "cast": "fx/hollowmaw_inhale",
+  "note": "whole shelf; streaks run inward, loops for 120 ticks"
+ },
+ "boss:hollowmaw:rim_snap": {
+  "anchor": "ground",
+  "impact": "fx/hollowmaw_rim_snap",
+  "note": "one 40 px section of the 24 px ring; repeat round the rim"
+ },
+ "boss:hollowmaw:shelf_break": {
+  "anchor": "ground",
+  "impact": "fx/hollowmaw_shelf_break",
+  "note": "a 32 px section of the cracking ring; repeat round it"
+ },
+ "boss:hollowmaw:tongue_lash": {
+  "anchor": "line",
+  "reuse": "fx/hollowmaw_tongue",
+  "travel": "fx/hollowmaw_tongue"
+ },
+ "boss:last_vigil:cut": {
+  "anchor": "caster",
+  "cast": "fx/last_vigil_cut",
+  "rotate": true
+ },
+ "boss:last_vigil:hilt": {
+  "anchor": "caster",
+  "impact": "fx/last_vigil_hilt",
+  "note": "circle 32 px in front of him"
+ },
+ "boss:last_vigil:lance": {
+  "anchor": "line",
+  "reuse": "fx/last_vigil_lance",
+  "travel": "fx/last_vigil_lance"
+ },
+ "boss:last_vigil:lunge": {
+  "anchor": "caster",
+  "rotate": true,
+  "travel": "fx/last_vigil_lunge"
+ },
+ "boss:last_vigil:toll": {
+  "anchor": "caster",
+  "cast": "fx/last_vigil_toll",
+  "note": "ring 48 to 128 px"
+ },
+ "boss:last_vigil:ward": {
+  "anchor": "caster",
+  "reuse": "fx/orc_ward"
+ },
+ "boss:leagueswallow:boarding_coil": {
+  "anchor": "ground",
+  "note": "64 x 16 px across the deck; drawn in fam_lords",
+  "reuse": "fx/leagueswallow_coil"
+ },
+ "boss:leagueswallow:ram": {
+  "anchor": "ground",
+  "note": "hull impact at the bow; scale up",
+  "reuse": "fx/hit_heavy"
+ },
+ "boss:leagueswallow:spout": {
+  "anchor": "ground",
+  "impact": "fx/leagueswallow_spout",
+  "note": "circle 24 px on a station: drenched"
+ },
+ "boss:leagueswallow:swallow": {
+  "anchor": "ground",
+  "cast": "fx/leagueswallow_undertow",
+  "note": "inner and middle lanes; scale up"
+ },
+ "boss:leagueswallow:tail_sweep": {
+  "anchor": "caster",
+  "cast": "fx/leagueswallow_tail_sweep",
+  "note": "192 x 32 px over the facing half of the deck",
+  "rotate": true
+ },
+ "boss:leagueswallow:undertow": {
+  "anchor": "ground",
+  "cast": "fx/leagueswallow_undertow",
+  "note": "whole ship; scale to the ship"
+ },
+ "boss:likeness:crystallise": {
+  "anchor": "caster",
+  "cast": "fx/likeness_crystallise",
+  "impact": "fx/likeness_shell"
+ },
+ "boss:likeness:face_turn": {
+  "anchor": "caster",
+  "cast": "fx/likeness_face_turn",
+  "note": "circle 32 px"
+ },
+ "boss:likeness:shatterglass": {
+  "anchor": "caster",
+  "impact": "fx/likeness_shatterglass",
+  "note": "ring 40 to 120 px"
+ },
+ "boss:morrowgrim:dread_howl": {
+  "anchor": "caster",
+  "cast": "fx/morrowgrim_dread_howl",
+  "note": "circle 136 px; lantern light blocks it"
+ },
+ "boss:morrowgrim:lope": {
+  "anchor": "caster",
+  "rotate": true,
+  "travel": "fx/morrowgrim_lope"
+ },
+ "boss:morrowgrim:rake": {
+  "anchor": "caster",
+  "cast": "fx/morrowgrim_rake",
+  "rotate": true
+ },
+ "boss:morrowgrim:rise": {
+  "anchor": "caster",
+  "reuse": "fx/undead_raise"
+ },
+ "boss:morrowgrim:shroud": {
+  "anchor": "target",
+  "cast": "fx/morrowgrim_shroud",
+  "note": "loops on every delver for the 300 ticks"
+ },
+ "boss:mute_sovereign:breath": {
+  "anchor": "caster",
+  "cast": "fx/mute_sovereign_breath",
+  "note": "game scales to the phase's Hush radius"
+ },
+ "boss:mute_sovereign:court_of_ash": {
+  "anchor": "ground",
+  "impact": "fx/mute_sovereign_court_burst",
+  "note": "then fx/mute_sovereign_ash_ground"
+ },
+ "boss:mute_sovereign:court_of_ash_ground": {
+  "anchor": "ground",
+  "reuse": "fx/mute_sovereign_ash_ground"
+ },
+ "boss:mute_sovereign:decree": {
+  "anchor": "caster",
+  "impact": "fx/mute_sovereign_decree",
+  "note": "everything inside the Hush; game scales"
+ },
+ "boss:mute_sovereign:edict": {
+  "anchor": "line",
+  "impact": "fx/mute_sovereign_seal",
+  "note": "beam 24 px wide; the sealing rune lands on the farthest delver",
+  "travel": "fx/mute_sovereign_edict"
+ },
+ "boss:mute_sovereign:sceptre_arc": {
+  "anchor": "caster",
+  "cast": "fx/mute_sovereign_sceptre_arc",
+  "rotate": true
+ },
+ "boss:nightfather:discord": {
+  "anchor": "line",
+  "impact": "fx/nightfather_discord_swap",
+  "note": "thread between the two delvers; swap burst on each end",
+  "travel": "fx/nightfather_discord_thread"
+ },
+ "boss:nightfather:grasp": {
+  "anchor": "target",
+  "note": "circle 28 px, Root 45 ticks; drawn in fam_lords",
+  "reuse": "fx/nightfather_grasp"
+ },
+ "boss:nightfather:long_dark": {
+  "anchor": "caster",
+  "cast": "fx/nightfather_long_dark",
+  "note": "the whole bowl (224 px): scale to it"
+ },
+ "boss:nightfather:reaping_arm": {
+  "anchor": "caster",
+  "cast": "fx/nightfather_reaping_arm",
+  "rotate": true
+ },
+ "boss:nightfather:snuff": {
+  "anchor": "ground",
+  "impact": "fx/nightfather_snuff",
+  "note": "on the brazier"
+ },
+ "boss:nightfather:total_night": {
+  "anchor": "caster",
+  "cast": "fx/nightfather_total_night",
+  "note": "whole bowl outside lit circles; scale to 224 px"
+ },
+ "boss:ocul:blinking": {
+  "anchor": "ground",
+  "impact": "fx/ocul_blinking",
+  "note": "ring 32 to 112 px at the destination"
+ },
+ "boss:ocul:blinking_eye": {
+  "reuse": "fx/ocul_eyes"
+ },
+ "boss:ocul:draining": {
+  "anchor": "target",
+  "impact": "fx/ocul_draining",
+  "note": "soul power drawn off the mark"
+ },
+ "boss:ocul:eyes": {
+  "note": "8 cells in order: warding, searing, blinking, stone_gaze, draining, mirror, stilling, lash",
+  "reuse": "fx/ocul_eyes"
+ },
+ "boss:ocul:lash": {
+  "anchor": "caster",
+  "cast": "fx/ocul_lash",
+  "rotate": true
+ },
+ "boss:ocul:mirror": {
+  "anchor": "caster",
+  "cast": "fx/ocul_mirror"
+ },
+ "boss:ocul:searing": {
+  "anchor": "line",
+  "impact": "fx/ocul_searing_impact",
+  "travel": "fx/ocul_searing_beam"
+ },
+ "boss:ocul:stilling": {
+  "anchor": "caster",
+  "cast": "fx/ocul_stilling",
+  "note": "the court; game scales to it"
+ },
+ "boss:ocul:stone_gaze": {
+  "anchor": "caster",
+  "cast": "fx/ocul_stone_gaze",
+  "note": "cone 60 deg, 160 px",
+  "rotate": true
+ },
+ "boss:ocul:warding": {
+  "anchor": "caster",
+  "cast": "fx/ocul_warding",
+  "note": "looping while the 300 ticks last",
+  "rotate": true
+ },
+ "boss:orc_warchief:cleave": {
+  "anchor": "caster",
+  "cast": "fx/orc_warchief_cleave",
+  "rotate": true
+ },
+ "boss:orc_warchief:loom": {
+  "anchor": "caster",
+  "cast": "fx/orc_warchief_loom"
+ },
+ "boss:orc_warchief:skull_splitter": {
+  "anchor": "ground",
+  "impact": "fx/orc_warchief_skull_splitter",
+  "note": "circle 24 px; 36 px while Loomed (scale 1.5)"
+ },
+ "boss:orc_warchief:war_banner": {
+  "anchor": "ground",
+  "impact": "fx/orc_warchief_banner_aura",
+  "note": "ring 96 px round the planted banner; loops while the banner stands",
+  "reuse": "fx/orc_warchief_war_banner"
+ },
+ "boss:orc_warchief:war_cry": {
+  "anchor": "caster",
+  "cast": "fx/orc_warchief_war_cry",
+  "note": "circle 104 px"
+ },
+ "boss:veyran:crimson_arc": {
+  "anchor": "caster",
+  "cast": "fx/veyran_crimson_arc",
+  "rotate": true
+ },
+ "boss:veyran:feast": {
+  "anchor": "line",
+  "impact": "fx/veyran_feast_heal",
+  "note": "a line from every Thrall to the Duke; the heal pulse lands on him",
+  "travel": "fx/veyran_feast_line"
+ },
+ "boss:veyran:heart": {
+  "anchor": "caster",
+  "reuse": "fx/veyran_heart"
+ },
+ "boss:veyran:mist_step": {
+  "anchor": "ground",
+  "cast": "fx/veyran_mist",
+  "impact": "fx/veyran_mist_burst",
+  "note": "circle 40 px on the mark"
+ },
+ "boss:veyran:thrusts": {
+  "anchor": "caster",
+  "cast": "fx/veyran_thrust",
+  "note": "three, 20 ticks apart, 48 px",
+  "rotate": true
+ },
+ "boss:vhal:censer_swing": {
+  "anchor": "caster",
+  "cast": "fx/vhal_censer_swing",
+  "note": "180 deg arc, 64 px",
+  "rotate": true
+ },
+ "boss:vhal:last_rite": {
+  "anchor": "caster",
+  "impact": "fx/vhal_last_rite",
+  "note": "the whole 352 px crossing"
+ },
+ "boss:vhal:litany": {
+  "anchor": "caster",
+  "cast": "fx/vhal_litany",
+  "note": "ring 48 to 112 px"
+ },
+ "boss:vhal:litany_pool": {
+  "anchor": "ground",
+  "reuse": "fx/vhal_blight_pool"
+ },
+ "boss:vhal:procession": {
+  "anchor": "line",
+  "note": "32 px wide, tile along the 192 px path",
+  "travel": "fx/vhal_procession_trail"
+ },
+ "boss:vhal:staff_fall": {
+  "anchor": "ground",
+  "impact": "fx/vhal_staff_impact",
+  "note": "at the tip; then fx/vhal_blight_pool"
+ },
+ "monster:sentinel:attack": {
+  "anchor": "line",
+  "note": "16 px wide, 192 px",
+  "travel": "fx/hael_sentinel_bolt"
+ },
+ "monster:yeti:attack2": {
+  "anchor": "ground",
+  "impact": "fx/frost_slam",
+  "note": "Frost Slam, circle 40 px"
+ },
+ "world:bell_toll": {
+  "anchor": "ground",
+  "cast": "fx/world_bell_toll",
+  "note": "at the bell; repeat on each toll"
+ },
+ "world:chest_open": {
+  "anchor": "ground",
+  "cast": "fx/world_chest_open"
+ },
+ "world:hazard:ash_plume": {
+  "anchor": "ground",
+  "cast": "fx/hazard_ash_plume"
+ },
+ "world:hazard:bog_bubble": {
+  "anchor": "ground",
+  "cast": "fx/hazard_bog_bubble"
+ },
+ "world:hazard:dart": {
+  "anchor": "line",
+  "cast": "fx/hazard_dart_puff",
+  "note": "three darts along the row",
+  "rotate": true,
+  "travel": "fx/hazard_dart"
+ },
+ "world:hazard:falling_rock": {
+  "anchor": "ground",
+  "note": "24 px circle on the ground",
+  "travel": "fx/hazard_falling_rock"
+ },
+ "world:hazard:lava_splash": {
+  "anchor": "ground",
+  "impact": "fx/hazard_lava_splash"
+ },
+ "world:hazard:rising_water": {
+  "anchor": "ground",
+  "cast": "fx/hazard_rising_water",
+  "note": "drawn over the shore tiles as the water rises; no outline"
+ },
+ "world:hazard:spike_trap": {
+  "anchor": "ground",
+  "impact": "fx/hazard_spike_trap",
+  "note": "the plate tile and the four beside it"
+ },
+ "world:hazard:steam_vent": {
+  "anchor": "ground",
+  "cast": "fx/hazard_steam_vent"
+ },
+ "world:item_drop_sparkle": {
+  "anchor": "ground",
+  "cast": "fx/world_item_sparkle",
+  "note": "loops on a dropped item; tint by rarity if the game wants"
+ },
+ "world:noonfall_close": {
+  "anchor": "ground",
+  "cast": "fx/world_noonfall_close",
+  "note": "full-screen: scale to the view; plays once as the floor closes"
+ },
+ "world:portal_open": {
+  "anchor": "ground",
+  "cast": "fx/world_portal_open",
+  "note": "48 px ring: open once, then loop the portal while it stands",
+  "travel": "fx/world_portal_loop"
+ },
+ "world:remains_marker": {
+  "anchor": "ground",
+  "cast": "fx/world_remains_marker",
+  "note": "a dead delver's pack and body; the soul wisp rises while it can be picked up"
+ },
+ "world:rift_quake": {
+  "anchor": "ground",
+  "cast": "fx/world_rift_quake",
+  "note": "at the rift anchor; 90 ticks of shaking, loops"
+ },
+ "world:torch_flicker": {
+  "anchor": "caster",
+  "cast": "fx/world_torch_flame",
+  "note": "torch flame; scale the 96 px light radius by 1 +- 1 px between frames (frames 0,1,2,3 = -1,+1,-2,0 px)"
+ }
+}

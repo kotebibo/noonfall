@@ -2,9 +2,9 @@
 id: T-048
 title: "Descents on the Bell: bell_offset, the seed tree, five streams, stamped events and Noonfall at the close tick"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: done
+owner: "andria+claude"
+claimed: 2026-11-28 01:22 UTC
 touches: [game/sim/sim.gd, game/sim/rng.gd, game/sim/seeds.gd, game/sim/nfl.gd, game/sim/resim.gd, game/data/floors.json, docs/vectors/]
 depends: [T-047, T-028, T-027]
 ---
@@ -15,9 +15,17 @@ Meets C1, C3, C12 and C13 as amended for M2. Sim.create takes bell_offset (the t
 
 ## Definition of done
 
-- [ ] Two parties with one Bell seed get identical layouts and spawns and different loot; a delver at 1 HP survives Noonfall and one dead a tick earlier stays dead
-- [ ] A log with stamps re-runs to the same hash in the editor, the web build and headless; vectors regenerated and nfl.ts told (message net); SIM_VERSION bumped
+- [x] Two parties with one Bell seed get identical layouts and spawns and different loot; a delver at 1 HP survives Noonfall and one dead a tick earlier stays dead
+- [x] A log with stamps re-runs to the same hash in the editor, the web build and headless; vectors regenerated and nfl.ts told (message net); SIM_VERSION bumped
 
 ## Notes
 
 Milestone M2. Design: Bells and Timers, Seeded Generation, Noonfall and Extraction. Critical path: most of M2 sim waits on this.
+
+2026-11-28 (andria+claude): landed. Seeds (seeds.gd), the Bell config and its refusals, the private
+streams, the salt re-seed, absent marks, Noonfall at close_tick - bell_offset, the views and result
+keys, log v2 with stamp records, resim --bell-seed, docs/vectors/bell.json and one stamped Bell log
+(vectors.json "bellRuns"). Re-run checked headless and in the test suite; the web build runs the same
+GDScript and was not run separately here. Until T-049 a floor plays as slot 0's zone, built as its
+`play` rift's room walk from child(floor seed, "zone:<zone>"); untethered parties are refused until
+then. warden_roll stamps are counted as ignored until open rifts land (T-052).

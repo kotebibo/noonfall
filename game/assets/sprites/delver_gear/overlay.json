@@ -1,0 +1,286 @@
+{
+ "about": "Equipment tier overlays. delver_gear/<class>_t<tier>_<animation>.png (tiers 2 to 5) has the layout of every delver/<race>_<class>_<animation>.png; tier 1 is the base sheet alone. Sample both at the same texel. Overlay alpha 0: keep the base. 255: use the overlay pixel. 253: use it as a cloth look key (alpha 253). 200 + e: use it (alpha 255) only if the base texel equals expect[e], else keep the base. 160 + e: the same, as a cloth look key. Then apply the look swap from looks.json to the result. Compare the base's raw baked colour and alpha, before any look swap. See tools/art/layers/README.md.",
+ "plain": 255,
+ "cloth": 253,
+ "cond_plain": 200,
+ "cond_cloth": 160,
+ "expect": [
+  {
+   "e": 0,
+   "rgb": [
+    18,
+    18,
+    28
+   ],
+   "alpha": 255,
+   "name": "ink"
+  },
+  {
+   "e": 1,
+   "rgb": [
+    31,
+    34,
+    56
+   ],
+   "alpha": 255,
+   "name": "deep"
+  },
+  {
+   "e": 2,
+   "rgb": [
+    52,
+    59,
+    92
+   ],
+   "alpha": 255,
+   "name": "slate"
+  },
+  {
+   "e": 3,
+   "rgb": [
+    86,
+    106,
+    140
+   ],
+   "alpha": 255,
+   "name": "steel"
+  },
+  {
+   "e": 4,
+   "rgb": [
+    143,
+    176,
+    200
+   ],
+   "alpha": 255,
+   "name": "ice"
+  },
+  {
+   "e": 5,
+   "rgb": [
+    214,
+    238,
+    242
+   ],
+   "alpha": 255,
+   "name": "rime"
+  },
+  {
+   "e": 6,
+   "rgb": [
+    255,
+    255,
+    255
+   ],
+   "alpha": 255,
+   "name": "white"
+  },
+  {
+   "e": 7,
+   "rgb": [
+    138,
+    143,
+    158
+   ],
+   "alpha": 255,
+   "name": "iron"
+  },
+  {
+   "e": 8,
+   "rgb": [
+    58,
+    28,
+    36
+   ],
+   "alpha": 255,
+   "name": "maroon"
+  },
+  {
+   "e": 9,
+   "rgb": [
+    122,
+    46,
+    43
+   ],
+   "alpha": 255,
+   "name": "brick"
+  },
+  {
+   "e": 10,
+   "rgb": [
+    194,
+    81,
+    46
+   ],
+   "alpha": 255,
+   "name": "ember"
+  },
+  {
+   "e": 11,
+   "rgb": [
+    238,
+    138,
+    52
+   ],
+   "alpha": 255,
+   "name": "flame"
+  },
+  {
+   "e": 12,
+   "rgb": [
+    249,
+    210,
+    92
+   ],
+   "alpha": 255,
+   "name": "lantern"
+  },
+  {
+   "e": 13,
+   "rgb": [
+    74,
+    47,
+    42
+   ],
+   "alpha": 255,
+   "name": "bark"
+  },
+  {
+   "e": 14,
+   "rgb": [
+    125,
+    82,
+    56
+   ],
+   "alpha": 255,
+   "name": "leather"
+  },
+  {
+   "e": 15,
+   "rgb": [
+    185,
+    134,
+    89
+   ],
+   "alpha": 255,
+   "name": "tan"
+  },
+  {
+   "e": 16,
+   "rgb": [
+    233,
+    195,
+    154
+   ],
+   "alpha": 255,
+   "name": "fair"
+  },
+  {
+   "e": 17,
+   "rgb": [
+    31,
+    61,
+    51
+   ],
+   "alpha": 255,
+   "name": "pine"
+  },
+  {
+   "e": 18,
+   "rgb": [
+    63,
+    125,
+    69
+   ],
+   "alpha": 255,
+   "name": "goblin"
+  },
+  {
+   "e": 19,
+   "rgb": [
+    155,
+    207,
+    90
+   ],
+   "alpha": 255,
+   "name": "venom"
+  },
+  {
+   "e": 20,
+   "rgb": [
+    224,
+    47,
+    79
+   ],
+   "alpha": 255,
+   "name": "signal"
+  },
+  {
+   "e": 21,
+   "rgb": [
+    47,
+    208,
+    232
+   ],
+   "alpha": 255,
+   "name": "frost"
+  },
+  {
+   "e": 22,
+   "rgb": [
+    91,
+    58,
+    140
+   ],
+   "alpha": 255,
+   "name": "soul_dark"
+  },
+  {
+   "e": 23,
+   "rgb": [
+    165,
+    123,
+    224
+   ],
+   "alpha": 255,
+   "name": "soul_light"
+  },
+  {
+   "e": 24,
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "alpha": 0,
+   "name": "clear"
+  },
+  {
+   "e": 25,
+   "rgb": [
+    125,
+    82,
+    56
+   ],
+   "alpha": 253,
+   "name": "leather (cloth)"
+  },
+  {
+   "e": 26,
+   "rgb": [
+    185,
+    134,
+    89
+   ],
+   "alpha": 253,
+   "name": "tan (cloth)"
+  }
+ ],
+ "tiers": {
+  "1": "iron (the base sheet)",
+  "2": "steel",
+  "3": "shardsteel",
+  "4": "blacksteel",
+  "5": "skysteel"
+ }
+}

@@ -1,0 +1,1592 @@
+{
+ "tiles/ashlot_atlas": {
+  "atlas": true,
+  "cells": {
+   "barrel": [
+    1,
+    5
+   ],
+   "black_market_front": [
+    3,
+    4
+   ],
+   "boarded_window": [
+    8,
+    4
+   ],
+   "broken_bench": [
+    8,
+    5
+   ],
+   "campfire": [
+    0,
+    5
+   ],
+   "crates": [
+    2,
+    5
+   ],
+   "dim_stall": [
+    7,
+    5
+   ],
+   "facade_0": [
+    0,
+    2
+   ],
+   "facade_1": [
+    1,
+    2
+   ],
+   "facade_door": [
+    4,
+    2
+   ],
+   "facade_door_open": [
+    5,
+    2
+   ],
+   "facade_end_e": [
+    8,
+    2
+   ],
+   "facade_end_w": [
+    7,
+    2
+   ],
+   "facade_shopfront": [
+    6,
+    2
+   ],
+   "facade_shutters": [
+    3,
+    2
+   ],
+   "facade_sign": [
+    9,
+    2
+   ],
+   "facade_window": [
+    2,
+    2
+   ],
+   "gate_arch_l": [
+    5,
+    3
+   ],
+   "gate_arch_r": [
+    6,
+    3
+   ],
+   "gate_floor": [
+    8,
+    3
+   ],
+   "gate_portcullis": [
+    7,
+    3
+   ],
+   "kerb_e": [
+    9,
+    0
+   ],
+   "kerb_n": [
+    7,
+    0
+   ],
+   "kerb_s": [
+    8,
+    0
+   ],
+   "kerb_w": [
+    9,
+    3
+   ],
+   "ladder": [
+    5,
+    5
+   ],
+   "lamp_unlit": [
+    3,
+    5
+   ],
+   "lampless_sign": [
+    4,
+    4
+   ],
+   "laundry_line": [
+    6,
+    5
+   ],
+   "loan_front": [
+    6,
+    4
+   ],
+   "no_questions_inn": [
+    5,
+    4
+   ],
+   "patched_wall_a": [
+    1,
+    4
+   ],
+   "patched_wall_b": [
+    2,
+    4
+   ],
+   "puddle": [
+    9,
+    5
+   ],
+   "rag_awning": [
+    9,
+    4
+   ],
+   "roof_0": [
+    0,
+    1
+   ],
+   "roof_1": [
+    1,
+    1
+   ],
+   "roof_2": [
+    2,
+    1
+   ],
+   "roof_corner_ne": [
+    7,
+    1
+   ],
+   "roof_corner_nw": [
+    6,
+    1
+   ],
+   "roof_detail": [
+    9,
+    1
+   ],
+   "roof_edge_e": [
+    5,
+    1
+   ],
+   "roof_edge_n": [
+    3,
+    1
+   ],
+   "roof_edge_w": [
+    4,
+    1
+   ],
+   "roof_ridge": [
+    8,
+    1
+   ],
+   "shanty_door": [
+    0,
+    4
+   ],
+   "street_0": [
+    0,
+    0
+   ],
+   "street_1": [
+    1,
+    0
+   ],
+   "street_2": [
+    2,
+    0
+   ],
+   "street_3": [
+    3,
+    0
+   ],
+   "street_detail_0": [
+    5,
+    0
+   ],
+   "street_detail_1": [
+    6,
+    0
+   ],
+   "street_worn": [
+    4,
+    0
+   ],
+   "trash_heap": [
+    4,
+    5
+   ],
+   "wall_crenel": [
+    4,
+    3
+   ],
+   "wall_face_0": [
+    2,
+    3
+   ],
+   "wall_face_1": [
+    3,
+    3
+   ],
+   "wall_top_0": [
+    0,
+    3
+   ],
+   "wall_top_1": [
+    1,
+    3
+   ],
+   "way_out_gap": [
+    7,
+    4
+   ]
+  },
+  "cols": 10,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 6,
+  "tile_rows": 6
+ },
+ "tiles/ashlot_campfire": {
+  "fps": 6,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "burn_0",
+   "burn_1",
+   "burn_2",
+   "burn_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "the Ashlot's few fires: the only warm light in the ward",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/ashlot_lampless_lamp": {
+  "fps": 1,
+  "frame": [
+   16,
+   32
+  ],
+  "frame_names": [
+   "dark_0",
+   "dark_1"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": true,
+  "note": "a lamp left unlit: the Lampless do not take the Lamp",
+  "pivot": [
+   8,
+   31
+  ],
+  "rows": 1
+ },
+ "tiles/ashlot_laundry": {
+  "fps": 2,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "sway_0",
+   "sway_1"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": true,
+  "note": "laundry line, 16x24",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1
+ },
+ "tiles/crownward_atlas": {
+  "atlas": true,
+  "cells": {
+   "auction_front": [
+    2,
+    4
+   ],
+   "auction_lectern": [
+    8,
+    5
+   ],
+   "balustrade": [
+    9,
+    4
+   ],
+   "brazier_cold": [
+    7,
+    5
+   ],
+   "brood_gate": [
+    3,
+    4
+   ],
+   "cathedral_door": [
+    1,
+    4
+   ],
+   "cathedral_window": [
+    0,
+    4
+   ],
+   "columns": [
+    6,
+    4
+   ],
+   "crown_banner": [
+    5,
+    4
+   ],
+   "dragon_urn": [
+    9,
+    5
+   ],
+   "facade_0": [
+    0,
+    2
+   ],
+   "facade_1": [
+    1,
+    2
+   ],
+   "facade_door": [
+    4,
+    2
+   ],
+   "facade_door_open": [
+    5,
+    2
+   ],
+   "facade_end_e": [
+    8,
+    2
+   ],
+   "facade_end_w": [
+    7,
+    2
+   ],
+   "facade_shopfront": [
+    6,
+    2
+   ],
+   "facade_shutters": [
+    3,
+    2
+   ],
+   "facade_sign": [
+    9,
+    2
+   ],
+   "facade_window": [
+    2,
+    2
+   ],
+   "fountain": [
+    0,
+    5
+   ],
+   "gate_arch_l": [
+    5,
+    3
+   ],
+   "gate_arch_r": [
+    6,
+    3
+   ],
+   "gate_floor": [
+    8,
+    3
+   ],
+   "gate_portcullis": [
+    7,
+    3
+   ],
+   "gilt_window": [
+    7,
+    4
+   ],
+   "gold_lamp_post": [
+    2,
+    5
+   ],
+   "kerb_e": [
+    9,
+    0
+   ],
+   "kerb_n": [
+    7,
+    0
+   ],
+   "kerb_s": [
+    8,
+    0
+   ],
+   "kerb_w": [
+    9,
+    3
+   ],
+   "marble_bench": [
+    6,
+    5
+   ],
+   "noble_door": [
+    4,
+    4
+   ],
+   "planter": [
+    5,
+    5
+   ],
+   "red_carpet": [
+    4,
+    5
+   ],
+   "roof_0": [
+    0,
+    1
+   ],
+   "roof_1": [
+    1,
+    1
+   ],
+   "roof_2": [
+    2,
+    1
+   ],
+   "roof_corner_ne": [
+    7,
+    1
+   ],
+   "roof_corner_nw": [
+    6,
+    1
+   ],
+   "roof_detail": [
+    9,
+    1
+   ],
+   "roof_edge_e": [
+    5,
+    1
+   ],
+   "roof_edge_n": [
+    3,
+    1
+   ],
+   "roof_edge_w": [
+    4,
+    1
+   ],
+   "roof_ridge": [
+    8,
+    1
+   ],
+   "statue": [
+    1,
+    5
+   ],
+   "street_0": [
+    0,
+    0
+   ],
+   "street_1": [
+    1,
+    0
+   ],
+   "street_2": [
+    2,
+    0
+   ],
+   "street_3": [
+    3,
+    0
+   ],
+   "street_detail_0": [
+    5,
+    0
+   ],
+   "street_detail_1": [
+    6,
+    0
+   ],
+   "street_worn": [
+    4,
+    0
+   ],
+   "topiary": [
+    3,
+    5
+   ],
+   "tower_slit": [
+    8,
+    4
+   ],
+   "wall_crenel": [
+    4,
+    3
+   ],
+   "wall_face_0": [
+    2,
+    3
+   ],
+   "wall_face_1": [
+    3,
+    3
+   ],
+   "wall_top_0": [
+    0,
+    3
+   ],
+   "wall_top_1": [
+    1,
+    3
+   ]
+  },
+  "cols": 10,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 6,
+  "tile_rows": 6
+ },
+ "tiles/crownward_crown_banner_pole": {
+  "fps": 4,
+  "frame": [
+   16,
+   32
+  ],
+  "frame_names": [
+   "flap_0",
+   "flap_1",
+   "flap_2",
+   "flap_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "pivot": [
+   8,
+   31
+  ],
+  "rows": 1
+ },
+ "tiles/crownward_fountain": {
+  "fps": 4,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "play_0",
+   "play_1",
+   "play_2",
+   "play_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "Crownward fountain, 16x24, solid",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1
+ },
+ "tiles/crownward_street_lamp": {
+  "fps": 2,
+  "frame": [
+   16,
+   32
+  ],
+  "frame_names": [
+   "lit_0",
+   "lit_1"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": true,
+  "note": "gold lamp, 16x32",
+  "pivot": [
+   8,
+   31
+  ],
+  "rows": 1
+ },
+ "tiles/gatewards_atlas": {
+  "atlas": true,
+  "cells": {
+   "banner_pole": [
+    4,
+    5
+   ],
+   "barrels": [
+    8,
+    5
+   ],
+   "bench": [
+    6,
+    5
+   ],
+   "chapter_house": [
+    6,
+    4
+   ],
+   "crates": [
+    9,
+    5
+   ],
+   "facade_0": [
+    0,
+    2
+   ],
+   "facade_1": [
+    1,
+    2
+   ],
+   "facade_door": [
+    4,
+    2
+   ],
+   "facade_door_open": [
+    5,
+    2
+   ],
+   "facade_end_e": [
+    8,
+    2
+   ],
+   "facade_end_w": [
+    7,
+    2
+   ],
+   "facade_shopfront": [
+    6,
+    2
+   ],
+   "facade_shutters": [
+    3,
+    2
+   ],
+   "facade_sign": [
+    9,
+    2
+   ],
+   "facade_window": [
+    2,
+    2
+   ],
+   "gate_arch_l": [
+    5,
+    3
+   ],
+   "gate_arch_r": [
+    6,
+    3
+   ],
+   "gate_floor": [
+    8,
+    3
+   ],
+   "gate_portcullis": [
+    7,
+    3
+   ],
+   "guild_desk_front": [
+    2,
+    4
+   ],
+   "hand_cart": [
+    7,
+    5
+   ],
+   "kerb_e": [
+    9,
+    0
+   ],
+   "kerb_n": [
+    7,
+    0
+   ],
+   "kerb_s": [
+    8,
+    0
+   ],
+   "kerb_w": [
+    9,
+    3
+   ],
+   "lodging_front": [
+    4,
+    4
+   ],
+   "mark_house": [
+    7,
+    4
+   ],
+   "noon_wall": [
+    8,
+    4
+   ],
+   "notice_board": [
+    9,
+    4
+   ],
+   "portal_floor_0": [
+    0,
+    5
+   ],
+   "portal_floor_1": [
+    1,
+    5
+   ],
+   "roof_0": [
+    0,
+    1
+   ],
+   "roof_1": [
+    1,
+    1
+   ],
+   "roof_2": [
+    2,
+    1
+   ],
+   "roof_corner_ne": [
+    7,
+    1
+   ],
+   "roof_corner_nw": [
+    6,
+    1
+   ],
+   "roof_detail": [
+    9,
+    1
+   ],
+   "roof_edge_e": [
+    5,
+    1
+   ],
+   "roof_edge_n": [
+    3,
+    1
+   ],
+   "roof_edge_w": [
+    4,
+    1
+   ],
+   "roof_ridge": [
+    8,
+    1
+   ],
+   "smithy_front": [
+    3,
+    4
+   ],
+   "street_0": [
+    0,
+    0
+   ],
+   "street_1": [
+    1,
+    0
+   ],
+   "street_2": [
+    2,
+    0
+   ],
+   "street_3": [
+    3,
+    0
+   ],
+   "street_detail_0": [
+    5,
+    0
+   ],
+   "street_detail_1": [
+    6,
+    0
+   ],
+   "street_lamp_base": [
+    5,
+    5
+   ],
+   "street_worn": [
+    4,
+    0
+   ],
+   "temple_front": [
+    0,
+    4
+   ],
+   "temple_window": [
+    1,
+    4
+   ],
+   "training_dummy": [
+    2,
+    5
+   ],
+   "training_gate": [
+    5,
+    4
+   ],
+   "wall_crenel": [
+    4,
+    3
+   ],
+   "wall_face_0": [
+    2,
+    3
+   ],
+   "wall_face_1": [
+    3,
+    3
+   ],
+   "wall_top_0": [
+    0,
+    3
+   ],
+   "wall_top_1": [
+    1,
+    3
+   ],
+   "weapon_rack": [
+    3,
+    5
+   ]
+  },
+  "cols": 10,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 6,
+  "tile_rows": 6
+ },
+ "tiles/gatewards_gate_banner": {
+  "fps": 4,
+  "frame": [
+   16,
+   32
+  ],
+  "frame_names": [
+   "flap_0",
+   "flap_1",
+   "flap_2",
+   "flap_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "pivot": [
+   8,
+   31
+  ],
+  "rows": 1
+ },
+ "tiles/gatewards_portal_ring": {
+  "fps": 4,
+  "frame": [
+   32,
+   32
+  ],
+  "frame_names": [
+   "turn_0",
+   "turn_1",
+   "turn_2",
+   "turn_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "the portal at the heart of each Gateward plaza, 32x32, opens together at each Bell",
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "tiles/gatewards_street_lamp": {
+  "fps": 2,
+  "frame": [
+   16,
+   32
+  ],
+  "frame_names": [
+   "lit_0",
+   "lit_1"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": true,
+  "note": "iron lamp post, 16x32",
+  "pivot": [
+   8,
+   31
+  ],
+  "rows": 1
+ },
+ "tiles/greenward_atlas": {
+  "atlas": true,
+  "cells": {
+   "barn_door": [
+    5,
+    4
+   ],
+   "bench": [
+    8,
+    5
+   ],
+   "cottage_door": [
+    2,
+    4
+   ],
+   "facade_0": [
+    0,
+    2
+   ],
+   "facade_1": [
+    1,
+    2
+   ],
+   "facade_door": [
+    4,
+    2
+   ],
+   "facade_door_open": [
+    5,
+    2
+   ],
+   "facade_end_e": [
+    8,
+    2
+   ],
+   "facade_end_w": [
+    7,
+    2
+   ],
+   "facade_shopfront": [
+    6,
+    2
+   ],
+   "facade_shutters": [
+    3,
+    2
+   ],
+   "facade_sign": [
+    9,
+    2
+   ],
+   "facade_window": [
+    2,
+    2
+   ],
+   "fence": [
+    4,
+    5
+   ],
+   "flower_bed": [
+    5,
+    5
+   ],
+   "flower_window": [
+    3,
+    4
+   ],
+   "gate_arch_l": [
+    5,
+    3
+   ],
+   "gate_arch_r": [
+    6,
+    3
+   ],
+   "gate_floor": [
+    8,
+    3
+   ],
+   "gate_portcullis": [
+    7,
+    3
+   ],
+   "grass_0": [
+    0,
+    5
+   ],
+   "grass_1": [
+    1,
+    5
+   ],
+   "grove_arch": [
+    1,
+    4
+   ],
+   "haystack": [
+    7,
+    5
+   ],
+   "hedge": [
+    3,
+    5
+   ],
+   "kerb_e": [
+    9,
+    0
+   ],
+   "kerb_n": [
+    7,
+    0
+   ],
+   "kerb_s": [
+    8,
+    0
+   ],
+   "kerb_w": [
+    9,
+    3
+   ],
+   "library_door": [
+    0,
+    4
+   ],
+   "mushroom_ring": [
+    9,
+    5
+   ],
+   "pact_ring_stones": [
+    9,
+    4
+   ],
+   "ration_stall_front": [
+    6,
+    4
+   ],
+   "roof_0": [
+    0,
+    1
+   ],
+   "roof_1": [
+    1,
+    1
+   ],
+   "roof_2": [
+    2,
+    1
+   ],
+   "roof_corner_ne": [
+    7,
+    1
+   ],
+   "roof_corner_nw": [
+    6,
+    1
+   ],
+   "roof_detail": [
+    9,
+    1
+   ],
+   "roof_edge_e": [
+    5,
+    1
+   ],
+   "roof_edge_n": [
+    3,
+    1
+   ],
+   "roof_edge_w": [
+    4,
+    1
+   ],
+   "roof_ridge": [
+    8,
+    1
+   ],
+   "shuttered_green": [
+    7,
+    4
+   ],
+   "street_0": [
+    0,
+    0
+   ],
+   "street_1": [
+    1,
+    0
+   ],
+   "street_2": [
+    2,
+    0
+   ],
+   "street_3": [
+    3,
+    0
+   ],
+   "street_detail_0": [
+    5,
+    0
+   ],
+   "street_detail_1": [
+    6,
+    0
+   ],
+   "street_worn": [
+    4,
+    0
+   ],
+   "thatch_eave": [
+    8,
+    4
+   ],
+   "tree_big": [
+    2,
+    5
+   ],
+   "trellis": [
+    4,
+    4
+   ],
+   "wall_crenel": [
+    4,
+    3
+   ],
+   "wall_face_0": [
+    2,
+    3
+   ],
+   "wall_face_1": [
+    3,
+    3
+   ],
+   "wall_top_0": [
+    0,
+    3
+   ],
+   "wall_top_1": [
+    1,
+    3
+   ],
+   "well": [
+    6,
+    5
+   ]
+  },
+  "cols": 10,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 6,
+  "tile_rows": 6
+ },
+ "tiles/greenward_small_tree_sway": {
+  "fps": 3,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "sway_0",
+   "sway_1",
+   "sway_2",
+   "sway_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "small tree, 16x24",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1
+ },
+ "tiles/greenward_tree_sway": {
+  "fps": 3,
+  "frame": [
+   16,
+   32
+  ],
+  "frame_names": [
+   "sway_0",
+   "sway_1",
+   "sway_2",
+   "sway_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "big tree, 16x32",
+  "pivot": [
+   8,
+   31
+  ],
+  "rows": 1
+ },
+ "tiles/scales_atlas": {
+  "atlas": true,
+  "cells": {
+   "assay_front": [
+    2,
+    4
+   ],
+   "bank_front": [
+    1,
+    4
+   ],
+   "bank_vault_door": [
+    0,
+    4
+   ],
+   "barrels": [
+    4,
+    5
+   ],
+   "bench": [
+    7,
+    5
+   ],
+   "clan_banner": [
+    6,
+    4
+   ],
+   "crates": [
+    3,
+    5
+   ],
+   "facade_0": [
+    0,
+    2
+   ],
+   "facade_1": [
+    1,
+    2
+   ],
+   "facade_door": [
+    4,
+    2
+   ],
+   "facade_door_open": [
+    5,
+    2
+   ],
+   "facade_end_e": [
+    8,
+    2
+   ],
+   "facade_end_w": [
+    7,
+    2
+   ],
+   "facade_shopfront": [
+    6,
+    2
+   ],
+   "facade_shutters": [
+    3,
+    2
+   ],
+   "facade_sign": [
+    9,
+    2
+   ],
+   "facade_window": [
+    2,
+    2
+   ],
+   "gate_arch_l": [
+    5,
+    3
+   ],
+   "gate_arch_r": [
+    6,
+    3
+   ],
+   "gate_floor": [
+    8,
+    3
+   ],
+   "gate_portcullis": [
+    7,
+    3
+   ],
+   "guild_hall_door": [
+    3,
+    4
+   ],
+   "hand_cart": [
+    5,
+    5
+   ],
+   "kerb_e": [
+    9,
+    0
+   ],
+   "kerb_n": [
+    7,
+    0
+   ],
+   "kerb_s": [
+    8,
+    0
+   ],
+   "kerb_w": [
+    9,
+    3
+   ],
+   "listing_board": [
+    9,
+    4
+   ],
+   "makers_forge_front": [
+    4,
+    4
+   ],
+   "roof_0": [
+    0,
+    1
+   ],
+   "roof_1": [
+    1,
+    1
+   ],
+   "roof_2": [
+    2,
+    1
+   ],
+   "roof_corner_ne": [
+    7,
+    1
+   ],
+   "roof_corner_nw": [
+    6,
+    1
+   ],
+   "roof_detail": [
+    9,
+    1
+   ],
+   "roof_edge_e": [
+    5,
+    1
+   ],
+   "roof_edge_n": [
+    3,
+    1
+   ],
+   "roof_edge_w": [
+    4,
+    1
+   ],
+   "roof_ridge": [
+    8,
+    1
+   ],
+   "scales_sign": [
+    9,
+    5
+   ],
+   "spire_wall": [
+    5,
+    4
+   ],
+   "stall_blue": [
+    2,
+    5
+   ],
+   "stall_green": [
+    1,
+    5
+   ],
+   "stall_red": [
+    0,
+    5
+   ],
+   "street_0": [
+    0,
+    0
+   ],
+   "street_1": [
+    1,
+    0
+   ],
+   "street_2": [
+    2,
+    0
+   ],
+   "street_3": [
+    3,
+    0
+   ],
+   "street_detail_0": [
+    5,
+    0
+   ],
+   "street_detail_1": [
+    6,
+    0
+   ],
+   "street_lamp_base": [
+    6,
+    5
+   ],
+   "street_worn": [
+    4,
+    0
+   ],
+   "wall_crenel": [
+    4,
+    3
+   ],
+   "wall_face_0": [
+    2,
+    3
+   ],
+   "wall_face_1": [
+    3,
+    3
+   ],
+   "wall_top_0": [
+    0,
+    3
+   ],
+   "wall_top_1": [
+    1,
+    3
+   ],
+   "warehouse_door": [
+    8,
+    4
+   ],
+   "well": [
+    8,
+    5
+   ],
+   "wide_shopfront": [
+    7,
+    4
+   ]
+  },
+  "cols": 10,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 6,
+  "tile_rows": 6
+ },
+ "tiles/scales_forge_fire": {
+  "fps": 6,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "burn_0",
+   "burn_1",
+   "burn_2",
+   "burn_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "open forge fire in front of the Makers' Hall",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/scales_market_banner": {
+  "fps": 4,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "flap_0",
+   "flap_1",
+   "flap_2",
+   "flap_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1
+ },
+ "tiles/scales_street_lamp": {
+  "fps": 2,
+  "frame": [
+   16,
+   32
+  ],
+  "frame_names": [
+   "lit_0",
+   "lit_1"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": true,
+  "note": "iron lamp post, 16x32",
+  "pivot": [
+   8,
+   31
+  ],
+  "rows": 1
+ }
+}

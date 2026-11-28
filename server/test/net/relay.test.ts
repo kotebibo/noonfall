@@ -267,6 +267,16 @@ test("the lobby is broadcast on every change, and a second socket for a token re
   assert.equal(room.players.length, 2);
 });
 
+test("a ready that changes nothing is not broadcast (two bots once echoed a lobby until their sockets dropped)", () => {
+  const { clients, send } = lobby(["vanguard_b1", "striker_b1"]);
+  const before = clients.map((c) => c.all("lobby").length);
+  for (let i = 0; i < 20; i++) send(1, { t: "ready", ready: true });
+  assert.deepEqual(clients.map((c) => c.all("lobby").length), before);
+  send(1, { t: "ready", ready: false });
+  assert.deepEqual(clients.map((c) => c.all("lobby").length), before.map((n) => n + 1));
+  assert.equal(clients[0].last("lobby")?.players[1].ready, false);
+});
+
 test("without a chain seam, a descent room is `refused`, not crashed", async () => {
   resetTestSeam();
   try {

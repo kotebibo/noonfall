@@ -1,0 +1,3658 @@
+{
+ "loops/ambience_floor10.ogg": {
+  "desc": "Floor 10, the Last Door: a vast low hum with beating partials, pressure, a far heartbeat, whispers and a door that groans",
+  "event": "floor 10 entered and beyond the Door (pair with music_floor10_last_door)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_floor2.ogg": {
+  "desc": "Floor 2, the False Sky: a huge dark cavern, slow air, faint glass twinkles from the roof, a far howl and stones underfoot",
+  "event": "floor 2 entered (pair with music_floor2_false_sky)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_floor3.ogg": {
+  "desc": "Floor 3, the Long Walk: dry wind through dead trees, branch creaks, a far crow, rustling leaves and a faint hag-lantern hum",
+  "event": "floor 3 entered (pair with music_floor3_long_walk)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_floor4.ogg": {
+  "desc": "Floor 4, the Stair: stone tower air with a rising updraught, a deep room tone, far chain clanks and dripping",
+  "event": "floor 4 entered (pair with music_floor4_stair)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_floor5.ogg": {
+  "desc": "Floor 5, the Cinder Reach: lava bubbling, a heavy rumble, ash wind, popping embers and a far boom",
+  "event": "floor 5 entered (pair with music_floor5_cinder_reach)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_floor6.ogg": {
+  "desc": "Floor 6, the Saltdeep: sea swells with foam, a creaking hull and rigging, gulls, flapping canvas and a far buoy bell",
+  "event": "floor 6 entered (pair with music_floor6_saltdeep)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_floor7.ogg": {
+  "desc": "Floor 7, the Blackshelf: total dark; a sub rumble, a far machine thrum, steam venting, dead branches and ice creaking",
+  "event": "floor 7 entered (pair with music_floor7_blackshelf)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_floor8.ogg": {
+  "desc": "Floor 8, First Light: a warm low air, a faint D major hum, wind chimes and a trickle at the Sunwell",
+  "event": "floor 8 entered (pair with music_floor8_first_light)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_floor9.ogg": {
+  "desc": "Floor 9, the Star Cairns: cold wind over stones, pebbles shifting, a far toll and a thin high ringing from the stars",
+  "event": "floor 9 entered (pair with music_floor9_star_cairns)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_floorb1.ogg": {
+  "desc": "Floor B1, the Undercroft: dry still air, a slow clock and a second faster one, paper, whispers and dust",
+  "event": "floor B1 entered (pair with music_floorb1_undercroft)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_rift_bastion_of_echoes.ogg": {
+  "desc": "Bastion of Echoes: a long stone maze with a faint whistle, footfalls and murmurs that come back, walls grinding somewhere",
+  "event": "inside the Bastion of Echoes rift",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_rift_burning_court.ogg": {
+  "desc": "The Burning Court: a furnace roar, heavy pops, a heat hiss and metal ticking as it expands",
+  "event": "inside the Burning Court rift",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_rift_gilded_ruin.ogg": {
+  "desc": "The Gilded Ruin: soft air in a palace of gold leaf, falling dust chimes, tiny glass cracks and a far harp-like ring",
+  "event": "inside the Gilded Ruin rift",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_rift_iron_barrow.ogg": {
+  "desc": "The Iron Barrow: far hammer-thuds and anvil rings, two close hum tones beating like a lodestone, iron creaks and a dragged chain",
+  "event": "inside the Iron Barrow rift",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_rift_pale_sanctum.ogg": {
+  "desc": "The Pale Sanctum: a deep hush, a faint choir from far away, candle flutter, and the slow ring of a hanging bell",
+  "event": "inside the Pale Sanctum rift",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_rift_sanguine_bastion.ogg": {
+  "desc": "Sanguine Bastion: crypt air, slow dark drips, a rattle of chains, bat-wing flutter and a far organ note",
+  "event": "inside the Sanguine Bastion rift",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_rift_verdigris_shaft.ogg": {
+  "desc": "The Verdigris Shaft: bright copper water drips, a far minecart ratchet, pick taps, creaking timber and a thin gas hiss",
+  "event": "inside the Verdigris Shaft rift",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/ambience_rift_winter_court.ogg": {
+  "desc": "The Winter Court: a thin high icy wind, ice cracking, glass pings and a deep frozen hum, with blown snow",
+  "event": "inside the Winter Court rift",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/brazier_crackle.ogg": {
+  "desc": "a burning brazier: fire roar, pops and sparks; position it on the lit prop",
+  "event": "attached to each brazier or lit lantern in view",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 14.0
+ },
+ "loops/cave_ambience.ogg": {
+  "desc": "Lantern Caves floor: low breath, cold draught, distant drips and stones",
+  "event": "floor 1 entered (play while on Floor 1)",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 24.0
+ },
+ "loops/rimehollow_wind.ogg": {
+  "desc": "Rimehollow: wind with a whistle, gusts and blown snow",
+  "event": "inside the Rimehollow rift",
+  "group": "Ambience loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 28.0
+ },
+ "music/music_caves.ogg": {
+  "desc": "Lantern Caves: a D drone, sparse dulcimer ostinato, tapping ticks, a low horn and dripping bells; tension builds from bar 17",
+  "event": "Floor 1 run (cave_ambience plays beneath it, quietly)",
+  "group": "Music loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 68.57
+ },
+ "music/music_dunmarrow_day.ogg": {
+  "desc": "Dunmarrow by day: D dorian, a dulcimer ostinato, frame drum and shaker under a market murmur, the lantern motif in a major colour",
+  "event": "city scene by day (before the Bell's eve), stop on descent",
+  "group": "Music: city",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 64.0
+ },
+ "music/music_dunmarrow_eve.ogg": {
+  "desc": "Dunmarrow on the eve of the Bell: a slow D minor toll with a bass choir, a quiet clock and the motif in long bronze",
+  "event": "city scene in the last minutes before the Bell rings (crossfade from music_dunmarrow_day)",
+  "group": "Music: city",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 64.0
+ },
+ "music/music_floor10_last_door.ogg": {
+  "desc": "Floor 10, the Last Door: a vast D drone and a bass choir, six bronze keys toll one by one, a slow heartbeat",
+  "event": "floor 10 threshold and the encounter beyond it (pair with ambience_floor10)",
+  "group": "Music: floors",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 85.33
+ },
+ "music/music_floor2_false_sky.ogg": {
+  "desc": "Floor 2, the False Sky: a roof of glittering glass notes over a D drone, a music-box counterline and a soft tom that starts to stalk in the second half",
+  "event": "floor 2 run (pair with ambience_floor2)",
+  "group": "Music: floors",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 66.67
+ },
+ "music/music_floor3_long_walk.ogg": {
+  "desc": "Floor 3, the Long Walk: a steady footfall on frame drum, bare fifths, a plucked hag's lullaby and a ghost choir after bar 8",
+  "event": "floor 3 run (pair with ambience_floor3)",
+  "group": "Music: floors",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 57.6
+ },
+ "music/music_floor4_stair.ogg": {
+  "desc": "Floor 4, the Stair: an ostinato that climbs a chord step every two bars, taiko and a snare entering as the tower rises, bells at the landings",
+  "event": "floor 4 run (pair with ambience_floor4)",
+  "group": "Music: floors",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 48.0
+ },
+ "music/music_floor5_cinder_reach.ogg": {
+  "desc": "Floor 5, the Cinder Reach: D phrygian under a burning sky, low brass, anvil strikes, a lava rumble and ember pops",
+  "event": "floor 5 run (pair with ambience_floor5)",
+  "group": "Music: floors",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 74.67
+ },
+ "music/music_floor6_saltdeep.ogg": {
+  "desc": "Floor 6, the Saltdeep: a rocking 12/8 harp line, slow waves, a buoy bell and a ship's horn across the water",
+  "event": "floor 6 run, at sea and on the islands (pair with ambience_floor6)",
+  "group": "Music: floors",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 66.67
+ },
+ "music/music_floor7_blackshelf.ogg": {
+  "desc": "Floor 7, the Blackshelf: a sub drone and cold detuned glass in total dark, metal clanks far off and a slow toll",
+  "event": "floor 7 run (pair with ambience_floor7)",
+  "group": "Music: floors",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 64.0
+ },
+ "music/music_floor8_first_light.ogg": {
+  "desc": "Floor 8, First Light: the lantern motif turned to D major over a long dawn swell, harp, choir on 'ah' and a soft heartbeat",
+  "event": "floor 8 run (pair with ambience_floor8)",
+  "group": "Music: floors",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 60.95
+ },
+ "music/music_floor9_star_cairns.ogg": {
+  "desc": "Floor 9, the Star Cairns: an elegy for the golden era, the lantern motif echoing and once played backwards over shimmering glass",
+  "event": "floor 9 run (pair with ambience_floor9)",
+  "group": "Music: floors",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 53.33
+ },
+ "music/music_floorb1_undercroft.ogg": {
+  "desc": "Floor B1, the Undercroft: a baroque harpsichord line with a music-box counter-voice over a nearly silent clock and whispered choir",
+  "event": "floor B1 run (pair with ambience_floorb1)",
+  "group": "Music: floors",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 60.0
+ },
+ "music/music_lobby.ogg": {
+  "desc": "Character screen, roll reveal and lobby: slow D minor, lantern bells over a bowed pad, a bass choir and a heartbeat arriving in the second half",
+  "event": "character screen and lobby scenes (stop when a run starts)",
+  "group": "Music loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 60.95
+ },
+ "music/music_raid_a.ogg": {
+  "desc": "Floor-lord raid, intensity 1: slow deep taiko, brass, bass choir and the big bell, the motif in low bells",
+  "event": "floor-lord raid start (intensity 1); crossfade to intensity 2 at the last phase or enrage (same bar grid)",
+  "group": "Music: fights",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 71.11
+ },
+ "music/music_raid_b.ogg": {
+  "desc": "Floor-lord raid, intensity 2 (last phase and enrage): the same bars with eighth-note bass, anvil, snare, crashes and a metal motif",
+  "event": "floor-lord raid start (intensity 1); crossfade to intensity 2 at the last phase or enrage (same bar grid)",
+  "group": "Music: fights",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 71.11
+ },
+ "music/music_rift_bastion_of_echoes.ogg": {
+  "desc": "Bastion of Echoes: every note answers itself; a dotted-eighth echo on the arpeggio and a motif that comes back five times",
+  "event": "inside the Bastion of Echoes rift (until Hael falls)",
+  "group": "Music: rifts",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 57.14
+ },
+ "music/music_rift_burning_court.ogg": {
+  "desc": "The Burning Court: a furnace of brass and taiko, a seven-note ostinato in a polymeter that only resets at the loop point, seven glass eyes opening",
+  "event": "inside the Burning Court rift (Ocul the Seven-Eyed)",
+  "group": "Music: rifts",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 64.0
+ },
+ "music/music_rift_gilded_ruin.ogg": {
+  "desc": "The Gilded Ruin: music box, glass and harp playing one tune as a canon (three parties, one palace), the third voice in retrograde, a gold shimmer on top",
+  "event": "inside the Gilded Ruin rift (The Likeness)",
+  "group": "Music: rifts",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 64.0
+ },
+ "music/music_rift_iron_barrow.ogg": {
+  "desc": "The Iron Barrow: anvil strikes in three against four, a drone whose two sines drag against each other like a lodestone, a low horn",
+  "event": "inside the Iron Barrow rift (Ferrun the Rivet Saint)",
+  "group": "Music: rifts",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 57.6
+ },
+ "music/music_rift_pale_sanctum.ogg": {
+  "desc": "The Pale Sanctum: a hushed high choir, a pale glass shimmer, and from bar 9 a pulse that quickens: the race is on",
+  "event": "inside the Pale Sanctum rift (The Last Vigil)",
+  "group": "Music: rifts",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 68.57
+ },
+ "music/music_rift_sanguine_bastion.ogg": {
+  "desc": "Sanguine Bastion: a gothic organ and bass choir over a harpsichord, an A major dominant that never resolves, slow taiko",
+  "event": "inside the Sanguine Bastion rift (Ser Halrec or Duke Veyran)",
+  "group": "Music: rifts",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 68.57
+ },
+ "music/music_rift_verdigris_shaft.ogg": {
+  "desc": "The Verdigris Shaft: pizzicato gnome-steps, copper pings, a minecart ratchet and drips; the light thins as the second half begins",
+  "event": "inside the Verdigris Shaft rift (The Foreman)",
+  "group": "Music: rifts",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 72.0
+ },
+ "music/music_rift_winter_court.ogg": {
+  "desc": "The Winter Court: the Rimehollow's cold without a brazier; high glass pads, a thin choir, three rising tolls for the Thrice-Risen",
+  "event": "inside the Winter Court rift (the Thrice-Risen)",
+  "group": "Music: rifts",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 76.8
+ },
+ "music/music_rimehollow.ogg": {
+  "desc": "The Rimehollow boss fight: 140 BPM taiko and toms, ice-crack snares, pulsing bass, brass and choir, the lantern motif shouted by bells",
+  "event": "inside the Rimehollow from the warden's wake until clear or wipe",
+  "group": "Music loops",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 54.86
+ },
+ "music/music_warden_a.ogg": {
+  "desc": "Warden fight, intensity 1 (phases 1 and 2): 126 BPM taiko, pulsing bass, ice-crack snares, brass and the motif in bells",
+  "event": "warden fight start (intensity 1); crossfade to intensity 2 on the last phase, enrage or below 20% health (same bar grid)",
+  "group": "Music: fights",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 60.95
+ },
+ "music/music_warden_b.ogg": {
+  "desc": "Warden fight, intensity 2 (final phase and enrage): the same bars with galloping toms, sixteenth plucks, choir and a shouted motif",
+  "event": "warden fight start (intensity 1); crossfade to intensity 2 on the last phase, enrage or below 20% health (same bar grid)",
+  "group": "Music: fights",
+  "kind": "ogg",
+  "loop": true,
+  "seconds": 60.95
+ },
+ "sfx/aegis_wisp_alert.ogg": {
+  "desc": "aegis_wisp_alert (Aegis Wisp)",
+  "event": "aegis wisp notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/aegis_wisp_attack.ogg": {
+  "desc": "aegis_wisp_attack (Aegis Wisp)",
+  "event": "aegis wisp attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/aegis_wisp_death.ogg": {
+  "desc": "aegis_wisp_death (Aegis Wisp)",
+  "event": "aegis wisp dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/aegis_wisp_hurt.ogg": {
+  "desc": "aegis_wisp_hurt (Aegis Wisp)",
+  "event": "aegis wisp is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/arrow_hit.wav": {
+  "desc": "arrow_hit (Movement and combat)",
+  "event": "arrow hits (flesh, wood or ground)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.29
+ },
+ "sfx/axe_swing.wav": {
+  "desc": "axe_swing (Movement and combat)",
+  "event": "Vanguard axe swing",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.41
+ },
+ "sfx/bank_vault.wav": {
+  "desc": "bank_vault (City and economy)",
+  "event": "bank: the vault door opens or a deposit is locked away",
+  "group": "City and economy",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 3.64
+ },
+ "sfx/blank_idol_alert.ogg": {
+  "desc": "blank_idol_alert (Blank Idol)",
+  "event": "blank idol notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.99
+ },
+ "sfx/blank_idol_attack.ogg": {
+  "desc": "blank_idol_attack (Blank Idol)",
+  "event": "blank idol attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.42
+ },
+ "sfx/blank_idol_death.ogg": {
+  "desc": "blank_idol_death (Blank Idol)",
+  "event": "blank idol dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.24
+ },
+ "sfx/blank_idol_hurt.ogg": {
+  "desc": "blank_idol_hurt (Blank Idol)",
+  "event": "blank idol is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.46
+ },
+ "sfx/boiler_crawler_alert.ogg": {
+  "desc": "boiler_crawler_alert (Boiler Crawler)",
+  "event": "boiler crawler notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/boiler_crawler_attack.ogg": {
+  "desc": "boiler_crawler_attack (Boiler Crawler)",
+  "event": "boiler crawler attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/boiler_crawler_death.ogg": {
+  "desc": "boiler_crawler_death (Boiler Crawler)",
+  "event": "boiler crawler dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.05
+ },
+ "sfx/boiler_crawler_hurt.ogg": {
+  "desc": "boiler_crawler_hurt (Boiler Crawler)",
+  "event": "boiler crawler is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/bone_knight_alert.ogg": {
+  "desc": "bone_knight_alert (Ossuary and Barrow Knight)",
+  "event": "ossuary and barrow knight notices a delver; also played for Ossuary Knight at pitch_scale 1.0, Barrow Knight at pitch_scale 0.88",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.32
+ },
+ "sfx/bone_knight_attack.ogg": {
+  "desc": "bone_knight_attack (Ossuary and Barrow Knight)",
+  "event": "ossuary and barrow knight attacks; also played for Ossuary Knight at pitch_scale 1.0, Barrow Knight at pitch_scale 0.88",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.9
+ },
+ "sfx/bone_knight_death.ogg": {
+  "desc": "bone_knight_death (Ossuary and Barrow Knight)",
+  "event": "ossuary and barrow knight dies; also played for Ossuary Knight at pitch_scale 1.0, Barrow Knight at pitch_scale 0.88",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.44
+ },
+ "sfx/bone_knight_hurt.ogg": {
+  "desc": "bone_knight_hurt (Ossuary and Barrow Knight)",
+  "event": "ossuary and barrow knight is hurt; also played for Ossuary Knight at pitch_scale 1.0, Barrow Knight at pitch_scale 0.88",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.9
+ },
+ "sfx/bow_draw.wav": {
+  "desc": "bow_draw (Movement and combat)",
+  "event": "Ranger draws the bow (wood creak, string tension)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.56
+ },
+ "sfx/bow_release.wav": {
+  "desc": "bow_release (Movement and combat)",
+  "event": "Ranger looses the arrow",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.31
+ },
+ "sfx/brass_titan_alert.ogg": {
+  "desc": "brass_titan_alert (Brass Titan)",
+  "event": "brass titan notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.78
+ },
+ "sfx/brass_titan_attack.ogg": {
+  "desc": "brass_titan_attack (Brass Titan)",
+  "event": "brass titan attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.12
+ },
+ "sfx/brass_titan_death.ogg": {
+  "desc": "brass_titan_death (Brass Titan)",
+  "event": "brass titan dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.21
+ },
+ "sfx/brass_titan_hurt.ogg": {
+  "desc": "brass_titan_hurt (Brass Titan)",
+  "event": "brass titan is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.11
+ },
+ "sfx/burrow_gnome_alert.ogg": {
+  "desc": "burrow_gnome_alert (Burrow Gnome)",
+  "event": "burrow gnome notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.51
+ },
+ "sfx/burrow_gnome_attack.ogg": {
+  "desc": "burrow_gnome_attack (Burrow Gnome)",
+  "event": "burrow gnome attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.22
+ },
+ "sfx/burrow_gnome_death.ogg": {
+  "desc": "burrow_gnome_death (Burrow Gnome)",
+  "event": "burrow gnome dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.64
+ },
+ "sfx/burrow_gnome_hurt.ogg": {
+  "desc": "burrow_gnome_hurt (Burrow Gnome)",
+  "event": "burrow gnome is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.25
+ },
+ "sfx/cairn_golem_alert.ogg": {
+  "desc": "cairn_golem_alert (Cairn Golem)",
+  "event": "cairn golem notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.91
+ },
+ "sfx/cairn_golem_attack.ogg": {
+  "desc": "cairn_golem_attack (Cairn Golem)",
+  "event": "cairn golem attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.38
+ },
+ "sfx/cairn_golem_death.ogg": {
+  "desc": "cairn_golem_death (Cairn Golem)",
+  "event": "cairn golem dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.14
+ },
+ "sfx/cairn_golem_hurt.ogg": {
+  "desc": "cairn_golem_hurt (Cairn Golem)",
+  "event": "cairn golem is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.43
+ },
+ "sfx/character_reveal.wav": {
+  "desc": "character_reveal (UI)",
+  "event": "the reveal of a newly rolled character",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 4.55
+ },
+ "sfx/charnel_golem_alert.ogg": {
+  "desc": "charnel_golem_alert (Charnel Golem)",
+  "event": "charnel golem notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.48
+ },
+ "sfx/charnel_golem_attack.ogg": {
+  "desc": "charnel_golem_attack (Charnel Golem)",
+  "event": "charnel golem attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.0
+ },
+ "sfx/charnel_golem_death.ogg": {
+  "desc": "charnel_golem_death (Charnel Golem)",
+  "event": "charnel golem dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.87
+ },
+ "sfx/charnel_golem_hurt.ogg": {
+  "desc": "charnel_golem_hurt (Charnel Golem)",
+  "event": "charnel golem is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.01
+ },
+ "sfx/cinder_dead_alert.ogg": {
+  "desc": "cinder_dead_alert (Cinder Dead)",
+  "event": "cinder dead notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/cinder_dead_attack.ogg": {
+  "desc": "cinder_dead_attack (Cinder Dead)",
+  "event": "cinder dead attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/cinder_dead_death.ogg": {
+  "desc": "cinder_dead_death (Cinder Dead)",
+  "event": "cinder dead dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/cinder_dead_hurt.ogg": {
+  "desc": "cinder_dead_hurt (Cinder Dead)",
+  "event": "cinder dead is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/clan_join.wav": {
+  "desc": "clan_join (City and economy)",
+  "event": "clan: a delver joins a clan (the banner is raised)",
+  "group": "City and economy",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 2.88
+ },
+ "sfx/class_confirm.wav": {
+  "desc": "class_confirm (UI)",
+  "event": "a class is chosen (Vanguard, Striker or Ranger)",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.0
+ },
+ "sfx/codex_page.wav": {
+  "desc": "codex_page (City and economy)",
+  "event": "Codex: a page is added or turned",
+  "group": "City and economy",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.52
+ },
+ "sfx/cogling_alert.ogg": {
+  "desc": "cogling_alert (Cogling)",
+  "event": "cogling notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.67
+ },
+ "sfx/cogling_attack.ogg": {
+  "desc": "cogling_attack (Cogling)",
+  "event": "cogling attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.29
+ },
+ "sfx/cogling_death.ogg": {
+  "desc": "cogling_death (Cogling)",
+  "event": "cogling dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.84
+ },
+ "sfx/cogling_hurt.ogg": {
+  "desc": "cogling_hurt (Cogling)",
+  "event": "cogling is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.32
+ },
+ "sfx/curator_death.ogg": {
+  "desc": "curator_death (The Curator)",
+  "event": "The Curator dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.79
+ },
+ "sfx/curator_index.ogg": {
+  "desc": "curator_index (The Curator)",
+  "event": "The Curator: Index, 90 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.13
+ },
+ "sfx/curator_roar.ogg": {
+  "desc": "curator_roar (The Curator)",
+  "event": "The Curator roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.61
+ },
+ "sfx/curator_shelve.ogg": {
+  "desc": "curator_shelve (The Curator)",
+  "event": "The Curator: Shelve: a bookcase falls",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.15
+ },
+ "sfx/dawnkeeper_death.ogg": {
+  "desc": "dawnkeeper_death (The Dawnkeeper)",
+  "event": "The Dawnkeeper dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 5.09
+ },
+ "sfx/dawnkeeper_gloria.ogg": {
+  "desc": "dawnkeeper_gloria (The Dawnkeeper)",
+  "event": "The Dawnkeeper: Gloria: a ring of light",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.58
+ },
+ "sfx/dawnkeeper_lance_of_morning.ogg": {
+  "desc": "dawnkeeper_lance_of_morning (The Dawnkeeper)",
+  "event": "The Dawnkeeper: Lance of Morning, a line from the gnomon",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.68
+ },
+ "sfx/dawnkeeper_mercy.ogg": {
+  "desc": "dawnkeeper_mercy (The Dawnkeeper)",
+  "event": "The Dawnkeeper: Mercy: three circles on the hour marks",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.42
+ },
+ "sfx/dawnkeeper_noonfall.ogg": {
+  "desc": "dawnkeeper_noonfall (The Dawnkeeper)",
+  "event": "The Dawnkeeper: Noonfall: the dial outside the shadow",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.54
+ },
+ "sfx/dawnkeeper_roar.ogg": {
+  "desc": "dawnkeeper_roar (The Dawnkeeper)",
+  "event": "The Dawnkeeper roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.66
+ },
+ "sfx/dawnkeeper_second_sun.ogg": {
+  "desc": "dawnkeeper_second_sun (The Dawnkeeper)",
+  "event": "The Dawnkeeper: Second Sun: a glare wedge turns",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.57
+ },
+ "sfx/death_sting.wav": {
+  "desc": "death_sting (Character moments)",
+  "event": "your character dies (death sting)",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 4.46
+ },
+ "sfx/dodge_roll.wav": {
+  "desc": "dodge_roll (Movement and combat)",
+  "event": "dodge roll starts",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.44
+ },
+ "sfx/drake_alert.ogg": {
+  "desc": "drake_alert (Drake)",
+  "event": "drake notices a delver; also played for Hoardscale at pitch_scale 0.8, Slatehide at pitch_scale 0.65",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.45
+ },
+ "sfx/drake_attack.ogg": {
+  "desc": "drake_attack (Drake)",
+  "event": "drake attacks; also played for Hoardscale at pitch_scale 0.8, Slatehide at pitch_scale 0.65",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/drake_death.ogg": {
+  "desc": "drake_death (Drake)",
+  "event": "drake dies; also played for Hoardscale at pitch_scale 0.8, Slatehide at pitch_scale 0.65",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.95
+ },
+ "sfx/drake_hurt.ogg": {
+  "desc": "drake_hurt (Drake)",
+  "event": "drake is hurt; also played for Hoardscale at pitch_scale 0.8, Slatehide at pitch_scale 0.65",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.87
+ },
+ "sfx/dryad_alert.ogg": {
+  "desc": "dryad_alert (Dryad)",
+  "event": "dryad notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.57
+ },
+ "sfx/dryad_attack.ogg": {
+  "desc": "dryad_attack (Dryad)",
+  "event": "dryad attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.89
+ },
+ "sfx/dryad_death.ogg": {
+  "desc": "dryad_death (Dryad)",
+  "event": "dryad dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.45
+ },
+ "sfx/dryad_hurt.ogg": {
+  "desc": "dryad_hurt (Dryad)",
+  "event": "dryad is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.96
+ },
+ "sfx/duke_veyran_crimson_arc.ogg": {
+  "desc": "duke_veyran_crimson_arc (Duke Veyran)",
+  "event": "Duke Veyran: Crimson Arc, 120 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.29
+ },
+ "sfx/duke_veyran_death.ogg": {
+  "desc": "duke_veyran_death (Duke Veyran)",
+  "event": "Duke Veyran dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.69
+ },
+ "sfx/duke_veyran_feast.ogg": {
+  "desc": "duke_veyran_feast (Duke Veyran)",
+  "event": "Duke Veyran: Feast: the Thralls' blood lines drain into him",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.06
+ },
+ "sfx/duke_veyran_mist_step.ogg": {
+  "desc": "duke_veyran_mist_step (Duke Veyran)",
+  "event": "Duke Veyran: Mist Step: he dissolves, then lands on the mark",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.79
+ },
+ "sfx/duke_veyran_rapier_thrusts.ogg": {
+  "desc": "duke_veyran_rapier_thrusts (Duke Veyran)",
+  "event": "Duke Veyran: three fast rapier thrusts, 20 ticks apart",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.16
+ },
+ "sfx/duke_veyran_roar.ogg": {
+  "desc": "duke_veyran_roar (Duke Veyran)",
+  "event": "Duke Veyran roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.61
+ },
+ "sfx/enrage.wav": {
+  "desc": "enrage (End states)",
+  "event": "Hoarfang enrages (the fight turns lethal)",
+  "group": "End states",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 3.56
+ },
+ "sfx/essence_absorb.wav": {
+  "desc": "essence_absorb (Character moments)",
+  "event": "the orb is absorbed (taken into the character)",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 2.11
+ },
+ "sfx/essence_orb_appear.wav": {
+  "desc": "essence_orb_appear (Character moments)",
+  "event": "an essence orb appears from a kill",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 2.64
+ },
+ "sfx/ferrun_anvil_verdict.ogg": {
+  "desc": "ferrun_anvil_verdict (Ferrun the Rivet Saint)",
+  "event": "Ferrun the Rivet Saint: Anvil Verdict: the anvil's circle",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.78
+ },
+ "sfx/ferrun_death.ogg": {
+  "desc": "ferrun_death (Ferrun the Rivet Saint)",
+  "event": "Ferrun the Rivet Saint dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 5.09
+ },
+ "sfx/ferrun_forge_brand.ogg": {
+  "desc": "ferrun_forge_brand (Ferrun the Rivet Saint)",
+  "event": "Ferrun the Rivet Saint: Forge Brand: a ring of heat round him",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.73
+ },
+ "sfx/ferrun_lodestar_hammer.ogg": {
+  "desc": "ferrun_lodestar_hammer (Ferrun the Rivet Saint)",
+  "event": "Ferrun the Rivet Saint: Lodestar Hammer: the pull, then the blow",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.88
+ },
+ "sfx/ferrun_rivet_hammer.ogg": {
+  "desc": "ferrun_rivet_hammer (Ferrun the Rivet Saint)",
+  "event": "Ferrun the Rivet Saint: Rivet Hammer, 90 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.32
+ },
+ "sfx/ferrun_rivet_volley.ogg": {
+  "desc": "ferrun_rivet_volley (Ferrun the Rivet Saint)",
+  "event": "Ferrun the Rivet Saint: Rivet Volley: four rivets down a line",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.57
+ },
+ "sfx/ferrun_roar.ogg": {
+  "desc": "ferrun_roar (Ferrun the Rivet Saint)",
+  "event": "Ferrun the Rivet Saint roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.65
+ },
+ "sfx/first_kill.wav": {
+  "desc": "first_kill (Character moments)",
+  "event": "the first kill of a monster type (XP milestone)",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.89
+ },
+ "sfx/footstep_snow_1.wav": {
+  "desc": "footstep_snow_1 (Movement and combat)",
+  "event": "walking on snow in the Rimehollow (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.17
+ },
+ "sfx/footstep_snow_2.wav": {
+  "desc": "footstep_snow_2 (Movement and combat)",
+  "event": "walking on snow in the Rimehollow (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.18
+ },
+ "sfx/footstep_snow_3.wav": {
+  "desc": "footstep_snow_3 (Movement and combat)",
+  "event": "walking on snow in the Rimehollow (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.18
+ },
+ "sfx/footstep_stone_1.wav": {
+  "desc": "footstep_stone_1 (Movement and combat)",
+  "event": "delver or monster walks on stone (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.24
+ },
+ "sfx/footstep_stone_2.wav": {
+  "desc": "footstep_stone_2 (Movement and combat)",
+  "event": "delver or monster walks on stone (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.24
+ },
+ "sfx/footstep_stone_3.wav": {
+  "desc": "footstep_stone_3 (Movement and combat)",
+  "event": "delver or monster walks on stone (pick one of three at random)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.24
+ },
+ "sfx/foreman_blackdamp.ogg": {
+  "desc": "foreman_blackdamp (The Foreman)",
+  "event": "The Foreman: Blackdamp: gas pours out",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.37
+ },
+ "sfx/foreman_cave_in.ogg": {
+  "desc": "foreman_cave_in (The Foreman)",
+  "event": "The Foreman: Cave-in: a circle on the target",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.83
+ },
+ "sfx/foreman_death.ogg": {
+  "desc": "foreman_death (The Foreman)",
+  "event": "The Foreman dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.78
+ },
+ "sfx/foreman_firedamp.ogg": {
+  "desc": "foreman_firedamp (The Foreman)",
+  "event": "The Foreman: Firedamp: the gas ignites",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.64
+ },
+ "sfx/foreman_pick_swing.ogg": {
+  "desc": "foreman_pick_swing (The Foreman)",
+  "event": "The Foreman: Pick Swing, 90 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.25
+ },
+ "sfx/foreman_roar.ogg": {
+  "desc": "foreman_roar (The Foreman)",
+  "event": "The Foreman roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.54
+ },
+ "sfx/foreman_shift_change.ogg": {
+  "desc": "foreman_shift_change (The Foreman)",
+  "event": "The Foreman: Shift Change: the whistle calls gnomes",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.11
+ },
+ "sfx/frost_slam.wav": {
+  "desc": "frost_slam (Essence actives)",
+  "event": "Yeti essence: Frost Slam (white shock, 40 px)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.17
+ },
+ "sfx/ghoul_alert.ogg": {
+  "desc": "ghoul_alert (Ghoul)",
+  "event": "ghoul notices a delver; also played for Gravefiend at pitch_scale 0.78",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/ghoul_attack.ogg": {
+  "desc": "ghoul_attack (Ghoul)",
+  "event": "ghoul attacks; also played for Gravefiend at pitch_scale 0.78",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/ghoul_death.ogg": {
+  "desc": "ghoul_death (Ghoul)",
+  "event": "ghoul dies; also played for Gravefiend at pitch_scale 0.78",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/ghoul_hurt.ogg": {
+  "desc": "ghoul_hurt (Ghoul)",
+  "event": "ghoul is hurt; also played for Gravefiend at pitch_scale 0.78",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/glacier_charge.wav": {
+  "desc": "glacier_charge (Essence actives)",
+  "event": "Hoarfang essence: Glacier Charge (96 px dash, knockback)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.06
+ },
+ "sfx/goblin_alert.wav": {
+  "desc": "goblin_alert (Monsters)",
+  "event": "goblin notices a delver",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.53
+ },
+ "sfx/goblin_attack.wav": {
+  "desc": "goblin_attack (Monsters)",
+  "event": "goblin attacks (swing or stab)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.3
+ },
+ "sfx/goblin_death.wav": {
+  "desc": "goblin_death (Monsters)",
+  "event": "goblin dies",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.86
+ },
+ "sfx/goblin_hornblower_alert.ogg": {
+  "desc": "goblin_hornblower_alert (Goblin Hornblower)",
+  "event": "goblin hornblower notices a delver; its other sounds are the goblin set at pitch_scale 0.9",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.57
+ },
+ "sfx/goblin_hurt.wav": {
+  "desc": "goblin_hurt (Monsters)",
+  "event": "goblin is hurt",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.32
+ },
+ "sfx/goblin_sapper_alert.ogg": {
+  "desc": "goblin_sapper_alert (Goblin Sapper)",
+  "event": "goblin sapper notices a delver; its other sounds are the goblin set at pitch_scale 1.08",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/gorgon_alert.ogg": {
+  "desc": "gorgon_alert (Gorgon)",
+  "event": "gorgon notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.91
+ },
+ "sfx/gorgon_attack.ogg": {
+  "desc": "gorgon_attack (Gorgon)",
+  "event": "gorgon attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.38
+ },
+ "sfx/gorgon_death.ogg": {
+  "desc": "gorgon_death (Gorgon)",
+  "event": "gorgon dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.14
+ },
+ "sfx/gorgon_hurt.ogg": {
+  "desc": "gorgon_hurt (Gorgon)",
+  "event": "gorgon is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.43
+ },
+ "sfx/grave_regent_alert.ogg": {
+  "desc": "grave_regent_alert (Grave Regent)",
+  "event": "grave regent notices a delver; also played for The Thrice-Risen at pitch_scale 1.1",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.38
+ },
+ "sfx/grave_regent_attack.ogg": {
+  "desc": "grave_regent_attack (Grave Regent)",
+  "event": "grave regent attacks; also played for The Thrice-Risen at pitch_scale 1.1",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.17
+ },
+ "sfx/grave_regent_death.ogg": {
+  "desc": "grave_regent_death (Grave Regent)",
+  "event": "grave regent dies; also played for The Thrice-Risen at pitch_scale 1.1",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.43
+ },
+ "sfx/grave_regent_hurt.ogg": {
+  "desc": "grave_regent_hurt (Grave Regent)",
+  "event": "grave regent is hurt; also played for The Thrice-Risen at pitch_scale 1.1",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.24
+ },
+ "sfx/grusk_club_sweep.ogg": {
+  "desc": "grusk_club_sweep (Grusk the Unthawed)",
+  "event": "Grusk the Unthawed: Club Sweep, 120 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.39
+ },
+ "sfx/grusk_death.ogg": {
+  "desc": "grusk_death (Grusk the Unthawed)",
+  "event": "Grusk the Unthawed dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 5.02
+ },
+ "sfx/grusk_deep_cold.ogg": {
+  "desc": "grusk_deep_cold (Grusk the Unthawed)",
+  "event": "Grusk the Unthawed: Deep Cold: the hall freezes",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.13
+ },
+ "sfx/grusk_floe_toss.ogg": {
+  "desc": "grusk_floe_toss (Grusk the Unthawed)",
+  "event": "Grusk the Unthawed: Floe Toss: an ice floe thrown on a mark",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.66
+ },
+ "sfx/grusk_rime_breath.ogg": {
+  "desc": "grusk_rime_breath (Grusk the Unthawed)",
+  "event": "Grusk the Unthawed: Rime Breath, a narrow cone of frost",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.96
+ },
+ "sfx/grusk_roar.ogg": {
+  "desc": "grusk_roar (Grusk the Unthawed)",
+  "event": "Grusk the Unthawed roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.64
+ },
+ "sfx/grusk_smother.ogg": {
+  "desc": "grusk_smother (Grusk the Unthawed)",
+  "event": "Grusk the Unthawed: Smother: he falls on the burning brazier",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.53
+ },
+ "sfx/guard_block.wav": {
+  "desc": "guard_block (Movement and combat)",
+  "event": "Guard blocks a hit (shield takes it)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/guild_board.wav": {
+  "desc": "guild_board (City and economy)",
+  "event": "guild board: a contract is posted or accepted",
+  "group": "City and economy",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.28
+ },
+ "sfx/hael_death.ogg": {
+  "desc": "hael_death (Hael the Mazewright)",
+  "event": "Hael the Mazewright dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.79
+ },
+ "sfx/hael_echo_lance.ogg": {
+  "desc": "hael_echo_lance (Hael the Mazewright)",
+  "event": "Hael the Mazewright: Echo Lance: a line that rings back from the wall",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.49
+ },
+ "sfx/hael_masons_strike.ogg": {
+  "desc": "hael_masons_strike (Hael the Mazewright)",
+  "event": "Hael the Mazewright: Mason's Strike, 90 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.3
+ },
+ "sfx/hael_resonant_toll.ogg": {
+  "desc": "hael_resonant_toll (Hael the Mazewright)",
+  "event": "Hael the Mazewright: Resonant Toll: the whole court rings",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.22
+ },
+ "sfx/hael_rising_wall.ogg": {
+  "desc": "hael_rising_wall (Hael the Mazewright)",
+  "event": "Hael the Mazewright: a wall segment rises",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.17
+ },
+ "sfx/hael_roar.ogg": {
+  "desc": "hael_roar (Hael the Mazewright)",
+  "event": "Hael the Mazewright roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.67
+ },
+ "sfx/hael_sentinel_bolt.ogg": {
+  "desc": "hael_sentinel_bolt (Hael the Mazewright)",
+  "event": "Hael the Mazewright: a Sentinel's bolt",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.06
+ },
+ "sfx/hag_lantern_alert.ogg": {
+  "desc": "hag_lantern_alert (Hag-lantern)",
+  "event": "hag-lantern notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.62
+ },
+ "sfx/hag_lantern_attack.ogg": {
+  "desc": "hag_lantern_attack (Hag-lantern)",
+  "event": "hag-lantern attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.99
+ },
+ "sfx/hag_lantern_death.ogg": {
+  "desc": "hag_lantern_death (Hag-lantern)",
+  "event": "hag-lantern dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.59
+ },
+ "sfx/hag_lantern_hurt.ogg": {
+  "desc": "hag_lantern_hurt (Hag-lantern)",
+  "event": "hag-lantern is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.02
+ },
+ "sfx/halrec_death.ogg": {
+  "desc": "halrec_death (Ser Halrec the Forsworn)",
+  "event": "Ser Halrec the Forsworn dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.79
+ },
+ "sfx/halrec_oath_of_ruin.ogg": {
+  "desc": "halrec_oath_of_ruin (Ser Halrec the Forsworn)",
+  "event": "Ser Halrec the Forsworn: Oath of Ruin: the oath sworn again",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.56
+ },
+ "sfx/halrec_oathblade_cut.ogg": {
+  "desc": "halrec_oathblade_cut (Ser Halrec the Forsworn)",
+  "event": "Ser Halrec the Forsworn: Oathblade Cut, 90 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.28
+ },
+ "sfx/halrec_perjury_lunge.ogg": {
+  "desc": "halrec_perjury_lunge (Ser Halrec the Forsworn)",
+  "event": "Ser Halrec the Forsworn: Perjury Lunge, a 160 px line",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.25
+ },
+ "sfx/halrec_roar.ogg": {
+  "desc": "halrec_roar (Ser Halrec the Forsworn)",
+  "event": "Ser Halrec the Forsworn roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.71
+ },
+ "sfx/halrec_shackle_ring.ogg": {
+  "desc": "halrec_shackle_ring (Ser Halrec the Forsworn)",
+  "event": "Ser Halrec the Forsworn: Shackle Ring: chains snap out in a ring",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.59
+ },
+ "sfx/hit_armour.wav": {
+  "desc": "hit_armour (Movement and combat)",
+  "event": "a blow lands on armour (steel clang)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.71
+ },
+ "sfx/hit_flesh.wav": {
+  "desc": "hit_flesh (Movement and combat)",
+  "event": "a blow lands on flesh",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.27
+ },
+ "sfx/hoarfang_charge.wav": {
+  "desc": "hoarfang_charge (Hoarfang)",
+  "event": "Hoarfang Charge (line, crushing)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.72
+ },
+ "sfx/hoarfang_cleave.wav": {
+  "desc": "hoarfang_cleave (Hoarfang)",
+  "event": "Hoarfang Cleave (cone, heavy)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.96
+ },
+ "sfx/hoarfang_death.wav": {
+  "desc": "hoarfang_death (Hoarfang)",
+  "event": "Hoarfang dies (the rift is won)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 5.51
+ },
+ "sfx/hoarfang_icefall.wav": {
+  "desc": "hoarfang_icefall (Hoarfang)",
+  "event": "Hoarfang Icefall (ring and field, lethal)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 4.14
+ },
+ "sfx/hoarfang_roar.wav": {
+  "desc": "hoarfang_roar (Hoarfang)",
+  "event": "Hoarfang roars (phase start and aggro)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 3.53
+ },
+ "sfx/hoarfang_stagger.wav": {
+  "desc": "hoarfang_stagger (Hoarfang)",
+  "event": "Hoarfang is staggered (interrupted)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.43
+ },
+ "sfx/hoarfang_winter_howl.wav": {
+  "desc": "hoarfang_winter_howl (Hoarfang)",
+  "event": "Hoarfang Winter Howl (48 px lethal: interrupt it or leave)",
+  "group": "Hoarfang",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 3.92
+ },
+ "sfx/hollow_mail_alert.ogg": {
+  "desc": "hollow_mail_alert (Hollow Mail)",
+  "event": "hollow mail notices a delver; also played for Oathbinder at pitch_scale 0.8",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.37
+ },
+ "sfx/hollow_mail_attack.ogg": {
+  "desc": "hollow_mail_attack (Hollow Mail)",
+  "event": "hollow mail attacks; also played for Oathbinder at pitch_scale 0.8",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.87
+ },
+ "sfx/hollow_mail_death.ogg": {
+  "desc": "hollow_mail_death (Hollow Mail)",
+  "event": "hollow mail dies; also played for Oathbinder at pitch_scale 0.8",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.51
+ },
+ "sfx/hollow_mail_hurt.ogg": {
+  "desc": "hollow_mail_hurt (Hollow Mail)",
+  "event": "hollow mail is hurt; also played for Oathbinder at pitch_scale 0.8",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.94
+ },
+ "sfx/hollowmaw_death.ogg": {
+  "desc": "hollowmaw_death (Old Hollowmaw)",
+  "event": "Old Hollowmaw dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 5.5
+ },
+ "sfx/hollowmaw_disgorge.ogg": {
+  "desc": "hollowmaw_disgorge (Old Hollowmaw)",
+  "event": "Old Hollowmaw: Disgorge: spew on every delver",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.67
+ },
+ "sfx/hollowmaw_inhale.ogg": {
+  "desc": "hollowmaw_inhale (Old Hollowmaw)",
+  "event": "Old Hollowmaw: Inhale: the whole shelf pulls in",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.77
+ },
+ "sfx/hollowmaw_rim_snap.ogg": {
+  "desc": "hollowmaw_rim_snap (Old Hollowmaw)",
+  "event": "Old Hollowmaw: Rim Snap: the pit's edge closes",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.14
+ },
+ "sfx/hollowmaw_roar.ogg": {
+  "desc": "hollowmaw_roar (Old Hollowmaw)",
+  "event": "Old Hollowmaw roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.54
+ },
+ "sfx/hollowmaw_shelf_break.ogg": {
+  "desc": "hollowmaw_shelf_break (Old Hollowmaw)",
+  "event": "Old Hollowmaw: Shelf Break: the ring round the pit collapses",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.7
+ },
+ "sfx/hollowmaw_tongue_lash.ogg": {
+  "desc": "hollowmaw_tongue_lash (Old Hollowmaw)",
+  "event": "Old Hollowmaw: Tongue Lash: a long line from the maw",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.41
+ },
+ "sfx/homunculus_alert.ogg": {
+  "desc": "homunculus_alert (Homunculus)",
+  "event": "homunculus notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.59
+ },
+ "sfx/homunculus_attack.ogg": {
+  "desc": "homunculus_attack (Homunculus)",
+  "event": "homunculus attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.26
+ },
+ "sfx/homunculus_death.ogg": {
+  "desc": "homunculus_death (Homunculus)",
+  "event": "homunculus dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.74
+ },
+ "sfx/homunculus_hurt.ogg": {
+  "desc": "homunculus_hurt (Homunculus)",
+  "event": "homunculus is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.28
+ },
+ "sfx/ifrit_alert.ogg": {
+  "desc": "ifrit_alert (Ifrit)",
+  "event": "ifrit notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.54
+ },
+ "sfx/ifrit_attack.ogg": {
+  "desc": "ifrit_attack (Ifrit)",
+  "event": "ifrit attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.9
+ },
+ "sfx/ifrit_death.ogg": {
+  "desc": "ifrit_death (Ifrit)",
+  "event": "ifrit dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.7
+ },
+ "sfx/ifrit_hurt.ogg": {
+  "desc": "ifrit_hurt (Ifrit)",
+  "event": "ifrit is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.94
+ },
+ "sfx/jinx_sovereign_alert.ogg": {
+  "desc": "jinx_sovereign_alert (Jinx Sovereign)",
+  "event": "jinx sovereign notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.01
+ },
+ "sfx/jinx_sovereign_attack.ogg": {
+  "desc": "jinx_sovereign_attack (Jinx Sovereign)",
+  "event": "jinx sovereign attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.24
+ },
+ "sfx/jinx_sovereign_death.ogg": {
+  "desc": "jinx_sovereign_death (Jinx Sovereign)",
+  "event": "jinx sovereign dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.94
+ },
+ "sfx/jinx_sovereign_hurt.ogg": {
+  "desc": "jinx_sovereign_hurt (Jinx Sovereign)",
+  "event": "jinx sovereign is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.22
+ },
+ "sfx/last_vigil_death.ogg": {
+  "desc": "last_vigil_death (The Last Vigil)",
+  "event": "The Last Vigil dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.74
+ },
+ "sfx/last_vigil_grave_lance.ogg": {
+  "desc": "last_vigil_grave_lance (The Last Vigil)",
+  "event": "The Last Vigil: Grave Lance, a line to the wall",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.49
+ },
+ "sfx/last_vigil_hilt_strike.ogg": {
+  "desc": "last_vigil_hilt_strike (The Last Vigil)",
+  "event": "The Last Vigil: Hilt Strike, a short blunt blow",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.12
+ },
+ "sfx/last_vigil_lunge.ogg": {
+  "desc": "last_vigil_lunge (The Last Vigil)",
+  "event": "The Last Vigil: Lunge at the Grudge",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.21
+ },
+ "sfx/last_vigil_roar.ogg": {
+  "desc": "last_vigil_roar (The Last Vigil)",
+  "event": "The Last Vigil roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.88
+ },
+ "sfx/last_vigil_vesper_toll.ogg": {
+  "desc": "last_vigil_vesper_toll (The Last Vigil)",
+  "event": "The Last Vigil: Vesper Toll: a ring of bell",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.95
+ },
+ "sfx/last_vigil_vigil_cut.ogg": {
+  "desc": "last_vigil_vigil_cut (The Last Vigil)",
+  "event": "The Last Vigil: Vigil Cut, 90 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.31
+ },
+ "sfx/leagueswallow_boarding_coil.ogg": {
+  "desc": "leagueswallow_boarding_coil (Leagueswallow)",
+  "event": "Leagueswallow: Boarding Coil across the deck",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.64
+ },
+ "sfx/leagueswallow_death.ogg": {
+  "desc": "leagueswallow_death (Leagueswallow)",
+  "event": "Leagueswallow dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 6.4
+ },
+ "sfx/leagueswallow_ram.ogg": {
+  "desc": "leagueswallow_ram (Leagueswallow)",
+  "event": "Leagueswallow: Ram: the whole ship is struck",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.15
+ },
+ "sfx/leagueswallow_roar.ogg": {
+  "desc": "leagueswallow_roar (Leagueswallow)",
+  "event": "Leagueswallow roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.7
+ },
+ "sfx/leagueswallow_spout.ogg": {
+  "desc": "leagueswallow_spout (Leagueswallow)",
+  "event": "Leagueswallow: Spout: jets on the helm, ballista and pump",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.53
+ },
+ "sfx/leagueswallow_swallow.ogg": {
+  "desc": "leagueswallow_swallow (Leagueswallow)",
+  "event": "Leagueswallow: Swallow: the lanes are taken into the maw",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.84
+ },
+ "sfx/leagueswallow_tail_sweep.ogg": {
+  "desc": "leagueswallow_tail_sweep (Leagueswallow)",
+  "event": "Leagueswallow: Tail Sweep across the deck",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.64
+ },
+ "sfx/leagueswallow_undertow.ogg": {
+  "desc": "leagueswallow_undertow (Leagueswallow)",
+  "event": "Leagueswallow: Undertow drags the ship",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.28
+ },
+ "sfx/level_up.wav": {
+  "desc": "level_up (Character moments)",
+  "event": "level up",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 3.01
+ },
+ "sfx/likeness_crystallise.ogg": {
+  "desc": "likeness_crystallise (The Likeness)",
+  "event": "The Likeness: Crystallise: the shell forms",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.79
+ },
+ "sfx/likeness_death.ogg": {
+  "desc": "likeness_death (The Likeness)",
+  "event": "The Likeness dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.67
+ },
+ "sfx/likeness_face_turn.ogg": {
+  "desc": "likeness_face_turn (The Likeness)",
+  "event": "The Likeness: Face Turn: it wears another face",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.55
+ },
+ "sfx/likeness_roar.ogg": {
+  "desc": "likeness_roar (The Likeness)",
+  "event": "The Likeness roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.57
+ },
+ "sfx/likeness_shatterglass.ogg": {
+  "desc": "likeness_shatterglass (The Likeness)",
+  "event": "The Likeness: Shatterglass: the shell breaks into a ring",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.64
+ },
+ "sfx/lunge.wav": {
+  "desc": "lunge (Essence actives)",
+  "event": "Razorhound essence: Lunge (red dash and slash)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/manticore_alert.ogg": {
+  "desc": "manticore_alert (Manticore)",
+  "event": "manticore notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.54
+ },
+ "sfx/manticore_attack.ogg": {
+  "desc": "manticore_attack (Manticore)",
+  "event": "manticore attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.87
+ },
+ "sfx/manticore_death.ogg": {
+  "desc": "manticore_death (Manticore)",
+  "event": "manticore dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.74
+ },
+ "sfx/manticore_hurt.ogg": {
+  "desc": "manticore_hurt (Manticore)",
+  "event": "manticore is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.88
+ },
+ "sfx/marionettist_alert.ogg": {
+  "desc": "marionettist_alert (Marionettist)",
+  "event": "marionettist notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.75
+ },
+ "sfx/marionettist_attack.ogg": {
+  "desc": "marionettist_attack (Marionettist)",
+  "event": "marionettist attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.32
+ },
+ "sfx/marionettist_death.ogg": {
+  "desc": "marionettist_death (Marionettist)",
+  "event": "marionettist dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.94
+ },
+ "sfx/marionettist_hurt.ogg": {
+  "desc": "marionettist_hurt (Marionettist)",
+  "event": "marionettist is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.36
+ },
+ "sfx/market_buy.wav": {
+  "desc": "market_buy (City and economy)",
+  "event": "market: an item is bought (coins leave the purse)",
+  "group": "City and economy",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.81
+ },
+ "sfx/market_sell.wav": {
+  "desc": "market_sell (City and economy)",
+  "event": "market: an item is sold (coins arrive)",
+  "group": "City and economy",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.9
+ },
+ "sfx/mimic_alert.ogg": {
+  "desc": "mimic_alert (Mimic)",
+  "event": "mimic notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/mimic_attack.ogg": {
+  "desc": "mimic_attack (Mimic)",
+  "event": "mimic attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/mimic_death.ogg": {
+  "desc": "mimic_death (Mimic)",
+  "event": "mimic dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.03
+ },
+ "sfx/mimic_hurt.ogg": {
+  "desc": "mimic_hurt (Mimic)",
+  "event": "mimic is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/morrowgrim_death.ogg": {
+  "desc": "morrowgrim_death (Morrowgrim)",
+  "event": "Morrowgrim dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.79
+ },
+ "sfx/morrowgrim_doubts.ogg": {
+  "desc": "morrowgrim_doubts (Morrowgrim)",
+  "event": "Morrowgrim: Doubts: false shapes",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.54
+ },
+ "sfx/morrowgrim_dread_howl.ogg": {
+  "desc": "morrowgrim_dread_howl (Morrowgrim)",
+  "event": "Morrowgrim: Dread Howl: fear in a ring",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.35
+ },
+ "sfx/morrowgrim_lope.ogg": {
+  "desc": "morrowgrim_lope (Morrowgrim)",
+  "event": "Morrowgrim: Lope: a bounding run",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.6
+ },
+ "sfx/morrowgrim_rake.ogg": {
+  "desc": "morrowgrim_rake (Morrowgrim)",
+  "event": "Morrowgrim: Rake, 120 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.26
+ },
+ "sfx/morrowgrim_roar.ogg": {
+  "desc": "morrowgrim_roar (Morrowgrim)",
+  "event": "Morrowgrim roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.99
+ },
+ "sfx/morrowgrim_shroud_of_doubt.ogg": {
+  "desc": "morrowgrim_shroud_of_doubt (Morrowgrim)",
+  "event": "Morrowgrim: Shroud of Doubt: whispers in wedges",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.06
+ },
+ "sfx/mute_sovereign_court_of_ash.ogg": {
+  "desc": "mute_sovereign_court_of_ash (The Mute Sovereign)",
+  "event": "The Mute Sovereign: Court of Ash: four circles",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.75
+ },
+ "sfx/mute_sovereign_death.ogg": {
+  "desc": "mute_sovereign_death (The Mute Sovereign)",
+  "event": "The Mute Sovereign dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.75
+ },
+ "sfx/mute_sovereign_decree.ogg": {
+  "desc": "mute_sovereign_decree (The Mute Sovereign)",
+  "event": "The Mute Sovereign: Decree: everything inside the Hush",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.46
+ },
+ "sfx/mute_sovereign_edict.ogg": {
+  "desc": "mute_sovereign_edict (The Mute Sovereign)",
+  "event": "The Mute Sovereign: Edict: a line through the farthest delver",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.51
+ },
+ "sfx/mute_sovereign_roar.ogg": {
+  "desc": "mute_sovereign_roar (The Mute Sovereign)",
+  "event": "The Mute Sovereign roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.86
+ },
+ "sfx/mute_sovereign_sceptre_arc.ogg": {
+  "desc": "mute_sovereign_sceptre_arc (The Mute Sovereign)",
+  "event": "The Mute Sovereign: Sceptre Arc, 120 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.31
+ },
+ "sfx/mute_sovereign_the_breath.ogg": {
+  "desc": "mute_sovereign_the_breath (The Mute Sovereign)",
+  "event": "The Mute Sovereign: The Breath: the Hush shrinks",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.65
+ },
+ "sfx/nightfather_death.ogg": {
+  "desc": "nightfather_death (Nightfather)",
+  "event": "Nightfather dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 5.4
+ },
+ "sfx/nightfather_discord.ogg": {
+  "desc": "nightfather_discord (Nightfather)",
+  "event": "Nightfather: Discord: a thread between two delvers",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.05
+ },
+ "sfx/nightfather_grasp.ogg": {
+  "desc": "nightfather_grasp (Nightfather)",
+  "event": "Nightfather: Grasp: hands rise under the unlit",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.69
+ },
+ "sfx/nightfather_long_dark.ogg": {
+  "desc": "nightfather_long_dark (Nightfather)",
+  "event": "Nightfather: Long Dark: the bowl dims",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 5.03
+ },
+ "sfx/nightfather_reaping_arm.ogg": {
+  "desc": "nightfather_reaping_arm (Nightfather)",
+  "event": "Nightfather: Reaping Arm, 140 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.39
+ },
+ "sfx/nightfather_roar.ogg": {
+  "desc": "nightfather_roar (Nightfather)",
+  "event": "Nightfather roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.29
+ },
+ "sfx/nightfather_snuff.ogg": {
+  "desc": "nightfather_snuff (Nightfather)",
+  "event": "Nightfather: Snuff: a brazier is put out",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/nightfather_total_night.ogg": {
+  "desc": "nightfather_total_night (Nightfather)",
+  "event": "Nightfather: Total Night: all but the lit circles",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.5
+ },
+ "sfx/ocul_blinking.ogg": {
+  "desc": "ocul_blinking (Ocul the Seven-Eyed)",
+  "event": "Ocul the Seven-Eyed: Blinking eye (blue): he vanishes and lands",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.78
+ },
+ "sfx/ocul_death.ogg": {
+  "desc": "ocul_death (Ocul the Seven-Eyed)",
+  "event": "Ocul the Seven-Eyed dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 5.2
+ },
+ "sfx/ocul_draining.ogg": {
+  "desc": "ocul_draining (Ocul the Seven-Eyed)",
+  "event": "Ocul the Seven-Eyed: Draining eye (violet): soul power drawn off",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.76
+ },
+ "sfx/ocul_lash.ogg": {
+  "desc": "ocul_lash (Ocul the Seven-Eyed)",
+  "event": "Ocul the Seven-Eyed: Lash: a short fiery cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.18
+ },
+ "sfx/ocul_mirror.ogg": {
+  "desc": "ocul_mirror (Ocul the Seven-Eyed)",
+  "event": "Ocul the Seven-Eyed: Mirror eye (green): two images",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.41
+ },
+ "sfx/ocul_roar.ogg": {
+  "desc": "ocul_roar (Ocul the Seven-Eyed)",
+  "event": "Ocul the Seven-Eyed roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.83
+ },
+ "sfx/ocul_searing.ogg": {
+  "desc": "ocul_searing (Ocul the Seven-Eyed)",
+  "event": "Ocul the Seven-Eyed: Searing eye (orange): a line of fire",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.68
+ },
+ "sfx/ocul_stilling.ogg": {
+  "desc": "ocul_stilling (Ocul the Seven-Eyed)",
+  "event": "Ocul the Seven-Eyed: Stilling eye (grey): the court freezes",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.61
+ },
+ "sfx/ocul_stone_gaze.ogg": {
+  "desc": "ocul_stone_gaze (Ocul the Seven-Eyed)",
+  "event": "Ocul the Seven-Eyed: Stone Gaze (yellow): a petrifying cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.94
+ },
+ "sfx/ocul_warding.ogg": {
+  "desc": "ocul_warding (Ocul the Seven-Eyed)",
+  "event": "Ocul the Seven-Eyed: Warding eye (white): a shield from his front",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.8
+ },
+ "sfx/omen_crow_alert.ogg": {
+  "desc": "omen_crow_alert (Omen Crow)",
+  "event": "omen crow notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.67
+ },
+ "sfx/omen_crow_attack.ogg": {
+  "desc": "omen_crow_attack (Omen Crow)",
+  "event": "omen crow attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.29
+ },
+ "sfx/omen_crow_death.ogg": {
+  "desc": "omen_crow_death (Omen Crow)",
+  "event": "omen crow dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.84
+ },
+ "sfx/omen_crow_hurt.ogg": {
+  "desc": "omen_crow_hurt (Omen Crow)",
+  "event": "omen crow is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.32
+ },
+ "sfx/orc_alert.ogg": {
+  "desc": "orc_alert (Orc)",
+  "event": "orc notices a delver; also played for Orc Javelineer at pitch_scale 1.12, Orc Raider at pitch_scale 1.0, Orc Bonebreaker at pitch_scale 0.84, Orc Overlord at pitch_scale 0.72",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/orc_attack.ogg": {
+  "desc": "orc_attack (Orc)",
+  "event": "orc attacks; also played for Orc Javelineer at pitch_scale 1.12, Orc Raider at pitch_scale 1.0, Orc Bonebreaker at pitch_scale 0.84, Orc Overlord at pitch_scale 0.72",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/orc_death.ogg": {
+  "desc": "orc_death (Orc)",
+  "event": "orc dies; also played for Orc Javelineer at pitch_scale 1.12, Orc Raider at pitch_scale 1.0, Orc Bonebreaker at pitch_scale 0.84, Orc Overlord at pitch_scale 0.72",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.36
+ },
+ "sfx/orc_hurt.ogg": {
+  "desc": "orc_hurt (Orc)",
+  "event": "orc is hurt; also played for Orc Javelineer at pitch_scale 1.12, Orc Raider at pitch_scale 1.0, Orc Bonebreaker at pitch_scale 0.84, Orc Overlord at pitch_scale 0.72",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/orc_shaman_alert.ogg": {
+  "desc": "orc_shaman_alert (Orc Shaman)",
+  "event": "orc shaman notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.15
+ },
+ "sfx/orc_shaman_attack.ogg": {
+  "desc": "orc_shaman_attack (Orc Shaman)",
+  "event": "orc shaman attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/orc_shaman_death.ogg": {
+  "desc": "orc_shaman_death (Orc Shaman)",
+  "event": "orc shaman dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/orc_shaman_hurt.ogg": {
+  "desc": "orc_shaman_hurt (Orc Shaman)",
+  "event": "orc shaman is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/orc_warchief_cleave.ogg": {
+  "desc": "orc_warchief_cleave (The Orc Warchief)",
+  "event": "The Orc Warchief: Cleave, 150 degree cone",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.29
+ },
+ "sfx/orc_warchief_death.ogg": {
+  "desc": "orc_warchief_death (The Orc Warchief)",
+  "event": "The Orc Warchief dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.79
+ },
+ "sfx/orc_warchief_loom.ogg": {
+  "desc": "orc_warchief_loom (The Orc Warchief)",
+  "event": "The Orc Warchief: Loom: he swells to a greater size",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.17
+ },
+ "sfx/orc_warchief_roar.ogg": {
+  "desc": "orc_warchief_roar (The Orc Warchief)",
+  "event": "The Orc Warchief roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.08
+ },
+ "sfx/orc_warchief_shaman_ward.ogg": {
+  "desc": "orc_warchief_shaman_ward (The Orc Warchief)",
+  "event": "The Orc Warchief: Shaman ward: a chant over the Warchief",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.93
+ },
+ "sfx/orc_warchief_skull_splitter.ogg": {
+  "desc": "orc_warchief_skull_splitter (The Orc Warchief)",
+  "event": "The Orc Warchief: Skull Splitter: an overhead on the mark",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.52
+ },
+ "sfx/orc_warchief_war_banner.ogg": {
+  "desc": "orc_warchief_war_banner (The Orc Warchief)",
+  "event": "The Orc Warchief: War Banner: planted in front of him",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.15
+ },
+ "sfx/orc_warchief_war_cry.ogg": {
+  "desc": "orc_warchief_war_cry (The Orc Warchief)",
+  "event": "The Orc Warchief: War Cry: a ring round him",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.52
+ },
+ "sfx/payout_coins.wav": {
+  "desc": "payout_coins (UI)",
+  "event": "pool pays out: coins into the wallet",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.26
+ },
+ "sfx/pinning_shot.wav": {
+  "desc": "pinning_shot (Class actives)",
+  "event": "Ranger Pinning Shot (shot that fixes a target)",
+  "group": "Class actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.65
+ },
+ "sfx/pyre_wisp_alert.ogg": {
+  "desc": "pyre_wisp_alert (Pyre Wisp)",
+  "event": "pyre wisp notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/pyre_wisp_attack.ogg": {
+  "desc": "pyre_wisp_attack (Pyre Wisp)",
+  "event": "pyre wisp attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/pyre_wisp_death.ogg": {
+  "desc": "pyre_wisp_death (Pyre Wisp)",
+  "event": "pyre wisp dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/pyre_wisp_hurt.ogg": {
+  "desc": "pyre_wisp_hurt (Pyre Wisp)",
+  "event": "pyre wisp is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/ramhorn_alert.ogg": {
+  "desc": "ramhorn_alert (Ramhorn)",
+  "event": "ramhorn notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.75
+ },
+ "sfx/ramhorn_attack.ogg": {
+  "desc": "ramhorn_attack (Ramhorn)",
+  "event": "ramhorn attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/ramhorn_death.ogg": {
+  "desc": "ramhorn_death (Ramhorn)",
+  "event": "ramhorn dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.38
+ },
+ "sfx/ramhorn_hurt.ogg": {
+  "desc": "ramhorn_hurt (Ramhorn)",
+  "event": "ramhorn is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/razorhound_alert.wav": {
+  "desc": "razorhound_alert (Monsters)",
+  "event": "razorhound notices a delver (growl into a bark)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.75
+ },
+ "sfx/razorhound_attack.wav": {
+  "desc": "razorhound_attack (Monsters)",
+  "event": "razorhound snaps or lunges",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.33
+ },
+ "sfx/razorhound_death.wav": {
+  "desc": "razorhound_death (Monsters)",
+  "event": "razorhound dies (a falling whine)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.01
+ },
+ "sfx/razorhound_hurt.wav": {
+  "desc": "razorhound_hurt (Monsters)",
+  "event": "razorhound is hurt (a yelp)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.3
+ },
+ "sfx/redbellow_alert.ogg": {
+  "desc": "redbellow_alert (Redbellow)",
+  "event": "redbellow notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.23
+ },
+ "sfx/redbellow_attack.ogg": {
+  "desc": "redbellow_attack (Redbellow)",
+  "event": "redbellow attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/redbellow_death.ogg": {
+  "desc": "redbellow_death (Redbellow)",
+  "event": "redbellow dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.64
+ },
+ "sfx/redbellow_hurt.ogg": {
+  "desc": "redbellow_hurt (Redbellow)",
+  "event": "redbellow is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/rift_clear.wav": {
+  "desc": "rift_clear (End states)",
+  "event": "the rift is cleared (victory)",
+  "group": "End states",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 4.48
+ },
+ "sfx/rimefox_alert.ogg": {
+  "desc": "rimefox_alert (Rimefox)",
+  "event": "rimefox notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.59
+ },
+ "sfx/rimefox_attack.ogg": {
+  "desc": "rimefox_attack (Rimefox)",
+  "event": "rimefox attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.26
+ },
+ "sfx/rimefox_death.ogg": {
+  "desc": "rimefox_death (Rimefox)",
+  "event": "rimefox dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.74
+ },
+ "sfx/rimefox_hurt.ogg": {
+  "desc": "rimefox_hurt (Rimefox)",
+  "event": "rimefox is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.28
+ },
+ "sfx/roll_seal.wav": {
+  "desc": "roll_seal (UI)",
+  "event": "the roll is sealed on chain (slot hash committed)",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 2.19
+ },
+ "sfx/rotgull_serpent_alert.ogg": {
+  "desc": "rotgull_serpent_alert (Rotgull Serpent)",
+  "event": "rotgull serpent notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.75
+ },
+ "sfx/rotgull_serpent_attack.ogg": {
+  "desc": "rotgull_serpent_attack (Rotgull Serpent)",
+  "event": "rotgull serpent attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.32
+ },
+ "sfx/rotgull_serpent_death.ogg": {
+  "desc": "rotgull_serpent_death (Rotgull Serpent)",
+  "event": "rotgull serpent dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.94
+ },
+ "sfx/rotgull_serpent_hurt.ogg": {
+  "desc": "rotgull_serpent_hurt (Rotgull Serpent)",
+  "event": "rotgull serpent is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.36
+ },
+ "sfx/ruin_sentry_alert.ogg": {
+  "desc": "ruin_sentry_alert (Ruin Sentry)",
+  "event": "ruin sentry notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.91
+ },
+ "sfx/ruin_sentry_attack.ogg": {
+  "desc": "ruin_sentry_attack (Ruin Sentry)",
+  "event": "ruin sentry attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.38
+ },
+ "sfx/ruin_sentry_death.ogg": {
+  "desc": "ruin_sentry_death (Ruin Sentry)",
+  "event": "ruin sentry dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.14
+ },
+ "sfx/ruin_sentry_hurt.ogg": {
+  "desc": "ruin_sentry_hurt (Ruin Sentry)",
+  "event": "ruin sentry is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.43
+ },
+ "sfx/sabre_cat_alert.ogg": {
+  "desc": "sabre_cat_alert (Sabre Cat)",
+  "event": "sabre cat notices a delver; also played for Ridge Stalker at pitch_scale 0.85",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/sabre_cat_attack.ogg": {
+  "desc": "sabre_cat_attack (Sabre Cat)",
+  "event": "sabre cat attacks; also played for Ridge Stalker at pitch_scale 0.85",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/sabre_cat_death.ogg": {
+  "desc": "sabre_cat_death (Sabre Cat)",
+  "event": "sabre cat dies; also played for Ridge Stalker at pitch_scale 0.85",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/sabre_cat_hurt.ogg": {
+  "desc": "sabre_cat_hurt (Sabre Cat)",
+  "event": "sabre cat is hurt; also played for Ridge Stalker at pitch_scale 0.85",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/saurian_scout_alert.ogg": {
+  "desc": "saurian_scout_alert (Saurian Scout)",
+  "event": "saurian scout notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/saurian_scout_attack.ogg": {
+  "desc": "saurian_scout_attack (Saurian Scout)",
+  "event": "saurian scout attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/saurian_scout_death.ogg": {
+  "desc": "saurian_scout_death (Saurian Scout)",
+  "event": "saurian scout dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/saurian_scout_hurt.ogg": {
+  "desc": "saurian_scout_hurt (Saurian Scout)",
+  "event": "saurian scout is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/shale_wyrm_alert.ogg": {
+  "desc": "shale_wyrm_alert (Shale Wyrm)",
+  "event": "shale wyrm notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.57
+ },
+ "sfx/shale_wyrm_attack.ogg": {
+  "desc": "shale_wyrm_attack (Shale Wyrm)",
+  "event": "shale wyrm attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.98
+ },
+ "sfx/shale_wyrm_death.ogg": {
+  "desc": "shale_wyrm_death (Shale Wyrm)",
+  "event": "shale wyrm dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.75
+ },
+ "sfx/shale_wyrm_hurt.ogg": {
+  "desc": "shale_wyrm_hurt (Shale Wyrm)",
+  "event": "shale wyrm is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.97
+ },
+ "sfx/shield_bash.wav": {
+  "desc": "shield_bash (Class actives)",
+  "event": "Vanguard Shield Bash",
+  "group": "Class actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.67
+ },
+ "sfx/sidestep.wav": {
+  "desc": "sidestep (Class actives)",
+  "event": "Striker Sidestep",
+  "group": "Class actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.23
+ },
+ "sfx/siren_queen_alert.ogg": {
+  "desc": "siren_queen_alert (Siren Queen)",
+  "event": "siren queen notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.06
+ },
+ "sfx/siren_queen_attack.ogg": {
+  "desc": "siren_queen_attack (Siren Queen)",
+  "event": "siren queen attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.16
+ },
+ "sfx/siren_queen_death.ogg": {
+  "desc": "siren_queen_death (Siren Queen)",
+  "event": "siren queen dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.04
+ },
+ "sfx/siren_queen_hurt.ogg": {
+  "desc": "siren_queen_hurt (Siren Queen)",
+  "event": "siren queen is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.15
+ },
+ "sfx/slime_alert.ogg": {
+  "desc": "slime_alert (Slime)",
+  "event": "slime notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.75
+ },
+ "sfx/slime_attack.ogg": {
+  "desc": "slime_attack (Slime)",
+  "event": "slime attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.32
+ },
+ "sfx/slime_death.ogg": {
+  "desc": "slime_death (Slime)",
+  "event": "slime dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.12
+ },
+ "sfx/slime_hurt.ogg": {
+  "desc": "slime_hurt (Slime)",
+  "event": "slime is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.36
+ },
+ "sfx/sling_stone.wav": {
+  "desc": "sling_stone (Movement and combat)",
+  "event": "sling stone released",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/slinger_alert.wav": {
+  "desc": "slinger_alert (Monsters)",
+  "event": "goblin slinger notices a delver",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.5
+ },
+ "sfx/slinger_attack.wav": {
+  "desc": "slinger_attack (Monsters)",
+  "event": "goblin slinger throws or slings",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.28
+ },
+ "sfx/slinger_death.wav": {
+  "desc": "slinger_death (Monsters)",
+  "event": "goblin slinger dies",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.81
+ },
+ "sfx/slinger_hurt.wav": {
+  "desc": "slinger_hurt (Monsters)",
+  "event": "goblin slinger is hurt",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.3
+ },
+ "sfx/snare_trap_arm.wav": {
+  "desc": "snare_trap_arm (Essence actives)",
+  "event": "Goblin essence: Snare Trap is set (arms after 30 ticks)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.56
+ },
+ "sfx/snare_trap_snap.wav": {
+  "desc": "snare_trap_snap (Essence actives)",
+  "event": "Snare Trap springs and roots an enemy",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.4
+ },
+ "sfx/soft_step.wav": {
+  "desc": "soft_step (Essence actives)",
+  "event": "Goblin Slinger essence: Soft Step (unseen)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.24
+ },
+ "sfx/spoils_open.wav": {
+  "desc": "spoils_open (Character moments)",
+  "event": "the spoils window opens (loot and results)",
+  "group": "Character moments",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.9
+ },
+ "sfx/sprite_alert.ogg": {
+  "desc": "sprite_alert (Sprite)",
+  "event": "sprite notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.51
+ },
+ "sfx/sprite_attack.ogg": {
+  "desc": "sprite_attack (Sprite)",
+  "event": "sprite attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.22
+ },
+ "sfx/sprite_death.ogg": {
+  "desc": "sprite_death (Sprite)",
+  "event": "sprite dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.65
+ },
+ "sfx/sprite_hurt.ogg": {
+  "desc": "sprite_hurt (Sprite)",
+  "event": "sprite is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.25
+ },
+ "sfx/squallmaw_alert.ogg": {
+  "desc": "squallmaw_alert (Squallmaw)",
+  "event": "squallmaw notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.07
+ },
+ "sfx/squallmaw_attack.ogg": {
+  "desc": "squallmaw_attack (Squallmaw)",
+  "event": "squallmaw attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/squallmaw_death.ogg": {
+  "desc": "squallmaw_death (Squallmaw)",
+  "event": "squallmaw dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.67
+ },
+ "sfx/squallmaw_hurt.ogg": {
+  "desc": "squallmaw_hurt (Squallmaw)",
+  "event": "squallmaw is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/stamp_verified.wav": {
+  "desc": "stamp_verified (UI)",
+  "event": "VERIFIED stamp lands: the server re-run agreed",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.07
+ },
+ "sfx/stamp_written.wav": {
+  "desc": "stamp_written (UI)",
+  "event": "WRITTEN stamp lands: the result is on the chain",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.94
+ },
+ "sfx/stinger_bell_tolls.ogg": {
+  "desc": "The Bell: three tolls of a great bronze bell with beating partials, the last one longest",
+  "event": "the Bell rings: a new cohort descends",
+  "group": "Music: stingers",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 12.44
+ },
+ "sfx/stinger_character_rolled.ogg": {
+  "desc": "A new character rolled: an ascending run of bells on the lantern motif's chord, resolving on an open D fifth",
+  "event": "character screen: a new character is rolled",
+  "group": "Music: stingers",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 5.25
+ },
+ "sfx/stinger_epitaph.ogg": {
+  "desc": "An epitaph: a bass choir and the lantern motif slow in bronze, ending unresolved on the fifth",
+  "event": "a character's epitaph is written (death record) or read at a cairn",
+  "group": "Music: stingers",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 12.08
+ },
+ "sfx/stinger_noonfall_closing.ogg": {
+  "desc": "Noonfall closing: the day's last light going out; the lantern motif falling in bronze, then a low toll",
+  "event": "the Noonfall countdown reaches zero (the floor closes)",
+  "group": "Music: stingers",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 10.87
+ },
+ "sfx/stinger_tithe_due.ogg": {
+  "desc": "The Tithe is due: two bronze tolls a semitone apart, a dry coin ring and a low horn",
+  "event": "the Tithe falls due in the city",
+  "group": "Music: stingers",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 6.51
+ },
+ "sfx/stormcoil_alert.ogg": {
+  "desc": "stormcoil_alert (Stormcoil)",
+  "event": "stormcoil notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/stormcoil_attack.ogg": {
+  "desc": "stormcoil_attack (Stormcoil)",
+  "event": "stormcoil attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/stormcoil_death.ogg": {
+  "desc": "stormcoil_death (Stormcoil)",
+  "event": "stormcoil dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/stormcoil_hurt.ogg": {
+  "desc": "stormcoil_hurt (Stormcoil)",
+  "event": "stormcoil is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/strigbear_alert.ogg": {
+  "desc": "strigbear_alert (Strigbear)",
+  "event": "strigbear notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.4
+ },
+ "sfx/strigbear_attack.ogg": {
+  "desc": "strigbear_attack (Strigbear)",
+  "event": "strigbear attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/strigbear_death.ogg": {
+  "desc": "strigbear_death (Strigbear)",
+  "event": "strigbear dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.71
+ },
+ "sfx/strigbear_hurt.ogg": {
+  "desc": "strigbear_hurt (Strigbear)",
+  "event": "strigbear is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/tainted_shade_alert.ogg": {
+  "desc": "tainted_shade_alert (Tainted Shade)",
+  "event": "tainted shade notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.66
+ },
+ "sfx/tainted_shade_attack.ogg": {
+  "desc": "tainted_shade_attack (Tainted Shade)",
+  "event": "tainted shade attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.15
+ },
+ "sfx/tainted_shade_death.ogg": {
+  "desc": "tainted_shade_death (Tainted Shade)",
+  "event": "tainted shade dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.69
+ },
+ "sfx/tainted_shade_hurt.ogg": {
+  "desc": "tainted_shade_hurt (Tainted Shade)",
+  "event": "tainted shade is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.32
+ },
+ "sfx/telegraph_crushing.wav": {
+  "desc": "telegraph_crushing (Movement and combat)",
+  "event": "telegraph cue, crushing hit: a two-note horn",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.25
+ },
+ "sfx/telegraph_heavy.wav": {
+  "desc": "telegraph_heavy (Movement and combat)",
+  "event": "telegraph cue, heavy hit: a rising tick",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.6
+ },
+ "sfx/telegraph_lethal.wav": {
+  "desc": "telegraph_lethal (Movement and combat)",
+  "event": "telegraph cue, lethal hit: a low rising drone",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.55
+ },
+ "sfx/temple.wav": {
+  "desc": "temple (City and economy)",
+  "event": "temple: a blessing is received or a death is mourned",
+  "group": "City and economy",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 4.35
+ },
+ "sfx/tide_broker_alert.ogg": {
+  "desc": "tide_broker_alert (Tide Broker)",
+  "event": "tide broker notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/tide_broker_attack.ogg": {
+  "desc": "tide_broker_attack (Tide Broker)",
+  "event": "tide broker attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.35
+ },
+ "sfx/tide_broker_death.ogg": {
+  "desc": "tide_broker_death (Tide Broker)",
+  "event": "tide broker dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/tide_broker_hurt.ogg": {
+  "desc": "tide_broker_hurt (Tide Broker)",
+  "event": "tide broker is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
+ "sfx/tithe_paid.wav": {
+  "desc": "tithe_paid (City and economy)",
+  "event": "the Tithe is paid (the weekly sum leaves the account)",
+  "group": "City and economy",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 4.7
+ },
+ "sfx/training_point.wav": {
+  "desc": "training_point (UI)",
+  "event": "a training point is spent",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.42
+ },
+ "sfx/trench_colossus_alert.ogg": {
+  "desc": "trench_colossus_alert (Trench Colossus)",
+  "event": "trench colossus notices a delver; also played for Brinefather at pitch_scale 0.7",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.47
+ },
+ "sfx/trench_colossus_attack.ogg": {
+  "desc": "trench_colossus_attack (Trench Colossus)",
+  "event": "trench colossus attacks; also played for Brinefather at pitch_scale 0.7",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.08
+ },
+ "sfx/trench_colossus_death.ogg": {
+  "desc": "trench_colossus_death (Trench Colossus)",
+  "event": "trench colossus dies; also played for Brinefather at pitch_scale 0.7",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.23
+ },
+ "sfx/trench_colossus_hurt.ogg": {
+  "desc": "trench_colossus_hurt (Trench Colossus)",
+  "event": "trench colossus is hurt; also played for Brinefather at pitch_scale 0.7",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.2
+ },
+ "sfx/troll_alert.ogg": {
+  "desc": "troll_alert (Troll)",
+  "event": "troll notices a delver; also played for Ogre at pitch_scale 0.78",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.3
+ },
+ "sfx/troll_attack.ogg": {
+  "desc": "troll_attack (Troll)",
+  "event": "troll attacks; also played for Ogre at pitch_scale 0.78",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.83
+ },
+ "sfx/troll_death.ogg": {
+  "desc": "troll_death (Troll)",
+  "event": "troll dies; also played for Ogre at pitch_scale 0.78",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.71
+ },
+ "sfx/troll_hurt.ogg": {
+  "desc": "troll_hurt (Troll)",
+  "event": "troll is hurt; also played for Ogre at pitch_scale 0.78",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.82
+ },
+ "sfx/twinblade_swing.wav": {
+  "desc": "twinblade_swing (Movement and combat)",
+  "event": "Striker twin-blade swing (two quick cuts)",
+  "group": "Movement and combat",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.21
+ },
+ "sfx/ui_back.wav": {
+  "desc": "ui_back (UI)",
+  "event": "back, cancel, close a window",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.3
+ },
+ "sfx/ui_click.wav": {
+  "desc": "ui_click (UI)",
+  "event": "any button pressed",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.06
+ },
+ "sfx/ui_confirm.wav": {
+  "desc": "ui_confirm (UI)",
+  "event": "a choice is accepted (Continue, Accept, Join)",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.58
+ },
+ "sfx/ui_error.wav": {
+  "desc": "ui_error (UI)",
+  "event": "refused action: wrong input, not enough, not allowed",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.33
+ },
+ "sfx/ui_hover.wav": {
+  "desc": "ui_hover (UI)",
+  "event": "pointer enters a button or list row",
+  "group": "UI",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.12
+ },
+ "sfx/vampire_alert.ogg": {
+  "desc": "vampire_alert (Vampire)",
+  "event": "vampire notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.33
+ },
+ "sfx/vampire_attack.ogg": {
+  "desc": "vampire_attack (Vampire)",
+  "event": "vampire attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.89
+ },
+ "sfx/vampire_death.ogg": {
+  "desc": "vampire_death (Vampire)",
+  "event": "vampire dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.41
+ },
+ "sfx/vampire_hurt.ogg": {
+  "desc": "vampire_hurt (Vampire)",
+  "event": "vampire is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.97
+ },
+ "sfx/vhal_censer_swing.ogg": {
+  "desc": "vhal_censer_swing (Vhal the Blighted Pilgrim)",
+  "event": "Vhal the Blighted Pilgrim: Censer Swing, a 180 degree arc",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.41
+ },
+ "sfx/vhal_death.ogg": {
+  "desc": "vhal_death (Vhal the Blighted Pilgrim)",
+  "event": "Vhal the Blighted Pilgrim dies (the rift or raid is won)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.74
+ },
+ "sfx/vhal_last_rite.ogg": {
+  "desc": "vhal_last_rite (Vhal the Blighted Pilgrim)",
+  "event": "Vhal the Blighted Pilgrim: Last Rite: the whole crossing",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.18
+ },
+ "sfx/vhal_litany.ogg": {
+  "desc": "vhal_litany (Vhal the Blighted Pilgrim)",
+  "event": "Vhal the Blighted Pilgrim: Litany: a ring of chant and bells",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.97
+ },
+ "sfx/vhal_procession.ogg": {
+  "desc": "vhal_procession (Vhal the Blighted Pilgrim)",
+  "event": "Vhal the Blighted Pilgrim: Procession: he walks across the crossing",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.16
+ },
+ "sfx/vhal_roar.ogg": {
+  "desc": "vhal_roar (Vhal the Blighted Pilgrim)",
+  "event": "Vhal the Blighted Pilgrim roars (aggro and each phase start)",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.76
+ },
+ "sfx/vhal_staff_fall.ogg": {
+  "desc": "vhal_staff_fall (Vhal the Blighted Pilgrim)",
+  "event": "Vhal the Blighted Pilgrim: Staff Fall: a line on the target",
+  "group": "Bosses",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.46
+ },
+ "sfx/wailwing_alert.ogg": {
+  "desc": "wailwing_alert (Wailwing)",
+  "event": "wailwing notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.73
+ },
+ "sfx/wailwing_attack.ogg": {
+  "desc": "wailwing_attack (Wailwing)",
+  "event": "wailwing attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.87
+ },
+ "sfx/wailwing_death.ogg": {
+  "desc": "wailwing_death (Wailwing)",
+  "event": "wailwing dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.74
+ },
+ "sfx/wailwing_hurt.ogg": {
+  "desc": "wailwing_hurt (Wailwing)",
+  "event": "wailwing is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.92
+ },
+ "sfx/werewolf_alert.ogg": {
+  "desc": "werewolf_alert (Werewolf)",
+  "event": "werewolf notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.68
+ },
+ "sfx/werewolf_attack.ogg": {
+  "desc": "werewolf_attack (Werewolf)",
+  "event": "werewolf attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.82
+ },
+ "sfx/werewolf_death.ogg": {
+  "desc": "werewolf_death (Werewolf)",
+  "event": "werewolf dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.69
+ },
+ "sfx/werewolf_hurt.ogg": {
+  "desc": "werewolf_hurt (Werewolf)",
+  "event": "werewolf is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.85
+ },
+ "sfx/winter_howl.wav": {
+  "desc": "winter_howl (Essence actives)",
+  "event": "Hoarfang essence: Winter Howl (48 px, stuns normal monsters)",
+  "group": "Essence actives",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 2.94
+ },
+ "sfx/wipe.wav": {
+  "desc": "wipe (End states)",
+  "event": "the party is wiped (defeat)",
+  "group": "End states",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 5.73
+ },
+ "sfx/wraith_alert.ogg": {
+  "desc": "wraith_alert (Wraith)",
+  "event": "wraith notices a delver",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.93
+ },
+ "sfx/wraith_attack.ogg": {
+  "desc": "wraith_attack (Wraith)",
+  "event": "wraith attacks",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.21
+ },
+ "sfx/wraith_death.ogg": {
+  "desc": "wraith_death (Wraith)",
+  "event": "wraith dies",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.94
+ },
+ "sfx/wraith_hurt.ogg": {
+  "desc": "wraith_hurt (Wraith)",
+  "event": "wraith is hurt",
+  "group": "Monsters",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.14
+ },
+ "sfx/yeti_alert.wav": {
+  "desc": "yeti_alert (Monsters)",
+  "event": "yeti notices a delver (low roar)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 1.45
+ },
+ "sfx/yeti_attack.wav": {
+  "desc": "yeti_attack (Monsters)",
+  "event": "yeti attacks (grunt and heavy swing)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.36
+ },
+ "sfx/yeti_death.wav": {
+  "desc": "yeti_death (Monsters)",
+  "event": "yeti dies (long fall and thud)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 2.16
+ },
+ "sfx/yeti_hurt.wav": {
+  "desc": "yeti_hurt (Monsters)",
+  "event": "yeti is hurt (a groan)",
+  "group": "Monsters",
+  "kind": "wav",
+  "loop": false,
+  "seconds": 0.5
+ }
+}

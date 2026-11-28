@@ -75,12 +75,9 @@ static func build(layout: Dictionary, rng: Rng) -> Dictionary:
 	# 6. Sizes, in index order.
 	var rooms := {}
 	for c in cells:
-		var w := 16 + rng.below(13)
-		var h := 10 + rng.below(7)
-		var ox := 2 + rng.below(29 - w)
-		var oy := 2 + rng.below(17 - h)
-		rooms[c] = {"x": (c % cols) * cw + ox, "y": (c / cols) * ch + oy, "w": w, "h": h,
-				"depth": int(depth[c]), "joins": (joins[c] as Array).duplicate()}
+		rooms[c] = room_in_cell(c % cols, c / cols, cw, ch, rng)
+		rooms[c]["depth"] = int(depth[c])
+		rooms[c]["joins"] = (joins[c] as Array).duplicate()
 		(rooms[c]["joins"] as Array).sort()
 	# 7. Corridors: three tiles wide and straight, one per join, in index order of the lower cell.
 	var corridors: Array = []
@@ -91,6 +88,23 @@ static func build(layout: Dictionary, rng: Rng) -> Dictionary:
 			corridors.append(_corridor(rooms[c], rooms[o], o == c + 1, rng))
 	return {"cols": cols, "rows": rows, "cell_w": cw, "cell_h": ch, "order": order, "rooms": rooms,
 			"corridors": corridors, "entry": entry, "far": far, "loops": loops}
+
+
+## One room inside the cell at (col, row) of a grid of cw x ch tile cells: width 16 + below(13),
+## height 10 + below(7), offsets 2 + below(29 - width) and 2 + below(17 - height), in that order.
+## Tiles are absolute in that grid.
+static func room_in_cell(col: int, row: int, cw: int, ch: int, rng: Rng) -> Dictionary:
+	var w := 16 + rng.below(13)
+	var h := 10 + rng.below(7)
+	var ox := 2 + rng.below(29 - w)
+	var oy := 2 + rng.below(17 - h)
+	return {"x": col * cw + ox, "y": row * ch + oy, "w": w, "h": h}
+
+
+## A straight corridor between two rooms in one row of cells (sideways, `a` to the west) or one
+## column (`a` to the north), as the room walk joins neighbours.
+static func corridor(a: Dictionary, b: Dictionary, sideways: bool, rng: Rng) -> Array[int]:
+	return _corridor(a, b, sideways, rng)
 
 
 static func _join(joins: Dictionary, a: int, b: int) -> void:

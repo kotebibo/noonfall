@@ -2,9 +2,9 @@
 id: T-053
 title: "Floor-1 essences and the first shared skill primitives: Burrow Gnome, Slime, stealth, ground zones, hard control, skill ids and the absorb hold"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: done
+owner: "andria+claude"
+claimed: 2026-11-28 02:18 UTC
 touches: [game/sim/skills.gd, game/sim/status.gd, game/sim/sim.gd, game/data/essences.json]
 depends: [T-006, T-050]
 ---
@@ -15,9 +15,16 @@ Meets C7 (essences.json: one skill id for every passive and active, and a mechan
 
 ## Definition of done
 
-- [ ] The Burrow Gnome and Slime essences absorb and give their passive and each colour's active with the notes' numbers
-- [ ] Status tests for each hard control and DoT rule; SIM_VERSION bumped; the client told about the hold (message client)
+- [x] The Burrow Gnome and Slime essences absorb and give their passive and each colour's active with the notes' numbers
+- [x] Status tests for each hard control and DoT rule; SIM_VERSION bumped; the client told about the hold (message client)
 
 ## Notes
 
 Milestone M2. Design: Essence Rules, Burrow Gnome Essence, Slime Essence, Status Effects.
+
+2026-11-28 (andria+claude): landed except the absorb hold, which needs C1 changed (CR-010) and has its
+own task. Hard control, DoT, stacking and Adaptability came with T-110 (status.gd). This task adds:
+skill ids and mechanic tags in essences.json (No Duplicates compares skill ids); one stealth code for
+Soft Step and Stonecloak (near_wall, untargeted, breaks_on_move, opener_crit, clears_threat); Tremor
+Sense (still ticks, Sim.tremor_sees for the client); Corrode (on_hit "any"); ground zones (Mire, the
+"mired" status applied each tick inside the pool).
