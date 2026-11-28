@@ -71,8 +71,27 @@ export function migrate(db: Database, sources: MigrationSource[] = MIGRATION_SOU
   return applied;
 }
 
-/** Runs `fn` inside one transaction: all of it is written or none. */
+let savepoints = 0;
+
+/**
+ * Runs `fn` inside one transaction: all of it is written or none. Inside another transaction it
+ * is a savepoint, so a city service can write several ledger entries and its own tables as one
+ * unit (C14 rule 2) and a refusal part-way undoes only its own part.
+ */
 export function transaction<T>(db: Database, fn: () => T): T {
+  if (db.isTransaction) {
+    const name = `sp${++savepoints}`;
+    db.exec(`SAVEPOINT ${name}`);
+    try {
+      const out = fn();
+      db.exec(`RELEASE ${name}`);
+      return out;
+    } catch (err) {
+      db.exec(`ROLLBACK TO ${name}`);
+      db.exec(`RELEASE ${name}`);
+      throw err;
+    }
+  }
   db.exec("BEGIN IMMEDIATE");
   try {
     const out = fn();

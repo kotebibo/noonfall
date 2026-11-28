@@ -8,7 +8,9 @@ import { gunzipSync } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 import { handlePoolRequest } from "./chain/hooks.ts";
 import { config } from "./config.ts";
-import { Ledger, shardsView } from "./city/ledger.ts";
+import { City } from "./city/city.ts";
+import { isCityPath } from "./city/http.ts";
+import { Ledger } from "./city/ledger.ts";
 import { backup, ship } from "./db/backup.ts";
 import { openDatabase, type Database } from "./db/db.ts";
 import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
@@ -142,6 +144,8 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, root: string, pa
 export interface App {
   /** The shard ledger (C14). */
   ledger: Ledger;
+  /** Dunmarrow's services (C15 to C19). */
+  city: City;
   server: Server;
   relay: Relay;
   store: RunStore;
@@ -179,6 +183,8 @@ export function createApp(options: AppOptions = {}): App {
   const pool = !options.resim && config.verifyWorkers > 0 ? new VerifyPool({ dir: join(dataDir, "workers") }) : undefined;
   // The shard ledger (C14): verified descents bank their delvers' shards (T-063).
   const ledger = new Ledger(db, wall);
+  // The city's services, writing through the ledger (C14, C15 to C19).
+  const city = new City({ db, ledger, wall, readBody });
   // The pools' anti-bot checks and flags (T-064).
   const flags = new Flags(db);
   const verifier = new VerifyQueue(store, { chain: chainQueue, bells: config.seedSecret ? bells : undefined, ledger, flags, resim: options.resim ?? pool?.resim });
@@ -244,12 +250,12 @@ export function createApp(options: AppOptions = {}): App {
   async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     const parts = url.pathname.split("/").filter(Boolean);
     const [, resource, id, action] = parts;
-    // A character's shard balance is the ledger's, answered here before the chain's
-    // /api/characters/* (C5 as amended for M2, C14, T-063).
-    if (req.method === "GET" && resource === "characters" && action === "shards" && parts.length === 4) {
-      const before = Number(url.searchParams.get("before") ?? NaN);
-      const limit = Number(url.searchParams.get("limit") ?? NaN);
-      return json(res, 200, shardsView(ledger, id, { before: Number.isSafeInteger(before) ? before : undefined, limit: Number.isSafeInteger(limit) ? limit : undefined }));
+    // The city's paths (C5 as amended for M3): /api/city/*, /api/market*, /api/economy/*, a
+    // room's Tether, and the city's sub-paths of /api/characters/:asset/ (the shard balance of
+    // C14 among them), answered before the chain's /api/characters/*.
+    if (isCityPath(parts)) {
+      if (!(await city.handle(req, res, url))) json(res, 404, { error: "not found" });
+      return;
     }
     if (resource === "session" || resource === "wallets" || resource === "characters" || resource === "guest") {
       if (!(await routeCharacterRequest(req, res, url))) json(res, 404, { error: "not found" });
@@ -447,6 +453,7 @@ export function createApp(options: AppOptions = {}): App {
 
   return {
     ledger,
+    city,
     server,
     relay,
     store,
