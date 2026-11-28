@@ -1,0 +1,894 @@
+extends CanvasLayer
+## Plays a scripted take for recording the trailer with Godot's movie maker. Debug builds only:
+## main.gd adds it for `-- --demo <take>`. It drives what a player would (a drawn cursor that
+## sends real mouse and key events to the game's own screens, or the reference pilots in a run),
+## while real mouse and keyboard input is dropped, so touching the PC cannot disturb a take. The
+## game's music is muted (the trailer runs one bed under every shot) and its sound is kept.
+## Presentation only: runs are ordinary Sims stepped by a driver; the director never writes to one.
+##
+##   godot --path game --resolution 1920x1080 --write-movie take.png --fixed-fps 30 -- --mock --demo city
+##
+## Takes: title, noonfall, roll, epitaph, city, monsters, bosses, floor1, rift, hoarfang, floor2.
+## Options: --seed <n> (a run's seed), --boss-group wardens|lords|all, --zoom <n> (the showcases'
+## pixel scale), --ff <ticks> (a run fast-forwarded before it is shown), --offset <Bell ticks>.
+## Each beat prints "DEMO MARK <frame> <name>" (frames drawn, as the movie counts them) for cutting.
+
+const ARROW := [
+	"X..........",
+	"XX.........",
+	"XOX........",
+	"XOOX.......",
+	"XOOOX......",
+	"XOOOOX.....",
+	"XOOOOOX....",
+	"XOOOOOOX...",
+	"XOOOOOOOX..",
+	"XOOOOOOOOX.",
+	"XOOOOOXXXXX",
+	"XOOXOOX....",
+	"XOX.XOOX...",
+	"XX..XOOX...",
+	"X....XOOX..",
+	".....XXX...",
+]
+
+## Events this script sends carry this device id; every other mouse and key event is dropped.
+const DEVICE := 7
+## A party of five, one of each class, of mixed races and looks (Baseline sheets).
+const PARTY: Array[Dictionary] = [
+	{"base": "vanguard_b1", "race": "dwarf", "look": 2, "name": "Brannoc"},
+	{"base": "striker_b1", "race": "elf", "look": 1, "name": "Ilwen"},
+	{"base": "ranger_b1", "race": "dragonkin", "look": 3, "name": "Saresh"},
+	{"base": "mender_b1", "race": "human", "look": 0, "name": "Maelis"},
+	{"base": "caster_b1", "race": "beastfolk", "look": 1, "name": "Tamsk"},
+]
+## Each boss's arena look for the showcase (the tileset of its rift or floor) and the moves it shows.
+const BOSS_STAGE: Dictionary = {
+	"hoarfang": ["rimehollow", ["cleave", "charge", "howl"]],
+	"grusk": ["rimehollow", ["club_sweep", "rime_breath", "smother"]],
+	"ser_halrec": ["sanguine_bastion", ["oathblade_cut", "perjury_lunge", "shackle_ring"]],
+	"duke_veyran": ["sanguine_bastion", ["crimson_arc", "mist_step", "feast"]],
+	"the_foreman": ["verdigris_shaft", ["pick_swing", "cave_in", "firedamp"]],
+	"ferrun": ["iron_barrow", ["rivet_hammer", "anvil_verdict", "rivet_volley"]],
+	"hael": ["echo_bastion", ["lance", "raise_walls", "leap"]],
+	"last_vigil": ["pale_sanctum", ["cut", "lance", "ward"]],
+	"likeness": ["gilded_ruin", ["shatterglass", "crystallise", "face_turn"]],
+	"ocul": ["burning_court", ["searing", "stone_gaze", "lash"]],
+	"orc_warchief": ["shale_waste", ["cleave", "war_banner", "war_cry"]],
+	"orc_overlord": ["shale_waste", ["skull_splitter", "war_cry", "loom"]],
+	"morrowgrim": ["lantern_caves", ["rake", "dread_howl", "shroud_of_doubt"]],
+	"old_hollowmaw": ["lantern_caves", ["tongue_lash", "inhale", "shelf_break"]],
+	"vhal": ["long_roads", ["censer_swing", "litany", "staff_fall"]],
+	"curator": ["undercroft", ["frost_slam", "winter_howl", "lunge"]],
+	"mute_sovereign": ["slagmere", ["sceptre_arc", "court_of_ash", "decree"]],
+	"leagueswallow": ["saltdeep", ["spout", "tail_sweep", "ram"]],
+	"nightfather": ["gloomwold", ["reaping_arm", "total_night", "grasp"]],
+	"dawnkeeper": ["first_light", ["lance_of_morning", "noonfall", "gloria"]],
+}
+const WARDENS: Array[String] = ["hoarfang", "grusk", "ser_halrec", "duke_veyran", "the_foreman", "ferrun", "hael",
+		"last_vigil", "likeness", "ocul", "orc_warchief", "orc_overlord"]
+const LORDS: Array[String] = ["morrowgrim", "old_hollowmaw", "vhal", "curator", "mute_sovereign", "leagueswallow",
+		"nightfather", "dawnkeeper"]
+
+var take: String = ""
+var main: Node = null
+var _cursor: Control
+var _pos: Vector2 = Vector2(600, 330)   # canvas coordinates
+var _down: bool = false
+var _args: PackedStringArray = PackedStringArray()
+var _sweep: int = 0
+
+# the showcases' stage
+var _stage: Node2D = null
+var _tiles: TileLayer = null
+var _root: Node2D = null
+var _fx: FxLayer = null
+var _marks: Node2D = null
+var _clock: float = 0.0
+var _anims: Array[Dictionary] = []      # {sprite, strip, row, flip, t0, loop, then}
+var _next_id: int = 100
+var _telegraphs: Array[Dictionary] = []  # {shape, at, aim, dims, t0, seconds, colour}
+
+
+func _ready() -> void:
+	layer = 200
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_args = OS.get_cmdline_user_args()
+	take = _arg("--demo", "")
+	main = get_parent()
+	_cursor = Control.new()
+	_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cursor.draw.connect(_draw_cursor)
+	add_child(_cursor)
+	_cursor.visible = false
+	_set_pos(_pos)
+	_mute_music()
+	print("DEMO take ", take)
+	_play.call_deferred()
+
+
+func _arg(flag: String, fallback: String) -> String:
+	var at := _args.find(flag)
+	return _args[at + 1] if at >= 0 and at + 1 < _args.size() else fallback
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	_sweep += 1
+	if _sweep % 6 == 0:
+		_hide_mock(get_tree().root)
+	if _stage != null:
+		_animate_stage()
+
+
+## The music is muted on its bus (the score, the fight themes and the stingers all play there);
+## effects, voices, cues, ambience and the interface are kept. Nothing is saved to the settings.
+func _mute_music() -> void:
+	var index := AudioServer.get_bus_index("Music")
+	if index >= 0:
+		AudioServer.set_bus_mute(index, true)
+
+
+## The offline mock's labels are for the team, not for a trailer.
+func _hide_mock(n: Node) -> void:
+	for c in n.get_children():
+		if c is Label and (c as Label).visible and String((c as Label).text).contains("MOCK"):
+			(c as Label).visible = false
+		_hide_mock(c)
+
+
+func mark(beat: String) -> void:
+	print("DEMO MARK %d %s" % [Engine.get_frames_drawn(), beat])
+
+
+func _play() -> void:
+	# main.gd settles the character routes (the mock) and opens its first screen first.
+	for i in 6:
+		await get_tree().process_frame
+	mark("start")
+	match take:
+		"title": await _title()
+		"noonfall": await _noonfall()
+		"roll": await _roll()
+		"epitaph": await _epitaph()
+		"city": await _city()
+		"monsters": await _monsters()
+		"bosses": await _bosses()
+		"floor1": await _floor1()
+		"rift": await _rift()
+		"hoarfang": await _hoarfang()
+		"floor2": await _floor2()
+		_:
+			push_warning("demo: no take named %s" % take)
+	mark("end")
+	await wait(0.2)
+	Sound.silence()
+	await get_tree().process_frame
+	get_tree().quit(0)
+
+
+# ---------------------------------------------------------------- cursor and events
+
+func _input(event: InputEvent) -> void:
+	if (event is InputEventMouse or event is InputEventKey) and event.device != DEVICE:
+		get_viewport().set_input_as_handled()
+
+
+func _draw_cursor() -> void:
+	for y in ARROW.size():
+		var row: String = ARROW[y]
+		for x in row.length():
+			var ch := row[x]
+			if ch == "X":
+				_cursor.draw_rect(Rect2(x, y, 1, 1), Color("0e0f14"))
+			elif ch == "O":
+				_cursor.draw_rect(Rect2(x, y, 1, 1), Color("f1ede0") if not _down else Color("f2c230"))
+
+
+func _to_window(p: Vector2) -> Vector2:
+	return get_viewport().get_final_transform() * p
+
+
+func _set_pos(p: Vector2) -> void:
+	var rel := p - _pos
+	_pos = p
+	_cursor.position = p
+	var e := InputEventMouseMotion.new()
+	e.device = DEVICE
+	e.position = _to_window(p)
+	e.global_position = e.position
+	e.relative = rel * 3.0
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if _down else 0
+	Input.parse_input_event(e)
+
+
+func _button(pressed: bool) -> void:
+	_down = pressed
+	_cursor.queue_redraw()
+	var e := InputEventMouseButton.new()
+	e.device = DEVICE
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = pressed
+	e.position = _to_window(_pos)
+	e.global_position = e.position
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	Input.parse_input_event(e)
+
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+## Waits (up to `limit` seconds) until `ready_now` answers true.
+func until(ready_now: Callable, limit: float = 10.0) -> bool:
+	var t := 0.0
+	while not bool(ready_now.call()):
+		await get_tree().process_frame
+		t += 1.0 / 30.0
+		if t > limit:
+			return false
+	return true
+
+
+## Moves the cursor in an eased arc to a canvas point (or a Control's centre, or a text).
+func move(target: Variant, t: float = 0.55, off: Vector2 = Vector2.ZERO) -> void:
+	var to: Vector2 = _target(target) + off
+	var from := _pos
+	var bend := (to - from).orthogonal().normalized() * minf(18.0, from.distance_to(to) * 0.12)
+	var n := maxi(2, roundi(t * 30.0))
+	for i in range(1, n + 1):
+		var k := float(i) / n
+		var e := k * k * (3.0 - 2.0 * k)
+		_set_pos(from.lerp(to, e) + bend * sin(PI * e))
+		await get_tree().process_frame
+
+
+func click(hold: float = 0.08) -> void:
+	_button(true)
+	await wait(hold)
+	_button(false)
+	await wait(0.05)
+
+
+## Types into the focused control with real key events, a letter at a time.
+func type_text(text: String, gap: float = 0.07) -> void:
+	for ch in text:
+		var e := InputEventKey.new()
+		e.device = DEVICE
+		e.pressed = true
+		e.unicode = ch.unicode_at(0)
+		e.keycode = OS.find_keycode_from_string(ch.to_upper()) if ch != " " else KEY_SPACE
+		Input.parse_input_event(e)
+		var up := e.duplicate() as InputEventKey
+		up.pressed = false
+		Input.parse_input_event(up)
+		await wait(gap)
+
+
+func _target(target: Variant) -> Vector2:
+	if target is Vector2:
+		return target
+	if target is Control:
+		return (target as Control).get_global_rect().get_center()
+	if target is String:
+		var c := find_text(target)
+		if c:
+			return c.get_global_rect().get_center()
+		push_warning("demo: no control with text %s" % target)
+	return _pos
+
+
+## The first visible Button (else Label) whose text contains `text` (case-insensitive); a label
+## inside a button resolves to the button.
+func find_text(text: String, root: Node = null) -> Control:
+	var start: Node = root if root else get_tree().root
+	var hit := _find(start, text.to_upper(), true)
+	if hit == null:
+		hit = _find(start, text.to_upper(), false)
+	if hit is Label:
+		var p := hit.get_parent()
+		while p and not p is BaseButton and p is Control:
+			p = p.get_parent()
+		if p is BaseButton:
+			return p
+	return hit
+
+
+func _find(n: Node, text: String, buttons: bool) -> Control:
+	for c in n.get_children():
+		if c == self:
+			continue
+		if c is CanvasItem and not (c as CanvasItem).is_visible_in_tree():
+			continue
+		if (c is Button or (c is Label and not buttons)) and String(c.get("text")).to_upper().contains(text):
+			return c
+		var deep := _find(c, text, buttons)
+		if deep:
+			return deep
+	return null
+
+
+func find_class(cls: String, root: Node = null) -> Node:
+	var start := root if root else get_tree().root
+	for c in start.get_children():
+		if c.get_script() and (c.get_script() as Script).get_global_name() == cls:
+			return c
+		var deep := find_class(cls, c)
+		if deep:
+			return deep
+	return null
+
+
+func show_cursor(on: bool) -> void:
+	_cursor.visible = on
+
+
+# ---------------------------------------------------------------- runs
+
+## A sheet of the trailer's party: a Baseline of the class with its race, look and name; fresh,
+## so every kill is a first kill and every slot is open for an orb.
+static func party_sheets(size: int = 5, bon: int = 0) -> Array:
+	var out: Array = []
+	for i in mini(size, PARTY.size()):
+		var p: Dictionary = PARTY[i]
+		var sheet: Dictionary = Content.baseline(String(p["base"])).duplicate(true)
+		if sheet.is_empty():
+			continue
+		sheet["race"] = p["race"]
+		sheet["look"] = p["look"]
+		sheet["name"] = p["name"]
+		sheet["firstKills"] = []
+		sheet["essences"] = []
+		if bon > 0:
+			(sheet["stats"] as Dictionary)["BON"] = bon
+		out.append(sheet)
+	return out
+
+
+static func seed_bytes(n: int) -> PackedByteArray:
+	var seed := PackedByteArray()
+	for k in 32:
+		seed.append((k * 37 + 11 + n * 7) & 0xFF)
+	return seed
+
+
+## Starts an offline Bell descent through main.gd (world, HUD and all), every slot piloted.
+func start_bell(offset: int, floor_number: int, tour: bool, sheets: Array) -> SheetDriver:
+	main.call("_end_run")
+	main.call("_clear_screen")
+	var driver := SheetDriver.new()
+	driver.autopilot = true
+	driver.tour = tour
+	main.set("_again", Callable())
+	main.call("_begin_run", driver, false, true, false)
+	driver.start_bell(sheets, offset, 0, seed_bytes(int(_arg("--seed", "0"))), floor_number)
+	return driver
+
+
+## Starts a rift run (a sealed rift's number; 950 + n starts in its warden's arena).
+func start_rift(rift: int, sheets: Array) -> SheetDriver:
+	main.call("_end_run")
+	main.call("_clear_screen")
+	var driver := SheetDriver.new()
+	driver.autopilot = true
+	main.set("_again", Callable())
+	main.call("_begin_run", driver, false, true, false)
+	driver.start_sheets(sheets, 0, rift, seed_bytes(int(_arg("--seed", "0"))))
+	return driver
+
+
+## Steps the run `ticks` ticks at `speed` times the normal rate (frames still drawn; the clip is
+## cut after it), then back to 30 a second.
+func fast_forward(driver: RunDriver, ticks: int, speed: int = 24) -> void:
+	if ticks <= 0 or driver.sim == null:
+		return
+	var want := driver.sim.tick + ticks
+	Engine.max_physics_steps_per_frame = 64
+	Engine.physics_ticks_per_second = 30 * speed
+	while driver.sim != null and driver.sim.tick < want - speed and not driver.sim.is_over():
+		await get_tree().process_frame
+	Engine.physics_ticks_per_second = 30
+	while driver.sim != null and driver.sim.tick < want and not driver.sim.is_over():
+		await get_tree().process_frame
+	Engine.max_physics_steps_per_frame = 8
+
+
+func until_tick(driver: RunDriver, tick: int, limit: float = 120.0) -> void:
+	await until(func() -> bool: return driver.sim == null or driver.sim.tick >= tick or driver.sim.is_over(), limit)
+
+
+## Watches a run's events and prints them with the frame and tick (a log to cut the clip by).
+func log_events(driver: RunDriver, types: Array[String]) -> void:
+	driver.ticked.connect(func(s: Sim) -> void:
+		for e: Dictionary in s.events:
+			var type := String(e.get("type", ""))
+			if types.is_empty() or types.has(type):
+				print("DEMO EVENT %d tick=%d %s %s" % [Engine.get_frames_drawn(), s.tick, type, JSON.stringify(e).left(160)]))
+
+
+# ---------------------------------------------------------------- takes: the screens
+
+## The title: the logo and the ways in; the cursor looks them over and takes Floor 1 with a party.
+func _title() -> void:
+	await until(func() -> bool: return find_text("FLOOR 1 WITH A PARTY") != null)
+	show_cursor(true)
+	_set_pos(Vector2(560, 320))
+	await wait(1.6)
+	mark("title_hold")
+	await move("FLOOR 1: THE LANTERN CAVES", 0.8)
+	await wait(0.5)
+	await move("FLOOR 1 WITH A PARTY", 0.3)
+	await wait(0.4)
+	await move("TRAINING YARD, PARTY", 0.3)
+	await wait(0.35)
+	await move("DUNMARROW, BETWEEN", 0.3)
+	await wait(0.6)
+	await move("FLOOR 1 WITH A PARTY", 0.45)
+	await wait(0.35)
+	mark("click")
+	await click()
+	show_cursor(false)
+	# The title's way in starts the party with the local slot played by hand: the pilot plays it.
+	await until(func() -> bool: return find_class("SheetDriver") != null)
+	var driver := find_class("SheetDriver") as SheetDriver
+	if driver != null:
+		driver.autopilot = true
+	mark("run")
+	await wait(7.0)
+
+
+## The floor clock's last seconds: amber, red, a toll each second of the last ten, Noonfall's
+## banner over the closing floor, and the haul after it.
+func _noonfall() -> void:
+	var close := int(Content.floor_by_number(1).get("close_tick", 21600))
+	var ff := int(_arg("--ff", "0"))
+	var left := int(_arg("--left", "600"))
+	var driver := start_bell(close - left - ff, 1, false, party_sheets())
+	log_events(driver, ["noonfall", "death", "over"])
+	await fast_forward(driver, ff)
+	mark("live")
+	await until(func() -> bool: return driver.sim == null or driver.sim.is_over(), 60.0)
+	mark("noonfall")
+	await wait(9.0)
+
+
+## Rolling a character: ROLL, the sealed roll, the reveal of race and the dealt stats, the five
+## class cards, a look, a name typed, and the class confirmed for life.
+func _roll() -> void:
+	main.call("_open_character")
+	await until(func() -> bool: return find_text("ROLL") != null and find_text("NO LIVING CHARACTER") != null)
+	show_cursor(true)
+	_set_pos(Vector2(470, 300))
+	await wait(1.4)
+	await move("ROLL", 0.7)
+	await wait(0.3)
+	mark("roll")
+	await click()
+	await until(func() -> bool: return find_text("CHOOSE A CLASS") != null, 20.0)
+	mark("reveal")
+	await move(Vector2(520, 300), 0.6)
+	var next := find_text("CHOOSE A CLASS")
+	await until(func() -> bool: return next != null and is_instance_valid(next) and not (next as Button).disabled, 10.0)
+	await wait(1.0)
+	await move(next, 0.6)
+	await wait(0.2)
+	await click()
+	mark("classes")
+	await wait(0.6)
+	var screen := find_class("CharacterScreen")
+	var cards: Dictionary = screen.get("_class_cards") if screen != null else {}
+	for cls: String in ["vanguard", "striker", "ranger", "mender", "caster"]:
+		if cards.has(cls):
+			await move(cards[cls], 0.32, Vector2(-60, 0))
+			await click()
+			await wait(0.55)
+	var pick := _arg("--class", "caster")
+	if cards.has(pick):
+		await move(cards[pick], 0.4, Vector2(-60, 0))
+		await click()
+		await wait(0.5)
+	var looks: Array = screen.get("_look_buttons") if screen != null else []
+	for i: int in [1, 3, 2]:
+		if i < looks.size():
+			await move(looks[i], 0.3)
+			await click()
+			await wait(0.45)
+	var edit: LineEdit = (screen.get("_name_edit") as LineEdit) if screen != null else null
+	if edit != null:
+		await move(edit, 0.4)
+		await click()
+		mark("name")
+		await type_text(_arg("--name", "Isolde Vane"))
+		await wait(0.4)
+	await move("CONFIRM", 0.5)
+	await wait(0.2)
+	await click()
+	await wait(1.0)
+	mark("confirm")
+	await move("CONFIRM FOR LIFE", 0.5)
+	await wait(0.3)
+	await click()
+	await until(func() -> bool: return find_text("FOR LIFE.") != null or find_text("BP UNSPENT") != null or find_text("TRAINING") != null, 10.0)
+	mark("sheet")
+	await move(Vector2(600, 330), 0.8)
+	await wait(3.0)
+
+
+## A fallen character's epitaph: the stone, the record, ROLL AGAIN.
+func _epitaph() -> void:
+	main.call("_open_character")
+	await until(func() -> bool: return find_text("HERE FELL") != null)
+	mark("epitaph")
+	show_cursor(true)
+	_set_pos(Vector2(600, 330))
+	await wait(3.0)
+	await move("THE RECORD", 0.9, Vector2(0, 20))
+	await wait(1.6)
+	await move("ROLL AGAIN", 0.8)
+	await wait(2.0)
+
+
+## Dunmarrow between Bells: the ward map, the Scales and the listing board, the temple, the Noon Wall.
+func _city() -> void:
+	main.call("_open_city", "map")
+	await until(func() -> bool: return find_text("WARD TO WARD") != null, 15.0)
+	mark("map")
+	show_cursor(true)
+	_set_pos(Vector2(600, 330))
+	await wait(1.2)
+	var city := find_class("CityScreen")
+	var centre: Node = city.get("_centre") if city != null else null
+	for words: String in ["CROWNWARD", "SCALE 2", "GREENWARD", "ASHLOT", "3"]:
+		await move(find_text(words, centre), 0.4)
+		await wait(0.35)
+	await move(find_text("SCALE 1", centre), 0.4)
+	await wait(0.3)
+	await click()
+	await wait(1.2)
+	mark("scales")
+	await move("THE LISTING BOARD", 0.6)
+	await wait(0.2)
+	await click()
+	await wait(0.6)
+	mark("market")
+	await move(Vector2(310, 150), 0.7)
+	await wait(0.8)
+	await move(Vector2(310, 200), 0.5)
+	await wait(1.2)
+	await move("THE GATEWARDS", 0.7)
+	await click()
+	await wait(0.8)
+	await move("TEMPLE OF THE TRIUNE", 0.5)
+	await click()
+	await wait(0.6)
+	mark("temple")
+	await move(Vector2(310, 170), 0.7)
+	await wait(2.2)
+	await move("THE NOON WALL", 0.6)
+	await click()
+	await wait(0.6)
+	mark("wall")
+	await move(Vector2(300, 200), 0.8)
+	await wait(2.6)
+
+
+# ---------------------------------------------------------------- takes: runs
+
+func _floor1() -> void:
+	var tour := not _args.has("--no-tour")
+	if _args.has("--portal-after"):
+		TourPilot.portal_after = int(_arg("--portal-after", "9000"))
+	var driver := start_bell(int(_arg("--offset", "0")), 1, tour, party_sheets())
+	log_events(driver, [])
+	await fast_forward(driver, int(_arg("--ff", "0")))
+	mark("live")
+	await wait(float(_arg("--live", "30")))
+
+
+## The rift on Floor 1: the quake, the mouth opening, the party channelling into it and the
+## Rimehollow beyond; fast-forwarded to a tick given by --ff.
+func _rift() -> void:
+	TourPilot.direct = _args.has("--direct")
+	var driver := start_bell(int(_arg("--offset", "0")), 1, true, party_sheets())
+	log_events(driver, [])
+	await fast_forward(driver, int(_arg("--ff", "0")))
+	mark("live")
+	await wait(float(_arg("--live", "30")))
+
+
+## Hoarfang's hall (the Rimehollow staged with its arena first, as the world preview does): the
+## party against the Tyrant, his cleave, charge and howl, the party's skills, the kill and the spoils.
+func _hoarfang() -> void:
+	var number := int(_arg("--rift", "1"))
+	var preview: GDScript = load("res://scenes/world/world_preview.gd")
+	var staged: int = preview.call("_stage_arena", number)
+	var driver := start_rift(staged, party_sheets(5, int(_arg("--bon", "0"))))
+	log_events(driver, [])
+	await fast_forward(driver, int(_arg("--ff", "0")))
+	mark("live")
+	await wait(float(_arg("--live", "30")))
+
+
+func _floor2() -> void:
+	var driver := start_bell(int(_arg("--offset", "0")), 2, not _args.has("--no-tour"), party_sheets())
+	log_events(driver, [])
+	await fast_forward(driver, int(_arg("--ff", "0")))
+	mark("live")
+	await wait(float(_arg("--live", "30")))
+
+
+# ---------------------------------------------------------------- the showcases' stage
+
+## A room of a tileset filling the screen, with actors, effects and telegraphs drawn as a run
+## draws them (ActorSprite, FxLayer, TelegraphPainter), at the showcase's pixel scale.
+func _make_stage(atlas: String) -> void:
+	main.call("_end_run")
+	main.call("_clear_screen")
+	if _stage != null:
+		_stage.queue_free()
+	var zoom := maxi(1, int(_arg("--zoom", "1")))
+	_stage = Node2D.new()
+	_stage.scale = Vector2.ONE * zoom
+	main.add_child(_stage)
+	var w := 640 / zoom
+	var h := 368 / zoom
+	_tiles = TileLayer.new()
+	_tiles.margin = Vector3i(0, 0, 0)
+	_stage.add_child(_tiles)
+	_root = Node2D.new()
+	_root.y_sort_enabled = true
+	_stage.add_child(_root)
+	_marks = Node2D.new()
+	_marks.draw.connect(_draw_telegraphs)
+	_stage.add_child(_marks)
+	_marks.z_index = 0
+	_root.z_index = 1
+	_fx = FxLayer.new()
+	_fx.z_index = 2
+	_stage.add_child(_fx)
+	_set_atlas(atlas, w, h)
+
+
+func _set_atlas(atlas: String, w: int, h: int) -> void:
+	var walls: Array = []
+	var tw := ceili(w / 16.0)
+	var th := ceili(h / 16.0)
+	for tx in tw:
+		for ty in th:
+			if ty <= 1 or ty >= th - 1 or tx == 0 or tx == tw - 1:
+				walls.append(Vector2i(tx, ty))
+	_tiles.configure(w, h, walls, atlas if SpriteBank.has("tiles/%s_atlas" % atlas) else "lantern_caves")
+	_tiles.set_doors([])
+
+
+func _clear_stage() -> void:
+	for c in _root.get_children():
+		c.queue_free()
+	_fx.clear()
+	_fx.stage.clear()
+	_anims.clear()
+	_telegraphs.clear()
+
+
+func _monster(kind: String, at: Vector2, aim: int = 0) -> ActorSprite:
+	var s := ActorSprite.new()
+	_next_id += 1
+	s.setup_monster(_next_id, kind)
+	s.position = at
+	s.set_meta("aim", aim)
+	_root.add_child(s)
+	_fx.stage[_next_id] = s
+	return s
+
+
+func _delver(race: String, class_id: String, look: int, at: Vector2, aim: int, tier: int = 2) -> ActorSprite:
+	var s := ActorSprite.new()
+	_next_id += 1
+	s.setup_delver(_next_id, race, class_id, look, tier)
+	s.position = at
+	s.set_meta("aim", aim)
+	_root.add_child(s)
+	_fx.stage[_next_id] = s
+	return s
+
+
+## Plays a strip on an actor: once (then the `then` strip loops) or looping.
+func _show(s: ActorSprite, strip: String, row: int, flip: bool, loop: bool, then: String = "") -> void:
+	for a in _anims:
+		if a["sprite"] == s:
+			_anims.erase(a)
+			break
+	_anims.append({"sprite": s, "strip": strip, "row": row, "flip": flip, "t0": _clock, "loop": loop, "then": then})
+
+
+func _animate_stage() -> void:
+	_fx.stage_clock = _clock
+	for a in _anims:
+		var s: ActorSprite = a["sprite"]
+		if not is_instance_valid(s):
+			continue
+		var strip := String(a["strip"])
+		var dt := _clock - float(a["t0"])
+		if not bool(a["loop"]) and dt >= SpriteBank.length(strip) and not String(a["then"]).is_empty():
+			a["strip"] = a["then"]
+			a["loop"] = true
+			a["t0"] = _clock
+			strip = String(a["then"])
+			dt = 0.0
+		var f := SpriteBank.loop_frame(strip, dt + s.phase) if bool(a["loop"]) else SpriteBank.once_frame(strip, dt)
+		s.show_frame(strip, int(a["row"]), f, bool(a["flip"]))
+		s.apply_material(_clock)
+	_marks.queue_redraw()
+
+
+func _telegraph(shape: String, at: Vector2, aim: int, dims: Dictionary, seconds: float, colour: Color) -> void:
+	_telegraphs.append({"shape": shape, "at": at, "aim": aim, "dims": dims, "t0": _clock, "seconds": seconds, "colour": colour})
+
+
+func _draw_telegraphs() -> void:
+	var keep: Array[Dictionary] = []
+	for t in _telegraphs:
+		var k := (_clock - float(t["t0"])) / float(t["seconds"])
+		if k > 1.0:
+			continue
+		keep.append(t)
+		TelegraphPainter.paint(_marks, String(t["shape"]), t["at"], int(t["aim"]), t["dims"], clampf(k, 0.0, 1.0),
+				t["colour"], "heavy", false, _clock)
+	_telegraphs = keep
+
+
+# ---------------------------------------------------------------- takes: the showcases
+
+## Every monster family of the bestiary in turn: its members in rows on the floor, idle, then each
+## one's attack with its effect in a ripple, then the second attack where it has one.
+func _monsters() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/families.json"))
+	var families: Dictionary = (parsed as Dictionary).get("families", {}) if parsed is Dictionary else {}
+	var zoom := maxi(1, int(_arg("--zoom", "1")))
+	var per := float(_arg("--per", "2.6"))
+	_make_stage("lantern_caves")
+	var looks := {"goblins": "lantern_caves", "beasts": "kennel_wilds", "undead": "barrowfields", "constructs": "gilded_ruin",
+			"orcs": "shale_waste", "fey": "hagwood", "fiends": "scorch_gorge", "seaborn": "saltdeep", "scaled": "ashfall_range",
+			"giants": "rimerock", "aberrations": "sump", "machines": "engine_ruins"}
+	var order: Array[String] = ["goblins", "beasts", "undead", "constructs", "orcs", "fey", "fiends", "giants", "scaled",
+			"seaborn", "aberrations", "machines"]
+	var only := _arg("--family", "")
+	for family in order:
+		if not families.has(family) or (not only.is_empty() and family != only):
+			continue
+		_clear_stage()
+		_set_atlas(String(looks.get(family, "lantern_caves")), 640 / zoom, 368 / zoom)
+		var ids: Array = families[family]
+		var cols := mini(ids.size(), 6 if zoom == 1 else 4)
+		var rows := ceili(float(ids.size()) / cols)
+		var w := 640.0 / zoom
+		var h := 360.0 / zoom
+		var actors: Array[ActorSprite] = []
+		for i in ids.size():
+			var r := i / cols
+			var c := i % cols
+			var in_row := mini(cols, ids.size() - r * cols)
+			var gap := (w - 80.0) / maxf(1.0, float(cols))
+			var x := w / 2.0 + (float(c) - float(in_row - 1) / 2.0) * gap - 16.0
+			var y := 48.0 / zoom + (h - 48.0 / zoom) * (float(r) + 0.75) / float(rows) + 4.0
+			var s := _monster(String(ids[i]), Vector2(roundf(x), roundf(y)), 0)
+			_show(s, s.prefix + "_idle", 1, false, true)
+			actors.append(s)
+		mark("family:%s:%d" % [family, ids.size()])
+		await wait(0.35)
+		for i in actors.size():
+			_attack(actors[i], String(ids[i]), "attack")
+			await wait(0.06)
+		await wait(maxf(0.2, per - 0.35 - 0.06 * actors.size()) * 0.55)
+		for i in actors.size():
+			if SpriteBank.has(actors[i].prefix + "_attack2"):
+				_attack(actors[i], String(ids[i]), "attack2")
+				await wait(0.04)
+		await wait(maxf(0.2, per - 0.35 - 0.06 * actors.size()) * 0.45)
+
+
+## A monster's swing facing right, its map effect on the strike frame (as the bestiary plays it).
+func _attack(s: ActorSprite, id: String, anim: String) -> void:
+	var strip := "%s_%s" % [s.prefix, anim]
+	if not SpriteBank.has(strip):
+		return
+	_show(s, strip, 1, false, false, s.prefix + "_idle")
+	var key := "monster:%s:%s" % [id, anim]
+	if not FxBook.has(key):
+		return
+	var strike := 2.0 / maxf(1.0, SpriteBank.fps(strip))
+	var at := s.position
+	get_tree().create_timer(strike).timeout.connect(func() -> void:
+		if not is_instance_valid(s):
+			return
+		var e := FxBook.entry(key)
+		var ctx := {"caster": s.entity, "aim": 0.0, "at": at + Vector2(34, 0), "to": at + Vector2(70, -8)}
+		var cast := String(e.get("cast", ""))
+		if not e.has("travel") and not cast.is_empty() and SpriteBank.loops(cast) and FxBook.anchor(e, "cast") == "caster":
+			_fx.fly(cast, at + Vector2(0, -10), ctx["to"], 0.3)
+		else:
+			_fx.play(key, ctx))
+
+
+## Every boss on an arena of its tileset against a party of three: idle, then its moves in turn,
+## each with a telegraph, its strip and its effect, the party flashing where it lands.
+func _bosses() -> void:
+	var group := _arg("--boss-group", "all")
+	var ids: Array[String] = []
+	if group in ["wardens", "all"]:
+		ids.append_array(WARDENS)
+	if group in ["lords", "all"]:
+		ids.append_array(LORDS)
+	if group.begins_with("boss:"):
+		ids.assign([group.trim_prefix("boss:")])
+	_make_stage("rimehollow")
+	for id in ids:
+		await _boss(id)
+
+
+func _boss(id: String) -> void:
+	var stage: Array = BOSS_STAGE.get(id, ["lantern_caves", []])
+	_clear_stage()
+	_set_atlas(String(stage[0]), 640, 368)
+	var size := SpriteBank.frame_size("boss/%s_idle" % id)
+	var big := size.y > 160
+	var at := Vector2(250 if big else 262, 262 if big else 244)
+	var boss := _monster(id, at, 0)
+	_show(boss, boss.prefix + "_idle", 1, false, true)
+	var party: Array[ActorSprite] = []
+	var spots: Array[Vector2] = [Vector2(452, 196), Vector2(476, 252), Vector2(440, 304)]
+	var who: Array[Array] = [["dwarf", "vanguard", 2], ["elf", "ranger", 1], ["human", "caster", 0]]
+	for k in 3:
+		var d := _delver(String(who[k][0]), String(who[k][1]), int(who[k][2]), spots[k], 128, 3)
+		_show(d, d.prefix + "_idle", 1, true, true)
+		party.append(d)
+	mark("boss:%s" % id)
+	await wait(1.1)
+	var moves: Array = stage[1]
+	var n := 0
+	for move: String in moves:
+		var strip := "boss/%s_%s" % [id, move]
+		if not SpriteBank.has(strip):
+			continue
+		n += 1
+		mark("boss:%s:%s" % [id, move])
+		# the telegraph: a short wind-up under the party (the Sim's warning, here as the painter draws it)
+		var target: ActorSprite = party[1]
+		var wind := 0.5
+		_telegraph("circle", target.position, 0, {"radius": 30}, wind, Pal.SIGNAL)
+		await wait(wind)
+		_show(boss, strip, 1, false, false, boss.prefix + "_idle")
+		var strike := minf(2.0 / maxf(1.0, SpriteBank.fps(strip)), SpriteBank.length(strip) * 0.5)
+		await wait(strike)
+		var key := "boss:%s:%s" % [id, move]
+		if FxBook.has(key):
+			_fx.play(key, {"caster": boss.entity, "target": target.entity, "aim": 0.0, "at": target.position,
+					"to": target.position, "seconds": 1.2, "tag": "boss", "large": true})
+		for d in party:
+			d.hit(_clock)
+		# the party answers: the vanguard swings, the ranger shoots, the caster casts
+		get_tree().create_timer(0.35).timeout.connect(_party_answers.bind(party, boss))
+		await wait(maxf(0.5, SpriteBank.length(strip) - strike) + 0.75)
+		_fx.stop("boss")
+	if n == 0:
+		await wait(2.0)
+	await wait(0.3)
+
+
+func _party_answers(party: Array[ActorSprite], boss: ActorSprite) -> void:
+	if not is_instance_valid(boss):
+		return
+	for d in party:
+		if not is_instance_valid(d):
+			return
+		var attack := d.prefix + "_attack"
+		if SpriteBank.has(attack):
+			_show(d, attack, 1, true, false, d.prefix + "_idle")
+	var aim := PI
+	_fx.play("weapon:axe_shield:light", {"caster": party[0].entity, "aim": aim, "tier": 3})
+	_fx.play("weapon:bow:light", {"caster": party[1].entity, "aim": aim, "tier": 3, "target": boss.entity})
+	_fx.play("weapon:focus:light", {"caster": party[2].entity, "aim": aim, "tier": 3, "target": boss.entity, "element": "fire"})
+	_fx.play("impact:cut", {"target": boss.entity, "at": boss.position + Vector2(18, -24), "delay": 0.15})
+	get_tree().create_timer(0.2).timeout.connect(func() -> void:
+		if is_instance_valid(boss):
+			boss.hit(_clock))

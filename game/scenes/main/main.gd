@@ -36,6 +36,8 @@ extends Node
 ##   --shots <dir> [--shot-every <ticks>] [--press <action>:<tick>,...]   screenshots of the whole run
 ##                                (ShotTaker): the first of each moment, one every n ticks, the after-run
 ##                                screens, and what the screen answered to each planned press; then quits
+##   --demo <take>                debug builds: a scripted take for the trailer (scenes/demo/demo_director.gd),
+##                                recorded with --write-movie; the music is muted and real input is dropped
 
 const KITS: Array[String] = ["vanguard", "striker", "ranger"]
 
@@ -49,6 +51,8 @@ var _again: Callable = Callable()   # starts the last offline run again (the aft
 func _ready() -> void:
 	UiKit.install_font_fallbacks()
 	var args := OS.get_cmdline_user_args()
+	if args.has("--demo") and OS.is_debug_build():
+		add_child((load("res://scenes/demo/demo_director.gd") as GDScript).new())
 	var fast := args.find("--fast")
 	if fast >= 0 and fast + 1 < args.size():
 		Engine.physics_ticks_per_second = 30 * int(args[fast + 1])
