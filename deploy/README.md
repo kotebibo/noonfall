@@ -11,3 +11,16 @@ python deploy/fly.py YOUR_FLY_APP
 ```
 
 The launcher builds from the committed source. Compare `/version.json` with the commit and check `/api/health`. For public acceptance, play a room to its end and confirm that `/api/runs/<runId>` returns the verified result.
+
+## The database and backups
+
+The server keeps one SQLite database, `noonfall.db`, on the volume (`DATA_DIR`, `/data` on Fly), beside the run logs in `runs/`. It is opened with node:sqlite and its migrations (`server/src/db/migrations/`, `server/src/chain/migrations/`, `server/src/city/migrations/`) are applied at every start. Runs and verdicts, the chain queue, the Bell record, lobby rooms and accounts live in it.
+
+The nightly backup writes a snapshot of the database and a copy of every log to `BACKUP_DIR` at `BACKUP_HOUR` UTC (default 3), then runs `BACKUP_COMMAND` with `BACKUP_DIR` set, for example `rclone sync "$BACKUP_DIR" store:noonfall`. Which object storage takes it is the owner's decision; without `BACKUP_DIR` there is no backup. By hand:
+
+```
+node server/src/db/backup.ts backup --data /data --to /backups/noonfall
+node server/src/db/backup.ts restore --from /backups/noonfall --data /data
+```
+
+A restore only writes into a data directory that has no `noonfall.db` yet, and checks the snapshot against its `backup.json` first.

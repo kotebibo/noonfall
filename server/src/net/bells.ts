@@ -14,11 +14,10 @@
 // Bell this server recorded (its genesis): Bells before it count as having opened nothing.
 // After the reveals anyone can rebuild the record from the genesis forward.
 //
-// Records live as one JSON file per Bell under dataDir/bells until the database (T-060).
+// Records live in the server database's bells table (T-060).
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { randomBytes } from "node:crypto";
 import { join } from "node:path";
+import { openDatabase, type Database } from "../db/db.ts";
 import { bellAt, BELL_SECONDS, ringTs } from "./bell.ts";
 import { floors } from "./content.ts";
 import { commitment, floorSeed, opening, serverBellSeed, type Opening } from "./seeds.ts";
@@ -78,29 +77,22 @@ export function revealTs(bell: number): number {
   return ringTs(bell) + BELL_SECONDS;
 }
 
-function writeAtomic(path: string, data: string): void {
-  const tmp = `${path}.${randomBytes(6).toString("hex")}.tmp`;
-  writeFileSync(tmp, data);
-  renameSync(tmp, path);
-}
-
 export class BellBook {
-  #dir: string;
+  #db: Database;
   #wall: () => number;
   #hooks: () => BellHooks;
   #cache = new Map<number, BellRecord>();
   #genesis: number | null = null;
   #busy = false;
 
-  constructor(options: { dir: string; wall?: () => number; hooks?: () => BellHooks }) {
-    this.#dir = options.dir;
+  /** `db` is the server database; a book made with only `dir` (tests) opens its own there. */
+  constructor(options: { db?: Database; dir?: string; wall?: () => number; hooks?: () => BellHooks }) {
+    if (!options.db && !options.dir) throw new Error("BellBook needs a database or a directory");
+    this.#db = options.db ?? openDatabase(join(options.dir!, "bells.db"));
     this.#wall = options.wall ?? Date.now;
     this.#hooks = options.hooks ?? (() => ({}));
-    mkdirSync(this.#dir, { recursive: true });
-    for (const name of readdirSync(this.#dir)) {
-      const match = /^(\d+)\.json$/.exec(name);
-      if (match) this.#genesis = Math.min(this.#genesis ?? Infinity, Number(match[1]));
-    }
+    const row = this.#db.prepare("SELECT MIN(bell) AS genesis FROM bells").get() as { genesis: number | null };
+    this.#genesis = row.genesis;
   }
 
   /** The first Bell this server recorded, or null before any. */
@@ -108,21 +100,18 @@ export class BellBook {
     return this.#genesis;
   }
 
-  #path(bell: number): string {
-    return join(this.#dir, `${bell}.json`);
-  }
-
   #read(bell: number): BellRecord | undefined {
     const cached = this.#cache.get(bell);
     if (cached) return cached;
-    if (!existsSync(this.#path(bell))) return undefined;
-    const record = JSON.parse(readFileSync(this.#path(bell), "utf8")) as BellRecord;
+    const row = this.#db.prepare("SELECT record FROM bells WHERE bell = ?").get(bell) as { record: string } | undefined;
+    if (!row) return undefined;
+    const record = JSON.parse(row.record) as BellRecord;
     this.#cache.set(bell, record);
     return record;
   }
 
   #save(record: BellRecord): void {
-    writeAtomic(this.#path(record.bell), JSON.stringify(record));
+    this.#db.prepare("INSERT INTO bells (bell, record) VALUES (?, ?) ON CONFLICT (bell) DO UPDATE SET record = excluded.record").run(record.bell, JSON.stringify(record));
     this.#cache.set(record.bell, record);
   }
 

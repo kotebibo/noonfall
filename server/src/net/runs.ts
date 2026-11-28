@@ -1,10 +1,11 @@
 // Run records: what the server knows about each run, from `start` to the verifier's verdict.
-// A record lives in memory while its run is pending and in a JSON file beside the run's
-// `.nfl` log, so verdicts survive a restart and memory follows only the runs in flight.
+// A record lives in memory while its run is pending and in the server database (T-060), with
+// the run's `.nfl` log and sheets beside it as files, so verdicts survive a restart and memory
+// follows only the runs in flight.
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { randomBytes } from "node:crypto";
+import { openDatabase, transaction, type Database } from "../db/db.ts";
 import type { VerifiedRun, VoidRun } from "./descent.ts";
 import type { Sheet } from "./sheets.ts";
 
@@ -115,11 +116,15 @@ export function runView(record: RunRecord) {
 
 export class RunStore {
   dir: string;
+  /** The server database (T-060). A store made with only a directory opens its own beside the logs. */
+  readonly db: Database;
   #pending = new Map<string, RunRecord>();
 
-  constructor(dir: string) {
+  constructor(dir: string, db?: Database) {
     this.dir = dir;
     mkdirSync(dir, { recursive: true });
+    this.db = db ?? openDatabase(join(dir, "runs.db"));
+    this.#importLegacy();
   }
 
   /** Where the relay writes a run's merged input log. */
@@ -132,10 +137,24 @@ export class RunStore {
     return join(this.dir, `${id}.sheets.json`);
   }
 
+  /** Writes the record and the characters it carries in one transaction. */
   save(record: RunRecord): void {
-    writeAtomic(join(this.dir, `${record.id}.json`), JSON.stringify(record));
+    transaction(this.db, () => this.#write(record));
     if (record.status === "pending") this.#pending.set(record.id, record);
     else this.#pending.delete(record.id);
+  }
+
+  #write(record: RunRecord): void {
+    this.db
+      .prepare(
+        `INSERT INTO runs (id, status, practice, bell, started_at, updated_at, record) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET status = excluded.status, practice = excluded.practice, bell = excluded.bell,
+           updated_at = excluded.updated_at, record = excluded.record`,
+      )
+      .run(record.id, record.status, record.practice === undefined ? null : record.practice ? 1 : 0, record.bell ?? 0, record.startedAt, new Date().toISOString(), JSON.stringify(record));
+    this.db.prepare("DELETE FROM run_characters WHERE run_id = ?").run(record.id);
+    const insert = this.db.prepare("INSERT INTO run_characters (run_id, slot, character, wallet) VALUES (?, ?, ?, ?)");
+    for (const p of record.players ?? []) if (p.character) insert.run(record.id, p.slot, p.character, p.wallet ?? "");
   }
 
   update(id: string, patch: Partial<RunRecord>): RunRecord {
@@ -144,39 +163,48 @@ export class RunStore {
     // `undefined` values in the patch delete the field (used to clear `outbox` once written).
     const record = { ...current, ...patch } as RunRecord;
     for (const key of Object.keys(patch) as (keyof RunRecord)[]) {
-      if (patch[key] === undefined) delete (record as Record<string, unknown>)[key as string];
+      if (patch[key] === undefined) delete (record as unknown as Record<string, unknown>)[key as string];
     }
     this.save(record);
     return record;
+  }
+
+  #read(id: string): RunRecord | undefined {
+    const row = this.db.prepare("SELECT record FROM runs WHERE id = ?").get(id) as { record: string } | undefined;
+    return row ? (JSON.parse(row.record) as RunRecord) : undefined;
   }
 
   get(id: string): RunRecord | undefined {
     if (!RUN_ID.test(id)) return undefined;
     const pending = this.#pending.get(id);
     if (pending) return pending;
-    const path = join(this.dir, `${id}.json`);
-    if (!existsSync(path)) return undefined;
-    const record = JSON.parse(readFileSync(path, "utf8")) as RunRecord;
-    // Pending on disk but not in memory: the process that was relaying it is gone.
+    const record = this.#read(id);
+    if (!record) return undefined;
+    // Pending in the database but not in memory: the process that was relaying it is gone.
     if (record.status === "pending") return { ...record, status: "void", reason: "the server restarted during this run" };
     return record;
   }
 
+  /** The ids of every run a character took part in, oldest first (T-061, T-063). */
+  runsOf(character: string): string[] {
+    const rows = this.db
+      .prepare("SELECT r.id FROM run_characters c JOIN runs r ON r.id = c.run_id WHERE c.character = ? ORDER BY r.started_at, r.id")
+      .all(character) as { id: string }[];
+    return rows.map((r) => r.id);
+  }
+
   /**
-   * Finds every record on disk that was still `pending` from a previous process, marks it void
-   * with the restart reason, and returns the new records. The caller hands each to the chain
-   * queue so the characters are unlocked with `abandon_descent` (contract C5, T-040).
+   * Finds every record that was still `pending` from a previous process, marks it void with the
+   * restart reason, and returns the new records. The caller hands each to the chain queue so the
+   * characters are unlocked with `abandon_descent` (contract C5, T-040).
    */
   recoverPending(): RunRecord[] {
-    if (!existsSync(this.dir)) return [];
     const recovered: RunRecord[] = [];
-    for (const name of readdirSync(this.dir)) {
-      if (!name.endsWith(".json") || name.endsWith(".chain.json") || name.endsWith(".sheets.json")) continue;
-      const id = name.slice(0, -5);
-      if (!RUN_ID.test(id) || this.#pending.has(id)) continue;
+    const rows = this.db.prepare("SELECT id, record FROM runs WHERE status = 'pending' ORDER BY started_at, id").all() as { id: string; record: string }[];
+    for (const row of rows) {
+      if (this.#pending.has(row.id)) continue;
       try {
-        const record = JSON.parse(readFileSync(join(this.dir, name), "utf8")) as RunRecord;
-        if (record.status !== "pending") continue;
+        const record = JSON.parse(row.record) as RunRecord;
         const reason = "the server restarted during this run";
         const voided: RunRecord = { ...record, status: "void", reason };
         // A real-descent record (practice explicitly false) carries an outbox so the chain queue
@@ -199,7 +227,7 @@ export class RunStore {
         this.save(voided);
         recovered.push(voided);
       } catch (err) {
-        console.error(`runs: cannot recover ${name}:`, err);
+        console.error(`runs: cannot recover ${row.id}:`, err);
       }
     }
     return recovered;
@@ -212,31 +240,33 @@ export class RunStore {
    * Historical v1 records (where `practice` is undefined) are excluded.
    */
   pendingChainOutbox(): { kind: "verified" | "void"; run: VerifiedRun | VoidRun }[] {
-    if (!existsSync(this.dir)) return [];
+    const rows = this.db.prepare("SELECT record FROM runs WHERE status != 'pending' AND practice = 0 ORDER BY started_at, id").all() as { record: string }[];
     const out: { kind: "verified" | "void"; run: VerifiedRun | VoidRun }[] = [];
-    for (const name of readdirSync(this.dir)) {
-      if (!name.endsWith(".json") || name.endsWith(".chain.json") || name.endsWith(".sheets.json")) continue;
-      const id = name.slice(0, -5);
-      if (!RUN_ID.test(id)) continue;
-      try {
-        const record = JSON.parse(readFileSync(join(this.dir, name), "utf8")) as RunRecord;
-        if (record.practice === undefined) continue; // historical v1, no outbox discipline
-        if (record.practice) continue;
-        if (record.status === "pending") continue;
-        if (record.chainStatus === "written") continue;
-        if (!record.outbox) continue;
-        out.push(record.outbox);
-      } catch (err) {
-        console.error(`runs: cannot read ${name}:`, err);
-      }
+    for (const row of rows) {
+      const record = JSON.parse(row.record) as RunRecord;
+      if (record.chainStatus === "written" || !record.outbox) continue;
+      out.push(record.outbox);
     }
     return out;
   }
-}
 
-/** Write `data` to `path` via a temp file in the same directory and an atomic rename. */
-function writeAtomic(path: string, data: string): void {
-  const tmp = `${path}.${randomBytes(6).toString("hex")}.tmp`;
-  writeFileSync(tmp, data);
-  renameSync(tmp, path);
+  /**
+   * The slice kept one JSON file per run in this directory. On the first start on the database
+   * they are read in (and left where they are), so no verdict from before T-060 is lost.
+   */
+  #importLegacy(): void {
+    const { n } = this.db.prepare("SELECT COUNT(*) AS n FROM runs").get() as { n: number };
+    if (n > 0 || !existsSync(this.dir)) return;
+    const legacy = readdirSync(this.dir).filter((name) => name.endsWith(".json") && !name.endsWith(".chain.json") && !name.endsWith(".sheets.json") && RUN_ID.test(name.slice(0, -5)));
+    if (legacy.length === 0) return;
+    transaction(this.db, () => {
+      for (const name of legacy) {
+        try {
+          this.#write(JSON.parse(readFileSync(join(this.dir, name), "utf8")) as RunRecord);
+        } catch (err) {
+          console.error(`runs: cannot import ${name}:`, err);
+        }
+      }
+    });
+  }
 }

@@ -28,6 +28,7 @@ import { randomBytes as crand } from "node:crypto";
 import { deriveAttemptSeed, seedCommitment } from "./attempt.ts";
 import { bellTick, closeTick, gateClosed, gateOpen, nextBell } from "./bell.ts";
 import type { BellBook } from "./bells.ts";
+import type { Database } from "../db/db.ts";
 import type { ChainQueue } from "./chainQueue.ts";
 import { riftByNumber } from "./content.ts";
 import { config } from "../config.ts";
@@ -218,7 +219,7 @@ export class Relay {
   /** Rooms whose `start` is waiting on the chain lock: the host cannot start them again. */
   #starting = new Set<Room>();
 
-  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; wall?: WallClock; bells?: BellBook; seam?: ChainSeam | (() => ChainSeam); chain?: ChainQueue }) {
+  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; wall?: WallClock; bells?: BellBook; seam?: ChainSeam | (() => ChainSeam); chain?: ChainQueue; db?: Database }) {
     this.#clock = options.clock ?? realClock;
     this.#wall = options.wall ?? Date.now;
     this.#bells = options.bells;
@@ -231,7 +232,8 @@ export class Relay {
       const fixed = options.seam;
       this.#seam = () => fixed;
     }
-    this.rooms = new Rooms(() => this.#clock.now());
+    // With a database, lobbies (party posts above all) outlive a restart (T-060).
+    this.rooms = new Rooms(() => this.#clock.now(), { db: options.db, wall: this.#wall });
   }
 
   /** True when this token may open a socket now: a lobby for a first join, or a running room for a reconnect. */

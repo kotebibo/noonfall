@@ -7,6 +7,8 @@ import { extname, join, resolve, sep } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { handlePoolRequest } from "./chain/hooks.ts";
 import { config } from "./config.ts";
+import { backup, ship } from "./db/backup.ts";
+import { openDatabase, type Database } from "./db/db.ts";
 import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
 import { BellBook } from "./net/bells.ts";
 import { ChainQueue } from "./net/chainQueue.ts";
@@ -37,6 +39,8 @@ const WS_PING_MS = 15_000;
 const SWEEP_MS = 60_000;
 /** How often the seed scheduler commits the next Bells and reveals the past ones (T-058). */
 const BELL_SWEEP_MS = 30_000;
+/** How often the nightly backup checks whether its hour has come (T-060). */
+const BACKUP_CHECK_MS = 10 * 60_000;
 
 /** A refusal with its HTTP status. RoomError has the same shape. */
 class HttpError extends Error {
@@ -136,6 +140,8 @@ export interface App {
   relay: Relay;
   store: RunStore;
   bells: BellBook;
+  /** The server database (T-060). */
+  db: Database;
   /** Stops the timers and closes every socket, so a test process can exit. */
   close(): Promise<void>;
 }
@@ -151,7 +157,10 @@ export interface AppOptions {
 /** Builds the server without listening, so tests and the end-to-end script can pick their own port and directories. */
 export function createApp(options: AppOptions = {}): App {
   const dataDir = options.dataDir ?? config.dataDir;
-  const store = new RunStore(join(dataDir, "runs"));
+  // One database for the lanes' tables, its migrations applied at start (T-060). The logs stay
+  // files under runs/ beside it.
+  const db = openDatabase(join(dataDir, "noonfall.db"));
+  const store = new RunStore(join(dataDir, "runs"), db);
   const chainQueue = new ChainQueue({ dir: join(dataDir, "chain-queue"), seam: seam(), store });
   // Any run left `pending` from a previous process is voided (with its outbox set) so the
   // chain queue's `resume()` picks it up through `pendingChainOutbox` below. A crash in that
@@ -161,13 +170,15 @@ export function createApp(options: AppOptions = {}): App {
   const wall = options.wall ?? Date.now;
   // The Bell record and its commit and reveal schedule (C12, T-058). Without a secret no Bell
   // can be seeded, so the scheduler stays off and the Bell routes answer 503.
-  const bells = new BellBook({ dir: join(dataDir, "bells"), wall, hooks: () => seam() });
+  const bells = new BellBook({ db, wall, hooks: () => seam() });
+  let bellSweeping: Promise<void> = Promise.resolve();
   const sweepBells = () => {
-    if (config.seedSecret) void bells.sweep().catch((err) => console.error("bells: the seed scheduler failed:", err));
+    if (config.seedSecret) bellSweeping = bells.sweep().catch((err) => console.error("bells: the seed scheduler failed:", err));
   };
   sweepBells();
   const relay = new Relay({
     store,
+    db,
     chain: chainQueue,
     wall,
     bells: config.seedSecret ? bells : undefined,
@@ -175,6 +186,9 @@ export function createApp(options: AppOptions = {}): App {
   });
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
   const webRoot = resolve(options.webDir ?? config.webDir);
+
+  /** Every wallet that acts on the server, with when it was first and last seen (T-060). */
+  const seenWallet = db.prepare("INSERT INTO accounts (wallet, first_seen, last_seen) VALUES (?, ?, ?) ON CONFLICT (wallet) DO UPDATE SET last_seen = excluded.last_seen");
 
   /** Only the session wallet and its on-chain character may supply a starting sheet. */
   async function resolveJoin(req: IncomingMessage, body: Record<string, unknown>, code?: string): Promise<JoinRequest> {
@@ -185,6 +199,8 @@ export function createApp(options: AppOptions = {}): App {
       throw new HttpError(400, "character is required");
     }
     if (!wallet) throw new HttpError(401, "sign in to join a room");
+    const nowIso = new Date(wall()).toISOString();
+    seenWallet.run(wallet, nowIso, nowIso);
     // Joining a room whose party staked in a pool: the character must be in its band (CR-004).
     let band: number | undefined;
     try {
@@ -347,6 +363,23 @@ export function createApp(options: AppOptions = {}): App {
     roomLimit.sweep();
   }, SWEEP_MS);
   const bellSweep = setInterval(sweepBells, BELL_SWEEP_MS);
+  // The nightly backup: once a day, in its hour, the database snapshot and the logs to
+  // config.backupDir, then shipped by config.backupCommand (T-060).
+  let backedUpOn = "";
+  const nightly = setInterval(() => {
+    const now = new Date(wall());
+    const day = now.toISOString().slice(0, 10);
+    if (!config.backupDir || now.getUTCHours() !== config.backupHour || backedUpOn === day) return;
+    backedUpOn = day;
+    try {
+      const manifest = backup(db, dataDir, config.backupDir);
+      console.log(`backup: ${manifest.runs} runs, ${manifest.logs} log files to ${config.backupDir}`);
+      void ship(config.backupCommand, config.backupDir).catch((err) => console.error("backup: shipping failed:", err));
+    } catch (err) {
+      console.error("backup: failed:", err);
+    }
+  }, BACKUP_CHECK_MS);
+  nightly.unref();
   ping.unref();
   sweep.unref();
   bellSweep.unref();
@@ -356,13 +389,18 @@ export function createApp(options: AppOptions = {}): App {
     relay,
     store,
     bells,
-    close() {
+    db,
+    async close() {
       clearInterval(ping);
       clearInterval(sweep);
       clearInterval(bellSweep);
+      clearInterval(nightly);
       chainQueue.stop();
       for (const ws of sockets.clients) ws.terminate();
-      return new Promise((done) => server.close(() => done()));
+      await new Promise<void>((done) => server.close(() => done()));
+      // Work already under way finishes before the database closes under it.
+      await Promise.allSettled([chainQueue.drain(), bellSweeping]);
+      db.close();
     },
   };
 }

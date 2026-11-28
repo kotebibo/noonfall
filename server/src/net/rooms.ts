@@ -9,8 +9,13 @@
 // A Bell room (C4 and C5 as amended for M2) is a party post for one Bell: it has no rift, its
 // party enters the Bell's entry floor, and its `start` goes ahead only while that Bell's gate is
 // open. The relay checks the gate; the room only remembers which Bell it is bound to.
+//
+// Lobbies are kept in the server database when one is given (T-060), so a party post made for
+// the next Bell outlives a restart: its players reopen their sockets with the same tokens. A
+// room that starts leaves the table; a run cut by a restart is void anyway.
 
 import { randomBytes, randomInt } from "node:crypto";
+import type { Database } from "../db/db.ts";
 import { gate } from "./bell.ts";
 import { riftNumbers } from "./content.ts";
 import type { LobbyPlayer } from "./protocol.ts";
@@ -57,6 +62,8 @@ export interface Room {
   runId: string | null;
   /** When the room last changed, on the room list's clock. */
   touched: number;
+  /** When it was made, on the wall clock (ms): the gate starts ready posts in this order (C4). */
+  made: number;
 }
 
 /** A refusal with the HTTP status that carries it. */
@@ -111,13 +118,87 @@ export interface JoinRequest {
   sheet: Sheet;
 }
 
+/** A lobby as the rooms table keeps it: everything but the ready flags, which a restart clears. */
+interface StoredRoom {
+  code: string;
+  rift: number;
+  bell: number | null;
+  floor: number;
+  practice: boolean;
+  host: number;
+  made: number;
+  players: Omit<Player, "ready">[];
+}
+
 export class Rooms {
   #rooms = new Map<string, Room>();
   #now: () => number;
+  #wall: () => number;
+  #db?: Database;
 
-  /** `now` is a millisecond clock; tests pass their own to make rooms go stale. */
-  constructor(now: () => number) {
+  /**
+   * `now` is a millisecond clock; tests pass their own to make rooms go stale. With `db` the
+   * lobbies are kept in its rooms table and read back here.
+   */
+  constructor(now: () => number, options: { db?: Database; wall?: () => number } = {}) {
     this.#now = now;
+    this.#wall = options.wall ?? Date.now;
+    this.#db = options.db;
+    if (this.#db) this.#load();
+  }
+
+  #load(): void {
+    const rows = this.#db!.prepare("SELECT room FROM rooms ORDER BY made_at, code").all() as { room: string }[];
+    for (const row of rows) {
+      try {
+        const stored = JSON.parse(row.room) as StoredRoom;
+        const players: Player[] = stored.players.map((p) => ({ ...p, ready: false }));
+        if (players.length === 0) continue;
+        const room: Room = {
+          code: stored.code,
+          state: "lobby",
+          rift: stored.rift,
+          bell: stored.bell,
+          floor: stored.floor,
+          practice: stored.practice,
+          players,
+          host: players[Math.min(stored.host, players.length - 1)],
+          runId: null,
+          touched: this.#now(),
+          made: stored.made,
+        };
+        this.#rooms.set(room.code, room);
+      } catch (err) {
+        console.error("rooms: cannot read a stored lobby:", err);
+      }
+    }
+  }
+
+  /** Writes a lobby to the table, or takes it off once it is running, ended or gone. */
+  #store(room: Room): void {
+    if (!this.#db) return;
+    if (room.state !== "lobby" || room.players.length === 0 || this.#rooms.get(room.code) !== room) {
+      this.#db.prepare("DELETE FROM rooms WHERE code = ?").run(room.code);
+      return;
+    }
+    const stored: StoredRoom = {
+      code: room.code,
+      rift: room.rift,
+      bell: room.bell,
+      floor: room.floor,
+      practice: room.practice,
+      host: room.host.slot,
+      made: room.made,
+      players: room.players.map(({ ready: _ready, ...p }) => p),
+    };
+    this.#db
+      .prepare("INSERT INTO rooms (code, bell, made_at, room) VALUES (?, ?, ?, ?) ON CONFLICT (code) DO UPDATE SET bell = excluded.bell, room = excluded.room")
+      .run(room.code, room.bell, room.made, JSON.stringify(stored));
+  }
+
+  /** Every room, in the order they were made. */
+  all(): Room[] {
+    return [...this.#rooms.values()].sort((a, b) => a.made - b.made || a.code.localeCompare(b.code));
   }
 
   get size(): number {
@@ -153,8 +234,10 @@ export class Rooms {
       host: player,
       runId: null,
       touched: this.#now(),
+      made: this.#wall(),
     };
     this.#rooms.set(code, room);
+    this.#store(room);
     return { room, player };
   }
 
@@ -169,6 +252,7 @@ export class Rooms {
     const player = this.#player(room.players.length, join);
     room.players.push(player);
     room.touched = this.#now();
+    this.#store(room);
     return { room, player };
   }
 
@@ -199,6 +283,7 @@ export class Rooms {
     room.touched = this.#now();
     if (room.players.length === 0) this.#rooms.delete(room.code);
     else if (room.host === player) room.host = room.players[0];
+    this.#store(room);
   }
 
   /** Binds a lobby to another Bell: a party that missed its gate carries over (C4 `refused` "gate"). */
@@ -206,6 +291,7 @@ export class Rooms {
     if (room.state !== "lobby" || room.bell === null) return;
     room.bell = bell;
     room.touched = this.#now();
+    this.#store(room);
   }
 
   /** Lobby to running. From here on nobody can join. */
@@ -213,6 +299,7 @@ export class Rooms {
     room.state = "running";
     room.runId = runId;
     room.touched = this.#now();
+    this.#store(room);
   }
 
   /** Running to ended. The room stays readable for a while, then expires. */
@@ -229,6 +316,7 @@ export class Rooms {
       const keep = room.state === "lobby" ? LOBBY_IDLE_MS : room.state === "ended" ? ENDED_KEEP_MS : Infinity;
       if (now - room.touched >= keep) {
         this.#rooms.delete(room.code);
+        this.#store(room);
         gone.push(room);
       }
     }

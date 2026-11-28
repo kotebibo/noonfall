@@ -62,4 +62,11 @@ export const config = {
    */
   seedSecretNext: process.env.SEED_SECRET_NEXT ?? "",
   seedSecretFrom: Number(process.env.SEED_SECRET_FROM ?? 0),
+  /**
+   * The nightly backup (T-060): the folder it is written to (off when empty), the hour (UTC) it
+   * runs at, and the command that ships the folder to object storage (BACKUP_DIR set to it).
+   */
+  backupDir: process.env.BACKUP_DIR ?? "",
+  backupHour: Number(process.env.BACKUP_HOUR ?? 3),
+  backupCommand: process.env.BACKUP_COMMAND ?? "",
 };
