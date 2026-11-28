@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "08eeb4e586e6151eba7278fa71e5b8d85c79c9cf904efdd695a428d73a85d72b"
+const GOLDEN_HASH := "bcbc5197faeae27507290dd93a3a907fd26c108534525613fd3ff13655632072"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -487,7 +487,7 @@ func _test_descent_results() -> void:
 	var res := sim.result()
 	_eq(String(res["outcome"]), "running", "a new run is running")
 	_eq(res["items"], [], "no mintable items in the slice yet")
-	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death", "curses", "rifts", "shards", "portals", "contribution", "idle", "goods"]
+	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death", "curses", "rifts", "shards", "portals", "contribution", "idle", "goods", "marks", "rites", "rawServed"]
 	keys.sort()
 	var entries: Array = res["delvers"]
 	_eq(entries.size(), 3, "one entry per delver")
@@ -2924,8 +2924,8 @@ func _test_deal_vectors() -> void:
 func _test_margin_hits() -> void:
 	var b := Margin.band(1)
 	_eq([int(b["heavy"]), int(b["entry_level"]), int(b["level_cap"]), int(b["best_grade"])], [52, 2, 3, 7], "band I: heavy 52, levels 2 to 3, essences to grade 7")
-	_eq(Margin.legal_essences(b), ["burrow_gnome", "cairn_golem", "goblin", "goblin_slinger", "gravefiend", "mimic", "orc_shaman", "razorhound",
-			"saurian_scout", "slime", "yeti"] as Array[String], "band I: every essence of grade 9 to 7; Hoarfang's rates 6: band II")
+	_eq(Margin.legal_essences(b), ["burrow_gnome", "cairn_golem", "charnel_golem", "goblin", "goblin_slinger", "gravefiend", "hollow_mail", "mimic",
+			"orc_shaman", "ossuary_knight", "razorhound", "saurian_scout", "slime", "yeti"] as Array[String], "band I: every essence of grade 9 to 7; Hoarfang's rates 6: band II")
 	_eq(Margin.classes(), ["caster", "mender", "ranger", "striker", "vanguard"] as Array[String], "the test set covers all five classes")
 	for cls in Margin.classes():
 		var id := "%s_b1" % cls
@@ -6080,6 +6080,126 @@ func _test_stele() -> void:
 	cool.monsters.clear()
 	var cr := _of(_at_stele(cool, 30), "stele_refused")
 	_check(cr.size() == 1 and String(cr[0]["why"]) == "cooldown", "with the favoured rift's bit set it is refused")
+
+
+## The Forsworn Curse (Rift - Sanguine Bastion): a stack per monster hit taken, blocked too, to 15;
+## 90, 80, 70% damage dealt at 5, 10, 15; a font removes 5, once per delver; leaving with 15 keeps
+## the Forsworn Mark (STR -3, BON -3), reported in C11 marks; a sheet's marks apply their packet.
+func _test_forsworn() -> void:
+	var rifts := Content.table("rifts")
+	rifts["test_forsworn"] = {"number": 903, "name": "Test", "kind": "sealed", "floor": 1, "band": 1, "time_limit": 100000,
+		"arena": {"w": 480, "h": 288}, "starts": [{"x": 100, "y": 144}], "fields": ["forsworn"],
+		"monsters": [{"kind": "training_dummy", "x": 400, "y": 144, "role": "warden"}, {"kind": "goblin", "x": 200, "y": 144, "role": "normal"}]}
+	var sim := Sim.create({"seed": _seed(40), "rift": 903, "party": _party(["vanguard_b1"] as Array[String])})
+	rifts.erase("test_forsworn")
+	sim.rift = sim.rift.duplicate(true)
+	sim.rift["map"] = {"devices": [{"id": "well", "kind": "font", "x": 6, "y": 9}]}
+	var d := sim.delvers[0]
+	var gob: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "goblin")[0]
+	var dummy: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	var clean := sim._hit_monster(d, dummy, 100)
+	for _k in 4:
+		sim.hurt_delver(d, 1, gob, "slashing", "light")
+		d.hp = d.max_hp
+	_eq([d.forsworn, sim.curse_stage(d)], [4, 0], "four hits: 4 stacks, still clean")
+	d.guarding = true
+	d.aim = Geo.heading(d.x, d.y, gob.x, gob.y)
+	sim.hurt_delver(d, 1, gob, "slashing", "light")
+	d.guarding = false
+	_eq([d.forsworn, sim.curse_stage(d)], [5, 1], "a blocked hit counts too: Marked at 5")
+	_eq(sim._hit_monster(d, dummy, 100), clean * 90 / 100, "Marked: 90% of the damage dealt")
+	sim._lose_hp(d, 3, -1, "poison", true)
+	_eq(d.forsworn, 5, "damage over time adds none")
+	d.x = (6 * Grid.TILE + 8) << 16
+	d.y = (9 * Grid.TILE + 8) << 16
+	sim.monsters.clear()
+	for _k in 30:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(d.forsworn, 0, "30 ticks at the font: 5 stacks off")
+	d.forsworn = 3
+	for _k in 31:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(d.forsworn, 3, "each font serves each delver once")
+	var str_before := d.stat("STR")
+	var bon_before := d.stat("BON")
+	d.forsworn = 15
+	sim._forsworn_leave(d)
+	_eq([d.marks_run, d.stat("STR"), d.stat("BON"), d.forsworn], [["forsworn"], str_before - 3, bon_before - 3, 0],
+			"leaving with 15 keeps the Forsworn Mark: STR -3, BON -3")
+	_eq(sim.result()["delvers"][0]["marks"], ["forsworn"], "C11 marks names it")
+	var marked := _bare("vanguard_b1")
+	marked["marks"] = ["forsworn"]
+	_eq(Sheet.check(marked), "", "a sheet may hold marks")
+	_eq(Delver.from_sheet(0, marked).stat("STR"), Delver.from_sheet(0, _bare("vanguard_b1")).stat("STR") - 3, "and plays with the packet")
+	marked["marks"] = ["nonsense"]
+	_check(not Sheet.check(marked).is_empty(), "an unknown mark is refused")
+
+
+## Sanguine Bastion's monsters (Family - Constructs, Family - Undead): the Hollow Mail's Rewind (once,
+## back to its health 300 ticks before, a quarter of its maximum at most), the Charnel Golem's acid on
+## melee attackers, the Ossuary Knight's three orders; and their essences' skills.
+func _test_keep_monsters() -> void:
+	var sim := _arena_sheets([_bare("vanguard_b1")], [{"x": 100, "y": 144}], [{"kind": "hollow_mail", "x": 130, "y": 144, "role": "normal"},
+			{"kind": "charnel_golem", "x": 160, "y": 100, "role": "normal"}])
+	var d := sim.delvers[0]
+	var mail: Monster = sim.monsters.filter(func(k: Monster) -> bool: return k.kind == "hollow_mail")[0]
+	var golem: Monster = sim.monsters.filter(func(k: Monster) -> bool: return k.kind == "charnel_golem")[0]
+	_eq([mail.max_hp, int(mail.def["pr"]), mail.affinity("blunt"), mail.affinity("slashing")], [110, 50, 150, 50], "Hollow Mail: 110 HP, PR 50, blunt 150, slashing 50")
+	mail.hp_log = [80]
+	mail.hp = 31
+	sim._hit_monster(d, mail, 10)
+	_check(mail.rewound and _of(sim.events, "health_rewind").size() == 1, "worked: under 33, it rewinds once")
+	mail.rewound = false
+	mail.hp_log = [80]
+	mail.hp = 30
+	sim._after_monster_hit(d, mail, 1, true)
+	_eq(mail.hp, 30 + 110 / 4, "worked: from 30 toward 80, gaining at most 110 / 4 = 27: 57")
+	d.hp = d.max_hp
+	var hp := d.hp
+	sim._hit_monster(d, golem, 10)
+	_eq(hp - d.hp, 3, "a melee hit on the Charnel Golem costs the striker 3 fixed")
+	hp = d.hp
+	sim._hit_monster(d, golem, 10)
+	_eq(hp - d.hp, 0, "once per 60 ticks")
+	var knights: Array = []
+	for k in 12:
+		var r: Dictionary = (Content.table("rifts")["rimehollow"] as Dictionary).duplicate(true)
+		r["map"]["packs"] = {"hall": [{"kind": "ossuary_knight", "count": 1}], "den": []}
+		Content.table("rifts")["test_keep"] = r
+		r["number"] = 904
+		var ks := Sim.create({"seed": _seed(50 + k), "rift": 904, "party": _party(["vanguard_b1"] as Array[String])})
+		Content.table("rifts").erase("test_keep")
+		for m in ks.monsters:
+			if m.kind == "ossuary_knight":
+				knights.append(m.order)
+	_check(knights.has("red") and knights.has("white") and knights.has("grey"), "Ossuary Knights come in three orders, seeded (%s)" % str(knights))
+	# The essences' skills.
+	var s := _bare("vanguard_b1")
+	s["essences"] = [{"slot": 0, "id": "ossuary_knight", "colour": "grey", "grade": 7}]
+	s["level"] = 2
+	var arena := _arena_sheets([s], [{"x": 100, "y": 144}], [{"kind": "goblin", "x": 115, "y": 144, "role": "normal"}])
+	var w := arena.delvers[0]
+	_eq(String(w.bar[0]["active"]["id"]), "bone_ward", "the grey Ossuary Knight Essence binds Bone Ward")
+	var g: Monster = arena.monsters[0]
+	w.hp = w.max_hp
+	hp = w.hp
+	arena.hurt_delver(w, 100, g, "slashing", "light")
+	var full := hp - w.hp
+	w.hp = w.max_hp
+	_press_bar(arena, 0)
+	hp = w.hp
+	arena.hurt_delver(w, 100, g, "slashing", "light")
+	_eq(hp - w.hp, full * 70 / 100, "Bone Ward: the next hit loses 30%")
+	w.hp = w.max_hp
+	hp = w.hp
+	arena.hurt_delver(w, 100, g, "slashing", "light")
+	_eq(hp - w.hp, full, "and then it ends")
+	_eq(Budget.audit(s, 1), "", "every new essence nets its grade's budget")
+	for id: String in ["hollow_mail", "charnel_golem", "ossuary_knight"]:
+		var t := _bare("vanguard_b1")
+		t["essences"] = [{"slot": 0, "id": id, "colour": String(Content.essence(id)["colours"][0]), "grade": int(Content.essence(id)["grade"])}]
+		t["level"] = 2
+		_eq(Budget.audit(t, 1), "", id + " essence passes the audit")
 
 
 func _test_taunt() -> void:

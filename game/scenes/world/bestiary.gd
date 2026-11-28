@@ -216,8 +216,12 @@ func _boss(id: String) -> void:
 		var move := strip.trim_prefix("boss/%s_" % id)
 		if not move in ["idle", "walk", "death", "stagger"] and not moves.has(move):
 			moves.append(move)
-	var big := SpriteBank.frame_size("boss/%s_idle" % id).y > 64
+	var frame_h := float(SpriteBank.frame_size("boss/%s_idle" % id).y)
+	var big := frame_h > 64.0
 	var at := Vector2(150, 230 if big else 210)
+	# The small walk, stagger and death below: a 64 px boss at 3/4, a bigger one at 64 px tall.
+	var small := 0.75 if not big else 64.0 / frame_h
+	var gap := 50.0 if not big else 64.0
 	var s := _actor(id, at)
 	var target := _delver("human", "vanguard", at + Vector2(TARGET_DX, 0), TARGET_ID)
 	target.set_meta("aim", 128)
@@ -231,10 +235,11 @@ func _boss(id: String) -> void:
 	for k in extras.size():
 		var strip := "boss/%s_%s" % [id, extras[k]]
 		if SpriteBank.has(strip):
-			var e := _actor(id, Vector2(330 + k * 50 if not big else 300 + k * 60, 340))
-			e.scale = Vector2.ONE * (0.5 if big else 0.75)
+			var x := (330.0 if not big else 300.0) + float(k) * gap
+			var e := _actor(id, Vector2(x, 340))
+			e.scale = Vector2.ONE * small
 			_slots.append({"sprite": e, "strip": strip, "mode": "loop", "offset": 0.0})
-			_label(extras[k], Vector2(330 + k * 50 if not big else 300 + k * 60, 352), Pal.IRON, false, true)
+			_label(extras[k], Vector2(x, 352), Pal.IRON, false, true)
 
 
 func _strips_of(prefix: String) -> Array[String]:
