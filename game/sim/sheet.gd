@@ -214,7 +214,7 @@ static func _check_items(value: Variant) -> String:
 
 ## C9 M3: a worn piece names a slot its entry can fill, at most one entry a slot; a pattern is one of
 ## its entry's, with a tier of 1 to 5; wear is a count; asset only on a piece of tier 2 or more or a
-## relic, riftkey or phial; essence and colour only on a phial; rift only on a riftkey.
+## relic, riftkey or phial; essence and colour only on a phial; rift only on a riftkey or a lordstone.
 ## Kinds that are assets at any tier (C16): relics, riftkeys and filled phials.
 const ASSET_KINDS: Array[String] = ["relic", "riftkey", "phial", "regalia", "lordstone"]
 
@@ -242,6 +242,6 @@ static func _check_piece(entry: Dictionary, slots: Dictionary) -> String:
 		return "an asset on an item that cannot be one"
 	if (entry.has("essence") or entry.has("colour")) and String(item.get("kind", "")) != "phial":
 		return "an orb outside a phial"
-	if entry.has("rift") and String(item.get("kind", "")) != "riftkey":
-		return "a rift outside a riftkey"
+	if entry.has("rift") and not ["riftkey", "lordstone"].has(String(item.get("kind", ""))):
+		return "a rift outside a riftkey or a lordstone"
 	return ""
