@@ -64,7 +64,7 @@ export function kindOf(id: string): string | undefined {
 }
 
 /** Stack kinds: counted goods (C16: consumables, tools, materials, scrolls, empty phials). */
-const STACK_KINDS = new Set(["consumable", "draught", "tool", "material", "scroll", "phial"]);
+const STACK_KINDS = new Set(["consumable", "draught", "tool", "material", "scroll", "phial", "offering"]);
 
 /** True for an id that is held as a stack (`{id, count}`). */
 export function isStack(id: string): boolean {
@@ -166,6 +166,7 @@ export function assayPrice(good: GoodSpec, bell: number): number {
   const e = entry(good.id);
   if (!e) return 0;
   if (e.kind === "relic") return num(e.assay);
+  if (e.kind === "offering") return gradeShard(num(e.grade, 8)) ?? 100;
   if (e.kind === "material") return gradeShard(num(e.grade)) ?? Math.floor(listPrice(good) / 2);
   if (e.kind === "riftkey") {
     const grade = wardenGrade(good.rift);

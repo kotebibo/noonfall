@@ -568,7 +568,7 @@ export class Relay {
       // A pool room's lock names its pool, so the program checks the party and the band (CR-004).
       // Read once, before the lock; a seam that cannot answer refuses the start.
       try {
-        poolId = room.practice || bell !== null ? undefined : this.#seam().roomPool?.(room.code)?.poolId;
+        poolId = room.practice || room.ladder || bell !== null ? undefined : this.#seam().roomPool?.(room.code)?.poolId;
       } catch (err) {
         this.#send(by, { t: "refused", reason: `the room's pool could not be read: ${(err as Error).message}` });
         return;
@@ -711,6 +711,7 @@ export class Relay {
           ...(bell !== null ? { bell, bellOffset, floor: room.floor, riftCooldown, salted: run.salted, tether: run.tether, partySeed: partySeedBytes!.toString("hex") } : {}),
           ...(poolId ? { poolId } : {}),
           practice: room.practice,
+          ...(room.ladder ? { ladder: true } : {}),
           seed,
           seedCommit,
           players: roster.map((player, slot) => ({
@@ -720,7 +721,7 @@ export class Relay {
             wallet: player.wallet,
           })),
           sheets,
-          startedAt: new Date().toISOString(),
+          startedAt: new Date(this.#wall()).toISOString(),
         });
       } catch (err) {
         this.#send(by, { t: "refused", reason: `could not persist the run: ${(err as Error).message}` });
