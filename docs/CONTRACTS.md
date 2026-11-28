@@ -547,7 +547,7 @@ Checks, in order, with the error each raises:
 - `roll_character` creates a v2 `Character` of 600 bytes.
 - Every instruction that reads a `Character` accepts 440 bytes (v1) or 600 (v2). `begin_descent` and `record_descent` need v2 (`NeedsMigration`); the server sends `migrate_character` first, in the same transaction where it fits.
 - `record_descent` takes DescentRecord v2 (C11). After the M1 checks, in order: `bell_id` is 0 or above `last_bell` (`StaleBell`), and when above, `bells_entered` + 1 and `last_bell` = `bell_id` (this replaces v1's `bells`); `portals` sets no bit already in `first_portals` (`PortalTwice`); `curses` is 0 or 15 to 30 (`InvalidCurses`) and becomes `curse_stacks`; `rifts` is empty when `bell_id` is 0, each rift is 1 to 31 (`InvalidRift`) and at least `RIFT_REOPEN_BELLS` after its `rift_bells` entry (`RiftTooSoon`), and its entry becomes `bell_id`. `DescentRecorded` gains `bell_id`.
-- `choose_class` already takes classes 1 to 5 (CR-003); T-065 adds the Mender and Caster tests.
+- `choose_class` takes classes 1 to `Config.max_class` (CR-003 as decided); T-065 adds the Mender and Caster tests, and the authority raises `max_class` to 5 with `set_max_class(5)` once T-054's Mender and Caster are on main.
 
 **Constants:** `BELL_SEED` `"bell"`, `BELL_SECONDS` 1,800, `BELL_REVEAL_SECONDS` 1,800 (after the ring), `CHARACTER_V1_SIZE` 440, `CHARACTER_V2_SIZE` 600, `MAX_OPEN_RIFT` 31, `RIFT_REOPEN_BELLS` 4 (a rift entered at Bell b may be entered again from b + 4), `CURSE_PERSIST` 15, `CURSE_LIMIT` 30.
 
