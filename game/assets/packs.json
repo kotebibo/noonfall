@@ -371,13 +371,15 @@
    ]
   },
   "fam_aberrations": {
-   "bytes": 67194,
+   "bytes": 79379,
    "files": [
     "res://assets/sprites/fx/aegis_wisp_dome.png",
     "res://assets/sprites/fx/aegis_wisp_lance.png",
-    "res://assets/sprites/fx/blank_idol_bolt_dark.png",
+    "res://assets/sprites/fx/gorgon_stone_crust.png",
+    "res://assets/sprites/fx/gorgon_stone_gaze.png",
     "res://assets/sprites/fx/gorgon_viper_spit.png",
-    "res://assets/sprites/fx/hag_gaze_bolt.png",
+    "res://assets/sprites/fx/jinx_sovereign_evil_eye.png",
+    "res://assets/sprites/fx/jinx_sovereign_ill_fortune.png",
     "res://assets/sprites/fx/wailwing_wail.png",
     "res://assets/sprites/monster/aegis_wisp_attack.png",
     "res://assets/sprites/monster/aegis_wisp_attack2.png",
@@ -462,10 +464,11 @@
    ]
   },
   "fam_constructs": {
-   "bytes": 89555,
+   "bytes": 91929,
    "files": [
     "res://assets/sprites/fx/blank_idol_bolt_fire.png",
     "res://assets/sprites/fx/homunculus_flask.png",
+    "res://assets/sprites/fx/marionettist_puppets.png",
     "res://assets/sprites/fx/mimic_tongue.png",
     "res://assets/sprites/monster/blank_idol_attack.png",
     "res://assets/sprites/monster/blank_idol_death.png",
@@ -506,9 +509,10 @@
    ]
   },
   "fam_fey": {
-   "bytes": 31278,
+   "bytes": 31866,
    "files": [
     "res://assets/sprites/fx/dryad_thornbind.png",
+    "res://assets/sprites/fx/hag_gaze_bolt.png",
     "res://assets/sprites/monster/burrow_gnome_attack.png",
     "res://assets/sprites/monster/burrow_gnome_death.png",
     "res://assets/sprites/monster/burrow_gnome_idle.png",
@@ -569,8 +573,9 @@
    ]
   },
   "fam_goblins": {
-   "bytes": 21985,
+   "bytes": 32658,
    "files": [
+    "res://assets/sprites/fx/goblin_hornblower_horn.png",
     "res://assets/sprites/fx/goblin_keg.png",
     "res://assets/sprites/monster/goblin_hornblower_attack.png",
     "res://assets/sprites/monster/goblin_hornblower_death.png",
@@ -662,11 +667,13 @@
    ]
   },
   "fam_seaborn": {
-   "bytes": 120748,
+   "bytes": 161174,
    "files": [
+    "res://assets/sprites/fx/brinefather_brine_breath.png",
     "res://assets/sprites/fx/brinefather_maelstrom.png",
     "res://assets/sprites/fx/rotgull_serpent_bile.png",
     "res://assets/sprites/fx/rotgull_serpent_feather.png",
+    "res://assets/sprites/fx/siren_queen_song.png",
     "res://assets/sprites/monster/brinefather_attack.png",
     "res://assets/sprites/monster/brinefather_attack2.png",
     "res://assets/sprites/monster/brinefather_death.png",
@@ -746,9 +753,10 @@
    ]
   },
   "fx_more": {
-   "bytes": 17500,
+   "bytes": 17837,
    "files": [
     "res://assets/sprites/fx/blank_idol_bolt_cold.png",
+    "res://assets/sprites/fx/blank_idol_bolt_dark.png",
     "res://assets/sprites/fx/blank_idol_bolt_earth.png",
     "res://assets/sprites/fx/blank_idol_bolt_holy.png",
     "res://assets/sprites/fx/blank_idol_bolt_lightning.png",
