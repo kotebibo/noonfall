@@ -1,0 +1,280 @@
+{
+ "atlas": "iron_barrow_atlas.png",
+ "tile": [
+  16,
+  16
+ ],
+ "columns": 8,
+ "rows": 5,
+ "view": "three-quarter top-down",
+ "label": "Iron Barrow",
+ "region": "The Iron Barrow",
+ "where": "Floor 1 rift, the foundry-tomb",
+ "cells": {
+  "floor_0": {
+   "col": 0,
+   "row": 0,
+   "role": "floor variant; all floor tiles are seamless with each other and with themselves"
+  },
+  "floor_1": {
+   "col": 1,
+   "row": 0,
+   "role": "floor variant with pebbles"
+  },
+  "floor_2": {
+   "col": 2,
+   "row": 0,
+   "role": "floor variant with a crack"
+  },
+  "floor_3": {
+   "col": 3,
+   "row": 0,
+   "role": "floor variant, patchy"
+  },
+  "floor_rubble_0": {
+   "col": 4,
+   "row": 0,
+   "role": "floor with fallen rock"
+  },
+  "floor_rubble_1": {
+   "col": 5,
+   "row": 0,
+   "role": "floor with fallen rock"
+  },
+  "floor_detail_0": {
+   "col": 6,
+   "row": 0,
+   "role": "floor with a light pool (cave) or frozen puddle (rimehollow)",
+   "is": "rust_stain"
+  },
+  "floor_detail_1": {
+   "col": 7,
+   "row": 0,
+   "role": "floor with a long crack",
+   "is": "drag_marks"
+  },
+  "wall_top_0": {
+   "col": 0,
+   "row": 1,
+   "role": "wall top, interior; seamless"
+  },
+  "wall_top_1": {
+   "col": 1,
+   "row": 1,
+   "role": "wall top, interior; seamless"
+  },
+  "wall_top_2": {
+   "col": 2,
+   "row": 1,
+   "role": "wall top, interior; seamless"
+  },
+  "wall_face_0": {
+   "col": 3,
+   "row": 1,
+   "role": "south-facing wall face, 16 px tall, tiles along x"
+  },
+  "wall_face_1": {
+   "col": 4,
+   "row": 1,
+   "role": "wall face variant"
+  },
+  "wall_face_crack": {
+   "col": 5,
+   "row": 1,
+   "role": "wall face with a crack"
+  },
+  "wall_face_detail": {
+   "col": 6,
+   "row": 1,
+   "role": "wall face with crystals (cave) or icicles (rimehollow)",
+   "is": "rust_runs"
+  },
+  "wall_top_detail": {
+   "col": 7,
+   "row": 1,
+   "role": "wall top with crystal growth (cave) or snow cap (rimehollow)",
+   "is": "rusted_rivets"
+  },
+  "outer_tl": {
+   "col": 0,
+   "row": 2,
+   "role": "wall top, floor to the north and west (rounded corner)"
+  },
+  "outer_tr": {
+   "col": 1,
+   "row": 2,
+   "role": "wall top, floor to the north and east"
+  },
+  "outer_bl": {
+   "col": 2,
+   "row": 2,
+   "role": "wall face, floor to the west (end of a face run)"
+  },
+  "outer_br": {
+   "col": 3,
+   "row": 2,
+   "role": "wall face, floor to the east"
+  },
+  "inner_tl": {
+   "col": 4,
+   "row": 2,
+   "role": "wall top whose only floor neighbour is diagonal north-west"
+  },
+  "inner_tr": {
+   "col": 5,
+   "row": 2,
+   "role": "diagonal north-east"
+  },
+  "inner_bl": {
+   "col": 6,
+   "row": 2,
+   "role": "diagonal south-west"
+  },
+  "inner_br": {
+   "col": 7,
+   "row": 2,
+   "role": "diagonal south-east"
+  },
+  "edge_n": {
+   "col": 0,
+   "row": 3,
+   "role": "wall top, floor to the north"
+  },
+  "edge_e": {
+   "col": 1,
+   "row": 3,
+   "role": "wall top, floor to the east"
+  },
+  "wall_top_deep": {
+   "col": 2,
+   "row": 3,
+   "role": "wall top, shaded, for the interior of thick walls"
+  },
+  "edge_w": {
+   "col": 3,
+   "row": 3,
+   "role": "wall top, floor to the west"
+  },
+  "floor_shadow_s": {
+   "col": 4,
+   "row": 3,
+   "role": "overlay for floor just south of a wall face (top band)"
+  },
+  "floor_shadow_e": {
+   "col": 5,
+   "row": 3,
+   "role": "overlay for floor just east of a wall (left band)"
+  },
+  "floor_shadow_se": {
+   "col": 6,
+   "row": 3,
+   "role": "overlay for both"
+  },
+  "floor_dark": {
+   "col": 7,
+   "row": 3,
+   "role": "dark floor for unlit regions"
+  },
+  "doorway_open": {
+   "col": 0,
+   "row": 4,
+   "role": "doorway in a wall face; passable"
+  },
+  "doorway_closed": {
+   "col": 1,
+   "row": 4,
+   "role": "doorway, closed (grate or ice gate)"
+  },
+  "portal_floor_0": {
+   "col": 2,
+   "row": 4,
+   "role": "portal ring, frame 0 of 2"
+  },
+  "portal_floor_1": {
+   "col": 3,
+   "row": 4,
+   "role": "portal ring, frame 1 of 2"
+  },
+  "crystal_3": {
+   "col": 4,
+   "row": 4,
+   "role": "prop on transparent: three-point cluster",
+   "is": "anvil"
+  },
+  "crystal_5": {
+   "col": 5,
+   "row": 4,
+   "role": "prop on transparent: five-point cluster",
+   "is": "ingot_stack"
+  },
+  "spike": {
+   "col": 6,
+   "row": 4,
+   "role": "prop on transparent: stalagmite or ice spike",
+   "is": "chain_coil"
+  },
+  "pebbles": {
+   "col": 7,
+   "row": 4,
+   "role": "prop on transparent: pebbles or a snow drift",
+   "is": "slag"
+  }
+ },
+ "props": {
+  "lodestone": {
+   "file": "iron_barrow_lodestone.png",
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 3,
+   "fps": 4,
+   "loop": true,
+   "kind": "hazard",
+   "frame_names": [
+    "idle",
+    "hum_0",
+    "hum_1"
+   ],
+   "note": "drags every delver in the room 48 px every 450 ticks; hum frames play for the 30-tick warning"
+  },
+  "anvil_rite": {
+   "file": "iron_barrow_anvil_rite.png",
+   "frame": [
+    24,
+    20
+   ],
+   "frames": 2,
+   "fps": 1,
+   "loop": false,
+   "kind": "prop",
+   "frame_names": [
+    "ready",
+    "struck"
+   ],
+   "note": "the Anvil Rite: one-time, per character"
+  },
+  "rite_basin": {
+   "file": "iron_barrow_rite_basin.png",
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 2,
+   "fps": 1,
+   "loop": false,
+   "kind": "prop",
+   "frame_names": [
+    "dry",
+    "filled"
+   ],
+   "note": "the second rite; dry in a sealed rift"
+  }
+ },
+ "usage": [
+  "Same layout and cell names as lantern_caves_atlas.json: draw floor first, then wall pieces and overlays.",
+  "wall_face goes in the southmost row of a wall mass, wall_top everywhere else.",
+  "portal_floor_0 and portal_floor_1 alternate at 4 fps.",
+  "The four prop cells (crystal_3, crystal_5, spike, pebbles) are this atlas's own props: see 'is' in each."
+ ]
+}

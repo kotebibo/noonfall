@@ -1,127 +1,246 @@
 extends Node
-## Entry point. Shows a plain title menu and starts a run on a RunDriver. The foundation
-## offers offline play (solo, or a party of three with bots in the other slots); the online
-## lobby plugs in here as another menu entry that hands over a LockstepClient.
+## Entry point and navigation between the screens: the title, the character screen (roll,
+## reveal, class, sheet and training, epitaph), the online lobby, a run (world, input, HUD) and
+## the after-run screens, which hand back to the character screen or the title.
+##
+## Command line (after `--`), for smoke tests and screenshots:
+##   --autostart                  a party of three pilots plays the training yard and quits with the result
+##   --screen title|character|lobby|run|bestiary   a screen to open at boot (run: the training yard;
+##                                bestiary: every monster, boss and effect, which on the web
+##                                fetches the art packs: a check of the web build's packs)
+##   --fixture <state>            the offline mock with a canned character: none, rolled, dealt, alive,
+##                                trained, descent, dead
+##   --mock | --live              force the offline mock, or the live character routes (by default the
+##                                client asks the server at boot and uses the mock when it has no routes)
+##   --autopilot                  the local slot is played by a pilot too (in an online run as well:
+##                                the reference pilot, Pilot.decide, for soak runs and screenshots)
+##   --bots                       a party of three in the training yard
+##   --fast <n>                   steps the simulation n times faster (presentation is unchanged)
+##   --run-fixture <status>       the after-run screens read a canned run (verified, rejected, void,
+##                                pending, writing) instead of the relay: to look at every verdict
+##   --shot <file.png> [--shot-delay <s>] [--shot-tick <n>]   saves a screenshot after s seconds, or
+##                                once the run reaches tick n, and quits (needs a window: headless
+##                                draws nothing, so it only quits)
 
 const KITS: Array[String] = ["vanguard", "striker", "ranger"]
 
 var _restore_on_boot: bool = true
 var _run: Node = null
-var _kit_index: int = 1
+var _layer: CanvasLayer = null      # the screen shown when no run is (title, character, lobby)
+var _character: Dictionary = {}     # the newest character view, for the title's chip
 
 
 func _ready() -> void:
-	# `-- --autostart` plays a party of three pilots with no input and quits with the result:
-	# a smoke test of the whole offline path. Add `--shot <file.png>` (not headless) to save a
-	# screenshot two seconds in.
+	UiKit.install_font_fallbacks()
 	var args := OS.get_cmdline_user_args()
+	var fast := args.find("--fast")
+	if fast >= 0 and fast + 1 < args.size():
+		Engine.physics_ticks_per_second = 30 * int(args[fast + 1])
+		Engine.max_physics_steps_per_frame = 64
 	if args.has("--autostart"):
 		var driver := LocalDriver.new()
 		driver.autopilot = true
 		driver.ended.connect(func(result: Dictionary) -> void:
 			print("SMOKE RESULT ", JSON.stringify(result))
 			var cleared: bool = result["outcome"] == "clear" or int(result.get("clearTick", 0)) > 0
-			get_tree().quit(0 if cleared else 1))
+			_quit(0 if cleared else 1))
 		_begin_run(driver)
 		driver.start(KITS, 0, 0)
-		var shot := args.find("--shot")
-		if shot >= 0 and shot + 1 < args.size():
-			await get_tree().create_timer(2.0).timeout
-			get_viewport().get_texture().get_image().save_png(args[shot + 1])
+		_shot_later(args)
 		return
-	_show_menu()
+	# Live character routes or the offline mock: settled once, before any screen reads it.
+	await Characters.decide()
+	var fixture := args.find("--run-fixture")
+	if fixture >= 0 and fixture + 1 < args.size():
+		AfterRun.fixture = _run_fixture(args[fixture + 1])
+	var screen := args.find("--screen")
+	var which := args[screen + 1] if screen >= 0 and screen + 1 < args.size() else "title"
+	match which:
+		"character":
+			_open_character()
+		"lobby":
+			_open_lobby(OnlineLobby.Mode.HOST)
+		"run":
+			await _start_training(args.has("--bots"), args.has("--autopilot"))
+		"bestiary":
+			_clear_screen()
+			_layer = CanvasLayer.new()
+			add_child(_layer)
+			_layer.add_child(load("res://scenes/world/bestiary.tscn").instantiate())
+		_:
+			_show_title()
+	_shot_later(args)
 
 
-func _show_menu() -> void:
+func _shot_later(args: PackedStringArray) -> void:
+	var shot := args.find("--shot")
+	if shot < 0 or shot + 1 >= args.size():
+		return
+	var delay := 1.5
+	var at := args.find("--shot-delay")
+	if at >= 0 and at + 1 < args.size():
+		delay = float(args[at + 1])
+	var tick_at := args.find("--shot-tick")
+	if tick_at >= 0 and tick_at + 1 < args.size():
+		# The run's own clock: the same moment whatever the machine's load.
+		var want := int(args[tick_at + 1])
+		while _run_tick() < want:
+			await get_tree().process_frame
+		await get_tree().process_frame
+	else:
+		await get_tree().create_timer(delay, true, false, true).timeout
+	var image: Image = null if DisplayServer.get_name() == "headless" else get_viewport().get_texture().get_image()
+	if image != null and not image.is_empty():
+		image.save_png(args[shot + 1])
+	else:
+		print("--shot: nothing drawn to save (headless); run with a window for a screenshot")
+	_quit(0)
+
+
+## The tick of the run being shown, or -1 when there is none yet.
+func _run_tick() -> int:
+	if _run == null:
+		return -1
+	for child in _run.get_children():
+		if child is RunDriver and (child as RunDriver).sim != null:
+			return (child as RunDriver).sim.tick
+	return -1
+
+
+## Quits once the run's players have let go of their streams: the audio server drops a stopped
+## playback on its next mix, and a quit before that reports the music and ambience as leaked.
+func _quit(code: int) -> void:
+	_end_run()
+	_clear_screen()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1, true, false, true).timeout
+	get_tree().quit(code)
+
+
+# ---------------------------------------------------------------- screens
+
+func _clear_screen() -> void:
+	if _layer != null:
+		_layer.queue_free()
+		_layer = null
+
+
+func _end_run() -> void:
 	if _run != null:
 		_run.queue_free()
 		_run = null
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.position = Vector2(-110, -90)
-	box.custom_minimum_size = Vector2(220, 0)
-	box.add_theme_constant_override("separation", 6)
-	layer.add_child(box)
 
-	var title := Label.new()
-	title.text = "NOONFALL"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 32)
-	box.add_child(title)
 
-	var kit := Button.new()
-	kit.text = "Kit: %s" % KITS[_kit_index]
-	kit.pressed.connect(func() -> void:
-		_kit_index = (_kit_index + 1) % KITS.size()
-		kit.text = "Kit: %s" % KITS[_kit_index])
-	box.add_child(kit)
-
-	var solo := Button.new()
-	solo.text = "Training yard, solo"
-	solo.pressed.connect(func() -> void: _start_offline(layer, [KITS[_kit_index]]))
-	box.add_child(solo)
-
-	var party := Button.new()
-	party.text = "Training yard, party of three (bots)"
-	party.pressed.connect(func() -> void:
-		var kits: Array[String] = [KITS[_kit_index]]
-		for k in KITS:
-			if k != KITS[_kit_index]:
-				kits.append(k)
-		_start_offline(layer, kits))
-	box.add_child(party)
-
-	var host_button := Button.new()
-	host_button.text = "Host online room"
-	host_button.pressed.connect(func() -> void: _open_lobby(layer, OnlineLobby.Mode.HOST))
-	box.add_child(host_button)
-
-	var join_button := Button.new()
-	join_button.text = "Join by room code"
-	join_button.pressed.connect(func() -> void: _open_lobby(layer, OnlineLobby.Mode.JOIN))
-	box.add_child(join_button)
-
-	var hint := Label.new()
-	hint.text = "WASD move · mouse aim · left click attack\nright click guard · space dodge"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 10)
-	box.add_child(hint)
-	solo.grab_focus()
+func _show_title() -> void:
+	_end_run()
+	_clear_screen()
+	_layer = CanvasLayer.new()
+	add_child(_layer)
+	var title := TitleScreen.new()
+	_layer.add_child(title)
+	title.chosen.connect(_on_title_chosen)
+	title.refresh()
 	if _restore_on_boot:
 		_restore_on_boot = false
 		var saved: Dictionary = OnlineLobby.saved_room()
 		if not saved.is_empty():
-			_open_lobby(layer, OnlineLobby.Mode.JOIN, saved)
+			_open_lobby(OnlineLobby.Mode.JOIN, saved)
 
 
-func _open_lobby(menu_layer: Node, mode: int, saved: Dictionary = {}) -> void:
-	menu_layer.hide()
+func _on_title_chosen(what: String) -> void:
+	match what:
+		"character":
+			_open_character()
+		"training":
+			await _start_training(false, false)
+		"training_bots":
+			await _start_training(true, false)
+		"host":
+			_open_lobby(OnlineLobby.Mode.HOST)
+		"join":
+			_open_lobby(OnlineLobby.Mode.JOIN)
+
+
+func _open_character() -> void:
+	_end_run()
+	_clear_screen()
+	_layer = CanvasLayer.new()
+	add_child(_layer)
+	var screen := preload("res://scenes/character/character_screen.tscn").instantiate() as CharacterScreen
+	_layer.add_child(screen)
+	screen.closed.connect(_show_title)
+	screen.play_requested.connect(func() -> void: _start_training(false, false))
+
+
+func _open_lobby(mode: int, saved: Dictionary = {}) -> void:
+	_clear_screen()
+	_layer = CanvasLayer.new()
+	add_child(_layer)
 	var lobby := preload("res://scenes/lobby/lobby.tscn").instantiate() as OnlineLobby
 	lobby.configure(mode)
-	add_child(lobby)
+	_layer.add_child(lobby)
 	lobby.run_began.connect(func(client: LockstepClient) -> void:
-		menu_layer.queue_free()
-		lobby.queue_free()
+		_clear_screen()
 		client.run_closed.connect(func(_id: String, _ticks: int, _reason: String) -> void: OnlineLobby.forget_room(), CONNECT_ONE_SHOT)
-		_begin_run(client))
-	lobby.exited.connect(func() -> void:
-		lobby.queue_free()
-		menu_layer.show())
+		_begin_run(client, true, false, false))
+	lobby.exited.connect(_show_title)
 	if not saved.is_empty():
 		lobby.resume_room(saved)
 
 
-func _start_offline(menu_layer: Node, kits: Array[String]) -> void:
-	menu_layer.queue_free()
-	var driver := LocalDriver.new()
-	_begin_run(driver)
-	driver.start(kits, 0, 0)
+## The training yard. With a living character whose class is chosen, it plays that character's
+## sheet; otherwise a Baseline sheet. With the offline mock the run is written to the mock character.
+func _start_training(with_bots: bool, autopilot: bool) -> void:
+	var view: Dictionary = await Characters.living_character() if Characters.is_connected_to_wallet() or Characters.is_mock() else {}
+	_clear_screen()
+	var sheet: Variant = view.get("sheet")
+	var own := sheet is Dictionary and String(view.get("state", "")) == "alive"
+	if own:
+		var driver := SheetDriver.new()
+		driver.autopilot = autopilot
+		var sheets: Array = [sheet]
+		if with_bots:
+			for k in KITS:
+				if k != String(view.get("class", "")) and sheets.size() < 3:
+					sheets.append(Content.baseline(k + "_b1"))
+		var mock := Characters.is_mock() and AfterRun.fixture.is_empty()
+		_begin_run(driver, not AfterRun.fixture.is_empty(), not mock and AfterRun.fixture.is_empty(), mock)
+		if not driver.start_sheets(sheets, 0, 0):
+			return
+		if mock:
+			Characters.mock_begin_descent(String(view.get("asset", "")), "offline-%d" % Time.get_ticks_msec())
+		return
+	var local := LocalDriver.new()
+	local.autopilot = autopilot
+	var kits: Array[String] = ["vanguard"]
+	if with_bots:
+		kits = KITS.duplicate()
+	_begin_run(local, false, true, false)
+	local.start(kits, 0, 0)
 
 
-## Wires a world view, input and HUD to any RunDriver. The online lobby calls this too.
-func _begin_run(driver: RunDriver) -> void:
+## A canned GET /api/runs/:id answer for the screenshot harness (never used in a real run).
+static func _run_fixture(status: String) -> Dictionary:
+	var hex := "9f3a51c0de4b7e2a18c6d0f4b2a79e13c5d8e0f1a2b3c4d5e6f708192a3b4c5d"
+	var run := {"status": status, "practice": false, "inputHash": hex, "stateHash": hex.reverse(), "reason": null,
+		"chainStatus": "written", "records": ["5Kx9wQm2c8Hn4TfZr1PaVj7LdS3uYbE6GkN0oXqWiRt", "3Hn8sLp0QaZ2xV7mKc5JdT9wFbR4yE1uGoN6iPtYhXe"]}
+	match status:
+		"rejected":
+			run["reason"] = "Slot 2 reported a different state hash at tick 900: a desync."
+		"void":
+			run["reason"] = "The re-run could not replay the log: the server restarted during this run."
+			run["chainStatus"] = "written"
+			run["records"] = []
+		"writing":
+			run["status"] = "verified"
+			run["chainStatus"] = "writing"
+			run["chainError"] = "blockhash expired; retrying"
+	return run
+
+
+## Wires a world view, input and HUD to any RunDriver. The online lobby hands over its client.
+func _begin_run(driver: RunDriver, online: bool = false, practice: bool = true, mock_write: bool = false) -> void:
+	_end_run()
 	_run = Node.new()
 	add_child(_run)
 	_run.add_child(driver)
@@ -129,18 +248,24 @@ func _begin_run(driver: RunDriver) -> void:
 	_run.add_child(input)
 	var world := WorldView.new()
 	_run.add_child(world)
-	world.bind(driver, input)
+	var piloted := online and OS.get_cmdline_user_args().has("--autopilot")
+	world.bind(driver, null if piloted else input)
+	if piloted:
+		var steer := func(sim: Sim) -> void: driver.set_input(Pilot.decide(sim, driver.local_slot, 0))
+		driver.started.connect(steer)
+		driver.ticked.connect(steer)
 	# The lobby hands over an online driver during its first started signal.
 	if driver.sim != null:
 		world._on_started(driver.sim)
 	var hud := Hud.new()
+	hud.online = online
+	hud.practice = practice
+	hud.mock_write = mock_write
 	_run.add_child(hud)
 	hud.bind(driver)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if _run != null and event.is_action_pressed("ui_accept"):
-		for child in _run.get_children():
-			if child is RunDriver and not (child as RunDriver).is_running():
-				_show_menu()
-				return
+	hud.bind_world(world)
+	hud.after_run_closed.connect(func(target: String) -> void:
+		if target == "character":
+			_open_character()
+		else:
+			_show_title())

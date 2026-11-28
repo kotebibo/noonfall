@@ -1,0 +1,791 @@
+// An in-memory stand-in for a cluster running the noonfall program, for the server's tests.
+//
+// It takes real transactions (web3.js `Transaction`s, signatures checked), decodes each
+// instruction with the same declarations the builders use (instructions.ts), applies the
+// program's rules of contract C6 to accounts stored in their real byte layouts (layout.ts), and
+// raises the program's own error names. So a test of a route or hook runs the server's whole
+// path, from the builder to the decoder, and a refusal arrives as it would from the program.
+//
+// It runs one build of the program (FakeChainOptions.features, default the build the committed
+// IDL describes): the class gate of CR-003, the treasury, pool sim version and way out of CR-006,
+// and the Core asset accounts of CR-008 (Core itself is not run: the asset is only an address).
+//
+// What it simplifies: one block per transaction (every transaction moves the slot on by one),
+// SlotHashes lists every one of the last 512 slots (each slot's hash is made up), fees are not
+// charged and rent is a fixed debit. The deal is the real one, by the TypeScript port (deal.ts). The program's own tests (programs/noonfall/tests, LiteSVM) are what hold the real
+// rules; this is a test double for the server.
+
+import { createHash, randomBytes } from "node:crypto";
+import { Keypair, PublicKey, SystemInstruction, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
+import { ChainTxError, type ChainAdapter, type Memcmp, type ProgramAccount, type SendOptions } from "./adapter.ts";
+import { catalogue, type Catalogue } from "./catalogue.ts";
+import { creationSeed, dealCharacter, dealNumbers, loadTables, type Tables } from "./deal.ts";
+import { decodeInstruction, type InstructionDef } from "./instructions.ts";
+import {
+  ABANDON_SECONDS,
+  BAND_BEST_GRADE,
+  IDL_FEATURES,
+  MIN_MAX_CLASS,
+  WAY_OUT_SECONDS,
+  BAND_ENTRY_LEVEL,
+  BAND_LEVEL_CAP,
+  MAX_CLASS,
+  CLASS_OPEN,
+  ESSENCE_SLOTS,
+  MAX_PARTY_SIZE,
+  NAME_BYTES,
+  REVEAL_DELAY_SLOTS,
+  STAT_COUNT,
+  TRAINING_BP_PER_LEVEL,
+  assetAddress,
+  characterAddress,
+  configAddress,
+  decodeAccount,
+  encodeAccount,
+  errorCode,
+  levelForXp,
+  memberAddress,
+  partyAddress,
+  poolAddress,
+  walletRecordAddress,
+  zeroAccount,
+  type AccountName,
+  type Decoded,
+  type ProgramErrorName,
+  type ProgramFeatures,
+} from "./layout.ts";
+
+interface Stored {
+  lamports: bigint;
+  owner: PublicKey;
+  data: Buffer;
+}
+
+const RENT_PER_BYTE = 6_960n;
+const rent = (size: number): bigint => (128n + BigInt(size)) * RENT_PER_BYTE;
+const SLOT_HASHES_HELD = 512;
+const MIN_PARTIES = 4;
+const MIN_ENTRY_LAMPORTS = 1_000_000n;
+const MAX_RAKE_BPS = 2_000;
+const MAX_ATTEMPTS = 3;
+const CLEAR_WINDOW_SECONDS = 600n;
+
+class Refusal extends Error {
+  name_: ProgramErrorName;
+  constructor(name: ProgramErrorName) {
+    super(name);
+    this.name_ = name;
+  }
+}
+
+function refuse(name: ProgramErrorName): never {
+  throw new Refusal(name);
+}
+
+function require_(ok: boolean, name: ProgramErrorName): void {
+  if (!ok) refuse(name);
+}
+
+/** A failure that is not a program error code (a missing signature, a missing account). */
+class Fault extends Error {}
+
+function sha256(...parts: (Buffer | Uint8Array | string)[]): Buffer {
+  const h = createHash("sha256");
+  for (const part of parts) h.update(part);
+  return h.digest();
+}
+
+export interface FakeState {
+  slot: number;
+  clock: number;
+  authority: number[];
+  accounts: { address: string; lamports: string; owner: string; data: string }[];
+  signatures: string[];
+  /** The build the accounts were written by (absent: the IDL's). */
+  features?: ProgramFeatures;
+}
+
+export interface FakeChainOptions {
+  programId?: PublicKey;
+  authority?: Keypair;
+  catalogue?: Catalogue;
+  /** Unix seconds the clock starts at. */
+  now?: number;
+  /** Creates the Config account naming the authority (the program's `initialize`). Default true. */
+  initialize?: boolean;
+  /** The build it runs; default the one target/idl/noonfall.json describes. */
+  features?: ProgramFeatures;
+  /** The treasury the Config names in a build with one (CR-006); default a fresh key. */
+  treasury?: PublicKey;
+}
+
+export class FakeChain implements ChainAdapter {
+  readonly programId: PublicKey;
+  readonly cluster = "fake";
+  readonly authorityKeypair: Keypair;
+  readonly features: ProgramFeatures;
+  slot = 1_000;
+  clock: number;
+  /** Every transaction processed, in order: its signature and the instruction names. */
+  readonly history: { signature: string; instructions: string[]; signers: string[] }[] = [];
+  /** When set, the next `send` or `sendRaw` throws this before touching anything (an outage). */
+  failNext?: Error;
+  #accounts = new Map<string, Stored>();
+  #cat: Catalogue;
+  #tables?: Tables;
+
+  constructor(options: FakeChainOptions = {}) {
+    this.programId = options.programId ?? Keypair.generate().publicKey;
+    this.authorityKeypair = options.authority ?? Keypair.generate();
+    this.features = options.features ?? IDL_FEATURES;
+    this.#cat = options.catalogue ?? catalogue();
+    this.clock = options.now ?? 1_800_000_000;
+    this.airdrop(this.authorityKeypair.publicKey, 1_000_000_000_000n);
+    if (options.initialize !== false) {
+      this.#put(configAddress(this.programId), "Config", {
+        authority: this.authorityKeypair.publicKey, bump: 255, max_class: MIN_MAX_CLASS, treasury: options.treasury ?? Keypair.generate().publicKey, last_pool_id: 0n,
+      });
+    }
+  }
+
+  get authority(): PublicKey {
+    return this.authorityKeypair.publicKey;
+  }
+
+  // ------------------------------------------------------------ ChainAdapter
+
+  async getAccount(address: PublicKey): Promise<Buffer | null> {
+    const a = this.#accounts.get(address.toBase58());
+    return a && a.owner.equals(this.programId) ? Buffer.from(a.data) : null;
+  }
+
+  async getAccounts(addresses: PublicKey[]): Promise<(Buffer | null)[]> {
+    return Promise.all(addresses.map((a) => this.getAccount(a)));
+  }
+
+  async programAccounts(dataSize: number | undefined, filters: Memcmp[]): Promise<ProgramAccount[]> {
+    const out: ProgramAccount[] = [];
+    for (const [key, a] of this.#accounts) {
+      if (!a.owner.equals(this.programId) || (dataSize !== undefined && a.data.length !== dataSize)) continue;
+      if (filters.every((f) => a.data.subarray(f.offset, f.offset + f.bytes.length).equals(f.bytes))) out.push({ address: new PublicKey(key), data: Buffer.from(a.data) });
+    }
+    return out;
+  }
+
+  async balance(address: PublicKey): Promise<bigint> {
+    return this.#accounts.get(address.toBase58())?.lamports ?? 0n;
+  }
+
+  async recentBlockhash(): Promise<string> {
+    return Keypair.generate().publicKey.toBase58();
+  }
+
+  async send(instructions: TransactionInstruction[], _options: SendOptions = {}): Promise<string> {
+    const tx = new Transaction();
+    tx.add(...instructions);
+    tx.recentBlockhash = await this.recentBlockhash();
+    tx.feePayer = this.authority;
+    tx.sign(this.authorityKeypair);
+    return this.#process(tx);
+  }
+
+  cosign(tx: Transaction): void {
+    tx.partialSign(this.authorityKeypair);
+  }
+
+  async now(): Promise<number> {
+    return this.clock;
+  }
+
+  // ------------------------------------------------------------ what a wallet and a test do
+
+  /** What the RPC does with a transaction a wallet signed. */
+  async sendRaw(serialized: Buffer | Uint8Array): Promise<string> {
+    return this.#process(Transaction.from(serialized));
+  }
+
+  airdrop(address: PublicKey, lamports: bigint): void {
+    const a = this.#accounts.get(address.toBase58());
+    if (a) a.lamports += lamports;
+    else this.#accounts.set(address.toBase58(), { lamports, owner: SystemProgram.programId, data: Buffer.alloc(0) });
+  }
+
+  advanceSlots(n: number): void {
+    this.slot += n;
+  }
+
+  advanceClock(seconds: number): void {
+    this.clock += seconds;
+  }
+
+  /** Everything the fake holds, so a local chain outlives its process (the demo scripts of T-021). */
+  exportState(): FakeState {
+    return {
+      slot: this.slot,
+      clock: this.clock,
+      authority: Array.from(this.authorityKeypair.secretKey),
+      accounts: [...this.#accounts].map(([address, a]) => ({ address, lamports: String(a.lamports), owner: a.owner.toBase58(), data: a.data.toString("base64") })),
+      signatures: this.history.slice(-2_000).map((h) => h.signature),
+      features: this.features,
+    };
+  }
+
+  /** A fake holding what `exportState` returned. */
+  static fromState(state: FakeState, options: FakeChainOptions = {}): FakeChain {
+    const fake = new FakeChain({ features: state.features, ...options, authority: Keypair.fromSecretKey(Uint8Array.from(state.authority)), now: state.clock, initialize: false });
+    fake.slot = state.slot;
+    fake.#accounts = new Map(state.accounts.map((a) => [a.address, { lamports: BigInt(a.lamports), owner: new PublicKey(a.owner), data: Buffer.from(a.data, "base64") }]));
+    for (const signature of state.signatures) fake.history.push({ signature, instructions: [], signers: [] });
+    return fake;
+  }
+
+  /** Decodes one of the program's accounts (tests). */
+  read(name: AccountName, address: PublicKey): Decoded | undefined {
+    const a = this.#accounts.get(address.toBase58());
+    return a && a.owner.equals(this.programId) ? decodeAccount(name, a.data) : undefined;
+  }
+
+  /** Writes one of the program's accounts directly (tests that need a state the rules take long to reach). */
+  write(name: AccountName, address: PublicKey, value: Decoded): void {
+    this.#put(address, name, value);
+  }
+
+  /** The fake's slot hash: anything fixed per slot will do. */
+  slotHash(slot: number): Buffer {
+    return sha256("fake slot hash", Buffer.from(BigInt(slot).toString(16).padStart(16, "0"), "hex"));
+  }
+
+  // ------------------------------------------------------------ processing
+
+  async #process(tx: Transaction): Promise<string> {
+    if (this.failNext) {
+      const err = this.failNext;
+      this.failNext = undefined;
+      throw err;
+    }
+    if (!tx.verifySignatures(true)) throw new ChainTxError("signature verification failed");
+    const signers = new Set(tx.signatures.filter((s) => s.signature).map((s) => s.publicKey.toBase58()));
+    const snapshot = new Map([...this.#accounts].map(([k, v]) => [k, { ...v, data: Buffer.from(v.data) }]));
+    const names: string[] = [];
+    try {
+      for (const ix of tx.instructions) names.push(this.#execute(ix, signers));
+    } catch (err) {
+      this.#accounts = snapshot;
+      if (err instanceof Refusal) throw new ChainTxError("the program refused the transaction", errorCode(err.name_));
+      throw new ChainTxError((err as Error).message);
+    }
+    this.slot += 1;
+    const signature = randomBytes(64).toString("hex");
+    this.history.push({ signature, instructions: names, signers: [...signers] });
+    return signature;
+  }
+
+  #execute(ix: TransactionInstruction, signers: Set<string>): string {
+    if (ix.programId.equals(SystemProgram.programId)) {
+      const kind = SystemInstruction.decodeInstructionType(ix);
+      if (kind !== "Transfer") throw new Fault(`the fake runs only system transfers, not ${kind}`);
+      const t = SystemInstruction.decodeTransfer(ix);
+      if (!signers.has(t.fromPubkey.toBase58())) throw new Fault("a transfer needs its sender's signature");
+      this.#move(t.fromPubkey, t.toPubkey, t.lamports);
+      return "system_transfer";
+    }
+    if (ix.programId.toBase58() === "ComputeBudget111111111111111111111111111111") return "compute_budget";
+    if (!ix.programId.equals(this.programId)) throw new Fault(`unknown program ${ix.programId.toBase58()}`);
+    const decoded = decodeInstruction(ix.data, this.features);
+    if (!decoded) throw new Fault("unknown instruction");
+    const { def, args } = decoded;
+    const keys = this.#accountsOf(def, ix, signers);
+    if (ix.keys.length > def.accounts.length && !(def.name === "record_descent" && this.features.coreAsset)) throw new Fault(`${def.name}: ${ix.keys.length - def.accounts.length} accounts too many`);
+    const handler = HANDLERS[def.name];
+    if (!handler) throw new Fault(`the fake does not run ${def.name}`);
+    handler.call(this, keys, args, signers);
+    return def.name;
+  }
+
+  /** Names an instruction's accounts and checks the signer and writable flags the program declares. */
+  #accountsOf(def: InstructionDef, ix: TransactionInstruction, signers: Set<string>): Record<string, PublicKey | undefined> {
+    // Remaining accounts may follow (the item assets of record_descent in the core-asset build).
+    if (ix.keys.length < def.accounts.length) throw new Fault(`${def.name}: ${def.accounts.length} accounts expected, got ${ix.keys.length}`);
+    const out: Record<string, PublicKey | undefined> = {};
+    def.accounts.forEach((a, i) => {
+      const meta = ix.keys[i];
+      if (a.optional && meta.pubkey.equals(this.programId)) {
+        out[a.name] = undefined;
+        return;
+      }
+      if (a.signer && !signers.has(meta.pubkey.toBase58())) throw new Fault(`${def.name}: ${a.name} must sign (Anchor 3010)`);
+      if (a.writable && !meta.isWritable) throw new Fault(`${def.name}: ${a.name} must be writable (Anchor 2000)`);
+      out[a.name] = meta.pubkey;
+    });
+    return out;
+  }
+
+  // ------------------------------------------------------------ account helpers for the handlers
+
+  #get(name: AccountName, address: PublicKey | undefined): Decoded {
+    if (!address) throw new Fault(`${name}: missing account`);
+    const a = this.#accounts.get(address.toBase58());
+    if (!a || !a.owner.equals(this.programId)) throw new Fault(`${name} ${address.toBase58()} does not exist (Anchor 3012)`);
+    return decodeAccount(name, a.data);
+  }
+
+  #exists(address: PublicKey): boolean {
+    const a = this.#accounts.get(address.toBase58());
+    return !!a && a.owner.equals(this.programId);
+  }
+
+  #put(address: PublicKey, name: AccountName, value: Decoded): void {
+    const data = encodeAccount(name, value, this.features);
+    const a = this.#accounts.get(address.toBase58());
+    if (a) {
+      a.data = data;
+      a.owner = this.programId;
+    } else {
+      this.#accounts.set(address.toBase58(), { lamports: rent(data.length), owner: this.programId, data });
+    }
+  }
+
+  /** `init`: the account must not exist; the payer pays its rent. */
+  #create(address: PublicKey, name: AccountName, value: Decoded, payer: PublicKey): void {
+    if (this.#exists(address)) throw new Fault(`${name} ${address.toBase58()} already in use (system 0)`);
+    const data = encodeAccount(name, value, this.features);
+    const cost = rent(data.length);
+    this.#debit(payer, cost);
+    const previous = this.#accounts.get(address.toBase58())?.lamports ?? 0n;
+    this.#accounts.set(address.toBase58(), { lamports: previous + cost, owner: this.programId, data });
+  }
+
+  #debit(address: PublicKey, lamports: bigint): void {
+    const a = this.#accounts.get(address.toBase58());
+    if (!a || a.lamports < lamports) throw new Fault(`${address.toBase58()} cannot pay ${lamports} lamports`);
+    a.lamports -= lamports;
+  }
+
+  #credit(address: PublicKey, lamports: bigint): void {
+    const a = this.#accounts.get(address.toBase58());
+    if (a) a.lamports += lamports;
+    else this.#accounts.set(address.toBase58(), { lamports, owner: SystemProgram.programId, data: Buffer.alloc(0) });
+  }
+
+  #move(from: PublicKey, to: PublicKey, lamports: bigint): void {
+    this.#debit(from, lamports);
+    this.#credit(to, lamports);
+  }
+
+  #authorityOf(signer: PublicKey | undefined): void {
+    const config = this.#get("Config", configAddress(this.programId));
+    require_(!!signer && (config.authority as PublicKey).equals(signer), "Unauthorized");
+  }
+
+  #seeds(actual: PublicKey | undefined, expected: PublicKey, what: string): void {
+    if (!actual || !actual.equals(expected)) throw new Fault(`${what}: seeds constraint (Anchor 2006)`);
+  }
+
+  // ------------------------------------------------------------ the deal
+
+  /** The Character Creation deal, by the TypeScript port the program's test vectors check (deal.ts). */
+  #deal(seed: Buffer): { race: number; stats: Buffer; attuned: number; warded: number; zone: number } {
+    this.#tables ??= loadTables();
+    const numbers = dealNumbers(dealCharacter(seed, this.#tables), this.#tables);
+    const stats = Buffer.alloc(48);
+    numbers.stats.forEach((points, i) => (stats[i] = points));
+    return { race: numbers.race, stats, attuned: numbers.attuned, warded: numbers.warded, zone: numbers.zone };
+  }
+
+  /** The reveal rule of C10 over the fake SlotHashes (every slot from slot − 512 to slot − 1 listed). */
+  #revealWindow(commitSlot: bigint): "early" | "expired" | number {
+    const target = Number(commitSlot) + REVEAL_DELAY_SLOTS;
+    const newest = this.slot - 1;
+    const oldest = Math.max(0, this.slot - SLOT_HASHES_HELD);
+    if (newest < target) return "early";
+    if (oldest > target) return "expired";
+    return target;
+  }
+
+  /** The band checks 3 and 4 of the entry check (C6). */
+  #bandCheck(character: Decoded, band: number): void {
+    const b = band - 1;
+    require_(BAND_ENTRY_LEVEL[b] <= character.level, "BelowBand");
+    require_(character.level <= BAND_LEVEL_CAP[b], "AboveBand");
+    for (const slot of character.essences as Decoded[]) if (slot.id !== 0) require_(slot.rated >= BAND_BEST_GRADE[b], "EssenceAboveBand");
+  }
+
+  #playable(character: Decoded): void {
+    require_(character.state !== 3, "InDescent");
+    require_(character.state === 2, "NotAlive");
+  }
+
+  // ------------------------------------------------------------ handlers
+
+  h_initialize(k: Keys, args: Decoded): void {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#create(k.config!, "Config", { authority: args.authority, bump: 255, max_class: MIN_MAX_CLASS, treasury: args.treasury ?? PublicKey.default, last_pool_id: 0n }, k.payer!);
+  }
+
+  h_set_max_class(k: Keys, args: Decoded): void {
+    this.#authorityOf(k.authority);
+    require_(args.max_class >= MIN_MAX_CLASS && args.max_class <= MAX_CLASS, "InvalidChoice");
+    const config = this.#get("Config", configAddress(this.programId));
+    this.#put(configAddress(this.programId), "Config", { ...config, max_class: args.max_class });
+  }
+
+  h_roll_character(k: Keys): void {
+    const owner = k.owner!;
+    this.#get("Config", k.config);
+    this.#seeds(k.wallet_record, walletRecordAddress(this.programId, owner), "wallet_record");
+    const exists = this.#exists(k.wallet_record!);
+    const record = exists ? this.#get("WalletRecord", k.wallet_record) : { ...zeroAccount("WalletRecord"), wallet: owner, bump: 255 };
+    require_((record.living as PublicKey).equals(PublicKey.default), "HasLivingCharacter");
+    const asset = assetAddress(this.programId, owner, record.characters);
+    this.#seeds(k.asset, asset, "asset");
+    this.#seeds(k.character, characterAddress(this.programId, asset), "character");
+    this.#create(k.character!, "Character", {
+      ...zeroAccount("Character"),
+      asset, owner, index: record.characters, state: 0, level: 1,
+      commit_slot: BigInt(this.slot), rolled_ts: BigInt(this.clock), bump: 255,
+    }, owner);
+    record.living = asset;
+    record.characters += 1;
+    if (exists) this.#put(k.wallet_record!, "WalletRecord", record);
+    else this.#create(k.wallet_record!, "WalletRecord", record, owner);
+  }
+
+  h_reveal_character(k: Keys): void {
+    const c = this.#get("Character", k.character);
+    require_(c.state === 0, "NotRolled");
+    const window = this.#revealWindow(c.commit_slot);
+    require_(window !== "early", "RevealTooEarly");
+    require_(window !== "expired", "RevealExpired");
+    const hashSlot = window as number;
+    const seed = creationSeed((c.asset as PublicKey).toBuffer(), this.slotHash(hashSlot));
+    const deal = this.#deal(seed);
+    Object.assign(c, { state: 1, race: deal.race, stats: deal.stats, attuned: deal.attuned, warded: deal.warded, zone: deal.zone, hash_slot: BigInt(hashSlot), creation_seed: seed });
+    this.#put(k.character!, "Character", c);
+  }
+
+  h_recommit_character(k: Keys): void {
+    this.#authorityOf(k.authority);
+    const c = this.#get("Character", k.character);
+    require_(c.state === 0, "NotRolled");
+    require_(this.#revealWindow(c.commit_slot) === "expired", "NotExpired");
+    c.commit_slot = BigInt(this.slot);
+    c.recommits += 1;
+    this.#put(k.character!, "Character", c);
+  }
+
+  h_choose_class(k: Keys, args: Decoded): void {
+    const c = this.#get("Character", k.character);
+    require_((c.owner as PublicKey).equals(k.owner!), "NotOwner");
+    require_(c.state === 1, "NotDealt");
+    let maxClass = MAX_CLASS;
+    if (this.features.classGate || this.features.coreAsset) {
+      this.#seeds(k.config, configAddress(this.programId), "config");
+      if (this.features.classGate) maxClass = this.#get("Config", k.config).max_class;
+    }
+    if (this.features.coreAsset) this.#seeds(k.asset, c.asset, "asset");
+    require_(args.class >= 1 && args.class <= maxClass, "ClassNotAvailable");
+    const name = args.name as Buffer;
+    const end = name.indexOf(0) < 0 ? NAME_BYTES : name.indexOf(0);
+    const text = name.subarray(0, end);
+    const valid = end >= 1 && name.subarray(end).every((b) => b === 0) && Buffer.from(text.toString("utf8"), "utf8").equals(text) && !/[\u0000-\u001f\u007f]/.test(text.toString("utf8"));
+    require_(valid && args.look <= 3, "InvalidChoice");
+    Object.assign(c, { state: 2, class: args.class, name, look: args.look });
+    this.#put(k.character!, "Character", c);
+  }
+
+  h_train(k: Keys, args: Decoded): void {
+    const c = this.#get("Character", k.character);
+    require_((c.owner as PublicKey).equals(k.owner!), "NotOwner");
+    this.#playable(c);
+    const race = this.#cat.races.get(c.race);
+    const spend = args.spend as Decoded[];
+    require_(spend.length > 0 && spend.length <= STAT_COUNT &&
+      spend.every(({ stat, points }) => stat < STAT_COUNT && points > 0), "InvalidStat");
+    const cost = spend.reduce((total, { stat, points }) => total + points * this.#cat.stats[stat].bp, 0);
+    require_(cost <= c.training_unspent, "NotEnoughTraining");
+    const stats = Buffer.from(c.stats as Buffer);
+    for (const { stat, points } of spend) {
+      const value = stats[stat] + points;
+      require_(value <= (race?.ceilings[this.#cat.stats[stat].code] ?? 255), "AboveCeiling");
+      stats[stat] = value;
+    }
+    Object.assign(c, { stats, training_unspent: c.training_unspent - cost, training_spent: c.training_spent + cost });
+    this.#put(k.character!, "Character", c);
+  }
+
+  h_begin_descent(k: Keys, args: Decoded): void {
+    this.#authorityOf(k.authority);
+    const c = this.#get("Character", k.character);
+    this.#playable(c);
+    if (k.pool || k.party || k.membership) {
+      require_(!!(k.pool && k.party && k.membership), "NotPartyCharacter");
+      const pool = this.#get("RiftPool", k.pool);
+      const party = this.#get("PartyEntry", k.party);
+      const membership = this.#get("Membership", k.membership);
+      const slot = (party.characters as PublicKey[]).findIndex((a, i) => i < party.member_count && a.equals(c.asset));
+      require_(party.pool.equals(k.pool) && slot >= 0 && k.membership!.equals(memberAddress(this.programId, k.pool!, c.owner)) &&
+        membership.party.equals(k.party) && membership.character.equals(c.asset) && membership.index === slot, "NotPartyCharacter");
+      if (c.descents !== membership.descents_at_entry + membership.recorded_pool_descents) this.#bandCheck(c, pool.band);
+    }
+    Object.assign(c, { state: 3, descent_id: args.descent_id, descent_ts: BigInt(this.clock), reserved: (k.membership ?? PublicKey.default).toBuffer() });
+    this.#put(k.character!, "Character", c);
+  }
+
+  h_record_descent(k: Keys, args: Decoded): void {
+    this.#authorityOf(k.authority);
+    const c = this.#get("Character", k.character);
+    const r = args.record as Decoded;
+    require_(c.state === 3, "NotInDescent");
+    require_(c.descent_id === r.descent_id, "WrongDescent");
+    require_(new PublicKey(c.reserved).equals(k.membership ?? PublicKey.default), "NotPartyCharacter");
+    const membership = k.membership ? this.#get("Membership", k.membership) : undefined;
+    if (membership) require_(membership.character.equals(c.asset), "NotPartyCharacter");
+    this.#seeds(k.wallet_record, walletRecordAddress(this.programId, c.owner), "wallet_record");
+    const xp = c.xp + r.xp_gained;
+    require_(xp <= 0xffffffff, "MathOverflow");
+    const level = levelForXp(xp);
+    require_(level === r.level, "LevelMismatch");
+    const kills = Buffer.from(c.first_kills as Buffer);
+    for (const n of r.first_kills as number[]) {
+      require_(n >= 1 && n <= 511 && !(kills[n >> 3] & (1 << (n & 7))), "AlreadyKilled");
+      kills[n >> 3] |= 1 << (n & 7);
+    }
+    const essences = (c.essences as Decoded[]).map((e) => ({ ...e }));
+    for (const e of r.essences as Decoded[]) {
+      require_(e.slot < ESSENCE_SLOTS && e.slot < level, "InvalidEssence");
+      require_(essences[e.slot].id === 0, "SlotTaken");
+      require_(e.id > 0 && e.grade >= 1 && e.grade <= 9 && e.rated >= 1 && e.rated <= e.grade && e.colour >= 1 && e.colour <= 13, "InvalidEssence");
+      essences[e.slot] = { id: e.id, grade: e.grade, rated: e.rated, colour: e.colour };
+    }
+    // The fake mints no item asset: the core-asset build's items are not run here (records send none yet).
+    require_((r.items as unknown[]).length === 0, "ItemsNotEnabled");
+    if (this.features.coreAsset) require_(!!k.owner && k.owner.equals(c.owner), "NotOwner");
+    if (membership) {
+      require_(membership.recorded_pool_descents < 0xffff, "MathOverflow");
+      membership.recorded_pool_descents += 1;
+      this.#put(k.membership!, "Membership", membership);
+    }
+    Object.assign(c, {
+      xp, level, training_unspent: c.training_unspent + TRAINING_BP_PER_LEVEL * (level - c.level),
+      first_kills: kills, essences, bells_entered: c.bells_entered + r.bells, descents: c.descents + 1,
+      deepest_floor: Math.max(c.deepest_floor, r.floor), descent_id: 0n, state: 2, reserved: Buffer.alloc(32),
+    });
+    if (r.death) {
+      const wallet = this.#get("WalletRecord", k.wallet_record);
+      Object.assign(c, { state: 4, died_slot: BigInt(this.slot), death_input_hash: r.input_hash, death_tick: r.death.tick, death_cause: r.death.cause });
+      wallet.living = PublicKey.default;
+      wallet.deaths += 1;
+      this.#put(k.wallet_record!, "WalletRecord", wallet);
+    }
+    this.#put(k.character!, "Character", c);
+  }
+
+  h_abandon_descent(k: Keys): void {
+    const c = this.#get("Character", k.character);
+    require_(c.state === 3, "NotInDescent");
+    const config = this.#get("Config", k.config);
+    const byAuthority = (config.authority as PublicKey).equals(k.signer!);
+    require_(byAuthority || BigInt(this.clock) >= c.descent_ts + BigInt(ABANDON_SECONDS), "TooEarlyToAbandon");
+    Object.assign(c, { state: 2, descent_id: 0n, reserved: Buffer.alloc(32) });
+    this.#put(k.character!, "Character", c);
+  }
+
+  h_create_pool(k: Keys, args: Decoded): void {
+    this.#authorityOf(k.authority);
+    const p = args.params as Decoded;
+    const valid = p.class === CLASS_OPEN && p.band >= 1 && p.band <= 5 && p.party_size >= 1 && p.party_size <= MAX_PARTY_SIZE &&
+      p.entry_lamports >= MIN_ENTRY_LAMPORTS && p.rake_bps <= MAX_RAKE_BPS && p.min_parties >= MIN_PARTIES && !(p.seed_commitment as Buffer).equals(Buffer.alloc(32));
+    require_(valid, "InvalidPool");
+    require_(p.closes_ts > BigInt(this.clock), "CloseInPast");
+    this.#seeds(k.pool, poolAddress(this.programId, args.pool_id), "pool");
+    if (this.features.treasury) {
+      // CR-006: a pool carries the simulation version that judges it, and ids only rise.
+      require_(p.sim_version > 0, "InvalidPool");
+      const config = this.#get("Config", k.config);
+      require_(args.pool_id > config.last_pool_id, "PoolIdUsed");
+      this.#put(k.config!, "Config", { ...config, last_pool_id: args.pool_id });
+    }
+    this.#create(k.pool!, "RiftPool", { ...zeroAccount("RiftPool"), ...p, pool_id: args.pool_id, bump: 255 }, k.authority!);
+  }
+
+  #seat(k: Keys, partyId: bigint, isNew: boolean): void {
+    this.#authorityOf(k.authority);
+    const pool = this.#get("RiftPool", k.pool);
+    require_(!pool.closed, "PoolClosed");
+    require_(BigInt(this.clock) < pool.closes_ts, "EntriesClosed");
+    const member = k.member!;
+    const c = this.#get("Character", k.character);
+    require_((c.owner as PublicKey).equals(member), "NotOwner");
+    this.#playable(c);
+    this.#bandCheck(c, pool.band);
+    let party: Decoded;
+    if (isNew) {
+      this.#seeds(k.party, partyAddress(this.programId, k.pool!, partyId), "party");
+      party = { ...zeroAccount("PartyEntry"), pool: k.pool!, party_id: partyId, bump: 255 };
+    } else {
+      party = this.#get("PartyEntry", k.party);
+    }
+    require_(party.member_count < pool.party_size, "PartyFull");
+    const index = party.member_count;
+    party.members[index] = member;
+    party.characters[index] = c.asset;
+    party.member_count += 1;
+    pool.total_lamports += pool.entry_lamports;
+    if (party.member_count === pool.party_size) pool.full_parties += 1;
+    if (isNew) pool.parties += 1;
+    this.#seeds(k.membership, memberAddress(this.programId, k.pool!, member), "membership");
+    if (isNew) this.#create(k.party!, "PartyEntry", party, member);
+    else this.#put(k.party!, "PartyEntry", party);
+    this.#create(k.membership!, "Membership", {
+      party: k.party!, index, bump: 255, character: c.asset, descents_at_entry: c.descents, recorded_pool_descents: 0,
+    }, member);
+    this.#put(k.pool!, "RiftPool", pool);
+    this.#move(member, k.pool!, pool.entry_lamports);
+  }
+
+  h_enter_party(k: Keys, args: Decoded): void {
+    this.#seat(k, args.party_id, true);
+  }
+
+  h_join_party(k: Keys): void {
+    this.#seat(k, 0n, false);
+  }
+
+  h_post_clear(k: Keys, args: Decoded): void {
+    this.#authorityOf(k.authority);
+    const pool = this.#get("RiftPool", k.pool);
+    const party = this.#get("PartyEntry", k.party);
+    const clear = args.clear as Decoded;
+    require_(!pool.closed, "PoolClosed");
+    require_(BigInt(this.clock) < pool.closes_ts + CLEAR_WINDOW_SECONDS && pool.paid_lamports === 0n, "ClearsClosed");
+    require_(party.member_count === pool.party_size, "PartyNotFull");
+    require_(party.clears < MAX_ATTEMPTS, "TooManyClears");
+    require_(clear.ticks > 0 && clear.attempt >= 1 && clear.attempt <= MAX_ATTEMPTS, "InvalidClear");
+    pool.clears_posted += 1;
+    const seq = pool.clears_posted;
+    party.clears += 1;
+    const better = (t: number, d: number, bt: number, bd: number) => t < bt || (t === bt && d < bd);
+    if (party.clears === 1 || better(clear.ticks, clear.deaths, party.best_ticks, party.best_deaths)) {
+      Object.assign(party, { best_ticks: clear.ticks, best_deaths: clear.deaths, best_attempt: clear.attempt, best_seq: seq, best_input_hash: clear.input_hash, best_state_hash: clear.state_hash, best_descent_id: clear.descent_id });
+    }
+    if (seq === 1 || better(clear.ticks, clear.deaths, pool.best_ticks, pool.best_deaths)) {
+      Object.assign(pool, { best_party: k.party!, best_ticks: clear.ticks, best_deaths: clear.deaths });
+    }
+    this.#put(k.pool!, "RiftPool", pool);
+    this.#put(k.party!, "PartyEntry", party);
+  }
+
+  #isRefund(pool: Decoded): boolean {
+    return pool.full_parties < pool.min_parties || pool.clears_posted === 0 || !!pool.way_out;
+  }
+
+  #fullStakes(pool: Decoded): bigint {
+    return BigInt(pool.full_parties) * BigInt(pool.party_size) * pool.entry_lamports;
+  }
+
+  #rake(pool: Decoded): bigint {
+    return this.#isRefund(pool) ? 0n : (this.#fullStakes(pool) * BigInt(pool.rake_bps)) / 10_000n;
+  }
+
+  h_pay_out(k: Keys, args: Decoded): void {
+    const signer = k.signer ?? k.authority;
+    const config = this.#get("Config", configAddress(this.programId));
+    const byAuthority = !!signer && (config.authority as PublicKey).equals(signer);
+    const pool = this.#get("RiftPool", k.pool);
+    const party = this.#get("PartyEntry", k.party);
+    const amount = args.amount as bigint;
+    require_(!pool.closed, "PoolClosed");
+    require_(BigInt(this.clock) >= pool.closes_ts, "PoolStillOpen");
+    if (!byAuthority) {
+      // The way out (CR-006): anyone, a week after the close, while no prize has been paid, the exact stake.
+      require_(this.features.treasury && BigInt(this.clock) >= pool.closes_ts + BigInt(WAY_OUT_SECONDS), "Unauthorized");
+      require_(pool.paid_lamports === pool.refunded_lamports, "NotARefund");
+      require_(amount === pool.entry_lamports, "WrongAmount");
+      pool.way_out = true;
+    }
+    const slot = (party.members as PublicKey[]).slice(0, party.member_count).findIndex((m) => m.equals(k.member!));
+    require_(slot >= 0, "WrongMember");
+    require_(!party.paid[slot], "AlreadyPaid");
+    require_(amount > 0n, "InvalidAmount");
+    const full = party.member_count === pool.party_size;
+    const refund = this.#isRefund(pool) || !full;
+    if (refund) require_(amount === pool.entry_lamports, "WrongAmount");
+    else {
+      require_(party.clears > 0, "InvalidClear");
+      const n = BigInt(party.member_count);
+      const fits = (party.paid as boolean[]).every((paid, other) => {
+        if (other === slot || other >= party.member_count || !paid) return true;
+        const theirs = party.payouts[other] as bigint;
+        if (slot === 0) return amount >= theirs && amount - theirs < n;
+        if (other === 0) return theirs >= amount && theirs - amount < n;
+        return amount === theirs;
+      });
+      require_(fits, "UnevenSplit");
+    }
+    require_(pool.paid_lamports + amount <= pool.total_lamports, "Overpaid");
+    const firstOfParty = (party.paid as boolean[]).every((p) => !p);
+    pool.paid_lamports += amount;
+    if (refund) pool.refunded_lamports += amount;
+    party.paid[slot] = true;
+    party.payouts[slot] = amount;
+    const complete = (party.paid as boolean[]).slice(0, party.member_count).every((p) => p);
+    if (firstOfParty) pool.parties_in_payment += 1;
+    if (complete) pool.parties_in_payment -= 1;
+    if (complete && !refund) {
+      const prize = (party.payouts as bigint[]).reduce((a, b) => a + b, 0n);
+      const stake = BigInt(pool.party_size) * pool.entry_lamports;
+      require_(prize * 2n >= stake * 3n, "BelowFloor");
+      require_(pool.prize_parties < Math.max(1, Math.floor((pool.full_parties + 2) / 5)), "TooManyPaid");
+      if (pool.prize_parties === 0) {
+        require_((pool.best_party as PublicKey).equals(k.party!), "NotBestParty");
+        pool.top_payout = prize;
+      } else require_(prize <= pool.top_payout, "AboveFirstPrize");
+      pool.prize_parties += 1;
+    }
+    this.#put(k.pool!, "RiftPool", pool);
+    this.#put(k.party!, "PartyEntry", party);
+    this.#move(k.pool!, k.member!, amount);
+  }
+
+  h_close_pool(k: Keys, args: Decoded): void {
+    this.#authorityOf(k.authority);
+    const config = this.#get("Config", configAddress(this.programId));
+    // CR-006: an account constraint, so Anchor checks it before the handler runs.
+    if (this.features.treasury) require_(!!k.treasury && (config.treasury as PublicKey).equals(k.treasury), "WrongTreasury");
+    const pool = this.#get("RiftPool", k.pool);
+    require_(!pool.closed, "PoolClosed");
+    require_(BigInt(this.clock) >= pool.closes_ts, "PoolStillOpen");
+    require_(pool.parties_in_payment === 0, "NotSettled");
+    require_(sha256(args.seed as Buffer).equals(pool.seed_commitment), "SeedMismatch");
+    const derived = this.#isRefund(pool);
+    require_(args.refund || !derived, "RefundRequired");
+    require_(derived || !args.refund, "NotARefund");
+    if (!derived) require_(pool.refunded_lamports === pool.total_lamports - this.#fullStakes(pool), "NotSettled");
+    const rake = this.#rake(pool);
+    require_(pool.paid_lamports + rake === pool.total_lamports, "PayoutMismatch");
+    Object.assign(pool, { closed: true, seed: args.seed, results_hash: args.results_hash });
+    if (!this.features.treasury) {
+      this.#put(k.pool!, "RiftPool", pool);
+      if (rake > 0n) this.#move(k.pool!, k.authority!, rake);
+      return;
+    }
+    // CR-006: the rake goes to the treasury; a refunded pool's account is closed, its rent to the authority.
+    if (rake > 0n) this.#move(k.pool!, k.treasury!, rake);
+    if (derived) {
+      const left = this.#accounts.get(k.pool!.toBase58())!.lamports;
+      this.#accounts.delete(k.pool!.toBase58());
+      this.#credit(k.authority!, left);
+    } else {
+      this.#put(k.pool!, "RiftPool", pool);
+    }
+  }
+}
+
+type Keys = Record<string, PublicKey | undefined>;
+type Handler = (this: FakeChain, keys: Keys, args: Decoded, signers: Set<string>) => void;
+
+const HANDLERS: Record<string, Handler> = Object.fromEntries(
+  Object.getOwnPropertyNames(FakeChain.prototype)
+    .filter((name) => name.startsWith("h_"))
+    .map((name) => [name.slice(2), (FakeChain.prototype as unknown as Record<string, Handler>)[name]]),
+);

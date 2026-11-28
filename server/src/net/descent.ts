@@ -91,16 +91,27 @@ export interface ChainSeam {
   onRunVerified(run: VerifiedRun): Promise<string[]>;
   /** For a void run. Returns the transaction signatures sent (empty when none). */
   onRunVoid(run: VoidRun): Promise<string[]>;
+  /** The pool a room's party staked in, or undefined outside a pool (CR-004). Optional for test seams. */
+  roomPool?(code: string): { poolId: string; band: number; partyId: string } | undefined;
 }
 
 // These exports arrive with T-035. Keep admission closed while the chain module
 // only supplies the original pool API.
-type CharacterRouter = (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<boolean>;
-const hooks = chainHooks as unknown as Partial<ChainSeam> & {handleCharacterRequest?: CharacterRouter};
+type ChainRouter = (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<boolean>;
+const hooks = chainHooks as unknown as Partial<ChainSeam> & {
+  handleCharacterRequest?: ChainRouter;
+  /** Local play on the in-memory chain (NOONFALL_CHAIN=fake); absent before T-035 merges. */
+  handleDevRequest?: ChainRouter;
+};
 
 export async function routeCharacterRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   if (!hooks.handleCharacterRequest) throw new ChainError(503, "character service unavailable");
   return hooks.handleCharacterRequest(req, res, url);
+}
+
+/** /api/dev/*: answered only by a chain module that has the local-play routes; otherwise a 404. */
+export async function routeDevRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  return hooks.handleDevRequest ? hooks.handleDevRequest(req, res, url) : false;
 }
 
 function requireHook<K extends keyof ChainSeam>(name: K): ChainSeam[K] {
@@ -122,6 +133,7 @@ export const defaultSeam: ChainSeam = {
     return requireHook("onRunVerified")(run);
   },
   onRunVoid: (run) => requireHook("onRunVoid")(run),
+  roomPool: (code) => hooks.roomPool?.(code),
 };
 
 let current: ChainSeam = defaultSeam;

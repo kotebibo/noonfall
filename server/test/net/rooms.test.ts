@@ -99,6 +99,7 @@ test("ready changes only in a lobby", () => {
   const { rooms } = setup();
   const { room, player } = rooms.create(fixture(0));
   assert.ok(rooms.setReady(room, player, true));
+  assert.ok(!rooms.setReady(room, player, true), "a repeat changes nothing, so the lobby is not re-sent");
   const rows = lobbyPlayers(room);
   assert.equal(rows[0].ready, true);
   rooms.start(room, "0123456789abcdef");

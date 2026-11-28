@@ -31,8 +31,8 @@ TODO
 ## Acknowledged by (tick your lane when your side is ready)
 
 - [x] sim (no sim code consumes C5 chain routes)
-- [ ] net
-- [ ] chain
-- [ ] client
+- [x] net (on loan for Alex, PR #29: index.ts hands /api/guest/* to the chain's handleCharacterRequest through descent.ts; a 503 until chain/T-035-server-hooks merges)
+- [x] chain (POST /api/guest/fund is in server/src/chain/routes.ts on chain/T-035-server-hooks: once per wallet, 3 per client address per hour, devnet and local clusters only, NOONFALL_GUEST_LAMPORTS default 10,000,000; reachable once index.ts routes /api/guest to handleCharacterRequest, CR-004)
+- [x] client
 
 When every consuming lane has ticked, the requester changes docs/CONTRACTS.md and the code in one pull request and sets status: closed.

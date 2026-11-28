@@ -1,91 +1,510 @@
 class_name Hud
 extends CanvasLayer
-## The in-run overlay: the local delver's health and stamina, the run clock, the party,
-## and the result banner. Built in code so it has no scene file to conflict over.
+## The in-run overlay (T-017): the local delver's health, stamina, soul and XP bars, the hotbar
+## (essence slots on Q, E and C, the class active on R) with costs and cooldown sweeps, the rift
+## clock, the party frames, the warden's bar with its phase marks, the cold meter, the toasts of
+## the character moments, the death banner, and at the end the after-run screens (AfterRun).
+## It reads the Sim through the RunDriver's views and events and never writes to it.
+
+signal after_run_closed(target: String)   ## "character" or "menu"
+
+const ESSENCE_KEYS: Array[String] = ["Q", "E", "C"]
+const COLD_MAX := 1200
+## Hoarfang's phase thresholds (Boss - Hoarfang the Tyrant: 70% and 35%), used until
+## monsters.json carries a warden's "phases".
+const DEFAULT_PHASES := {"hoarfang": [70, 35]}
+## The status line's words where the table's id is not the word a player reads.
+const STATUS_WORDS := {"root": "rooted", "heavy_poison": "heavy poison", "paralysis": "paralysed",
+		"stun": "stunned", "pin": "pinned"}
 
 var driver: RunDriver = null
-var _hp: ColorRect
-var _stamina: ColorRect
-var _clock: Label
-var _party: Label
-var _banner: Label
+## How the run is played, for the after-run screens: online (a relay run with a run id),
+## practice (nothing is written), mock_write (OFFLINE MOCK: write to the mock character).
+var online: bool = false
+var practice: bool = true
+var mock_write: bool = false
+
+var _root: Control
+var _party_box: Control
+var _frames: Array[PartyFrame] = []
+var _hp: HudBar
+var _stamina: HudBar
+var _soul: HudBar
+var _xp: HudBar
+var _hp_text: Label
+var _stamina_text: Label
+var _soul_text: Label
+var _xp_text: Label
+var _status_text: Label
+var _slots: Array[HotbarSlot] = []
+var _class_slot: HotbarSlot
+var _boss: Control
+var _boss_bar: HudBar
+var _boss_name: Label
+var _boss_marks: Array[TextureRect] = []
+var _boss_id: int = -1
+var _clock: Control
+var _clock_hand: TextureRect
+var _clock_text: Label
+var _rift_text: Label
+var _cold: Control
+var _cold_fill: HudBar
+var _cold_text: Label
+var _toasts: VBoxContainer
+var _banner: Control
+var _death: Control
+var _flags: Label
+var _after: AfterRun = null
+var _last_hit: Dictionary = {}           # the last hit on the local delver: amount, by, hp before
+var _telegraph_at: Dictionary = {}       # monster id -> tick its last telegraph started
+var _moments: Array[Dictionary] = []     # WorldView moments not yet shown: {kind, info}
 
 
 func bind(run_driver: RunDriver) -> void:
 	driver = run_driver
+	driver.started.connect(_on_started)
 	driver.ticked.connect(_on_ticked)
 	driver.ended.connect(_on_ended)
 	driver.failed.connect(_on_failed)
+	if driver.has_signal("desynced"):
+		driver.connect("desynced", _on_desynced)
+	if driver.sim != null:
+		_on_started(driver.sim)
+
+
+## The character moments come from the world view (WorldView.moment), which has already picked
+## the ones the local slot may see; the HUD draws their toasts, so the world's own are switched off.
+func bind_world(world: WorldView) -> void:
+	world.world_toasts = false
+	world.moment.connect(func(kind: String, info: Dictionary) -> void: _moments.append({"kind": kind, "info": info}))
 
 
 func _ready() -> void:
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
-
-	_hp = _bar(root, Vector2(12, 12), Color("d8563f"))
-	_stamina = _bar(root, Vector2(12, 22), Color("e8c84a"))
-
-	_clock = Label.new()
-	_clock.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_clock.position = Vector2(-30, 8)
-	_clock.custom_minimum_size = Vector2(60, 0)
-	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(_clock)
-
-	_party = Label.new()
-	_party.position = Vector2(12, 34)
-	_party.add_theme_font_size_override("font_size", 10)
-	root.add_child(_party)
-
-	_banner = Label.new()
-	_banner.set_anchors_preset(Control.PRESET_CENTER)
-	_banner.position = Vector2(-200, -20)
-	_banner.custom_minimum_size = Vector2(400, 40)
-	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner.add_theme_font_size_override("font_size", 24)
-	_banner.visible = false
-	root.add_child(_banner)
+	layer = 10
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_build_party()
+	_build_vitals()
+	_build_hotbar()
+	_build_boss()
+	_build_clock()
+	_build_cold()
+	_toasts = VBoxContainer.new()
+	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_toasts.add_theme_constant_override("separation", 2)
+	_root.add_child(_toasts)
+	_flags = UiKit.hud_label("", UiKit.SIGNAL)
+	_root.add_child(_flags)
+	_root.resized.connect(_layout)
+	_layout()
 
 
-const BAR_WIDTH := 120.0
+# ---------------------------------------------------------------- building
+
+func _build_party() -> void:
+	_party_box = Control.new()
+	_party_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_party_box.position = Vector2(6, 6)
+	_root.add_child(_party_box)
 
 
-## A flat bar: a dark back with a coloured fill whose width is set each tick.
-func _bar(parent: Control, at: Vector2, colour: Color) -> ColorRect:
-	var back := ColorRect.new()
-	back.position = at
-	back.size = Vector2(BAR_WIDTH, 6)
-	back.color = Color(0, 0, 0, 0.6)
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(back)
-	var fill := ColorRect.new()
-	fill.size = Vector2(BAR_WIDTH, 6)
-	fill.color = colour
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	back.add_child(fill)
-	return fill
+func _build_vitals() -> void:
+	_hp = HudBar.make("ui/hud_fill_health", 128)
+	_stamina = HudBar.make("ui/hud_fill_stamina", 104)
+	_soul = HudBar.make("ui/hud_fill_soul", 104)
+	_hp_text = UiKit.hud_label("", UiKit.WHITE)
+	_stamina_text = UiKit.hud_label("", UiKit.ICE)
+	_soul_text = UiKit.hud_label("", UiKit.SOUL_LIGHT)
+	_status_text = UiKit.hud_label("", UiKit.LANTERN)
+	for c: Control in [_hp, _stamina, _soul, _hp_text, _stamina_text, _soul_text, _status_text]:
+		_root.add_child(c)
+
+
+func _build_hotbar() -> void:
+	for i in ESSENCE_KEYS.size():
+		var s := HotbarSlot.new()
+		s.key_text = ESSENCE_KEYS[i]
+		_root.add_child(s)
+		_slots.append(s)
+	_class_slot = HotbarSlot.new()
+	_class_slot.key_text = "R"
+	_root.add_child(_class_slot)
+	_xp = HudBar.make("ui/hud_fill_xp", 150)
+	_root.add_child(_xp)
+	_xp_text = UiKit.hud_label("", UiKit.RIME)
+	_root.add_child(_xp_text)
+
+
+func _build_boss() -> void:
+	_boss = Control.new()
+	_boss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss.visible = false
+	_root.add_child(_boss)
+	_boss_bar = HudBar.make("ui/hud_boss_fill", 240, 14)
+	_boss_bar.frame_key = "ui/hud_boss_frame"
+	_boss_bar.fill_margins = Vector4i(9, 4, 9, 4)
+	_boss.add_child(_boss_bar)
+	_boss_name = UiKit.hud_label("", UiKit.WHITE, false)
+	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_name.size = Vector2(240, 10)
+	_boss_name.position = Vector2(0, 16)
+	_boss.add_child(_boss_name)
+
+
+func _build_clock() -> void:
+	_clock = Control.new()
+	_clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_clock)
+	_clock.add_child(UiKit.icon("ui/hud_rift_clock", 32))
+	_clock_hand = UiKit.icon("ui/hud_rift_clock_hand", 32)
+	_clock_hand.pivot_offset = Vector2(16, 16)
+	_clock.add_child(_clock_hand)
+	_clock_text = UiKit.hud_label("00:00", UiKit.WHITE)
+	_clock_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clock_text.size = Vector2(48, 8)
+	_clock_text.position = Vector2(-8, 34)
+	_clock.add_child(_clock_text)
+	_rift_text = UiKit.hud_label("", UiKit.ICE)
+	_rift_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_rift_text.size = Vector2(120, 8)
+	_rift_text.position = Vector2(-124, 4)
+	_clock.add_child(_rift_text)
+
+
+func _build_cold() -> void:
+	_cold = Control.new()
+	_cold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cold.visible = false
+	_root.add_child(_cold)
+	_cold_fill = HudBar.make("ui/hud_fill_cold", 80, 12)
+	_cold_fill.frame_key = "ui/hud_cold_meter"
+	_cold_fill.fill_margins = Vector4i(13, 4, 3, 4)
+	_cold.add_child(_cold_fill)
+	_cold_text = UiKit.hud_label("WARM", UiKit.FROST)
+	_cold_text.position = Vector2(14, -9)
+	_cold.add_child(_cold_text)
+
+
+func _layout() -> void:
+	var w := _root.size.x if _root.size.x > 0 else 640.0
+	var h := _root.size.y if _root.size.y > 0 else 360.0
+	_hp.position = Vector2(8, h - 42)
+	_stamina.position = Vector2(8, h - 31)
+	_soul.position = Vector2(8, h - 20)
+	_hp_text.position = Vector2(140, h - 42)
+	_stamina_text.position = Vector2(116, h - 31)
+	_soul_text.position = Vector2(116, h - 20)
+	_status_text.position = Vector2(8, h - 52)
+	var bar_w := (ESSENCE_KEYS.size() + 1) * (HotbarSlot.SIZE + 2) + 6
+	var x0 := floorf((w - bar_w) / 2.0)
+	for i in _slots.size():
+		_slots[i].position = Vector2(x0 + i * (HotbarSlot.SIZE + 2), h - 52)
+	_class_slot.position = Vector2(x0 + _slots.size() * (HotbarSlot.SIZE + 2) + 6, h - 52)
+	_xp.position = Vector2(floorf(w / 2.0 - 75), h - 12)
+	_xp_text.position = Vector2(floorf(w / 2.0 + 80), h - 12)
+	_boss.position = Vector2(floorf(w / 2.0 - 120), 8)
+	_clock.position = Vector2(w - 38, 6)
+	_cold.position = Vector2(w - 92, h - 20)
+	_toasts.position = Vector2(floorf(w / 2.0 - 70), 46)
+	_toasts.size = Vector2(140, 0)
+	_flags.position = Vector2(floorf(w / 2.0 - 100), h - 70)
+
+
+# ---------------------------------------------------------------- the run
+
+func _on_started(sim: Sim) -> void:
+	for f in _frames:
+		f.queue_free()
+	_frames.clear()
+	for d in sim.delvers:
+		var f := PartyFrame.new()
+		_party_box.add_child(f)
+		f.position = Vector2(0, d.slot * (PartyFrame.H + 3))
+		f.setup(d, d.slot == driver.local_slot)
+		_frames.append(f)
+	var rift_name := String(sim.rift.get("name", ""))
+	_rift_text.text = rift_name.to_upper()
+	_cold.visible = sim.rift.has("cold")
+	_on_ticked(sim)
 
 
 func _on_ticked(sim: Sim) -> void:
+	if driver == null:
+		return
+	for e: Dictionary in sim.events:
+		_on_event(sim, e)
+	# Moments after the tick's hits, so a death reads the hit that caused it whichever of the
+	# world view and the HUD hears the tick first.
+	var moments := _moments
+	_moments = []
+	for m: Dictionary in moments:
+		_on_moment(sim, String(m["kind"]), m["info"])
+	for i in mini(_frames.size(), sim.delvers.size()):
+		_frames[i].refresh(sim.delvers[i])
 	if driver.local_slot < sim.delvers.size():
-		var me := sim.delvers[driver.local_slot]
-		_hp.size.x = BAR_WIDTH * me.hp / maxi(1, me.max_hp)
-		_stamina.size.x = BAR_WIDTH * me.stamina() / maxi(1, me.max_stamina)
-	var left := maxi(0, sim.time_limit - sim.tick) / 30
-	_clock.text = "%d:%02d" % [left / 60, left % 60]
-	var lines: PackedStringArray = []
-	for d in sim.delvers:
-		lines.append("%s %s  %d/%d" % [">" if d.slot == driver.local_slot else " ", d.class_id, d.hp, d.max_hp])
-	_party.text = "\n".join(lines)
+		_show_local(sim, sim.delvers[driver.local_slot])
+	_show_boss(sim)
+	_show_clock(sim)
 
 
-func _on_ended(result: Dictionary) -> void:
-	_banner.text = "%s  ·  %d ticks  ·  %d deaths\npress Enter" % [String(result["outcome"]).to_upper(), int(result["ticks"]), int(result["deaths"])]
-	_banner.visible = true
+func _show_local(sim: Sim, d: Delver) -> void:
+	_hp.set_value(d.hp, d.max_hp)
+	_stamina.set_value(d.stamina(), d.max_stamina)
+	_soul.set_value(d.soul, d.max_soul)
+	_hp_text.text = "%d/%d" % [d.hp, d.max_hp]
+	_stamina_text.text = "%d/%d" % [d.stamina(), d.max_stamina] + ("  WINDED" if d.winded else "")
+	_stamina_text.add_theme_color_override("font_color", UiKit.SIGNAL if d.winded else UiKit.ICE)
+	_soul_text.text = "SOUL %d/%d" % [d.soul, d.max_soul]
+	# XP towards the next level
+	var lvl := d.level
+	var lo := 0 if lvl <= 1 else Delver.XP_TABLE[lvl - 2]
+	if lvl >= Delver.MAX_LEVEL:
+		_xp.set_value(1, 1)
+		_xp_text.text = "LV %d  %d XP" % [lvl, d.xp]
+	else:
+		var hi := Delver.XP_TABLE[lvl - 1]
+		_xp.set_value(d.xp - lo, hi - lo)
+		_xp_text.text = "LV %d  %d/%d XP" % [lvl, d.xp, hi]
+	# statuses, from the sim's one table (Status, statuses.json) in its number order
+	var tags: PackedStringArray = []
+	for r: Dictionary in Status.rows():
+		var id := String(r["id"])
+		if not d.st.has(id):
+			continue
+		var word := String(STATUS_WORDS.get(id, id.replace("_", " "))).to_upper()
+		var n := d.st.count(id)
+		tags.append(word + (" x%d" % n if String(r.get("stack", "")) == "stacks" and n > 1 else ""))
+	_status_text.text = "  ".join(tags)
+	_show_hotbar(d)
+	_show_cold(sim, d)
+
+
+func _show_hotbar(d: Delver) -> void:
+	# The sim's bound essence actives (Delver.bar, in place order) and their cooldowns
+	# (Delver.bar_cd): Q, E and C show places 1 to 3, or 4 to 6 while the page key is held.
+	# Essence actives cost soul power. A place with nothing bound is shut until its slot opens.
+	var page := Delver.BAR_KEYS.size() if Input.is_action_pressed("skill_page") else 0
+	var colours := {}
+	for e: Dictionary in d.held_essences():
+		colours[String(e["id"])] = String(e["colour"])
+	for i in _slots.size():
+		var place := page + i
+		if place >= d.bar.size():
+			_slots[i].show_state("", "", 0, 0, place >= d.level, false, Color(0, 0, 0, 0))
+			continue
+		var bound: Dictionary = d.bar[place]
+		var act: Dictionary = bound.get("active", {})
+		var cost := int(act.get("cost", 0))
+		var left := d.bar_cd[place] if place < d.bar_cd.size() else 0
+		var colour := String(colours.get(String(bound.get("essence", "")), ""))
+		_slots[i].show_state("icons/" + String(act.get("id", bound.get("essence", ""))), str(cost) if cost > 0 else "", left,
+				int(act.get("cooldown", 0)), false, d.soul < cost or not d.alive(),
+				UiKit.ESSENCE_COLOURS.get(colour, UiKit.WHITE))
+	var a := d.active
+	var acost := int(a.get("cost", 0))
+	var pay := d.stamina() if String(a.get("resource", "stamina")) == "stamina" else d.soul
+	_class_slot.show_state("icons/" + d.active_id(), str(acost), d.active_cd, int(a.get("cooldown", 0)), false,
+			d.winded or pay < acost or not d.alive(), Color(0, 0, 0, 0))
+
+
+## Hypothermia, only where the rift has a cold table (the Rimehollow): the stacks and the stage.
+func _show_cold(sim: Sim, d: Delver) -> void:
+	var table: Dictionary = sim.rift.get("cold", {})
+	_cold.visible = not table.is_empty()
+	if table.is_empty():
+		return
+	_cold_fill.set_value(d.cold, int(table.get("max", COLD_MAX)))
+	_cold_text.text = String(sim.cold_stage(d).get("name", "warm")).to_upper()
+
+
+func _show_boss(sim: Sim) -> void:
+	var boss: Monster = null
+	for m in sim.monsters:
+		if m.role == "warden" or m.role == "lord":
+			if boss == null or m.alive():
+				boss = m
+	if boss == null:
+		_boss.visible = false
+		return
+	_boss.visible = true
+	_boss_bar.set_value(boss.hp, boss.max_hp)
+	if boss.id != _boss_id:
+		_boss_id = boss.id
+		_boss_name.text = String(boss.def.get("name", boss.kind)).to_upper()
+		for mk in _boss_marks:
+			mk.queue_free()
+		_boss_marks.clear()
+		var phases: Array = boss.def.get("phases", DEFAULT_PHASES.get(boss.kind, []))
+		for p: Variant in phases:
+			var pct := int((p as Dictionary).get("at", 0)) if p is Dictionary else int(p)
+			var mk := UiKit.icon("ui/hud_phase_mark", 5)
+			mk.custom_minimum_size = Vector2(5, 14)
+			mk.size = Vector2(5, 14)
+			mk.position = Vector2(9 + floorf(222.0 * pct / 100.0) - 2, 0)
+			_boss.add_child(mk)
+			_boss_marks.append(mk)
+
+
+func _show_clock(sim: Sim) -> void:
+	var total := sim.time_limit
+	var left := maxi(0, sim.time_limit - sim.tick)
+	if sim.spoils_end > 0:
+		total = Sim.SPOILS_TICKS
+		left = maxi(0, sim.spoils_end - sim.tick)
+	_clock_text.text = UiKit.clock(left)
+	_clock_text.add_theme_color_override("font_color", UiKit.SIGNAL if left < 900 and sim.spoils_end == 0 else UiKit.WHITE)
+	_clock_hand.rotation = TAU * (1.0 - float(left) / float(maxi(1, total)))
+
+
+# ---------------------------------------------------------------- events: the character moments
+
+## What the death banner needs from the tick's events: the telegraphs and the hits on the local delver.
+func _on_event(sim: Sim, e: Dictionary) -> void:
+	var local := driver.local_slot
+	match String(e.get("type", "")):
+		"telegraph_start":
+			_telegraph_at[int(e.get("monster", -1))] = int(e.get("tick", sim.tick))
+		"hit":
+			if int(e.get("target", -1)) == local:
+				var me := sim.delvers[local]
+				_last_hit = {"amount": int(e.get("amount", 0)), "by": int(e.get("by", -1)), "before": me.hp + int(e.get("amount", 0)),
+					"tick": int(e.get("tick", sim.tick)), "fixed": bool(e.get("fixed", false))}
+
+
+## A character moment from the world view: kind is the event type and e the event.
+func _on_moment(sim: Sim, kind: String, e: Dictionary) -> void:
+	var local := driver.local_slot
+	match kind:
+		"first_kill":
+			if int(e.get("slot", -1)) == local:
+				var monster_name := String(Content.monster(String(e.get("monster", ""))).get("name", "")).to_upper()
+				_toast("ui/hud_first_kill", monster_name, UiKit.LANTERN)
+		"xp":
+			if int(e.get("slot", -1)) == local:
+				_toast("", "+%d XP  %s" % [int(e.get("amount", 0)), String(e.get("why", "")).replace("_", " ").to_upper()], UiKit.RIME)
+		"level":
+			if int(e.get("slot", -1)) == local:
+				_toast("", "LEVEL %d  A NEW ESSENCE SLOT OPENS" % int(e.get("level", 0)), UiKit.LANTERN, 3.5)
+		"absorb":
+			if int(e.get("slot", -1)) == local:
+				var ess := String(Content.essence(String(e.get("essence", ""))).get("name", "Essence")).to_upper()
+				_toast("", "%s  SLOT %s" % [ess, ESSENCE_KEYS[int(e.get("index", 0))] if int(e.get("index", 0)) < 3 else str(int(e.get("index", 0)) + 1)],
+						UiKit.ESSENCE_COLOURS.get(String(e.get("colour", "")), UiKit.WHITE))
+		"orb":
+			if int(e.get("owner", -2)) == local:
+				_toast("", "AN ORB FOR YOU ALONE", UiKit.SOUL_LIGHT)
+		"spoils":
+			_show_banner("ui/end_spoils", "NOTHING ATTACKS. TAKE WHAT IS YOURS.", 4.0)
+		"death":
+			if int(e.get("target", -1)) == local and not e.has("by"):
+				_show_death(sim, e)
+
+
+func _toast(art: String, text: String, colour: Color, seconds: float = 2.5) -> void:
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 1)
+	if not art.is_empty():
+		var t := UiKit.icon(art, 20)
+		t.custom_minimum_size = Vector2(112, 20)
+		box.add_child(t)
+	var l := UiKit.hud_label(text, colour)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size = Vector2(140, 8)
+	box.add_child(l)
+	_toasts.add_child(box)
+	while _toasts.get_child_count() > 4:
+		var old := _toasts.get_child(0)
+		_toasts.remove_child(old)
+		old.queue_free()
+	var tw := box.create_tween()
+	tw.tween_interval(seconds)
+	tw.tween_property(box, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(box.queue_free)
+
+
+func _show_banner(art: String, line: String, seconds: float) -> void:
+	if _banner != null:
+		_banner.queue_free()
+	_banner = VBoxContainer.new()
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.position = Vector2(floorf(_root.size.x / 2.0 - 104), 96)
+	_banner.size = Vector2(208, 0)
+	_root.add_child(_banner)
+	var t := UiKit.icon(art, 32)
+	t.custom_minimum_size = Vector2(208, 32)
+	_banner.add_child(t)
+	var l := UiKit.hud_label(line, UiKit.RIME)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_child(l)
+	var tw := _banner.create_tween()
+	tw.tween_interval(seconds)
+	tw.tween_property(_banner, "modulate:a", 0.0, 0.6)
+
+
+## The local delver fell while the party fights on: what hit, for how much, from what HP, with
+## how many ticks of warning (Death and Inheritance, "a fair death"); then watch the party.
+func _show_death(sim: Sim, e: Dictionary) -> void:
+	if _death != null:
+		return
+	_death = VBoxContainer.new()
+	_death.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_death.position = Vector2(floorf(_root.size.x / 2.0 - 104), 110)
+	_death.size = Vector2(208, 0)
+	_root.add_child(_death)
+	var t := UiKit.icon("ui/end_death", 32)
+	t.custom_minimum_size = Vector2(208, 32)
+	_death.add_child(t)
+	for line in death_lines(sim, e, _last_hit, _telegraph_at):
+		var l := UiKit.hud_label(line, UiKit.RIME)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_death.add_child(l)
+	var watch := UiKit.hud_label("WATCHING THE PARTY", UiKit.STEEL)
+	watch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_death.add_child(watch)
+	var tw := _death.create_tween()
+	tw.tween_interval(5.0)
+	tw.tween_property(_death, "position:y", 60.0, 0.6)
+	tw.parallel().tween_property(_death, "modulate:a", 0.6, 0.6)
+
+
+static func death_lines(sim: Sim, e: Dictionary, last_hit: Dictionary, telegraph_at: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var cause := String(e.get("cause", ""))
+	var cause_name := String(Content.monster(cause).get("name", cause if not cause.is_empty() else "the Hollow"))
+	if not last_hit.is_empty():
+		out.append("%s HIT FOR %d FROM %d HP" % [cause_name.to_upper(), int(last_hit["amount"]), int(last_hit["before"])])
+		var by := int(last_hit["by"])
+		if telegraph_at.has(by) and not bool(last_hit.get("fixed", false)):
+			out.append("WARNED %d TICKS BEFORE  /  TICK %d" % [int(last_hit["tick"]) - int(telegraph_at[by]), int(e.get("tick", sim.tick))])
+		else:
+			out.append("TICK %d" % int(e.get("tick", sim.tick)))
+	else:
+		out.append("FELL TO %s  /  TICK %d" % [cause_name.to_upper(), int(e.get("tick", sim.tick))])
+	return out
+
+
+func _on_desynced(tick: int) -> void:
+	_flags.text = "DESYNC AT TICK %d: THIS RUN WILL NOT VERIFY" % tick
 
 
 func _on_failed(reason: String) -> void:
-	_banner.text = "Run stopped: %s\npress Enter" % reason
-	_banner.visible = true
+	_open_after_run({}, reason)
+
+
+func _on_ended(result: Dictionary) -> void:
+	_open_after_run(result, "")
+
+
+func _open_after_run(result: Dictionary, failure: String) -> void:
+	if _after != null:
+		return
+	if _death != null:
+		_death.visible = false
+	_after = AfterRun.new()
+	_after.setup(driver, result, failure, online, practice, mock_write, _last_hit, _telegraph_at)
+	_after.closed.connect(func(target: String) -> void: after_run_closed.emit(target))
+	_root.add_child(_after)

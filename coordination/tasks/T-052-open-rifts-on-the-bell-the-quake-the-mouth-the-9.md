@@ -2,9 +2,9 @@
 id: T-052
 title: "Open rifts on the Bell: the quake, the mouth, the 90-tick channel, the collapse, warden rolls by stamp, and the Rimehollow inside a descent"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "andria+claude"
+claimed: 2026-11-28 02:54 UTC
 touches: [game/sim/rift.gd, game/sim/sim.gd, game/data/rifts.json]
 depends: [T-048, T-049, T-009]
 ---
@@ -15,9 +15,23 @@ Meets C7 (rifts kind open, weight, anchors), C9 (riftBells), C11 and C13. Rift R
 
 ## Definition of done
 
-- [ ] A floor-1 descent on a seed that opens the Rimehollow enters, clears and returns through the mouth; Noonfall inside ends the run with no rolls
+- [x] A floor-1 descent on a seed that opens the Rimehollow enters, clears and returns through the mouth; Noonfall inside ends the run with no rolls
 - [ ] The stamped roll is reproduced by the headless re-run; a forged stamp before the warden's death changes nothing
 
 ## Notes
 
 Milestone M2. Design: Rift Rules, Rift Loot Rolls, Sealed Rifts, World Events. Relics and riftkeys become items in M3 (T-085); until then the rolls are listed in C11 items.
+
+2026-11-28 (andria+claude): landed except one part of the second box. Done: the opening from the
+floor seed's bytes (C12, the anchor u(3) mod the four zone far rooms), the quake (90 ticks), the
+mouth, the leader's 90-tick Interact channel (refused with channel_refused when a living member's
+riftBells bar the rift), the party taken in whole into its own copy built from child(floor seed,
+"rift:<number>:<opening>") while the floor's place is kept aside (and in the state hash), the
+collapse (10, 20, 30 ... every 30 ticks from min(seal, entry + room budget) + enrage), the claim on the
+warden's death, the stamped rolls applied only after it (essence below 33 drops its orb; relic and
+riftkey are reported until C16), the return to the mouth 1,800 ticks after the clear, Noonfall inside
+with no rolls, and the result's opening, rifts and each delver's rifts. A forged roll before the
+death is ignored (tested). Not done: a recorded log that walks to the mouth and clears Hoarfang by
+inputs, to show the headless re-run reproducing a stamped roll end to end; it needs a pilot that
+can do both (T-029). The re-run's stamp path and its warden_roll derivation check are covered by
+T-048's bell_resim test.

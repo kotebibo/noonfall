@@ -1,0 +1,773 @@
+{
+ "ui/char_epitaph_stone": {
+  "fps": 1,
+  "frame": [
+   48,
+   56
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   12,
+   15,
+   12,
+   6
+  ],
+  "pivot": [
+   24,
+   28
+  ],
+  "rows": 1
+ },
+ "ui/char_roll_seal": {
+  "cell": [
+   24,
+   24
+  ],
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   12,
+   12
+  ],
+  "rows": 1
+ },
+ "ui/char_stat_bar_frame": {
+  "fps": 1,
+  "frame": [
+   24,
+   8
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   3,
+   4,
+   3,
+   4
+  ],
+  "pivot": [
+   12,
+   4
+  ],
+  "rows": 1
+ },
+ "ui/end_clear": {
+  "fps": 1,
+  "frame": [
+   208,
+   32
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   104,
+   16
+  ],
+  "rows": 1
+ },
+ "ui/end_controls_card": {
+  "fps": 1,
+  "frame": [
+   148,
+   120
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   74,
+   60
+  ],
+  "rows": 1
+ },
+ "ui/end_death": {
+  "fps": 1,
+  "frame": [
+   208,
+   32
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   104,
+   16
+  ],
+  "rows": 1
+ },
+ "ui/end_enrage": {
+  "fps": 1,
+  "frame": [
+   208,
+   32
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   104,
+   16
+  ],
+  "rows": 1
+ },
+ "ui/end_reconnecting": {
+  "fps": 1,
+  "frame": [
+   144,
+   32
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   72,
+   16
+  ],
+  "rows": 1
+ },
+ "ui/end_spoils": {
+  "fps": 1,
+  "frame": [
+   144,
+   30
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   72,
+   15
+  ],
+  "rows": 1
+ },
+ "ui/end_wipe": {
+  "fps": 1,
+  "frame": [
+   208,
+   32
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   104,
+   16
+  ],
+  "rows": 1
+ },
+ "ui/end_written": {
+  "cell": [
+   72,
+   30
+  ],
+  "fps": 10,
+  "frame": [
+   72,
+   30
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   36,
+   15
+  ],
+  "rows": 1
+ },
+ "ui/hud_bar_frame": {
+  "fill_rect": [
+   2,
+   2,
+   -2,
+   -2
+  ],
+  "fps": 1,
+  "frame": [
+   24,
+   8
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   3,
+   4,
+   3,
+   4
+  ],
+  "pivot": [
+   12,
+   4
+  ],
+  "rows": 1
+ },
+ "ui/hud_boss_fill": {
+  "fps": 1,
+  "frame": [
+   16,
+   6
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   3
+  ],
+  "rows": 1
+ },
+ "ui/hud_boss_frame": {
+  "fps": 1,
+  "frame": [
+   96,
+   14
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   10,
+   7,
+   10,
+   7
+  ],
+  "pivot": [
+   48,
+   7
+  ],
+  "rows": 1
+ },
+ "ui/hud_cold_meter": {
+  "fps": 1,
+  "frame": [
+   40,
+   12
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   12,
+   6,
+   3,
+   6
+  ],
+  "pivot": [
+   20,
+   6
+  ],
+  "rows": 1
+ },
+ "ui/hud_cooldown_mask": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/hud_fill_cold": {
+  "fps": 1,
+  "frame": [
+   16,
+   4
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   2
+  ],
+  "rows": 1
+ },
+ "ui/hud_fill_health": {
+  "fps": 1,
+  "frame": [
+   16,
+   4
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   2
+  ],
+  "rows": 1
+ },
+ "ui/hud_fill_soul": {
+  "fps": 1,
+  "frame": [
+   16,
+   4
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   2
+  ],
+  "rows": 1
+ },
+ "ui/hud_fill_stamina": {
+  "fps": 1,
+  "frame": [
+   16,
+   4
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   2
+  ],
+  "rows": 1
+ },
+ "ui/hud_fill_xp": {
+  "fps": 1,
+  "frame": [
+   16,
+   4
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   2
+  ],
+  "rows": 1
+ },
+ "ui/hud_first_kill": {
+  "fps": 1,
+  "frame": [
+   112,
+   20
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   56,
+   10
+  ],
+  "rows": 1
+ },
+ "ui/hud_hotbar_slot": {
+  "fps": 1,
+  "frame": [
+   20,
+   20
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   3,
+   3,
+   3,
+   3
+  ],
+  "pivot": [
+   10,
+   10
+  ],
+  "rows": 1
+ },
+ "ui/hud_party_frame": {
+  "fps": 1,
+  "frame": [
+   72,
+   28
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   28,
+   14,
+   3,
+   14
+  ],
+  "pivot": [
+   36,
+   14
+  ],
+  "rows": 1
+ },
+ "ui/hud_phase_mark": {
+  "fps": 1,
+  "frame": [
+   5,
+   14
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   2,
+   7
+  ],
+  "rows": 1
+ },
+ "ui/hud_ping": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/hud_reticle": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/hud_rift_clock": {
+  "fps": 1,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "ui/hud_rift_clock_hand": {
+  "fps": 1,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "pivot_note": "rotate about the centre (16, 16); points up at noon",
+  "rows": 1
+ },
+ "ui/lobby_button_disabled": {
+  "fps": 1,
+  "frame": [
+   24,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   4,
+   4,
+   4,
+   5
+  ],
+  "pivot": [
+   12,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/lobby_button_hover": {
+  "fps": 1,
+  "frame": [
+   24,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   4,
+   4,
+   4,
+   5
+  ],
+  "pivot": [
+   12,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/lobby_button_normal": {
+  "fps": 1,
+  "frame": [
+   24,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   4,
+   4,
+   4,
+   5
+  ],
+  "pivot": [
+   12,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/lobby_button_pressed": {
+  "fps": 1,
+  "frame": [
+   24,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   4,
+   4,
+   4,
+   5
+  ],
+  "pivot": [
+   12,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/lobby_code_field": {
+  "fps": 1,
+  "frame": [
+   40,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   4,
+   4,
+   4,
+   4
+  ],
+  "pivot": [
+   20,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/lobby_logo": {
+  "fps": 1,
+  "frame": [
+   199,
+   52
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   99,
+   26
+  ],
+  "rows": 1
+ },
+ "ui/lobby_panel": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   5,
+   5,
+   5,
+   5
+  ],
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/lobby_ready_tick": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/lobby_wallet_chip": {
+  "fps": 1,
+  "frame": [
+   56,
+   14
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   13,
+   7,
+   4,
+   7
+  ],
+  "pivot": [
+   28,
+   7
+  ],
+  "rows": 1
+ },
+ "ui/pool_bot_badge": {
+  "fps": 1,
+  "frame": [
+   24,
+   10
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   3,
+   5,
+   3,
+   5
+  ],
+  "pivot": [
+   12,
+   5
+  ],
+  "rows": 1
+ },
+ "ui/pool_card": {
+  "fps": 1,
+  "frame": [
+   40,
+   40
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   5,
+   14,
+   5,
+   5
+  ],
+  "pivot": [
+   20,
+   20
+  ],
+  "rows": 1
+ },
+ "ui/pool_link_icon": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/pool_payout_row": {
+  "fps": 1,
+  "frame": [
+   40,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   3,
+   3,
+   3,
+   3
+  ],
+  "pivot": [
+   20,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/pool_rejected": {
+  "fps": 1,
+  "frame": [
+   72,
+   30
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   36,
+   15
+  ],
+  "rows": 1
+ },
+ "ui/pool_sol_mark": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/pool_stake_row": {
+  "fps": 1,
+  "frame": [
+   40,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "nine": [
+   3,
+   3,
+   3,
+   3
+  ],
+  "pivot": [
+   20,
+   8
+  ],
+  "rows": 1
+ },
+ "ui/pool_verified": {
+  "cell": [
+   72,
+   30
+  ],
+  "fps": 10,
+  "frame": [
+   72,
+   30
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   36,
+   15
+  ],
+  "rows": 1
+ }
+}

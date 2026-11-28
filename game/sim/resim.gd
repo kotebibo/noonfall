@@ -1,9 +1,11 @@
 extends SceneTree
 ## Server-side verification: re-runs a recorded run with the same simulation the players ran
 ## and prints what it produced (contract C5 in docs/CONTRACTS.md). The server runs:
-##   godot --headless --path game -s res://sim/resim.gd -- --in run.nfl --sheets run.sheets.json --out result.json
+##   godot --headless --path game -s res://sim/resim.gd -- --in run.nfl --sheets run.sheets.json [--bell-seed <64 hex>] --out result.json
 ## run.sheets.json is a JSON array of C9 sheets in slot order; each must match its sheet hash in the header.
 ## It writes the C5 result.json, with a C11 entry per delver.
+## A Bell descent (C12) needs --bell-seed: the header's floor seed and party seed are checked
+## against it, each tick's salt is derived from it, and every warden_roll against its draws.
 ## Exit code 0 = replayed; 1 = the file could not be replayed ({"error": "..."}).
 
 const HASH_EVERY := 30
@@ -14,6 +16,7 @@ func _init() -> void:
 	var in_path := ""
 	var out_path := ""
 	var sheets_path := ""
+	var bell_hex := ""
 	for i in args.size() - 1:
 		match args[i]:
 			"--in":
@@ -22,7 +25,9 @@ func _init() -> void:
 				out_path = args[i + 1]
 			"--sheets":
 				sheets_path = args[i + 1]
-	var result := run(in_path, sheets_path)
+			"--bell-seed":
+				bell_hex = args[i + 1]
+	var result := run(in_path, sheets_path, bell_hex)
 	var text := JSON.stringify(result)
 	if out_path.is_empty():
 		print(text)
@@ -37,18 +42,23 @@ func _init() -> void:
 	quit(1 if result.has("error") else 0)
 
 
-static func run(in_path: String, sheets_path: String) -> Dictionary:
+static func run(in_path: String, sheets_path: String, bell_hex: String = "") -> Dictionary:
 	var data := FileAccess.get_file_as_bytes(in_path)
 	if data.is_empty():
 		return {"error": "cannot read " + in_path}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(sheets_path))
 	if not parsed is Array:
 		return {"error": "cannot read a JSON array of sheets from " + sheets_path}
-	return replay(Nfl.from_bytes(data), parsed)
+	var bell_seed := PackedByteArray()
+	if not bell_hex.is_empty():
+		bell_seed = bell_hex.hex_decode()
+		if bell_seed.size() != 32:
+			return {"error": "--bell-seed is not 64 hex digits"}
+	return replay(Nfl.from_bytes(data), parsed, bell_seed)
 
 
 ## Replays a parsed log. Shared with the tests so they exercise the same path as the server.
-static func replay(log: Nfl, sheets: Array) -> Dictionary:
+static func replay(log: Nfl, sheets: Array, bell_seed: PackedByteArray = PackedByteArray()) -> Dictionary:
 	if not log.error.is_empty():
 		return {"error": log.error}
 	if log.sim_version != Sim.SIM_VERSION:
@@ -59,6 +69,20 @@ static func replay(log: Nfl, sheets: Array) -> Dictionary:
 	for slot in log.players:
 		party.append({"slot": slot, "sheet": sheets[slot]})
 	var config := {"seed": log.seed, "rift": log.rift, "party": party}
+	var salt_key := PackedByteArray()
+	var party_id := ""
+	if log.bell_descent():
+		if bell_seed.size() != 32:
+			return {"error": "a Bell descent needs --bell-seed"}
+		party_id = String((sheets[0] as Dictionary).get("asset", "")) if sheets[0] is Dictionary else ""
+		if log.seed != Seeds.floor_seed(bell_seed, log.rift):
+			return {"error": "the header's seed is not floor %d of this Bell" % log.rift}
+		if log.party_seed != Seeds.party_seed(bell_seed, party_id):
+			return {"error": "the header's party seed is not that of party " + party_id}
+		salt_key = Seeds.salt_key(bell_seed, party_id)
+		config = {"seed": log.seed, "floor": log.rift, "bell": log.bell, "bell_offset": log.bell_offset,
+				"party_seed": log.party_seed, "tether": log.flags & Nfl.FLAG_TETHERED != 0,
+				"rift_cooldown": log.rift_cooldown, "party": party}
 	var why := Sim.config_error(config)
 	if not why.is_empty():
 		return {"error": why}
@@ -73,7 +97,16 @@ static func replay(log: Nfl, sheets: Array) -> Dictionary:
 		if sim.is_over():
 			ignored += 1
 			continue
-		sim.step(log.row(t))
+		var stamps := PackedByteArray()
+		if log.salted():
+			stamps.append_array(PackedByteArray([Sim.STAMP_SALT, 4]))
+			stamps.append_array(Seeds.salt(salt_key, t + 1))
+		var written := log.stamps_at(t)
+		var bad := _forged_roll(written, bell_seed, party_id)
+		if not bad.is_empty():
+			return {"error": bad}
+		stamps.append_array(written)
+		sim.step(log.row(t), stamps)
 		if sim.tick % HASH_EVERY == 0 or sim.is_over():
 			hashes.append(sim.state_hash().slice(0, 8).hex_encode())
 	var res := sim.result()
@@ -90,4 +123,26 @@ static func replay(log: Nfl, sheets: Array) -> Dictionary:
 		"ignoredRows": ignored,
 		"delvers": res["delvers"],
 		"items": res["items"],
+		"bell": int(res["bell"]),
+		"floor": int(res["floor"]),
+		"opening": res["opening"],
+		"rifts": res["rifts"],
+		"idle": bool(res["idle"]),
+		"ignoredStamps": int(res["ignoredStamps"]),
 	}
+
+
+## "" unless a warden_roll among `records` differs from its derivation (C13), else the reason.
+static func _forged_roll(records: PackedByteArray, bell_seed: PackedByteArray, party_id: String) -> String:
+	var at := 0
+	while at + 2 <= records.size():
+		var kind := records[at]
+		var size := records[at + 1]
+		if kind == Sim.STAMP_WARDEN_ROLL:
+			var rift := records.decode_u16(at + 2)
+			var opening := records[at + 4]
+			var want := Seeds.warden_draws(bell_seed, rift, opening, party_id)
+			if bell_seed.size() != 32 or [records[at + 5], records[at + 6], records[at + 7]] != [want[0], want[1], want[2]]:
+				return "a warden_roll for rift %d is not its derivation" % rift
+		at += 2 + size
+	return ""

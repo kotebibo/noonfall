@@ -6,19 +6,31 @@ These are the only places where the four lanes touch. Code on both sides of a co
 
 **The amendments of 2026-11-27** follow that day's change order: SPEC is cut, levelling and the build are the core mechanic, and every character is an on-chain asset from its roll. They were written by the lead ahead of the code. Each amended or new contract ends with **Code that must change**, by lane, so tasks can be made from it. Until a list is done, the code and this file disagree, and this file is the target. Where the design left a choice, the choice is stated in one line marked *Choice:*.
 
+**The amendments of 2026-11-28 (milestone 2, task T-047)** add the Bell: one committed seed per Bell shared by every party (C12), server facts stamped onto exact ticks of the log (C13), and what those two change in C1, C3 to C7 and C9 to C11. Each is a dated block at the end of its contract, ending with **Code that must change** by lane and task (T-048 to T-078). Until a task lands, the text above its block is what the code does and the block is the target. Every *Choice:* line in them is also written in the vault note it settles.
+
+**The amendments of 2026-11-28 (milestone 3, task T-079)** add the city between Bells and items that outlive a run: one off-chain shard ledger (C14), the city's services (C15), item assets on chain (C16, built on CR-009, accepted), the market on the shard rail (C17), the calendar and the Tithe (C18), and heirs and the vault (C19), with what they change in C1, C4 to C7 and C9 to C13. As in M2, each is a dated block or a new contract ending with **Code that must change** by lane and task (T-080 to T-108), and each *Choice:* line is a decision for the vault note it names. Decisions only the owner can take (money, law, custody) are never written here as facts: the contract names the default or the server switch that waits for them.
+
 | # | Contract | Owner | Consumers | Status |
 |---|---|---|---|---|
-| C1 | Simulation API | sim | net, client, verifier | frozen (amended 2026-11-27) |
+| C1 | Simulation API | sim | net, client, verifier | frozen (amended 2026-11-27, 2026-11-28 for M2 and M3) |
 | C2 | Input record | sim | net, client | frozen |
-| C3 | Merged input log (`.nfl`) and input hash | sim | net, chain | frozen (amended 2026-11-27) |
-| C4 | Relay protocol (WebSocket) | net | client | frozen (amended 2026-11-27) |
-| C5 | Server HTTP API and the headless verifier | net | client, chain | draft: fields may be added, not removed (amended 2026-11-27) |
-| C6 | Program instructions | chain | net (server), client | draft until the first devnet deploy (amended 2026-11-27) |
-| C7 | Content data (`game/data/*.json`) | sim | client, chain | draft: fields may be added, not removed (amended 2026-11-27) |
+| C3 | Merged input log (`.nfl`) and input hash | sim | net, chain | frozen (amended 2026-11-27, 2026-11-28 for M2) |
+| C4 | Relay protocol (WebSocket) | net | client | frozen (amended 2026-11-27, 2026-11-28 for M2 and M3) |
+| C5 | Server HTTP API and the headless verifier | net | client, chain | draft: fields may be added, not removed (amended 2026-11-27, 2026-11-28 for M2 and M3) |
+| C6 | Program instructions | chain | net (server), client | draft until the first devnet deploy (amended 2026-11-27, 2026-11-28 for M2 and M3) |
+| C7 | Content data (`game/data/*.json`) | sim | client, chain, net | draft: fields may be added, not removed (amended 2026-11-27, 2026-11-28 for M2 and M3) |
 | C8 | Asset naming | client | sim (ids only), chain (portraits) | frozen (amended 2026-11-27) |
-| C9 | Character sheet | sim | net, chain, client | draft: fields may be added, not removed (new 2026-11-27) |
-| C10 | Character account and asset | chain | sim, net, client | draft until the first devnet deploy (new 2026-11-27) |
-| C11 | Descent result | sim | net, chain | draft: fields may be added, not removed (new 2026-11-27) |
+| C9 | Character sheet | sim | net, chain, client | draft: fields may be added, not removed (new 2026-11-27, amended 2026-11-28 for M2 and M3) |
+| C10 | Character account and asset | chain | sim, net, client | draft until the first devnet deploy (new 2026-11-27, amended 2026-11-28 for M2 and M3) |
+| C11 | Descent result | sim | net, chain | draft: fields may be added, not removed (new 2026-11-27, amended 2026-11-28 for M2 and M3) |
+| C12 | Bell schedule and seeds | net | sim, chain, client | frozen (new 2026-11-28, amended 2026-11-28 for M3) |
+| C13 | Stamped events | net | sim, client, verifier | frozen (new 2026-11-28, amended 2026-11-28 for M3) |
+| C14 | Shard ledger | net | chain, client | frozen (new 2026-11-28, M3) |
+| C15 | City services | net | client, chain | draft: routes and fields may be added, not removed (new 2026-11-28, M3) |
+| C16 | Item assets | chain | sim, net, client | draft until the M3 items deploy on devnet (new 2026-11-28, M3; its M1 part is CR-009) |
+| C17 | Market | net (chain settles) | client | draft: fields may be added, not removed (new 2026-11-28, M3) |
+| C18 | Calendar and Tithe | net | chain, client | frozen (new 2026-11-28, M3) |
+| C19 | Heirs and the vault | net | chain, client | draft: fields may be added, not removed (new 2026-11-28, M3) |
 
 Units used everywhere: **ticks** (30 per second), **pixels** (16 px tiles), **16.16 fixed point** inside the simulation (`Fx.ONE` = 65536 = 1.0), **angle units** 0 to 255 (0 = east, 64 = south, 128 = west, 192 = north; the screen's y axis points down), integers only.
 
@@ -85,6 +97,98 @@ Events the character mechanics add (every event also carries `"tick"`):
 - sim: `sim.gd` takes the new config and refuses unknown keys (the `test_sim_config_keys` guard of the Never Sold note), drops `class` and `run_class`, replaces `loadout_hashes()` with `sheet_hashes()`, adds `clearTick`, `delvers`, `items` and the spoils window, and sets `SIM_VERSION` to 2. `delver.gd` replaces `from_kit` with `from_sheet` (stats from the sheet plus essence lines, weapon, passive and active from the class) and writes its new fields in `write_state()`. First kills, XP, levels inside the run, first-lesson orbs (from the sheet's `firstKills`) and absorption are new. `content.gd` replaces `kit()` and `loadout_hash()` (C7, C9). `pilot.gd` and the tests play Baseline sheets.
 - client: `game/scenes/` builds the party from the sheets in `start` (C4) and plays the new events.
 
+### C1 amendment of 2026-11-28 (M2): descents on the Bell
+
+```gdscript
+static func create(config: Dictionary) -> Sim
+# A rift run (the training yard, a practice room, the slice's rift 2, a sealed pool attempt) is unchanged:
+#   { "seed", "rift", "party" }
+# A Bell descent (C12):
+# { "seed":          PackedByteArray (32),  # the entry floor's seed, child(bell seed, "floor:<n>"): layout and spawns
+#   "party_seed":    PackedByteArray (32),  # child(bell seed, "party:<party id>"): loot, crit and ai, this party's own
+#   "floor":         int,    # the entry floor's number in floors.json (1 in M2)
+#   "bell":          int,    # bell_id
+#   "bell_offset":   int,    # the Bell tick at which the relay sent `start`; sim tick 0. 0 <= bell_offset < the floor's close_tick
+#   "tether":        bool,   # true: the party starts together in slot 0's zone (every party in M2)
+#   "rift_cooldown": int,    # bitmask: bit r set = rift number r may not open this Bell (C12)
+#   "party":         as before }
+# Exactly one of "rift" and "floor". A Bell descent holds all six Bell keys, a rift run none of them.
+
+func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) -> void
+# `stamps` is this tick's stamp records (C13), salt first. Without it a step is the step of M1.
+```
+
+**Timing.** Sim tick k is Bell tick `bell_offset + k`. The floor closes at its `close_tick` (floors.json, Bell ticks), so the run's last tick is `close_tick − bell_offset`. Noonfall resolves at the start of that step, before movement and damage: every delver with 1 HP or more is returned alive with what it carries, no hit due on that tick lands, the outcome is `"timeout"` and `is_over()` becomes true (Noonfall and Extraction rule 4). It reaches into an open rift the same way, and no warden roll is made. A wipe still ends the run at once. *Choice:* the outcome keeps the name `"timeout"`, which every lane already reads; screens call it Noonfall.
+
+**Streams.** In a Bell descent `layout` and `spawns` are seeded from the floor seed's children and `loot`, `crit:<slot>` and `ai` from `child(party_seed, "floor:<n>")` (C12), each with `Rng.stream` and `Rng.slot_stream` as now. A rift run keeps one seed for all of them. A salted tick re-seeds `loot` and each `crit:<slot>` on its first draw of that tick (C12).
+
+**Read-only views** gain `bell`, `bell_offset`, `floor` (0 in a rift run), `close_tick` (the Bell tick at which the current floor closes, 0 in a rift run), `next_close_tick` (that of floors.json `next`, 0 if none) and `rift_now` (the number of the open rift the party is inside, 0 on the floor). The HUD's time left is `close_tick − (bell_offset + tick)`.
+
+**Events** gain:
+
+| Event | Fields |
+|---|---|
+| `noonfall` | `slots` (the living, returned) |
+| `quake` | `rift` (content id), `ticks` (90) |
+| `mouth` | `rift`, `x`, `y` |
+| `rift_enter`, `rift_leave` | `rift` |
+| `collapse` | `pulse`, `amount` |
+| `channel_refused` | `rift`, `slots` (the living members barred by their `riftBells`, C9) |
+| `claim` | `kind` (`"warden"`), `rift` (number), `opening`: the warden of an open rift has died in a Bell descent; `game/net/` sends the C4 `claim` on it |
+| `warden_roll` | `rift`, `essence`, `relic`, `riftkey` (booleans), on the tick its stamp is applied |
+| `stamp_ignored` | `kind`: a stamp the state did not allow (C13) |
+
+**Result** gains `"bell"` (0 for a rift run), `"floor"` (the deepest floor reached), `"opening"` (`{"rift": "rimehollow", "quakeTick": 4629}` or `null`: the floor's scheduled opening as this copy drew it, which the server checks against its Bell record), `"rifts"` (`[{"rift": "rimehollow", "opening": 0, "enterTick": 6120, "clearTick": 9030, "rolls": {"essence": false, "relic": true, "riftkey": true} | null}]`, the open rifts the party entered), `"idle"` (any delver's C11 `idle`) and `"ignoredStamps"`; `clearTick` keeps its meaning (the first warden death of the run, 0 if none) and `delvers` follows C11 as amended.
+
+**Canonical state.** After the tick the stream gains the Bell keys of the config (`bell`, `bell_offset`, `floor`, `tether` as 0 or 1, `rift_cooldown`; zeros in a rift run), then every field the M2 tasks add.
+
+**Code that must change**
+
+- sim: T-048 the Bell config and its refusals, `step(inputs, stamps)`, the private streams and the salt re-seed, Noonfall at the close tick, the views, `noonfall`, the result's `bell`, `floor` and `ignoredStamps`, and a `SIM_VERSION` bump. T-049 the floor's labels and starts (C12). T-052 the opening, `quake`, `mouth`, `rift_enter` and `rift_leave`, `collapse`, `claim`, `warden_roll` and the result's `opening` and `rifts`. T-055 `idle`.
+- client: T-072 the clock from `close_tick`, `bell_offset` and `tick`, and Noonfall's moment from `noonfall`; T-076 the rift events; T-077 the result; T-078 the toll, the quake and Noonfall's cue from these events.
+- net: T-059 builds the Bell config from `start` in `game/net/`, passes each TICK's stamps to `step` and sends `claim` on the event.
+
+### C1 amendment of 2026-11-28 (M3): light, hunger, gear, finds and remains
+
+The config keeps its keys, with `next_seeds` added by the C12 amendment; what is new arrives in the sheet (C9 as amended). `tether` is now the party's Tether for this Bell (C15): false for an untethered party of two or more, true for a Tethered party and for a solo delver.
+
+Every delver starts every run, rift runs included, at 1,000 satiety, with its torches unlit, its two buttons as the sheet sets them and its gear at the sheet's `wear`. *Choice (hunger in the slice):* the slice's 700-satiety start in the North Warrens (Light and Hunger, slice section) is dropped. One start for every run, as T-080 says, so a pool attempt and a Bell descent feed alike.
+
+**Read-only views** gain, per delver, `satiety`, `light` (the radius it sees by: 32 px unlit, 96 with a lit torch, plus VIS, T-080), `load` (0 light, 1 laden, 2 overloaded) and `buttons` (the two stacks' ids). The sim gains `lights` (every source: torches, flares, braziers, crystals, as `{x, y, radius}`), `ground` (items lying, `{id, item, x, y}`), `remains` (`{id, slot, x, y}`) and `summons` (`{id, owner, kind, x, y, hp}`). After a descent, `floor`, `close_tick` and `next_close_tick` hold the new floor's values.
+
+**Events** gain:
+
+| Event | Fields |
+|---|---|
+| `glint` | `monster` (entity id), `x`, `y`, `ticks` (its warning, at least 24): an attack began outside every light (Telegraphs and Fairness) |
+| `light` | `slot` (or −1), `what` (`torch_lit`, `torch_out`, `flare`), `x`, `y` |
+| `hunger` | `slot`, `state` (`fed`, `hungry`, `starving`) |
+| `use` | `slot`, `item` (content id), `button` (1, 2, or 0 from the belt): a consumable used, on the tick its effect lands |
+| `use_refused` | `slot`, `item`, `why` (`draught_wait`, `none_left`, `moving`) |
+| `rummage` | `slot`, `button`, `item`: a rummage finished |
+| `portal_ring` | `floor`, `ticks` (90): every living member stands in the ring |
+| `descend` | `floor` (the new one), `close_tick`, `first` (the slots for whom it is that portal's first opening; each also gets `xp` with why `"portal"`) |
+| `gear_change` | `slot`, `piece` (its sheet index), `done` (true when the 150 ticks end; false when broken or refused), `error` (the audit's code, or null) |
+| `chest` | `id`, `x`, `y`, `mimic` (true when it is one) |
+| `drop`, `pickup` | `id` (entity), `item` (content id), `x`, `y`; `pickup` adds `slot` |
+| `remains` | `id`, `slot` (the dead), `x`, `y` |
+| `take` | `slot`, `remains`, `item`: a 60-tick take finished |
+| `wear` | `slot`, `piece` (sheet index, or entity id for a find), `state` (`fade` or `broken`) |
+| `phial` | `slot`, `what` (`fill` or `open`), `essence`, `colour` |
+| `summon`, `unsummon` | `id`, `owner` (a slot, or a monster's entity id), `kind` (content id) |
+
+**Result**: each delver gains `goods` and `items` is amended (C11).
+
+*Choice (the threat table's summon slots):* every living summon is its own entry in each monster's threat table, after the delvers, keyed by its entity id. Its damage adds threat to its own entry; a monster may choose it by the same rule, ties going to delvers by slot first and then to summons by id; its death removes its entry; wardens and floor lords skip summons. A delver's summon credits its owner with its kills, contribution and orbs, so "their damage counts as yours" (Gravefiend Essence) holds without moving threat onto the owner. Summoned monsters, such as the Gravefiend's thralls, give no drops, shards or XP.
+
+**Canonical state** gains every field the M3 tasks add (satiety, light, wear counters, buttons, ground items, remains, summons, phials), written by the lane that adds it.
+
+**Code that must change**
+
+- sim: T-080 satiety, light, consumables, buttons and the rummage, with `glint`, `light`, `hunger`, `use`, `use_refused` and `rummage`; T-081 the portal ring and `descend`; T-082 and T-083 summons in the threat table, with `summon` and `unsummon`; T-084 the gear change and `gear_change`; T-085 chests and the ground, with `chest`, `drop` and `pickup`; T-086 remains, `take` and `wear`; T-087 `phial`. Each bumps `SIM_VERSION`.
+- client: T-107 the dark mask from `light` and `lights`, glints with their direction, the hunger bar, the portal ring and the descent, chests, ground items and remains; T-104 the gear change channel and the wear states.
+- net: T-091 `tether` from the party's Tether in the config `game/net/` builds.
+
 ## C2. Input record
 
 Four bytes per player per tick:
@@ -133,6 +237,39 @@ Implementations: `game/sim/nfl.gd` (`class_name Nfl`) and `server/src/net/nfl.ts
 - sim: `nfl.gd` refuses a class byte other than 1 and names the slot hashes sheet hashes. `docs/vectors/` is regenerated with class 1 and the Baseline sheets of `baselines.json`: `vectors.json` holds `sheets` (canonical JSON and sheet hash) in place of `kits`.
 - net: `nfl.ts` the same; `loadoutHash()` becomes `sheetHash(sheet)`, taking a sheet rather than a kit id.
 
+### C3 amendment of 2026-11-28 (M2): header v2 and stamp records
+
+**Header v2** (88 + 32 × players bytes):
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic `NFL2` |
+| 4 | 2 | sim version, u16 LE |
+| 6 | 1 | tick rate (30) |
+| 7 | 1 | players (1 to 5) |
+| 8 | 32 | seed: the entry floor's seed for a Bell descent, else the run seed |
+| 40 | 2 | place, u16 LE: the entry floor's number when flag bit 0 is set, else the rift id |
+| 42 | 1 | class, always 1 (OPEN) |
+| 43 | 1 | flags: bit 0 Bell descent, bit 1 Tethered, bit 2 salted; bits 3 to 7 zero |
+| 44 | 4 | bell id, u32 LE (0 unless a Bell descent) |
+| 48 | 4 | bell offset, u32 LE (0 unless a Bell descent) |
+| 52 | 32 | party seed (zero unless a Bell descent) |
+| 84 | 4 | rift cooldown, u32 LE (C12; 0 unless a Bell descent) |
+| 88 | 32 × players | sheet hash of each slot (C9) |
+
+A party of 3 has a 184-byte header. Byte 43, reserved in v1, carries the flags. Writers write `NFL2` for every run once T-057 lands (practice and pool attempts with flags 0 and zero Bell fields); readers keep reading `NFL1`. `MAX_TICKS` stays 54,000 until floors 6 and deeper (M7).
+
+**Body v2** is v1's groups `[count u8, 1 to 255][row]` plus **stamp groups** `[0][stamp record]` (C13). A count of 0 introduces one stamp record, which belongs to the first tick of the next row group; several may stand in a row, in order. A writer starts a new row group at every stamped tick. Salts are never written (C13).
+
+**Input hash:** `h0 = SHA-256(header)`; for tick n, `hn = SHA-256(h(n−1) ‖ row n ‖ S n)`, where `S n` is tick n's written stamp records concatenated in order. A tick without stamps hashes exactly as in v1, so stamps change the hash only where they stand.
+
+**Size.** A five-player Floor-1 run is at most 21,600 × 20 = 432,000 bytes of rows before run-length encoding, plus 3 bytes and the payload for each written stamp (9 for a warden roll, 5 for an absent mark).
+
+**Code that must change**
+
+- sim: T-048 `nfl.gd` reads and writes v2 and stamp records and hands each tick's stamps to `Sim.step`; `docs/vectors/` regenerated with v2 headers, plus one Bell vector with a `warden_roll` and an `absent` stamp.
+- net: T-057 `nfl.ts` v2 and the relay writing it; T-059 stamp records in the body and the hash. (The chain takes the input hash as before, in `death_input_hash` and `post_clear`.)
+
 ## C4. Relay protocol (amended 2026-11-27)
 
 WebSocket at `/ws?room=<code>&token=<token>` (the token comes from joining a room, C5).
@@ -175,6 +312,43 @@ Rules:
 
 - net: `protocol.ts` (lobby players, `refused`, `start` without `class` and with sheets, no `kit` message), `relay.ts` (the lock before `start` through `beginDescent`, sheets in `start`, the neutral fill to the time limit), `rooms.ts` (players carry a wallet and a character instead of a kit).
 - client: the lobby scene shows characters, not kits, and handles `refused`.
+
+### C4 amendment of 2026-11-28 (M2): Bell rooms, stamped TICK frames and claims
+
+| Direction | Message |
+|---|---|
+| server → client | `lobby` gains `"bell": 987654` (null for a rift room) and `"gate": {"opens": <unix s>, "closes": <unix s>}` (null for a rift room) |
+| server → client | A Bell descent's `start`: `{"t":"start","runId":"...","simVersion":14,"seed":"<floor seed, 64 hex>","partySeed":"<64 hex>","floor":1,"bell":987654,"bellOffset":7200,"tether":true,"riftCooldown":0,"salted":true,"party":[...],"lead":3}`. It has no `rift`. A rift run's `start` is unchanged and has none of these keys |
+| client → server | `{"t":"claim","kind":"warden","rift":1,"opening":0,"tick":9031}` when the client's simulation emits the C1 `claim` event; `tick` is the tick it saw and is only logged |
+| server → client | `{"t":"refused","reason":"gate"}` when the host starts a Bell room outside its gate; the room stays a lobby, bound to the next Bell |
+
+**TICK frame:** `[03][tick u32 LE][players × 4 bytes][mask u8]`, then `[salt: 4 bytes]` if mask bit 6 is set, then `[n u8][n stamp records]` (C13) if mask bit 7 is set. Mask bits 0 to 4 are the substituted slots as before and bit 5 is zero, so a frame with bits 5 to 7 clear is exactly the M1 frame. Size: 6 + 4 × players, plus 4 with a salt, plus 1 and the records with stamps.
+
+Rules:
+
+- **Bell rooms.** A room made with `bell` (C5) is a party post for that Bell. Its `start` goes ahead only while the gate is open (C12); rooms whose members are all ready when the gate opens are started at the gate, in the order they were made. The lock still comes first. `bell_offset` is the Bell tick at which the relay sends `start`, so a lock that confirms in the gate's last seconds may give an offset a little past 8,999; the gate is checked when the start is asked for.
+- **The end.** A Bell descent's ticks run to `close_tick − bell_offset` (C12). Every client sends `over` there, and the neutral fill of a party that pulled the plug runs to it.
+- **Stamps** (C13): a salt on every tick of a salted run; one `warden_roll` per rift and opening, on the next tick the relay closes after the first `claim` for it; `absent` when a slot crosses 90 silent ticks and when it sends again. A claim in a practice room or a pool attempt is ignored, and so is any claim after the first for the same rift and opening.
+- **Catch-up** (T-012) replays the frames as sent, salts and stamps included.
+
+**Code that must change**
+
+- net: T-057 `start` with the Bell keys and the end at the close tick; T-059 salts and stamps in TICK frames, `claim`, `absent` from the relay's absent mark, and in `game/net/` the Bell config, the stamps passed to `Sim.step` and `claim` sent on the event; T-062 Bell rooms, `refused` `"gate"` and a party carried to the next Bell.
+- client: T-072 the lobby shows the room's Bell and the gate's countdown.
+
+### C4 amendment of 2026-11-28 (M3): the Tether and the next floor's seed
+
+| Direction | Message |
+|---|---|
+| server → client | `lobby` gains `"tether": false`, true once the leader has bought the Tether for this Bell (C15) and always true in a solo room |
+| server → client | a Bell descent's `start` gains `"nextSeeds": ["<64 hex>"]` (C12 as amended), and its `tether` is the room's |
+
+A rift run's `start` is unchanged. A pool attempt is Tethered (the party starts together at the rift's entrance) and needs no scroll.
+
+**Code that must change**
+
+- net: T-091 `lobby` and `start` with `tether` and `nextSeeds`.
+- client: T-105 the Tether on the party board and in the lobby.
 
 ## C5. Server HTTP API and the headless verifier (amended 2026-11-27)
 
@@ -285,6 +459,112 @@ A practice run gets the same statuses and sends nothing to the chain.
 - sim: `resim.gd` takes `--sheets` and writes `clearTick`, `delvers` and `items`.
 - client: `api.gd` sends the session header; screens for the roll, the reveal, the class, training and the epitaph call the Wallet autoload (C10).
 
+### C5 amendment of 2026-11-28 (M2): Bells, shards, logs and history
+
+| Method and path | Body | Response | Lane |
+|---|---|---|---|
+| `GET /api/bells/next` | | `{"bell": 987654, "ts": <unix s of the ring>, "gate": {"opens", "closes"}, "commitment": "<64 hex>", "floors": [{"floor": 1, "closeTick": 21600, "closesTs": <unix s>}]}`; the Bell whose gate is open, else the next | net (T-057) |
+| `GET /api/bells/:id` | | `{"bell", "ts", "commitment", "revealed": false, "seed": null, "openings": null, "tx": {"commit": "<signature>" \| null, "reveal": "<signature>" \| null}}`; after the reveal `seed` is the 64-hex seed and `openings` is `[{"floor": 1, "rift": "rimehollow" \| null, "quakeTick": 4629 \| null}]` | net (T-058) |
+| `GET /api/bells/:id/parties` | | `[{"code", "leader", "level", "players", "ready"}]`: that Bell's open party posts, oldest first | net (T-062) |
+| `POST /api/rooms` | also `{"bell": 987654, "character": "<asset>"}`, with no `rift`: a party post for the current Bell (gate open) or the next one | as before, or 409 `{"error": "gate"}` for any other Bell | net (T-062) |
+| `GET /api/rooms/:code` | | gains `"bell"` (null for a rift room) | net |
+| `GET /api/runs/:id` | | gains `"bell"`, `"bellOffset"`, `"floor"`, `"salted"`, and `result` as in C1 and C11 | net |
+| `GET /api/runs/:id/log` | | the `.nfl` bytes (`application/octet-stream`), kept compressed for as long as any of the run's characters exists; 404 until the run has ended | net (T-061) |
+| `GET /api/characters/:asset/shards` | | `{"asset", "balance": 4210, "entries": [{"runId", "source": "drop", "amount": 4210, "ts"}]}`, newest first; answered by `index.ts` before it hands `/api/characters/*` to the chain | net (T-063) |
+| `GET /api/characters/:asset/history` | | `{"asset", "events": [{"event": "CharacterRolled", "signature", "slot", "ts", "data": {...}}]}`, oldest first, from the indexer | chain (T-069) |
+| `GET /api/epitaphs` | `?limit=50&before=<cursor>` | `{"epitaphs": [{"asset", "name", "race", "class", "level", "cause", "tick", "inputHash", "diedTs"}], "next": "<cursor>" \| null}`, highest level first, then the most recent death | chain (T-069) |
+
+The character view gains `"curses"`, `"portals"`, `"riftBells"` and `"lastBell"` (C10 as amended). In M2 every shard entry has source `drop` and the key (run id, asset), so a retry credits once; the ledger itself is C14 (M3). Practice runs and `void` runs credit nothing.
+
+**The verifier with the Bell seed:**
+
+```
+godot --headless --path game -s res://sim/resim.gd -- --in run.nfl --sheets run.sheets.json [--bell-seed <64 hex>] --out result.json
+```
+
+`--bell-seed` is required for a Bell descent. `resim.gd` checks the header's seed against `child(bell seed, "floor:<n>")` and its party seed against `child(bell seed, "party:<slot-0 asset>")`, derives each tick's salt, checks every `warden_roll` against its derivation (C13), and refuses (`{"error"}`, exit 1) on any mismatch. The server passes the seed it derives from its secret; after the reveal anyone passes the published one. The output gains the C1 keys `bell`, `floor`, `opening`, `rifts`, `idle` and `ignoredStamps`, and the C11 delver keys. Before the re-run the server checks the header's Bell, offset and rift cooldown against its own record, and after it the output's `opening`; a mismatch is `void`, because the fault is ours.
+
+**Verdicts.** A staked run whose result has `idle` true is `rejected`, as "an idle member" already was. `VerifiedRun` gains `bell` (0 for a rift run), `bellOffset`, `floor` and the C11 delver keys.
+
+**The seam** gains:
+
+| Function | Called by | Does |
+|---|---|---|
+| `commitBell(bellId, commitment): Promise<string>` | net's seed scheduler (T-058), no later than the ring of the Bell before | sends `commit_bell` (C6); returns the signature |
+| `revealBell(bellId, seed): Promise<string>` | the same, at the reveal time (C12) | sends `reveal_bell` |
+| `beginDescent({runId, rift?, floor?, bell?, poolId?, characters})` | as before; a Bell descent passes `bell` and `floor` and no `rift` | migrates any v1 character first (C10), then locks |
+
+**Code that must change**
+
+- net: T-060 the tables behind these routes (Bells and their rift record, rooms, runs, shard entries); T-057 `/api/bells/next`; T-058 `/api/bells/:id`, the commitment schedule, the record checks and `--bell-seed` from the secret; T-061 the log route and its retention; T-062 Bell rooms and `/api/bells/:id/parties`; T-063 the shards route; T-064 `idle` and the contribution floor in the verdict.
+- chain: T-066 `beginDescent` with the migration and DescentRecord v2 from `VerifiedRun`; T-067 `commitBell` and `revealBell`; T-069 history and epitaphs; T-070 batching inside `beginDescent` and `onRunVerified`.
+- sim: T-048 `resim.gd --bell-seed` and its checks.
+- client: T-072 the next Bell; T-077 the shard balance and the character's new state.
+
+### C5 amendment of 2026-11-28 (M3): items, purses, heirs and the city's seam
+
+| Method and path | Body | Response | Lane |
+|---|---|---|---|
+| `GET /api/items/:asset` | | the item view below, or 404 | chain (T-100) |
+| `GET /api/items/:asset/metadata.json` | | the item metadata JSON below | chain (T-100) |
+| `GET /api/items/:asset/image.png` | | the icon from `game/assets/sprites/icons/` (C8): `eq_<family>_t<tier>.png` for a weapon and `eq_<pattern>_t<tier>.png` for other equipment (`eq_leather_armour` for leather), `relic_<number>.png` (`relic_unknown.png` until a secret relic is appraised), `essence_phial.png`, and `riftkey.png`, which the client lane adds (T-106) | chain (T-100) |
+| `GET /api/items/collection.json` | | the collection's metadata (`uri` of `create_item_collection`, CR-009) | chain (T-100) |
+| `GET /api/wallets/:wallet` | | gains `"items"` (the item assets it owns, from the indexer), `"owed"` (`[{"address", "id", "tier", "needed"}]`) and `"purse"` (`{"address", "lamports", "mints"}`, `mints` being how many relic-sized mints it can pay) | chain (T-100, T-095) |
+| `POST /api/wallets/:wallet/purse` | `{"lamports": 50000000}` | `{"transaction"}`: a system transfer from the wallet to its purse, for it to sign | chain (T-095) |
+| `POST /api/wallets/:wallet/purse/withdraw` | `{"lamports"}` | `{"transaction"}` of `withdraw_purse`, or 400 when it would leave the purse under its rent | chain (T-095) |
+| `POST /api/characters/:asset/heir` | `{"heir": "<base58>"}` | `{"transaction"}` of `name_heir` for the owner to sign; 403 `{"error": "heir_wallet"}` for another wallet while C19's switch is off; 409 in a descent | chain (T-099) |
+| `POST /api/characters/:asset/surrender` | `{"name": "<its name, typed>"}` | `{"transaction"}` of `condemn_character` with cause surrender, signed by the authority, for the owner to sign; 400 when the name differs | chain (T-098) |
+| `GET /api/characters/:asset` | | the view gains `"heir"` (base58: the owner's wallet when none is named), `"parent"` (the dead character whose heir rolled it, or null), `"deletions"`, `"titheYear"`, `"titheDeferred"` (bool), `"titheDeferrals"` and `"carried"` (the item assets frozen for its descent) | chain (T-096, T-098, T-099) |
+
+**City routes** (C14, C15, C17, C18, C19) are answered by the net lane's `server/src/city/`. `index.ts` hands it `/api/city/*`, `/api/market*`, `/api/economy/*`, `/api/rooms/:code/tether` and these sub-paths of `/api/characters/:asset/`: `shards`, `city`, `loadout`, `buy`, `sell`, `appraise`, `search`, `repair`, `salvage`, `vault/*`, `heirloom`, `inheritance*`, `finds/*`, `temple/*`, `guild/*`, `tithe*` and `market*`. The rest of `/api/characters/*` goes to the chain as before.
+
+**The item view** (`GET /api/items/:asset`):
+
+```json
+{ "asset": "<base58>", "owner": "<base58>", "kind": "equipment", "id": "body", "pattern": "mail", "tier": 2,
+  "number": 12, "name": "Mail body II", "wear": 342, "durability": 400, "repairs": 1, "fade": 100,
+  "state": "free" | "carried" | "listed" | "guild" | "burnt", "heirloom": false, "appraised": false,
+  "origin": {"character": "<asset>", "descent": 3, "place": 1, "runId": "<16 hex>", "bell": 987654, "minted": <unix s>} }
+```
+
+A relic's `number` is its catalogue № and it has no `pattern`; a phial adds `essence` and `colour`, a riftkey `rift`. `wear`, `repairs`, `fade`, `state`, `heirloom` and `appraised` come from the registry (C16) through `registryRow`; the rest from the asset.
+
+**The item metadata JSON**: `name`, `symbol` `"NOONFALL"`, `description` (for example "A tier-2 mail body found by Brannoc on Floor 2. Wear 342 of 400, repaired once."), `image`, `external_url` (`<origin>/#item=<asset>`), and `attributes` Kind, Tier, Pattern (or Relic №, Essence and Colour, or Rift), Wear, Repairs, Found by, Descent and State. Served with `cache-control: max-age=60`, so wallets and marketplaces show the live wear. A burnt item keeps its last values with State `Burnt`.
+
+**The seam** in `server/src/chain/hooks.ts` gains (called by net):
+
+| Function | Called by | Does |
+|---|---|---|
+| `onRunVerified(run, actions)` | `verify.ts`, after `settleRun` | as before, with each delver's item actions (C11, C16) in its `record_descent` |
+| `deleteEssence(asset, slot, key)` | temple (T-091) | `delete_essence`; resolves with the signature or rejects with the program's error |
+| `cureCurses(asset, stacks, key)` | temple (T-091) | `cure_curses` |
+| `recordTithe(asset, year, amount, deferred)` | Tithe (T-092) | `record_tithe`; a retry that meets `TitheOutOfOrder` with that year written reads as done |
+| `condemn(asset)` | Tithe (T-092) | `condemn_character` with the Tithe as the cause |
+| `listItemTx(owner, asset, character, price, listingId)` | market (T-094) | builds `list_item`, signed by the authority, for the owner to sign |
+| `settleSale(asset, buyerWallet, listingId)` | market (T-094) | `settle_sale`; done once the listing account is gone and the buyer owns the asset |
+| `delist(asset)` | market (T-094) | `delist` by the authority |
+| `releaseItem(asset, toWallet)` | bank (T-090) | `release_item` from Guild custody |
+| `burnItem(asset, returnTo)` | bank (T-090) | `burn_item` for a forfeit (the authority alone) |
+| `ownerBurnTx(owner, asset, why)` | Assay House (T-089), forge (T-093) | builds `burn_item` for a sale or a salvage, for the owner to sign |
+| `purseLamports(wallet)` | registry (T-093) | the purse's balance, so owed finds go into the wallet's next record when it can pay |
+
+and the net lane's `server/src/city/` exports (called by chain):
+
+| Function | Called by | Does |
+|---|---|---|
+| `loadoutOf(asset): Promise<{items, assets}>` | `sheetOf` and `beginDescent` (T-096) | the C9 `items` of the character's next descent and, in sheet order, the item assets to freeze |
+| `registryRow(asset)` | the item view (T-100) | the registry row (C16), or null |
+| `onCharacterDied(asset, cause, signature)` | the indexer (T-069, T-098), for a death written without a run | starts the estate (C19) |
+| `onItemEvent(event)` | the indexer (T-095, T-097) | `ItemMinted`, `ItemOwed`, `ItemListed`, `ItemSold`, `ItemDelisted`, `ItemReleased` and `ItemBurnt` into the registry and the listing board |
+
+`verify.ts` calls `settleRun(run)` (net: T-088 for the ledger, T-093 for the registry) after the verdict and before `onRunVerified`. It writes the run's ledger entries (C14) and registry rows and returns the item actions. A `void` run calls neither.
+
+**Code that must change**
+
+- chain: T-100 the item routes, the collection's metadata and the wallet view's `items` and `owed`; T-095 the purse routes; T-099 the heir route and the view's `heir` and `parent`; T-098 `deleteEssence`, `cureCurses`, `recordTithe`, `condemn` and the surrender route; T-097 `listItemTx`, `settleSale` and `delist`; T-096 `onRunVerified` with actions, `beginDescent` with `loadoutOf`, `releaseItem`, `burnItem` and `ownerBurnTx`.
+- net: T-088 the dispatch of the city paths and the ledger half of `settleRun`; T-093 `registryRow`, `onItemEvent` and the item actions; T-089 `loadoutOf`; T-090 `onCharacterDied`.
+- client: T-106 the wallet's items and purse; T-102 the heir; T-108 a surrender and its epitaph.
+
 ## C6. Program instructions (amended 2026-11-27)
 
 Anchor program `noonfall` in `programs/noonfall`. Seeds are byte strings; numbers are little-endian. Account layouts of the characters are in C10.
@@ -330,7 +610,7 @@ Checks, in order, with the error each raises:
 - **`roll_character`**: the wallet record's `living` is empty (`HasLivingCharacter`). The asset address is the PDA `["asset", owner, characters u32]` of the wallet record's count, and the character the PDA of that asset (Anchor seeds). Emits `CharacterRolled {asset, owner, index, commit_slot}`.
 - **`reveal_character`**: state rolled (`NotRolled`); the SlotHashes window reaches `commit_slot + 2` (`RevealTooEarly`) and still holds it (`RevealExpired`), by the rule in C10. Emits `CharacterDealt {asset, race, attuned, warded, zone, hash_slot, creation_seed}`. Ask for 400,000 compute units.
 - **`recommit_character`**: authority (`Unauthorized`); state rolled (`NotRolled`); the window has passed (`NotExpired`). Emits `CharacterRecommitted {asset, commit_slot, recommits}`.
-- **`choose_class`**: owner (`NotOwner`); state dealt (`NotDealt`); class 1 to `MAX_CLASS`, the class numbers of `classes.json` (vanguard 1, striker 2, ranger 3, mender 4, caster 5), else `ClassNotAvailable` (amended 2026-11-28, CR-003 accepted); a name of 1 to 24 bytes of UTF-8 then zero padding, with no control character, and a look of 0 to 3 (`InvalidChoice`). Emits `ClassChosen {asset, class, name, look}`.
+- **`choose_class`**: owner (`NotOwner`); state dealt (`NotDealt`); class 1 to `Config.max_class`, the class numbers of `classes.json` (vanguard 1, striker 2, ranger 3, mender 4, caster 5), else `ClassNotAvailable`. `Config.max_class` (u8, appended to `Config`) is set by the authority with `set_max_class(n)` (authority only, 3 ≤ n ≤ `MAX_CLASS` = 5, `Unauthorized` / `InvalidChoice`); milestone 1 initialises it to 3 and milestone 2 raises it to 5 when the simulation's Mender and Caster are complete, with no program upgrade (amended 2026-11-28: CR-003 decided, Nutsa's M1 gate of three classes kept, the full five ready for M2); a name of 1 to 24 bytes of UTF-8 then zero padding, with no control character, and a look of 0 to 3 (`InvalidChoice`). Emits `ClassChosen {asset, class, name, look}`.
 - **`train`**: owner (`NotOwner`); alive and not in a descent (`InDescent`, `NotAlive`); each stat index below 37 and each points above 0 (`InvalidStat`); the sum of points × `BP_PER_POINT[stat]` at most `training_unspent` (`NotEnoughTraining`); each new value at most `RACE_CEILING[race][stat]` (`AboveCeiling`). Creation caps do not bind training; the structural caps are effect caps that the simulation applies, so points past them are wasted, not refused. No respec: nothing lowers a stat. Emits `Trained {asset, spend, training_unspent}`.
 - **`begin_descent`**: authority (`Unauthorized`); alive and not in a descent (`InDescent`, `NotAlive`). With a pool and party: the party is the pool's, its `characters` holds this asset (`NotPartyCharacter`), and, unless every descent recorded for the character since it entered was a recorded pool descent of this member in this party (`Character.descents` equals the `descents` its `Membership` recorded at entry plus the member's recorded pool descents), the band checks 3 and 4 of the entry check pass again (`BelowBand`, `AboveBand`, `EssenceAboveBand`). `begin_descent` binds the lock to the pool, party, member and descent id; `record_descent` credits the member's recorded pool descents only for a matching lock; an abandoned or retried descent adds nothing to either count (amended 2026-11-28: CR-007 accepted, superseding the attempts-begun part of CR-005). Emits `DescentBegun {asset, descent_id, pool (default when none), level}`. *Choice:* a character that grew only through this pool's own attempts keeps its place (canon section 11); one that has descended anywhere else since entering is checked again, so entering low, levelling elsewhere and playing above the band is refused. `Membership` records `descents` at entry and counts the member's recorded pool descents (appended fields); counting attempts begun was dropped because a void attempt could hide a descent outside the pool (CR-007).
 - **`record_descent`**: authority (`Unauthorized`); in a descent (`NotInDescent`) with this `descent_id` (`WrongDescent`). Then, in this order: `xp` += `xp_gained` (`MathOverflow`); the level the program computes from `XP_FOR_LEVEL` equals `record.level` (`LevelMismatch`) and `training_unspent` += 30 × levels gained; each first kill is a monster number 1 to 511 not yet set (`AlreadyKilled`); each essence goes to a slot below the new level that is empty, with an id above 0, grade 1 to 9, rated 1 to its grade, colour 1 to 13 (`InvalidEssence`, `SlotTaken`); `bells_entered` += `bells`; `descents` += 1; `deepest_floor` = the larger of the two; `items` must be empty until item assets ship (`ItemsNotEnabled`). With a death: state dead, `died_slot`, `death_input_hash`, `death_tick`, `death_cause` written, the wallet record's `living` emptied and `deaths` + 1, and `CharacterDied {asset, slot, input_hash, tick, cause, level}` emitted. Without: state alive. `descent_id` = 0. Emits `DescentRecorded {asset, descent_id, input_hash, xp, level, died}`. Everything gained before a death is written with it, so the epitaph shows the final level.
@@ -379,6 +659,123 @@ Checks, in order, with the error each raises:
 - net: nothing beyond C5.
 - client: nothing directly; it reaches the program only through the Wallet autoload (C10).
 
+### C6 amendment of 2026-11-28 (M2): Bell commitments, Character v2 and record_descent v2
+
+| Instruction | Signer | Accounts | Arguments | Effect |
+|---|---|---|---|---|
+| `commit_bell(bell_id, commitment)` | authority (pays) | authority, config, bell (created), system program | `bell_id: u32`, `commitment: [u8; 32]` | Creates `Bell` (PDA `["bell", bell_id u32 LE]`). Refused once `unix_timestamp ≥ bell_id × 1,800` (`BellStarted`). Emits `BellCommitted {bell_id, commitment}` |
+| `reveal_bell(seed)` | anyone (pays the fee) | payer, bell | `seed: [u8; 32]` | Refused before `bell_id × 1,800 + 1,800` (`TooEarlyToReveal`), once revealed (`AlreadyRevealed`), or unless SHA-256(seed) = commitment (`SeedMismatch`). Writes `seed` and `revealed_ts`. Emits `BellRevealed {bell_id, seed}` |
+| `migrate_character()` | authority (pays) | authority, config, character, system program | none | Reallocates a 440-byte v1 `Character` to 600 bytes (C10), `version` 2, new fields zero; any state, dead included. `AlreadyMigrated` for a v2 account |
+
+**`Bell`, 94 bytes:** discriminator 8, `version` u8 at 8 (1), `bell_id` u32 at 9, `commitment` [u8; 32] at 13, `seed` [u8; 32] at 45 (zero until revealed), `committed_ts` i64 at 77, `revealed_ts` i64 at 85 (0 until revealed), `bump` u8 at 93. Rent (128 + 94) × 6,960 = 1,545,120 lamports, paid by the authority; 48 Bells a day. Never closed in M2: keeping or reaping them each season is the owner's decision (T-067).
+
+**Changes to the M1 instructions**
+
+- `roll_character` creates a v2 `Character` of 600 bytes.
+- Every instruction that reads a `Character` accepts 440 bytes (v1) or 600 (v2). `begin_descent` and `record_descent` need v2 (`NeedsMigration`); the server sends `migrate_character` first, in the same transaction where it fits.
+- `record_descent` takes DescentRecord v2 (C11). After the M1 checks, in order: `bell_id` is 0 or above `last_bell` (`StaleBell`), and when above, `bells_entered` + 1 and `last_bell` = `bell_id` (this replaces v1's `bells`); `portals` sets no bit already in `first_portals` (`PortalTwice`); `curses` is 0 or 15 to 30 (`InvalidCurses`) and becomes `curse_stacks`; `rifts` is empty when `bell_id` is 0, each rift is 1 to 31 (`InvalidRift`) and at least `RIFT_REOPEN_BELLS` after its `rift_bells` entry (`RiftTooSoon`), and its entry becomes `bell_id`. `DescentRecorded` gains `bell_id`.
+- `choose_class` takes classes 1 to `Config.max_class` (CR-003 as decided); T-065 adds the Mender and Caster tests, and the authority raises `max_class` to 5 with `set_max_class(5)` once T-054's Mender and Caster are on main.
+
+**Constants:** `BELL_SEED` `"bell"`, `BELL_SECONDS` 1,800, `BELL_REVEAL_SECONDS` 1,800 (after the ring), `CHARACTER_V1_SIZE` 440, `CHARACTER_V2_SIZE` 600, `MAX_OPEN_RIFT` 31, `RIFT_REOPEN_BELLS` 4 (a rift entered at Bell b may be entered again from b + 4), `CURSE_PERSIST` 15, `CURSE_LIMIT` 30.
+
+**Errors,** appended after 6053 (each moved up by 3, to 6057 to 6067, by the M3 amendment below, because CR-006 and CR-009 took 6054 to 6056):
+
+| Code | Error | Code | Error |
+|---|---|---|---|
+| 6054 | `BellStarted` | 6060 | `InvalidCurses` |
+| 6055 | `TooEarlyToReveal` | 6061 | `InvalidRift` |
+| 6056 | `AlreadyRevealed` | 6062 | `RiftTooSoon` |
+| 6057 | `SeedMismatch` | 6063 | `NeedsMigration` |
+| 6058 | `StaleBell` | 6064 | `AlreadyMigrated` |
+| 6059 | `PortalTwice` | | |
+
+**Code that must change**
+
+- chain: T-067 `Bell`, `commit_bell`, `reveal_bell` and LiteSVM tests (refused at the ring, a wrong seed, too early); T-066 Character v2, `migrate_character`, `record_descent` v2 with a test for each refusal, and the migration rehearsed on a copy of devnet state; T-065 classes 4 and 5 tested; T-071 version bytes on every account type; T-070 batching; T-068 schedules pools with the M1 pool instructions unchanged.
+- net: the chain queue carries `commitBell`, `revealBell` and the migrations (T-058, with T-066 for the devnet upgrade).
+
+### C6 amendment of 2026-11-28 (M3): items, the temple, the Tithe and heirs
+
+Item instructions need the `core-asset` feature, which the M3 deploy builds with; a build without it still refuses every item (`ItemsNotEnabled`). **Milestone 1's part is CR-009, accepted:** `create_item_collection`, the purse, and `record_descent` minting the Rimeseal Ring to a living holder, or announcing it owed when the purse cannot pay (C16). M3 builds on it. The `mint_owed` instruction the roadmap listed is not built: an owed find is minted by a later `record_descent` of the same wallet (action 6 below), so only `record_descent` mints (G9).
+
+**Items**
+
+| Instruction | Signer | Accounts | Arguments | Effect |
+|---|---|---|---|---|
+| `create_item_collection()` (M1, CR-009) | authority (pays) | authority, config, items (created, PDA `["items"]`), Core program, system program | none | Core `create_collection_v2` at `["items"]`: update authority `Config`, name `Noonfall items`, `uri` = `ITEM_METADATA_BASE` + `collection.json`. Once |
+| `withdraw_purse(lamports)` | owner | owner, purse, system program | `lamports: u64` | Moves lamports from the purse to the owner, signed with the purse's seeds. The purse keeps 0 or at least `PURSE_MIN` (`PurseBelowRent`) |
+| `burn_item(why)` | `why` 1 (salvage) or 3 (sold to the Assay House): the owner **and** the authority; `why` 2 (forfeit): the authority | signers, config, asset, purse (the owner's; for a forfeit, the purse the authority names), items, Core program | `why: u8` | Salvage and sale: the signer owns the asset (`NotOwner`) and it is not frozen (`ItemHeld`). Forfeit: the asset is in Guild custody, owned by `Config` (`NotInCustody`). Burns it through the burn delegate and moves its rent to the purse. Emits `ItemBurnt {asset, why}` |
+| `release_item()` | authority | authority, config, asset, to (a wallet), items, Core program | none | An asset in Guild custody (`NotInCustody`) is transferred to `to` and thawed. Emits `ItemReleased {asset, to}` |
+| `list_item(price, listing_id)` | the owner **and** the authority | owner (pays), authority, config, character (the seller's), asset, listing (created, PDA `["listing", asset]`), items, Core program, system program | `price: u64` (shards), `listing_id: u64` | The owner owns the asset and the character (`NotOwner`), which is alive and not in a descent (`NotAlive`, `InDescent`); the asset is in the collection (`NotAnItem`) and not frozen (`ItemHeld`). Freezes it and writes the `Listing`. Emits `ItemListed {asset, seller, character, price, listing_id}` |
+| `settle_sale()` | authority | authority, config, listing, asset, buyer (a wallet), seller (gets the listing's rent), items, Core program | none | Transfers the asset to the buyer through the transfer delegate, thaws it and closes the listing. Emits `ItemSold {asset, seller, buyer, price, listing_id}` |
+| `delist()` | the seller, or the authority | signer, config, listing, asset, seller, items, Core program | none | Thaws the asset and closes the listing. The seller needs no server, so a listed asset is never stranded. Emits `ItemDelisted {asset, by}` |
+
+**Characters**
+
+| Instruction | Signer | Accounts | Arguments | Effect |
+|---|---|---|---|---|
+| `name_heir(heir)` | owner | owner, character | `heir: Pubkey` | Alive and not in a descent (`NotAlive`, `InDescent`). Writes `heir`, all zero when it is the owner's own wallet. Emits `HeirNamed {asset, heir}` |
+| `delete_essence(slot)` | authority | authority, config, character | `slot: u8` | Alive and not in a descent; the slot is filled (`SlotEmpty`). Empties it and adds 1 to `deletions`. The slot does not say what kind its essence is, so the authority refuses a floor-lord essence before it signs (C15). Emits `EssenceDeleted {asset, slot, id, deletions}` |
+| `cure_curses(stacks)` | authority | authority, config, character | `stacks: u8` | Alive and not in a descent; 1 ≤ stacks ≤ `curse_stacks` (`InvalidCurses`). Takes `stacks` off `curse_stacks`, and sets it to 0 when that leaves it under 15 (C10 M2). Emits `CursesCured {asset, stacks, left}` |
+| `record_tithe(year, amount, deferred)` | authority | authority, config, character | `year: u16`, `amount: u32`, `deferred: bool` | Alive, in a descent or not (`NotAlive`); `year` = `tithe_year` + 1 (`TitheOutOfOrder`); `bells_entered` ≥ 12 × year (`TitheNotDue`); a deferral only while the race's `TITHE_DEFERRALS` exceeds `tithe_deferrals` (`NoDeferral`). Writes `tithe_year`, bit 0 of `tithe_flags` = `deferred`, and adds 1 to `tithe_deferrals` for a deferral. `amount` is only emitted. Emits `TitheRecorded {asset, year, amount, deferred}` |
+| `condemn_character(cause)` | authority; for a surrender also the owner | authority, [owner], config, character, wallet record | `cause: u8`: 1 the Tithe, 2 surrender | Alive and not in a descent. The Tithe needs `bells_entered` ≥ 12 × (`tithe_year` + 1) + 2, its two grace Bells spent (`TitheNotOverdue`); any other cause is `InvalidCause`. Writes the death as `record_descent` does: state dead, `died_slot` the current slot, `death_input_hash` zero, `death_tick` 0, `death_cause` `CAUSE_TITHE` or `CAUSE_SURRENDER`, the wallet record's `living` emptied and `deaths` + 1. Emits `CharacterDied` with a zero input hash |
+
+**Changes to the M1 and M2 instructions**
+
+- `roll_character` takes two optional accounts, `parent` (a `Character`) and `lineage` (created at `["lineage", parent asset]`, paid by the wallet). With them the parent must be dead (`NotDead`) and its heir must be the rolling wallet, which is its `heir`, or its `owner` when `heir` is zero (`NotHeir`). The lineage account must not exist yet, so each dead character has one child. Writes the `Lineage`; `CharacterRolled` gains `parent` (default when none). Without them the roll is as before.
+- `begin_descent` takes, after its accounts, the items collection, the Core program and the character's item assets in its sheet's order (C9): at most `MAX_ITEMS` (`InvalidItem`), each the owner's (`NotOwner`), in the collection (`NotAnItem`) and not frozen (`ItemHeld`). For a pool attempt each equipment asset's `tier` attribute is at most the band, and its relics are at most `BAND_RELICS[b]`, none of a better tier than `BAND_RELIC_BEST[b]` (`ItemAboveBand`, `RelicsAboveBand`); the relic allowance and the gear score are the audit's (C9). Freezes each and writes `carried` and `carried_hash` (C10).
+- `record_descent` keeps CR-009's accounts (after membership: owner, purse, items, Core program, system program, then one account per `items` entry, in order; an owed mint is followed by its finder's `Character` when that is not this record's own) and takes M3's `ItemOut` (below). The item steps come after the M1 and M2 steps and before the death:
+  1. The entries with action thaw, guild or burn come first and name exactly the carried assets, in `begin_descent`'s order (`CarriedMismatch`).
+  2. Finds (mint or owe) and owed mints (action 6) follow: at most `MAX_ITEMS` in all, none in a record with a death (`InvalidItem`). A find's account is the PDA of (this character, `descents` after this record, its place in `items`), as in CR-009; every `ItemRef` and name is valid (`InvalidItem`). An owed mint's account is the PDA of its finder's descent and place; that descent is recorded (`NotRecorded`), its finder belongs to this record's owner (`NotOwner`), and the account is empty (`AlreadyMinted`).
+  3. Each entry then acts. A mint (action 1 or 6) is paid from the purse when the purse holds the rent of `ITEM_ASSET_MAX_BYTES`, plus `CORE_FEE` and `PURSE_MIN`. Otherwise the find is announced as owed (`ItemOwed`, as CR-009) and an owed mint simply stays owed. An owe (action 2) emits `ItemOwed`. A thaw unfreezes. A guild transfers the asset to `Config` and keeps it frozen. A burn returns the rent to the purse.
+  4. `carried` = 0 and `carried_hash` zero.
+- `abandon_descent` takes the collection, the Core program and the carried assets in the same order (`CarriedMismatch`) and thaws each, so the anyone-after-7,200-seconds path frees them too.
+- Every M3 instruction that reads a `Character` needs v2 (`NeedsMigration`).
+
+**Types**
+
+```rust
+pub struct ItemRef { pub kind: u8, pub number: u16, pub pattern: u8, pub tier: u8 }   // C16
+pub struct ItemOut {
+    pub action: u8,      // 1 mint a find, 2 owe a find, 3 thaw, 4 guild, 5 burn, 6 mint an owed find
+    pub item: ItemRef,   // 1, 2, 6: what it is; zero otherwise
+    pub descents: u16,   // 6: the finder's descent that owed it; 0 otherwise
+    pub place: u8,       // 6: its place in that record; 0 otherwise
+    pub name: String,    // 1, 6: the asset's name, 1 to 32 bytes of UTF-8 with no control character; empty otherwise
+}
+```
+
+This `ItemOut` replaces M1's `{id, asset}` (CR-009) at the M3 upgrade, and the server's record builder changes with it. M1's `MINTABLE_ITEMS` table gives way to the per-kind range checks of C16 and the name passed by the authority, so new content never needs a program upgrade. `ItemMinted` and `ItemOwed` keep CR-009's fields and gain `kind`, `pattern` and `tier`.
+
+**`Listing`, 130 bytes:** discriminator 8, `version` u8 at 8 (1), `asset` Pubkey at 9, `seller` (the wallet) at 41, `character` at 73, `price` u64 at 105 (shards; for display), `listing_id` u64 at 113, `listed_ts` i64 at 121, `bump` u8 at 129. Rent (128 + 130) × 6,960 = 1,795,680 lamports, paid by the seller and returned at the close.
+
+**`Lineage`, 74 bytes:** discriminator 8, `version` u8 at 8 (1), `parent` Pubkey at 9, `child` Pubkey at 41, `bump` u8 at 73. Rent 1,405,920 lamports, paid by the rolling wallet; never closed.
+
+**Constants:** `ITEM_SEED` `"item"`, `ITEMS_SEED` `"items"` (the collection), `PURSE_SEED` `"purse"`, `LISTING_SEED` `"listing"`, `LINEAGE_SEED` `"lineage"`; `MAX_ITEMS` 8; `ITEM_ASSET_MAX_BYTES` 640 and `CORE_FEE` 1,500,000 (CR-009); `PURSE_MIN` 890,880 (the rent of an empty account), so a mint needs 7,736,160 lamports in the purse at today's rent; `ROYALTY_BP` 500; `ITEM_METADATA_BASE` (set at build time from `NOONFALL_ITEM_METADATA_BASE`, CR-009); `TITHE_BELLS` 12; `TITHE_GRACE_BELLS` 2; `TITHE_DEFERRALS` by race number 0, 0, 0, 2, 3, 0; `CAUSE_TITHE` 65,281; `CAUSE_SURRENDER` 65,282; `BAND_RELICS` 1, 2, 2, 3, 3; `BAND_RELIC_BEST` 4, 4, 3, 2, 1 (relic tiers by digits).
+
+**Error numbers, reconciled.** The program as built for M1 holds 6054 `PoolIdUsed` and 6055 `WrongTreasury` (CR-006, accepted) and 6056 `InvalidItem` (CR-009), so the M2 errors written above as 6054 to 6064 take **6057 to 6067**, in the same order (`BellStarted` 6057 to `AlreadyMigrated` 6067). None of them is deployed yet (T-066, T-067). `ItemsNotEnabled` (6053) stays only in a build without `core-asset`. M3's errors follow:
+
+| Code | Error | Code | Error |
+|---|---|---|---|
+| 6068 | `NotAnItem` | 6077 | `SlotEmpty` |
+| 6069 | `ItemHeld` | 6078 | `TitheOutOfOrder` |
+| 6070 | `CarriedMismatch` | 6079 | `TitheNotDue` |
+| 6071 | `AlreadyMinted` | 6080 | `NoDeferral` |
+| 6072 | `NotRecorded` | 6081 | `TitheNotOverdue` |
+| 6073 | `PurseBelowRent` | 6082 | `NotDead` |
+| 6074 | `NotInCustody` | 6083 | `NotHeir` |
+| 6075 | `ItemAboveBand` | 6084 | `InvalidCause` |
+| 6076 | `RelicsAboveBand` | | |
+
+`InvalidItem` (6056) covers every malformed item list: more than eight, a bad `ItemRef` or name, an account out of order or at the wrong address.
+
+**Guards.** G9 is a check on `programs/`: nothing but `record_descent` calls Core's create for an item, and nothing creates a fungible mint. G5 holds: `condemn_character` is the only new writer of a death, and nothing writes a dead character (an owed mint only reads its finder).
+
+**Code that must change**
+
+- chain: T-095 the M1 base of CR-009 carried into M3 (`ItemRef`, names passed in, the owe and owed-mint actions, the purse and `withdraw_purse`) and the G9 check; T-096 the carried assets in `begin_descent`, `record_descent` (thaw, guild, burn) and `abandon_descent`, the pool check, `release_item` and `burn_item`; T-097 `Listing`, `list_item`, `settle_sale` and `delist`; T-098 `delete_essence`, `cure_curses`, `record_tithe` and `condemn_character`, with G5's test extended; T-099 `name_heir`, `Lineage` and the roll's parent; T-101 the compute of a record with eight carried assets and eight mints, with owed finds carried into the next record where one transaction cannot hold it; T-066 and T-067 the M2 errors at their new numbers; LiteSVM tests for every refusal above.
+- net: the chain queue carries the new hooks (T-090 to T-094, each as it needs them).
+
 ## C7. Content data (amended 2026-11-27)
 
 `game/data/*.json`, read by the simulation through `game/sim/content.gd` and by the server through `server/src/net/content.ts`. Integers and strings only; no floats. Ids are lowercase snake case and never change once shipped. **A `number` never changes and is never reused either**: the program stores numbers, not ids (C10).
@@ -401,6 +798,77 @@ Rift ids: 0 = `training` (the foundation's test arena), 1 = `rimehollow`, 2 = `l
 - sim: `kits.json` becomes `baselines.json` in C9 form; `classes.json`, `races.json`, `stats.json` and `items.json` are written; `essences.json`, `monsters.json` and `rifts.json` gain the fields above (the Lantern Caves as rift 2); `content.gd` gains `baseline()`, `class_def()`, `race()`, `item()`, `stat_order()` and loses `kit()`.
 - net: `content.ts` drops `kits()` and `defaultKit()` and reads `rifts.json` `kind` and `time_limit`.
 - chain: reads `races.json`, `stats.json`, `essences.json` (rated grade) and `monsters.json` (numbers) to build sheets and descent records.
+
+### C7 amendment of 2026-11-28 (M2)
+
+**New files**
+
+| File | Holds |
+|---|---|
+| `floors.json` | Floors keyed by id (floor 1 is `lantern_caves`): `number` (1 to 10; the Undercroft is 11), `name`, `band`, `close_tick` (C12), `rebuilt` (1 for floors 1 to 5 and the Undercroft), `rift_chance` (in 100; floor 1 is 60), `next` (the floor its portal leads to, 0 for none), `portal_open` (0 in M2: placed and shut). The generator's own fields (zones with their ids, cells, room counts, families and light; the centre and the outer edge; the rift anchors in the order the opening's step 4 counts them; pack budgets; roaming packs) are read only by the sim (T-049) |
+| `traps.json` | Traps keyed by id: `number` (a death cause is 32,768 + n, C10), `name`, `damage` (fixed damage by band, five values), `telegraph` (ticks; at least 15, and 24 for damage of half the band's Baseline HP or more), `curse` (stacks added, 0 for none), and the sim's own trigger, detection and disarm fields (T-051) |
+| `fields.json` | Field effects keyed by id, the frame of Hazards: the Rimehollow's hypothermia moves here from `rifts.json`, with heat, blight and gloom for later floors. `number` (a death cause is 49,152 + n), `name`, `gain`, `loss`, `max` and `stages` (each its threshold and effects); read only by the sim (T-051) |
+| `families.json` | Monster families keyed by id: `name` and `affinity` (`{damage type: percent}`, 150 weak, 50 resistant, 0 immune); read only by the sim (T-050) |
+| `traits.json` | Monster traits keyed by id (`ethereal`, `rime`, `shade`, `undead_core`, ...) with their integers; read only by the sim (T-050) |
+| `statuses.json` | On main since T-110 (this row answers sim's message of 2026-11-27 23:55). Statuses for delvers and monsters keyed by id: `number`, `base` (ticks), `slow`, `element`, `resist` (`stat`, `div`, `cap`), `stack` (`refresh`, `stacks`, `none`), `pulse`, `hard`, `stops` and the rest of the Status Effects table; the curse constants join it under `curse` (T-051). Read only by the sim |
+| `bands.json` | On main. Bands keyed by number: `floors`, `entry_level`, `level_cap`, `best_grade`, `warden`, `heavy`, `baseline_hp`, `rift`, `race_mechanic_cap`. Read by the sim; the program's band constants (C6) must equal it |
+
+**New fields**
+
+| File | Gains |
+|---|---|
+| `monsters.json` | `archetype` (`skirmisher`, `shooter`, `brute`, `ambusher`; `summoner`, `caster`, `flier`, `tower` and `swarm` as their first users arrive), `traits` (ids), `affinity` (overrides of the family's), `attacks` (the data-driven attack list of the family notes) (T-050) |
+| `essences.json` | `skill` on the passive and on every active: a skill id, which No Duplicates compares (T-053); `mechanic` (a tag); and an optional `rated`, which overrides the kind's rule for the rated grade (C10) |
+| `classes.json` | `playable` (1 for all five once T-054 lands; `slice` stays as written); the Caster's `attuned` and `spark` as in the Classes note. Passives and actives dispatch on `kind`, as T-109 made them (sim's message of 2026-11-27 22:55) |
+| `items.json` | `focus` per the choice below |
+| `rifts.json` | `kind` gains `open` (a rift entered only by its quake, never by a room or a pool); `weight` (0 to 10) on every rift that opens on its `floor` by quake, the Rimehollow 10 while its `kind` stays `sealed` for its pools; such a rift's `number` is 1 to 31 (C10); `room_budget`, `enrage` and `collapse` (`{"first": 10, "step": 10, "every": 30}`) (T-052) |
+| `baselines.json` | `mender_b1` and `caster_b1`, keeping the five-class mean Baseline HP at 170 (T-054) |
+
+Rift 2 (`lantern_caves`, the slice's North Warrens alone) stays for practice and tests; the whole floor is `floors.json` floor 1.
+
+*Choice:* the Caster's weapon is the **focus**, the sixth family, one-handed: tier-1 base 10, `type` 3 (magic in the attuned element, through element sensitivity and MR), a light bolt of 96 px at 6 px a tick with the bow's timings (wind-up 8, active 1, recovery 14; heavy 16, 1, 28, double damage), weight 500 g. Spark, at 120 px, out-reaches it. The **staff** is a different family, the mages' (Non-essence Powers, M6). Classes and Equipment Tiers now say so.
+
+*Choice:* the Vampire's essence rates its printed grade 5, band II, as its own note, Duke Veyran, the Sanguine Bastion and the Bulwark build say; the warden rule of two grades better does not apply to it. Its `essences.json` entry carries `rated` 5, and the Warden and Floor-Lord Essences table now reads band II.
+
+**Code that must change**
+
+- sim: T-049 `floors.json`; T-050 the monster fields, `families.json` and `traits.json`; T-051 `traps.json`, `fields.json` and the curse constants; T-052 the rift fields; T-053 `skill` and `mechanic`; T-054 `playable`, the focus and the two Baselines; T-056 the Margin Rule on all five band I Baselines.
+- net: `content.ts` reads `floors.json` (`close_tick`, `rift_chance`, `next`) and the rifts' `number`, `floor` and `weight`, for the relay's end tick (T-057) and the Bell record (T-058).
+- chain: the hook reads `rated` before the kind's rule and the trap and field numbers for death causes (T-066).
+- client: floor names and close ticks (T-072, T-073), trap ids for the tells (T-073), monster ids and families for the renderer (T-074), the five playable classes (T-075).
+
+### C7 amendment of 2026-11-28 (M3): patterns, tiers, prices, relics and grades
+
+**New files**
+
+| File | Holds |
+|---|---|
+| `relics.json` | Reckoned relics keyed by id; `rimeseal_ring` moves here from `items.json` and keeps №9311. `number` (the catalogue №, 1 to 9,999; on chain a relic is kind 2 with this number, C16), `name`, `tier` (by digits: 4, 3, 2 or 1), `slot` (`head`, `hands`, `feet` or `trinket`), `assay` (20,000 for four digits, 250,000 for three, 2,500,000 for two, 0 for one: never bought), `audit` (`{"offence", "survival"}`, bp-eq), `life` (minutes) or `uses`, `cooldown`, `drawback`, `primary` (the key of its primary number), `reprieve` (0 or 1), `secret` (0 or 1), and its effect's integers (T-085) |
+| `grades.json` | Monster grades keyed `"1"` to `"9"`: `shard` (the noonshard's value: 500,000, 150,000, 50,000, 15,000, 5,000, 1,500, 400, 100, 20), `shard_weight` (g: 800, 600, 500, 400, 300, 200, 100, 50, 20) and `posted` (the Guild's posted orb price: 8,000,000, 3,000,000, 1,200,000, 500,000, 200,000, 60,000, 15,000, 4,000, 1,000; a warden essence posts at 3 times its grade's). Read by the sim (the haul, the loot vote) and by the server (assay values) |
+
+**New fields**
+
+| File | Gains |
+|---|---|
+| `items.json` | On every entry `price` (the list price in shards; 0 = the city never sells it), `weight` (g), `carry` (the carry limit; 0 = weight only), `limit` (a shared limit's name: the six draughts share `"draught"`, 6) and `sold` (`"stall"`, `"smithy"`, or absent). New kinds: `material` (one entry per grade, with `grade`; its list price is twice the grade's shard), `scroll`, `phial` (the empty phial, a good at 150,000) and `riftkey` (one entry; the rift is the piece's own field, C9). The consumables of Consumables and Tools with their effect integers (T-080). Equipment: the six weapon entries, and new entries `offhand`, `body`, `head`, `hands`, `feet` and `trinket`, each with `slot`, `units` (weapon 2, offhand 2, body 3, the others 1) and `patterns` (`{"mail": {"number": 2, "line": {"BON": 1, "END": 1}, "weight": 6000}}`, the line giving each sub-stat's points per tier t; the weapons share `edge`, `brute` and `balance`) (T-084). A piece is (`id`, `pattern`, `tier`), and its list price is `units` × its tier's `unit_price` (`bands.json`). A class weapon with no pattern is the bound kit's plain piece |
+| `bands.json` | `gear`, for tier b = band b: `base` 10, 12, 14, 16, 18; `unit_price` 120, 600, 9,000, 90,000, 900,000; `durability` 300, 400, 540, 720, 960 (points of 1,800 ticks); `material` grade 9, 8, 6, 4, 2. `relics`: `worn` 1, 2, 2, 3, 3; `allowance` 40, 80, 120, 160, 200; `best` 4, 4, 3, 2, 1. `offence_share` 20, 40, 60, 80, 100 (T-084, T-085) |
+| `rifts.json` | `relics`, the rift's relic list `[{"relic": id, "weight"}]` in list order (T-085). On a sealed rift, `issue`: the consumables every member of a pool attempt carries, `[{"id", "count"}]`, with nothing from its own pack (Consumables and Tools rule 11) |
+| `floors.json` | Floor 2, `false_sky` (number 2, band 1, `close_tick` 28,800, `rebuilt` 1, `next` 0); Floor 1's `next` 2 and `portal_open` 1; `dark` (1: unlit but for its own sources) (T-081) |
+| `classes.json` | `start` keeps its form and is now issued once (C15): the weapon and the clothes are bound and worn unless replaced, and the torch and rations go into the pack at the class choice, to be spent |
+| `monsters.json`, `essences.json` | Floor 2's roster, with the archetypes `summoner` and `caster` and `minions` (`{"kind", "count", "cap", "ticks"}`), and the four Floor-2 essences (T-082, T-083) |
+
+Ids are unique across `items.json` and `relics.json`, so a sheet item's `id` names one entry in either.
+
+*Choice (the posted essence prices):* the Guild's posted orb prices are the fixed table in `grades.json`. Loot Rules' weekly mean of the last 20 phial sales is dropped: the loot vote runs inside the simulation, so the price it reads must be content pinned by `SIM_VERSION`, and a price that followed the market would change results with no version bump.
+
+*Choice:* a relic's on-chain number is its catalogue № under kind 2, apart from the `items.json` numbers (kind 1), so №1 to №9 never collide with `axe_shield` (1) to `ration` (9).
+
+**Code that must change**
+
+- sim: T-080 the consumables' fields; T-081 `floors.json`; T-082 and T-083 the Floor-2 roster and essences; T-084 the equipment entries and patterns, and `bands.json` `gear`; T-085 `relics.json` (moving `rimeseal_ring`), `grades.json` (taking T-055's shard values if they sit elsewhere), the rifts' `relics` and `issue`, and `bands.json` `relics`; T-087 the phial entry.
+- net: T-089 `price`, `carry`, `limit`, `sold`, `grades.json` and the tier prices for the stalls and the Assay House; T-093 `durability`, `units` and `relics.json` for repairs and salvage.
+- chain: T-095 the kinds and number ranges of `ItemRef`; T-096 the band tables for the pool check; T-100 the names in the metadata.
+- client: T-103 prices and carry limits; T-104 slots, patterns and lines.
 
 ## C8. Asset naming (amended 2026-11-27)
 
@@ -464,6 +932,58 @@ What the simulation receives for each party member, in place of a kit. It is der
 - chain: `sheetOf(account)` in `server/src/chain/`, used by `beginDescent`, the character view and the metadata JSON.
 - sim: `Delver.from_sheet`, `Content.sheet_hash`, and `baselines.json` in this form.
 - net: `nfl.ts` `sheetHash(sheet)`; the relay stores `<run id>.sheets.json`.
+
+### C9 amendment of 2026-11-28 (M2): curses, portals and rift Bells
+
+| Key | Type | From the account (C10 v2) | Meaning |
+|---|---|---|---|
+| `curses` | int | `curse_stacks` | Persistent curse stacks, 15 to 30. The run starts with them |
+| `portals` | array of ints | each set bit n − 1 of `first_portals` → floor n | Floors whose portal the character has opened, ascending. A later first opening pays +2 XP (none opens in M2) |
+| `riftBells` | object | each `rift_bells[r]` above 0 → `{rift id: bell id}` | The Bell of the character's last entry into each open rift. It may enter rift r again only from Bell `riftBells[r] + 4` (Rift Rules rule 3) |
+
+All three are optional keys in `Sheet.OPTIONAL_KEYS` (as CR-002's `bar`): absent means 0 or empty, and a sheet whose value would be 0 or empty omits the key, so each character has one canonical sheet.
+
+A mouth refuses the 90-tick channel while any living member is barred by its `riftBells`, and the `channel_refused` event (C1) names who. *Choice:* a party is one simulation and goes in whole (Rift Rules rule 5), so one member's cooldown holds the party back.
+
+**Code that must change**
+
+- chain: T-066 `sheetOf` writes the three keys from Character v2.
+- sim: T-048 `Sheet` accepts them; T-051 starts the run with `curses`; T-052 reads `riftBells` and refuses the barred channel; `portals` is read but no portal opens in M2. (Sheets pass through the net lane unchanged.)
+
+### C9 amendment of 2026-11-28 (M3): the items carried in
+
+`items` is now the character's loadout for this descent, which the server writes from C15's `loadoutOf`, no longer the class's `start` every time. An entry is a stack or one piece:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id`, `count` | string, int | As before: an `items.json` or `relics.json` id, and the count (1 for a piece) |
+| `slot` | string | Where it is worn: `weapon`, `offhand`, `body`, `head`, `hands`, `feet`, `trinket1` or `trinket2`. Absent: carried in the pack |
+| `pattern`, `tier` | string, int | A piece of equipment: one of its entry's `patterns`, and tier 1 to 5. Absent on a class weapon and the plain clothes (the bound kit) |
+| `wear` | int | Durability left: points for pieces and passive relics, uses for active relics. Absent on what never wears |
+| `asset` | string | The item asset's address (C16). Absent on goods and the kit |
+| `button` | int | 1 or 2: the stack, or the active relic, on ITEM_1 or ITEM_2 |
+| `essence`, `colour` | string | A filled phial's orb |
+| `rift` | string | A riftkey's rift |
+
+```json
+"items": [ {"id": "axe_shield", "count": 1, "slot": "weapon"},
+           {"id": "body", "count": 1, "slot": "body", "pattern": "mail", "tier": 1, "wear": 280},
+           {"id": "rimeseal_ring", "count": 1, "slot": "trinket1", "asset": "<base58>", "wear": 58},
+           {"id": "small_draught", "count": 2, "button": 1}, {"id": "ration", "count": 2, "button": 2},
+           {"id": "torch", "count": 2} ]
+```
+
+- **Order:** worn entries in slot order, then the stack on button 1, then button 2, then the rest by `id`, then `asset`, then `wear`. Stacks of one id are one entry. `begin_descent` freezes the item assets in this order (C16).
+- **Old sheets stay valid:** an entry without `slot` that is its class's weapon or `plain_clothes` is worn in `weapon` or `body` when no other entry fills that slot, so every M1 and M2 sheet plays as before.
+- **`Sheet.check` refuses** an unknown key, id or pattern; a slot its entry cannot fill; two entries in one slot, or a two-handed weapon with an `offhand`; two copies of one relic worn; `button` on an entry that is neither a consumable nor an active relic, or two entries on one button; `asset` on an entry that cannot be an asset (C16). Then `Budget.audit(sheet)` (T-084) refuses a sheet over its band's gear, relic and total budgets, at `Sim.create` and in `resim.gd`.
+- **A pool attempt's sheet** holds the worn pieces and relics, and in its pack only the rift's `issue` (C7).
+- `wear` is part of the sheet and so of the sheet hash. Its source is the registry (C16).
+
+**Code that must change**
+
+- sim: T-084 the keys, slots, refusals and the audit, with `docs/vectors/audit.json` for the server's port (C15); T-080 `button`; T-085 relic entries; T-086 `wear` at the start; T-087 `essence` and `colour`.
+- chain: T-096 `sheetOf` takes `items` from `loadoutOf`.
+- net: T-089 `loadoutOf` builds them, a pool's `issue` included; T-093 `wear` from the registry.
 
 ## C10. Character account and asset (new 2026-11-27)
 
@@ -584,6 +1104,86 @@ func train(asset: String, spend: Dictionary) -> bool          # spend = {"BON": 
 - chain: the program (C6), the server side (C5), and `wallet.gd` with this surface over the browser wallet bridge.
 - client: the roll, reveal, class, training and epitaph screens, built against this surface.
 
+### C10 amendment of 2026-11-28 (M2): Character v2
+
+*Choice:* v2 grows the account by realloc to 600 bytes rather than spending the 32 reserved bytes: the heir alone (M3) needs a 32-byte key, and the per-rift Bell table needs 128. Offsets 0 to 439 keep their v1 meaning, so the sweep on `state` and every v1 reader still work, and a reader tells v1 from v2 by the account's length.
+
+| Offset | Size | Field | Type | Meaning |
+|---|---|---|---|---|
+| 440 | 1 | `version` | u8 | 2 |
+| 441 | 2 | `first_portals` | u16 | Bit n − 1 set: the character has opened floor n's portal (floors 1 to 10; bit 10 is kept for the Undercroft's door) |
+| 443 | 1 | `curse_stacks` | u8 | Persistent curse stacks: 0, or 15 to 30 |
+| 444 | 4 | `last_bell` | u32 | The last Bell recorded, so `bells_entered` counts each Bell once |
+| 448 | 128 | `rift_bells` | [u32; 32] | By open-rift number 1 to 31 (0 unused): the Bell of the character's last entry, 0 for never |
+| 576 | 24 | `reserved_v2` | [u8; 24] | Zero |
+
+v1's `reserved` bytes at 408 stay for the heir and the Tithe year (M3). **Curses:** stacks under 15 fade at Noonfall; at 15 or more the character keeps them all until cured, to a limit of 30, Withered meanwhile (every Body sub-stat counts 90%); a delver adds n × (100 − MR ÷ 2) ÷ 100 stacks, at least 1, for a source of n (the decision of T-047, now in Hazards, Status Effects and Stats and Sub-stats).
+
+`death_cause` (offset 405) is now: a monster `number` 1 to 511; 32,768 + n for trap n (`traps.json`); 49,152 + n for field effect n (`fields.json`); 0 unknown.
+
+**Rent** of a v2 `Character`: (128 + 600) × 6,960 = 5,066,880 lamports, so a first roll with its `WalletRecord` is 6,521,520 lamports (about 0.0065 SOL; canon section 10 now says so). Migrating a v1 account costs the authority 160 × 6,960 = 1,113,600.
+
+The character view (C5) gains `"version"`, `"curses"`, `"portals"` (floor numbers), `"riftBells"` (`{rift id: bell}`) and `"lastBell"`.
+
+**Code that must change**
+
+- chain: T-066 the v2 layout, `migrate_character`, `roll_character` at 600 bytes, the view and `sheetOf` with the new fields, and the death-cause decoding; T-071 the version byte.
+- client: T-077 and T-073 show the curses and the character's new state from the view.
+
+### C10 amendment of 2026-11-28 (M3): the heir, the temple, the Tithe, carried items, purses and lineage
+
+There is no realloc. The M3 fields use v1's reserved bytes and v2's, which every account already holds as zeros, so an existing v2 account reads as no heir named, no deletion, no Tithe settled and nothing carried. `version` stays 2.
+
+| Offset | Size | Field | Type | Meaning |
+|---|---|---|---|---|
+| 408 | 32 | `heir` | Pubkey | The wallet named as heir; all zero = the owner's own wallet |
+| 576 | 1 | `deletions` | u8 | Essences deleted at the temple; the next costs 50,000 × 2^deletions |
+| 577 | 2 | `tithe_year` | u16 | The last Tithe year settled, paid or deferred; 0 for none |
+| 579 | 1 | `tithe_flags` | u8 | Bit 0: year `tithe_year` was deferred and is still owed |
+| 580 | 1 | `tithe_deferrals` | u8 | Deferrals used in its life |
+| 581 | 1 | `carried` | u8 | The item assets `begin_descent` froze, 0 to 8 |
+| 582 | 16 | `carried_hash` | [u8; 16] | The first 16 bytes of SHA-256 of their 32-byte addresses in sheet order; zero when none |
+| 598 | 2 | `reserved_v3` | [u8; 2] | Zero |
+
+*Choice:* `begin_descent` keeps a hash of what it froze, not the list, because eight addresses are 256 bytes. `record_descent` and `abandon_descent` must name the same assets in the same order, so the authority cannot settle an asset that was not carried in, and anyone abandoning after 7,200 seconds frees exactly those.
+
+*Choice:* the parent link lives in a `Lineage` account keyed by the parent, not in the child. The heir takes v1's 32 reserved bytes and v2's 24 hold the rest, so a parent key in the child would need a third realloc, and marking the dead parent would break G5.
+
+**Addresses**
+
+| Account | Seeds | Created by | Paid by | Closed |
+|---|---|---|---|---|
+| purse | `["purse", wallet]` | anyone's transfer to it: a system account with no data (CR-009) | the wallet, or anyone | never by the program; `withdraw_purse` empties it |
+| items collection | `["items"]` | `create_item_collection` (CR-009) | the authority | never |
+| item asset | `["item", character asset, descents u16 LE, place u8]` | `record_descent` | the holder's purse | burnt by `record_descent` or `burn_item` |
+| `Listing` | `["listing", asset]` | `list_item` | the seller | `settle_sale`, `delist` |
+| `Lineage` | `["lineage", parent asset]` | `roll_character` with a parent | the rolling wallet | never |
+
+In an item address, `descents` is the finder's `Character.descents` after the record that found it (the descent's number, from 1) and `place` the find's index in that record's `items`, as CR-009 has it. An owed find keeps the address of the record that found it, whichever later record mints it.
+
+**Death causes:** 65,280 to 65,535 are deaths in the city: 65,281 condemned for the Tithe, 65,282 surrendered, and 65,283 kept for the Barbarian's Last Gift (M4). Field effects therefore stay below 49,152 + 16,128.
+
+**States:** an alive character may also `name_heir`, `delete_essence`, `cure_curses`, sell through `list_item` and be condemned; `record_tithe` writes it alive or in a descent. A dead character is written by nothing.
+
+**The Wallet autoload** gains:
+
+```gdscript
+func items() -> Array                                    # the wallet's item views (C5)
+func purse() -> Dictionary                               # {"address", "lamports", "mints"}
+func fund_purse(lamports: int) -> bool
+func withdraw_purse(lamports: int) -> bool
+func name_heir(asset: String, heir: String) -> bool
+func list_item(character: String, item: String, price: int) -> String   # the listing id once list_item confirms, or ""
+func delist_item(item: String) -> bool                   # the owner's own delist, with no server
+func sign_burn(item: String, why: String) -> bool        # "salvage" or "assay" (C15)
+func surrender(asset: String, typed_name: String) -> bool
+```
+
+**Code that must change**
+
+- chain: T-098 `deletions`, the Tithe fields, the city causes and `surrender`; T-099 `heir`, `Lineage` and `name_heir`; T-096 `carried` and `carried_hash`; T-095 the purse and item addresses; T-097 `Listing`; T-100 the autoload's `items`, `purse`, `fund_purse`, `withdraw_purse`, `list_item`, `delist_item` and `sign_burn`.
+- client: T-102 the purse and the heir on the bank panel; T-106 the wallet's items and the owner's own delist; T-108 the condemned and surrendered epitaphs.
+
 ## C11. Descent result (new 2026-11-27)
 
 What the simulation reports per delver when a run ends, how the verifier hands it to the chain hook, and what `record_descent` receives.
@@ -643,3 +1243,586 @@ A `void` run calls `onRunVoid`, which sends `abandon_descent` for every locked c
 - sim: the per-delver tracking, `result()` and `resim.gd` output as above.
 - net: `verify.ts` passes `delvers`, `items`, `clearTick`, the sheets and the rift on; `runs.ts` stores them.
 - chain: `onRunVerified` and `onRunVoid` build and send `post_clear`, `record_descent` and `abandon_descent`.
+
+### C11 amendment of 2026-11-28 (M2): the haul, curses, portals, rifts, contribution and idle
+
+Each `delvers` entry gains:
+
+```json
+{ "shards": 4210, "portals": [], "curses": 0, "rifts": ["rimehollow"],
+  "contribution": {"damage": 1840, "healing": 0, "blocked": 312}, "idle": false }
+```
+
+| Key | Meaning |
+|---|---|
+| `shards` | Noonshards carried out: what a living delver holds at Noonfall or at the end of a sealed run; 0 for the dead, whose haul is lost until remains exist (M3) |
+| `portals` | Floors whose portal it opened for the first time in this run, ascending (empty in M2) |
+| `curses` | Its persistent stacks after the run: 0 if it held under 15 at the end, else 15 to 30; for the dead, the stacks at death |
+| `rifts` | Open rifts it entered in this run, in order of entry |
+| `contribution` | HP of damage dealt, of healing given and of damage blocked under Guard |
+| `idle` | It held the neutral record for 900 consecutive ticks while alive (Anti-bot and Anti-collusion) |
+
+The result gains `bell`, `floor`, `opening`, `rifts`, `idle` and `ignoredStamps` (C1). A warden's three rolls are reported in the result's `rifts[].rolls`; the relic and the riftkey become items in M3 (C16), so `items` stays as in M1.
+
+**DescentRecord v2**
+
+```rust
+pub struct DescentRecord {
+    pub descent_id: u64,
+    pub input_hash: [u8; 32],
+    pub xp_gained: u32,                // includes +2 for each first portal
+    pub level: u8,
+    pub first_kills: Vec<u16>,
+    pub essences: Vec<EssenceIn>,
+    pub bell_id: u32,                  // the Bell entered; 0 for a rift run. Replaces v1's `bells`
+    pub floor: u8,                     // the deepest floor reached (the result's `floor`, or the rift's)
+    pub portals: u16,                  // bit n - 1: floor n's portal first opened in this run
+    pub curses: u8,                    // C11 `curses`
+    pub rifts: Vec<u8>,                // open-rift numbers entered, at most 8; empty when bell_id is 0
+    pub death: Option<DeathIn>,        // cause encoded as in C10
+    pub items: Vec<ItemOut>,           // empty until item assets ship
+}
+```
+
+`shards`, `contribution` and `idle` stay off chain: the shard credit (T-063, C14) and the anti-bot checks (T-064) read them from the result.
+
+**Code that must change**
+
+- sim: T-055 `shards`, `contribution` and `idle`; T-051 `curses`; T-052 `rifts`; T-048 `bell` and `floor`.
+- net: T-063 credits the living delvers' `shards` after a `verified` or `rejected` verdict; T-064 reads `idle` and `contribution`; `runs.ts` stores the new keys.
+- chain: T-066 builds DescentRecord v2 from `VerifiedRun`.
+- client: T-077 the haul screen from `delvers`.
+
+### C11 amendment of 2026-11-28 (M3): pieces and goods carried out
+
+`items` now lists every piece and object of the run: equipment other than the bound kit, relics, riftkeys and filled phials, carried in or found, in entity id order (the carried-in pieces take the first entity ids, in slot order, then in sheet order). Each entry keeps M1's keys and gains more:
+
+```json
+{ "id": "rimeseal_ring", "asset": "<base58>", "from": 0, "index": 2, "holder": 1, "taken": 0, "wear": 57, "wearSpent": 1 }
+{ "id": "body", "pattern": "mail", "tier": 2, "asset": null, "from": -1, "index": -1, "holder": 1, "taken": -1, "wear": 400, "wearSpent": 0 }
+```
+
+| Key | Meaning |
+|---|---|
+| `pattern`, `tier`; `essence`, `colour`; `rift` | As in the sheet (C9). A phial filled in this run is a find (an empty phial is a stack in `goods`); one opened is not carried out |
+| `from`, `index` | The slot that carried it in and its place in that sheet's `items`; −1 and −1 for a find |
+| `holder` | As before: the living slot carrying it at the end; −1 when it is not carried out |
+| `taken` | The slot from whose remains `holder` took it; −1 if it never lay in remains |
+| `wear`, `wearSpent` | Durability left at the end, and spent in this run; absent on what never wears |
+
+Each `delvers` entry gains `goods`: `[{"id", "count"}]`, the stacks a living delver carries out (consumables, materials, empty phials) by ascending id, and `[]` for the dead. Shards stay `shards` (M2); a dead mate's purse taken in the run is already in the taker's.
+
+**What each entry becomes** (the server decides, T-093; the chain writes it, C16):
+
+| In the result | Becomes |
+|---|---|
+| a find, `holder` ≥ 0, an asset by C16 | minted to the holder's wallet in the holder's record, or owed |
+| a find, `holder` ≥ 0, a good (a tier-1 piece) | a good in the holder's pack |
+| carried in, its carrier alive and `holder` ≥ 0 | kept, and an asset thawed; burnt instead when `wear` is 0 and its three repairs are spent (the final break) |
+| carried in by a delver who died, `taken` ≥ 0 and `holder` ≥ 0 | held at the Guild for the finder's choice (C19); a sealed heirloom can only be returned |
+| carried in by a delver who died in a sealed rift | held at the Guild for its heir, redeemed at 20% (C19) |
+| `holder` −1 | lost: an asset burnt, a good destroyed |
+
+**DescentRecord** keeps its v2 layout, and `items` becomes M3's `Vec<ItemOut>` (C6): first one entry for each asset the delver carried in (thaw, guild or burn, in sheet order), then its finds (mint or owe), then the owed finds of earlier records that its wallet's purse can now pay (action 6), at most eight mints in all. A find beyond them is owed with no entry, taking the places after the record's last entry, and mints in a later record like any owed find.
+
+**Code that must change**
+
+- sim: T-086 `from`, `index`, `taken`, `wear`, `wearSpent` and `goods`; T-085 finds and relics in `items`; T-087 phials; each in `resim.gd`'s output.
+- net: T-093 the registry and the item actions from `items`; T-089 `goods` back into the pack.
+- chain: T-095 mint, owe and the owed mints; T-096 thaw, guild and burn.
+- client: T-104 the wear and goods after a run.
+
+## C12. Bell schedule and seeds (new 2026-11-28)
+
+The Hollow opens every 30 minutes on one seed. This contract fixes the clock and the gate, the floors' close ticks, the seed tree, what each party receives, the rift opening, the salt, and when a seed is committed and revealed. Owner: net (the relay and the seed scheduler). The simulation, the chain (the `Bell` account, C6) and the client read it.
+
+**The clock**
+
+| Name | Rule |
+|---|---|
+| `bell_id` | floor(unix seconds ÷ 1,800). Bell b rings at b × 1,800 s UTC, on the hour and the half hour |
+| Bell tick | floor(milliseconds since the ring × 30 ÷ 1,000). The relay reads it once per party, at `start` |
+| The gate | open for Bell ticks 0 to 8,999 (the first 300 s). Only then does the relay start a Bell party (C4) |
+| `bell_offset` | the Bell tick at which the relay sends `start` (its `t0`); sim tick k is Bell tick `bell_offset + k` |
+| Close tick | `floors.json` `close_tick`, counted from the ring, as below |
+
+| Floor | 1 | 2 | 3 | 4 | 5 | Undercroft | 6 | 7 | 8 to 10 |
+|---|---|---|---|---|---|---|---|---|---|
+| `close_tick` | 21,600 | 28,800 | 36,000 | 45,000 | 54,000 | 54,000 | 72,000 | 90,000 | 108,000 |
+
+A party on floor n plays to sim tick `close_tick − bell_offset`, where Noonfall falls (C1). After `start` nothing reads a wall clock: the relay's schedule runs from `t0` as before (C4). *Worked example:* a party through the gate at 4:00 has `bell_offset` 7,200 and plays 21,600 − 7,200 = 14,400 ticks of Floor 1; its HUD starts at 8:00. Rift runs (practice rooms, the slice's rift 2, sealed pool attempts) ignore the Bell and keep their own `time_limit`.
+
+**The seed tree.** `child(parent, label) = SHA-256(parent ‖ label)`, the label in ASCII, numbers in decimal without padding.
+
+```
+bell seed = HMAC-SHA256(SEED_SECRET, "bell:" + bell_id)
+├─ floor:<n>                          the floor seed: shared, sent to each party that enters floor n
+│  ├─ zone:<id>                       layout and spawns of a zone: north, east, south, west, centre, edge
+│  │  └─ room:<i>                     layout and spawns of the zone's room i, i in cell-index order
+│  ├─ start:<party>                   a Tethered party's start room
+│  ├─ start:<party>:<slot>            an untethered member's start room
+│  └─ rifts                           the floor's rift opening (below)
+├─ party:<party>                      the party seed: private, sent only to that party
+│  └─ floor:<n>                       seeds loot, crit:<slot> and ai on floor n (Rng.stream, Rng.slot_stream)
+├─ salt:<party>                       the party's salt key: never sent to a client
+├─ warden:<rift>:<opening>:<party>    the three warden draws (C13)
+└─ events                             the Bell's world events (a later milestone)
+```
+
+`<party>` is the **party id**: the base58 asset of the party's slot-0 character. *Choice:* a character enters a Bell once, so the id is unique within the Bell, and the server cannot choose a party's luck by choosing its id.
+
+`layout` and `spawns` come from shared seeds, so every party of a Bell walks the same rooms and meets the same packs; `loot`, `crit` and `ai` come from the party seed, so each party has its own dice (Seeded Generation rule 6). Below the floor seed the tree is read only by the simulation; it is written here so the notes and the vectors agree. The server derives only the bell, floor, party, salt, rifts and warden nodes.
+
+**What each party receives:** in `start` (C4), the seed of the floor it enters and its own party seed. Never the bell seed, another party's seed or a salt key. *Choice:* a client gets the whole floor seed at the gate, not each zone's seed as its party enters (Seeded Generation rule 7). Players of a Bell share routes anyway, the private dice are out of reach either way, and seeds on zone entry would need a stamped seed and a simulation that waits at zone borders. A deeper floor's seed (portals, M3) will reach the party as a stamp when it opens the portal (a C13 kind to come).
+
+**Starts.** Each delver's zone is the one dealt at its roll (C9 `zone`), for life. A Tethered party starts in slot 0's zone, in the edge room drawn from `start:<party>`, all within 48 px; an untethered member starts in its own zone, in the edge room drawn from `start:<party>:<slot>`. Every party is Tethered in M2 (the Guild sells the Tether in M3). *Choice:* Character Creation (the zone is the character's gate for life, a Tether moves the party to its leader's gate) wins over the per-Bell zone draw of Parties and Tether and Seeded Generation, which now say so; the room is still drawn each Bell.
+
+**The rift opening** (Rift Rules) uses `o = child(floor seed, "rifts")`, with u(i) = bytes 4i to 4i + 3 of `o` as a u32 LE:
+
+1. A rift opens when u(0) mod 100 < the floor's `rift_chance` (Floor 1: 60).
+2. The eligible rifts are the `rifts.json` entries of this floor with `weight` above 0 and their bit clear in `rift_cooldown`, in ascending `number`; W is their total weight, and with W = 0 nothing opens. With r = u(1) mod W, the first eligible rift whose running total of weight exceeds r opens.
+3. Quake tick, a Bell tick: `close × 10 ÷ 100 + u(2) mod (close × 20 ÷ 100 + 1)`; on Floor 1, 2,160 to 6,480.
+4. Anchor: u(3) mod the number of the floor's rift anchors, in the order `floors.json` and the generator list them (T-049).
+
+`rift_cooldown` of Bell b is the mask of the rifts that opened (steps 1 and 2) in Bells b − 1, b − 2 and b − 3, whether or not anyone played them. The server keeps that record (T-058) and gives every party of the Bell the same mask; after the reveals anyone can rebuild it. A character's own three-Bell rule is its sheet's `riftBells` (C9). A Stele offering (M3) changes only that party's copy, never the record. *Choice:* the opening is drawn from hash bytes, not from a generator stream, so the server keeps the three-Bell record without running the simulation and both lanes test the same vector.
+
+**The salt.** `salt_key = child(bell seed, "salt:<party>")`; the salt of tick n is the first 4 bytes of `HMAC-SHA256(salt_key, u32le(n))`. A Bell descent is salted (C3 flag bit 2): each TICK frame carries its tick's salt (C13), and on its first draw in a salted tick n the `loot` stream, and each slot's `crit:<slot>` stream, is re-seeded as `Rng.seeded(decode_s64(SHA-256(party floor seed ‖ name ‖ u32le(n) ‖ salt), 0), stream id)`, where the party floor seed is `child(party seed, "floor:<n>")` and `name` is `loot` or `crit:<slot>` in ASCII. A client sends its inputs for tick n before it can know that salt, so it cannot see whether a kill on tick n rolls an essence. Pool attempts stay unsalted in M2: their salt could only be checked once a key outside the pool seed is published, which C26 (M9) takes up before real stakes.
+
+**Commit and reveal**
+
+| What | When | Where |
+|---|---|---|
+| The commitment, SHA-256(bell seed) | no later than the ring of Bell b − 1, 1,800 s ahead | `GET /api/bells/:id` (C5) and the `Bell` account through `commit_bell` (C6), which refuses once Bell b has rung |
+| The bell seed | at b × 1,800 + 1,800 s: the ring of Bell b + 1, when b's last rebuilt floor (5 and the Undercroft, 54,000) has closed | `GET /api/bells/:id` and `reveal_bell`, which checks the hash and the time |
+
+After the reveal anyone can derive every floor seed, party seed, salt and warden draw of the Bell, rebuild its rift record and re-run any of its logs (C5 `--bell-seed`). The secret rotates each season, the first commitments under the new secret published before the change (T-058). Floors 6 and deeper (M7) outlast this reveal and will need their own seeds (C25).
+
+**Vectors:** `docs/vectors/bell.json`, written by sim (T-048) and checked by net (T-058) and chain (T-067): with `SEED_SECRET` `"noonfall example secret"` and Bell 987,654, the bell seed and its commitment, `floor:1`, the party seed and salt key for one party id, the salts of ticks 1 to 3, the Floor-1 opening with cooldown 0 and again with the opened rift's bit set, and one set of warden draws.
+
+**Code that must change**
+
+- net: T-057 the clock, the gate, `bell_offset`, the close ticks and `/api/bells/next`; T-058 the bell, floor, party and salt seeds, the commitment schedule and reveal, the rift record and `rift_cooldown`, and the verifier's seed checks; T-061 `--bell-seed`; T-062 Bell rooms.
+- sim: T-048 the Bell config, the private streams, the salt re-seed and `bell.json`; T-049 the floor's labels and starts; T-052 the opening, steps 1 to 4.
+- chain: T-067 the `Bell` account, `commit_bell`, `reveal_bell`, and the hooks `commitBell` and `revealBell` (C5).
+- client: T-072 the next Bell, the gate and the floor clock.
+
+### C12 amendment of 2026-11-28 (M3): the next floor's seed at the gate
+
+A Bell descent's `start` (C4) and config (C1) carry the seeds of the floors below its entry floor, following `floors.json` `next` while `portal_open` is 1: `"nextSeeds"` in `start` (64 hex each, in floor order; `[]` when the portal is shut) and `"next_seeds"` in the config (an Array of 32-byte PackedByteArray, the seventh Bell key). Each is `child(bell seed, "floor:<n>")`. In M3 a party entering Floor 1 receives Floor 2's seed. At the descent the sim seeds `layout` and `spawns` from it, and `loot`, `crit:<slot>` and `ai` from `child(party seed, "floor:<n>")`, and Noonfall moves to the new floor's `close_tick` (28,800). `resim.gd` derives the seeds from `--bell-seed`; the header is unchanged. In the canonical state they follow M2's Bell keys, each as four signed 64-bit words.
+
+*Choice:* this replaces the stamp planned above ("a deeper floor's seed ... as a stamp when it opens the portal"). The relay cannot tell a true portal claim from a forged one, so a stamp would keep the seed only from honest clients, and every party of the Bell shares the floor seed anyway. A seed in `start` needs no claim, no stamp kind and no wait at the portal.
+
+**Code that must change**
+
+- sim: T-081 `next_seeds`, the floor swap at the descent and `resim.gd`'s derivation.
+- net: T-091 `nextSeeds` in `start`, and `next_seeds` in the config `game/net/` builds.
+
+## C13. Stamped events (new 2026-11-28)
+
+Some facts come from the server, not from the players' inputs: the per-tick salt, a warden's rolls, a slot gone silent. The relay stamps each onto an exact tick; the stamp travels in the TICK frame (C4) and is written to the log (C3), so each run still re-runs alone. Owner: net (the relay is the only writer). The simulation applies stamps, the client steps them and the verifier re-runs them.
+
+**A stamp record** is `[kind u8][len u8][payload: len bytes]`, and `len` must be its kind's size.
+
+| Kind | Name | Payload | Stamped | Written to the body | The simulation |
+|---|---|---|---|---|---|
+| 1 | `salt` | 4: the tick's salt (C12) | on every tick of a salted run | never: the re-run derives it | re-seeds `loot` and `crit` on their first draw in the tick |
+| 2 | `warden_roll` | 6: rift number u16 LE, opening u8, then the essence, relic and riftkey draws, u8 each (0 to 99) | on the next tick the relay closes after the first `claim` for that rift and opening | yes | applies it only if that rift's warden is dead in this copy, its rolls are not yet made and the party is still inside; otherwise ignores it |
+| 3 | `absent` | 2: slot u8, state u8 (1 absent, 0 back) | on the tick the relay marks a slot absent (90 silent ticks) and on the tick after its first INPUT since | yes | while absent the slot earns no XP and takes no shard share (Parties and Tether rule 11) |
+| 4 to 255 | reserved | | for later contracts: a deeper floor's seed (M3), relic supply, linked runs (C22), remains (C24), persistent floors (C25) | | |
+
+An unknown kind or a wrong length is a malformed log (`Nfl` and `nfl.ts` refuse it) or a malformed frame (the client closes the connection).
+
+**The warden draws** come from `w = child(bell seed, "warden:<rift number>:<opening>:<party>")`: the essence draw is u32le(w[0..4]) mod 100, the relic draw u32le(w[4..8]) mod 100 and the riftkey draw u32le(w[8..12]) mod 100 (Rift Loot Rolls). The essence drops below 33, the relic below 33 and the riftkey below 66. `opening` is 0 for the floor's scheduled opening; keyed openings (M4) count up from 1. A sealed pool attempt keeps its rolls on the loot stream and has no claim.
+
+**Rules**
+
+1. **The relay stamps facts, never outcomes.** A stamp holds a derivation from the committed seed or the relay's own observation. The relay never simulates and never checks a claim against the game.
+2. **On the next closed tick.** A stamp goes on the first tick the relay closes after it holds the fact, and acts at the start of that tick's step, before anything moves.
+3. **The simulation applies only what its own state allows.** A stamp its state refuses changes nothing but `ignoredStamps` and a `stamp_ignored` event. The relay makes one `warden_roll` per rift and opening and ignores later claims, so a forged or early claim can only spend the party's own roll.
+4. **Every written stamp is in the input hash** (C3). The salt is neither written nor hashed: it is a function of the committed seed.
+5. **Order:** within a tick the salt comes first, then the written stamps in the order the relay made them; `Sim.step` receives them as one byte array in that order.
+
+*Choice:* the salt rides in every frame but is never written. Four incompressible bytes a tick would add 86 kB to each Floor-1 log, which is kept for the life of its characters, and a written salt would still have to be checked against its derivation. The re-run derives it from `--bell-seed`, so the log stays the record of what the players and the relay chose.
+
+*Choice:* `absent` is one of the first kinds, because the haul split (T-055) needs Parties and Tether's absent rule, and that rule is only deterministic if the mark is in the log.
+
+**Code that must change**
+
+- net: T-059 the salt, `warden_roll` from `claim`, `absent` from the relay's mark, stamps in TICK frames and the body, and in `game/net/` the stamps handed to `Sim.step`; T-012's catch-up replays them.
+- sim: T-048 `step(inputs, stamps)`, the stamp records in `nfl.gd`, `resim.gd` deriving the salt; T-052 `warden_roll`; T-055 `absent`.
+- client: T-076 the warden's rolls revealed from `warden_roll`.
+
+### C13 amendment of 2026-11-28 (M3): the relic pick
+
+| Kind | Name | Payload | Stamped | Written to the body | The simulation |
+|---|---|---|---|---|---|
+| 4 | `relic_pick` | 6: the pick, u32le(w[12..16]) of the same warden draws, then a mask u16 LE whose bit i means the i-th entry of the rift's `relics` list is capped | on the tick of a `warden_roll` whose relic draw is below 33, right after it | yes | applies it only with that `warden_roll`. The relic is the entry the pick selects modulo the list's total weight (Reckoned Relics rule 9); a capped entry passes the pick to the next uncapped one in list order, or to the list's first four-digit entry when every entry is capped (rule 10) |
+
+The relay derives the pick from the committed seed as it does the warden draws, and takes the mask from the registry's weekly mint counts (C16). Four-digit relics are never capped and every M3 list holds only four-digit relics, so the mask is 0 in M3. `resim.gd` checks the pick against its derivation (`{"error"}` on a mismatch); the mask is the relay's observation and stands as written. A `warden_roll` that drops a relic with no `relic_pick` gives the list's first entry. A sealed pool attempt has no stamp: it picks from the loot stream and ignores supply. Kinds 5 to 255 stay reserved.
+
+**Code that must change**
+
+- sim: T-085 applies `relic_pick`, and `resim.gd` checks it.
+- net: T-093 the relay stamps it, with the pick from the warden derivation and the mask from the registry.
+
+## C14. Shard ledger (new 2026-11-28)
+
+Noonshards are one off-chain currency (canon section 11, and option (a) of the shard question in the roadmap). This contract fixes where balances live, the only names an entry may carry, idempotency and the weekly report. Owner: net (`server/src/city/ledger.ts`, with its tables in `server/src/city/migrations/`). Every city service writes through it (C15, C17, C18, C19); the client reads it; the chain never does.
+
+**Balances.** One per character, keyed by its asset, in whole shards, never negative, and always the sum of the character's entries. A character's banked shards are its vault's (C19): the city has no other purse.
+
+**An entry**
+
+| Field | Meaning |
+|---|---|
+| `id` | Serial, ascending |
+| `asset` | The character |
+| `delta` | Signed shards, never 0: + a credit, − a debit |
+| `class` | `faucet` (creates shards), `sink` (destroys them), `transfer` (moves them between two balances; its legs sum to 0) or `reversal` (undoes one debit exactly) |
+| `name` | One of the fixed names below |
+| `key` | The idempotency key, unique |
+| `ref` | What it belongs to: a run id, listing id, request id, dead character, or for a `reversal` the debit's id |
+| `bell` | The Bell id current when it was written |
+| `earned` | The part of `delta` that is earned; the rest is marked |
+| `ts` | Unix seconds |
+
+**The fixed names.** Guard G4 (`test_ledger_sources`): the module refuses any other name, and there is none called `purchase`.
+
+| Class | Names |
+|---|---|
+| faucet | `drop` (noonshards carried out and banked at Noonfall: a living delver's C11 `shards`), `assay` (the Assay House buying a good or burning an asset it bought), `bounty` (a finder's 2% for a Return), `quest` (Guild requests, M6) |
+| transfer | `sale` (a market sale: the buyer −, the seller +), `inheritance` (a vault passing: the dead −, the heir's character +) |
+| reversal | `reversal` (a debit whose service failed) |
+| sink | `board`, `goods` (stalls, smithies and the Assay House's stock, at list), `tether`, `repair`, `mend`, `deletion`, `cure`, `appraisal`, `search`, `vault_slots`, `heirloom_seal`, `market_fee`, `salvage_duty`, `redeem_fee`, `death_duty`, `tithe` |
+
+**Earned and marked.** Every balance holds `earned` and `marked`. Marked shards come only from the wallet rail, which stays off until the owner decides (ROADMAP owner decision 12), so in M3 every shard is earned and `marked` is 0. The rules are fixed now, so that nothing has to move later: a debit spends marked shards first, a transfer carries its mix to the receiver, and only earned shards pay the Tithe (C18, G7).
+
+**Rules**
+
+1. **Idempotent.** A write whose `key` exists changes nothing and returns the first result. The keys: `drop:<runId>:<asset>` and `board:<runId>:<asset>` (T-063's `drop` entries keep theirs); `tithe:<asset>:<year>`; `sale:<listingId>:<buyer|seller|fee>`; `death:<asset>:<step>`; and `req:<asset>:<request>` for every client action, whose body carries `"request": "<uuid v4>"` (C15).
+2. **Atomic.** A service's entries commit in one database transaction with its change to the city's tables (pack, vault, listing, registry), or none of them does.
+3. **Never negative.** A debit that would take a balance below 0 is refused (409 `short`, with `need`), except `board`, which takes what is there and forgives the rest (Currency and Prices rule 3).
+4. **Verified runs only.** `drop` is written only from the result of a `verified` or `rejected` run, never from practice or a `void` run (as T-063).
+5. **Debit before the chain.** A service that also writes the chain (a deletion, a cure, an asset sale) debits first and calls the chain through the durable queue. A definitive failure writes the `reversal`; a crash resumes the queue (as in T-040).
+6. **Locked and dead.** A character in a descent can be credited by its own settlement but not debited by a service (409 `in_descent`). A dead character's balance moves only by its death settlement (C19).
+
+**The weekly report.** Week w is Bells 336 × w to 336 × w + 335. `GET /api/economy/week/:w` is public:
+
+```json
+{ "week": 2939, "fromBell": 987504, "toBell": 987839, "stock": 552000000, "active": 1000,
+  "faucets": {"drop": 702500000, "assay": 42000000, "bounty": 1000000, "quest": 0},
+  "sinks": {"board": 4400000, "tithe": 79000000, "...": 0}, "transfers": {"sale": 180000000, "inheritance": 6500000},
+  "reversals": 1200, "stockPerActive": 552000, "change4w": 160, "lever": null }
+```
+
+`stock` is the sum of every balance when the week closed; `active` the characters that entered a Bell in it; `change4w` the change in `stockPerActive` over four weeks, in hundredths of a percent; `lever` the next lever of Sinks and Faucets once `change4w` passes +200 (or the last one pulled, to ease, below −200), else null. Pulling it is the lead's call, announced through `prices.ts` (C15). `GET /api/economy/week` is the last closed week.
+
+**The balance route** `GET /api/characters/:asset/shards` (C5 M2) gains `"earned"` and `"marked"`, and each entry gains `"id"`, `"class"`, `"name"`, `"ref"` and `"bell"`; `source` stays as an alias of `name`. Paged with `?before=<id>&limit=50`.
+
+**Code that must change**
+
+- net: T-088 the ledger and its tables, the names and keys, G4's `test_ledger_sources` and G7's `test_tithe_sources`, the property test (balances equal the sum of entries under random traffic, and a replayed request writes once), the report and the route, with T-063's `drop` entries carried over.
+- client: T-102 the balance on the character card. (The chain reads no balance.)
+
+## C15. City services (new 2026-11-28)
+
+Between Bells a character lives in Dunmarrow. Every city action is one server transaction outside the simulation, written through the ledger (C14). None happens during a descent, and none changes a result. This contract fixes the character's city state, every route with its body and refusals, the loadout that becomes the next sheet, and where each price lives. Owner: net (`server/src/city/`). The client calls it, and the chain reads the loadout (C9, C16).
+
+**Where things are.** A character's goods (C16: everything that is neither an item asset nor the bound kit) are in its **pack**, which it carries into its next descent, or in its **vault** (C19). Its item assets are its wallet's (C16) and may be worn or carried. The bound kit is always its own and takes no space. Purchases go into the pack (or the vault, if asked), and what a living delver carries out (C11 `goods` and its pieces) comes back into the pack.
+
+**Common rules.** Every POST needs the session (C5) of the wallet that owns the character, a living character not in a descent unless a route says otherwise, and `"request": "<uuid v4>"`, its ledger key (C14). A success returns the city state below. A refusal returns `{"error": "<code>", ...}`:
+
+| Status | `error` | When |
+|---|---|---|
+| 401 | `session` | No valid session |
+| 403 | `not_owner` | The session's wallet does not own the character |
+| 404 | `unknown` | An id, piece, listing or record that does not exist |
+| 409 | `dead`, `in_descent` | The character's state |
+| 409 | `short` (with `need`) | The balance (C14) |
+| 409 | `carry` (with `limit`) | Over an item's carry limit or a shared limit |
+| 409 | `vault_full` (with `slots`) | No vault slot for it |
+| 409 | `audit` (with `code`, such as `ERR_GEAR`) | The loadout fails `Budget.audit` |
+| 409 | `held` | An item asset that is listed, owed, frozen, at the Guild or sealed as the heirloom |
+| 409 | `bound` | The kit, which is never sold, listed or banked |
+| 409 | `not_sold` | The city does not sell or buy it, or will not do this to it |
+| 409 | `confirm` | A typed name or a second confirmation is missing |
+| 502 | `chain` | The chain write failed and the debit was reversed |
+
+**The city state** `GET /api/characters/:asset/city`:
+
+```json
+{ "asset": "<base58>", "balance": 4210, "earned": 4210, "marked": 0,
+  "worn": {"weapon": {"id": "axe_shield"}, "body": {"ref": "g:18"}, "trinket1": {"asset": "<base58>"}},
+  "pack": [{"id": "torch", "count": 2}, {"id": "small_draught", "count": 2}, {"ref": "g:31"}],
+  "buttons": {"1": "small_draught", "2": "ration"},
+  "vault": {"slots": 30, "goods": [{"id": "ration", "count": 4}, {"ref": "g:40"}]},
+  "pieces": {"g:18": {"id": "body", "pattern": "mail", "tier": 1, "wear": 280, "repairs": 0}},
+  "heir": "<wallet>", "heirloom": null, "finds": [], "inheritance": [], "tithe": {"...": "C18"}, "board": 400 }
+```
+
+A good piece is a registry `ref` (`g:<n>`, C16), a stack is an `id` and `count`, and an asset is its address.
+
+**Routes** (paths are under `/api/characters/:asset/` unless whole)
+
+| Method and path | Body | Does | Task |
+|---|---|---|---|
+| `GET /api/city/prices` | | `{"goods": {"torch": {"price": 300, "where": "stall"}}, "services": {"board": 400}, "next": [{"name", "price", "fromBell"}]}` | T-089 |
+| `GET city` | | The city state | T-089 |
+| `PUT loadout` | `{"worn": {slot: {"id"} or {"ref"} or {"asset"}}, "pack": [{"id", "count"} or {"ref"} or {"asset"}], "buttons": {"1": id, "2": id}}` | Sets the next descent: what is worn and carried. Every other good it holds goes to the vault (`vault_full`). Checks carry limits and the audit (`carry`, `audit`); an asset must be the wallet's and free (`held`) | T-089 |
+| `POST buy` | `{"id", "count", "pattern", "tier", "to": "pack" or "vault"}` | At list from a stall (consumables, tools, the empty phial) or a smithy (tier-1 and tier-2 pieces), into the pack or the vault (`carry`, `vault_full`, `not_sold`); sink `goods` | T-089 |
+| `GET /api/city/assay` | | The Assay House's stock, `[{"ref" or "id", "count", "price"}]` | T-089 |
+| `POST buy` | `{"from": "assay", "ref" or "id", "count"}` | From that stock, at list; sink `goods` | T-089 |
+| `POST sell` | `{"id", "count"}`, `{"ref"}` or `{"asset"}` | The Assay House pays assay: half list; a material its grade's shard; a riftkey twice its warden's grade's shard; a relic its `assay`. Faucet `assay`. Never a one-digit relic, a filled phial, the kit or a sealed heirloom (`not_sold`, `bound`, `held`). An asset returns `{"transaction"}` (`burn_item`, C16) for the owner to sign, and the credit lands when it confirms | T-089 |
+| `POST appraise` | `{"asset"}` or `{"ref"}` | 3,000: reads a secret relic's № and certifies wear and repairs (`appraised` in the item view); sink `appraisal` | T-089 |
+| `POST search` | `{"id"}` | 30: that kind's last 20 sales and the listing board's lowest asks (C17); sink `search` | T-089 |
+| `POST repair` | `{"ref"}` or `{"asset"}` | At a forge: missing × list ÷ (2 × maximum), rounded up, × the modifier; a relic is mended at the Assay House with assay in place of list (`mend`); at most 3 repairs (`not_sold` after the third); sink `repair` or `mend` | T-093 |
+| `POST salvage` | `{"ref"}` or `{"asset"}` | One material of the tier's grade per two units of its slot, at least one, into the pack; an asset returns `{"transaction"}` (`burn_item`) | T-093 |
+| `POST vault/slots` | | 10 more slots, to 60, for 20,000 × the modifier; sink `vault_slots` | T-090 |
+| `POST heirloom` | `{"ref"}`, `{"asset"}` or `{}` | Seals one heirloom for 1,000 × the modifier (sink `heirloom_seal`), replacing any other; `{}` unseals it, free | T-090 |
+| `POST finds/:id` | `{"keep": true}` | The finder's choice for a piece held at the Guild (C19) | T-090 |
+| `GET inheritance`, `POST inheritance/redeem` | `{"from": "<dead asset>"}` or `{"item": id}` | C19 | T-090 |
+| `POST temple/delete` | `{"slot", "name", "again"}` | 50,000 × 2^deletions × the modifier. `name` is the essence's name as typed (`confirm`); a warden essence of printed grade 5 or better also needs `"again": true` (`confirm`); a floor-lord essence is refused (`not_sold`). Debit, then `deleteEssence` (C5); sink `deletion` | T-091 |
+| `POST temple/cure` | `{"stacks"}` | 300 × stacks × the modifier, then `cureCurses`. The screen offers stacks − 14, the fewest that end the persistence (C10 M2); sink `cure` | T-091 |
+| `GET guild/grade` | | `{"soul": 8, "guild": 8, "passed": 9, "essences": [{"id", "grade"}]}`. Soul grade = (2 × sum + n) ÷ (2n) over the printed grades, a floor-lord essence counting 1, and 9 with none (Guild and Delver Grades) | T-091 |
+| `POST /api/rooms/:code/tether` | `{"request"}`, with the leader's session | The Tether for the room's Bell: 1,500 ÷ n from each of the n members, the leader paying any remainder; sink `tether`. Refused for a solo room, a started room or one already Tethered, and when a member is short (`short`, with `slot`). The room's `tether` becomes true (C4) | T-091 |
+| `GET tithe`, `POST tithe/pay`, `POST tithe/defer` | | C18 | T-092 |
+| The market's routes | | C17 | T-094 |
+
+**Modifiers.** Services (board, repairs, mends, deletion, cures, appraisal, search, vault slots, the seal) cost Barbarians 125%, and board costs Dragonkin 200% (Currency and Prices rule 4); price × modifier ÷ 100 is rounded up. Goods are never marked up, and the Tether is a good. Renown's Trusted, Storied and Shunned arrive with C23 (M6).
+
+**At the verdict** (`settleRun`, after the ledger's `drop`): each living delver pays `board` (400 × its modifier); its carried-out goods and pieces return to its pack with their new wear (C11); its tier-1 finds join the pack as goods; finds that mint are rows `owed` until their mint confirms (C16). Then come the Tithe (C18) and each death (C19).
+
+**Where prices live.** Goods' list prices are `items.json` `price` and the tier prices of `bands.json` (C7), content shipped with the build. The canon's prices (torch 300, ration 100, small draught 800, essence phial 150,000, Tether 1,500, the first deletion 50,000, the Tithe, the 5% fee) never move. Service prices and the levers of Sinks and Faucets live in `server/src/city/prices.ts`, each with the Bell from which it applies, and a change is announced 336 Bells (a week) ahead in `/api/city/prices` `next`.
+
+**The loadout becomes the sheet.** `loadoutOf(asset)` (the C5 seam) returns the C9 `items` built from `worn`, `pack` and `buttons`, with the registry's wear, and for a pool attempt the worn pieces and relics with the rift's `issue`. The sheet is read at the lock (C4), so a loadout change is refused while the character is in a descent.
+
+*Choice:* there is no third place. A good is worn, in the pack or in the vault, and `PUT loadout` moves goods between pack and vault by saying what the pack holds. A good carried into the Hollow is at risk; a banked one is not.
+
+*Choice:* the Assay House resells goods only. An item asset it buys is burnt, its rent returned to the seller's purse, because the house never sells an item (canon section 11, Never Sold).
+
+*Choice:* the listing board is free to browse (C17), and the Assay House's 30-shard search sells a kind's sale history and lowest asks. A paid read of the whole board would make every glance at the market a debit.
+
+*Choice:* the server checks a loadout with a TypeScript port of `Budget.audit` (`server/src/city/audit.ts`), tested on `docs/vectors/audit.json`. `Sim.create` refuses anyway, so a bug in the port costs a refused start, never a wrong result.
+
+**Code that must change**
+
+- net: T-089 the city state, `loadout` and `loadoutOf`, the stalls and smithies, the Assay House (buying, selling, appraisal, search, its stock), `prices.ts`, board at the verdict and the audit's port; T-090 vault slots, the heirloom, finds and inheritance; T-091 the temple, the grade card and the Tether; T-093 repairs and salvage.
+- sim: T-084 `docs/vectors/audit.json`.
+- client: T-102 the ward pages and the character card; T-103 the stalls, the Assay House, the loadout and the two buttons; T-104 equipment, the audit preview (`Budget.audit` read from the sim, never written) and repair at the forge; T-105 the temple, the grade card and the Tether.
+- chain: T-096 `sheetOf` reads `loadoutOf`.
+
+## C16. Item assets (new 2026-11-28)
+
+C10's item design, made a contract: what becomes an asset, its identity and address, the one collection, the purse, the freeze at `begin_descent`, the settlement in `record_descent`, owed finds, and the off-chain registry of wear and repairs. Owner: chain (the program and its hooks). The sim reports items (C11), the net lane keeps the registry and decides each settlement, and the client shows them.
+
+**Milestone 1: CR-009, accepted.** Built behind `core-asset`: `create_item_collection` makes the collection at `["items"]`. `record_descent` mints the Rimeseal Ring (№9311) carried out by a living holder, at `["item", character asset, descents, place]`, paid from the holder's purse `["purse", owner]`, with the Permanent Freeze (unfrozen), Burn and Transfer Delegates held by `Config`, Royalties of 500 bp to `Config.treasury`, and Attributes. A record whose purse cannot pay is written all the same and the item is announced owed (`ItemOwed`). Its errors and events stand (C6). M3 generalises it as follows and keeps its choice: **an item the purse cannot pay for is owed and minted only by a later `record_descent`, never by another instruction.**
+
+**What is an asset**
+
+| Thing | Is | Why |
+|---|---|---|
+| Equipment of tiers 2 to 5 found in the Hollow | an asset | Item Assets rule 1 |
+| Relics, riftkeys, filled phials | an asset | Item Assets rule 1 |
+| Tier-1 pieces, found or bought | a good | sold to the city, worn or banked; never minted |
+| City-made pieces of any tier (smithies, the Makers' Hall) | a good | the first choice below |
+| Empty phials, consumables, tools, materials | a good | |
+| The class weapon, plain clothes, the starting torch and rations | bound | never sold, listed, banked, dropped or inherited |
+
+*Choice (city-forged tier-2 pieces):* a piece bought ready-made or forged in the city is a good, never an asset and never listed. Only `record_descent` mints, and only finds (G9), and the house never sells an item. Upgrading an asset by a tier (M5) updates its attributes and mints nothing. Equipment Tiers rule 10 is to say so.
+
+*Choice:* only a filled phial is an asset. An empty phial is sold by a stall, so as an asset it would be a minted item the house made for sale (Never Sold); it becomes an asset when it is carried out filled. Item Assets rule 1 is to say so.
+
+*Choice (items are Core assets):* Market and Fees' database model ("objects stay in the database", with lazy settlement on the wallet rail) is superseded. Items are Core assets with permanent delegates held by `Config` (C10); the in-game market moves them through the program (C17), and only goods move in the database. Market and Fees is to say so.
+
+**Identity.** On chain an item is an `ItemRef {kind, number, pattern, tier}` (C6), checked by kind (`InvalidItem`):
+
+| kind | What | number | pattern | tier |
+|---|---|---|---|---|
+| 1 | equipment | its `items.json` entry's `number`, 1 to 4,095 | its pattern's `number`, 1 to 15 | 2 to 5 |
+| 2 | relic | the catalogue № (`relics.json`), 1 to 9,999 | 0 | its number's digits: 4, 3, 2 or 1 |
+| 3 | riftkey | its rift's `number`, 1 to 255 | 0 | 0 |
+| 4 | filled phial | the essence's `number`, above 0 | the orb's colour, 1 to 13 (C10) | 0 |
+
+**The asset** (CR-009's, generalised). A Metaplex Core asset at `["item", character asset, descents u16 LE, place u8]` (C10); a retried record meets the existing account and cannot mint twice. Owner: the holder's wallet. In the items collection, whose update authority is `Config`. Name: the one the authority passes (for example "Mail body II", "№9311 Rimeseal Ring", "Phial of Goblin (green)", "Riftkey of the Rimehollow"). `uri` = `ITEM_METADATA_BASE` + address + `/metadata.json` (C5). Plugins, all fixed at the mint and all held by `Config`: Permanent Freeze Delegate (`frozen: false`), Permanent Burn Delegate, Permanent Transfer Delegate, Royalties (500 bp to `Config.treasury`, rule set none until the owner names an allowlist, ROADMAP 16), and Attributes (`kind`, `number`, `pattern`, `tier`, `wear` 0, `character`, `descent`).
+
+*Choice:* wear is not kept in the attributes. It changes on every descent, and writing it there would add a CPI per item per record. The `wear` attribute stays CR-009's 0 at the mint; the registry holds the live wear and the metadata serves it (C5).
+
+**The purse.** A system account with no data at `["purse", wallet]`. Anyone may fund it with a plain transfer; only its wallet withdraws it (`withdraw_purse`). A mint needs the rent of `ITEM_ASSET_MAX_BYTES`, plus `CORE_FEE` and `PURSE_MIN`: 7,736,160 lamports at today's rent. It spends the asset's true rent and Core's fee: 6,406,800 for the Rimeseal Ring's 577 bytes, so 0.05 SOL pays about seven such mints, not the fifteen in Item Assets. A burn returns the asset's rent to the purse of the wallet that owned it (T-096 confirms where Core sends it and moves it there in the same instruction); Core's fee is not returned. T-101 measures every kind and the client suggests a purse from the figures. Who pays is the owner's decision (ROADMAP 5): the notes' purse is built, and the house paying instead would change only the payer account.
+
+**Owed finds.** A find whose holder's purse cannot pay, or that the server holds back (a flagged descent, C26 in M9), is announced `ItemOwed` and kept by the registry as `owed`, at the address of the record that found it. It is minted by a later `record_descent` of any character of the same wallet, as action 6, once the purse can pay (C6). Until then it cannot be worn, carried or listed. A wallet that never descends again keeps it owed.
+
+**The life of an asset**
+
+| State | Entered by | Then |
+|---|---|---|
+| owed | a find the purse could not pay for, or held back | minted by a later record of its wallet |
+| free | a mint, a thaw, a release, a sale | its owner may trade it anywhere (royalty 500 bp); the program does not move it |
+| carried | `begin_descent` (frozen) | `record_descent`: thawed, burnt or sent to the Guild; `abandon_descent`: thawed |
+| listed | `list_item` (frozen, with a `Listing`) | `settle_sale` (to the buyer, thawed) or `delist` (thawed) |
+| at the Guild | `record_descent` action guild: owned by `Config`, frozen | `release_item` to the finder or the heir (C19), or `burn_item` as a forfeit |
+| burnt | `record_descent` (lost, or its final break), `burn_item` (salvage, a sale to the Assay House, a forfeit) | nothing. Its registry row stays as history, and a relic's № returns to the Reckoning |
+
+**Minting** happens only in `record_descent` (G9: a check on `programs/` fails the build otherwise). Every mint can be audited against the run's public result (C5 `GET /api/runs/:id`): its finds, their holders and the record's signature.
+
+**Settlement** is C11's table, turned into each delver's `ItemOut` list by `settleRun` (T-093) and written by `onRunVerified` (T-096): the carried assets first (thaw, guild or burn), then the finds (mint or owe), then the wallet's owed finds its purse can now pay. A final break (wear 0 with its three repairs spent) burns an asset its owner carried out. A void run thaws everything.
+
+**Pools.** A pool attempt admits equipment up to the band's tier and at most the band's number of relics, none of a better tier, checked by `begin_descent` from the attributes (C6). The relic allowance and the gear score are the audit's (C9), and the consumables are the rift's `issue`.
+
+**The registry** (off chain; net, `server/src/city/registry.ts`, T-093) has one row per item asset (keyed by its address, owed ones included) and per good piece (keyed `g:<n>`):
+
+| Field | Meaning |
+|---|---|
+| `key` | The asset address, or `g:<n>` |
+| `kind`, `id`, `pattern`, `tier`, `number` | What it is |
+| `wear`, `durability`, `repairs` | Points or uses left; its maximum (`bands.json` `gear`, or the relic's `life` or `uses`); repairs used, 0 to 3 |
+| `state` | `owed`, `free`, `carried`, `listed`, `guild`, `burnt` for an asset; `pack`, `vault`, `guild`, `lost` for a good |
+| `character` | The character whose pack, vault or loadout holds it; for an asset, also its owner's wallet |
+| `heirloom`, `appraised` | Flags |
+| `origin` | `{character, descent, place, runId, bell}` |
+| `signatures` | Its mint, every settlement, sale and burn |
+
+Wear changes only through a verified result (C11 `wear`), a repair (C15) or a rewind the simulation reports, and each change is a history entry, so the wear in any sheet can be traced to runs and repairs. Relic supply: the registry counts mints per relic № per week (336 Bells) and gives the relay the mask of C13's `relic_pick`.
+
+**Code that must change**
+
+- chain: T-095 CR-009's mint generalised to every kind (`ItemRef`, names passed in, owe and the owed mints) and the purse; T-096 the freeze, the settlement, the pool check, Guild custody, `release_item` and `burn_item`; T-100 the item view and its metadata; T-101 rent and compute measured, and the purse to suggest.
+- net: T-093 the registry, `settleRun`'s item actions, repairs, salvage, owed finds and the relic counts; T-089 the burn of an asset sold to the Assay House.
+- sim: T-085, T-086 and T-087 report every piece as C11 says.
+- client: T-104 wear, fade and repairs; T-106 the wallet's assets, its owed finds and the purse.
+
+## C17. Market (new 2026-11-28)
+
+Player trade in Dunmarrow, for shards only: the program, not trust, moves an item asset, and the ledger moves the shards. Owner: net (`server/src/city/market.ts`). The chain settles (C6, T-097) and the client trades. The wallet rail (USDC between wallets) stays out until the owner decides (ROADMAP 12). Outside the game an unlisted asset trades on any Core marketplace with its royalty, and the program never interferes.
+
+**A listing** is one item asset, or a stack of up to 20 of one consumable or material, at a whole-shard price of at least 1, for 336 Bells. Good pieces (tier-1 and city-made) are not listed: their outlet is the Assay House (C16). Never listed: the bound kit, a sealed heirloom, an owed or held asset, and a one-digit relic (for the Blind Auction, later). A listed asset is frozen by `list_item`; listed goods leave the seller's pack or vault. Neither can be worn or carried.
+
+**Routes**
+
+| Method and path | Body | Response | Task |
+|---|---|---|---|
+| `GET /api/market` | `?id=&kind=&tier=&after=<cursor>` | `{"listings": [{"listing": "<16 hex>", "seller": "<character asset>", "item": {the item view} or {"id", "count"}, "price", "fee", "listedBell", "expiresBell"}], "next"}`, cheapest first, then oldest | T-094 |
+| `POST /api/characters/:asset/market` | `{"asset", "price"}` or `{"id", "count", "price"}`, with `request` | For goods: `{"listing"}`, open at once. For an asset: `{"listing", "transaction"}`, `list_item` for the owner to sign (C5 `listItemTx`); the listing opens when `ItemListed` is seen | T-094 |
+| `POST /api/market/:listing/buy` | `{"character": "<asset>", "request"}` | Goods: done at once. An asset: 202 `{"state": "settling"}`, and the listing reads `"sold"` once it settles | T-094 |
+| `DELETE /api/market/:listing` | `{"request"}` | The seller withdraws: goods return to its vault; an asset is delisted by the authority | T-094 |
+| `GET /api/characters/:asset/market` | | Its open listings, its sales, and the trade gate's state `{"ageDays", "bells", "listingsThisWeek", "open"}` | T-094 |
+
+Refusals beyond C15's: 409 `gate` (with the condition that fails), `own_listing`, `closed`, `stack` (over 20).
+
+**The fee** = price × rate ÷ 100, rounded down and at least 1: rate 5, or 10 for a Dragonkin seller (holders of Wyrm's Favour later). The seller pays it from the proceeds and it is destroyed (`market_fee`); the seller banks price − fee as a `sale`. Worked: a relic sold at 40,000 pays 2,000 and banks 38,000.
+
+**The trade gate** binds sellers on this rail. The seller's wallet has held a character for 14 days (its first character's `rolled_ts`), its characters have entered 24 Bells between them, and it has opened at most 10 listings in the last 336 Bells. Buying is not gated, and a sale to the Assay House is not a listing. *Choice:* the gate binds the in-game rail only, as Market and Fees has it, because otherwise a farm could cash its haul out for shards; Trade Fee's "no trade gate" is right for third-party marketplaces, which no gate can bind. Both notes are to say so.
+
+**Settling an asset sale** (T-094 with T-097)
+
+1. One ledger transaction writes the buyer's −price `sale` leg, held by the listing, which becomes `settling`.
+2. `settleSale` goes through the queue.
+3. Once it confirms (the `Listing` closed and the buyer the owner), the seller's +price `sale` and −fee `market_fee` are written and the listing is `sold`. If it is refused because the seller delisted on chain first, the buyer's `reversal` is written and the listing is `closed`.
+4. After a crash, a `settling` listing is resolved from the chain: with the listing gone and the buyer the owner, step 3; with the listing still there, the call is sent again; with the listing gone and the seller still the owner, the reversal.
+
+A goods sale is one ledger transaction: the buyer −price, the seller +price and −fee, and the goods into the buyer's pack (or vault, when the pack is at its limit; `carry` if neither has room).
+
+**Ends.** At `expiresBell` the listing closes: the authority delists an asset, and goods return to the seller's vault, past its slot count if need be (no deposit until it is back under). A seller's death closes its listings before its estate is settled (C19). An owner's own `delist` on chain closes its listing on the board when the indexer sees `ItemDelisted`.
+
+**Code that must change**
+
+- net: T-094 the board, the routes, the fee, the gate, the held leg and its recovery, and expiry.
+- chain: T-097 `list_item`, `settle_sale` and `delist`, and the hooks `listItemTx`, `settleSale` and `delist`, idempotent on retry.
+- client: T-106 the listing board, buying, the seller's listings, the fee preview, the gate's state, and signing `list_item` through the Wallet autoload.
+
+## C18. Calendar and Tithe (new 2026-11-28)
+
+The tax that kills, counted on a calendar the chain already keeps. Owner: net (`server/src/city/tithe.ts`). The chain records each settled year and writes a condemnation (C6, T-098); the client shows it all from the character's first Bell.
+
+**The calendar.** A character's age is `bells_entered` (C10), so time passes only for a character that enters. Year y is entered Bells 12(y − 1) + 1 to 12y, and the year shown is `bells_entered ÷ 12 + 1`.
+
+**The amount.** T(y) = min(60,000 + 30,000 × (y − 1), 300,000) × rate ÷ 100, computed only by `titheFor(year, race)` (G7):
+
+| Race | Rate | Deferrals in life | Year 1 | Year 2 | Year 9 and later |
+|---|---|---|---|---|---|
+| Human | 80 | 0 | 48,000 | 72,000 | 240,000 |
+| Barbarian | 120 | 0 | 72,000 | 108,000 | 360,000 |
+| Dwarf | 100 (90 as a registered smith, from M4) | 0 | 60,000 | 90,000 | 300,000 |
+| Beastfolk | 100 | 2 | 60,000 | 90,000 | 300,000 |
+| Elf | 100 | 3 | 60,000 | 90,000 | 300,000 |
+| Dragonkin | 0 | 0 | 0 | 0 | 0 |
+
+**Due.** Year y falls due at the Noonfall of the character's 12y-th entered Bell: in `settleRun` for the descent whose `record_descent` brings `bells_entered` to 12y, after `drop` and `board`. A character that dies in that descent owes nothing.
+
+**Paid** whole, from earned shards only (C14), or not at all: a `tithe` debit keyed `tithe:<asset>:<year>`, then `recordTithe(asset, y, T, false)`. A Dragonkin's year is recorded with 0 and no entry, so `tithe_year` always follows the calendar.
+
+**Grace.** Unpaid, the debt is T and the character may enter two grace Bells. Entering the g-th (g = 1, 2) makes the debt T × (100 + 10 × g) ÷ 100. At each grace Noonfall the whole debt is taken if earned shards cover it, and between Bells `POST tithe/pay` pays it whole. If it is still open after the second grace Noonfall, the character is condemned before its next Bell. Worked: a Human owing 48,000 with 41,000 earned enters grace; the debt is 52,800 at Bell 13 and 57,600 at Bell 14, when 58,200 earned pays it with 600 left.
+
+*Choice:* "at each grace Noonfall all earned shards go to the debt" is read with rule 3 and the worked example: the debt is taken whole when earned shards cover it, else nothing is taken, and spending during grace is not restricted.
+
+**Deferral.** A Beastfolk (2 in its life) or an Elf (3) may defer year y with `POST tithe/defer` before entering its 12y-th Bell. At the due Noonfall the year is recorded deferred (`recordTithe(asset, y, 0, true)`), and T(y) falls due with T(y + 1) at the 12(y + 1)-th Bell, paid together as one `tithe` entry, with grace and its surcharge on the sum. A deferred year cannot be deferred again; year y + 1 may be, which leaves T(y) due alone.
+
+**Condemned.** `condemn(asset)` sends `condemn_character` with the Tithe as its cause, which the program refuses until the two grace Bells are spent (C6), and the epitaph names the Tithe. The estate pays the open debt first (C19). **Condemnation waits for the owner** (ROADMAP 8): the service sends it only while the server setting `TITHE_CONDEMN` is on. While it is off, the default, a character at the end of grace is barred from Bells (409 `tithe` on `POST /api/rooms` and on joining) until it pays, and nothing else changes.
+
+**Surrender.** The owner may give a character up at any time (the C5 surrender route). It dies at once with surrender as its cause, and its estate is settled as a condemned character's is.
+
+**The heir** starts at year 1 with no debt (C19).
+
+**The view** `GET /api/characters/:asset/tithe`, shown from the first Bell:
+
+```json
+{ "year": 1, "bellsEntered": 5, "dueAt": 12, "bellsLeft": 7, "rate": 80, "amount": 48000,
+  "deferralsLeft": 0, "deferred": null, "debt": null,
+  "paid": [{"year": 1, "amount": 48000, "bell": 987654, "tx": "<signature>"}], "condemns": false }
+```
+
+During grace `debt` is `{"amount": 52800, "grace": 1, "condemnAfter": 14}`, and a deferred year shows as `{"year", "amount"}`. The character view (C5) carries `titheYear`, `titheDeferred` and `titheDeferrals`, so anyone can check the program's own rule: a living character can be condemned for the Tithe only when `tithe_year` < (`bells_entered` − 2) ÷ 12.
+
+Not in M3: the Ashlot loan (The Lampless, M6), +5 renown for paying (M6), and the Dwarf smith's rate (M4).
+
+**Code that must change**
+
+- net: T-092 the calendar, `titheFor`, the due year, payment, grace, deferral, the switch, the bar and the view; G7 with T-088.
+- chain: T-098 `record_tithe`, `condemn_character`, the hooks `recordTithe` and `condemn`, and the surrender transaction.
+- client: T-108 the year and the Bells left on the character card, the Tithe desk with its grace warnings and deferral, and the condemned epitaph.
+
+## C19. Heirs and the vault (new 2026-11-28)
+
+What passes at a death, to whom, and at what duty. Owner: net (`server/src/city/estate.ts`). The chain holds the heir and the lineage (C10) and moves the assets the Guild holds (C16); the client shows the bank and the heir.
+
+**The vault** holds the character's balance (C14: every banked shard, without limit) and its banked goods, in 30 slots that can be extended by 10 at a time to 60 (C15). A slot holds one piece, or one stack of one id. Nothing in the vault is at risk in the Hollow.
+
+**Item assets are the wallet's.** They are never in the vault and never part of an estate: at a death they stay in the wallet for its next character (Death and Inheritance: "Item assets already in the wallet: stay there"). *Choice:* a Core asset belongs to a wallet, which outlives its character, and taking a dead character's assets for the duty would mean the program moving items out of a living player's wallet. The duty falls on the vault, which is what the notes' 30% prices.
+
+**The heir** is a wallet: the owner's own by default, or another through `name_heir` (C6). *Choice:* "a change takes effect at the next Bell" holds because `name_heir` is refused during a descent: a change always lands before the next lock, so no pending heir is stored. **Another player's wallet waits for the owner** (ROADMAP 7): the heir route refuses one (403 `heir_wallet`) while the server setting `HEIRS_ANY_WALLET` is off, the default.
+
+The heir's character is the heir wallet's living character when the death is settled, or else its next character once that has chosen its class; the estate waits for it. That next character's roll records the dead one as its parent (C10 `Lineage`).
+
+**The heirloom.** One piece or asset sealed at the bank for 1,000 (C15). While sealed it is never listed or sold to the Assay House, and a party mate who takes it from its carrier's remains can only return it. Otherwise it passes like anything else of its kind.
+
+**At a death** (`record_descent` with a death, or `condemn_character`, reached through `settleRun` or `onCharacterDied`), these steps run in order, each keyed `death:<asset>:<step>` (C14):
+
+1. **Listings:** the dead character's listings close (C17).
+2. **The open Tithe** (C18), if a debt or a due year is unpaid: taken from earned shards, then marked, then the vault's goods at assay, highest first, with no change given (`tithe`). *Choice (the Tithe on death):* this holds for every death, in the Hollow or condemned, as Death and Inheritance and The Tithe are both to say. An open debt never passes to the heir and is collected from the estate before the duty, so a death is never a way out of a debt; a year not yet due is never charged.
+3. **The estate:** the remaining shards and the vault's goods, plus the pack's goods when the death is in the city (a condemned or surrendered character carries nothing into the Hollow, so its pack is at home). Its assayed value is A = the shards + each good at assay (C15), and the duty is (A × 30 + 99) ÷ 100, rounded in the city's favour.
+4. **The duty** is paid from the estate's shards first (`death_duty`). If they cover it, the vault **opens**: the rest of the shards pass (`inheritance`), and the goods move into the vault of the heir's character. If not, every shard goes to the duty, and the vault stays **sealed** with its goods, owing duty − shards.
+5. **A sealed vault** opens when the heir's character pays the rest through `POST inheritance/redeem` (`death_duty`). If it is still sealed when that character's first Tithe falls due (its 12th entered Bell), it is **forfeited** and its goods are destroyed (the Blind Auction's city lots, later).
+
+| Vault | A | Duty | Outcome |
+|---|---|---|---|
+| 40,000 shards, goods at 60,000 | 100,000 | 30,000 | Open: 10,000 shards and every good pass |
+| 5,000 shards, goods at 95,000 | 100,000 | 30,000 | Sealed: 5,000 taken, 25,000 owed by the heir |
+| 4,321 shards | 4,321 | 1,297 | Open: 3,024 pass |
+
+**Remains within the party** (M3's part of Ghosts and Remains; strangers' remains are C24, in M6). What a dead delver carried in and a party mate carries out (C11 `taken`) is held at the Guild: an asset in Guild custody (C16), a good in a Guild row. The finder chooses in the city (`POST finds/:id`):
+
+- **Keep:** pays 10% of assay (`salvage_duty`) and receives it (`release_item` to its wallet, or into its pack).
+- **Return:** receives 2% of assay (`bounty`), and the piece waits at the Guild for the dead one's heir.
+
+*Choice:* the choice is made in Dunmarrow, as Ghosts and Remains rule 9 has it, so `record_descent` hands every such piece to the Guild rather than to the finder, and a Keep is one more chain write. A piece not chosen before the finder's next lock is Returned, which costs the finder nothing. A sealed heirloom is always Returned. Stacks taken from remains are the taker's, with no duty.
+
+**Returned goods** wait for the heir's character, which redeems each for 10% of its assay (`redeem_fee`), or 20% for the goods of a death in a sealed rift, which go to the Guild whole (Ghosts and Remains rule 17). Any not redeemed by that character's first Tithe are forfeited: an asset burnt (`burn_item`, its rent to the purse of the wallet that owned it), a good destroyed.
+
+**Routes** (C15): `GET inheritance` returns `[{"from": "<dead asset>", "name", "state": "sealed" or "waiting", "owed": 25000, "goods": [...], "returned": [{"item", "fee"}], "forfeitAt": 12}]`; `POST inheritance/redeem` with `{"from"}` pays a sealed vault's rest, and with `{"item"}` redeems one returned piece; `POST finds/:id` takes `{"keep"}`.
+
+Not in M3: the quarter of renown (M6), the Codex, the grave-walk and strangers' remains (C24), the Barbarian's Last Gift (M4), and lockers.
+
+**Code that must change**
+
+- net: T-090 the vault, the heir's character, the death steps, the duty, sealing, redemption, forfeits, finds and returned goods.
+- chain: T-099 `name_heir`, the heir route and `Lineage`; T-096 Guild custody in `record_descent`, `release_item` and the forfeit's `burn_item`; T-098 `onCharacterDied` from the indexer, for condemnations and surrenders.
+- client: T-102 the bank panel (the vault and its slots, the heirloom seal, the heir), the finder's choice and the heir's redemptions; T-108 lineages on the epitaph wall.

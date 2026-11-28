@@ -1,0 +1,1220 @@
+{
+ "boss/curator_death": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
+ "boss/curator_frost_slam": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/curator_idle": {
+  "fps": 4,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/curator_index": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/curator_lunge": {
+  "fps": 12,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/curator_shelve": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/curator_snare_trap": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/curator_stagger": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
+ "boss/curator_walk": {
+  "fps": 7,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/curator_winter_howl": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/dawnkeeper_death": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 12,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
+ "boss/dawnkeeper_gloria": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/dawnkeeper_idle": {
+  "fps": 4,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/dawnkeeper_lance_of_morning": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/dawnkeeper_mercy": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/dawnkeeper_noonfall": {
+  "fps": 5,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/dawnkeeper_second_sun": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/dawnkeeper_stagger": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
+ "boss/dawnkeeper_walk": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/hollowmaw_death": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   64,
+   69
+  ],
+  "rows": 1
+ },
+ "boss/hollowmaw_disgorge": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   69
+  ],
+  "rows": 1
+ },
+ "boss/hollowmaw_idle": {
+  "fps": 5,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   69
+  ],
+  "rows": 3
+ },
+ "boss/hollowmaw_inhale": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   64,
+   69
+  ],
+  "rows": 1
+ },
+ "boss/hollowmaw_rim_snap": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   69
+  ],
+  "rows": 1
+ },
+ "boss/hollowmaw_shelf_break": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   69
+  ],
+  "rows": 1
+ },
+ "boss/hollowmaw_stagger": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   69
+  ],
+  "rows": 1
+ },
+ "boss/hollowmaw_tongue_lash": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   69
+  ],
+  "rows": 3
+ },
+ "boss/hollowmaw_walk": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   64,
+   69
+  ],
+  "rows": 3
+ },
+ "boss/leagueswallow_boarding_coil": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   83
+  ],
+  "rows": 3
+ },
+ "boss/leagueswallow_death": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 12,
+  "loop": false,
+  "pivot": [
+   64,
+   83
+  ],
+  "rows": 1
+ },
+ "boss/leagueswallow_idle": {
+  "fps": 4,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   83
+  ],
+  "rows": 3
+ },
+ "boss/leagueswallow_ram": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   83
+  ],
+  "rows": 3
+ },
+ "boss/leagueswallow_spout": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   83
+  ],
+  "rows": 3
+ },
+ "boss/leagueswallow_stagger": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   83
+  ],
+  "rows": 1
+ },
+ "boss/leagueswallow_swallow": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   64,
+   83
+  ],
+  "rows": 3
+ },
+ "boss/leagueswallow_tail_sweep": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   83
+  ],
+  "rows": 3
+ },
+ "boss/leagueswallow_undertow": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   83
+  ],
+  "rows": 1
+ },
+ "boss/leagueswallow_walk": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   64,
+   83
+  ],
+  "rows": 3
+ },
+ "boss/morrowgrim_death": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   64,
+   105
+  ],
+  "rows": 1
+ },
+ "boss/morrowgrim_dread_howl": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   105
+  ],
+  "rows": 3
+ },
+ "boss/morrowgrim_idle": {
+  "fps": 5,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   105
+  ],
+  "rows": 3
+ },
+ "boss/morrowgrim_lope": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   105
+  ],
+  "rows": 3
+ },
+ "boss/morrowgrim_rake": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   105
+  ],
+  "rows": 3
+ },
+ "boss/morrowgrim_rise": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   105
+  ],
+  "rows": 1
+ },
+ "boss/morrowgrim_shroud": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   105
+  ],
+  "rows": 3
+ },
+ "boss/morrowgrim_stagger": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   105
+  ],
+  "rows": 1
+ },
+ "boss/morrowgrim_walk": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   64,
+   105
+  ],
+  "rows": 3
+ },
+ "boss/mute_sovereign_breath": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/mute_sovereign_court_of_ash": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/mute_sovereign_death": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
+ "boss/mute_sovereign_decree": {
+  "fps": 5,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/mute_sovereign_edict": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/mute_sovereign_idle": {
+  "fps": 4,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/mute_sovereign_sceptre_arc": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/mute_sovereign_stagger": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
+ "boss/mute_sovereign_walk": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/nightfather_death": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 12,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
+ "boss/nightfather_discord": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/nightfather_grasp": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/nightfather_idle": {
+  "fps": 4,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/nightfather_long_dark": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/nightfather_reaping_arm": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/nightfather_snuff": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/nightfather_stagger": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
+ "boss/nightfather_total_night": {
+  "fps": 5,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/nightfather_walk": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/vhal_censer_swing": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/vhal_death": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
+ "boss/vhal_idle": {
+  "fps": 4,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/vhal_last_rite": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
+ "boss/vhal_litany": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/vhal_procession": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/vhal_staff_fall": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "boss/vhal_stagger": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
+ "boss/vhal_walk": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 8,
+  "loop": true,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 3
+ },
+ "fx/curator_plinth": {
+  "fps": 4,
+  "frame": [
+   24,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   30
+  ],
+  "rows": 1
+ },
+ "fx/dawnkeeper_mercy": {
+  "fps": 6,
+  "frame": [
+   32,
+   20
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   10
+  ],
+  "rows": 1
+ },
+ "fx/hollowmaw_rubble": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   12,
+   20
+  ],
+  "rows": 1
+ },
+ "fx/hollowmaw_tongue": {
+  "fps": 8,
+  "frame": [
+   32,
+   16
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   0,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/hollowmaw_tooth": {
+  "fps": 8,
+  "frame": [
+   24,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   30
+  ],
+  "rows": 1
+ },
+ "fx/leagueswallow_coil": {
+  "fps": 6,
+  "frame": [
+   64,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   32,
+   20
+  ],
+  "rows": 1
+ },
+ "fx/morrowgrim_doubt": {
+  "fps": 6,
+  "frame": [
+   40,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   20,
+   36
+  ],
+  "rows": 1
+ },
+ "fx/morrowgrim_lantern": {
+  "fps": 6,
+  "frame": [
+   16,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   8,
+   22
+  ],
+  "rows": 1
+ },
+ "fx/mute_sovereign_ash_ground": {
+  "fps": 6,
+  "frame": [
+   32,
+   20
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   10
+  ],
+  "rows": 1
+ },
+ "fx/nightfather_grasp": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   30
+  ],
+  "rows": 1
+ },
+ "fx/vhal_blight_pool": {
+  "fps": 4,
+  "frame": [
+   32,
+   20
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   10
+  ],
+  "rows": 1
+ },
+ "fx/vhal_plate_turned": {
+  "fps": 1,
+  "frame": [
+   10,
+   10
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   5,
+   5
+  ],
+  "rows": 1
+ }
+}

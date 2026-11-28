@@ -1,32 +1,136 @@
 {
   "training": {
-    "number": 0, "name": "Training Yard", "kind": "training", "floor": 0, "band": 0,
-    "arena": { "w": 480, "h": 288 },
+    "number": 0,
+    "name": "Training Yard",
+    "kind": "training",
+    "floor": 0,
+    "band": 0,
+    "arena": {
+      "w": 480,
+      "h": 288
+    },
     "time_limit": 5400,
     "starts": [
-      { "x": 80, "y": 144 }, { "x": 60, "y": 112 }, { "x": 60, "y": 176 }, { "x": 40, "y": 128 }, { "x": 40, "y": 160 }
+      {
+        "x": 80,
+        "y": 144
+      },
+      {
+        "x": 60,
+        "y": 112
+      },
+      {
+        "x": 60,
+        "y": 176
+      },
+      {
+        "x": 40,
+        "y": 128
+      },
+      {
+        "x": 40,
+        "y": 160
+      }
     ],
     "monsters": [
-      { "kind": "training_dummy", "x": 240, "y": 144, "role": "warden" },
-      { "kind": "goblin", "x": 380, "y": 96, "role": "normal" },
-      { "kind": "goblin", "x": 380, "y": 192, "role": "normal" }
+      {
+        "kind": "training_dummy",
+        "x": 240,
+        "y": 144,
+        "role": "warden"
+      },
+      {
+        "kind": "goblin",
+        "x": 380,
+        "y": 96,
+        "role": "normal"
+      },
+      {
+        "kind": "goblin",
+        "x": 380,
+        "y": 192,
+        "role": "normal"
+      }
     ]
   },
   "lantern_caves": {
-    "number": 2, "name": "The Lantern Caves", "kind": "floor", "floor": 1, "band": 1, "zone": "north",
+    "number": 2,
+    "name": "The Lantern Caves",
+    "kind": "floor",
+    "floor": 1,
+    "band": 1,
+    "zone": "north",
     "time_limit": 18000,
-    "layout": { "cols": 4, "rows": 3, "rooms": 6, "cell_w": 32, "cell_h": 20 },
+    "layout": {
+      "cols": 4,
+      "rows": 3,
+      "rooms": 6,
+      "cell_w": 32,
+      "cell_h": 20
+    },
     "roles": {
-      "entry": { "packs": [] },
-      "first_fight": { "packs": [ { "kind": "goblin", "count": 2 } ] },
-      "gallery": { "packs": [ { "kind": "goblin", "count": 1 }, { "kind": "goblin_slinger", "count": 2 } ] },
-      "kennel": { "packs": [ { "kind": "razorhound", "count": 3 } ] },
-      "cache": { "packs": [], "snares": [ { "by": "goblin", "count": 1 } ] },
-      "rift_chamber": { "packs": [ { "kind": "goblin", "count": 2 }, { "kind": "goblin_slinger", "count": 1 }, { "kind": "razorhound", "count": 1 } ], "rift": 1 }
+      "entry": {
+        "packs": []
+      },
+      "first_fight": {
+        "packs": [
+          {
+            "kind": "goblin",
+            "count": 2
+          }
+        ]
+      },
+      "gallery": {
+        "packs": [
+          {
+            "kind": "goblin",
+            "count": 1
+          },
+          {
+            "kind": "goblin_slinger",
+            "count": 2
+          }
+        ]
+      },
+      "kennel": {
+        "packs": [
+          {
+            "kind": "razorhound",
+            "count": 3
+          }
+        ]
+      },
+      "cache": {
+        "packs": [],
+        "snares": [
+          {
+            "by": "goblin",
+            "count": 1
+          }
+        ]
+      },
+      "rift_chamber": {
+        "packs": [
+          {
+            "kind": "goblin",
+            "count": 2
+          },
+          {
+            "kind": "goblin_slinger",
+            "count": 1
+          },
+          {
+            "kind": "razorhound",
+            "count": 1
+          }
+        ],
+        "rift": 1
+      }
     }
   },
   "rimehollow": {
     "number": 1,
+    "weight": 10,
     "name": "The Rimehollow",
     "kind": "sealed",
     "floor": 1,
@@ -230,59 +334,18 @@
       "spent": 900,
       "heat_px": 64
     },
-    "cold": {
-      "max": 1200,
-      "gain": 2,
-      "loss": 6,
-      "stages": [
-        {
-          "name": "warm",
-          "from": 0,
-          "speed": 100,
-          "recovery": 0,
-          "cold_taken": 100,
-          "dodge": 25
-        },
-        {
-          "name": "shivering",
-          "from": 300,
-          "speed": 90,
-          "recovery": 0,
-          "cold_taken": 100,
-          "dodge": 25
-        },
-        {
-          "name": "stiff",
-          "from": 600,
-          "speed": 80,
-          "recovery": 2,
-          "cold_taken": 125,
-          "dodge": 25
-        },
-        {
-          "name": "frostbitten",
-          "from": 900,
-          "speed": 70,
-          "recovery": 4,
-          "cold_taken": 150,
-          "dodge": 35
-        },
-        {
-          "name": "frozen",
-          "from": 1200,
-          "speed": 70,
-          "recovery": 4,
-          "cold_taken": 150,
-          "dodge": 35,
-          "fixed": 3,
-          "every": 30
-        }
-      ]
-    },
     "seal": {
       "room": "arena",
       "after": 90,
       "shuts": "den_arena"
+    },
+    "fields": [
+      "hypothermia"
+    ],
+    "collapse": {
+      "first": 10,
+      "step": 10,
+      "every": 30
     }
   }
 }

@@ -1,0 +1,263 @@
+{
+ "about": "Delver sheets are baked at look 0. Pixels with alpha 254 are hair and pixels with alpha 253 are cloth. Each keyed pixel's colour is exactly one 'from' colour of its key (shadow, then light); draw it with that entry's 'to' colour, opaque. Match against the baked colour, never against an already swapped one. Every other pixel is drawn as is.",
+ "hair_alpha": 254,
+ "cloth_alpha": 253,
+ "looks": [
+  {
+   "look": 0,
+   "name": "Bark and Leather",
+   "hair": [
+    {
+     "from": [
+      74,
+      47,
+      42
+     ],
+     "to": [
+      74,
+      47,
+      42
+     ],
+     "from_hex": "#4a2f2a",
+     "to_hex": "#4a2f2a"
+    },
+    {
+     "from": [
+      125,
+      82,
+      56
+     ],
+     "to": [
+      125,
+      82,
+      56
+     ],
+     "from_hex": "#7d5238",
+     "to_hex": "#7d5238"
+    }
+   ],
+   "cloth": [
+    {
+     "from": [
+      125,
+      82,
+      56
+     ],
+     "to": [
+      125,
+      82,
+      56
+     ],
+     "from_hex": "#7d5238",
+     "to_hex": "#7d5238"
+    },
+    {
+     "from": [
+      185,
+      134,
+      89
+     ],
+     "to": [
+      185,
+      134,
+      89
+     ],
+     "from_hex": "#b98659",
+     "to_hex": "#b98659"
+    }
+   ]
+  },
+  {
+   "look": 1,
+   "name": "Ember and Slate",
+   "hair": [
+    {
+     "from": [
+      74,
+      47,
+      42
+     ],
+     "to": [
+      122,
+      46,
+      43
+     ],
+     "from_hex": "#4a2f2a",
+     "to_hex": "#7a2e2b"
+    },
+    {
+     "from": [
+      125,
+      82,
+      56
+     ],
+     "to": [
+      194,
+      81,
+      46
+     ],
+     "from_hex": "#7d5238",
+     "to_hex": "#c2512e"
+    }
+   ],
+   "cloth": [
+    {
+     "from": [
+      125,
+      82,
+      56
+     ],
+     "to": [
+      52,
+      59,
+      92
+     ],
+     "from_hex": "#7d5238",
+     "to_hex": "#343b5c"
+    },
+    {
+     "from": [
+      185,
+      134,
+      89
+     ],
+     "to": [
+      86,
+      106,
+      140
+     ],
+     "from_hex": "#b98659",
+     "to_hex": "#566a8c"
+    }
+   ]
+  },
+  {
+   "look": 2,
+   "name": "White and Pine",
+   "hair": [
+    {
+     "from": [
+      74,
+      47,
+      42
+     ],
+     "to": [
+      143,
+      176,
+      200
+     ],
+     "from_hex": "#4a2f2a",
+     "to_hex": "#8fb0c8"
+    },
+    {
+     "from": [
+      125,
+      82,
+      56
+     ],
+     "to": [
+      255,
+      255,
+      255
+     ],
+     "from_hex": "#7d5238",
+     "to_hex": "#ffffff"
+    }
+   ],
+   "cloth": [
+    {
+     "from": [
+      125,
+      82,
+      56
+     ],
+     "to": [
+      31,
+      61,
+      51
+     ],
+     "from_hex": "#7d5238",
+     "to_hex": "#1f3d33"
+    },
+    {
+     "from": [
+      185,
+      134,
+      89
+     ],
+     "to": [
+      63,
+      125,
+      69
+     ],
+     "from_hex": "#b98659",
+     "to_hex": "#3f7d45"
+    }
+   ]
+  },
+  {
+   "look": 3,
+   "name": "Maroon and Steel",
+   "hair": [
+    {
+     "from": [
+      74,
+      47,
+      42
+     ],
+     "to": [
+      58,
+      28,
+      36
+     ],
+     "from_hex": "#4a2f2a",
+     "to_hex": "#3a1c24"
+    },
+    {
+     "from": [
+      125,
+      82,
+      56
+     ],
+     "to": [
+      122,
+      46,
+      43
+     ],
+     "from_hex": "#7d5238",
+     "to_hex": "#7a2e2b"
+    }
+   ],
+   "cloth": [
+    {
+     "from": [
+      125,
+      82,
+      56
+     ],
+     "to": [
+      86,
+      106,
+      140
+     ],
+     "from_hex": "#7d5238",
+     "to_hex": "#566a8c"
+    },
+    {
+     "from": [
+      185,
+      134,
+      89
+     ],
+     "to": [
+      143,
+      176,
+      200
+     ],
+     "from_hex": "#b98659",
+     "to_hex": "#8fb0c8"
+    }
+   ]
+  }
+ ]
+}

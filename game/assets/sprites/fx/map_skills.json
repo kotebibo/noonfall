@@ -1,0 +1,1472 @@
+{
+ "skill:abyss_lantern": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "zone": "caster"
+  },
+  "cast": "fx/skill_abyss_lantern_cast",
+  "radius_px": 64,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_abyss_lantern_zone"
+ },
+ "skill:aegis_dome": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "zone": "caster"
+  },
+  "cast": "fx/skill_aegis_dome_cast",
+  "impact": "fx/skill_aegis_dome_impact",
+  "radius_px": 64,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_aegis_dome_zone"
+ },
+ "skill:appraising_glare": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target"
+  },
+  "cast": "fx/skill_appraising_glare_cast",
+  "marker": "fx/skill_appraising_glare_marker",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:arc_release": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_arc_release_cast",
+  "impact": "fx/skill_arc_release_impact",
+  "length_px": 160,
+  "radius_px": 14,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_arc_release_travel"
+ },
+ "skill:barrow_cleave": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "arc_deg": 120,
+  "cast": "fx/skill_barrow_cleave_cast",
+  "impact": "fx/skill_barrow_cleave_impact",
+  "radius_px": 48,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:bedrock": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_bedrock_cast",
+  "overlay": "fx/skill_bedrock_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:black_cat": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "marker": "caster"
+  },
+  "cast": "fx/skill_black_cat_cast",
+  "impact": "fx/skill_black_cat_impact",
+  "marker": "fx/skill_black_cat_marker",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:blinking_eye": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground"
+  },
+  "cast": "fx/skill_blinking_eye_cast",
+  "impact": "fx/skill_blinking_eye_impact",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:blood_mark": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_blood_mark_cast",
+  "marker": "fx/skill_blood_mark_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_blood_mark_travel"
+ },
+ "skill:bone_tithe": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "cast": "fx/skill_bone_tithe_cast",
+  "impact": "fx/skill_bone_tithe_impact",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:bone_ward": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_bone_ward_cast",
+  "impact": "fx/skill_bone_ward_impact",
+  "overlay": "fx/skill_bone_ward_overlay",
+  "radius_px": 14,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:borrowed_blood": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target"
+  },
+  "cast": "fx/skill_borrowed_blood_cast",
+  "marker": "fx/skill_borrowed_blood_marker",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:borrowed_face": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "caster"
+  },
+  "cast": "fx/skill_borrowed_face_cast",
+  "marker": "fx/skill_borrowed_face_marker",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:borrowed_tide": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_borrowed_tide_cast",
+  "impact": "fx/skill_borrowed_tide_impact",
+  "overlay": "fx/skill_borrowed_tide_overlay",
+  "radius_px": 12,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:boulder_toss": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground",
+   "travel": "line"
+  },
+  "cast": "fx/skill_boulder_toss_cast",
+  "impact": "fx/skill_boulder_toss_impact",
+  "radius_px": 32,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_boulder_toss_travel"
+ },
+ "skill:breach": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_breach_cast",
+  "impact": "fx/skill_breach_impact",
+  "length_px": 80,
+  "radius_px": 20,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_breach_travel"
+ },
+ "skill:bulkhead": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_bulkhead_cast",
+  "overlay": "fx/skill_bulkhead_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:call_the_debt": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_call_the_debt_cast",
+  "overlay": "fx/skill_call_the_debt_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:carrion_flock": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground"
+  },
+  "cast": "fx/skill_carrion_flock_cast",
+  "impact": "fx/skill_carrion_flock_impact",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:cauterise": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_cauterise_cast",
+  "marker": "fx/skill_cauterise_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_cauterise_travel"
+ },
+ "skill:coin_ward": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_coin_ward_cast",
+  "impact": "fx/skill_coin_ward_impact",
+  "overlay": "fx/skill_coin_ward_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:crows_curse": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_crows_curse_cast",
+  "marker": "fx/skill_crows_curse_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_crows_curse_travel"
+ },
+ "skill:deep_form": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_deep_form_cast",
+  "overlay": "fx/skill_deep_form_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:drag_down": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "marker": "target"
+  },
+  "cast": "fx/skill_drag_down_cast",
+  "impact": "fx/skill_drag_down_impact",
+  "marker": "fx/skill_drag_down_marker",
+  "radius_px": 20,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:draining_eye": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_draining_eye_cast",
+  "impact": "fx/skill_draining_eye_impact",
+  "length_px": 96,
+  "radius_px": 12,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_draining_eye_travel"
+ },
+ "skill:drake_breath": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "caster"
+  },
+  "cast": "fx/skill_drake_breath_cast",
+  "cone_deg": 60,
+  "impact": "fx/skill_drake_breath_impact",
+  "radius_px": 64,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_drake_breath_travel"
+ },
+ "skill:echo_sentry": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line",
+   "zone": "ground"
+  },
+  "cast": "fx/skill_echo_sentry_cast",
+  "impact": "fx/skill_echo_sentry_impact",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_echo_sentry_travel",
+  "zone": "fx/skill_echo_sentry_zone"
+ },
+ "skill:evil_eye": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_evil_eye_cast",
+  "marker": "fx/skill_evil_eye_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_evil_eye_travel"
+ },
+ "skill:false_face": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_false_face_cast",
+  "marker": "fx/skill_false_face_marker",
+  "overlay": "fx/skill_false_face_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:flesh_burst": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "cast": "fx/skill_flesh_burst_cast",
+  "impact": "fx/skill_flesh_burst_impact",
+  "radius_px": 48,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:foretell": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_foretell_cast",
+  "marker": "fx/skill_foretell_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_foretell_travel"
+ },
+ "skill:frenzy": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_frenzy_cast",
+  "overlay": "fx/skill_frenzy_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:frost_fangs": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_frost_fangs_cast",
+  "impact": "fx/skill_frost_fangs_impact",
+  "overlay": "fx/skill_frost_fangs_overlay",
+  "radius_px": 10,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:frost_slam": {
+  "reuse": "fx/frost_burst",
+  "tint": null
+ },
+ "skill:gilded_breath": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "caster"
+  },
+  "cast": "fx/skill_gilded_breath_cast",
+  "cone_deg": 60,
+  "impact": "fx/skill_gilded_breath_impact",
+  "radius_px": 64,
+  "rotate": true,
+  "tint": "element",
+  "travel": "fx/skill_gilded_breath_travel"
+ },
+ "skill:glacier_charge": {
+  "reuse": "fx/glacier_charge",
+  "tint": null
+ },
+ "skill:grave_pall": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "zone": "caster"
+  },
+  "cast": "fx/skill_grave_pall_cast",
+  "marker": "fx/skill_grave_pall_marker",
+  "radius_px": 64,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_grave_pall_zone"
+ },
+ "skill:ground_stomp": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "cast": "fx/skill_ground_stomp_cast",
+  "impact": "fx/skill_ground_stomp_impact",
+  "radius_px": 48,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:heat_sight": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "caster"
+  },
+  "cast": "fx/skill_heat_sight_cast",
+  "marker": "fx/skill_heat_sight_marker",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:hidden_hold": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster",
+   "marker": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_hidden_hold_cast",
+  "impact": "fx/skill_hidden_hold_impact",
+  "marker": "fx/skill_hidden_hold_marker",
+  "overlay": "fx/skill_hidden_hold_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:high_tide": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "zone": "caster"
+  },
+  "cast": "fx/skill_high_tide_cast",
+  "impact": "fx/skill_high_tide_impact",
+  "radius_px": 96,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_high_tide_zone"
+ },
+ "skill:hoard_pearl": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "zone": "caster"
+  },
+  "cast": "fx/skill_hoard_pearl_cast",
+  "radius_px": 96,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_hoard_pearl_zone"
+ },
+ "skill:hunker": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_hunker_cast",
+  "overlay": "fx/skill_hunker_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:keep_faith": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_keep_faith_cast",
+  "impact": "fx/skill_keep_faith_impact",
+  "overlay": "fx/skill_keep_faith_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:knit_flesh": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "overlay": "target"
+  },
+  "cast": "fx/skill_knit_flesh_cast",
+  "impact": "fx/skill_knit_flesh_impact",
+  "overlay": "fx/skill_knit_flesh_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:leech_strike": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_leech_strike_cast",
+  "impact": "fx/skill_leech_strike_impact",
+  "overlay": "fx/skill_leech_strike_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:lend_voice": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_lend_voice_cast",
+  "marker": "fx/skill_lend_voice_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_lend_voice_travel"
+ },
+ "skill:lend_ward": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_lend_ward_cast",
+  "overlay": "fx/skill_lend_ward_overlay",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_lend_ward_travel"
+ },
+ "skill:lions_roar": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_lions_roar_cast",
+  "impact": "fx/skill_lions_roar_impact",
+  "overlay": "fx/skill_lions_roar_overlay",
+  "radius_px": 96,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:live_wire": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_live_wire_cast",
+  "impact": "fx/skill_live_wire_impact",
+  "overlay": "fx/skill_live_wire_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:loom": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_loom_cast",
+  "impact": "fx/skill_loom_impact",
+  "overlay": "fx/skill_loom_overlay",
+  "radius_px": 14,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:lunge": {
+  "reuse": "fx/lunge_trail",
+  "tint": null
+ },
+ "skill:mark_quarry": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_mark_quarry_cast",
+  "marker": "fx/skill_mark_quarry_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_mark_quarry_travel"
+ },
+ "skill:marrow_lance": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_marrow_lance_cast",
+  "impact": "fx/skill_marrow_lance_impact",
+  "length_px": 80,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_marrow_lance_travel"
+ },
+ "skill:martyrs_casket": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_martyrs_casket_cast",
+  "marker": "fx/skill_martyrs_casket_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_martyrs_casket_travel"
+ },
+ "skill:maul": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "arc_deg": 90,
+  "cast": "fx/skill_maul_cast",
+  "impact": "fx/skill_maul_impact",
+  "radius_px": 40,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:maw_snap": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target"
+  },
+  "cast": "fx/skill_maw_snap_cast",
+  "impact": "fx/skill_maw_snap_impact",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:mazewall": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground",
+   "zone": "ground"
+  },
+  "cast": "fx/skill_mazewall_cast",
+  "impact": "fx/skill_mazewall_impact",
+  "length_px": 48,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_mazewall_zone"
+ },
+ "skill:mire": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground",
+   "zone": "ground"
+  },
+  "cast": "fx/skill_mire_cast",
+  "impact": "fx/skill_mire_impact",
+  "radius_px": 32,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_mire_zone"
+ },
+ "skill:mirror_eye": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground",
+   "marker": "ground"
+  },
+  "cast": "fx/skill_mirror_eye_cast",
+  "impact": "fx/skill_mirror_eye_impact",
+  "marker": "fx/skill_mirror_eye_marker",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:misers_scales": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_misers_scales_cast",
+  "marker": "fx/skill_misers_scales_marker",
+  "overlay": "fx/skill_misers_scales_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:misrule": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "zone": "caster"
+  },
+  "cast": "fx/skill_misrule_cast",
+  "radius_px": 64,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_misrule_zone"
+ },
+ "skill:mote_lance": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_mote_lance_cast",
+  "impact": "fx/skill_mote_lance_impact",
+  "length_px": 160,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_mote_lance_travel"
+ },
+ "skill:oathbrand": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target"
+  },
+  "cast": "fx/skill_oathbrand_cast",
+  "impact": "fx/skill_oathbrand_impact",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:overclock": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_overclock_cast",
+  "overlay": "fx/skill_overclock_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:pale_thrall": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground"
+  },
+  "cast": "fx/skill_pale_thrall_cast",
+  "impact": "fx/skill_pale_thrall_impact",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:pin": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_pin_cast",
+  "impact": "fx/pin_root",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_pin_travel"
+ },
+ "skill:piston_fist": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target"
+  },
+  "cast": "fx/skill_piston_fist_cast",
+  "impact": "fx/skill_piston_fist_impact",
+  "radius_px": 18,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:pressure": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "zone": "caster"
+  },
+  "cast": "fx/skill_pressure_cast",
+  "radius_px": 64,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_pressure_zone"
+ },
+ "skill:quarry_wall": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground",
+   "zone": "ground"
+  },
+  "cast": "fx/skill_quarry_wall_cast",
+  "impact": "fx/skill_quarry_wall_impact",
+  "length_px": 48,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_quarry_wall_zone"
+ },
+ "skill:raise_court": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground"
+  },
+  "cast": "fx/skill_raise_court_cast",
+  "impact": "fx/skill_raise_court_impact",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:raise_ghouls": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground"
+  },
+  "cast": "fx/skill_raise_ghouls_cast",
+  "impact": "fx/skill_raise_ghouls_impact",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:reaping_arc": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "arc_deg": 120,
+  "cast": "fx/skill_reaping_arc_cast",
+  "impact": "fx/skill_reaping_arc_impact",
+  "radius_px": 56,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:red_thirst": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_red_thirst_cast",
+  "overlay": "fx/skill_red_thirst_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:return_light": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "overlay": "caster",
+   "travel": "line"
+  },
+  "cast": "fx/skill_return_light_cast",
+  "impact": "fx/skill_return_light_impact",
+  "overlay": "fx/skill_return_light_overlay",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_return_light_travel"
+ },
+ "skill:rewind": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_rewind_cast",
+  "marker": "fx/skill_rewind_marker",
+  "overlay": "fx/skill_rewind_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:risen_altar": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground",
+   "zone": "ground"
+  },
+  "cast": "fx/skill_risen_altar_cast",
+  "impact": "fx/skill_risen_altar_impact",
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_risen_altar_zone"
+ },
+ "skill:rivet_volley": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_rivet_volley_cast",
+  "impact": "fx/skill_rivet_volley_impact",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_rivet_volley_travel"
+ },
+ "skill:rooted_stance": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_rooted_stance_cast",
+  "impact": "fx/skill_rooted_stance_impact",
+  "overlay": "fx/skill_rooted_stance_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:rot_wake": {
+  "anchor": "line",
+  "anchors": {
+   "cast": "caster",
+   "zone": "line"
+  },
+  "cast": "fx/skill_rot_wake_cast",
+  "radius_px": 48,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_rot_wake_zone"
+ },
+ "skill:scree_burst": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground"
+  },
+  "cast": "fx/skill_scree_burst_cast",
+  "impact": "fx/skill_scree_burst_impact",
+  "radius_px": 32,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:scurvy_gulls": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_scurvy_gulls_cast",
+  "impact": "fx/skill_scurvy_gulls_impact",
+  "radius_px": 14,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_scurvy_gulls_travel"
+ },
+ "skill:searing_eye": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_searing_eye_cast",
+  "impact": "fx/skill_searing_eye_impact",
+  "length_px": 192,
+  "radius_px": 16,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_searing_eye_travel"
+ },
+ "skill:shadeform": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_shadeform_cast",
+  "impact": "fx/skill_shadeform_impact",
+  "overlay": "fx/skill_shadeform_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:shed_plates": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "cast": "fx/skill_shed_plates_cast",
+  "impact": "fx/skill_shed_plates_impact",
+  "radius_px": 48,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:shriek": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "caster"
+  },
+  "cast": "fx/skill_shriek_cast",
+  "cone_deg": 90,
+  "impact": "fx/skill_shriek_impact",
+  "radius_px": 80,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_shriek_travel"
+ },
+ "skill:skewer_shot": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_skewer_shot_cast",
+  "impact": "fx/skill_skewer_shot_impact",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_skewer_shot_travel"
+ },
+ "skill:slate_bash": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target"
+  },
+  "cast": "fx/skill_slate_bash_cast",
+  "impact": "fx/skill_slate_bash_impact",
+  "radius_px": 20,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:smear": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground",
+   "zone": "ground"
+  },
+  "cast": "fx/skill_smear_cast",
+  "impact": "fx/skill_smear_impact",
+  "radius_px": 48,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_smear_zone"
+ },
+ "skill:snake_eyes": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "marker": "caster"
+  },
+  "cast": "fx/skill_snake_eyes_cast",
+  "impact": "fx/skill_snake_eyes_impact",
+  "marker": "fx/skill_snake_eyes_marker",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:snare_trap": {
+  "reuse": "fx/snare_trap",
+  "tint": null
+ },
+ "skill:snowveil": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_snowveil_cast",
+  "impact": "fx/skill_snowveil_impact",
+  "length_px": 80,
+  "radius_px": 16,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_snowveil_travel"
+ },
+ "skill:soft_step": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_soft_step_cast",
+  "overlay": "fx/skill_soft_step_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:squalls_eye": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "zone": "caster"
+  },
+  "cast": "fx/skill_squalls_eye_cast",
+  "impact": "fx/skill_squalls_eye_impact",
+  "radius_px": 56,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_squalls_eye_zone"
+ },
+ "skill:stay_of_death": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_stay_of_death_cast",
+  "overlay": "fx/skill_stay_of_death_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:steam_vent": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "zone": "ground"
+  },
+  "cast": "fx/skill_steam_vent_cast",
+  "radius_px": 48,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_steam_vent_zone"
+ },
+ "skill:stilling_eye": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "cast": "fx/skill_stilling_eye_cast",
+  "impact": "fx/skill_stilling_eye_impact",
+  "radius_px": 64,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:stone_gaze": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "caster"
+  },
+  "cast": "fx/skill_stone_gaze_cast",
+  "cone_deg": 60,
+  "impact": "fx/skill_stone_gaze_impact",
+  "radius_px": 96,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_stone_gaze_travel"
+ },
+ "skill:stonecloak": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_stonecloak_cast",
+  "impact": "fx/skill_stonecloak_impact",
+  "overlay": "fx/skill_stonecloak_overlay",
+  "radius_px": 16,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:stoop": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_stoop_cast",
+  "impact": "fx/skill_stoop_impact",
+  "length_px": 96,
+  "radius_px": 16,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_stoop_travel"
+ },
+ "skill:string_puppet": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_string_puppet_cast",
+  "length_px": 96,
+  "marker": "fx/skill_string_puppet_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_string_puppet_travel"
+ },
+ "skill:tail_spike": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_tail_spike_cast",
+  "impact": "fx/skill_tail_spike_impact",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_tail_spike_travel"
+ },
+ "skill:thunderclap": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "cast": "fx/skill_thunderclap_cast",
+  "impact": "fx/skill_thunderclap_impact",
+  "radius_px": 96,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:trench_hammer": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground"
+  },
+  "cast": "fx/skill_trench_hammer_cast",
+  "impact": "fx/skill_trench_hammer_impact",
+  "radius_px": 48,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:undertow": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "cast": "fx/skill_undertow_cast",
+  "impact": "fx/skill_undertow_impact",
+  "radius_px": 80,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:unfair_terms": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_unfair_terms_cast",
+  "marker": "fx/skill_unfair_terms_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_unfair_terms_travel"
+ },
+ "skill:unravel": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_unravel_cast",
+  "marker": "fx/skill_unravel_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_unravel_travel"
+ },
+ "skill:viper_brood": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground"
+  },
+  "cast": "fx/skill_viper_brood_cast",
+  "impact": "fx/skill_viper_brood_impact",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:war_banner": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "zone": "ground"
+  },
+  "cast": "fx/skill_war_banner_cast",
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_war_banner_zone"
+ },
+ "skill:war_cry": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster",
+   "overlay": "target"
+  },
+  "cast": "fx/skill_war_cry_cast",
+  "impact": "fx/skill_war_cry_impact",
+  "overlay": "fx/skill_war_cry_overlay",
+  "radius_px": 96,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:warding_chant": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_warding_chant_cast",
+  "overlay": "fx/skill_warding_chant_overlay",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_warding_chant_travel"
+ },
+ "skill:warding_eye": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/skill_warding_eye_cast",
+  "marker": "fx/skill_warding_eye_marker",
+  "overlay": "fx/skill_warding_eye_overlay",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:wasting_wail": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "target",
+   "travel": "line"
+  },
+  "cast": "fx/skill_wasting_wail_cast",
+  "marker": "fx/skill_wasting_wail_marker",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_wasting_wail_travel"
+ },
+ "skill:weak_point": {
+  "anchor": "target",
+  "anchors": {
+   "cast": "caster",
+   "impact": "target",
+   "marker": "target"
+  },
+  "cast": "fx/skill_weak_point_cast",
+  "impact": "fx/skill_weak_point_impact",
+  "marker": "fx/skill_weak_point_marker",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:winter_howl": {
+  "reuse": "fx/howl_ring",
+  "tint": null
+ },
+ "skill:winter_pall": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "zone": "caster"
+  },
+  "cast": "fx/skill_winter_pall_cast",
+  "radius_px": 64,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/skill_winter_pall_zone"
+ },
+ "skill:wisp_step": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground",
+   "travel": "line"
+  },
+  "cast": "fx/skill_wisp_step_cast",
+  "impact": "fx/skill_wisp_step_impact",
+  "length_px": 64,
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/skill_wisp_step_travel"
+ },
+ "skill:wooden_double": {
+  "anchor": "ground",
+  "anchors": {
+   "cast": "caster",
+   "impact": "ground"
+  },
+  "cast": "fx/skill_wooden_double_cast",
+  "impact": "fx/skill_wooden_double_impact",
+  "rotate": false,
+  "tint": null
+ }
+}

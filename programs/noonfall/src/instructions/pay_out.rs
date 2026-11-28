@@ -8,8 +8,10 @@ use crate::{
 
 #[derive(Accounts)]
 pub struct PayOut<'info> {
-    pub authority: Signer<'info>,
-    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = authority @ NoonfallError::Unauthorized)]
+    /// The authority; or anyone once WAY_OUT_SECONDS have passed since the closing time, for
+    /// stakes given back only (the way out if the server disappears).
+    pub signer: Signer<'info>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
     #[account(mut, seeds = [POOL_SEED, &pool.pool_id.to_le_bytes()], bump = pool.bump)]
     pub pool: Account<'info, RiftPool>,
@@ -43,9 +45,23 @@ pub struct PayOut<'info> {
 /// So the server must pay first place in full before any other prize. The order of places two
 /// and below, and the weights, are the server's (`server/src/chain/payout.ts`); the sum check in
 /// `close_pool` makes the amounts add up.
+///
+/// **The way out.** If the server is gone, its stakes must not be stuck: from WAY_OUT_SECONDS
+/// after the closing time anyone may send `pay_out`, and it pays the member's stake back,
+/// nothing else. It is open only while no prize has been paid, and its first use makes the pool
+/// a refunded pool for good (`RiftPool::way_out`), so the authority, if it returns, can only
+/// finish the refund and close the pool as one. A pool whose prizes had begun is the
+/// authority's to finish.
 pub fn handle_pay_out(ctx: Context<PayOut>, amount: u64) -> Result<()> {
+    let now = Clock::get()?.unix_timestamp;
     let pool = &mut ctx.accounts.pool;
-    pool.require_settling(Clock::get()?.unix_timestamp)?;
+    pool.require_settling(now)?;
+    if ctx.accounts.signer.key() != ctx.accounts.config.authority {
+        let opens = pool.closes_ts.checked_add(WAY_OUT_SECONDS).ok_or(NoonfallError::MathOverflow)?;
+        require!(now >= opens, NoonfallError::Unauthorized);
+        require!(pool.no_prize_paid(), NoonfallError::NotARefund);
+        pool.way_out = true;
+    }
 
     let party = &mut ctx.accounts.party;
     let slot = party.slot_of(&ctx.accounts.member.key()).ok_or(NoonfallError::WrongMember)?;

@@ -9,7 +9,7 @@ use crate::{
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct PoolParams {
     pub rift_id: u16,
-    /// 0 = SPEC, 1 = OPEN.
+    /// Must be 1 (OPEN).
     pub class: u8,
     /// 1 to 5.
     pub band: u8,
@@ -25,6 +25,8 @@ pub struct PoolParams {
     pub min_parties: u8,
     /// SHA-256 of the 32-byte layout seed, which is revealed on-chain at the close.
     pub seed_commitment: [u8; 32],
+    /// The simulation version that judges every party (`Sim.SIM_VERSION`), above 0.
+    pub sim_version: u16,
 }
 
 #[derive(Accounts)]
@@ -32,7 +34,8 @@ pub struct PoolParams {
 pub struct CreatePool<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
-    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = authority @ NoonfallError::Unauthorized)]
+    /// Writable: it keeps the highest pool id opened.
+    #[account(mut, seeds = [CONFIG_SEED], bump = config.bump, has_one = authority @ NoonfallError::Unauthorized)]
     pub config: Account<'info, Config>,
     #[account(
         init,
@@ -47,16 +50,21 @@ pub struct CreatePool<'info> {
 
 pub fn handle_create_pool(ctx: Context<CreatePool>, pool_id: u64, params: PoolParams) -> Result<()> {
     require!(
-        params.class <= CLASS_OPEN
+        params.class == CLASS_OPEN
             && (1..=MAX_BAND).contains(&params.band)
             && (1..=MAX_PARTY_SIZE as u8).contains(&params.party_size)
             && params.entry_lamports >= MIN_ENTRY_LAMPORTS
             && params.rake_bps <= MAX_RAKE_BPS
             && params.min_parties >= MIN_PARTIES
-            && params.seed_commitment != [0; 32],
+            && params.seed_commitment != [0; 32]
+            && params.sim_version > 0,
         NoonfallError::InvalidPool
     );
     require!(params.closes_ts > Clock::get()?.unix_timestamp, NoonfallError::CloseInPast);
+    // Ids only rise: a refunded pool's account is closed, and its id must never open again.
+    let config = &mut ctx.accounts.config;
+    require!(pool_id > config.last_pool_id, NoonfallError::PoolIdUsed);
+    config.last_pool_id = pool_id;
 
     // `init` hands over a zeroed account, so the counters, the best clear, the seed, the results
     // hash and the closed flag all start at zero.
@@ -72,6 +80,7 @@ pub fn handle_create_pool(ctx: Context<CreatePool>, pool_id: u64, params: PoolPa
     pool.min_parties = params.min_parties;
     pool.seed_commitment = params.seed_commitment;
     pool.bump = ctx.bumps.pool;
+    pool.sim_version = params.sim_version;
 
     emit!(PoolCreated {
         pool_id,
@@ -84,6 +93,7 @@ pub fn handle_create_pool(ctx: Context<CreatePool>, pool_id: u64, params: PoolPa
         rake_bps: params.rake_bps,
         min_parties: params.min_parties,
         seed_commitment: params.seed_commitment,
+        sim_version: params.sim_version,
     });
     Ok(())
 }

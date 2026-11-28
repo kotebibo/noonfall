@@ -1,0 +1,310 @@
+{
+ "icons/attack": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/frost_slam": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/glacier_charge": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/goblin": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/goblin_slinger": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/heavy": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/hoarfang": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/lunge": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/pinning_shot": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/ranger": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/ration": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/razorhound": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/roll": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/shield_bash": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/sidestep": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/snare_trap": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/soft_step": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/striker": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/torch": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/vanguard": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/winter_howl": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/yeti": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ }
+}

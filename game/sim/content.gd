@@ -63,6 +63,18 @@ static func rift_by_number(number: int) -> Dictionary:
 	return {}
 
 
+## Floors are keyed by id (C7, floors.json); a Bell descent's config and header carry the number.
+static func floor_by_number(number: int) -> Dictionary:
+	var floors := table("floors")
+	var keys := floors.keys()
+	keys.sort()
+	for key: String in keys:
+		var f: Dictionary = floors[key]
+		if int(f.get("number", -1)) == number:
+			return f
+	return {}
+
+
 static func clear_cache() -> void:
 	_cache.clear()
 
