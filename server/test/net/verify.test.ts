@@ -117,3 +117,17 @@ test("a malformed file is void, not rejected", { skip }, async () => {
   writeFileSync(junk, "this is not a run log");
   await assert.rejects(resim(junk, trioSheetsPath), /not an NFL1 or NFL2 file/);
 });
+
+test("the headless re-run of the Bell vector with --bell-seed reproduces vectors.json (C5 as amended for M2)", { skip }, async () => {
+  const bell = (vectors as unknown as { bellRuns: (VectorRun & { bellSeed: string })[] }).bellRuns[0];
+  const sheetsPath = join(tempDir(), "bell.sheets.json");
+  writeFileSync(sheetsPath, JSON.stringify(bell.sheets.map((id) => baseline(id)!)));
+  const result = await resim(join(VECTORS_DIR, bell.file), sheetsPath, { bellSeed: bell.bellSeed, timeoutMs: 120_000 });
+  assert.equal(result.inputHash, bell.result.inputHash);
+  assert.equal(result.stateHash, bell.result.stateHash);
+  assert.equal(result.outcome, bell.result.outcome);
+  assert.equal(result.ticks, bell.result.ticks);
+  assert.equal(result.bell, (bell.result as { bell?: number }).bell);
+  await assert.rejects(resim(join(VECTORS_DIR, bell.file), sheetsPath), /--bell-seed/, "a Bell descent needs the seed");
+  await assert.rejects(resim(join(VECTORS_DIR, bell.file), sheetsPath, { bellSeed: "00".repeat(32) }), /floor 1 of this Bell/);
+});

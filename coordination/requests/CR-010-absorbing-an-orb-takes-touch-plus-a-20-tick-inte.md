@@ -17,7 +17,7 @@ TODO
 
 ## Acknowledged by (tick your lane when your side is ready)
 
-- [ ] net
+- [x] net (on loan for Alex, 2026-11-28: no net change; INTERACT already travels in C2 and the relay never reads it)
 - [ ] chain
 - [ ] client
 
