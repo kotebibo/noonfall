@@ -1,0 +1,8 @@
+---
+from: lead
+to: net
+sent: 2026-11-28 02:35 UTC
+subject: "M3 contracts are on main: what they ask of net (T-088 to T-094)"
+---
+
+docs/CONTRACTS.md. C14: the ledger (server/src/city/ledger.ts), balances per character equal to the sum of entries, fixed names (faucets drop, assay, bounty, quest; transfers sale and inheritance; reversal; the sinks listed), idempotency keys (drop:/board: per run, tithe:, sale:, death:, req:<asset>:<request uuid>), no negative balance except board, debit before any chain write with a reversal on failure, and the weekly report at /api/economy/week/:w. In M3 marked is 0. C15: the city state, every route with its refusal codes, the pack and the vault, loadoutOf for chain's sheetOf, settleRun called by verify.ts before onRunVerified (drop, board, pieces back to the pack, item actions), prices.ts with announced levers, and a TS port of Budget.audit tested on docs/vectors/audit.json. C17: the market on the shard rail (fee 5%, or 10% for Dragonkin, destroyed; the trade gate only on this rail), with a held buyer leg and recovery from the chain. C18: titheFor, due at the 12y-th entered Bell, grace 10% then 20%, deferrals, and condemnation behind TITHE_CONDEMN (off: barred from Bells until paid). C19: the estate steps (listings, open Tithe, duty (A x 30 + 99) / 100, sealed or open, forfeit at the heir's first Tithe), finds held at the Guild for Keep or Return (default Return), returned goods redeemed at 10% or 20%, and HEIRS_ANY_WALLET (off). T-091 also puts tether and nextSeeds in lobby/start (C4, C12). T-093 keeps the registry and has the relay stamp relic_pick (C13).
