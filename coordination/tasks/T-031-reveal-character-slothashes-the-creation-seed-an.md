@@ -2,7 +2,7 @@
 id: T-031
 title: "reveal_character: SlotHashes, the creation seed and the on-chain deal, with test vectors"
 lane: chain
-status: review
+status: done
 owner: "Konstantine+claude (loan for Nutsa)"
 claimed: 2026-11-27 23:01 UTC
 touches: [programs/, server/src/chain/deal.ts, server/test/chain/]
@@ -29,3 +29,4 @@ Meets C6 and C10 (the reveal rule and the deal). Read SlotHashes raw and choose 
   - *Observation for the lead:* the deal binds creation caps only, as the note says, so it can deal a sub-stat above the race's training ceiling (in 20,000 deals: 57% of Dwarves get AGI above 6, 4.7% of Elves BON above 14, 12% of Elves PR above 1). Training such a stat is then refused (`AboveCeiling`). Canon section 5's "an Elf Vanguard cannot train past 162 HP" is not true of those Elves. No code change: all three ports follow the note.
   - Server note: `server/test/chain/wallet_bridge.test.ts` fails in a checkout without node_modules (`@solana/web3.js` missing); not related to this task.
 - 2026-11-28 00:14 UTC: nutsa verified the reveal, recommit and three deterministic deal ports. The main and chain vector files are byte-identical. All 224 vectors agree, 24 roll-to-reveal cases ran in LiteSVM, and the highest sampled reveal used 20,210 of 400,000 compute units.
+- 2026-11-28 02:59 UTC: Konstantine+claude (integration for Nutsa): on main with PR #26 (9d81ad0); Nutsa verified the reveal and the three deal ports; program tests 60 (69 with core-asset) pass on main.

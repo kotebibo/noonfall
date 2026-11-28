@@ -2,7 +2,7 @@
 id: T-033
 title: "Descents: begin_descent, record_descent, abandon_descent and death for ever"
 lane: chain
-status: review
+status: done
 owner: "nutsa"
 claimed: 2026-11-28 00:49 UTC
 touches: [programs/]
@@ -27,3 +27,4 @@ Meets C6, C10 and C11 (DescentRecord). begin_descent locks an alive character an
   - 'A locked character cannot enter' is tested in T-034, where entries take characters.
 - 2026-11-28 00:14 UTC: nutsa verified lock ownership, the matching record ID, retry refusal, progression and epitaph writes, and both abandon paths in LiteSVM. The pool-specific band exception and pending account changes are tracked under T-034 and CR-007.
 - 2026-11-28 00:50 UTC: nutsa applied the lead local-run finding. The descent unlock test now spends its full 30 bp on STR, a ten-bp stat with no creation race ceiling, and verifies both balances. All 54 Rust tests and 1491 simulation checks passed.
+- 2026-11-28 02:59 UTC: Konstantine+claude (integration for Nutsa): on main with PR #26 (9d81ad0); Nutsa verified it; program tests 60 (69 with core-asset) pass on main.
