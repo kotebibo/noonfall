@@ -31,6 +31,7 @@ var wear_start: int = -1
 var essence: String = ""         # a filled phial's orb (C9 essence and colour)
 var colour: String = ""
 var spent: bool = false          # a filled phial opened: not carried out
+var seized: bool = false         # a lord's trophy from a kill with no writ (C11 M4)
 
 
 func write_state(w: StateWriter) -> void:
@@ -58,3 +59,4 @@ func write_state(w: StateWriter) -> void:
 	w.i(int(Content.essence(essence).get("number", 0)))
 	w.i(Sheet.COLOURS.find(colour) + 1)
 	w.b(spent)
+	w.b(seized)
