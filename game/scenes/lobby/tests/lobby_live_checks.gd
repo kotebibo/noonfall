@@ -184,7 +184,13 @@ func _two_play() -> void:
 	await _shot("lobby_party_ready")
 	(host.get("_start_button") as Button).pressed.emit()
 	var played := func() -> bool: return _hashes.size() == 2
-	if _ok(await _until(played, 30.0), "both clients reach tick %d of the same run (%d of 2)" % [SYNC_TICK, _hashes.size()]):
+	var got_there := await _until(played, 30.0)
+	var ticks: Array = []
+	for c in _clients:
+		var cs: Variant = c.get("sim")
+		ticks.append((cs as Sim).tick if cs is Sim else -1)
+	if _ok(got_there, "both clients reach tick %d of the same run (%d of 2; clients %d at ticks %s; host says %s / %s)" % [SYNC_TICK, _hashes.size(), _clients.size(), str(ticks),
+			_label(host, "_status_label"), _label(host, "_refusal_label")]):
 		_ok(String(_hashes["Lobby_a"]) == String(_hashes["Lobby_b"]), "the two clients agree on the state hash at tick %d" % SYNC_TICK)
 	for c in _clients:
 		var sim: Variant = c.get("sim")

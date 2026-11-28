@@ -59,6 +59,7 @@ var actors: Node2D = null
 var fx: FxLayer = null
 var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107)
 var over: OverLayer = null
+var rift: RiftLayer = null              # the M4 rifts' devices, rims, clouds, lamps and holds (T-135)
 var sound: SoundBoard = null
 
 var _sim: Sim = null
@@ -103,6 +104,9 @@ func _build() -> void:
 	ground = GroundLayer.new()
 	ground.view = self
 	add_child(ground)
+	rift = RiftLayer.new()
+	rift.view = self
+	add_child(rift)
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
 	add_child(actors)
@@ -115,6 +119,7 @@ func _build() -> void:
 	over = OverLayer.new()
 	over.view = self
 	add_child(over)
+	add_child(rift.top())
 	sound = SoundBoard.new()
 	add_child(sound)
 
@@ -253,6 +258,7 @@ func _on_started(started_sim: Sim) -> void:
 	seen_corridors.clear()
 	_see(started_sim)
 	_make_props(started_sim, atlas)
+	rift.rebuild(started_sim)
 	_fighting = -1
 	_floor_place = Cues.place_of(started_sim)
 	_enter_place(_floor_place)
@@ -825,7 +831,10 @@ func _event(e: Dictionary, s: Sim) -> void:
 			fx.play("fx/landing_dust", {"at": at})
 			fx.text("surfaces!" if type == "surface" else "dives", at + Vector2(0, -24), Pal.SIGNAL if type == "surface" else Pal.IRON, clock, type == "surface")
 		_:
+			rift.on_event(type, e, s)
 			_on_m4_event(type, e, s)
+			if type in MOMENTS_M4:
+				moment.emit(type, e)
 	# A family's extra strip for an event that names a monster (T-074): art, not code.
 	if e.has("monster") and type in ActorSprite.EXTRA_EVENTS:
 		var a := actor(int(e["monster"]))
@@ -838,6 +847,10 @@ func _event(e: Dictionary, s: Sim) -> void:
 ## The sub-kind keys of the M4 events: a device's kind, a lamp's or a beast's what, a boss state,
 ## a rite, a Word; the cue row's table of the same name gives each its sound.
 const M4_SUBS: Dictionary = {"kind": "kinds", "what": "whats", "state": "states", "word": "words", "rite": "rites"}
+## The M4 events the HUD words (Hud._on_moment): the rifts' (T-135), the lords' (T-136), the bloods' (T-137).
+const MOMENTS_M4: Array[String] = ["device", "stele", "stele_refused", "rite", "rite_refused", "lasting_mark", "curse_stage",
+	"break", "boss_state", "lamp", "firedamp", "keyed", "lord_wake", "lord_rise", "lord_leave", "toll", "reeling", "drum",
+	"raw_mark", "word", "beast", "upgrade"]
 
 
 ## An event with no drawing of its own yet (the rifts, lords and bloods of M4 until T-135 to T-137
@@ -1513,6 +1526,7 @@ func _rebuild_arena(s: Sim) -> void:
 	tiles.set_doors(s.doors)
 	tiles.set_floor(floor_look(s, atlas) if s.rift_now == 0 else {})
 	_make_props(s, atlas)
+	rift.rebuild(s)
 	_sync_actors(s)
 	_snapshot(s)
 	_prev = _curr.duplicate()
@@ -1577,6 +1591,7 @@ func _on_bell_event(type: String, e: Dictionary, s: Sim) -> void:
 			fx.text("the ground shakes", me + Vector2(0, -44), Pal.LANTERN, clock, true, 2.0)
 		"mouth":
 			var at := Vector2(float(e.get("x", 0)), float(e.get("y", 0)))       # pixels
+			rift.on_event(type, e, s)      # the rim's colour (C7 M4 tell)
 			_play_row(type, at)
 			fx.text("a rift's mouth", at + Vector2(0, -24), Pal.SOUL_LIGHT, clock, true, 2.0)
 		"rift_enter":
