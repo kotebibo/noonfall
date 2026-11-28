@@ -29,7 +29,7 @@ The amended C6 text (main 22bdca7) names the Membership and the party's attempts
 
 ## Acknowledged by (tick your lane when your side is ready)
 
-- [ ] sim
+- [x] sim
 - [ ] net
 - [ ] client
 

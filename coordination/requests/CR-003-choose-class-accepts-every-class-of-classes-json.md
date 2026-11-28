@@ -25,7 +25,7 @@ Lead decision (main `362e8c9`, 2026-11-28): C6 now accepts all five classes. The
 
 Lead decision revised (main `95bcf4d`, 2026-11-28 01:00 UTC): a config class gate. `choose_class` accepts 1 to `Config.max_class` (u8, appended); `set_max_class(n)`, authority only, 3 ≤ n ≤ `MAX_CLASS` = 5; `initialize` sets 3, milestone 2 raises it to 5 with no upgrade. Built on chain/m1-program-finish (T-032 notes): `choose_class` now names `config` as its third account in both builds, so the server's class transaction builder must pass it.
 
-- [ ] sim
+- [x] sim
 - [ ] net
 - [ ] client
 

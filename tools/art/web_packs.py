@@ -34,10 +34,10 @@ GODOT = os.environ.get("GODOT_BIN") or (
     r"D:\dev\tools\godot\Godot_v4.7.2-stable_win64_console.exe"
     if Path(r"D:\dev\tools\godot\Godot_v4.7.2-stable_win64_console.exe").exists() else "godot")
 
-# Creature sound groups of the audio manifest that wait for their pack, and the voices the
-# slice's monsters use (scenes/world/world_view.gd SOUND_PREFIX), which never do.
+# Creature sound groups of the audio manifest that wait for their pack. The voices of the content's
+# monsters (their sets in assets/audio/cues.json, written by tools/audio/write_cues.py) and the
+# wardens' sounds never do: they are in the first load (_first_voices()).
 SOUND_PACKS = {"Monsters": "sfx_monsters", "Bosses": "sfx_bosses", "City and economy": "sfx_city"}
-SLICE_VOICES = ("goblin_", "slinger_", "razorhound_", "yeti_", "hoarfang_")
 STREAMED = ("music/", "loops/")
 MAP_PARTS = ("cast", "travel", "travel_body", "impact", "impact_large", "zone", "overlay", "marker", "reuse")
 
@@ -72,6 +72,22 @@ def _strips(entry: dict) -> set[str]:
     return out
 
 
+def _first_voices(monsters: dict) -> tuple[str, ...]:
+    """Name prefixes of the sounds the content's monsters make (cues.json voices and bosses)."""
+    cues = _json(AUDIO / "cues.json")
+    out = set()
+    for kind in monsters:
+        row = cues.get("voices", {}).get(kind)
+        if row and row.get("set"):
+            out.add(row["set"] + "_")
+            if row.get("alert"):
+                out.add(row["alert"])
+        boss = cues.get("bosses", {}).get(kind)
+        if boss:
+            out.add(boss["prefix"] + "_")
+    return tuple(sorted(out))
+
+
 def _atlas_for(rift: dict) -> str:
     """scenes/world/tile_layer.gd atlas_for(): the Rimehollow's ice for its rift, cave stone elsewhere."""
     name = str(rift.get("name", "")).lower()
@@ -94,6 +110,10 @@ def plan() -> dict:
     # actives, statuses and impacts, and every strip the client names in code.
     kinds = set(monsters)
     atlases = {_atlas_for(r) for r in rifts.values()}
+    # A floor's atlas and its zones' ("<floor id>_<zone>", scenes/world/world_view.gd floor_look).
+    floor_ids = set(_json(GAME / "data/floors.json"))
+    atlases |= {k[len("tiles/"):-len("_atlas")] for k in sheets if k.startswith("tiles/") and k.endswith("_atlas")
+                and any(k[len("tiles/"):].startswith(f + "_") for f in floor_ids)}
     core_entries = {k for k in maps if k.startswith(("impact:", "status:"))}
     core_entries |= {k for k in maps if k.split(":")[0] in ("monster", "boss") and k.split(":")[1] in kinds}
     families_of_items = {v.get("family") for v in items.values() if v.get("family")}
@@ -164,13 +184,14 @@ def plan() -> dict:
             packs.setdefault(pack, []).append(res)
 
     streams: dict[str, str] = {}
+    first_voices = _first_voices(monsters)
     for path, info in sorted(_json(AUDIO / "manifest.json").items()):
         res = f"res://assets/audio/{path}"
         if path.startswith(STREAMED):
             streams[res] = "stream/" + path
             continue
         group = SOUND_PACKS.get(info.get("group", ""))
-        if group and not Path(path).name.startswith(SLICE_VOICES):
+        if group and not Path(path).name.startswith(first_voices):
             packs.setdefault(group, []).append(res)
         else:
             core.append(res)

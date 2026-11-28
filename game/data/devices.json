@@ -1,0 +1,14 @@
+{
+  "brazier": {
+    "light_px": 24,
+    "channel": 24,
+    "burn": 1800,
+    "spent": 900,
+    "heat_px": 64
+  },
+  "font": {
+    "channel": 30,
+    "remove": 5,
+    "reach": 24
+  }
+}

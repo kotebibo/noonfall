@@ -494,7 +494,7 @@ test("ChainQueue: a transient failure retries, then succeeds, and writes the sig
   queue.submit({
     kind: "verified",
     run: {
-      runId: f.id, room: f.room, ranks: true, practice: false, rift: f.rift,
+      runId: f.id, room: f.room, ranks: true, practice: false, rift: f.rift, bell: 0, bellOffset: 0, floor: 0,
       players: f.players, sheets: f.sheets, outcome: "clear", ticks: 60, clearTick: 60,
       deaths: 0, inputHash: f.inputHash, stateHash: "aa".repeat(32), seed: f.seed,
     },
@@ -528,9 +528,9 @@ test("ChainQueue: a submitted job is persisted so a restart resumes it", async (
     kind: "void",
     run: { runId: f.id, room: f.room, practice: false, rift: f.rift, players: f.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })), reason: "r" },
   });
-  // Persisted on disk
-  const jobPath = join(dir, f.id + ".chain.json");
-  const savedJob = readFileSync(jobPath);
+  // Persisted in the database (T-060)
+  assert.deepEqual(first.persisted(), [f.id]);
+  const savedJob = store.db.prepare("SELECT * FROM chain_jobs WHERE run_id = ?").get(f.id) as Record<string, string | number>;
   // Simulate restart with a fresh queue, resume() runs it via immediate clock
   const resumed = new ChainQueue({ dir, seam, store, clock });
   resumed.resume();
@@ -538,12 +538,15 @@ test("ChainQueue: a submitted job is persisted so a restart resumes it", async (
   const record = store.get(f.id);
   assert.equal(record?.chainStatus, "written");
   assert.equal(seam.voidCalls.length, 1);
-  // Recreate the crash window between the receipt write and unlinking the old job.
-  writeFileSync(jobPath, savedJob);
-  new ChainQueue({ dir, seam, store, clock }).resume();
+  assert.deepEqual(resumed.persisted(), [], "a written job leaves the table");
+  // Recreate the crash window between the receipt write and deleting the old job.
+  store.db.prepare("INSERT INTO chain_jobs (run_id, kind, run, attempts, last_error, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(savedJob.run_id, savedJob.kind, savedJob.run, savedJob.attempts, savedJob.last_error ?? null, savedJob.updated_at);
+  const again = new ChainQueue({ dir, seam, store, clock });
+  again.resume();
   await Promise.resolve();
   assert.equal(seam.voidCalls.length, 1);
-  assert.equal(readdirSync(dir).length, 0);
+  assert.deepEqual(again.persisted(), []);
 });
 
 // ---------------------------------------------------------------------------
@@ -574,19 +577,28 @@ test("RunStore.recoverPending marks every orphaned pending record void", () => {
 // T-040 durability review: atomic writes, outbox recovery, clean stop
 // ---------------------------------------------------------------------------
 
-test("RunStore.save writes atomically: no half-written file replaces a good one on a crash", () => {
+test("RunStore.save is one transaction in the database; a pending record from a previous process reads void", () => {
   const dir = tempDir();
   const store = new RunStore(dir);
   store.save({
     id: "aaaaaaaaaaaaaaab", room: "ABCD", status: "pending", rift: 0, practice: false,
-    seed: "00".repeat(32), players: [], sheets: [], startedAt: new Date().toISOString(),
+    seed: "00".repeat(32), players: [{ slot: 0, name: "A", character: "asset-a", wallet: "w" }], sheets: [], startedAt: new Date().toISOString(),
   });
-  // A crash that leaves a stale .tmp alongside the real file must not be read as the record.
-  const files = readdirSync(dir);
-  assert.ok(files.some((n) => n === "aaaaaaaaaaaaaaab.json"), "the final file is in place");
-  for (const n of files) assert.ok(!n.endsWith(".tmp"), `temp file leaked: ${n}`);
+  const rows = store.db.prepare("SELECT id, status FROM runs").all();
+  assert.deepEqual(rows.map((r) => ({ ...r })), [{ id: "aaaaaaaaaaaaaaab", status: "pending" }]);
+  assert.deepEqual(store.runsOf("asset-a"), ["aaaaaaaaaaaaaaab"], "its characters are indexed with it");
+  for (const n of readdirSync(dir)) assert.ok(!n.endsWith(".json"), `no record file: ${n}`);
   const fresh = new RunStore(dir);
   assert.equal(fresh.get("aaaaaaaaaaaaaaab")?.status, "void", "pending from a previous process reads void");
+});
+
+test("RunStore reads the slice's JSON records in once, on its first start on the database", () => {
+  const dir = tempDir();
+  const legacy = { id: "bbbbbbbbbbbbbbbc", room: "ABCD", status: "verified", rift: 0, practice: false, seed: "00".repeat(32), players: [], sheets: [], startedAt: new Date(0).toISOString() };
+  writeFileSync(join(dir, `${legacy.id}.json`), JSON.stringify(legacy));
+  writeFileSync(join(dir, `${legacy.id}.sheets.json`), "[]");
+  const store = new RunStore(dir);
+  assert.equal(store.get(legacy.id)?.status, "verified");
 });
 
 test("verifyRun: a crash after the verdict but before queue.submit is recovered on restart", async () => {
@@ -640,16 +652,16 @@ test("relay abandon on failed lock: the record is marked void with an outbox and
   relay.receive(clients[0], Buffer.from(JSON.stringify({ t: "start" })), false);
   await flush();
   // The pre-persisted pending record was flipped to void with an outbox and queued.
-  const voided = [...readdirSync(storeDir)].filter((n) => n.endsWith(".json") && !n.endsWith(".chain.json"));
+  const voided = store.db.prepare("SELECT id, record FROM runs").all() as { id: string; record: string }[];
   assert.equal(voided.length, 1);
-  const rec = JSON.parse(readFileSync(join(storeDir, voided[0]), "utf8")) as { status: string; outbox?: unknown; chainStatus?: string };
+  const rec = JSON.parse(voided[0].record) as { status: string; outbox?: unknown; chainStatus?: string };
   assert.equal(rec.status, "void");
   // Advance the clock so the queue's scheduled-at-0 timer fires.
   clock.advance(1);
   await flush();
   assert.equal(seam.voidCalls.length, 1, "the queue delivered abandon_descent");
   // After success the outbox is cleared and chainStatus is written.
-  const after = store.get(voided[0].slice(0, -5));
+  const after = store.get(voided[0].id);
   assert.equal(after?.chainStatus, "written");
   assert.equal(after?.outbox, undefined);
 });

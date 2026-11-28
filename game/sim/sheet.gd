@@ -10,13 +10,15 @@ const KEYS: Array[String] = [
 ## Optional keys (CR-002, C9 as amended for M2): absent means the default; present, they are
 ## part of the canonical sheet and so of its hash. A value that would be 0 or empty is omitted,
 ## so each character has one canonical sheet.
-const OPTIONAL_KEYS: Array[String] = ["bar", "curses", "portals", "riftBells"]
+const OPTIONAL_KEYS: Array[String] = ["bar", "curses", "portals", "riftBells", "marks"]   # C9 M3, M4
 const CURSES_MIN := 15            # persistent curse stacks: 15 to 30
 const CURSES_MAX := 30
 const FLOORS := 10
 const BAR_PLACES := 6
 const ESSENCE_KEYS: Array[String] = ["colour", "grade", "id", "slot"]
 const ITEM_KEYS: Array[String] = ["count", "id"]
+const ITEM_OPTIONAL: Array[String] = ["asset", "button", "colour", "essence", "pattern", "rift", "slot", "tier", "wear"]   # C9 M3
+const SLOTS: Array[String] = ["weapon", "offhand", "body", "head", "hands", "feet", "trinket1", "trinket2"]
 const ELEMENTS: Array[String] = ["fire", "cold", "lightning", "earth", "poison", "holy", "dark"]
 const ZONES: Array[String] = ["north", "east", "south", "west"]
 const COLOURS: Array[String] = [
@@ -30,6 +32,18 @@ const ESSENCE_SLOTS := 11
 ## "" when the sheet is in C9 form and every id is in the content data, else the reason.
 static func check(sheet: Dictionary) -> String:
 	var why := _exact_keys(sheet, KEYS, "sheet", OPTIONAL_KEYS)
+	if not why.is_empty():
+		return why
+	# C9 M4 marks: lasting marks of marks.json, ascending number, each once.
+	if sheet.has("marks"):
+		if not sheet["marks"] is Array:
+			return "marks is an array"
+		var last := 0
+		for id: Variant in sheet["marks"]:
+			var mk: Dictionary = Content.table("marks").get(String(id), {})
+			if not id is String or mk.is_empty() or int(mk["number"]) <= last:
+				return "an unknown mark, or marks out of order"
+			last = int(mk["number"])
 	if not why.is_empty():
 		return why
 	for key: String in ["asset", "name", "race", "class", "attuned", "warded", "zone"]:
@@ -172,15 +186,74 @@ static func _check_essences(value: Variant) -> String:
 static func _check_items(value: Variant) -> String:
 	if not value is Array:
 		return "items is not an array"
+	var buttons := {}
+	var slots := {}
 	for i: Variant in value:
 		if not i is Dictionary:
 			return "an item is not an object"
 		var entry: Dictionary = i
-		var why := _exact_keys(entry, ITEM_KEYS, "item")
+		var why := _exact_keys(entry, ITEM_KEYS, "item", ITEM_OPTIONAL)
 		if not why.is_empty():
 			return why
 		if not entry["id"] is String or not entry["count"] is int or int(entry["count"]) < 1:
 			return "an item has a field of the wrong type"
 		if Content.item(entry["id"]).is_empty():
 			return "unknown item " + String(entry["id"])
+		why = _check_piece(entry, slots)
+		if not why.is_empty():
+			return why
+		if entry.has("button"):
+			# C9 M3: a button holds a consumable (a draught or another) or a worn active relic, one
+			# entry a button.
+			var kind := String(Content.item(entry["id"]).get("kind", ""))
+			var active_relic := kind == "relic" and entry.has("slot") and int(Content.item(entry["id"]).get("active", 0)) == 1
+			if not entry["button"] is int or not [1, 2].has(int(entry["button"])) or not (["consumable", "draught"].has(kind) or active_relic):
+				return "button is 1 or 2, on a consumable or a worn active relic"
+			if buttons.has(int(entry["button"])):
+				return "two items on one button"
+			buttons[int(entry["button"])] = true
+	if slots.has("offhand") and slots.has("weapon") and int(Content.item(String(slots["weapon"])).get("hands", 1)) == 2:
+		return "a two-handed weapon with an off-hand"
+	var relics := {}
+	for slot: String in slots:
+		var id := String(slots[slot])
+		if String(Content.item(id).get("kind", "")) == "relic":
+			if relics.has(id):
+				return "two copies of one relic worn"
+			relics[id] = true
+	return ""
+
+
+## C9 M3: a worn piece names a slot its entry can fill, at most one entry a slot; a pattern is one of
+## its entry's, with a tier of 1 to 5; wear is a count; asset only on a piece of tier 2 or more or a
+## relic, riftkey or phial; essence and colour only on a phial; rift only on a riftkey or a lordstone.
+## Kinds that are assets at any tier (C16): relics, riftkeys and filled phials.
+const ASSET_KINDS: Array[String] = ["relic", "riftkey", "phial", "regalia", "lordstone"]
+
+
+static func _check_piece(entry: Dictionary, slots: Dictionary) -> String:
+	var item := Content.item(String(entry["id"]))
+	if entry.has("slot"):
+		var slot: Variant = entry["slot"]
+		if not slot is String or not SLOTS.has(slot):
+			return "an unknown slot"
+		var fits := String(item.get("slot", ""))
+		if not (fits == slot or (fits == "trinket" and String(slot).begins_with("trinket"))):
+			return "an item in a slot it cannot fill"
+		if slots.has(slot):
+			return "two items in one slot"
+		slots[slot] = String(entry["id"])
+	if entry.has("pattern") or entry.has("tier"):
+		if not entry.get("pattern") is String or not (item.get("patterns", {}) as Dictionary).has(entry.get("pattern")):
+			return "an unknown pattern"
+		if not entry.get("tier") is int or int(entry["tier"]) < 1 or int(entry["tier"]) > 5:
+			return "a tier is 1 to 5"
+	if entry.has("wear") and (not entry["wear"] is int or int(entry["wear"]) < 0):
+		return "wear is a count"
+	if entry.has("asset") and (not entry["asset"] is String or (int(entry.get("tier", 0)) < 2 and not ASSET_KINDS.has(String(item.get("kind", ""))))):
+		return "an asset on an item that cannot be one"
+	if (entry.has("essence") or entry.has("colour")) and String(item.get("kind", "")) != "phial":
+		return "an orb outside a phial"
+	if entry.has("rift") and not ["riftkey", "lordstone"].has(String(item.get("kind", ""))):
+		return "a rift outside a riftkey or a lordstone"
 	return ""

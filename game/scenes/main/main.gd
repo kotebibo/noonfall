@@ -5,7 +5,8 @@ extends Node
 ##
 ## Command line (after `--`), for smoke tests and screenshots:
 ##   --autostart                  a party of three pilots plays the training yard and quits with the result
-##   --screen title|character|lobby|run|bestiary   a screen to open at boot (run: the training yard;
+##   --screen title|character|lobby|run|options|bestiary   a screen to open at boot (run: the training yard;
+##                                options: sound, screen and controls over the title (--controls: that page);
 ##                                bestiary: every monster, boss and effect, which on the web
 ##                                fetches the art packs: a check of the web build's packs)
 ##   --fixture <state>            the offline mock with a canned character: none, rolled, dealt, alive,
@@ -14,13 +15,27 @@ extends Node
 ##                                client asks the server at boot and uses the mock when it has no routes)
 ##   --autopilot                  the local slot is played by a pilot too (in an online run as well:
 ##                                the reference pilot, Pilot.decide, for soak runs and screenshots)
-##   --bots                       a party of three in the training yard
+##   --bots                       a party of three in the training yard (or in a Bell descent)
+##   --bell <offset>              with --screen run: an offline Bell descent of Floor 1 entered <offset> Bell
+##                                ticks after the ring (practice only: the real Bell is started by the relay)
+##   --floor <n>                  with --bell: the floor to descend on (1, or 2: the False Sky)
+##   --class <id>                 with --bell: the local slot's class (a Baseline of it; vanguard by default)
+##   --rift <n>                   with --screen run: a rift run of Baselines (1: the Rimehollow), with --bots a party
+##   --playtest                   the playtest log (PlaytestLog) writes this session to user://playtest/
+##   --start <way in>             from the title, as if it were chosen there (floor1, floor1_bots, training...)
+##   --seed <n>                   with --bell: a fixed floor seed (the same floor, packs and opening each time)
+##   --look <x>,<y>               the camera looks at these world pixels (screenshots of a place)
 ##   --fast <n>                   steps the simulation n times faster (presentation is unchanged)
 ##   --run-fixture <status>       the after-run screens read a canned run (verified, rejected, void,
 ##                                pending, writing) instead of the relay: to look at every verdict
 ##   --shot <file.png> [--shot-delay <s>] [--shot-tick <n>]   saves a screenshot after s seconds, or
 ##                                once the run reaches tick n, and quits (needs a window: headless
 ##                                draws nothing, so it only quits)
+##   --tour [--tour-portal <tick>] [--tour-direct]  every slot of a Bell descent is played by the tour pilot (TourPilot):
+##                                it fights, opens chests, channels into the rift and heads for the portal
+##   --shots <dir> [--shot-every <ticks>] [--press <action>:<tick>,...]   screenshots of the whole run
+##                                (ShotTaker): the first of each moment, one every n ticks, the after-run
+##                                screens, and what the screen answered to each planned press; then quits
 
 const KITS: Array[String] = ["vanguard", "striker", "ranger"]
 
@@ -28,6 +43,7 @@ var _restore_on_boot: bool = true
 var _run: Node = null
 var _layer: CanvasLayer = null      # the screen shown when no run is (title, character, lobby)
 var _character: Dictionary = {}     # the newest character view, for the title's chip
+var _again: Callable = Callable()   # starts the last offline run again (the after-run's Again)
 
 
 func _ready() -> void:
@@ -60,8 +76,25 @@ func _ready() -> void:
 			_open_character()
 		"lobby":
 			_open_lobby(OnlineLobby.Mode.HOST)
+		"city":
+			var page := args.find("--city-page")
+			_open_city(args[page + 1] if page >= 0 and page + 1 < args.size() else "map")
 		"run":
-			await _start_training(args.has("--bots"), args.has("--autopilot"))
+			var bell := args.find("--bell")
+			var rift_at := args.find("--rift")
+			if rift_at >= 0 and rift_at + 1 < args.size():
+				_start_rift(int(args[rift_at + 1]), args.has("--bots"))
+			elif bell >= 0 and bell + 1 < args.size():
+				var cls_at := args.find("--class")
+				_start_bell(int(args[bell + 1]), args.has("--bots"), args.has("--autopilot"),
+						args[cls_at + 1] if cls_at >= 0 and cls_at + 1 < args.size() else "vanguard")
+			else:
+				await _start_training(args.has("--bots"), args.has("--autopilot"))
+		"options":
+			_show_title()
+			var panel := OptionsPanel.open(_layer)
+			if args.has("--controls"):
+				panel.show_controls.call_deferred()
 		"bestiary":
 			_clear_screen()
 			_layer = CanvasLayer.new()
@@ -69,6 +102,10 @@ func _ready() -> void:
 			_layer.add_child(load("res://scenes/world/bestiary.tscn").instantiate())
 		_:
 			_show_title()
+			# The playtest launcher goes in through the title, as a click on its first way in would.
+			var start := args.find("--start")
+			if start >= 0 and start + 1 < args.size():
+				_on_title_chosen(args[start + 1])
 	_shot_later(args)
 
 
@@ -112,6 +149,7 @@ func _run_tick() -> int:
 func _quit(code: int) -> void:
 	_end_run()
 	_clear_screen()
+	Sound.silence()
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1, true, false, true).timeout
 	get_tree().quit(code)
@@ -136,6 +174,7 @@ func _show_title() -> void:
 	_clear_screen()
 	_layer = CanvasLayer.new()
 	add_child(_layer)
+	Sound.screen("title")
 	var title := TitleScreen.new()
 	_layer.add_child(title)
 	title.chosen.connect(_on_title_chosen)
@@ -148,7 +187,12 @@ func _show_title() -> void:
 
 
 func _on_title_chosen(what: String) -> void:
+	PlaytestLog.remark("title", {"chose": what})
 	match what:
+		"floor1":
+			_start_bell(0, false, false, TitleScreen.floor_class)
+		"floor1_bots":
+			_start_bell(0, true, false, TitleScreen.floor_class)
 		"character":
 			_open_character()
 		"training":
@@ -159,6 +203,47 @@ func _on_title_chosen(what: String) -> void:
 			_open_lobby(OnlineLobby.Mode.HOST)
 		"join":
 			_open_lobby(OnlineLobby.Mode.JOIN)
+		"city":
+			_open_city("map")
+
+
+## Dunmarrow between Bells (T-102): the wards and their panels, then the gate (the party board
+## in the lobby), the character screen or the title.
+func _open_city(page: String = "map") -> void:
+	_end_run()
+	_clear_screen()
+	_layer = CanvasLayer.new()
+	add_child(_layer)
+	Sound.screen("character")
+	var city := CityScreen.new()
+	city.page = page
+	_layer.add_child(city)
+	city.closed.connect(_city_closed)
+
+
+func _city_closed(target: String) -> void:
+	match target:
+		"gate":
+			_open_lobby(OnlineLobby.Mode.HOST)
+		"character":
+			_open_character()
+		_:
+			_show_title()
+
+
+func _after_run_closed(target: String) -> void:
+	match target:
+		"again":
+			if _again.is_valid():
+				_again.call()
+			else:
+				_show_title()
+		"character":
+			_open_character()
+		"city":
+			_open_city("map")
+		_:
+			_show_title()
 
 
 func _open_character() -> void:
@@ -166,6 +251,7 @@ func _open_character() -> void:
 	_clear_screen()
 	_layer = CanvasLayer.new()
 	add_child(_layer)
+	Sound.screen("character")
 	var screen := preload("res://scenes/character/character_screen.tscn").instantiate() as CharacterScreen
 	_layer.add_child(screen)
 	screen.closed.connect(_show_title)
@@ -176,6 +262,7 @@ func _open_lobby(mode: int, saved: Dictionary = {}) -> void:
 	_clear_screen()
 	_layer = CanvasLayer.new()
 	add_child(_layer)
+	Sound.screen("lobby")
 	var lobby := preload("res://scenes/lobby/lobby.tscn").instantiate() as OnlineLobby
 	lobby.configure(mode)
 	_layer.add_child(lobby)
@@ -191,6 +278,7 @@ func _open_lobby(mode: int, saved: Dictionary = {}) -> void:
 ## The training yard. With a living character whose class is chosen, it plays that character's
 ## sheet; otherwise a Baseline sheet. With the offline mock the run is written to the mock character.
 func _start_training(with_bots: bool, autopilot: bool) -> void:
+	_again = func() -> void: _start_training(with_bots, autopilot)
 	var view: Dictionary = await Characters.living_character() if Characters.is_connected_to_wallet() or Characters.is_mock() else {}
 	_clear_screen()
 	var sheet: Variant = view.get("sheet")
@@ -219,6 +307,48 @@ func _start_training(with_bots: bool, autopilot: bool) -> void:
 	local.start(kits, 0, 0)
 
 
+## An offline Bell descent of Floor 1 (practice: nothing is locked or written), Baseline sheets:
+## the local slot plays `local_class`, and with bots every other playable class beside it.
+func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: String = "vanguard") -> void:
+	_again = func() -> void: _start_bell(offset, with_bots, autopilot, local_class)
+	_clear_screen()
+	if Content.baseline(local_class + "_b1").is_empty():
+		local_class = "vanguard"
+	var sheets: Array = [Content.baseline(local_class + "_b1")]
+	if with_bots:
+		# A party of every playable class's Baseline (five once the Mender and Caster play).
+		for cls in CharacterScreen.playable_classes():
+			if cls != local_class and not Content.baseline(cls + "_b1").is_empty():
+				sheets.append(Content.baseline(cls + "_b1"))
+	var driver := SheetDriver.new()
+	driver.autopilot = autopilot
+	_begin_run(driver, false, true, false)
+	var args := OS.get_cmdline_user_args()
+	var seed := PackedByteArray()
+	var at := args.find("--seed")
+	if at >= 0 and at + 1 < args.size():
+		for k in 32:
+			seed.append((k * 37 + 11 + int(args[at + 1]) * 7) & 0xFF)
+	var floor_at := args.find("--floor")
+	driver.start_bell(sheets, offset, 0, seed, int(args[floor_at + 1]) if floor_at >= 0 and floor_at + 1 < args.size() else 1)
+
+
+## A rift run of Baseline sheets (main's --rift <number>: 1 is the Rimehollow and Hoarfang), for
+## soak runs and screenshots of a rift on its own; the local slot is a Vanguard.
+func _start_rift(rift: int, with_bots: bool) -> void:
+	_again = func() -> void: _start_rift(rift, with_bots)
+	_clear_screen()
+	var sheets: Array = [Content.baseline("vanguard_b1")]
+	if with_bots:
+		for cls in CharacterScreen.playable_classes():
+			if cls != "vanguard" and not Content.baseline(cls + "_b1").is_empty():
+				sheets.append(Content.baseline(cls + "_b1"))
+	var driver := SheetDriver.new()
+	driver.autopilot = OS.get_cmdline_user_args().has("--autopilot")
+	_begin_run(driver, false, true, false)
+	driver.start_sheets(sheets, 0, rift)
+
+
 ## A canned GET /api/runs/:id answer for the screenshot harness (never used in a real run).
 static func _run_fixture(status: String) -> Dictionary:
 	var hex := "9f3a51c0de4b7e2a18c6d0f4b2a79e13c5d8e0f1a2b3c4d5e6f708192a3b4c5d"
@@ -244,28 +374,52 @@ func _begin_run(driver: RunDriver, online: bool = false, practice: bool = true, 
 	_run = Node.new()
 	add_child(_run)
 	_run.add_child(driver)
+	PlaytestLog.run_began(driver)
 	var input := InputCapture.new()
 	_run.add_child(input)
 	var world := WorldView.new()
 	_run.add_child(world)
-	var piloted := online and OS.get_cmdline_user_args().has("--autopilot")
-	world.bind(driver, null if piloted else input)
+	var args := OS.get_cmdline_user_args()
+	var piloted := online and args.has("--autopilot")
+	var touring := args.has("--tour")
+	world.bind(driver, null if piloted or touring else input)
 	if piloted:
 		var steer := func(sim: Sim) -> void: driver.set_input(Pilot.decide(sim, driver.local_slot, 0))
 		driver.started.connect(steer)
 		driver.ticked.connect(steer)
+	elif touring:
+		var at := args.find("--tour-portal")
+		if at >= 0 and at + 1 < args.size():
+			TourPilot.portal_after = int(args[at + 1])
+		if driver is SheetDriver:
+			(driver as SheetDriver).tour = true
+		TourPilot.direct = args.has("--tour-direct")
+	var shots := args.find("--shots")
+	if shots >= 0 and shots + 1 < args.size():
+		var taker := ShotTaker.new()
+		taker.dir = args[shots + 1]
+		var every := args.find("--shot-every")
+		taker.every = int(args[every + 1]) if every >= 0 and every + 1 < args.size() else 0
+		var press := args.find("--press")
+		if press >= 0 and press + 1 < args.size():
+			taker.plan_presses(args[press + 1])
+		add_child(taker)
+		taker.watch(driver)
+		taker.finished.connect(func() -> void: _quit(0))
 	# The lobby hands over an online driver during its first started signal.
 	if driver.sim != null:
 		world._on_started(driver.sim)
+	var look := OS.get_cmdline_user_args().find("--look")
+	if look >= 0 and look + 1 < OS.get_cmdline_user_args().size():
+		var xy := OS.get_cmdline_user_args()[look + 1].split(",")
+		if xy.size() == 2:
+			world.focus_override = Vector2(float(xy[0]), float(xy[1]))
 	var hud := Hud.new()
+	hud.again = _again.is_valid() and not online
 	hud.online = online
 	hud.practice = practice
 	hud.mock_write = mock_write
 	_run.add_child(hud)
 	hud.bind(driver)
 	hud.bind_world(world)
-	hud.after_run_closed.connect(func(target: String) -> void:
-		if target == "character":
-			_open_character()
-		else:
-			_show_title())
+	hud.after_run_closed.connect(_after_run_closed)

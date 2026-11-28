@@ -18,7 +18,12 @@ export interface VoidRun {
   room: string;
   practice: boolean;
   poolId?: string;
+  /** The rift of a rift run; 0 for a Bell descent. */
   rift: number;
+  /** The Bell of a Bell descent (C5 as amended for M2); 0 or absent for a rift run. */
+  bell?: number;
+  /** The entry floor of a Bell descent; absent for a rift run. */
+  floor?: number;
   players: { slot: number; character: string; wallet: string }[];
   reason: string;
 }
@@ -31,7 +36,14 @@ export interface VerifiedRun {
   ranks: boolean;
   practice: boolean;
   poolId?: string;
+  /** The rift of a rift run; 0 for a Bell descent. */
   rift: number;
+  /** The Bell entered (C5 as amended for M2): 0 for a rift run. */
+  bell: number;
+  /** The Bell tick at which the relay sent `start`; 0 for a rift run. */
+  bellOffset: number;
+  /** The deepest floor reached (the result's `floor`), or 0 for a rift run. */
+  floor: number;
   players: { slot: number; name: string; character: string; wallet: string }[];
   sheets: Sheet[];
   outcome: string;
@@ -44,6 +56,8 @@ export interface VerifiedRun {
   seed: string;
   delvers?: unknown[];
   items?: unknown[];
+  /** Each delver's item actions from the city's settlement (C5 M3, C11, C16), by character asset; absent when none. */
+  actions?: Record<string, unknown[]>;
 }
 
 /** Legacy alias kept so existing test helpers still compile. */
@@ -61,7 +75,10 @@ export interface CharacterView {
 /** The lock the relay places on every character before it sends `start` (contract C5). */
 export interface DescentLock {
   runId: string;
-  rift: number;
+  /** A rift run's rift; absent for a Bell descent, which passes `bell` and `floor` (C5 as amended for M2). */
+  rift?: number;
+  bell?: number;
+  floor?: number;
   poolId?: string;
   practice: boolean;
   characters: string[];
@@ -87,12 +104,20 @@ export interface ChainSeam {
   checkCharacter(wallet: string, asset: string, band?: number): Promise<CharacterView>;
   /** Before `start`: locks every character with begin_descent. Returns the sheets in slot order. */
   beginDescent(lock: DescentLock): Promise<Sheet[]>;
-  /** For a verified or rejected run. Returns the transaction signatures sent (empty when none). */
-  onRunVerified(run: VerifiedRun): Promise<string[]>;
+  /**
+   * For a verified or rejected run. Returns the transaction signatures sent (empty when none).
+   * `actions` are each delver's item actions from settleRun (C5 M3); the chain writes them in
+   * its record_descent (T-096).
+   */
+  onRunVerified(run: VerifiedRun, actions?: Record<string, unknown[]>): Promise<string[]>;
   /** For a void run. Returns the transaction signatures sent (empty when none). */
   onRunVoid(run: VoidRun): Promise<string[]>;
   /** The pool a room's party staked in, or undefined outside a pool (CR-004). Optional for test seams. */
   roomPool?(code: string): { poolId: string; band: number; partyId: string } | undefined;
+  /** commit_bell for a Bell's commitment (32 bytes), no later than the ring of the Bell before (C5 as amended for M2, T-067). */
+  commitBell?(bellId: number, commitment: Uint8Array): Promise<string>;
+  /** reveal_bell with the Bell's seed (32 bytes), at its reveal time (T-067). */
+  revealBell?(bellId: number, seed: Uint8Array): Promise<string>;
 }
 
 // These exports arrive with T-035. Keep admission closed while the chain module
@@ -110,6 +135,16 @@ export async function routeCharacterRequest(req: IncomingMessage, res: ServerRes
 }
 
 /** /api/dev/*: answered only by a chain module that has the local-play routes; otherwise a 404. */
+/**
+ * The chain's lord routes (C5 M4 `GET /api/lords/:id/first`, T-134), when chain/hooks.ts
+ * exports `handleLordRequest`; until then 503, not yet available.
+ */
+export async function routeLordRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  const handle = (chainHooks as unknown as { handleLordRequest?: (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<boolean> }).handleLordRequest;
+  if (!handle) throw new ChainError(503, "not yet available: the lord records arrive with the chain's T-134");
+  return handle(req, res, url);
+}
+
 export async function routeDevRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   return hooks.handleDevRequest ? hooks.handleDevRequest(req, res, url) : false;
 }
@@ -128,13 +163,18 @@ export const defaultSeam: ChainSeam = {
     requireHook("onRunVerified");
     return requireHook("beginDescent")(lock);
   },
-  onRunVerified(run) {
+  onRunVerified(run, actions) {
     requireHook("onRunVoid");
-    return requireHook("onRunVerified")(run);
+    return requireHook("onRunVerified")(run, actions ?? run.actions ?? {});
   },
   onRunVoid: (run) => requireHook("onRunVoid")(run),
   roomPool: (code) => hooks.roomPool?.(code),
 };
+
+// The Bell hooks (T-067) light up when chain/hooks.ts exports them; until then the scheduler
+// publishes commitments and seeds over HTTP only.
+if (hooks.commitBell) defaultSeam.commitBell = (bellId, commitment) => hooks.commitBell!(bellId, commitment);
+if (hooks.revealBell) defaultSeam.revealBell = (bellId, seed) => hooks.revealBell!(bellId, seed);
 
 let current: ChainSeam = defaultSeam;
 

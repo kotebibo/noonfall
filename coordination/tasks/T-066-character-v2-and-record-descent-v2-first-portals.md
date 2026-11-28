@@ -2,9 +2,9 @@
 id: T-066
 title: "Character v2 and record_descent v2: first portals, curses, the Bell entered and rift re-entry, with a migration"
 lane: chain
-status: in-progress
-owner: "Konstantine+claude (loan for Nutsa)"
-claimed: 2026-11-28 03:32 UTC
+status: blocked
+owner: "nutsa"
+claimed: 2026-11-28 19:26 UTC
 touches: [programs/noonfall/src/, server/src/chain/, server/test/chain/]
 depends: [T-033, T-047]
 ---
@@ -21,3 +21,6 @@ Meets C10 and C11 as amended. The Character account gains, by reserved bytes or 
 ## Notes
 
 Milestone M2. Design: Program Accounts, Character Records. Coordinate the devnet upgrade with net (the chain queue).
+- 2026-11-28 19:40 UTC: nutsa resumed the loan work at 82977e0 and corrected the concurrent migration batch retry. All ten targeted server tests pass with an isolated diagnostic fixture using a distinct field number. Current main gives both Heat and Forsworn Curse field number 2. C10 death-cause decoding is ambiguous until the sim lane assigns a distinct number. Local-validator and devnet acceptance remain open.
+- 2026-11-28 21:40 UTC: nutsa verified the independent standard build: 74 tests passed, including all eight Character v2 programme tests. The server still needs unique field numbers from sim and local acceptance remains open.
+- 2026-11-28 21:43 UTC: nutsa rechecked main be3eecd. In fields.json, 2 is shared by heat and forsworn, 3 by blight and lodestone_pull, and 4 by gloom and dark. Keep the established numbers and give the new fields distinct numbers before accepting the real server catalogue.

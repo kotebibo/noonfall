@@ -550,18 +550,30 @@ export class CharacterService {
   async #migrate(accounts: CharacterAccount[], what: string): Promise<string[]> {
     const v1: CharacterAccount[] = [];
     for (const account of accounts) if (await this.needsMigration(account)) v1.push(account);
+    const migrations = new Map(v1.map(({ asset }) => [migrateCharacterIx(this.programId, this.adapter.authority, asset), asset]));
     const signatures: string[] = [];
-    for (const batch of this.pack(v1.map((account) => migrateCharacterIx(this.programId, this.adapter.authority, account.asset)))) {
-      signatures.push(
-        await this.adapter.send(batch).catch((err) => {
-          // A migration sent before (by a retry) has landed: the account is v2 now.
-          if (isProgramError(err, "AlreadyMigrated")) return "";
+    for (const batch of this.pack([...migrations.keys()])) {
+      let pending = batch;
+      while (pending.length > 0) {
+        try {
+          signatures.push(await this.adapter.send(pending));
+          break;
+        } catch (err) {
+          if (isProgramError(err, "AlreadyMigrated")) {
+            // One concurrent migration can roll back the entire batch.
+            const current = await this.accounts(pending.map((ix) => migrations.get(ix)!));
+            const remaining = pending.filter((_, i) => (current[i]?.version ?? 0) < CHARACTER_VERSION);
+            if (remaining.length < pending.length) {
+              pending = remaining;
+              continue;
+            }
+          }
           throw refusalOf(err, `${what}: migrating v1 characters`);
-        }),
-      );
+        }
+      }
     }
     for (const account of v1) this.#log(`migrated ${account.asset.toBase58()} to Character v2`);
-    return signatures.filter((sig) => sig !== "");
+    return signatures;
   }
 
   /** Migrates one character to v2 if it is v1 (the authority pays). Returns the signatures. */

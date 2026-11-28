@@ -48,6 +48,10 @@ var _character_label: Label
 var _code_label: Label
 var _refusal_label: Label
 var _cards_box: VBoxContainer
+var _tether_row: HBoxContainer
+var _tether_label: Label
+var _tether_button: Button
+var _tether_bought: bool = false
 var _code_input: LineEdit
 var _rift_button: Button
 var _stake_button: Button
@@ -58,6 +62,7 @@ var _start_button: Button
 var _pool_view_button: Button
 var _pool_view: Control
 var _wallet_button: Button
+var _bell_panel: BellPanel
 
 
 func configure(mode: Mode) -> void:
@@ -155,6 +160,9 @@ func _build_ui() -> void:
 	title.add_theme_font_size_override("font_size", 24)
 	root.add_child(title)
 
+	_bell_panel = BellPanel.new()
+	root.add_child(_bell_panel)
+
 	_version_label = Label.new()
 	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_version_label.add_theme_font_size_override("font_size", 9)
@@ -205,6 +213,19 @@ func _build_ui() -> void:
 	_cards_box = VBoxContainer.new()
 	_cards_box.add_theme_constant_override("separation", 3)
 	root.add_child(_cards_box)
+
+	# The Tether (C4 M3, C15, T-105): bought by the leader at the Guild desk, 1,500 for the party.
+	_tether_row = HBoxContainer.new()
+	_tether_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_tether_row.add_theme_constant_override("separation", 6)
+	root.add_child(_tether_row)
+	_tether_label = Label.new()
+	_tether_label.add_theme_font_size_override("font_size", 11)
+	_tether_row.add_child(_tether_label)
+	_tether_button = Button.new()
+	_tether_button.text = "Buy the Tether (1,500)"
+	_tether_button.pressed.connect(_buy_tether)
+	_tether_row.add_child(_tether_button)
 
 	_ready_button = Button.new()
 	_ready_button.text = "Ready"
@@ -260,6 +281,7 @@ func _show_entry() -> void:
 
 func _set_lobby_controls_visible(in_lobby: bool) -> void:
 	_cards_box.visible = in_lobby
+	_tether_row.visible = in_lobby
 	_ready_button.visible = in_lobby
 	_start_button.visible = in_lobby and _is_host()
 	if in_lobby:
@@ -589,6 +611,39 @@ func _on_lobby_changed(players: Array[Dictionary], host: int) -> void:
 	_refusal_label.text = ""
 	_redraw_cards(players)
 	_start_button.visible = _is_host()
+	_show_tether(players.size())
+
+
+## The room's Tether: the relay's lobby frame carries `tether` (C4 M3), read from the client
+## once it keeps it (net); until then the purchase this screen made is what it shows.
+func _show_tether(members: int) -> void:
+	var tethered := _tether_bought
+	if _client != null and _client.get("tether") is bool:
+		tethered = bool(_client.get("tether"))
+	if members <= 1:
+		_tether_label.text = "Solo: no Tether needed"
+		_tether_button.visible = false
+		return
+	var share := 1500 / members
+	_tether_label.text = "Tethered: the party starts together" if tethered else "Untethered: %s each to start together" % CityItems.shards(share)
+	_tether_label.modulate = Color(0.61, 0.81, 0.35) if tethered else Color(1, 1, 1)
+	_tether_button.visible = not tethered and _is_host()
+
+
+func _buy_tether() -> void:
+	_tether_button.disabled = true
+	var res: Dictionary = await CityService.act("POST", "/api/rooms/%s/tether" % _room_code)
+	if not is_inside_tree():
+		return
+	_tether_button.disabled = false
+	if bool(res["ok"]):
+		_tether_bought = true
+		_refusal_label.text = ""
+	else:
+		var r: Dictionary = res["refusal"]
+		_refusal_label.text = "Member %d is short by %s shards." % [int(r["slot"]) + 1, CityItems.shards(int(r.get("need", 0)))] 			if String(res["error"]) == "short" and r.has("slot") else CityService.words(res)
+	if _client != null:
+		_show_tether(_client.lobby.size())
 
 
 func _redraw_cards(players: Array[Dictionary]) -> void:
@@ -661,6 +716,10 @@ func _on_failed(reason: String) -> void:
 func _on_refused(reason: String) -> void:
 	_refusal = reason
 	_refusal_label.text = "Refused: " + reason
+	if reason == "gate":
+		# C4 as amended: a Bell room starts only while its gate is open; the room stays a lobby.
+		_refusal_label.text = "The gate is shut. This party descends at the next Bell, when its gate opens."
+		Sound.ui("error")
 	# The relay keeps the room a lobby on a refusal; let the player try again or leave.
 	if _ready_button.button_pressed:
 		_ready_button.set_pressed_no_signal(false)

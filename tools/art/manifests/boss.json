@@ -2,112 +2,112 @@
  "boss/hoarfang_charge": {
   "fps": 10,
   "frame": [
-   64,
-   64
+   128,
+   128
   ],
   "frames": 4,
   "loop": false,
   "pivot": [
-   32,
-   61
+   64,
+   123
   ],
   "rows": 3
  },
  "boss/hoarfang_cleave": {
   "fps": 10,
   "frame": [
-   64,
-   64
+   128,
+   128
   ],
   "frames": 6,
   "loop": false,
   "pivot": [
-   32,
-   61
+   64,
+   123
   ],
   "rows": 3
  },
  "boss/hoarfang_death": {
   "fps": 8,
   "frame": [
-   64,
-   64
+   128,
+   128
   ],
   "frames": 8,
   "loop": false,
   "pivot": [
-   32,
-   61
+   64,
+   123
   ],
   "rows": 1
  },
  "boss/hoarfang_howl": {
   "fps": 8,
   "frame": [
-   64,
-   64
+   128,
+   128
   ],
   "frames": 6,
   "loop": false,
   "pivot": [
-   32,
-   61
+   64,
+   123
   ],
   "rows": 1
  },
  "boss/hoarfang_icefall": {
   "fps": 8,
   "frame": [
-   64,
-   64
+   128,
+   128
   ],
   "frames": 4,
   "loop": false,
   "pivot": [
-   32,
-   61
+   64,
+   123
   ],
   "rows": 1
  },
  "boss/hoarfang_idle": {
   "fps": 6,
   "frame": [
-   64,
-   64
+   128,
+   128
   ],
   "frames": 4,
   "loop": true,
   "pivot": [
-   32,
-   61
+   64,
+   123
   ],
   "rows": 3
  },
  "boss/hoarfang_stagger": {
   "fps": 6,
   "frame": [
-   64,
-   64
+   128,
+   128
   ],
   "frames": 2,
   "loop": true,
   "pivot": [
-   32,
-   61
+   64,
+   123
   ],
   "rows": 1
  },
  "boss/hoarfang_walk": {
   "fps": 8,
   "frame": [
-   64,
-   64
+   128,
+   128
   ],
   "frames": 6,
   "loop": true,
   "pivot": [
-   32,
-   61
+   64,
+   123
   ],
   "rows": 3
  }

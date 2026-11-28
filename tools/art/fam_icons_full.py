@@ -1,5 +1,5 @@
 """The rest of the icons, 16x16: every essence and essence skill, relics, consumables and tools, equipment by
-family and tier, the Mender and Caster, the six races, currency and status effects.
+family and tier, the Mender and Caster, the six races, currency, status effects, traps and the warden's rolls.
 
 The drawing lives in tools/art/iconset/ (kit.py is the toolkit; one module per group). Each icon is
 game/assets/sprites/icons/<id>.png, listed in the manifest as icons/<id>.
@@ -19,10 +19,11 @@ from pixel import canvas
 from sheet import Sheet
 from style import DEEP, SLATE, Family
 
-MODULES = ["essences", "skills", "relics", "items", "equipment", "status", "people"]
+MODULES = ["essences", "skills", "relics", "items", "equipment", "status", "people", "hazards"]
 TITLES = {
     "essences": "Essences", "skills": "Essence skills", "relics": "Relics", "items": "Consumables and tools",
     "equipment": "Equipment by family and tier", "status": "Status effects", "people": "Classes, races and currency",
+    "hazards": "Traps, the pitfall, the warden's rolls and the riftkey",
 }
 
 

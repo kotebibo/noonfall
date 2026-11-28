@@ -295,5 +295,344 @@
       ]
     },
     "mechanic": "corrode"
+  },
+  "cairn_golem": {
+    "number": 8,
+    "name": "Cairn Golem Essence",
+    "grade": 8,
+    "kind": "normal",
+    "colours": [
+      "brown"
+    ],
+    "line": {
+      "WGT": 10,
+      "BON": 4,
+      "PR": 1,
+      "PAIN": 4,
+      "AGI": -4,
+      "FLX": -4
+    },
+    "passive": {
+      "id": "cairn_hide",
+      "skill": "cairn_hide",
+      "kind": "resist",
+      "taken": {
+        "slashing": 85,
+        "piercing": 85,
+        "blunt": 115
+      }
+    },
+    "actives": {
+      "brown": [
+        {
+          "id": "pin",
+          "skill": "pin",
+          "kind": "hold",
+          "cost": 25,
+          "cooldown": 600,
+          "range": 96,
+          "arc": 21,
+          "ticks": 150,
+          "status": "pin"
+        }
+      ]
+    },
+    "mechanic": "control"
+  },
+  "gravefiend": {
+    "number": 9,
+    "name": "Gravefiend Essence",
+    "grade": 8,
+    "kind": "normal",
+    "colours": [
+      "black"
+    ],
+    "line": {
+      "REG": 1,
+      "BON": 3,
+      "RES_DARK": 6,
+      "PAIN": 6,
+      "STR": 2,
+      "RES_HOLY": -8,
+      "RST": -2
+    },
+    "passive": {
+      "id": "grave_mending",
+      "skill": "grave_mending",
+      "kind": "mending",
+      "hp": 1,
+      "every": 240
+    },
+    "actives": {
+      "black": [
+        {
+          "id": "raise_ghouls",
+          "skill": "raise_ghouls",
+          "kind": "summon",
+          "cost": 25,
+          "cooldown": 600,
+          "count": 2,
+          "ticks": 300,
+          "hp": 40,
+          "speed": 72,
+          "damage": 4,
+          "every": 30,
+          "reach": 160,
+          "kind_id": "raised_ghoul"
+        }
+      ]
+    },
+    "mechanic": "summon"
+  },
+  "orc_shaman": {
+    "number": 10,
+    "name": "Orc Shaman Essence",
+    "grade": 8,
+    "kind": "normal",
+    "colours": [
+      "yellow"
+    ],
+    "line": {
+      "SOUL": 3,
+      "MR": 1,
+      "FSP": 6,
+      "MSN": 4,
+      "AGI": -3,
+      "CUT": -3
+    },
+    "passive": {
+      "id": "spirit_drum",
+      "skill": "spirit_drum",
+      "kind": "drum",
+      "range": 96,
+      "stamina_pct": 110
+    },
+    "actives": {
+      "yellow": [
+        {
+          "id": "warding_chant",
+          "skill": "warding_chant",
+          "kind": "ward",
+          "cost": 25,
+          "cooldown": 600,
+          "range": 128,
+          "ticks": 150,
+          "status": "warded"
+        }
+      ]
+    },
+    "mechanic": "buff"
+  },
+  "saurian_scout": {
+    "number": 11,
+    "name": "Saurian Scout Essence",
+    "grade": 8,
+    "kind": "normal",
+    "colours": [
+      "orange"
+    ],
+    "line": {
+      "VIS": 8,
+      "AGI": 3,
+      "SIX": 6,
+      "FLX": 4,
+      "RES_POISON": 4,
+      "RES_COLD": -8,
+      "BON": -2
+    },
+    "passive": {
+      "id": "marshfoot",
+      "skill": "marshfoot",
+      "kind": "terrain",
+      "slow_pct": 50
+    },
+    "actives": {
+      "orange": [
+        {
+          "id": "heat_sight",
+          "skill": "heat_sight",
+          "kind": "sense",
+          "cost": 20,
+          "cooldown": 600,
+          "ticks": 180,
+          "range": 192
+        }
+      ]
+    },
+    "mechanic": "reveal"
+  },
+  "mimic": {
+    "number": 12,
+    "name": "Mimic Essence",
+    "grade": 7,
+    "kind": "normal",
+    "colours": [
+      "gold"
+    ],
+    "line": {
+      "SIX": 14,
+      "LCK": 5,
+      "FSP": -4
+    },
+    "passive": {
+      "id": "mimic_glint",
+      "kind": "shard_glint",
+      "radius": 240,
+      "share_pct": 30,
+      "skill": "mimic_glint"
+    },
+    "actives": {
+      "gold": [
+        {
+          "id": "hidden_hold",
+          "kind": "stash",
+          "cost": 20,
+          "cooldown": 300,
+          "channel": 30,
+          "slots": 8,
+          "kg": 10,
+          "skill": "hidden_hold"
+        }
+      ]
+    },
+    "mechanic": "glint"
+  },
+  "hollow_mail": {
+    "number": 13,
+    "name": "Hollow Mail Essence",
+    "grade": 8,
+    "kind": "normal",
+    "colours": [
+      "blue"
+    ],
+    "line": {
+      "PR": 2,
+      "BON": 3,
+      "WGT": 6,
+      "END": 4,
+      "FLX": -8,
+      "COG": -2
+    },
+    "passive": {
+      "id": "bloodless",
+      "kind": "half_dots",
+      "pct": 50,
+      "skill": "bloodless"
+    },
+    "actives": {
+      "blue": [
+        {
+          "id": "rewind",
+          "kind": "rewind_gear",
+          "cost": 25,
+          "cooldown": 600,
+          "every": 300,
+          "keep": 4,
+          "skill": "rewind"
+        }
+      ]
+    },
+    "mechanic": "rewind"
+  },
+  "charnel_golem": {
+    "number": 14,
+    "name": "Charnel Golem Essence",
+    "grade": 7,
+    "kind": "normal",
+    "colours": [
+      "red"
+    ],
+    "line": {
+      "BON": 5,
+      "PAIN": 6,
+      "STR": 1,
+      "WGT": 2,
+      "RES_POISON": 2,
+      "COG": -1
+    },
+    "passive": {
+      "id": "acid_blood",
+      "kind": "acid_reflect",
+      "damage": 3,
+      "every": 30,
+      "skill": "acid_blood"
+    },
+    "actives": {
+      "red": [
+        {
+          "id": "flesh_burst",
+          "kind": "burst_self",
+          "cost": 20,
+          "cooldown": 450,
+          "hp_pct": 10,
+          "radius": 48,
+          "damage_pct": 150,
+          "threat_mult": 2,
+          "skill": "flesh_burst"
+        }
+      ]
+    },
+    "mechanic": "burst"
+  },
+  "ossuary_knight": {
+    "number": 15,
+    "name": "Ossuary Knight Essence",
+    "grade": 7,
+    "kind": "normal",
+    "colours": [
+      "red",
+      "white",
+      "grey"
+    ],
+    "line": {
+      "AGI": 5,
+      "CUT": 4,
+      "END": 4,
+      "FLX": -2
+    },
+    "passive": {
+      "id": "bloodless",
+      "kind": "half_dots",
+      "pct": 50,
+      "skill": "bloodless"
+    },
+    "actives": {
+      "red": [
+        {
+          "id": "leech_strike",
+          "kind": "leech",
+          "cost": 30,
+          "cooldown": 600,
+          "ticks": 240,
+          "pct": 10,
+          "cap": 20,
+          "skill": "leech_strike"
+        }
+      ],
+      "white": [
+        {
+          "id": "marrow_lance",
+          "kind": "lance",
+          "cost": 20,
+          "cooldown": 300,
+          "length": 80,
+          "width": 12,
+          "damage_pct": 160,
+          "skill": "marrow_lance"
+        }
+      ],
+      "grey": [
+        {
+          "id": "bone_ward",
+          "kind": "ward_next",
+          "cost": 20,
+          "cooldown": 450,
+          "ticks": 150,
+          "pct": 30,
+          "skill": "bone_ward"
+        }
+      ]
+    },
+    "mechanic": "duel"
   }
 }

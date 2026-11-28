@@ -9,6 +9,15 @@ outline) nor for a telegraph (flat fills drawn by code). Danger red (SIGNAL) is 
 Directional effects face right with the pivot at the caster. Rings and bursts are centred. Sizes follow the
 notes: a 90 degree cone of 72 px reach is drawn 72 px long.
 
+Effects that belong to the boss's body (a swing, a dash's trail, a landing, a cast around him) are drawn at the
+boss's own scale, Z (2 for a rift warden at 128 px, 1.5 for a lord at 192 px; see body()): every size below is in
+design pixels and the drawing kit samples it at Z times the resolution, so the effect keeps the one-pixel
+outline while it grows with the body. A swing's reach follows the bigger body as the simulation will (the lead's
+rule with T-140: a shape measured from the boss's centre grows by his radius increase, RADIUS below), its band
+grows by Z, and it carries radius_px (its drawn reach) so the game fits it to the reach the simulation gives
+(FxLayer._scale). Areas set by the room (a ring across the hall, a circle under a delver, a circle struck ahead of
+him) stay at Z = 1.
+
 The effect map is game/assets/sprites/fx/map_bosses.json (see the brief for its keys).
 """
 
@@ -17,11 +26,13 @@ from __future__ import annotations
 import json
 import math
 
+from contextlib import contextmanager
+
 import numpy as np
 
 import pixel
 import style
-from pixel import canvas, disc_mask, outline, rng, shift
+from pixel import outline, rng, shift
 from sheet import Sheet, BG_SNOW
 from style import (BARK, BRICK, DEEP, EMBER, FAIR, FLAME, FROST, GOBLIN, ICE, INK, IRON, LANTERN, LEATHER, MAROON,
                    PINE, RIME, SLATE, SOUL_DARK, SOUL_LIGHT, STEEL, TAN, VENOM, WHITE, SPRITES)
@@ -31,6 +42,57 @@ STRIPS: dict[str, tuple[np.ndarray, int, int, dict]] = {}
 MAP: dict[str, dict] = {}
 GROUPS: dict[str, list[str]] = {}
 _GROUP = "misc"
+
+# ------------------------------------------------------------------ the scale of the effect being drawn
+Z = 1.0
+WARDEN_Z = 2.0  # the rift wardens: 64 px designs drawn into 128 px frames
+LORD_Z = 1.5  # the lords: 128 px designs drawn into 192 px frames
+
+# Each boss's radius at its old size and the one suggested at its new size (tools/art/boss_lineup.py
+# --footprints, sent to sim with T-140; only Hoarfang's old radius is in game/data, the others are measured
+# from the old art the same way). A shape measured from his centre grows by the difference.
+RADIUS = {
+    "hoarfang": (16, 31), "grusk": (13, 22), "halrec": (11, 19), "veyran": (10, 17), "foreman": (13, 22),
+    "ferrun": (14, 23), "orc_warchief": (12, 19), "hael": (13, 22), "ocul": (13, 22), "likeness": (9, 15),
+    "last_vigil": (9, 15), "morrowgrim": (32, 42), "hollowmaw": (44, 57), "vhal": (25, 32), "curator": (19, 24),
+    "mute_sovereign": (21, 27), "leagueswallow": (42, 54), "nightfather": (25, 31), "dawnkeeper": (19, 24),
+}
+
+
+def reach(boss, r):
+    """A reach measured from the boss's centre at his new size (output pixels)."""
+    old, new = RADIUS[boss]
+    return r + (new - old)
+
+
+def swing(boss, z, n, r, hw_deg, thick, pal, **kw):
+    """A boss's swing at his new size: the reach grown by his radius increase, the band by z (at most 60% of the
+    reach). Returns frames, pivot and the design reach for add(area=...); call inside body(z)."""
+    R = reach(boss, r) / z
+    fr, pv = swing_frames(n, R, hw_deg, min(thick, 0.6 * R), pal, **kw)
+    return fr, pv, R
+
+
+@contextmanager
+def body(z):
+    """Draw what follows at the body scale z (see the module notes)."""
+    global Z
+    old = Z
+    Z = float(z)
+    try:
+        yield
+    finally:
+        Z = old
+
+
+def canvas(w, h, color=pixel.CLEAR):
+    """A canvas of w x h design pixels: round(w * Z) x round(h * Z) pixels."""
+    return pixel.canvas(int(round(w * Z)), int(round(h * Z)), color)
+
+
+def dims(a):
+    """A canvas's size in design pixels."""
+    return a.shape[1] / Z, a.shape[0] / Z
 
 # ------------------------------------------------------------------ palettes: (rim light, edge, mid, dark core)
 PAL = {
@@ -53,8 +115,10 @@ PAL = {
 
 # ------------------------------------------------------------------ drawing kit
 def grid(w, h, cx, cy):
-    yy, xx = np.mgrid[0:h, 0:w]
-    dx, dy = xx + 0.5 - cx, yy + 0.5 - cy
+    """Distance, angle and offsets from (cx, cy) at every pixel of a w x h (design) canvas, in design pixels."""
+    W, H = int(round(w * Z)), int(round(h * Z))
+    yy, xx = np.mgrid[0:H, 0:W]
+    dx, dy = (xx + 0.5) / Z - cx, (yy + 0.5) / Z - cy
     return np.hypot(dx, dy), np.arctan2(dy, dx), dx, dy
 
 
@@ -66,7 +130,7 @@ def erosion_depth(mask):
     d = np.full(mask.shape, 99, dtype=int)
     cur = mask.copy()
     k = 0
-    while cur.any() and k < 16:
+    while cur.any() and k < int(16 * Z):
         er = pixel.erode(cur)
         d[cur & ~er] = k
         cur = er
@@ -80,6 +144,7 @@ def paint(a, mask, pal, mid_w=2):
         return
     hi, edge, mid, core = pal
     d = erosion_depth(mask)
+    mid_w = mid_w if Z == 1.0 else max(1, int(round(mid_w * Z)))
     a[mask & (d >= 1 + mid_w)] = core
     a[mask & (d >= 1) & (d < 1 + mid_w)] = mid
     rim = mask & (d == 0)
@@ -96,16 +161,23 @@ def thin(a, level):
     """Chunky dissolve: erase 3x3 blocks (level 1 keeps all, 0 none), never a pixel-level dither."""
     h, w = a.shape[:2]
     gy, gx = np.mgrid[0:h, 0:w]
-    hsh = ((gx // 3) * 73856093 ^ (gy // 3) * 19349663) % 100 / 100.0
+    b = 3 if Z == 1.0 else int(round(3 * Z * 0.8))
+    hsh = ((gx // b) * 73856093 ^ (gy // b) * 19349663) % 100 / 100.0
     out = a.copy()
     out[hsh >= level] = 0
     return out
 
 
 def put(a, x, y, c):
-    x, y = int(round(x)), int(round(y))
-    if 0 <= x < a.shape[1] and 0 <= y < a.shape[0]:
-        a[y, x] = c
+    """One design pixel: a block of round(Z) pixels at the body scale."""
+    if Z == 1.0:
+        x, y = int(round(x)), int(round(y))
+        if 0 <= x < a.shape[1] and 0 <= y < a.shape[0]:
+            a[y, x] = c
+        return
+    n = max(1, int(round(Z)))
+    x0, y0 = int(round(x * Z)), int(round(y * Z))
+    a[max(0, y0):max(0, y0 + n), max(0, x0):max(0, x0 + n)] = c
 
 
 def line(a, x0, y0, x1, y1, c, thick=1):
@@ -132,13 +204,13 @@ def line(a, x0, y0, x1, y1, c, thick=1):
 
 def blob(a, cx, cy, r, pal, mid_w=1):
     w, h = a.shape[1], a.shape[0]
-    paint(a, disc_mask(w, h, cx, cy, r), pal, mid_w)
+    paint(a, pixel.disc_mask(w, h, cx * Z, cy * Z, r * Z), pal, mid_w)
 
 
 def chunk(a, cx, cy, r, pal):
     """A small angular rock or shard: a diamond or a disc, rim lit."""
     h, w = a.shape[:2]
-    m = disc_mask(w, h, cx, cy, r)
+    m = pixel.disc_mask(w, h, cx * Z, cy * Z, r * Z)
     paint(a, m, pal, 1)
 
 
@@ -171,7 +243,7 @@ def swing_frames(n, r, hw_deg, thick, pal, ribs=0, curve=0.06, fleck=None, margi
         cx = w - r - margin - 2 + 0.0
         cx = r * (-math.cos(hw)) + 4
     frames = []
-    g = rng(r * 7 + hw_deg)
+    g = rng(int(round(r * 7 + hw_deg)))
     for f in range(n):
         head_p = min(1.0, (f + 1) / max(1, n - 2))
         tail_p = max(0.0, (f - 1) / max(1, n - 1)) * 0.85
@@ -269,6 +341,7 @@ def shards(a, cx, cy, n, r0, r1, pal, seed, size=1.5, rot=0.0):
 def beam_frames(n, w, h, pal, wobble=1.0, core=None):
     """A tileable horizontal beam: pivot at the origin (left middle)."""
     frames = []
+    assert Z == 1.0, "beams follow the line the game gives them; draw them at Z = 1"
     for f in range(n):
         a = canvas(w, h)
         yy, xx = np.mgrid[0:h, 0:w]
@@ -297,9 +370,17 @@ def eye(a, cx, cy, pal, w=5, h=3):
 
 
 # ------------------------------------------------------------------ registration
-def add(name, frames, fps=14, loop=False, pivot=None, **meta):
+def add(name, frames, fps=14, loop=False, pivot=None, area=None, **meta):
+    """Register a strip. pivot and area (the drawn radius of an area effect, giving radius_px) are in design
+    pixels and are scaled by Z here."""
     fw, fh = frames[0].shape[1], frames[0].shape[0]
+    if pivot is not None and Z != 1.0:
+        pivot = (min(fw - 1, int(round(pivot[0] * Z))), min(fh - 1, int(round(pivot[1] * Z))))
     pivot = pivot or (fw // 2, fh // 2)
+    if area is not None:
+        meta["radius_px"] = int(round(area * Z))
+    if Z != 1.0:
+        meta["body_scale"] = Z  # drawn at the boss's scale (tools: the attack previews)
     STRIPS[name] = (style.strip(frames), len(frames), fps, dict(frame=(fw, fh), loop=loop, pivot=pivot, meta=meta))
     GROUPS.setdefault(_GROUP, []).append(name)
 
@@ -335,13 +416,16 @@ def landing(n=5, r=28, pal="earth", seed=1):
 # ================================================================== BOSS EFFECTS
 def hoarfang():
     group("hoarfang")
-    fr, pv = swing_frames(5, 72, 45, 20, PAL["steel"], curve=0.07, fleck=RIME)
-    add("hoarfang_cleave", fr, 16, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv, R = swing("hoarfang", WARDEN_Z, 5, 72, 45, 20, PAL["steel"], curve=0.07, fleck=RIME)
+        add("hoarfang_cleave", fr, 16, pivot=pv, area=R)
     key("boss:hoarfang:cleave", cast=fxid("hoarfang_cleave"), anchor="caster", rotate=True)
 
     # Charge: a dust and ice trail behind him, pivot at his front edge on the right
     fr = []
     W, H = 72, 44
+    _z = body(WARDEN_Z)
+    _z.__enter__()
     for f in range(5):
         a = canvas(W, H)
         g = rng(11 + f)
@@ -362,6 +446,7 @@ def hoarfang():
             a = thin(a, 0.3 * (f - 2))
         fr.append(a)
     add("hoarfang_charge_dust", fr, 16, pivot=(W - 1, H // 2))
+    _z.__exit__(None, None, None)
     key("boss:hoarfang:charge", travel=fxid("hoarfang_charge_dust"), anchor="caster", rotate=True,
         note="trail drawn behind the dash, 32 px wide, pivot at his front")
 
@@ -375,8 +460,9 @@ def hoarfang():
     key("monster:yeti:attack2", impact=fxid("frost_slam"), anchor="ground", note="Frost Slam, circle 40 px")
     key("boss:curator:frost_slam", impact=fxid("frost_slam"), anchor="caster")
 
-    fr, pv = landing(5, 30, "cold", 5)
-    add("landing_dust_cold", fr, 14, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv = landing(5, 30, "cold", 5)
+        add("landing_dust_cold", fr, 14, pivot=pv)
     key("boss:hoarfang:howl", cast=fxid("landing_dust_cold"), impact="fx/howl_ring", anchor="caster",
         note="leap landing dust, then the existing howl_ring")
     key("boss:hoarfang:icefall", reuse="fx/icefall_impact", travel="fx/icefall_shard", anchor="ground")
@@ -385,8 +471,9 @@ def hoarfang():
 
 def warchief():
     group("warchief")
-    fr, pv = swing_frames(5, 48, 75, 15, PAL["steel"], curve=0.1, fleck=RIME)
-    add("orc_warchief_cleave", fr, 16, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv, R = swing("orc_warchief", WARDEN_Z, 5, 48, 75, 15, PAL["steel"], curve=0.1, fleck=RIME)
+        add("orc_warchief_cleave", fr, 16, pivot=pv, area=R)
     key("boss:orc_warchief:cleave", cast=fxid("orc_warchief_cleave"), anchor="caster", rotate=True)
 
     def cracks(a, f, cx, cy, front):
@@ -426,6 +513,8 @@ def warchief():
 
     # loom: the body swells; two outlines expanding off it
     fr = []
+    _z = body(WARDEN_Z)
+    _z.__enter__()
     for f in range(4):
         a = canvas(72, 72)
         c = 36
@@ -436,13 +525,15 @@ def warchief():
             paint(a, m, PAL["earth"], 1)
         fr.append(finish(a))
     add("orc_warchief_loom", fr, 8, loop=True, pivot=(36, 50))
+    _z.__exit__(None, None, None)
     key("boss:orc_warchief:loom", cast=fxid("orc_warchief_loom"), anchor="caster")
 
 
 def grusk():
     group("grusk")
-    fr, pv = swing_frames(5, 64, 60, 20, PAL["cold"], curve=0.08, fleck=WHITE)
-    add("grusk_sweep", fr, 16, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv, R = swing("grusk", WARDEN_Z, 5, 64, 60, 20, PAL["cold"], curve=0.08, fleck=WHITE)
+        add("grusk_sweep", fr, 16, pivot=pv, area=R)
     key("boss:grusk:sweep", cast=fxid("grusk_sweep"), anchor="caster", rotate=True)
 
     fr, pv = wave_frames(6, 0, 40, PAL["cold"], band=10, sparks=(6, WHITE),
@@ -460,8 +551,8 @@ def grusk():
     for f, a in enumerate(fr):
         b = a.copy()
         if f < 4:
-            cc = a.shape[0] / 2
-            extra = canvas(*a.shape[:2][::-1])
+            cc = dims(a)[1] / 2
+            extra = canvas(*dims(a))
             blob(extra, cc, cc, 40 * (1 - f * 0.18), PAL["cold"], 3)
             extra = finish(extra)
             b = pixel.blend(extra, a, 0, 0) if False else extra
@@ -490,8 +581,9 @@ def grusk():
 
 def last_vigil():
     group("last_vigil")
-    fr, pv = swing_frames(5, 72, 45, 20, PAL["steel"], curve=0.07, fleck=SOUL_LIGHT)
-    add("last_vigil_cut", fr, 16, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv, R = swing("last_vigil", WARDEN_Z, 5, 72, 45, 20, PAL["steel"], curve=0.07, fleck=SOUL_LIGHT)
+        add("last_vigil_cut", fr, 16, pivot=pv, area=R)
     key("boss:last_vigil:cut", cast=fxid("last_vigil_cut"), anchor="caster", rotate=True)
 
     fr, pv = wave_frames(5, 0, 32, PAL["steel"], band=9, sparks=(5, WHITE))
@@ -500,6 +592,8 @@ def last_vigil():
 
     fr = []
     W, H = 80, 40
+    _z = body(WARDEN_Z)
+    _z.__enter__()
     for f in range(5):
         a = canvas(W, H)
         g = rng(61 + f)
@@ -515,13 +609,14 @@ def last_vigil():
             a = thin(a, 0.3 * (f - 2))
         fr.append(a)
     add("last_vigil_lunge", fr, 16, pivot=(W - 1, H // 2))
+    _z.__exit__(None, None, None)
     key("boss:last_vigil:lunge", travel=fxid("last_vigil_lunge"), anchor="caster", rotate=True)
 
     key("boss:last_vigil:lance", travel="fx/last_vigil_lance", reuse="fx/last_vigil_lance", anchor="line")
 
     def bell(a, f, cx, cy, front):
         if f < 3:  # an inner echo ring at the 48 px edge
-            r, _, _, _ = grid(a.shape[1], a.shape[0], cx, cy)
+            r, _, _, _ = grid(*dims(a), cx, cy)
             m = (r <= 48) & (r >= 45 - f)
             paint(a, m, PAL["dark"], 1)
     fr, pv = wave_frames(7, 48, 128, PAL["dark"], band=20, disc0=False, extra=bell, sparks=(8, SOUL_LIGHT))
@@ -537,8 +632,9 @@ def ferrun():
         g = rng(120 + f)
         for k in range(5):
             put(a, cx + 22 + g.random() * 40 + f * 3, cy + (g.random() - 0.5) * 70, FLAME)
-    fr, pv = swing_frames(5, 64, 45, 22, PAL["steel"], curve=0.06, fleck=FLAME, fx_extra=sparks)
-    add("ferrun_hammer", fr, 16, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv, R = swing("ferrun", WARDEN_Z, 5, 64, 45, 22, PAL["steel"], curve=0.06, fleck=FLAME, fx_extra=sparks)
+        add("ferrun_hammer", fr, 16, pivot=pv, area=R)
     key("boss:ferrun:hammer", cast=fxid("ferrun_hammer"), anchor="caster", rotate=True)
 
     def anvil(a, f, cx, cy, front):
@@ -555,6 +651,8 @@ def ferrun():
     # lodestar: the hum, arcs drawn inward to him
     fr = []
     S = 140
+    _z = body(WARDEN_Z)
+    _z.__enter__()
     for f in range(5):
         a = canvas(S, S)
         c = S / 2
@@ -577,6 +675,7 @@ def ferrun():
         blob(a, c, c, 6 + (f % 2), PAL["steel"])
         fr.append(finish(a))
     add("ferrun_lodestar", fr, 12, pivot=(S // 2, S // 2))
+    _z.__exit__(None, None, None)
     key("boss:ferrun:lodestar", cast=fxid("ferrun_lodestar"), anchor="caster", note="the pull towards him, 42 ticks")
 
     fr = []
@@ -591,15 +690,17 @@ def ferrun():
         fr.append(finish(a) if f < 2 else thin(finish(a), 0.4))
     add("ferrun_rivet_impact", fr, 16, pivot=(12, 12))
     key("boss:ferrun:volley", travel="fx/ferrun_rivet", impact=fxid("ferrun_rivet_impact"), anchor="line")
-    fr, pv = landing(5, 30, "earth", 8)
-    add("landing_dust", fr, 14, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv = landing(5, 30, "earth", 8)
+        add("landing_dust", fr, 14, pivot=pv)
     key("boss:ferrun:leap", impact=fxid("landing_dust"), anchor="ground")
 
 
 def hael():
     group("hael")
-    fr, pv = swing_frames(5, 72, 45, 20, PAL["ash"], curve=0.06, fleck=RIME)
-    add("hael_strike", fr, 16, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv, R = swing("hael", WARDEN_Z, 5, 72, 45, 20, PAL["ash"], curve=0.06, fleck=RIME)
+        add("hael_strike", fr, 16, pivot=pv, area=R)
     key("boss:hael:strike", cast=fxid("hael_strike"), anchor="caster", rotate=True)
 
     fr, pv = beam_frames(4, 32, 24, PAL["dark"])
@@ -648,15 +749,18 @@ def ocul():
            "draining": PAL["dark"], "mirror": PAL["poison"], "stilling": PAL["ash"], "lash": PAL["blood"]}
     # eight eye glyphs in a row: the eye opens before each attack
     cells = []
-    for name, pal in EYE.items():
-        a = canvas(16, 12)
-        eye(a, 8, 6, pal, 6, 3)
-        cells.append(finish(a))
-    add("ocul_eyes", cells, 1, pivot=(8, 6))
+    with body(WARDEN_Z):
+        for name, pal in EYE.items():
+            a = canvas(16, 12)
+            eye(a, 8, 6, pal, 6, 3)
+            cells.append(finish(a))
+        add("ocul_eyes", cells, 1, pivot=(8, 6))
     key("boss:ocul:eyes", reuse=fxid("ocul_eyes"), note="8 cells in order: warding, searing, blinking, stone_gaze, draining, mirror, stilling, lash")
 
     # warding: a half dome in front of him (hits from the front 180 deg deal half)
     fr = []
+    _z = body(WARDEN_Z)
+    _z.__enter__()
     for f in range(4):
         a = canvas(44, 76)
         c, cy = 6, 38
@@ -667,6 +771,7 @@ def ocul():
         put(a, c + 31, cy - 9 + f * 2, WHITE)
         fr.append(finish(a))
     add("ocul_warding", fr, 8, loop=True, pivot=(6, 38))
+    _z.__exit__(None, None, None)
     key("boss:ocul:warding", cast=fxid("ocul_warding"), anchor="caster", rotate=True, note="looping while the 300 ticks last")
 
     fr, pv = wave_frames(5, 0, 24, PAL["fire"], band=9, sparks=(5, FLAME))
@@ -728,6 +833,8 @@ def ocul():
 
     # mirror: the green glass ring flares and shows two images
     fr = []
+    _z = body(WARDEN_Z)
+    _z.__enter__()
     for f in range(5):
         a = canvas(56, 56)
         c = 28
@@ -739,6 +846,7 @@ def ocul():
         shards(a, c, c, 6, rad - 2, rad + 8, PAL["poison"], 700 + f, 1.8)
         fr.append(finish(a) if f < 4 else thin(finish(a), 0.45))
     add("ocul_mirror", fr, 12, pivot=(28, 28))
+    _z.__exit__(None, None, None)
     key("boss:ocul:mirror", cast=fxid("ocul_mirror"), anchor="caster")
 
     # stilling: the court goes quiet, rings drawn inward
@@ -746,20 +854,24 @@ def ocul():
     add("ocul_stilling", fr, 10, pivot=pv)
     key("boss:ocul:stilling", cast=fxid("ocul_stilling"), anchor="caster", note="the court; game scales to it")
 
-    fr, pv = swing_frames(5, 56, 45, 14, PAL["fire"], curve=0.08, fleck=FLAME)
-    add("ocul_lash", fr, 16, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv, R = swing("ocul", WARDEN_Z, 5, 56, 45, 14, PAL["fire"], curve=0.08, fleck=FLAME)
+        add("ocul_lash", fr, 16, pivot=pv, area=R)
     key("boss:ocul:lash", cast=fxid("ocul_lash"), anchor="caster", rotate=True)
     key("boss:ocul:blinking_eye", reuse=fxid("ocul_eyes"))
 
 
 def morrowgrim():
     group("morrowgrim")
-    fr, pv = swing_frames(5, 56, 60, 18, PAL["shadow"], ribs=3, curve=0.08, fleck=ICE)
-    add("morrowgrim_rake", fr, 16, pivot=pv)
+    with body(LORD_Z):
+        fr, pv, R = swing("morrowgrim", LORD_Z, 5, 56, 60, 18, PAL["shadow"], ribs=3, curve=0.08, fleck=ICE)
+        add("morrowgrim_rake", fr, 16, pivot=pv, area=R)
     key("boss:morrowgrim:rake", cast=fxid("morrowgrim_rake"), anchor="caster", rotate=True)
 
     fr = []
     W, H = 100, 40
+    _z = body(LORD_Z)
+    _z.__enter__()
     for f in range(5):
         a = canvas(W, H)
         g = rng(31 + f)
@@ -776,6 +888,7 @@ def morrowgrim():
             a = thin(a, 0.3 * (f - 2))
         fr.append(a)
     add("morrowgrim_lope", fr, 16, pivot=(W - 1, H // 2))
+    _z.__exit__(None, None, None)
     key("boss:morrowgrim:lope", travel=fxid("morrowgrim_lope"), anchor="caster", rotate=True)
 
     def wisps(a, f, cx, cy, front):
@@ -808,23 +921,26 @@ def hollowmaw():
     group("hollowmaw")
     TOOTH = PAL["bone"]
     fr = []
+    _z = body(LORD_Z)
+    _z.__enter__()
     for f in range(5):
         a = canvas(48, 52)
         gap = [12, 9, 5, 2, 2][f]
+        _, _, gx, gy = grid(48, 52, 0.0, 0.0)  # design coordinates of every pixel
         for k in range(5):
             x = 4 + k * 9
             for side, (y0, dy) in enumerate(((26 - gap - 12, 1), (26 + gap, 1))):
-                m = np.zeros((52, 48), bool)
-                for i in range(12):
-                    wd = max(0, 4 - (i // 3))
-                    yy = y0 + i if side == 0 else y0 + 11 - i
-                    m[yy, x + 2 - wd // 2: x + 2 + wd // 2 + wd % 2 + 1] = True
+                # a fang: 12 rows tapering from 5 wide at the gum to a point
+                i = (gy - y0) if side == 0 else (y0 + 12 - gy)
+                wd = np.maximum(0.0, 4.0 - np.floor(i) / 3.0)
+                m = (i >= 0) & (i < 12) & (np.abs(gx - (x + 2.5)) <= wd / 2 + 0.5)
                 paint(a, m, TOOTH, 1)
         a = finish(a)
         if f == 4:
             a = thin(a, 0.7)
         fr.append(a)
     add("hollowmaw_rim_snap", fr, 14, pivot=(24, 26))
+    _z.__exit__(None, None, None)
     key("boss:hollowmaw:rim_snap", impact=fxid("hollowmaw_rim_snap"), anchor="ground", note="one 40 px section of the 24 px ring; repeat round the rim")
 
     fr, pv = wave_frames(5, 0, 28, PAL["earth"], band=8, sparks=(5, FAIR),
@@ -882,18 +998,18 @@ def hollowmaw():
 def veyran():
     group("veyran")
     fr = []
-    W, H = 56, 20
+    k = reach("veyran", 48) / 48 / WARDEN_Z  # the thrust's length at the new reach, in design pixels
+    W, H = 56 * k, 20
+    _z = body(WARDEN_Z)
+    _z.__enter__()
     for f in range(4):
         a = canvas(W, H)
-        x1 = [26, 50, 52, 52][f]
-        for k in range(3):
-            pass
-        m = np.zeros((H, W), bool)
-        for x in range(3, x1):
-            t = (x - 3) / max(1, x1 - 3)
-            hh = 1 + int(3 * t) if x1 > 30 else 1
-            m[10 - hh: 10 + hh, x] = True
-        m[9:11, x1: x1 + 3] = True
+        x1 = [26, 50, 52, 52][f] * k
+        _, _, gx, gy = grid(W, H, 0.0, 0.0)
+        t = np.clip((gx - 3) / max(1, x1 - 3), 0.0, 1.0)
+        hh = (1 + np.floor(3 * t)) if x1 > 30 * k else np.ones_like(t)
+        m = (gx >= 3) & (gx < x1) & (gy >= 10 - hh) & (gy < 10 + hh)
+        m |= (gx >= x1) & (gx < x1 + 3) & (gy >= 9) & (gy < 11)
         paint(a, m, PAL["steel"], 1)
         if f < 3:
             put(a, x1 + 3, 10, WHITE)
@@ -902,10 +1018,12 @@ def veyran():
             a = thin(a, 0.5)
         fr.append(a)
     add("veyran_thrust", fr, 16, pivot=(0, 10))
+    _z.__exit__(None, None, None)
     key("boss:veyran:thrusts", cast=fxid("veyran_thrust"), anchor="caster", rotate=True, note="three, 20 ticks apart, 48 px")
 
-    fr, pv = swing_frames(5, 72, 60, 20, PAL["blood"], curve=0.07, fleck=EMBER)
-    add("veyran_crimson_arc", fr, 16, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv, R = swing("veyran", WARDEN_Z, 5, 72, 60, 20, PAL["blood"], curve=0.07, fleck=EMBER)
+        add("veyran_crimson_arc", fr, 16, pivot=pv, area=R)
     key("boss:veyran:crimson_arc", cast=fxid("veyran_crimson_arc"), anchor="caster", rotate=True)
 
     def mist_extra(a, f, cx, cy, front):
@@ -921,6 +1039,8 @@ def veyran():
     fr, pv = beam_frames(4, 32, 10, PAL["blood"], wobble=1.0)
     add("veyran_feast_line", fr, 12, loop=True, pivot=pv)
     fr = []
+    _z = body(WARDEN_Z)  # the heal lands on the Duke himself
+    _z.__enter__()
     for f in range(5):
         a = canvas(56, 56)
         c = 28
@@ -932,6 +1052,7 @@ def veyran():
         blob(a, c, c, 4 + f * 1.6, PAL["blood"], 1)
         fr.append(finish(a) if f < 4 else thin(finish(a), 0.4))
     add("veyran_feast_heal", fr, 12, pivot=(28, 28))
+    _z.__exit__(None, None, None)
     key("boss:veyran:feast", travel=fxid("veyran_feast_line"), impact=fxid("veyran_feast_heal"), anchor="line",
         note="a line from every Thrall to the Duke; the heal pulse lands on him")
     key("boss:veyran:heart", reuse="fx/veyran_heart", anchor="caster")
@@ -939,12 +1060,15 @@ def veyran():
 
 def halrec():
     group("halrec")
-    fr, pv = swing_frames(5, 64, 45, 18, PAL["steel"], curve=0.07, fleck=SOUL_LIGHT)
-    add("halrec_cut", fr, 16, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv, R = swing("halrec", WARDEN_Z, 5, 64, 45, 18, PAL["steel"], curve=0.07, fleck=SOUL_LIGHT)
+        add("halrec_cut", fr, 16, pivot=pv, area=R)
     key("boss:halrec:cut", cast=fxid("halrec_cut"), anchor="caster", rotate=True)
 
     fr = []
     W, H = 96, 44
+    _z = body(WARDEN_Z)
+    _z.__enter__()
     for f in range(5):
         a = canvas(W, H)
         for k in range(4):
@@ -960,6 +1084,7 @@ def halrec():
             a = thin(a, 0.3 * (f - 2))
         fr.append(a)
     add("halrec_lunge", fr, 16, pivot=(W - 1, H // 2))
+    _z.__exit__(None, None, None)
     key("boss:halrec:lunge", travel=fxid("halrec_lunge"), anchor="caster", rotate=True, note="160 px dash, 32 px wide")
 
     def links(a, f, cx, cy, front):
@@ -1000,8 +1125,9 @@ def halrec():
 
 def curator():
     group("curator")
-    fr, pv = swing_frames(5, 72, 45, 18, PAL["steel"], curve=0.07, fleck=FAIR)
-    add("curator_index", fr, 16, pivot=pv)
+    with body(LORD_Z):
+        fr, pv, R = swing("curator", LORD_Z, 5, 72, 45, 18, PAL["steel"], curve=0.07, fleck=FAIR)
+        add("curator_index", fr, 16, pivot=pv, area=R)
     key("boss:curator:index", cast=fxid("curator_index"), anchor="caster", rotate=True)
 
     # shelve: the bookcase topples away, slams, pages fly
@@ -1037,8 +1163,9 @@ def curator():
 
 def foreman():
     group("foreman")
-    fr, pv = swing_frames(5, 64, 45, 16, PAL["steel"], curve=0.07, fleck=FLAME)
-    add("foreman_pick_swing", fr, 16, pivot=pv)
+    with body(WARDEN_Z):
+        fr, pv, R = swing("foreman", WARDEN_Z, 5, 64, 45, 16, PAL["steel"], curve=0.07, fleck=FLAME)
+        add("foreman_pick_swing", fr, 16, pivot=pv, area=R)
     key("boss:foreman:pick_swing", cast=fxid("foreman_pick_swing"), anchor="caster", rotate=True)
 
     def rocks(a, f, cx, cy, front):
@@ -1062,12 +1189,17 @@ def foreman():
 
 def likeness():
     group("likeness")
-    fr, pv = wave_frames(5, 0, 32, PAL["glass"], band=9, sparks=(5, WHITE),
-                         extra=lambda a, f, cx, cy, front: shards(a, cx, cy, 6, 6, front + 3, PAL["glass"], 440 + f, 1.8))
-    add("likeness_face_turn", fr, 14, pivot=pv)
+    with body(WARDEN_Z):
+        R = reach("likeness", 32) / WARDEN_Z
+        fr, pv = wave_frames(5, 0, R, PAL["glass"], band=9, sparks=(5, WHITE),
+                             extra=lambda a, f, cx, cy, front: shards(a, cx, cy, 6, 6, front + 3, PAL["glass"], 440 + f,
+                                                                      1.8))
+        add("likeness_face_turn", fr, 14, pivot=pv, area=R)
     key("boss:likeness:face_turn", cast=fxid("likeness_face_turn"), anchor="caster", note="circle 32 px")
 
     fr = []
+    _z = body(WARDEN_Z)
+    _z.__enter__()
     for f in range(5):
         a = canvas(76, 76)
         c = 38
@@ -1084,6 +1216,7 @@ def likeness():
             paint(a, (r <= 26) & (r >= 23), PAL["glass"], 1)
         fr.append(finish(a))
     add("likeness_crystallise", fr, 12, pivot=(38, 38))
+    _z.__exit__(None, None, None)
     key("boss:likeness:crystallise", cast=fxid("likeness_crystallise"), impact="fx/likeness_shell", anchor="caster")
 
     def glints(a, f, cx, cy, front):
@@ -1095,8 +1228,9 @@ def likeness():
 
 def mute_sovereign():
     group("mute_sovereign")
-    fr, pv = swing_frames(5, 64, 60, 20, PAL["ash"], curve=0.08, fleck=RIME)
-    add("mute_sovereign_sceptre_arc", fr, 16, pivot=pv)
+    with body(LORD_Z):
+        fr, pv, R = swing("mute_sovereign", LORD_Z, 5, 64, 60, 20, PAL["ash"], curve=0.08, fleck=RIME)
+        add("mute_sovereign_sceptre_arc", fr, 16, pivot=pv, area=R)
     key("boss:mute_sovereign:sceptre_arc", cast=fxid("mute_sovereign_sceptre_arc"), anchor="caster", rotate=True)
 
     fr, pv = beam_frames(4, 32, 24, PAL["ash"])
@@ -1129,7 +1263,7 @@ def mute_sovereign():
     key("boss:mute_sovereign:breath", cast=fxid("mute_sovereign_breath"), anchor="caster", note="game scales to the phase's Hush radius")
 
     def decree(a, f, cx, cy, front):
-        r, th, _, _ = grid(a.shape[1], a.shape[0], cx, cy)
+        r, th, _, _ = grid(*dims(a), cx, cy)
         for rr in (front * 0.55, front * 0.3):
             paint(a, (r <= rr) & (r >= rr - 3), PAL["ash"], 1)
         g = rng(610 + f)
@@ -1144,8 +1278,9 @@ def mute_sovereign():
 
 def vhal():
     group("vhal")
-    fr, pv = swing_frames(5, 64, 90, 18, PAL["poison"], curve=0.04, fleck=VENOM)
-    add("vhal_censer_swing", fr, 16, pivot=pv)
+    with body(LORD_Z):
+        fr, pv, R = swing("vhal", LORD_Z, 5, 64, 90, 18, PAL["poison"], curve=0.04, fleck=VENOM)
+        add("vhal_censer_swing", fr, 16, pivot=pv, area=R)
     key("boss:vhal:censer_swing", cast=fxid("vhal_censer_swing"), anchor="caster", rotate=True, note="180 deg arc, 64 px")
 
     def oozes(a, f, cx, cy, front):
@@ -1171,7 +1306,7 @@ def vhal():
     key("boss:vhal:procession", travel=fxid("vhal_procession_trail"), anchor="line", note="32 px wide, tile along the 192 px path")
 
     def rite(a, f, cx, cy, front):
-        r, th, _, _ = grid(a.shape[1], a.shape[0], cx, cy)
+        r, th, _, _ = grid(*dims(a), cx, cy)
         g = rng(680 + f)
         for k in range(20):
             ang = g.random() * 2 * math.pi
@@ -1229,8 +1364,9 @@ def lords():
     key("boss:leagueswallow:swallow", cast=fxid("leagueswallow_undertow"), anchor="ground", note="inner and middle lanes; scale up")
 
     # Nightfather
-    fr, pv = swing_frames(5, 72, 70, 22, PAL["shadow"], curve=0.08, fleck=ICE)
-    add("nightfather_reaping_arm", fr, 16, pivot=pv)
+    with body(LORD_Z):
+        fr, pv, R = swing("nightfather", LORD_Z, 5, 72, 70, 22, PAL["shadow"], curve=0.08, fleck=ICE)
+        add("nightfather_reaping_arm", fr, 16, pivot=pv, area=R)
     key("boss:nightfather:reaping_arm", cast=fxid("nightfather_reaping_arm"), anchor="caster", rotate=True)
 
     key("boss:nightfather:grasp", reuse="fx/nightfather_grasp", anchor="target", note="circle 28 px, Root 45 ticks; drawn in fam_lords")
@@ -1314,7 +1450,7 @@ def lords():
 
     def flash(a, f, cx, cy, front):
         if f >= 6:
-            r, _, _, _ = grid(a.shape[1], a.shape[0], cx, cy)
+            r, _, _, _ = grid(*dims(a), cx, cy)
             a[r <= front - 4] = WHITE
     fr, pv = wave_frames(9, 20, 176, SUN, band=30, disc0=False, extra=flash, shadow=False)
     add("dawnkeeper_noonfall", fr, 10, pivot=pv)
@@ -1552,7 +1688,7 @@ def hazards():
             put(a, 16, y + 5, TAN)
             for k in range(2):
                 put(a, 14 + k * 4, y - 6 - k * 3, LEATHER)
-            sh = disc_mask(32, 48, 16, 42, 4 + f)
+            sh = pixel.disc_mask(32, 48, 16, 42, 4 + f)
             a[sh & (a[..., 3] == 0)] = (INK[0], INK[1], INK[2], 255)
         else:
             dust_ring(a, 16, 38, 5 + (f - 3) * 5, 8, 4 - (f - 3) * 0.7, PAL["earth"], 1400, 2)

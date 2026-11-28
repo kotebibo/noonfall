@@ -121,6 +121,32 @@ test("beginDescent migrates a v1 character first (the authority pays 1,113,600),
   assert.deepEqual(w.fake.history.slice(again).map((h) => h.instructions), [["begin_descent"]]);
 });
 
+test("a concurrent migration does not skip other v1 characters in the same batch", async () => {
+  const w = world();
+  const assets = [
+    await character(w, funded(w.fake)),
+    await character(w, funded(w.fake), "alive", "striker", "Orrin"),
+  ];
+  for (const asset of assets) patch(w.fake, asset, { version: 0 });
+
+  const send = w.fake.send.bind(w.fake);
+  let raced = false;
+  w.fake.send = async (instructions, options) => {
+    if (!raced && instructions.length === 2) {
+      raced = true;
+      await send([instructions[0]], options);
+    }
+    return send(instructions, options);
+  };
+
+  await beginDescent({ runId: runId(23), bell: BELL, floor: 1, characters: assets });
+  assert.equal(raced, true);
+  for (const asset of assets) {
+    const view = await w.svc.view(asset);
+    assert.deepEqual([view.version, view.state], [2, "descent"]);
+  }
+});
+
 test("a Bell descent is written with its Bell, a first portal, curses and the rift it entered", async () => {
   const w = world();
   const owners = [funded(w.fake), funded(w.fake)];

@@ -2,9 +2,9 @@
 id: T-080
 title: "Light, hunger and consumables: torches, flares, rations, draughts, the item buttons and the dark telegraph rule"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: done
+owner: "andria+claude"
+claimed: 2026-11-28 03:21 UTC
 touches: [game/sim/light.gd, game/sim/delver.gd, game/sim/sim.gd, game/data/items.json]
 depends: [T-048, T-079]
 ---
@@ -15,9 +15,22 @@ Meets C7 (consumables in items.json with price, weight and carry limit) and C9 (
 
 ## Definition of done
 
-- [ ] Tests for each light and hunger number and every consumable
-- [ ] A party on a dark test floor gets glint events for every attack from the dark; SIM_VERSION bumped
+- [x] Tests for each light and hunger number and every consumable
+- [x] A party on a dark test floor gets glint events for every attack from the dark; SIM_VERSION bumped
 
 ## Notes
 
 Milestone M3. Design: Light and Hunger, Consumables and Tools, Telegraphs and Fairness.
+
+2026-11-28 (andria+claude): landed. Satiety 1,000 at every start (C1 M3), the drain, Hungry and Starving
+(stamina 15 and 10 a second, natural regeneration REG every 300 / 600 ticks, a quarter in a fight; 1
+fixed a 90 ticks never below 1 HP); light (32 / 96 + VIS to 48), lights() and is_lit() (rifts and
+practice spaces lit; a Bell floor lit in its crystal rooms and by every source); the dark rule (at
+least 24 ticks and a glint); torches (+32 px notice); flares; rations, draughts (stagger, 900-tick
+refusal), antidote, bandage, soul draught; ITEM_1 and ITEM_2 from the sheet's button; the rummage;
+items.json price, weight, carry, limit and sold. Choices, sent to the lead: a torch is lit or put out
+by holding Interact still for 30 ticks away from a trap or the mouth (the notes give it no button);
+a rummage is SKILL_PAGE + ITEM_n and moves the next consumable stack in pack order onto button n (C2
+cannot name a stack); damage breaks a ration and a rummage, not an antidote or bandage channel (or
+heavy poison's own pulses would make the antidote useless); Floor 1's corridors are dark between
+its crystal rooms.

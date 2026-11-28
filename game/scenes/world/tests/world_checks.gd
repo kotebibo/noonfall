@@ -4,7 +4,13 @@ extends SceneTree
 ## Ends with ALL WORLD CHECKS PASSED, or exits with code 1.
 ##  - every race and class pair has its seven strips and its portrait (C8), and the look keys
 ##  - every monster in the content data has the strips the renderer asks for
-##  - every sound the world view plays exists
+##  - every sound the world view plays exists, and cues.json covers the game: a voice for every
+##    monster the content or the art names, the sounds of every boss, music and ambience for every
+##    floor and rift, both intensities of each fight theme on one bar grid, a row with a visual twin
+##    for every event type the sim emits, and volume settings that persist
+##  - the Bell's clock (T-072, C12): the next Bell and its gate from the clock, a Bell descent's
+##    floor clock from the sim's views (the worked example: through the gate at 4:00, the HUD starts
+##    at 8:00), amber and red, and exactly ten tolls in the last 300 ticks
 ##  - the marker is the hitbox: each telegraph outline agrees with the sim's own shape test
 ##    (Ai.in_shape) at every whole pixel more than EDGE_PX from the drawn edge. The sim floors
 ##    to whole pixels, so a line reaches up to 1 px past its listed width and length.
@@ -33,10 +39,13 @@ func _init() -> void:
 	_sheets()
 	_monsters()
 	_sounds()
+	_cues()
+	_bell_clock()
 	_effects()
 	_gear()
 	_packs()
 	_hitboxes()
+	_controls()
 	if _failures.is_empty():
 		print("ALL WORLD CHECKS PASSED (%d checks)" % _checks)
 		quit(0)
@@ -81,19 +90,222 @@ func _monsters() -> void:
 			_check(SpriteBank.has(prefix + "_move") and SpriteBank.has(prefix + "_attack"), kind + " moves and attacks")
 		else:
 			_check(SpriteBank.has(prefix + "_walk") and SpriteBank.has(prefix + "_cleave"), kind + " walks and cleaves")
+	# T-074: every monster the art draws renders from the manifest alone (no per-monster code).
+	var fam: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/families.json"))
+	if fam is Dictionary:
+		var families: Dictionary = (fam as Dictionary).get("families", {})
+		for f: String in families:
+			for id: String in families[f]:
+				for anim: String in ["idle", "move", "attack", "death"]:
+					_check(SpriteBank.has("monster/%s_%s" % [id, anim]), "%s (%s) has its %s strip" % [id, f, anim])
+				var a := ActorSprite.new()
+				a.setup_monster(100, id)
+				_check(a.kind == ActorSprite.KIND_MONSTER, "%s draws as a monster from its sheet" % id)
+				a.free()
+		var groups: Dictionary = (fam as Dictionary).get("bosses", {})
+		for g: String in groups:
+			for id: String in groups[g]:
+				_check(SpriteBank.has("boss/%s_idle" % id) and SpriteBank.has("boss/%s_death" % id), "boss %s has idle and death" % id)
+	# A monster the art has not drawn yet is a labelled placeholder, not the training dummy (one warning is expected).
+	var p := ActorSprite.new()
+	p.setup_monster(101, "check_no_such_monster")
+	_check(p.kind == ActorSprite.KIND_PLACEHOLDER, "a monster with no sheet draws as a labelled placeholder")
+	p.free()
+	var dummy := ActorSprite.new()
+	dummy.setup_monster(102, "training_dummy")
+	_check(dummy.kind == ActorSprite.KIND_DUMMY, "the training dummy is drawn by code")
+	dummy.free()
 
 
 func _sounds() -> void:
-	var board := SoundBoard.new()
 	for sound in SOUNDS:
-		_check(board.stream(sound) != null, "sound " + sound + " loads")
+		_check(SoundBoard.load_sound(sound) != null, "sound " + sound + " loads")
 	# Looping is the import setting, as the audio manifest says (loops/ and music/ only).
 	for looped: String in ["cave_ambience", "music_caves", "rimehollow_wind", "music_rimehollow"]:
-		var ogg := board.stream(looped) as AudioStreamOggVorbis
+		var ogg := SoundBoard.load_sound(looped) as AudioStreamOggVorbis
 		_check(ogg != null and ogg.loop, "sound " + looped + " loops")
-	var wav := board.stream("hit_flesh") as AudioStreamWAV
+	var wav := SoundBoard.load_sound("hit_flesh") as AudioStreamWAV
 	_check(wav != null and wav.loop_mode == AudioStreamWAV.LOOP_DISABLED, "sound hit_flesh plays once")
-	board.free()
+
+
+## cues.json against the content, the art and the sim (T-078).
+func _cues() -> void:
+	var doc := Cues.doc()
+	for sec: String in ["voices", "families", "bosses", "places", "fights", "stingers", "ui", "moments", "events", "clock", "buses"]:
+		_check(doc.has(sec), "cues.json has " + sec)
+	# Every monster speaks: the content's and every id the art draws.
+	var kinds: Dictionary = {}
+	for kind: String in Content.table("monsters"):
+		if kind != "training_dummy":
+			kinds[kind] = String(Content.monster(kind).get("family", ""))
+	var fam: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/families.json"))
+	var bosses: Array = []
+	if fam is Dictionary:
+		var families: Dictionary = (fam as Dictionary).get("families", {})
+		for f: String in families:
+			for id: String in families[f]:
+				kinds[id] = f
+		var groups: Dictionary = (fam as Dictionary).get("bosses", {})
+		for group: String in groups:
+			bosses.append_array(groups[group])
+	for kind: String in kinds:
+		if Cues.is_boss(kind) or bosses.has(kind):
+			continue
+		_check(Cues.section("voices").has(kind), "%s has a voice row" % kind)
+		for move in Cues.MOVES:
+			var v := Cues.voice(kind, move, String(kinds[kind]), 5)
+			_check(SoundBoard.load_sound(String(v.get("sound", ""))) != null, "%s's %s (%s) loads" % [kind, move, v.get("sound", "")])
+			var pitch := float(v.get("pitch", 0.0))
+			_check(pitch > 0.5 and pitch < 1.5, "%s plays at a sane pitch" % kind)
+	for kind: String in Content.table("monsters"):
+		if Content.monster(kind).get("behaviour", "") == "warden":
+			bosses.append(kind)
+	for boss: String in bosses:
+		_check(Cues.is_boss(boss), "boss %s has a row" % boss)
+		for move: String in ["roar", "death"]:
+			_check(SoundBoard.load_sound(Cues.boss_sound(boss, move)) != null, "boss %s's %s loads" % [boss, move])
+		_check(Cues.fight_kind(boss) in ["warden", "lord"], "boss %s has a fight theme" % boss)
+	for move: String in (Content.monster("hoarfang").get("moves", {}) as Dictionary):
+		if move in ["stalk", "leap"]:
+			continue
+		_check(SoundBoard.load_sound(SoundBoard.voice("hoarfang", move)) != null, "Hoarfang's %s has a sound" % move)
+	# Every floor and rift has its music and ambience, looping.
+	var floors: Array = []
+	for f: String in Content.table("floors"):
+		floors.append(int((Content.table("floors")[f] as Dictionary).get("number", 0)))
+	for n in range(1, 12):
+		if not floors.has(n):
+			floors.append(n)
+	for n: int in floors:
+		_place_loops("floor %d" % n, Cues.floor_place(n))
+	for r: String in Content.table("rifts"):
+		_place_loops("rift " + r, Cues.rift_place(r))
+	for r: String in ["bastion_of_echoes", "burning_court", "gilded_ruin", "iron_barrow", "pale_sanctum",
+			"sanguine_bastion", "verdigris_shaft", "winter_court"]:
+		_place_loops("rift " + r, Cues.rift_place(r))
+	for screen: String in ["title", "character", "lobby", "city_day", "city_eve"]:
+		_check(SoundBoard.load_sound(Cues.screen_music(screen)) != null, "screen %s has music" % screen)
+	# Each fight theme: two intensities of one length (one bar grid), and a tempo for the crossfade.
+	var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(SoundBoard.MANIFEST))
+	var fights := Cues.section("fights")
+	for theme_name: String in fights:
+		var theme: Dictionary = fights[theme_name]
+		var tracks: Array = theme.get("tracks", [])
+		_check(tracks.size() == 2 and int(theme.get("bpm", 0)) > 0, "fight %s has two intensities and a tempo" % theme_name)
+		if tracks.size() == 2 and manifest is Dictionary:
+			var secs: Array[float] = []
+			for t: String in tracks:
+				secs.append(float(((manifest as Dictionary).get("music/%s.ogg" % t, {}) as Dictionary).get("seconds", -1.0)))
+			_check(secs[0] > 0.0 and absf(secs[0] - secs[1]) < 0.05, "fight %s's two tracks are one length" % theme_name)
+	for st: String in Cues.section("stingers"):
+		_check(SoundBoard.load_sound(Cues.stinger(st)) != null, "stinger %s loads" % st)
+	for u: String in Cues.section("ui"):
+		_check(SoundBoard.load_sound(Cues.ui(u)) != null, "interface sound %s loads" % u)
+	for mo: String in Cues.section("moments"):
+		_check(SoundBoard.load_sound(Cues.moment(mo)) != null, "moment %s loads" % mo)
+	_check(SoundBoard.load_sound(String(Cues.clock().get("toll_sound", ""))) != null, "the floor clock's toll loads")
+	# Every event type the sim emits (and every one C1 names for M2) has a row: a sound that loads,
+	# or none with the reason, and a visual twin for every sound.
+	var types: Dictionary = {}
+	var pattern := RegEx.create_from_string("\"type\": \"([a-z_]+)\"")
+	for file: String in DirAccess.get_files_at("res://sim"):
+		if file.ends_with(".gd"):
+			for m: RegExMatch in pattern.search_all(FileAccess.get_file_as_string("res://sim/" + file)):
+				types[m.get_string(1)] = true
+	for t: String in ["noonfall", "quake", "mouth", "rift_enter", "rift_leave", "collapse", "channel_refused", "claim",
+			"warden_roll", "stamp_ignored"]:
+		types[t] = true
+	for t: String in types:
+		var row := Cues.event(t)
+		_check(not row.is_empty(), "event %s has a row in cues.json" % t)
+		if row.is_empty():
+			continue
+		var snd: Variant = row.get("sound")
+		if snd == null:
+			_check(not String(row.get("why", "")).is_empty(), "silent event %s says why" % t)
+			continue
+		_check(row.get("twin") != null and not String(row.get("twin", "")).is_empty(), "event %s's sound has a visual twin" % t)
+		var sound_name := String(snd)
+		if not sound_name.contains(":") and not sound_name in ["swing", "skill", "telegraph", "outcome"]:
+			_check(SoundBoard.load_sound(sound_name) != null, "event %s's sound %s loads" % [t, sound_name])
+	# Every class's weapon swings with a sound, every class and essence active has one (T-075, T-053).
+	for cid: String in Content.table("classes"):
+		var cdef := Content.class_def(cid)
+		var wfam := String(Content.item(String(cdef.get("weapon", ""))).get("family", ""))
+		_check(Cues.section("weapons").has(wfam) and SoundBoard.load_sound(Cues.weapon_sound(wfam)) != null, "%s's %s swings with a sound" % [cid, wfam])
+		var act := String((cdef.get("active", {}) as Dictionary).get("id", ""))
+		_check(SoundBoard.load_sound(Cues.active_sound(act)) != null, "%s's active %s has a sound" % [cid, act])
+		if int(cdef.get("playable", 0)) == 1:
+			_check(CharacterRules.CLASS_TEXT.has(cid), "class %s has its card text" % cid)
+	for essence: String in Content.table("essences"):
+		var acts: Dictionary = Content.essence(essence).get("actives", {})
+		for colour: String in acts:
+			for a: Dictionary in acts[colour]:
+				_check(SoundBoard.load_sound(Cues.active_sound(String(a.get("id", "")))) != null, "essence active %s has a sound" % a.get("id", ""))
+	# Every trap has its icon (T-073), and the warden's rolls theirs (T-076).
+	for trap: String in Content.table("traps"):
+		_check(SpriteBank.has("icons/trap_" + trap), "trap %s has its icon" % trap)
+	for icon: String in ["icons/roll_essence", "icons/relic_unknown", "icons/riftkey", "icons/status_curse", "icons/status_withered", "icons/status_fallen"]:
+		_check(SpriteBank.has(icon), icon + " is drawn")
+	# Volume settings persist.
+	var path := "user://settings_check.cfg"
+	var a := SoundDirector.new()
+	a.settings_path = path
+	a.volumes["music"] = 0.4
+	a.volumes["voices"] = 0.0
+	a.muted = true
+	a.shake = false
+	a.save_settings()
+	var b := SoundDirector.new()
+	b.settings_path = path
+	b.load_settings()
+	_check(is_equal_approx(float(b.volumes["music"]), 0.4) and float(b.volumes["voices"]) == 0.0 and b.muted and not b.shake,
+			"volume settings persist")
+	a.free()
+	b.free()
+	WorldView.shake_enabled = true
+	AudioServer.set_bus_mute(0, false)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _bell_clock() -> void:
+	# Bell 987,654 rings at 987,654 x 1,800 s; its gate is open for 300 s, then the next is due.
+	var ring := 987654.0 * 1800.0
+	var at_ring := BellClock.schedule(ring + 10.0)
+	_check(int(at_ring["bell"]) == 987654 and bool(BellClock.gate_state(at_ring, ring + 10.0)["open"]), "the gate is open 10 s after the ring")
+	var late := BellClock.schedule(ring + 400.0)
+	_check(int(late["bell"]) == 987655 and not bool(BellClock.gate_state(late, ring + 400.0)["open"]), "after the gate the next Bell is due")
+	_check(is_equal_approx(float(BellClock.gate_state(late, ring + 400.0)["seconds"]), 1400.0), "the next gate opens 1,400 s later")
+	var floors: Array = at_ring["floors"]
+	_check(not floors.is_empty() and int((floors[0] as Dictionary)["closesTs"]) == int(ring) + 720, "Floor 1 closes 12 minutes after the ring")
+	var api := BellClock.from_api({"bell": 5, "ts": 9000, "gate": {"opens": 9000, "closes": 9300}, "commitment": "00", "floors": []})
+	_check(String(api.get("source", "")) == "server", "GET /api/bells/next's answer is read")
+	_check(BellClock.from_api({"error": "x"}).is_empty(), "an answer without a gate is not")
+	# The worked example of C12: through the gate at 4:00 (offset 7,200), the HUD starts at 8:00.
+	var seed := PackedByteArray()
+	seed.resize(32)
+	var s := Sim.create(SheetDriver.bell_config(seed, [{"slot": 0, "sheet": Content.baseline("vanguard_b1")}], 7200))
+	_check(s != null and s.bell_descent(), "an offline Bell descent is a valid config")
+	if s == null:
+		return
+	_check(BellClock.ticks_left(s) == 14400 and UiKit.clock(BellClock.ticks_left(s)) == "08:00", "the floor clock starts at 8:00")
+	_check(BellClock.stage(3601) == "plain" and BellClock.stage(3600) == "amber" and BellClock.stage(1800) == "red", "amber at 3,600, red at 1,800")
+	var tolls := 0
+	for left in range(0, 3601):
+		if BellClock.tolls(left):
+			tolls += 1
+	_check(tolls == 10, "ten tolls in the last 300 ticks")
+
+
+func _place_loops(what: String, place: Dictionary) -> void:
+	_check(not place.is_empty(), what + " has a place in cues.json")
+	for layer: String in ["music", "ambience"]:
+		var sound_name := String(place.get(layer, ""))
+		if sound_name.is_empty():
+			_check(layer == "music" and place.has("fight"), "%s has its %s" % [what, layer])
+			continue
+		var ogg := SoundBoard.load_sound(sound_name) as AudioStreamOggVorbis
+		_check(ogg != null and ogg.loop, "%s's %s %s loads and loops" % [what, layer, sound_name])
 
 
 ## The effect maps: every strip an entry names is in the manifest, and everything the sim can
@@ -177,7 +389,16 @@ func _packs() -> void:
 		for class_id in CLASSES:
 			_check(AssetPacks.pack_of("res://assets/sprites/delver/%s_%s_idle.png" % [race, class_id]).is_empty(),
 					"%s %s is in the first load" % [race, class_id])
-	for sound in SOUNDS:
+	var first: Array = SOUNDS.duplicate()
+	for kind: String in Content.table("monsters"):
+		for move in Cues.MOVES:
+			first.append(String(Cues.voice(kind, move, String(Content.monster(kind).get("family", ""))).get("sound", "")))
+	for ev: String in Cues.section("events"):
+		var snd: Variant = Cues.event(ev).get("sound")
+		if snd is String and not String(snd).contains(":"):
+			first.append(String(snd))
+	first.append(String(Cues.clock().get("toll_sound", "")))
+	for sound: String in first:
 		for path: String in ["res://assets/audio/sfx/%s.wav" % sound, "res://assets/audio/sfx/%s.ogg" % sound]:
 			if FileAccess.file_exists(path):
 				_check(AssetPacks.pack_of(path).is_empty(), "sound %s is in the first load" % sound)
@@ -186,6 +407,62 @@ func _packs() -> void:
 
 
 ## Every attack shape in the content, at every 8th aim: the drawn outline and Ai.in_shape agree.
+## T-138: the bindings in play, a rebind kept and read back, the hints kept between sessions, and
+## the words for a press that did nothing.
+func _controls() -> void:
+	InputCapture.controls_path = "user://check_controls.cfg"
+	DirAccess.remove_absolute(InputCapture.controls_path)
+	InputCapture.ensure_actions()
+	for action: String in InputCapture.BINDINGS:
+		_check(InputMap.has_action(action), "the action %s is registered" % action)
+	_check(InputCapture.key_name("dodge") == "SPACE", "the roll starts on Space (got %s)" % InputCapture.key_name("dodge"))
+	_check(InputCapture.key_name("attack") == "LEFT CLICK", "the attack starts on the left click")
+	var v := InputEventKey.new()
+	v.physical_keycode = KEY_V
+	InputCapture.rebind("dodge", v)
+	_check(InputCapture.key_name("dodge") == "V", "the roll rebinds to V")
+	InputCapture.rebind("attack", v)
+	_check(InputCapture.key_name("attack") == "V" and InputCapture.key_name("dodge") == "UNBOUND",
+			"a key taken by another action leaves the first")
+	for action: String in InputCapture.BINDINGS:
+		InputMap.erase_action(action)
+	InputCapture.ensure_actions()
+	_check(InputCapture.key_name("attack") == "V", "a rebind is read back from the file")
+	_check(not InputCapture.desk_events("attack").is_empty() and InputMap.action_get_events("attack").size() >= 2,
+			"a rebind keeps the pad's button")
+	InputCapture.reset_bindings()
+	_check(InputCapture.key_name("dodge") == "SPACE" and InputCapture.key_name("attack") == "LEFT CLICK", "the defaults come back")
+	DirAccess.remove_absolute(InputCapture.controls_path)
+	Hints.path = "user://check_hints.cfg"
+	DirAccess.remove_absolute(Hints.path)
+	Hints.loaded = false
+	_check(Hints.enabled() and not Hints.was_shown("roll"), "a new machine has every hint to show")
+	var h := Hints.new()
+	h._ready()
+	h.offer("roll", ["dodge"], "ROLL", "dodge")
+	h._show(h._queue.pop_front())
+	h.free()
+	Hints.set_enabled(false)
+	Hints.loaded = false
+	_check(Hints.was_shown("roll") and not Hints.enabled(), "shown hints and the switch are kept between sessions")
+	Hints.reset()
+	Hints.set_enabled(true)
+	_check(not Hints.was_shown("roll"), "every hint can be shown again")
+	DirAccess.remove_absolute(Hints.path)
+	var seed := PackedByteArray()
+	seed.resize(32)
+	var sim := Sim.create(SheetDriver.bell_config(seed, [{"slot": 0, "sheet": Content.baseline("vanguard_b1")}], 0))
+	var d := sim.delvers[0]
+	d.active_cd = 100
+	_check(Feedback.why_nothing(sim, d, "skill_3", false) == "SHIELD BASH READY IN 4 S", "a class skill cooling down says when it is ready")
+	d.active_cd = 0
+	d.winded = true
+	_check(Feedback.why_nothing(sim, d, "dodge", false).begins_with("NO ROLL: WINDED"), "a winded roll says why")
+	d.winded = false
+	_check(Feedback.why_nothing(sim, d, "skill_4", false) == "THIS SLOT OPENS AT LEVEL 3", "a shut essence place says when it opens")
+	_check(Feedback.why_nothing(sim, d, "dodge", false).is_empty(), "a roll that should go says nothing")
+
+
 func _hitboxes() -> void:
 	var table := Content.table("monsters")
 	for kind: String in table:

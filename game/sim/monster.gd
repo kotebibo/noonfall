@@ -53,6 +53,8 @@ var state: int = ST_IDLE
 var state_ticks: int = 0
 var target: int = -1             # slot of the delver it is fighting, or -1
 var threat: Array[int] = []      # one entry per party slot: damage removed
+var summon_threat: Dictionary = {}   # a delver's summon (entity id) -> the damage it removed (C1 M3)
+var target_summon: int = -1      # the summon it is fighting instead of its delver target, or -1
 var st := Status.new()           # Status Effects (status.gd): the same table as a delver's
 var table: int = 0               # bit per slot: delvers in its threat table
 var pattern: int = 0             # index of the next attack of the pattern
@@ -83,11 +85,36 @@ var blink_x: int = 0             # away from this point (the attacker's centre)
 var blink_y: int = 0
 var blink_ready: int = 0         # no Glimmer before this tick
 var roam: int = -1               # its roaming pack, or -1
+var dark_extra: int = 0          # ticks the dark rule added to the wind-up under way
+var owner: int = -1              # a summoned monster's summoner (its entity id), or -1
+var burrowed: bool = false       # a Shale Wyrm underground: unseen and undamageable
+var burrow_ticks: int = 0
+var order: String = ""           # an Ossuary Knight's order (monsters.json orders), drawn at its spawn
+var hp_log: Array[int] = []      # health_rewind: its health every `every` ticks, newest last
+var rewound: bool = false        # health_rewind spent (once per life)
+var acid_ready: int = 0          # acid_splash: no splash before this tick
+var ward_ready: int = 0          # the grey order's ward: the next hit after this tick is cut
+var acid_from: Array[int] = []   # per slot: no Acid Blood back to that slot's attacker before this tick
+var chest: int = -1              # a Mimic's chest (its entity id), or -1
+var mend_stop: int = 0           # Grave Mending is stopped until this tick (a holy hit)
+var sealed_ticks: int = 0        # №9311 Rimeseal Ring: only light and heavy attacks while above 0
 # a warden's pattern (warden.gd)
 var w_started: bool = false      # the fight clock has started
 var w_phase: int = 0
 var w_clock: int = 0             # tick inside the phase's cycle
 var w_act: int = -1              # the rotation entry under way
+# a floor lord's fight (lord.gd, Floor Lords)
+var l_writ: bool = false         # the party holds a writ: its trophies mint, else they are seized
+var l_index: int = 0             # the rotation entry next
+var l_rest: int = 0              # rest left before the next pattern
+var l_move: String = ""          # the pattern under way ("" between patterns)
+var l_tele: int = 0              # ticks of its telegraph shown
+var l_target: int = -1           # the slot it locked at the telegraph's start
+var l_tolls: int = 0             # tolls this fight, percent of maximum health
+var l_reeling: int = 0           # Reeling left: no action, 150% damage taken
+var l_outside: int = 0           # ticks with no living delver inside its arena
+var l_first_hit: int = -1        # the tick of the first hit: the enrage counts from it
+var l_answered: bool = false     # the pattern under way has been answered
 var w_roar: int = 0              # ticks of roar left (a phase change)
 var w_roar_len: int = 0
 var w_daze: int = 0              # ticks of Daze left; the clock is frozen
@@ -120,6 +147,9 @@ static func spawn(entity_id: int, kind_id: String, px: int, py: int, players: in
 	if String(m.def.get("behaviour", "")) == "ambusher":
 		m.hidden = true
 		m.opening = true
+	if String(m.def.get("behaviour", "")) == "burrower":
+		m.hidden = true            # a Shale Wyrm waits under the open ground
+		m.burrowed = true
 	return m
 
 
@@ -193,8 +223,23 @@ func attack() -> Dictionary:
 
 
 func next_attack() -> Dictionary:
+	var k := next_index()
+	return attacks()[k] if k >= 0 else {}
+
+
+## The index of the next attack in its pattern: a sealed monster passes over every attack but
+## light and heavy ones (Relic Catalogue №9311), and has none (-1) when nothing else is left.
+func next_index() -> int:
 	var list := attacks()
-	return list[pattern % list.size()] if not list.is_empty() else {}
+	if list.is_empty():
+		return -1
+	if sealed_ticks <= 0:
+		return pattern % list.size()
+	for step in list.size():
+		var k := (pattern + step) % list.size()
+		if ["light", "heavy"].has(String(list[k].get("hit", "light"))):
+			return k
+	return -1
 
 
 func in_table(slot: int) -> bool:
@@ -267,6 +312,12 @@ func write_state(w: StateWriter) -> void:
 	w.i(target)
 	for t in threat:
 		w.i(t)
+	w.i(target_summon)
+	var ids := summon_threat.keys()
+	ids.sort()
+	for k: int in ids:
+		w.i(k)
+		w.i(int(summon_threat[k]))
 	st.write_state(w)
 	w.i(table)
 	w.i(pattern)
@@ -293,6 +344,17 @@ func write_state(w: StateWriter) -> void:
 	w.i(w_phase)
 	w.i(w_clock)
 	w.i(w_act)
+	w.b(l_writ)
+	w.i(l_index)
+	w.i(l_rest)
+	w.i(Content.lord_move_code(def, l_move))
+	w.i(l_tele)
+	w.i(l_target)
+	w.i(l_tolls)
+	w.i(l_reeling)
+	w.i(l_outside)
+	w.i(l_first_hit)
+	w.b(l_answered)
 	w.i(w_roar)
 	w.i(w_roar_len)
 	w.i(w_daze)
@@ -310,5 +372,21 @@ func write_state(w: StateWriter) -> void:
 	w.i(blink_y)
 	w.i(blink_ready)
 	w.i(roam)
+	w.i(dark_extra)
+	w.i(owner)
+	w.b(burrowed)
+	w.i(burrow_ticks)
+	w.i(chest)
+	w.i(["", "red", "white", "grey"].find(order))
+	w.i(hp_log.size())
+	for v in hp_log:
+		w.i(v)
+	w.b(rewound)
+	w.i(acid_ready)
+	w.i(ward_ready)
+	for v in acid_from:
+		w.i(v)
+	w.i(mend_stop)
+	w.i(sealed_ticks)
 	w.b(minion)
 	w.b(respawned)

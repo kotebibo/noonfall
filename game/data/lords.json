@@ -1,0 +1,64 @@
+{
+  "morrowgrim": {
+    "number": 1,
+    "monster": "morrowgrim",
+    "name": "Morrowgrim",
+    "floor": 1,
+    "grade": 6,
+    "interval": 12,
+    "phase": 0,
+    "writ": 3000,
+    "enrage": 12600,
+    "leash": 300,
+    "tolls": {
+      "cap": 40
+    },
+    "essence": "dread",
+    "regalia": {
+      "id": "grimlight",
+      "name": "Grimlight",
+      "slot": "trinket",
+      "effects": [],
+      "audit": {
+        "offence": 0,
+        "survival": 0
+      },
+      "life": 600
+    },
+    "lordstone": {
+      "id": "lordstone",
+      "floor": 1
+    }
+  },
+  "old_hollowmaw": {
+    "number": 2,
+    "monster": "old_hollowmaw",
+    "name": "Old Hollowmaw",
+    "floor": 1,
+    "grade": 5,
+    "interval": 50,
+    "phase": 0,
+    "writ": 10000,
+    "enrage": 12600,
+    "leash": 300,
+    "tolls": {
+      "cap": 40
+    },
+    "essence": "abyss",
+    "regalia": {
+      "id": "hollowmaw_regalia",
+      "name": "Hollowmaw's Regalia",
+      "slot": "trinket",
+      "effects": [],
+      "audit": {
+        "offence": 0,
+        "survival": 0
+      },
+      "life": 600
+    },
+    "lordstone": {
+      "id": "lordstone",
+      "floor": 1
+    }
+  }
+}

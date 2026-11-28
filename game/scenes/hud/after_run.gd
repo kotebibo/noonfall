@@ -7,7 +7,7 @@ extends Control
 ## A practice run says that nothing is written; OFFLINE MOCK runs write to the mock character
 ## and say so. A local death hands over to the epitaph on the character screen.
 
-signal closed(target: String)       ## "character" or "menu"
+signal closed(target: String)       ## "again", "character", "city" or "menu"
 
 const POLL_S := 1.0
 const VERIFY_TIMEOUT_S := 60
@@ -16,6 +16,9 @@ const WRITE_TIMEOUT_S := 90
 ## Screenshot harness only (main's --run-fixture): a canned GET /api/runs/:id answer, so the
 ## verdict and write states can be looked at without a relay. Empty in every real run.
 static var fixture: Dictionary = {}
+
+## An offline run that can be played again at once: an Again button, first in line for a practice run.
+var again: bool = false
 
 var _driver: RunDriver
 var _result: Dictionary = {}
@@ -33,6 +36,7 @@ var _verdict_box: VBoxContainer
 var _written_box: VBoxContainer
 var _buttons: HBoxContainer
 var _primary: Button
+var _city: Button
 var _anims: Array[Dictionary] = []   # {rect, key, frame, time}
 
 
@@ -93,11 +97,24 @@ func _ready() -> void:
 	menu.text = "Menu"
 	menu.pressed.connect(func() -> void: closed.emit("menu"))
 	_buttons.add_child(menu)
+	_city = Button.new()
+	_city.text = "Dunmarrow"
+	_city.tooltip_text = "The city between Bells: the stalls, the Assay House, the bank, the temple and the Guild"
+	_city.pressed.connect(func() -> void: closed.emit("city"))
+	_buttons.add_child(_city)
 	_primary = Button.new()
 	_primary.text = "Character"
 	_primary.pressed.connect(func() -> void: closed.emit("character"))
 	_buttons.add_child(_primary)
 	_primary.grab_focus()
+	if again:
+		var more := Button.new()
+		more.text = "Again"
+		more.tooltip_text = "The same kind of run, on a new floor"
+		more.pressed.connect(func() -> void: closed.emit("again"))
+		_buttons.add_child(more)
+		if _practice and not _mock_write:
+			more.grab_focus()
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.4)
 	_run_verdict()
@@ -141,7 +158,10 @@ func _title_for(outcome: String) -> String:
 	if not _failure.is_empty():
 		return "THE RUN STOPPED"
 	match outcome:
-		"timeout": return "RETURNED"
+		"timeout":
+			# A Bell descent's floor closing is Noonfall (C1: the outcome keeps the name "timeout").
+			var sim := _driver.sim if _driver != null else null
+			return "NOONFALL" if sim != null and sim.bell_descent() else "RETURNED"
 	return outcome.to_upper()
 
 
@@ -150,6 +170,8 @@ func _subline(outcome: String) -> String:
 		return _failure.to_upper()
 	var sim := _driver.sim if _driver != null else null
 	var rift := String(sim.rift.get("name", "")).to_upper() if sim != null else ""
+	if sim != null and sim.bell_descent():
+		rift = String(Content.floor_by_number(sim.floor).get("name", "")).to_upper()
 	var ticks := int(_result.get("ticks", 0))
 	var parts: PackedStringArray = []
 	if not rift.is_empty():
@@ -213,6 +235,19 @@ func _party_row(d: Delver, r: Dictionary) -> Control:
 		var death: Dictionary = r.get("death", {}) if r.get("death") is Dictionary else {}
 		var cause := String(Content.monster(String(death.get("cause", ""))).get("name", death.get("cause", "?")))
 		line.add_child(UiKit.label("FELL TO %s AT TICK %d" % [cause.to_upper(), int(death.get("tick", 0))], UiKit.SIGNAL, true))
+		if d.slot == _local and not _last_hit.is_empty() and _driver != null and _driver.sim != null:
+			# The fair-death line (Death and Inheritance): the last hit, from what health, with what warning.
+			var why := Hud.death_lines(_driver.sim, death, _last_hit, _telegraph_at)
+			var said := UiKit.label("  /  ".join(why), UiKit.RIME, true)
+			v.add_child(said)
+	# The haul (C11 as amended for M2, T-077): Noonshards carried out; the dead's are lost.
+	if r.has("shards"):
+		var shards := int(r.get("shards", 0))
+		if alive:
+			line.add_child(UiKit.icon("icons/noonshard", 8))
+			line.add_child(UiKit.label("%s SHARDS" % UiKit.num(shards), UiKit.LANTERN if shards > 0 else UiKit.STEEL, true))
+		else:
+			line.add_child(UiKit.label("HAUL LOST", UiKit.STEEL, true))
 	var gained := int(r.get("xpGained", 0))
 	line.add_child(UiKit.label("+%d XP" % gained, UiKit.LANTERN if gained > 0 else UiKit.STEEL, true))
 	var lvl := int(r.get("level", d.level))
@@ -221,6 +256,18 @@ func _party_row(d: Delver, r: Dictionary) -> Control:
 	if lvl > start_level:
 		lvl_text = "LV %d > %d" % [start_level, lvl]
 	line.add_child(UiKit.label(lvl_text, UiKit.LANTERN if lvl > start_level else UiKit.ICE, true))
+	var more: PackedStringArray = []
+	if int(r.get("curses", 0)) > 0:
+		more.append("CURSED %d" % int(r["curses"]))
+	for rift: Variant in r.get("rifts", []):
+		more.append("ENTERED " + String((Content.table("rifts").get(String(rift), {}) as Dictionary).get("name", rift)).to_upper())
+	if r.get("contribution") is Dictionary:
+		var c: Dictionary = r["contribution"]
+		more.append("DEALT %s  HEALED %s  BLOCKED %s" % [UiKit.num(int(c.get("damage", 0))), UiKit.num(int(c.get("healing", 0))), UiKit.num(int(c.get("blocked", 0)))])
+	if bool(r.get("idle", false)):
+		more.append("IDLE")
+	if not more.is_empty():
+		v.add_child(UiKit.label("  /  ".join(more), UiKit.STEEL, true))
 	var icons := HBoxContainer.new()
 	icons.add_theme_constant_override("separation", 1)
 	h.add_child(icons)
@@ -318,6 +365,7 @@ func _mock_written() -> void:
 		return
 	var view: Dictionary = await Characters.character(_asset)
 	_anim(_written_box, "ui/end_written")
+	Sound.moment("written")
 	_show_written(view, mine)
 	_say(_written_box, "OFFLINE MOCK: written to the mock character, not to the chain. Mock signature %s." % UiKit.short(signature, 6), UiKit.STEEL)
 
@@ -346,8 +394,10 @@ func _online_verdict() -> void:
 	match status:
 		"verified":
 			_anim(_verdict_box, "ui/pool_verified")
+			Sound.moment("verified")
 		"rejected":
 			_verdict_box.add_child(UiKit.icon("ui/pool_rejected", 30))
+			Sound.ui("error")
 			_say(_verdict_box, String(view.get("reason", "")), UiKit.SIGNAL)
 			_say(_verdict_box, "It does not rank. What happened still stands: every delver is written, deaths included.", UiKit.ICE)
 		"void":
@@ -367,6 +417,29 @@ func _online_verdict() -> void:
 		_say(_written_box, "Nothing is written: the descent is abandoned and your character is unlocked as it was.", UiKit.ICE)
 		return
 	await _online_written(run_id, view)
+	await _show_balance()
+
+
+## After the verdict: the local character's credited Noonshards (C5, T-063), when the server
+## has the route; a verified or rejected descent credits the living's shards once.
+func _show_balance() -> void:
+	var mine: Dictionary = {}
+	for r: Variant in _result.get("delvers", []):
+		if r is Dictionary and int((r as Dictionary).get("slot", -1)) == _local:
+			mine = r
+	var asset := String(mine.get("asset", ""))
+	if asset.is_empty() or not mine.has("shards"):
+		return
+	var got: Dictionary = await Characters.shards(asset)
+	if got.is_empty() or not is_inside_tree():
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	_written_box.add_child(row)
+	row.add_child(UiKit.icon("icons/noonshard", 12))
+	row.add_child(UiKit.label("NOONSHARDS  %s" % UiKit.num(int(got.get("balance", 0))), UiKit.LANTERN, false))
+	if int(mine.get("shards", 0)) > 0:
+		row.add_child(UiKit.label("+%s FROM THIS DESCENT" % UiKit.num(int(mine["shards"])), UiKit.ICE, true))
 
 
 ## GET /api/runs/:id (C5), or {} when it cannot be read.
@@ -407,6 +480,7 @@ func _online_written(run_id: String, run: Dictionary) -> void:
 				mine = r
 	var view: Dictionary = await Characters.character(_asset)
 	_anim(_written_box, "ui/end_written")
+	Sound.moment("written")
 	_show_written(view, mine)
 	for sig: Variant in run.get("records", []):
 		_link(_written_box, "Transaction " + UiKit.short(String(sig), 6), UiKit.explorer("tx", String(sig)))
@@ -437,6 +511,7 @@ func _show_written(view: Dictionary, mine: Dictionary) -> void:
 	if String(view.get("state", "")) == "dead":
 		_say(_written_box, "Dead for ever. Its epitaph is on the character screen.", UiKit.SIGNAL)
 		_primary.text = "Read the epitaph"
+		_city.visible = false
 		_primary.grab_focus()
 	elif int(view.get("trainingUnspent", 0)) > 0:
 		_primary.text = "Train"

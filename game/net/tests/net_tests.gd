@@ -8,6 +8,9 @@ extends SceneTree
 const INPUT_HEX := "010403020105c8810a"   # tick 0x01020304, record 05 c8 81 0a
 const HASH_HEX := "021e00000079d2d2444ebb6da1"   # tick 30
 const TICK_HEX := "03070000000102030410ffff0f02"   # tick 7, two players, slot 1 substituted
+## The same tick salted and stamped (C4, C13): salt fff141ad, then absent(slot 1, 1) and
+## warden_roll(rift 1, opening 0, 80 47 26). server/test/net/protocol.test.ts checks it too.
+const STAMPED_TICK_HEX := "03070000000102030410ffff0fc2fff141ad02030201010206010000502f1a"
 const SEED_HEX := "3b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d14"
 
 var _failures: Array[String] = []
@@ -18,6 +21,8 @@ var _current := ""
 func _init() -> void:
 	for test: String in [
 		"input_frame", "hash_frame", "tick_frame", "control_messages", "start_config",
+		"bell_lobby", "bell_start_config", "client_plays_a_bell_start", "bell_floors_rebuild_the_sim_floor",
+		"stamped_tick_frame", "client_steps_stamps_and_sends_claims",
 		"client_steps_rows_in_order", "client_catches_up_eight_a_frame", "client_ignores_rows_after_the_end",
 		"client_fails_on_a_gap", "client_latches_taps", "client_reconnect_replays_from_start",
 		"client_reports_sends_and_masks", "input_lag_from_the_echo", "input_lag_ignores_what_it_cannot_tell",
@@ -129,6 +134,170 @@ func _test_start_config() -> void:
 	bad = start.duplicate(true)
 	bad["party"] = [_member(1, "vanguard")]
 	_check(NetProtocol.sim_config(bad).is_empty(), "slots not dense from 0")
+
+
+## The Bell vector's floor and party seeds (docs/vectors/bell.json, Bell 987654).
+const BELL_FLOOR1 := "f1488778c6dd180be2c021047c9141d60399d81cfc93becba2b3e4d1ed1caabf"
+const BELL_FLOOR2 := "9bca595a5099788f0b46a48cfd1c0b9935686e2882ce40b387e7e50bbf703172"   # child(bell seed, "floor:2")
+const BELL_PARTY := "34c3c816dadf7a6eb94a73f089b143348577fddc462e4f05db6f1e3eec4141f4"
+
+
+static func _bell_start(members: Array) -> Dictionary:
+	return {"t": "start", "runId": "00000000000000bb", "simVersion": Sim.SIM_VERSION, "seed": BELL_FLOOR1,
+			"partySeed": BELL_PARTY, "nextSeeds": [BELL_FLOOR2], "floor": 1, "bell": 987654, "bellOffset": 7200, "tether": true,
+			"riftCooldown": 0, "salted": false, "party": members, "lead": 3}
+
+
+func _test_bell_lobby() -> void:
+	var bell := NetProtocol.parse_message('{"t":"lobby","players":[],"host":0,"bell":987654,"gate":{"opens":1777777200,"closes":1777777500}}')
+	_eq(NetProtocol.lobby_bell(bell), 987654, "lobby bell")
+	_eq(typeof(NetProtocol.lobby_bell(bell)), TYPE_INT, "the bell is an int")
+	_eq(NetProtocol.lobby_gate(bell), {"opens": 1777777200, "closes": 1777777500}, "lobby gate")
+	var rift := NetProtocol.parse_message('{"t":"lobby","players":[],"host":0,"bell":null,"gate":null}')
+	_eq(NetProtocol.lobby_bell(rift), -1, "a rift room has no Bell")
+	_check(NetProtocol.lobby_gate(rift).is_empty(), "a rift room has no gate")
+	var client := LockstepClient.new()
+	client._receive('{"t":"hello","room":"ABCD","slot":0}'.to_utf8_buffer(), true)
+	client._receive(JSON.stringify(bell).to_utf8_buffer(), true)
+	_eq(client.room_bell, 987654, "the client keeps the room's Bell")
+	_eq(int(client.gate.get("closes", 0)), 1777777500, "and its gate")
+	client.free()
+
+
+func _test_bell_start_config() -> void:
+	var start := NetProtocol.parse_message(JSON.stringify(_bell_start([_member(0, "vanguard"), _member(1, "ranger")])))
+	_check(NetProtocol.is_bell_start(start), "a start with a floor and no rift is a Bell start")
+	var config := NetProtocol.sim_config(start)
+	_eq(config.keys().size(), 9, "the Bell config holds seed, party and the seven Bell keys")
+	_eq(config["next_seeds"].size(), 1, "floor 1 carries Floor 2's seed")
+	_eq((config["next_seeds"][0] as PackedByteArray).hex_encode(), BELL_FLOOR2, "Floor 2's seed")
+	_check(not config.has("rift"), "a Bell config has no rift")
+	_eq((config["seed"] as PackedByteArray).hex_encode(), BELL_FLOOR1, "floor seed")
+	_eq((config["party_seed"] as PackedByteArray).hex_encode(), BELL_PARTY, "party seed")
+	_eq(typeof(config["bell"]), TYPE_INT, "bell is an int")
+	_eq(config["bell_offset"], 7200, "bell offset")
+	_eq(config["floor"], 1, "floor")
+	_eq(config["tether"], true, "tether")
+	_eq(config["rift_cooldown"], 0, "rift cooldown")
+	_eq(Sim.config_error(config), "", "the sim accepts the Bell config")
+	var bad := start.duplicate(true)
+	bad["partySeed"] = "ab"
+	_check(NetProtocol.sim_config(bad).is_empty(), "a short party seed")
+	bad = start.duplicate(true)
+	bad.erase("tether")
+	_check(NetProtocol.sim_config(bad).is_empty(), "no tether")
+	bad = start.duplicate(true)
+	bad.erase("nextSeeds")
+	_check(NetProtocol.sim_config(bad).is_empty(), "no next seeds")
+	bad = start.duplicate(true)
+	bad["nextSeeds"] = ["ab"]
+	_check(NetProtocol.sim_config(bad).is_empty(), "a short next seed")
+	bad = start.duplicate(true)
+	bad["bellOffset"] = -1
+	_check(NetProtocol.sim_config(bad).is_empty(), "a negative offset")
+
+
+func _test_client_plays_a_bell_start() -> void:
+	var client := LockstepClient.new()
+	client._receive('{"t":"hello","room":"ABCD","slot":0}'.to_utf8_buffer(), true)
+	client._receive(JSON.stringify(_bell_start([_member(0, "striker")])).to_utf8_buffer(), true)
+	_eq(client.phase, LockstepClient.Phase.RUNNING, "the client runs a Bell start")
+	_check(client.bell_descent, "the client knows it is a Bell descent")
+	_eq(client.sim.bell, 987654, "the sim's Bell")
+	_eq(client.sim.bell_offset, 7200, "the sim's offset")
+	_eq(client.sim.close_tick - client.sim.bell_offset, 14400, "floor 1 closes 14,400 ticks later")
+	client.free()
+
+
+func _test_stamped_tick_frame() -> void:
+	var frame := NetProtocol.decode_tick(STAMPED_TICK_HEX.hex_decode(), 2)
+	_check(not frame.is_empty(), "a salted, stamped TICK decodes")
+	_eq(frame.get("tick"), 7, "tick")
+	_eq(frame.get("mask"), 2, "the mask keeps only the substituted slots")
+	_eq((frame.get("salt", PackedByteArray()) as PackedByteArray).hex_encode(), "fff141ad", "salt")
+	_eq((frame.get("stamps", PackedByteArray()) as PackedByteArray).hex_encode(), "030201010206010000502f1a", "stamps in order")
+	var plain := NetProtocol.decode_tick(TICK_HEX.hex_decode(), 2)
+	_eq((plain["salt"] as PackedByteArray).size(), 0, "an M1 frame has no salt")
+	_eq((plain["stamps"] as PackedByteArray).size(), 0, "nor stamps")
+	_eq(NetProtocol.step_stamps(frame["salt"], frame["stamps"]).hex_encode(), "0104fff141ad030201010206010000502f1a", "Sim.step gets the salt record first")
+	_eq(NetProtocol.step_stamps(PackedByteArray(), plain["stamps"]).size(), 0, "no stamps, no records")
+	var hexes: Array[String] = [
+		"03070000000102030410ffff0fc2fff141ad02030201010206010000502f",   # cut short
+		"03070000000102030410ffff0fc2fff141ad02030201010906010000502f1a", # unknown kind 9
+		"03070000000102030410ffff0fc2fff141ad02030301010206010000502f1a", # absent of length 3
+		"03070000000102030410ffff0fc2fff141ad02030201010206010000502f1a00", # a trailing byte
+		"03070000000102030410ffff0f42fff1",                                 # salt cut short
+		"03070000000102030410ffff0f8200",                                   # an empty stamp list
+		"03070000000102030410ffff0f22",                                     # bit 5 set
+		"03070000000102030410ffff0f820104fff141ad",                         # a salt record in the list
+	]
+	for h in hexes:
+		_check(NetProtocol.decode_tick(h.hex_decode(), 2).is_empty(), "malformed: " + h)
+	_eq(NetProtocol.claim_message("warden", 1, 0, 9031), '{"t":"claim","kind":"warden","rift":1,"opening":0,"tick":9031}', "claim")
+	_eq(NetProtocol.chief_claim_message(2, 13020), '{"t":"claim","kind":"chief","floor":2,"tick":13020}', "chief claim (C4 M4)")
+	# C13 M4: lord_wake(Morrowgrim, writ 1) then lord_wake(2, writ 0) on the first tick.
+	var woken := NetProtocol.decode_tick("03010000000102030410ffff0f820205020101050202 00".replace(" ", "").hex_decode(), 2)
+	_check(not woken.is_empty(), "a lord_wake stamp decodes")
+	_eq((woken.get("stamps", PackedByteArray()) as PackedByteArray).hex_encode(), "0502010105020200", "the wakings in order")
+
+
+func _test_client_steps_stamps_and_sends_claims() -> void:
+	# A rift run: an absent stamp reaches the sim with its row; no salt is expected.
+	var client := _running_client(["vanguard", "ranger"])
+	var row := PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0])
+	var absent := PackedByteArray([NetProtocol.FRAME_TICK, 1, 0, 0, 0])
+	absent.append_array(row)
+	absent.append_array(PackedByteArray([0x80 | 0x02, 1, 3, 2, 1, 1]))
+	client._receive(absent, false)
+	client._apply_rows()
+	_eq(client.sim.tick, 1, "the stamped tick was stepped")
+	_check(client.sim.delvers[1].absent, "the absent stamp reached the sim")
+	_eq(client.sim.ignored_stamps, 0, "and was applied, not ignored")
+	# A salted frame in a run that is not salted is a broken stream.
+	var salted := PackedByteArray([NetProtocol.FRAME_TICK, 2, 0, 0, 0])
+	salted.append_array(row)
+	salted.append_array(PackedByteArray([0x40, 1, 2, 3, 4]))
+	client._receive(salted, false)
+	_eq(client.phase, LockstepClient.Phase.FAILED, "a salt in an unsalted run fails the client")
+	client.free()
+	# A salted Bell descent: a frame without its salt fails; with it the tick steps, and a
+	# claim event becomes a claim message.
+	var bell := LockstepClient.new()
+	bell._receive('{"t":"hello","room":"ABCD","slot":0}'.to_utf8_buffer(), true)
+	var start := _bell_start([_member(0, "striker")])
+	start["salted"] = true
+	bell._receive(JSON.stringify(start).to_utf8_buffer(), true)
+	_check(bell.salted, "the client knows the run is salted")
+	var with_salt := PackedByteArray([NetProtocol.FRAME_TICK, 1, 0, 0, 0, 0, 0, 0, 0, 0x40, 0xff, 0xf1, 0x41, 0xad])
+	bell._receive(with_salt, false)
+	bell._apply_rows()
+	_eq(bell.sim.tick, 1, "a salted tick steps")
+	_eq(bell.sim.ignored_stamps, 0, "the salt is not an ignored stamp in a Bell descent")
+	var without := PackedByteArray([NetProtocol.FRAME_TICK, 2, 0, 0, 0, 0, 0, 0, 0, 0])
+	bell._receive(without, false)
+	_eq(bell.phase, LockstepClient.Phase.FAILED, "a salted run's frame without a salt fails the client")
+	bell.free()
+
+
+## The public re-build (bell_floors.gd, T-058): from the revealed seed of bell.json's Bell, the
+## floor seed, the commitment and the layout hash of the floor every party of the Bell plays.
+func _test_bell_floors_rebuild_the_sim_floor() -> void:
+	var script: GDScript = load("res://net/bell_floors.gd")
+	var bell_hex := "7dea55d21d293b97e57535c67f6776d33b6c6cf66584d0787e0db3d59de5bc45"
+	var out: Dictionary = script.call("rebuild", bell_hex, "4d8893792cb2b658c04fbd69b3b775bf2dee5cef243bcacabf1e2d95310f877a", 0)
+	_check(not out.has("error"), "rebuild: %s" % str(out.get("error", "")))
+	_eq(out.get("commitmentOk"), true, "the seed matches its commitment")
+	var floors: Array = out.get("floors", [])
+	_eq(floors.size(), 2, "floors 1 and 2: the floors the sim builds since T-081")
+	_eq((floors[1] as Dictionary)["floor"], 2, "Floor 2 second")
+	_eq((floors[1] as Dictionary)["seed"], BELL_FLOOR2, "Floor 2's seed, as the start's nextSeeds carries it")
+	var f1: Dictionary = floors[0]
+	_eq(f1["seed"], BELL_FLOOR1, "floor 1's seed")
+	_eq((f1["opening"] as Dictionary)["rift"], "rimehollow", "the vector's opening")
+	_eq((f1["opening"] as Dictionary)["quakeTick"], 6366, "the vector's quake tick")
+	var sim := Sim.create(NetProtocol.sim_config(NetProtocol.parse_message(JSON.stringify(_bell_start([_member(0, "vanguard")])))))
+	_eq(f1["layoutHash"], script.call("layout_hash", sim._floor_built), "the layout hash is that of the floor the sim built")
+	_eq((script.call("rebuild", "abcd") as Dictionary).has("error"), true, "a short seed is refused")
 
 
 func _test_client_steps_rows_in_order() -> void:

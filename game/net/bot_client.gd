@@ -6,14 +6,16 @@ extends SceneTree
 ##
 ##   godot --headless --path game -s res://net/bot_client.gd --
 ##       --url http://127.0.0.1:8787 --code ABCD --wallet path/to/key.json --patience 10
-##       [--create <rift> --party <n>] [--lookahead auto|<ticks>]
+##       [--create <rift>|bell --party <n> [--solo true]] [--lookahead auto|<ticks>]
 ##
 ## --patience is an integer (0 = flawless dodge, higher = holds position longer) or "never" to
 ## ignore telegraphs. With `--create <rift>` instead of `--code`, the bot opens the room itself (a
 ## descent, not practice), prints {"room": "<code>"} as its first line, and starts the run once
 ## `--party <n>` players (default 1) are in it and ready: rooms of bots only, for the demo stock
 ## and the rival parties. A joiner may take --party too, so one that inherits the host's role
-## still waits for the party. The wallet file is a Solana-style 64-byte JSON array; it never
+## still waits for the party. `--create bell` posts for the Bell whose gate is open, else the
+## next (GET /api/bells/next, C5 as amended for M2; `--solo true` for a solo descent) and never
+## sends `start`: the relay's gate starts a ready post (T-062). The wallet file is a Solana-style 64-byte JSON array; it never
 ## leaves this process. All ed25519 lives in the companion helper server/src/net/bot_sign.ts, run
 ## as a short-lived child so no secret ever reaches an argv or a log line.
 ##
@@ -54,6 +56,8 @@ var _done := false
 var _party := 1
 ## The host's `start` went out; the relay either starts the run or refuses it, never twice.
 var _start_sent := false
+## True for a Bell post (--create bell): the gate starts it, so the bot never sends start.
+var _bell_post := false
 ## -1 = measure (auto), else the fixed look-ahead in ticks.
 var _lookahead_fixed := -1
 var _lag := InputLag.new()
@@ -125,7 +129,19 @@ func _run() -> void:
 	var asset: String = str(living_raw)
 
 	var joined: Dictionary
-	if _opts.has("create"):
+	if _opts.has("create") and str(_opts["create"]) == "bell":
+		var next := await _http_json(url + "/api/bells/next", HTTPClient.METHOD_GET, {}, _session)
+		if int(next.get("status", 0)) != 200 or not (next.get("body", {}) as Dictionary).has("bell"):
+			_finish_err(EXIT_ERROR, "the next Bell could not be read (%d)" % int(next.get("status", 0)))
+			return
+		_bell_post = true
+		joined = await _http_json(url + "/api/rooms", HTTPClient.METHOD_POST,
+				{"bell": int((next["body"] as Dictionary)["bell"]), "character": asset, "solo": str(_opts.get("solo", "false")) == "true"}, _session)
+		if int(joined.get("status", 0)) == 201:
+			code = str((joined["body"] as Dictionary).get("code", ""))
+			joined["status"] = 200
+			print(JSON.stringify({"room": code, "bell": int((next["body"] as Dictionary)["bell"])}))
+	elif _opts.has("create"):
 		joined = await _http_json(url + "/api/rooms", HTTPClient.METHOD_POST,
 				{"rift": int(_opts["create"]), "character": asset, "practice": false}, _session)
 		if int(joined.get("status", 0)) == 201:
@@ -167,7 +183,8 @@ func _on_lobby(players: Array[Dictionary], host: int) -> void:
 	var mine := players.filter(func(p: Dictionary) -> bool: return int(p.get("slot", -1)) == _client.local_slot)
 	if mine.is_empty() or not bool((mine[0] as Dictionary).get("ready", false)):
 		_client.set_ready(true)
-	if not _start_sent and host == _client.local_slot and players.size() >= _party and _everyone_ready(players):
+	# A Bell post is started by the relay's gate (T-062), never by its host.
+	if not _bell_post and not _start_sent and host == _client.local_slot and players.size() >= _party and _everyone_ready(players):
 		# If the bot happens to be host, start once every slot is ready.
 		_start_sent = true
 		_client.start_run()
@@ -365,8 +382,10 @@ static func _parse_args(args: PackedStringArray) -> Dictionary:
 		var code := str(out["code"])
 		if code.length() < 3 or code.length() > 16:
 			return {"error": "--code is a short room code"}
-	elif not str(out["create"]).is_valid_int() or int(str(out["create"])) < 0:
-		return {"error": "--create is a rift number"}
+	elif str(out["create"]) != "bell" and (not str(out["create"]).is_valid_int() or int(str(out["create"])) < 0):
+		return {"error": "--create is a rift number or bell"}
+	if out.has("solo") and not (str(out["solo"]) == "true" or str(out["solo"]) == "false"):
+		return {"error": "--solo is true or false"}
 	if out.has("party"):
 		var party_str := str(out["party"])
 		if not party_str.is_valid_int() or int(party_str) < 1 or int(party_str) > 5:

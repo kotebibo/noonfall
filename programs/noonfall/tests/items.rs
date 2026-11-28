@@ -2,31 +2,27 @@
 //! tradeable Metaplex Core asset, run inside LiteSVM with Core as deployed on mainnet. Build
 //! first: `anchor build --arch v0 -- --features core-asset`, then
 //! `cargo test -p noonfall --features core-asset`. Without the feature, `descents.rs` checks
-//! that every item is refused (`ItemsNotEnabled`) and `items_match_game_data` below still runs.
+//! that every item is refused (`ItemsNotEnabled`) and `cr009_mintable_items_match_relic_data` below still runs.
 
 mod common;
 
 use common::*;
 
-/// Hoarfang's relic (items.json `rimeseal_ring`).
+/// Hoarfang's relic (relics.json `rimeseal_ring`).
 const RIMESEAL_RING: u16 = 9311;
 
 #[test]
-fn items_match_game_data() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../game/data/items.json");
-    let items: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let mut mintable: Vec<(u64, u64, String)> = items
-        .as_object()
-        .unwrap()
-        .values()
-        .filter(|item| item["asset"].as_u64() == Some(1))
-        .map(|item| (item["number"].as_u64().unwrap(), item["tier"].as_u64().unwrap(), item["name"].as_str().unwrap().to_string()))
-        .collect();
-    mintable.sort();
-    let ours: Vec<(u64, u64, String)> =
-        MINTABLE_ITEMS.iter().map(|item| (item.number as u64, item.tier as u64, item.name.to_string())).collect();
-    assert_eq!(ours, mintable, "MINTABLE_ITEMS must list every items.json item with asset 1");
-    assert_eq!(mintable_item(RIMESEAL_RING).map(|item| item.name), Some("Rimeseal Ring"));
+fn cr009_mintable_items_match_relic_data() {
+    // C16 preserves CR-009's single M1 mint. Other asset kinds in items.json belong to T-095.
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../game/data/relics.json");
+    let relics: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let ring = &relics["rimeseal_ring"];
+    assert_eq!(ring["asset"].as_u64(), Some(1));
+    assert_eq!(ring["number"].as_u64(), Some(u64::from(RIMESEAL_RING)));
+    assert_eq!(MINTABLE_ITEMS.len(), 1, "CR-009 supports only the Rimeseal Ring");
+    let mintable = mintable_item(RIMESEAL_RING).unwrap();
+    assert_eq!(Some(u64::from(mintable.tier)), ring["tier"].as_u64());
+    assert_eq!(Some(mintable.name), ring["name"].as_str());
     assert!(mintable_item(1).is_none(), "a tier-1 weapon is never an asset");
 }
 
@@ -81,7 +77,7 @@ mod with_core {
     }
 
     fn rimehollow_clear(descent_id: u64, items: Vec<ItemOut>) -> DescentRecord {
-        DescentRecord { items, floor: 0, ..descent(descent_id, 0, 2) }
+        DescentRecord { items, bells: 0, floor: 0, ..descent(descent_id, 0, 2) }
     }
 
     fn relic() -> ItemOut {

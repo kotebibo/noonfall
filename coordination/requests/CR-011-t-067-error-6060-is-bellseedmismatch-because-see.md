@@ -3,7 +3,7 @@ id: CR-011
 title: "T-067: error 6060 is BellSeedMismatch, because SeedMismatch is already 6015"
 from: chain (loan for Nutsa)
 contract: C6
-status: open
+status: accepted
 opened: 2026-11-28 03:31 UTC
 ---
 
@@ -16,6 +16,8 @@ C6 M2 lists 6060 as SeedMismatch. The program already has SeedMismatch at 6015 (
 TODO
 
 ## Acknowledged by (tick your lane when your side is ready)
+
+The lead accepted this name in C6 on main at `eaf2ff2`. Error 6060 is `BellSeedMismatch`, and error 6015 retains `SeedMismatch`. T-067 remains in review on this branch.
 
 - [ ] sim
 - [ ] net
