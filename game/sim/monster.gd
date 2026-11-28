@@ -105,6 +105,8 @@ var w_phase: int = 0
 var w_clock: int = 0             # tick inside the phase's cycle
 var w_act: int = -1              # the rotation entry under way
 # a floor lord's fight (lord.gd, Floor Lords)
+var verdict_until: int = 0       # Ferrun's Verdict: every type at verdict_pct until this tick
+var verdict_pct: int = 100
 var fire_at: int = -100000      # the last tick fire damage landed on it (Rimeblood's Thawing)
 var w_points: int = 0            # an Oath's break points this channel (Ser Halrec)
 var w_broken: bool = false       # the Oath under way is broken
@@ -351,6 +353,8 @@ func write_state(w: StateWriter) -> void:
 	w.i(w_clock)
 	w.i(w_act)
 	w.i(fire_at)
+	w.i(verdict_until)
+	w.i(verdict_pct)
 	w.i(w_points)
 	w.b(w_broken)
 	w.b(l_writ)

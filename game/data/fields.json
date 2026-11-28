@@ -131,5 +131,17 @@
     ],
     "mark_at": 15,
     "mark": "forsworn"
+  },
+  "lodestone_pull": {
+    "number": 3,
+    "name": "The Lodestone Pull",
+    "every": 450,
+    "hum": 30,
+    "slide": 48,
+    "slide_ticks": 6,
+    "weight_cap": 50,
+    "near": 16,
+    "damage": 20,
+    "type": "blunt"
   }
 }

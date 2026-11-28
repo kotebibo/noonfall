@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "aee68eaf7805bfd039fcd28fe2bcd57e7c369641cb65672f6700ea9da38767a6"
+const GOLDEN_HASH := "f16498da318e7a84c6c34d51881a9ca875398cb4cb68e56e02b5ea87d57eec65"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -6067,7 +6067,9 @@ func _test_stele() -> void:
 	var quake := int(sim.opening["quake"])
 	var seen := _at_stele(sim, 30)
 	var laid := _of(seen, "stele")
-	_check(laid.size() == 1 and String(laid[0]["rift"]) == "rimehollow", "30 ticks at the Stele lay the offering: the copy's opening is redrawn")
+	var want := Seeds.offering_opening(sim.seed, Content.floor_by_number(1), 0, "rimehollow")
+	_check(laid.size() == 1 and String(laid[0]["rift"]) == String(want["rift"]) and String(sim.opening["rift"]) == String(want["rift"]),
+			"30 ticks at the Stele lay the offering: the copy's opening is redrawn by C12 M4 (%s)" % String(want["rift"]))
 	_eq([sim.delvers[0].held_count("offering_rimehollow"), int(sim.opening["quake"]), sim.result()["stele"]], [1, quake, {"slot": 0, "tick": 29, "favours": "rimehollow"}],
 			"one offering spent, the scheduled quake kept, the result's stele")
 	var again := _of(_at_stele(sim, 31), "stele_refused")
@@ -6431,6 +6433,93 @@ func _test_barrow_beasts() -> void:
 		t["essences"] = [{"slot": 0, "id": id, "colour": String(Content.essence(id)["colours"][0]), "grade": int(Content.essence(id)["grade"])}]
 		t["level"] = 2
 		_eq(Budget.audit(t, 1), "", id + " essence nets its grade's budget")
+
+
+## The Iron Barrow (Rift - The Iron Barrow, Boss - Ferrun the Rivet Saint): its sheet; the pull (48 px
+## towards the room's stone after a 30-tick hum, 1% less per WGT to 50%); Ferrun's clock on the hum; the
+## Verdict's Exposed and Hallowed; the rites in a Bell copy (C11 rites, a second dose nothing, never in a
+## pool attempt) and ERR_RITES at 180 bp.
+func _test_iron_barrow() -> void:
+	_eq(RiftSheet.check(Content.table("rifts")["iron_barrow"]), [] as Array[String], "the Iron Barrow keeps every limit of the rift sheet")
+	var sim := Sim.create({"seed": _seed(80), "rift": 5, "party": _party(["vanguard_b1", "striker_b1"] as Array[String])})
+	for m in sim.monsters.duplicate():
+		if m.role != "warden":
+			sim.monsters.erase(m)
+	var d := sim.delvers[0]
+	var mate := sim.delvers[1]
+	# In the gallery, 60 px west of its stone, at Weight 20 and 50.
+	var stone := Sim._device_xy({"x": 16, "y": 48})
+	d.x = stone[0] - (60 << 16)
+	d.y = stone[1]
+	d.stats["WGT"] = 20
+	mate.x = stone[0] + (60 << 16)
+	mate.y = stone[1] + (32 << 16)
+	mate.stats["WGT"] = 50
+	sim.tick = 449
+	var x0 := d.x
+	var m0 := [mate.x, mate.y]
+	for _k in 40:
+		d.hp = d.max_hp
+		mate.hp = mate.max_hp
+		sim.step(SimInput.neutral_row(2))
+	var slid := Fx.isqrt(Geo.dist2_px(int(m0[0]), int(m0[1]), mate.x, mate.y))
+	_eq([(d.x - x0) >> 16, absi(slid - 24) <= 1], [38, true], "worked: WGT 20 slides 48 x 80 / 100 = 38 px; WGT 50 or more, 24 (%d)" % slid)
+	# Ferrun's clock is the lodestones'.
+	var w: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	sim.seal_tick = sim.tick
+	sim.first_in = sim.tick
+	Warden.step(sim, w)
+	_eq(w.w_clock, sim.rift_clock() % 450, "he joins his 450-tick cycle where the lodestones stand")
+	# The Verdict.
+	var verdict := Warden._move(w, "anvil_verdict")
+	Warden._begin(sim, w, verdict)
+	d.x = w.lock_x - (30 << 16)
+	d.y = w.lock_y
+	d.hp = d.max_hp
+	Warden._tick_move(sim, w, verdict, int(verdict["telegraph"]))
+	_eq([w.verdict_pct, d.hp < d.max_hp], [150, true], "someone inside takes 52 and he is Exposed: 150% from every type")
+	_eq(sim._affine(w, 100, "slashing"), 150, "Exposed: an 100 slashing hit lands as 150")
+	d.x = w.lock_x - (200 << 16)
+	Warden._begin(sim, w, verdict)
+	Warden._tick_move(sim, w, verdict, int(verdict["telegraph"]))
+	_eq([w.verdict_pct, sim._affine(w, 100, "blunt")], [50, 50], "nobody inside: Hallowed, 50% from every type (blunt 150 included)")
+	# Rites: never in a pool attempt.
+	_eq(sim._rite_refused(d, "quicksilver_draught"), "sealed", "the basin is dry in a sealed rift")
+	# In a Bell copy reached by a lordstone cut to the Iron Barrow.
+	var holder := _bare("vanguard_b1")
+	holder["items"].append({"id": "lordstone", "count": 1, "rift": "iron_barrow"})
+	var bell := Sim.create(_bell_config([holder], 0))
+	bell.monsters.clear()
+	var a: Dictionary = bell.layout["anchors"][0]
+	bell.delvers[0].x = int(a["x"]) << 16
+	bell.delvers[0].y = int(a["y"]) << 16
+	for _k in 30:
+		bell.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_channel(bell)
+	_eq(bell.rift_now, 5, "a lordstone opens the Iron Barrow on the Bell")
+	var b := bell.delvers[0]
+	var basin := Sim._device_xy({"x": 16, "y": 42})
+	b.x = basin[0]
+	b.y = basin[1] + (16 << 16)
+	bell.monsters.clear()
+	var hp := b.hp
+	var mr := b.stat("MR")
+	var seen: Array = []
+	for _k in 45:
+		bell.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+		seen.append_array(bell.events)
+	_check(_of(seen, "rite").size() == 1 and b.stat("MR") == mr + 3 and hp - b.hp >= 40, "45 ticks at the basin: 40 fixed damage, MR +3")
+	_eq(bell.result()["delvers"][0]["rites"], ["quicksilver_draught"], "C11 rites reports it")
+	_eq(bell._rite_refused(b, "quicksilver_draught"), "held", "a second dose does nothing")
+	_eq(bell._rite_refused(b, "anvil_rite"), "visit", "and the other rite waits for another visit")
+	# ERR_RITES at the cap.
+	var both := _bare("vanguard_b1")
+	both["rites"] = ["quicksilver_draught", "anvil_rite"]
+	_eq([Sheet.check(both), Budget.audit(both, 1)], ["", ""], "both rites: 180 bp, at the cap")
+	Content.table("rites")["test_rite"] = {"number": 3, "name": "t", "stats": {"MR": 1}, "bp": 30, "where": "x"}
+	both["rites"] = ["quicksilver_draught", "anvil_rite", "test_rite"]
+	_eq(Budget.audit(both, 1), "ERR_RITES", "over 180 bp: ERR_RITES")
+	Content.table("rites").erase("test_rite")
 
 
 func _test_taunt() -> void:

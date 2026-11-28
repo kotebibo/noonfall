@@ -2592,5 +2592,215 @@
     "traits": [
       "immovable"
     ]
+  },
+  "ferrun": {
+    "number": 31,
+    "name": "Ferrun the Rivet Saint",
+    "grade": 8,
+    "family": "",
+    "essence": "ramhorn_warden",
+    "behaviour": "warden",
+    "wakes": "seal",
+    "clock": "pull",
+    "hp": 3300,
+    "pr": 0,
+    "mr": 0,
+    "speed": 60,
+    "radius": 23,
+    "affinity": {
+      "blunt": 150,
+      "lightning": 150,
+      "poison": 0
+    },
+    "hall": {
+      "x": 48,
+      "y": 16,
+      "w": 416,
+      "h": 320,
+      "centre": [
+        208,
+        160
+      ]
+    },
+    "phases": [
+      {
+        "from_pct": 100,
+        "cycle": 450,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 6,
+            "do": "anvil_verdict"
+          },
+          {
+            "at": 100,
+            "do": "rivet_hammer"
+          },
+          {
+            "at": 160,
+            "do": "rivet_volley"
+          },
+          {
+            "at": 300,
+            "do": "rivet_hammer"
+          },
+          {
+            "at": 420,
+            "do": "to_anvil"
+          }
+        ]
+      },
+      {
+        "from_pct": 65,
+        "cycle": 450,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 6,
+            "do": "anvil_verdict"
+          },
+          {
+            "at": 80,
+            "do": "forge_brand"
+          },
+          {
+            "at": 150,
+            "do": "rivet_hammer"
+          },
+          {
+            "at": 210,
+            "do": "rivet_volley"
+          },
+          {
+            "at": 320,
+            "do": "forge_brand"
+          },
+          {
+            "at": 420,
+            "do": "to_anvil"
+          }
+        ]
+      },
+      {
+        "from_pct": 30,
+        "lodestar": 1,
+        "cycle": 450,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "lodestar_hammer"
+          },
+          {
+            "at": 90,
+            "do": "rivet_volley"
+          },
+          {
+            "at": 180,
+            "do": "to_anvil"
+          },
+          {
+            "at": 216,
+            "do": "anvil_verdict"
+          },
+          {
+            "at": 300,
+            "do": "forge_brand"
+          },
+          {
+            "at": 380,
+            "do": "rivet_hammer"
+          }
+        ]
+      }
+    ],
+    "roar": {
+      "ticks": 45
+    },
+    "moves": {
+      "rivet_hammer": {
+        "kind": "cone",
+        "hit": "heavy",
+        "telegraph": 20,
+        "recovery": 18,
+        "range": 71,
+        "arc": 32,
+        "damage": 52,
+        "type": "blunt",
+        "target": "nearest"
+      },
+      "rivet_volley": {
+        "kind": "volley_line",
+        "hit": "light",
+        "telegraph": 15,
+        "width": 16,
+        "rivets": 4,
+        "every": 20,
+        "damage": 16,
+        "type": "piercing",
+        "target": "farthest"
+      },
+      "anvil_verdict": {
+        "kind": "verdict",
+        "hit": "heavy",
+        "telegraph": 36,
+        "radius": 56,
+        "at": [
+          208,
+          160
+        ],
+        "damage": 52,
+        "type": "blunt",
+        "ticks": 150,
+        "exposed": 150,
+        "hallowed": 50
+      },
+      "forge_brand": {
+        "kind": "ring",
+        "hit": "heavy",
+        "telegraph": 24,
+        "inner": 55,
+        "outer": 119,
+        "damage": 52,
+        "type": "fire"
+      },
+      "lodestar_hammer": {
+        "kind": "cone",
+        "hit": "heavy",
+        "telegraph": 42,
+        "recovery": 18,
+        "range": 71,
+        "arc": 43,
+        "damage": 52,
+        "type": "blunt",
+        "target": "nearest"
+      },
+      "to_anvil": {
+        "kind": "leap",
+        "ticks": 30,
+        "to": [
+          208,
+          128
+        ]
+      },
+      "stalk": {
+        "kind": "stalk",
+        "target": "threat"
+      }
+    },
+    "loot": {
+      "essence": 33,
+      "relic": {
+        "chance": 33
+      },
+      "riftkey": 66
+    },
+    "archetype": "warden",
+    "traits": []
   }
 }
