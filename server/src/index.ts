@@ -15,6 +15,8 @@ import { installBank } from "./city/bank.ts";
 import { installItems } from "./city/forge.ts";
 import { installShops } from "./city/shops.ts";
 import { installTithe } from "./city/tithe.ts";
+import { installTemple } from "./city/temple.ts";
+import { installGuild, type GuildRooms } from "./city/guild.ts";
 import { backup, ship } from "./db/backup.ts";
 import { openDatabase, type Database } from "./db/db.ts";
 import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
@@ -194,6 +196,10 @@ export function createApp(options: AppOptions = {}): App {
   installItems(city);
   installTithe(city);
   installBank(city);
+  installTemple(city);
+  // The Guild's Tether reaches the relay's rooms, which exist once the relay is built below.
+  let guildRooms: GuildRooms | undefined;
+  installGuild(city, () => guildRooms);
   setCity(city);
   // The pools' anti-bot checks and flags (T-064).
   const flags = new Flags(db);
@@ -221,6 +227,13 @@ export function createApp(options: AppOptions = {}): App {
     relicMask: (rift) => city.items?.relicMask(rift) ?? 0,
     onEnd: (run) => void verifier.enqueue(run),
   });
+  guildRooms = {
+    get: (code) => relay.rooms.get(code),
+    tether: (code) => {
+      const room = relay.rooms.get(code);
+      if (room) relay.tether(room);
+    },
+  };
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
   const webRoot = resolve(options.webDir ?? config.webDir);
 

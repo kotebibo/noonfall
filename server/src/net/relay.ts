@@ -37,7 +37,7 @@ import { encode, FLAG_BELL, FLAG_SALTED, FLAG_TETHERED, inputHash, MAX_TICKS, RE
 import { absentStamp, relicPickStamp, wardenRollStamp } from "./stamps.ts";
 import { decodeClientFrame, encodeMessage, encodeTick, HASH_EVERY, parseClientMessage, ProtocolError } from "./protocol.ts";
 import type { ClientMessage, Outcome, ServerMessage, StartMessage, StartParty } from "./protocol.ts";
-import { lobbyBell, lobbyPlayers, Rooms, type Player, type Room } from "./rooms.ts";
+import { lobbyBell, lobbyPlayers, Rooms, tethered, type Player, type Room } from "./rooms.ts";
 import { floorSeed, partySeed, salt as tickSalt, saltKey, serverBellSeed } from "./seeds.ts";
 import type { RunStore } from "./runs.ts";
 import { sheetHash, type Sheet } from "./sheets.ts";
@@ -117,6 +117,8 @@ export interface FinishedRun {
   /** The party seed of a Bell descent, 64 hex. */
   partySeed?: string;
   salted?: boolean;
+  /** A Bell party that starts Tethered (C1 M3); absent on a record before M3, which was always Tethered. */
+  tether?: boolean;
   /** In slot order. The wallet is "" for a practice slot. */
   players: { slot: number; name: string; character: string; wallet: string }[];
   /** The C9 sheets in slot order, exactly what the verifier re-runs against. */
@@ -382,6 +384,12 @@ export class Relay {
     conn.close(code, reason);
   }
 
+  /** The leader bought the Tether (C15): the room's party starts Tethered, and the lobby says so. */
+  tether(room: Room): void {
+    this.rooms.setTether(room);
+    this.#lobby(room);
+  }
+
   /** Takes a player out of a lobby and tells everyone whose slot moved down their new slot. */
   #leave(room: Room, player: Player): void {
     const moved = room.players.filter((p) => p.slot > player.slot);
@@ -590,7 +598,8 @@ export class Relay {
         partySeed: partySeedBytes,
         nextSeeds: bellBytes ? floorsBelow(room.floor).map((n) => floorSeed(bellBytes, n)) : [],
         riftCooldown,
-        tether: bell !== null,
+        // C1 M3: the party's Tether for this Bell (bought by its leader, C15), always for a solo delver.
+        tether: bell !== null && tethered(room),
         // A Bell descent is salted (C3 flag bit 2, C12); pool attempts and practice are not in M2.
         salted: bell !== null,
         bellSeed: bellBytes,
@@ -633,7 +642,7 @@ export class Relay {
           room: room.code,
           status: "pending",
           rift: room.rift,
-          ...(bell !== null ? { bell, bellOffset, floor: room.floor, riftCooldown, salted: run.salted, partySeed: partySeedBytes!.toString("hex") } : {}),
+          ...(bell !== null ? { bell, bellOffset, floor: room.floor, riftCooldown, salted: run.salted, tether: run.tether, partySeed: partySeedBytes!.toString("hex") } : {}),
           ...(poolId ? { poolId } : {}),
           practice: room.practice,
           seed,
@@ -935,6 +944,7 @@ export class Relay {
       riftCooldown: run.riftCooldown,
       partySeed: run.partySeed?.toString("hex"),
       salted: run.salted,
+      tether: run.tether,
       wardenClaims: run.wardenClaims,
     };
     const nflPath = this.#store.nflPath(run.id);
