@@ -99,25 +99,29 @@ static func audit(sheet: Dictionary, band: int) -> String:
 	return ""
 
 
-## Every worn entry of a sheet as {id, slot, pattern, tier}: entries with a slot, and by rule the
-## class weapon and the plain clothes when nothing else fills weapon and body (C9 M3).
+## Every worn entry of a sheet as {id, slot, pattern, tier, index (its place in the sheet's items)}:
+## entries with a slot, and by rule the class weapon and the plain clothes when nothing else fills
+## weapon and body (C9 M3).
 static func worn_pieces(sheet: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var filled := {}
-	for it: Dictionary in sheet.get("items", []):
+	var items: Array = sheet.get("items", [])
+	for k in items.size():
+		var it: Dictionary = items[k]
 		if it.has("slot"):
-			out.append({"id": String(it["id"]), "slot": String(it["slot"]), "pattern": String(it.get("pattern", "")), "tier": int(it.get("tier", 0))})
+			out.append({"id": String(it["id"]), "slot": String(it["slot"]), "pattern": String(it.get("pattern", "")), "tier": int(it.get("tier", 0)), "index": k})
 			filled[String(it["slot"])] = true
 	var weapon := String(Content.class_def(String(sheet.get("class", ""))).get("weapon", ""))
-	for it: Dictionary in sheet.get("items", []):
+	for k in items.size():
+		var it: Dictionary = items[k]
 		var id := String(it["id"])
 		if it.has("slot"):
 			continue
 		if id == weapon and not filled.has("weapon"):
-			out.append({"id": id, "slot": "weapon", "pattern": "", "tier": 0})
+			out.append({"id": id, "slot": "weapon", "pattern": "", "tier": 0, "index": k})
 			filled["weapon"] = true
 		elif id == "plain_clothes" and not filled.has("body"):
-			out.append({"id": id, "slot": "body", "pattern": "", "tier": 0})
+			out.append({"id": id, "slot": "body", "pattern": "", "tier": 0, "index": k})
 			filled["body"] = true
 	return out
 
@@ -136,6 +140,29 @@ static func piece_line(piece: Dictionary) -> Dictionary:
 		for code: String in grip.get("line", {}):
 			out[code] = int(out.get(code, 0)) + int(grip["line"][code]) * tier
 	return out
+
+
+## A piece's or relic's maximum durability (Wear and Repair): a tiered piece its tier's (bands.json
+## gear durability, points of 1,800 ticks); a relic its life in minutes, or its uses; 0 for what never
+## wears (the bound kit, riftkeys, phials).
+static func wear_max(piece: Dictionary) -> int:
+	var relic := Content.relic(String(piece["id"]))
+	if not relic.is_empty():
+		return int(relic.get("life", relic.get("uses", 0)))
+	var tier := int(piece.get("tier", 0))
+	if tier <= 0 or String(piece.get("pattern", "")).is_empty():
+		return 0
+	return int((Content.table("bands").get(str(tier), {}).get("gear", {}) as Dictionary).get("durability", 0))
+
+
+## Fade (Wear and Repair): 100 while d >= F = max x 30 / 100, else 60 + 40 x d / F; 0 when broken.
+static func fade_pct(wear: int, max_wear: int) -> int:
+	if max_wear <= 0:
+		return 100
+	if wear <= 0:
+		return 0
+	var f := max_wear * 30 / 100
+	return 100 if wear >= f or f <= 0 else 60 + 40 * wear / f
 
 
 ## A piece's weight in grams: its pattern's, else its entry's.
