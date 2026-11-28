@@ -84,6 +84,11 @@ export function salt(key: Uint8Array, tick: number): Buffer {
   return createHmac("sha256", key).update(u32le(tick)).digest().subarray(0, 4);
 }
 
+/** The relic pick of an open rift's warden (C13 M3): u32le(w[12..16]) of the same warden draws. */
+export function relicPick(seed: Uint8Array, rift: number, opening: number, partyId: string): number {
+  return child(seed, `warden:${rift}:${opening}:${partyId}`).readUInt32LE(12);
+}
+
 /** The three warden draws of an open rift (C13), each 0 to 99: [essence, relic, riftkey]. */
 export function wardenDraws(seed: Uint8Array, rift: number, opening: number, partyId: string): [number, number, number] {
   const w = child(seed, `warden:${rift}:${opening}:${partyId}`);

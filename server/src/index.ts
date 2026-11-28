@@ -8,7 +8,13 @@ import { gunzipSync } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 import { handlePoolRequest } from "./chain/hooks.ts";
 import { config } from "./config.ts";
-import { Ledger, shardsView } from "./city/ledger.ts";
+import { City, setCity, unsetCity } from "./city/city.ts";
+import { isCityPath } from "./city/http.ts";
+import { Ledger } from "./city/ledger.ts";
+import { installBank } from "./city/bank.ts";
+import { installItems } from "./city/forge.ts";
+import { installShops } from "./city/shops.ts";
+import { installTithe } from "./city/tithe.ts";
 import { backup, ship } from "./db/backup.ts";
 import { openDatabase, type Database } from "./db/db.ts";
 import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
@@ -142,6 +148,8 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, root: string, pa
 export interface App {
   /** The shard ledger (C14). */
   ledger: Ledger;
+  /** Dunmarrow's services (C15 to C19). */
+  city: City;
   server: Server;
   relay: Relay;
   store: RunStore;
@@ -179,9 +187,17 @@ export function createApp(options: AppOptions = {}): App {
   const pool = !options.resim && config.verifyWorkers > 0 ? new VerifyPool({ dir: join(dataDir, "workers") }) : undefined;
   // The shard ledger (C14): verified descents bank their delvers' shards (T-063).
   const ledger = new Ledger(db, wall);
+  // The city's services, writing through the ledger (C14, C15 to C19).
+  const city = new City({ db, ledger, wall, readBody });
+  // Each installs its settlement step; their order is C15's: drop and board, goods, items, then deaths.
+  installShops(city);
+  installItems(city);
+  installTithe(city);
+  installBank(city);
+  setCity(city);
   // The pools' anti-bot checks and flags (T-064).
   const flags = new Flags(db);
-  const verifier = new VerifyQueue(store, { chain: chainQueue, bells: config.seedSecret ? bells : undefined, ledger, flags, resim: options.resim ?? pool?.resim });
+  const verifier = new VerifyQueue(store, { chain: chainQueue, bells: config.seedSecret ? bells : undefined, ledger, flags, settle: (run) => city.settleRun(run), resim: options.resim ?? pool?.resim });
   // Any run left `pending` from a previous process is voided (with its outbox set) so the
   // chain queue's `resume()` picks it up through `pendingChainOutbox` below, unless its log was
   // closed and only its re-run was waiting. A crash in that very gap is covered by the same
@@ -192,6 +208,8 @@ export function createApp(options: AppOptions = {}): App {
   let bellSweeping: Promise<void> = Promise.resolve();
   const sweepBells = () => {
     if (config.seedSecret) bellSweeping = bells.sweep().catch((err) => console.error("bells: the seed scheduler failed:", err));
+    // The city's chain work (record_tithe, condemnations, forfeit burns) is retried on the same beat.
+    void city.sweep().catch((err) => console.error("city: the sweep failed:", err));
   };
   sweepBells();
   const relay = new Relay({
@@ -200,6 +218,7 @@ export function createApp(options: AppOptions = {}): App {
     chain: chainQueue,
     wall,
     bells: config.seedSecret ? bells : undefined,
+    relicMask: (rift) => city.items?.relicMask(rift) ?? 0,
     onEnd: (run) => void verifier.enqueue(run),
   });
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
@@ -217,6 +236,8 @@ export function createApp(options: AppOptions = {}): App {
       throw new HttpError(400, "character is required");
     }
     if (!wallet) throw new HttpError(401, "sign in to join a room");
+    // C18: a character at the end of grace is barred from Bells until it pays (TITHE_CONDEMN off).
+    if (city.tithes?.barred(character)) throw new HttpError(409, "tithe");
     const nowIso = new Date(wall()).toISOString();
     seenWallet.run(wallet, nowIso, nowIso);
     // Joining a room whose party staked in a pool: the character must be in its band (CR-004).
@@ -244,12 +265,12 @@ export function createApp(options: AppOptions = {}): App {
   async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     const parts = url.pathname.split("/").filter(Boolean);
     const [, resource, id, action] = parts;
-    // A character's shard balance is the ledger's, answered here before the chain's
-    // /api/characters/* (C5 as amended for M2, C14, T-063).
-    if (req.method === "GET" && resource === "characters" && action === "shards" && parts.length === 4) {
-      const before = Number(url.searchParams.get("before") ?? NaN);
-      const limit = Number(url.searchParams.get("limit") ?? NaN);
-      return json(res, 200, shardsView(ledger, id, { before: Number.isSafeInteger(before) ? before : undefined, limit: Number.isSafeInteger(limit) ? limit : undefined }));
+    // The city's paths (C5 as amended for M3): /api/city/*, /api/market*, /api/economy/*, a
+    // room's Tether, and the city's sub-paths of /api/characters/:asset/ (the shard balance of
+    // C14 among them), answered before the chain's /api/characters/*.
+    if (isCityPath(parts)) {
+      if (!(await city.handle(req, res, url))) json(res, 404, { error: "not found" });
+      return;
     }
     if (resource === "session" || resource === "wallets" || resource === "characters" || resource === "guest") {
       if (!(await routeCharacterRequest(req, res, url))) json(res, 404, { error: "not found" });
@@ -447,6 +468,7 @@ export function createApp(options: AppOptions = {}): App {
 
   return {
     ledger,
+    city,
     server,
     relay,
     store,
@@ -464,6 +486,7 @@ export function createApp(options: AppOptions = {}): App {
       // Work already under way finishes before the database closes under it.
       await Promise.allSettled([verifier.close(), chainQueue.drain(), bellSweeping]);
       await pool?.close();
+      unsetCity(city);
       db.close();
     },
   };

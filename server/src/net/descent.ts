@@ -56,6 +56,8 @@ export interface VerifiedRun {
   seed: string;
   delvers?: unknown[];
   items?: unknown[];
+  /** Each delver's item actions from the city's settlement (C5 M3, C11, C16), by character asset; absent when none. */
+  actions?: Record<string, unknown[]>;
 }
 
 /** Legacy alias kept so existing test helpers still compile. */
@@ -102,8 +104,12 @@ export interface ChainSeam {
   checkCharacter(wallet: string, asset: string, band?: number): Promise<CharacterView>;
   /** Before `start`: locks every character with begin_descent. Returns the sheets in slot order. */
   beginDescent(lock: DescentLock): Promise<Sheet[]>;
-  /** For a verified or rejected run. Returns the transaction signatures sent (empty when none). */
-  onRunVerified(run: VerifiedRun): Promise<string[]>;
+  /**
+   * For a verified or rejected run. Returns the transaction signatures sent (empty when none).
+   * `actions` are each delver's item actions from settleRun (C5 M3); the chain writes them in
+   * its record_descent (T-096).
+   */
+  onRunVerified(run: VerifiedRun, actions?: Record<string, unknown[]>): Promise<string[]>;
   /** For a void run. Returns the transaction signatures sent (empty when none). */
   onRunVoid(run: VoidRun): Promise<string[]>;
   /** The pool a room's party staked in, or undefined outside a pool (CR-004). Optional for test seams. */
@@ -147,9 +153,9 @@ export const defaultSeam: ChainSeam = {
     requireHook("onRunVerified");
     return requireHook("beginDescent")(lock);
   },
-  onRunVerified(run) {
+  onRunVerified(run, actions) {
     requireHook("onRunVoid");
-    return requireHook("onRunVerified")(run);
+    return requireHook("onRunVerified")(run, actions ?? run.actions ?? {});
   },
   onRunVoid: (run) => requireHook("onRunVoid")(run),
   roomPool: (code) => hooks.roomPool?.(code),
