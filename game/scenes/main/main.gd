@@ -18,6 +18,7 @@ extends Node
 ##   --bots                       a party of three in the training yard (or in a Bell descent)
 ##   --bell <offset>              with --screen run: an offline Bell descent of Floor 1 entered <offset> Bell
 ##                                ticks after the ring (practice only: the real Bell is started by the relay)
+##   --floor <n>                  with --bell: the floor to descend on (1, or 2: the False Sky)
 ##   --seed <n>                   with --bell: a fixed floor seed (the same floor, packs and opening each time)
 ##   --look <x>,<y>               the camera looks at these world pixels (screenshots of a place)
 ##   --fast <n>                   steps the simulation n times faster (presentation is unchanged)
@@ -292,7 +293,8 @@ func _start_bell(offset: int, with_bots: bool, autopilot: bool) -> void:
 	if at >= 0 and at + 1 < args.size():
 		for k in 32:
 			seed.append((k * 37 + 11 + int(args[at + 1]) * 7) & 0xFF)
-	driver.start_bell(sheets, offset, 0, seed)
+	var floor_at := args.find("--floor")
+	driver.start_bell(sheets, offset, 0, seed, int(args[floor_at + 1]) if floor_at >= 0 and floor_at + 1 < args.size() else 1)
 
 
 ## A canned GET /api/runs/:id answer for the screenshot harness (never used in a real run).

@@ -2,9 +2,9 @@
 id: T-107
 title: "The False Sky on screen: darkness, torches and flares, glints, hunger, and Floor 2's glades"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 04:44 UTC
 touches: [game/scenes/world/, game/scenes/hud/]
 depends: [T-080, T-081, T-082]
 ---

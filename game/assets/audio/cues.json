@@ -361,6 +361,12 @@
    "sound": "ui_error",
    "twin": "the names of the barred, over the mouth"
   },
+  "chest": {
+   "at": "xy",
+   "db": -4,
+   "sound": "spoils_open",
+   "twin": "the chest, or the Mimic's teeth"
+  },
   "claim": {
    "sound": null,
    "twin": null,
@@ -400,6 +406,11 @@
    "sound": "voice:death",
    "twin": "death strip and puff; 'fallen' over a delver"
   },
+  "descend": {
+   "at": "flat",
+   "sound": "rift_pass",
+   "twin": "the new floor, its name on the HUD, and +XP for a first opening"
+  },
   "dodge": {
    "at": "slot",
    "sound": "dodge_roll",
@@ -415,10 +426,29 @@
    "sound": "ui_click",
    "twin": "landing dust at the door"
   },
+  "drop": {
+   "at": "xy",
+   "db": -6,
+   "sound": "footstep_stone_1",
+   "twin": "the item on the ground"
+  },
   "first_kill": {
    "at": "flat",
    "sound": "first_kill",
    "twin": "the first-kill toast"
+  },
+  "gear_change": {
+   "at": "slot",
+   "db": -6,
+   "sound": "ui_confirm",
+   "twin": "the HUD's gear change bar and its toast"
+  },
+  "glint": {
+   "at": "xy",
+   "code": "placed at the attacker, so it is heard from its side",
+   "db": 0,
+   "sound": "trap_tell",
+   "twin": "the glint at the attack's origin, and an arrow at the screen's edge when it is off screen"
   },
   "guard_down": {
    "sound": null,
@@ -452,6 +482,17 @@
    "sound": "goblin_hornblower_alert",
    "twin": "the HUD's toast: a pack gathers in that zone"
   },
+  "hunger": {
+   "at": "slot",
+   "db": -6,
+   "sound": "ui_error",
+   "twin": "the hunger bar's word: hungry or starving"
+  },
+  "idle": {
+   "sound": null,
+   "twin": "the HUD's idle warning",
+   "why": "a verdict for the server, not a moment in play"
+  },
   "interrupt": {
    "at": "monster",
    "db": -6,
@@ -468,6 +509,13 @@
    "at": "flat",
    "sound": "level_up",
    "twin": "the level-up effect and toast"
+  },
+  "light": {
+   "at": "xy",
+   "code": "torch_lit, torch_out or flare",
+   "db": -8,
+   "sound": "essence_orb_appear",
+   "twin": "the torch's flame on its bearer, or the flare's burst"
   },
   "loot": {
    "sound": null,
@@ -505,6 +553,12 @@
    "twin": "the words 'phase n'",
    "why": "the roar at the phase start sounds"
   },
+  "phial": {
+   "at": "slot",
+   "db": -6,
+   "sound": "essence_orb_appear",
+   "twin": "the phial filling or opening"
+  },
   "pickup": {
    "at": "slot",
    "db": -6,
@@ -516,10 +570,20 @@
    "sound": "frost_slam",
    "twin": "pillar shards and a shake"
   },
+  "portal_ring": {
+   "at": "flat",
+   "sound": "rift_channel",
+   "twin": "the ring's glow and the HUD's 'hold the ring'"
+  },
   "quake": {
    "at": "flat",
    "sound": "quake_rumble",
    "twin": "a shake (if allowed) and 'the ground shakes'"
+  },
+  "remains": {
+   "sound": null,
+   "twin": "the remains where the delver fell",
+   "why": "the death sounded"
   },
   "respawn": {
    "sound": null,
@@ -558,6 +622,12 @@
    "sound": "voice:alert",
    "twin": "the body getting up, and 'risen'"
   },
+  "rummage": {
+   "at": "slot",
+   "db": -4,
+   "sound": "ui_click",
+   "twin": "the item button's new icon"
+  },
   "sealed": {
    "at": "flat",
    "db": -6,
@@ -568,6 +638,18 @@
    "sound": null,
    "twin": "the word 'seen'",
    "why": "the monster's alert sounds"
+  },
+  "shard": {
+   "at": "xy",
+   "db": -10,
+   "sound": "payout_coins",
+   "twin": "the noonshard on the ground, glinting"
+  },
+  "shard_pickup": {
+   "at": "slot",
+   "db": -10,
+   "sound": "essence_absorb",
+   "twin": "+n shards over the taker"
   },
   "snare": {
    "at": "xy",
@@ -620,6 +702,18 @@
    "twin": "the attack's effect at the locked shape",
    "why": "the attack voiced on its telegraph"
   },
+  "summon": {
+   "at": "monster",
+   "db": -4,
+   "sound": "voice:alert",
+   "twin": "the summon rising"
+  },
+  "take": {
+   "at": "slot",
+   "db": -8,
+   "sound": "essence_absorb",
+   "twin": "'taken' over the taker"
+  },
   "taunt": {
    "at": "monster",
    "db": -6,
@@ -648,10 +742,33 @@
    "sound": "ui_hover",
    "twin": "the trap's icon where it lies, and 'trap'"
   },
+  "unsummon": {
+   "sound": null,
+   "twin": "a puff where the summon stood",
+   "why": "its death or end is enough"
+  },
+  "use": {
+   "at": "slot",
+   "db": -8,
+   "sound": "mend",
+   "twin": "the item button's flash and the item's name"
+  },
+  "use_refused": {
+   "at": "slot",
+   "db": -8,
+   "sound": "ui_error",
+   "twin": "the reason over the item button"
+  },
   "warden_roll": {
    "at": "flat",
    "sound": "warden_roll",
    "twin": "the three rolls as icons"
+  },
+  "wear": {
+   "at": "slot",
+   "db": -8,
+   "sound": "hit_armour",
+   "twin": "the HUD's 'fading' or 'broken' toast"
   },
   "xp": {
    "sound": null,

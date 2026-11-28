@@ -12,12 +12,19 @@ static func bell_config(seed: PackedByteArray, party: Array, bell_offset: int, f
 	for b in seed:
 		party_seed.append((b * 7 + 3) & 0xFF)
 	var close := int(Content.floor_by_number(floor_number).get("close_tick", 21600))
-	return {"seed": seed, "party_seed": party_seed, "floor": floor_number, "bell": 0,
+	# C12 M3: one seed for each floor below whose portal is open (offline: derived from the seed).
+	var next_seeds: Array = []
+	for n: int in Sim.floors_below(floor_number):
+		var h := HashingContext.new()
+		h.start(HashingContext.HASH_SHA256)
+		h.update(seed + ("floor:%d" % n).to_utf8_buffer())
+		next_seeds.append(h.finish())
+	return {"seed": seed, "party_seed": party_seed, "floor": floor_number, "bell": 0, "next_seeds": next_seeds,
 		"bell_offset": clampi(bell_offset, 0, close - 1), "tether": true, "rift_cooldown": 0, "party": party}
 
 
 ## Starts an offline Bell descent with these sheets (see bell_config).
-func start_bell(sheets: Array, bell_offset: int, slot: int = 0, seed: PackedByteArray = PackedByteArray()) -> bool:
+func start_bell(sheets: Array, bell_offset: int, slot: int = 0, seed: PackedByteArray = PackedByteArray(), floor_number: int = 1) -> bool:
 	if seed.size() != 32:
 		seed = Crypto.new().generate_random_bytes(32)
 	var party: Array = []
@@ -25,7 +32,7 @@ func start_bell(sheets: Array, bell_offset: int, slot: int = 0, seed: PackedByte
 		party.append({"slot": i, "sheet": sheets[i]})
 	local_slot = slot
 	_over_sent = false
-	sim = Sim.create(bell_config(seed, party, bell_offset))
+	sim = Sim.create(bell_config(seed, party, bell_offset, floor_number))
 	if sim == null:
 		failed.emit("the Bell descent was refused by the simulation")
 		return false

@@ -11,6 +11,9 @@ const TRAP_RING := Color("e02f4f")
 const GHOST_SECONDS := 0.16
 
 var view: WorldView = null
+## True on a dark floor: the telegraphs are drawn by the DarkLayer, above the mask.
+var telegraphs_above: bool = false
+var _ci: CanvasItem = self
 ## Telegraphs that just resolved or were cut off: {shape, origin, aim, dims, colour, t0, hit}.
 var ghosts: Array[Dictionary] = []
 
@@ -26,10 +29,19 @@ func _draw() -> void:
 	_draw_shadows(sim)
 	_draw_items(sim)
 	_draw_snares(sim)
-	for t: Dictionary in sim.telegraphs:
+	if not telegraphs_above:
+		draw_telegraphs(self)
+	_draw_orb_shadows(sim)
+
+
+## Every telegraph and its resolve flash on a canvas item: here, or above the dark mask on a dark
+## floor (T-107: the mask never hides a danger the sim shows the player).
+func draw_telegraphs(ci: CanvasItem) -> void:
+	_ci = ci
+	for t: Dictionary in view.sim().telegraphs:
 		_draw_telegraph(t)
 	_draw_ghosts()
-	_draw_orb_shadows(sim)
+	_ci = self
 
 
 func _draw_shadows(sim: Sim) -> void:
@@ -144,9 +156,9 @@ func _draw_telegraph(t: Dictionary) -> void:
 	if shape == "hall":
 		# The whole hall (Hoarfang's Winter Howl): everywhere is struck but the lee of a pillar.
 		var colour := Pal.element(String(atk.get("type", ""))) if atk.has("type") else Pal.SOUL_LIGHT
-		TelegraphPainter.paint_hall(self, hall_rect(m), origin, shelters(view.sim()), fill, colour, hit, view.clock)
+		TelegraphPainter.paint_hall(_ci, hall_rect(m), origin, shelters(view.sim()), fill, colour, hit, view.clock)
 		return
-	TelegraphPainter.paint(self, shape, origin, int(t.get("aim", 0)), _dims(t, atk), fill,
+	TelegraphPainter.paint(_ci, shape, origin, int(t.get("aim", 0)), _dims(t, atk), fill,
 			Pal.element(String(atk.get("type", "slashing"))), hit, field_of(shape, atk), view.clock)
 
 
@@ -215,14 +227,14 @@ func _draw_ghosts() -> void:
 			if bool(g["resolved"]):
 				var sh: Array[Rect2] = []
 				sh.assign(g["shelters"])
-				TelegraphPainter.paint_hall(self, g["hall"], g["origin"], sh, 1.0, g["colour"], String(g["hit"]), view.clock, k)
+				TelegraphPainter.paint_hall(_ci, g["hall"], g["origin"], sh, 1.0, g["colour"], String(g["hit"]), view.clock, k)
 			continue
 		if bool(g["resolved"]):
-			TelegraphPainter.paint(self, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 1.0,
+			TelegraphPainter.paint(_ci, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 1.0,
 					g["colour"], String(g["hit"]), false, view.clock, k)
 		else:
 			var c: Color = g["colour"]
-			TelegraphPainter.paint(self, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 0.0,
+			TelegraphPainter.paint(_ci, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 0.0,
 					Color(c.lerp(Pal.IRON, 0.6), k), "light", false, view.clock)
 	ghosts = keep
 
