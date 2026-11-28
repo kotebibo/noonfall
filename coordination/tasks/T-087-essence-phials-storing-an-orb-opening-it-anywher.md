@@ -2,9 +2,9 @@
 id: T-087
 title: "Essence phials: storing an orb, opening it anywhere, and the filled phial as a find"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: done
+owner: "Andria+Claude"
+claimed: 2026-11-28 12:17 UTC
 touches: [game/sim/orb.gd, game/sim/sim.gd, game/data/items.json]
 depends: [T-053, T-085]
 ---
@@ -15,7 +15,7 @@ Meets C7 and C11. An empty phial (a consumable bought in the city for 150,000 sh
 
 ## Definition of done
 
-- [ ] Tests for filling, opening, a phial in remains and a first-lesson orb in a phial
+- [x] Tests for filling, opening, a phial in remains and a first-lesson orb in a phial
 
 ## Notes
 

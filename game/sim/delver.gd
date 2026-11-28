@@ -74,7 +74,7 @@ const OVERLOADED := 2            # exhausted: no roll, no sprint
 const LADEN_SPEED_PCT := 90
 const LADEN_ROLL_RECOVERY := 6
 const IDLE_AFTER := 900          # neutral records in a row that make a slot idle
-const CARRIED_KINDS: Array[String] = ["consumable", "draught", "tool"]   # weighed by the pack's counts
+const CARRIED_KINDS: Array[String] = ["consumable", "draught", "tool", "phial"]   # stacks, weighed by count (a filled phial is an item)
 const TORCH_PX := 96
 const UNLIT_PX := 32
 const SATIETY_MAX := 1000
@@ -186,7 +186,8 @@ var wear_start: Dictionary = {}  # sheet index -> durability at the start (C11 w
 var _relics: Dictionary = {}     # effect -> the worn relic's entry, faded, none broken (recompute)
 var open_chest: int = -1         # the chest being opened (its entity id), or -1
 var open_ticks: int = 0          # Interact held still on it so far
-var found_grams: int = 0         # the weight of the pieces picked up in this run
+var found_grams: int = 0         # the weight of the pieces and filled phials carried as items
+var use_orb: int = -1            # the orb a phial is bottling (its entity id), or -1
 var buttons: Array[String] = ["", ""]   # the stacks on ITEM_1 and ITEM_2 (C9 button)
 var torch_lit: bool = false
 var torch_burning: bool = false  # a torch has been lit this run (it burns for the Bell)
@@ -255,6 +256,9 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 		if it.has("slot") and it.has("button"):
 			d.buttons[int(it["button"]) - 1] = id     # an active relic on its button (C9 M3)
 		if it.has("slot") or ((id == String(cls.get("weapon", "")) and worn_ids.has(id + ":weapon")) or (id == "plain_clothes" and worn_ids.has(id + ":body"))):
+			continue
+		if it.has("essence"):
+			d.found_grams += int(Content.item(id).get("weight", 0))   # a filled phial is an item, not a stack
 			continue
 		d.pack.append({"id": id, "count": int(it["count"])})
 		if it.has("button"):
@@ -694,6 +698,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(open_chest)
 	w.i(open_ticks)
 	w.i(found_grams)
+	w.i(use_orb)
 	w.i(worn.size())
 	for piece in worn:
 		w.i(Content.code(String(piece["id"])))
