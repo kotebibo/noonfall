@@ -1,0 +1,101 @@
+{
+  "goblins": {
+    "name": "Goblins",
+    "affinity": {
+      "poison": 50
+    }
+  },
+  "beasts": {
+    "name": "Beasts",
+    "affinity": {
+      "lightning": 150
+    }
+  },
+  "undead": {
+    "name": "Undead",
+    "affinity": {
+      "blunt": 150,
+      "piercing": 50,
+      "cold": 50,
+      "poison": 0,
+      "holy": 150,
+      "dark": 50
+    },
+    "traits": [
+      "undead_core"
+    ]
+  },
+  "constructs": {
+    "name": "Constructs",
+    "affinity": {
+      "slashing": 50,
+      "blunt": 150,
+      "piercing": 50,
+      "earth": 50,
+      "poison": 0
+    }
+  },
+  "orcs": {
+    "name": "Orcs",
+    "affinity": {}
+  },
+  "fey": {
+    "name": "Fey",
+    "affinity": {
+      "fire": 150,
+      "earth": 50
+    },
+    "traits": [
+      "glimmer"
+    ]
+  },
+  "fiends": {
+    "name": "Fiends",
+    "affinity": {
+      "fire": 0,
+      "cold": 150,
+      "poison": 50,
+      "holy": 150,
+      "dark": 50
+    }
+  },
+  "seaborn": {
+    "name": "Seaborn",
+    "affinity": {
+      "fire": 50,
+      "lightning": 150
+    }
+  },
+  "scaled": {
+    "name": "Scaled",
+    "affinity": {
+      "slashing": 50,
+      "fire": 50,
+      "cold": 150,
+      "poison": 50
+    }
+  },
+  "giants": {
+    "name": "Giants",
+    "affinity": {
+      "slashing": 50,
+      "fire": 150
+    }
+  },
+  "aberrations": {
+    "name": "Aberrations",
+    "affinity": {
+      "poison": 50
+    }
+  },
+  "machines": {
+    "name": "Machines",
+    "affinity": {
+      "slashing": 50,
+      "piercing": 50,
+      "fire": 50,
+      "lightning": 150,
+      "poison": 0
+    }
+  }
+}

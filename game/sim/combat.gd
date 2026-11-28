@@ -8,6 +8,7 @@ const MIN_DAMAGE := 1
 const TYPE_SLASHING := 0
 const TYPE_BLUNT := 1
 const TYPE_PIERCING := 2
+const TYPE_NAMES: Array[String] = ["slashing", "blunt", "piercing"]   # type 3, magic, carries an element
 
 
 ## A physical hit: base x (100 + STR + type bonus) / 100, then x 100 / (100 + target PR).
@@ -22,6 +23,11 @@ static func physical(base: int, strength: int, type_bonus: int, target_pr: int, 
 ## A monster's hit on a delver after the delver's armour: x 100 / (100 + PR), PR capped at 100.
 static func armoured(amount: int, pr: int) -> int:
 	return maxi(MIN_DAMAGE, amount * 100 / (100 + clampi(pr, 0, RESIST_CAP)))
+
+
+## A weapon type's damage type name for the affinity matrix ("" for magic, whose element counts).
+static func type_name(weapon_type: int) -> String:
+	return TYPE_NAMES[weapon_type] if weapon_type >= 0 and weapon_type < TYPE_NAMES.size() else ""
 
 
 ## The bonus a weapon type draws from the attacker's sub-stats.
