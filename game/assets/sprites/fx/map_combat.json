@@ -1178,7 +1178,11 @@
   "tint_hint": "ice"
  },
  "monster:brinefather:attack2": {
-  "reuse": "fx/grusk_breath"
+  "cast": "fx/brinefather_brine_breath",
+  "anchor": "caster",
+  "rotate": true,
+  "directional": false,
+  "tint": null
  },
  "monster:burrow_gnome:attack": {
   "cast": "fx/melee_stab",
@@ -1280,7 +1284,11 @@
   }
  },
  "monster:goblin_hornblower:attack": {
-  "reuse": "fx/howl_ring"
+  "cast": "fx/goblin_hornblower_horn",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null
  },
  "monster:goblin_runt:attack": {
   "cast": "fx/melee_bite",
@@ -1300,7 +1308,12 @@
   "reuse": "fx/sling_stone"
  },
  "monster:gorgon:attack": {
-  "reuse": "fx/hag_gaze_bolt"
+  "cast": "fx/gorgon_stone_gaze",
+  "impact": "fx/gorgon_stone_crust",
+  "anchor": "caster",
+  "rotate": true,
+  "directional": false,
+  "tint": null
  },
  "monster:gorgon:attack2": {
   "reuse": "fx/gorgon_viper_spit"
@@ -1349,7 +1362,12 @@
   "reuse": "fx/ifrit_forked_arc"
  },
  "monster:jinx_sovereign:attack": {
-  "reuse": "fx/blank_idol_bolt_dark"
+  "cast": "fx/jinx_sovereign_evil_eye",
+  "impact": "fx/jinx_sovereign_ill_fortune",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null
  },
  "monster:jinx_sovereign:attack2": {
   "reuse": "fx/hag_gaze_bolt"
@@ -1358,7 +1376,11 @@
   "reuse": "fx/manticore_tail_spike"
  },
  "monster:marionettist:attack": {
-  "reuse": "fx/undead_raise"
+  "cast": "fx/marionettist_puppets",
+  "anchor": "ground",
+  "rotate": false,
+  "directional": false,
+  "tint": null
  },
  "monster:mimic:attack": {
   "cast": "fx/melee_bite",
@@ -1581,7 +1603,11 @@
   "reuse": "fx/shale_wyrm_ripple"
  },
  "monster:siren_queen:attack": {
-  "reuse": "fx/howl_ring"
+  "cast": "fx/siren_queen_song",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": false,
+  "tint": null
  },
  "monster:siren_queen:attack2": {
   "reuse": "fx/howl_ring"

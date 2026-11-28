@@ -8962,6 +8962,24 @@
    ],
    "rows": 1
   },
+  "fx/brinefather_brine_breath": {
+   "cone_deg": 90,
+   "fps": 14,
+   "frame": [
+    100,
+    140
+   ],
+   "frames": 6,
+   "loop": false,
+   "note": "brine spray cone 96 px, 90 degrees; green-grey water and foam, not frost; drawn facing right",
+   "pivot": [
+    1,
+    70
+   ],
+   "radius_px": 96,
+   "rotate": true,
+   "rows": 1
+  },
   "fx/brinefather_maelstrom": {
    "fps": 8,
    "frame": [
@@ -9400,6 +9418,22 @@
    ],
    "rows": 1
   },
+  "fx/goblin_hornblower_horn": {
+   "fps": 12,
+   "frame": [
+    128,
+    128
+   ],
+   "frames": 6,
+   "loop": false,
+   "note": "war-horn blast: brown and ember rings, rally chevrons rise over nearby goblins",
+   "pivot": [
+    64,
+    64
+   ],
+   "radius_px": 64,
+   "rows": 1
+  },
   "fx/goblin_keg": {
    "fps": 12,
    "frame": [
@@ -9428,6 +9462,39 @@
     24,
     24
    ],
+   "rows": 1
+  },
+  "fx/gorgon_stone_crust": {
+   "fps": 10,
+   "frame": [
+    48,
+    48
+   ],
+   "frames": 6,
+   "loop": false,
+   "note": "creeping stone crust on the delver hit by the gaze",
+   "pivot": [
+    24,
+    24
+   ],
+   "rows": 1
+  },
+  "fx/gorgon_stone_gaze": {
+   "cone_deg": 60,
+   "fps": 14,
+   "frame": [
+    100,
+    100
+   ],
+   "frames": 6,
+   "loop": false,
+   "note": "petrifying gaze cone 96 px, 60 degrees; drawn facing right, pivot at the Gorgon's eyes",
+   "pivot": [
+    1,
+    50
+   ],
+   "radius_px": 96,
+   "rotate": true,
    "rows": 1
   },
   "fx/gorgon_viper_spit": {
@@ -10483,6 +10550,37 @@
    ],
    "rows": 1
   },
+  "fx/jinx_sovereign_evil_eye": {
+   "fps": 12,
+   "frame": [
+    40,
+    40
+   ],
+   "frames": 7,
+   "loop": false,
+   "note": "curse eye over the caster; -10 percent damage, no crits",
+   "pivot": [
+    20,
+    20
+   ],
+   "rows": 1
+  },
+  "fx/jinx_sovereign_ill_fortune": {
+   "fps": 12,
+   "frame": [
+    48,
+    48
+   ],
+   "frames": 6,
+   "loop": false,
+   "note": "soul hex with scattering dice; circle of 24 px on its target",
+   "pivot": [
+    24,
+    24
+   ],
+   "radius_px": 24,
+   "rows": 1
+  },
   "fx/landing_dust": {
    "fps": 14,
    "frame": [
@@ -10762,6 +10860,21 @@
    "pivot": [
     19,
     3
+   ],
+   "rows": 1
+  },
+  "fx/marionettist_puppets": {
+   "fps": 10,
+   "frame": [
+    64,
+    60
+   ],
+   "frames": 7,
+   "loop": false,
+   "note": "two wooden puppets with brass joints pulled up by strings of light",
+   "pivot": [
+    32,
+    54
    ],
    "rows": 1
   },
@@ -11630,6 +11743,22 @@
     10,
     16
    ],
+   "rows": 1
+  },
+  "fx/siren_queen_song": {
+   "fps": 10,
+   "frame": [
+    256,
+    256
+   ],
+   "frames": 6,
+   "loop": false,
+   "note": "charm song: soul violet and pale sea waves with notes; every delver within 128 px",
+   "pivot": [
+    128,
+    128
+   ],
+   "radius_px": 128,
    "rows": 1
   },
   "fx/skill_abyss_lantern_cast": {
