@@ -232,11 +232,17 @@ static func _audit_json(out_dir: String) -> void:
 	bt["items"][2]["button"] = 1
 	add.call("a torch on a button", bt, 1, "ERR_BUTTON")
 	add.call("an asset on tier 1", piece.call("vanguard_b1", [{"id": "body", "count": 1, "slot": "body", "pattern": "mail", "tier": 1, "asset": "x"}]), 1, "ERR_ASSET")
-	var doc := {"about": "Budget.audit and the structural refusals of Sheet.check (C9 M3), written by make_vectors.gd. code null passes; ERR_BASE, ERR_TRAINING, ERR_ESSENCE, ERR_GEAR and ERR_RELICS are Budget.audit's; ERR_SLOT, ERR_TWO_IN_SLOT, ERR_TWO_HANDED, ERR_RELIC_TWICE, ERR_BUTTON, ERR_PATTERN and ERR_ASSET are the sheet's.",
-			"simVersion": Sim.SIM_VERSION, "cases": cases}
-	var f := FileAccess.open(out_dir.path_join("audit.json"), FileAccess.WRITE)
-	f.store_string(JSON.stringify(doc, "  ") + "\n")
-	f.close()
+	# audit.json holds the cases the server's port runs today (the sheet's structural refusals and
+	# sheets that pass); budget.json the Budget.audit codes, for the port's gear and base rules.
+	var structural: Array = cases.filter(func(c: Dictionary) -> bool: return c["code"] == null or not ["ERR_BASE", "ERR_TRAINING", "ERR_ESSENCE", "ERR_GEAR", "ERR_RELICS"].has(c["code"]))
+	var budget: Array = cases.filter(func(c: Dictionary) -> bool: return c["code"] != null and ["ERR_BASE", "ERR_TRAINING", "ERR_ESSENCE", "ERR_GEAR", "ERR_RELICS"].has(c["code"]))
+	var docs := {"audit.json": [structural, "The structural refusals of Sheet.check (C9 M3) and sheets that pass, written by make_vectors.gd: ERR_SLOT, ERR_TWO_IN_SLOT, ERR_TWO_HANDED, ERR_RELIC_TWICE, ERR_BUTTON, ERR_PATTERN and ERR_ASSET; code null passes. The Budget.audit codes are in budget.json."],
+			"budget.json": [budget, "Budget.audit's codes (Stat Budget, C9 M3), written by make_vectors.gd: ERR_BASE (under 900 bp, or BON under max(10, the race's BON floor)), ERR_TRAINING (over 900 + 30 x (level - 1)), ERR_ESSENCE, ERR_GEAR (a piece above the band's tier, gear score over 60 x the top tier worn, offence off the weapon line, weapon offence over 20 x tier) and ERR_RELICS (more relics worn than bands.json relics.worn)."]}
+	for file: String in docs:
+		var doc := {"about": String(docs[file][1]), "simVersion": Sim.SIM_VERSION, "cases": docs[file][0]}
+		var f := FileAccess.open(out_dir.path_join(file), FileAccess.WRITE)
+		f.store_string(JSON.stringify(doc, "  ") + "\n")
+		f.close()
 
 
 static func _seed(tag: int) -> PackedByteArray:
