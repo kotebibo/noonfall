@@ -5,6 +5,34 @@ extends LocalDriver
 ## stepping is LocalDriver's. (Net lane: LocalDriver could take sheets itself, then this goes.)
 
 
+## An offline Bell descent of Floor 1 (C1 as amended for M2): the Bell config a relay would send,
+## made here from one seed, for practice and previews. Bell 0, no rift on cooldown, Tethered.
+static func bell_config(seed: PackedByteArray, party: Array, bell_offset: int, floor_number: int = 1) -> Dictionary:
+	var party_seed := PackedByteArray()
+	for b in seed:
+		party_seed.append((b * 7 + 3) & 0xFF)
+	var close := int(Content.floor_by_number(floor_number).get("close_tick", 21600))
+	return {"seed": seed, "party_seed": party_seed, "floor": floor_number, "bell": 0,
+		"bell_offset": clampi(bell_offset, 0, close - 1), "tether": true, "rift_cooldown": 0, "party": party}
+
+
+## Starts an offline Bell descent with these sheets (see bell_config).
+func start_bell(sheets: Array, bell_offset: int, slot: int = 0, seed: PackedByteArray = PackedByteArray()) -> bool:
+	if seed.size() != 32:
+		seed = Crypto.new().generate_random_bytes(32)
+	var party: Array = []
+	for i in sheets.size():
+		party.append({"slot": i, "sheet": sheets[i]})
+	local_slot = slot
+	_over_sent = false
+	sim = Sim.create(bell_config(seed, party, bell_offset))
+	if sim == null:
+		failed.emit("the Bell descent was refused by the simulation")
+		return false
+	started.emit(sim)
+	return true
+
+
 func start_sheets(sheets: Array, slot: int = 0, rift: int = 0, seed: PackedByteArray = PackedByteArray()) -> bool:
 	if seed.size() != 32:
 		seed = Crypto.new().generate_random_bytes(32)

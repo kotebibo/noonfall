@@ -1,0 +1,217 @@
+{
+ "atlas": "lantern_caves_south_atlas.png",
+ "tile": [
+  16,
+  16
+ ],
+ "columns": 8,
+ "rows": 5,
+ "view": "three-quarter top-down",
+ "cells": {
+  "floor_0": {
+   "col": 0,
+   "row": 0,
+   "role": "floor variant; all floor tiles are seamless with each other and with themselves"
+  },
+  "floor_1": {
+   "col": 1,
+   "row": 0,
+   "role": "floor variant with pebbles"
+  },
+  "floor_2": {
+   "col": 2,
+   "row": 0,
+   "role": "floor variant with a crack"
+  },
+  "floor_3": {
+   "col": 3,
+   "row": 0,
+   "role": "floor variant, patchy"
+  },
+  "floor_rubble_0": {
+   "col": 4,
+   "row": 0,
+   "role": "floor with fallen rock"
+  },
+  "floor_rubble_1": {
+   "col": 5,
+   "row": 0,
+   "role": "floor with fallen rock"
+  },
+  "floor_detail_0": {
+   "col": 6,
+   "row": 0,
+   "role": "floor with a light pool (cave) or frozen puddle (rimehollow)"
+  },
+  "floor_detail_1": {
+   "col": 7,
+   "row": 0,
+   "role": "floor with a long crack"
+  },
+  "wall_top_0": {
+   "col": 0,
+   "row": 1,
+   "role": "wall top, interior; seamless"
+  },
+  "wall_top_1": {
+   "col": 1,
+   "row": 1,
+   "role": "wall top, interior; seamless"
+  },
+  "wall_top_2": {
+   "col": 2,
+   "row": 1,
+   "role": "wall top, interior; seamless"
+  },
+  "wall_face_0": {
+   "col": 3,
+   "row": 1,
+   "role": "south-facing wall face, 16 px tall, tiles along x"
+  },
+  "wall_face_1": {
+   "col": 4,
+   "row": 1,
+   "role": "wall face variant"
+  },
+  "wall_face_crack": {
+   "col": 5,
+   "row": 1,
+   "role": "wall face with a crack"
+  },
+  "wall_face_detail": {
+   "col": 6,
+   "row": 1,
+   "role": "wall face with crystals (cave) or icicles (rimehollow)"
+  },
+  "wall_top_detail": {
+   "col": 7,
+   "row": 1,
+   "role": "wall top with crystal growth (cave) or snow cap (rimehollow)"
+  },
+  "outer_tl": {
+   "col": 0,
+   "row": 2,
+   "role": "wall top, floor to the north and west (rounded corner)"
+  },
+  "outer_tr": {
+   "col": 1,
+   "row": 2,
+   "role": "wall top, floor to the north and east"
+  },
+  "outer_bl": {
+   "col": 2,
+   "row": 2,
+   "role": "wall face, floor to the west (end of a face run)"
+  },
+  "outer_br": {
+   "col": 3,
+   "row": 2,
+   "role": "wall face, floor to the east"
+  },
+  "inner_tl": {
+   "col": 4,
+   "row": 2,
+   "role": "wall top whose only floor neighbour is diagonal north-west"
+  },
+  "inner_tr": {
+   "col": 5,
+   "row": 2,
+   "role": "diagonal north-east"
+  },
+  "inner_bl": {
+   "col": 6,
+   "row": 2,
+   "role": "diagonal south-west"
+  },
+  "inner_br": {
+   "col": 7,
+   "row": 2,
+   "role": "diagonal south-east"
+  },
+  "edge_n": {
+   "col": 0,
+   "row": 3,
+   "role": "wall top, floor to the north"
+  },
+  "edge_e": {
+   "col": 1,
+   "row": 3,
+   "role": "wall top, floor to the east"
+  },
+  "wall_top_deep": {
+   "col": 2,
+   "row": 3,
+   "role": "wall top, shaded, for the interior of thick walls"
+  },
+  "edge_w": {
+   "col": 3,
+   "row": 3,
+   "role": "wall top, floor to the west"
+  },
+  "floor_shadow_s": {
+   "col": 4,
+   "row": 3,
+   "role": "overlay for floor just south of a wall face (top band)"
+  },
+  "floor_shadow_e": {
+   "col": 5,
+   "row": 3,
+   "role": "overlay for floor just east of a wall (left band)"
+  },
+  "floor_shadow_se": {
+   "col": 6,
+   "row": 3,
+   "role": "overlay for both"
+  },
+  "floor_dark": {
+   "col": 7,
+   "row": 3,
+   "role": "dark floor for unlit regions"
+  },
+  "doorway_open": {
+   "col": 0,
+   "row": 4,
+   "role": "doorway in a wall face; passable"
+  },
+  "doorway_closed": {
+   "col": 1,
+   "row": 4,
+   "role": "doorway, closed (grate or ice gate)"
+  },
+  "portal_floor_0": {
+   "col": 2,
+   "row": 4,
+   "role": "portal ring, frame 0 of 2"
+  },
+  "portal_floor_1": {
+   "col": 3,
+   "row": 4,
+   "role": "portal ring, frame 1 of 2"
+  },
+  "crystal_3": {
+   "col": 4,
+   "row": 4,
+   "role": "prop on transparent: three-point cluster"
+  },
+  "crystal_5": {
+   "col": 5,
+   "row": 4,
+   "role": "prop on transparent: five-point cluster"
+  },
+  "spike": {
+   "col": 6,
+   "row": 4,
+   "role": "prop on transparent: stalagmite or ice spike"
+  },
+  "pebbles": {
+   "col": 7,
+   "row": 4,
+   "role": "prop on transparent: pebbles or a snow drift"
+  }
+ },
+ "usage": [
+  "Draw floor first, then wall pieces and overlays (transparent corners, notches and shadows).",
+  "wall_face goes in the southmost row of a wall mass, wall_top everywhere else.",
+  "portal_floor_0 and portal_floor_1 alternate at 4 fps."
+ ]
+}

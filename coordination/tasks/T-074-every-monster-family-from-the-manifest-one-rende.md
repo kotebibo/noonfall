@@ -2,9 +2,9 @@
 id: T-074
 title: "Every monster family from the manifest: one renderer for every sheet the art pipeline writes"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "Konstantine+claude"
+claimed: 2026-11-28 02:44 UTC
 touches: [game/scenes/world/]
 depends: [T-015, T-050]
 ---
@@ -20,3 +20,5 @@ Meets C8. A monster renderer that reads game/assets/sprites/manifest.json and dr
 ## Notes
 
 Milestone M2. Art: tools/art/fam_*.py on client/T-015-art-pipeline (beasts and constructs generated, the rest in progress).
+- 2026-11-28 02:58 UTC: Renderer from the manifest, labelled placeholder logged once, family extras by event done; the Floor 1 roster and its events wait on sim T-050 (messaged)
+- 2026-11-28 03:28 UTC: Every monster in monsters.json and families.json draws from the manifest (slime_copy drawn); collapsed cores, hidden ambushers, family events as art; placeholder logged once

@@ -22,8 +22,10 @@ There are no samples, no downloads and no licences to track. Rebuild everything,
 `tools/audio/checks/`. `python tools/audio/sfx.py hit_flesh` rebuilds one sound,
 `python tools/audio/music.py caves` one piece, `python tools/audio/music_full.py floor4_stair` one of the
 later pieces, `python tools/audio/voices_full.py troll_alert grusk_roar` single creature or boss sounds and
-`python tools/audio/sfx_full.py ambience` or `city` a group. `manifest.json` here maps every file to its
-description and the game event that plays it.
+`python tools/audio/sfx_full.py ambience` or `city` a group, `python tools/audio/sfx_world.py` the Bell's
+world events. `manifest.json` here maps every file to its description and the game event that plays it;
+`cues.json` (`python tools/audio/write_cues.py`) is what the client reads to choose a sound: see
+"How the game plays them" below.
 
 These sounds were designed from the physics of each source and checked with numbers (peak, RMS,
 LUFS, DC, clicks, loop seams) and spectrograms. Nobody has listened to them yet. Listen in the game
@@ -55,7 +57,7 @@ or "thin" into parameter changes.
 """
 
 GROUP_ORDER = ["UI", "Movement and combat", "Class actives", "Essence actives", "Monsters", "Hoarfang", "Bosses",
-               "City and economy", "Character moments", "End states", "Ambience loops", "Music loops", "Music: city",
+               "City and economy", "Character moments", "End states", "World events", "Ambience loops", "Music loops", "Music: city",
                "Music: floors", "Music: rifts", "Music: fights", "Music: stingers"]
 
 
@@ -129,6 +131,42 @@ def main() -> None:
 * Ocul's eight eye sounds are `ocul_warding`, `_searing`, `_blinking`, `_stone_gaze`, `_draining`, `_mirror`, `_stilling`
   and `_lash`; each is distinct by timbre (shield hum, beam, vanish, grind, falling tone, doubled chime, hush, whip), as the
   design asks for one colour, one sound and one answer per eye.
+
+## How the game plays them
+
+The client chooses every sound from `cues.json`, written by `tools/audio/write_cues.py` from the voice sets and boss
+attacks of `voices_full.py`, the art's monster ids (`assets/sprites/families.json`) and the content data. Nothing in the
+game's code names a monster, floor or rift to pick a sound: a new one is a row here.
+
+* `voices`: every monster id the content or the art names -> its creature set and `pitch_scale` (Ogre = troll at 0.78);
+  `alert` names a look-alike's own opener (the Hornblower's horn). Each creature adds +-3% by its entity id.
+  `families`: the set a monster with no row speaks with. A creature's voices play on the **Voices** bus.
+* `bosses`: each boss's sound prefix (Duke Veyran is `duke_veyran`), its fight (`warden` or `lord`) and move -> sound,
+  borrowed moves included. Its roar plays at aggro and each phase start, a move on the first tick of its telegraph.
+* `places`: music and ambience by floor number (1 to 10, 11 the Undercroft), by rift id and by screen (title,
+  character and lobby play `music_lobby`; the city day and eve). Entering an open rift (`rift_enter`) crossfades to the
+  rift's pair and `rift_leave` back to the floor's.
+* `fights`: the warden and raid themes, intensity 1 and 2 with their tempo. When a boss wakes (its alert or roar) both
+  tracks start together, the second silent, replacing the place's music; the last phase (the `phase` event), or the boss
+  under 20% health (on a `hit`), crossfades to intensity 2 over one bar, by playhead, never restarted. The warden's death
+  ends the theme (and the rift's music, as the notes ask). The Rimehollow has its own fight music, `music_rimehollow`,
+  and walks its tunnel to the wind alone.
+* `stingers` duck the score, ambience, effects and voices by 6 dB for their length: the Bell (`stinger_bell_tolls`, when
+  a Bell descent starts), Noonfall (the `noonfall` event), a new character's reveal and an epitaph.
+* `events`: every `Sim.events` type with its sound, where it plays and its **visual twin** (Controls and Feel: every
+  sound cue has one), or `null` with the reason it is silent. The world checks fail when the sim emits a type with no row.
+* `clock`: the floor clock's toll (`bell_toll`) each second of the last 300 ticks; amber at 3,600 and red at 1,800.
+* `ui` and `moments`: every button clicks (back buttons sound `ui_back`) and hovers; the screens' moments (roll seal,
+  reveal, class chosen, training point, verified, written) by name.
+
+**Mixer.** Buses: Music (and Score under it, the music that ducks), Ambience, SFX, Voices, Cues (telegraph cues and
+character moments, never ducked) and UI, at `cues.json` `buses`. A telegraph cue ducks the score, ambience, effects and
+voices by 5 dB for 0.7 s. The player's five volumes (master, music, effects, voices, interface), mute and screen shake are
+set on "Sound and screen" (the title, or Esc in a run) and kept in `user://settings.cfg`.
+
+**Web.** Music and ambience stream as plain `.ogg` from the server when they start (`tools/art/web_packs.py`); creature and
+boss sounds wait in their packs, except the voices of the content's monsters and the world events, which are in the first
+load. A fight's second intensity that arrives later than the first joins at the first one's playhead.
 """)
     (OUT_DIR / "AUDIO_NOTES.md").write_text("\n".join(out), encoding="utf-8")
     print(f"AUDIO_NOTES.md: {total} files")

@@ -1,7 +1,12 @@
 class_name GroundLayer
 extends Node2D
 ## What lies on the floor, under the actors: ground shadows (Ink at 40%), snares, the
-## telegraphs and their resolve flash, and the essence orbs the local delver can see.
+## telegraphs and their resolve flash, and the essence orbs the local delver can see. On a Bell
+## floor also: the Slime's trails, ground zones (the Mire), the traps the party has seen with a
+## stepped-on trap's tell and the disarm hold (T-051, T-073), and an open rift's mouth with the
+## leader's 90-tick channel (T-052, T-076).
+
+const TRAP_RING := Color("e02f4f")
 
 const GHOST_SECONDS := 0.16
 
@@ -14,6 +19,10 @@ func _draw() -> void:
 	if view == null or view.sim() == null:
 		return
 	var sim := view.sim()
+	_draw_trails(sim)
+	_draw_zones(sim)
+	_draw_mouth(sim)
+	_draw_traps(sim)
 	_draw_shadows(sim)
 	_draw_items(sim)
 	_draw_snares(sim)
@@ -36,6 +45,83 @@ func _draw_shadows(sim: Sim) -> void:
 		if not actor.prefix.is_empty():
 			rx = maxf(6.0, float(SpriteBank.frame_size(actor.prefix + "_idle").x) * 0.3)
 		_ellipse(view.entity_pos(m.id), rx, Color(Pal.SHADOW, Pal.SHADOW.a * actor.fade))
+
+
+## Slime tiles (Sim.trails: tile key -> the tick they dry), fading as they dry.
+func _draw_trails(sim: Sim) -> void:
+	if sim.trails.is_empty() or sim.grid == null:
+		return
+	var w := maxi(1, sim.grid.w)
+	for key: int in sim.trails:
+		var left := int(sim.trails[key]) - sim.tick
+		if left <= 0:
+			continue
+		var a := clampf(float(left) / 300.0, 0.25, 1.0)
+		var at := Vector2((key % w) * Grid.TILE, (key / w) * Grid.TILE)
+		draw_rect(Rect2(at + Vector2(1, 2), Vector2(Grid.TILE - 2, Grid.TILE - 4)), Color(Pal.GOBLIN, 0.35 * a))
+		draw_rect(Rect2(at + Vector2(4, 5), Vector2(3, 2)), Color(Pal.VENOM, 0.5 * a))
+		draw_rect(Rect2(at + Vector2(10, 9), Vector2(2, 2)), Color(Pal.VENOM, 0.4 * a))
+
+
+## Ground zones (Sim.zones, pixels): the Mire's pool, its rim brighter as it nears its end.
+func _draw_zones(sim: Sim) -> void:
+	for z: Dictionary in sim.zones:
+		var at := Vector2(float(z.get("x", 0)), float(z.get("y", 0)))
+		var r := float(z.get("radius", 32))
+		var left := int(z.get("until", 0)) - sim.tick
+		var a := clampf(float(left) / 60.0, 0.3, 1.0)
+		draw_set_transform(at, 0.0, Vector2(1.0, 0.7))
+		draw_circle(Vector2.ZERO, r, Color(Pal.PINE, 0.45 * a))
+		draw_circle(Vector2.ZERO, r * 0.7, Color(Pal.GOBLIN, 0.3 * a))
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, Color(Pal.VENOM, 0.7 * a), 1.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The traps the party has seen (Trap.seen), each its icon; a stepped-on trap's tell, a circle
+## filling to the spring; a disarm hold's ring; a spent or disarmed trap dimmed. Unseen traps are
+## not drawn: finding them is the delver's work (Hazards).
+func _draw_traps(sim: Sim) -> void:
+	if sim.rift_now != 0:
+		return
+	for t in sim.traps:
+		var at := Vector2(Fx.to_float(t.x()), Fx.to_float(t.y()))
+		var r := float(int(t.def.get("area", t.def.get("radius", 8))))
+		if t.state == Trap.CLICKED:
+			var total := float(maxi(1, int(t.def.get("telegraph", 15))))
+			var fill := clampf(1.0 - (float(t.spring_left) - view.alpha) / total, 0.0, 1.0)
+			draw_circle(at, r, Color(TRAP_RING, 0.4))
+			draw_circle(at, r * fill, Color(TRAP_RING, 0.45))
+			draw_arc(at, r, 0.0, TAU, 28, Pal.WHITE, 2.0)
+			if String(t.kind) == "dart_wall":
+				var y := at.y
+				draw_rect(Rect2(float(t.lane_x0 * Grid.TILE), y - 4.0, float((t.lane_x1 - t.lane_x0 + 1) * Grid.TILE), 8.0), Color(TRAP_RING, 0.45))
+		if not t.seen and t.state != Trap.CLICKED:
+			continue
+		var tex := SpriteBank.texture("icons/trap_" + t.kind)
+		var dim := t.state == Trap.SPENT or t.state == Trap.DISARMED
+		if t.state == Trap.ARMED:
+			draw_arc(at, 9.0, 0.0, TAU, 20, Color(TRAP_RING, 0.55), 1.0)
+		if tex != null:
+			draw_texture(tex, at - Vector2(8, 8), Color(1, 1, 1, 0.4) if dim else Color.WHITE)
+		if t.disarm_ticks > 0 and t.state == Trap.ARMED:
+			var need := float(maxi(1, int(t.def.get("disarm", 45))))
+			draw_arc(at, 11.0, -PI / 2.0, -PI / 2.0 + TAU * float(t.disarm_ticks) / need, 24, Pal.LANTERN, 2.0)
+
+
+## An open rift's mouth (Sim.opening, pixels) once it stands, its sensing glow, and the leader's
+## channel (Sim.channel_ticks of 90) as a ring filling round it.
+func _draw_mouth(sim: Sim) -> void:
+	if not sim.mouth_open or sim.opening.is_empty() or sim.rift_now != 0:
+		return
+	var at := Vector2(float(sim.opening.get("x", 0)), float(sim.opening.get("y", 0)))
+	var pulse := 0.5 + 0.5 * sin(view.clock * 3.0)
+	draw_circle(at, 30.0, Color(Pal.SOUL_DARK, 0.25 + 0.1 * pulse))
+	draw_circle(at, 18.0, Color(Pal.SOUL_LIGHT, 0.3))
+	draw_circle(at, 9.0, Color(Pal.INK, 0.9))
+	draw_arc(at, 18.0, 0.0, TAU, 32, Pal.SOUL_LIGHT, 1.5)
+	if sim.channel_ticks > 0:
+		var f := clampf(float(sim.channel_ticks) / 90.0, 0.0, 1.0)
+		draw_arc(at, 24.0, -PI / 2.0, -PI / 2.0 + TAU * f, 40, Pal.LANTERN, 3.0)
 
 
 func _ellipse(at: Vector2, rx: float, colour: Color) -> void:

@@ -4,6 +4,20 @@ class_name CharacterRules
 ## program's and the simulation's rules for display only; the program has the last word.
 
 const BP_PER_LEVEL := 30
+## The class cards' words: passive, its line, active, its line (the class step offers every
+## class classes.json marks playable, in number order, T-075).
+const CLASS_TEXT := {
+	"vanguard": ["GUARD", "Hold block: frontal damage halved, threat x3, 10 stamina a blocked hit.",
+		"SHIELD BASH", "A 90 degree cone out to 24 px. Interrupts a normal monster's telegraph."],
+	"striker": ["REAR ARC", "Hits on a monster's rear half deal 125%. No other class gets it.",
+		"SIDESTEP", "A 40 px dash over 12 ticks, immune on ticks 1 to 8."],
+	"ranger": ["STEADY AIM", "Hits on a target more than 96 px away deal 115%.",
+		"PINNING SHOT", "An arrow for 120%: roots a normal monster for 45 ticks, numbs the rest."],
+	"mender": ["LAMPBEARER", "Healing you give is +20%.",
+		"MEND", "Heals the ally within 64 px nearest your aim for 30 HP."],
+	"caster": ["ATTUNED", "+10% damage of your attuned element; the focus bolt is that element.",
+		"SPARK", "A 120 px bolt for 100% of the focus's base, in your attuned element."],
+}
 const GROUPS: Array[String] = ["body", "mind", "spirit"]
 
 

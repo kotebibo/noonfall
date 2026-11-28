@@ -1,10 +1,11 @@
-"""Tiles: the Lantern Caves and Rimehollow atlases, the Rimehollow pillar and brazier.
+"""Tiles: the Lantern Caves and Rimehollow atlases, Floor 1's four zone atlases, the Rimehollow pillar and brazier.
 
     python tools/art/build_all.py tiles
 
 Output (game/assets/sprites/tiles/):
     lantern_caves_atlas.png  + .json   40 tiles of 16x16, 8 columns x 5 rows
     rimehollow_atlas.png     + .json
+    lantern_caves_<zone>_atlas.png + .json   north, east, south, west: the cave's layout, each zone's stone
     rimehollow_pillar.png              3 frames of 16x32: whole, cracked, broken
     rimehollow_brazier.png             3 frames of 16x24: lit_0, lit_1 (flicker), unlit
 
@@ -31,8 +32,8 @@ from pixel import (blend, canvas, clean_orphans, disc_mask, ellipse_mask, fbm, o
                    poisson_torus, polygon_mask, rect, rng, scale, shift, tile)
 from sheet import Sheet
 import style
-from style import (BARK, BRICK, DEEP, EMBER, FLAME, FROST, ICE, INK, IRON, LANTERN, LEATHER, MAROON, RIME, SHADOW,
-                   SLATE, SOUL_DARK, SOUL_LIGHT, STEEL, TAN, WHITE, SPRITES)
+from style import (BARK, BRICK, DEEP, EMBER, FAIR, FLAME, FROST, GOBLIN, ICE, INK, IRON, LANTERN, LEATHER, MAROON, PINE,
+                   RIME, SHADOW, SLATE, SOUL_DARK, SOUL_LIGHT, STEEL, TAN, VENOM, WHITE, SPRITES)
 
 T = 16
 OUT = SPRITES / "tiles"
@@ -86,6 +87,42 @@ RIME_T = dict(
     glow=[STEEL, ICE, RIME], spark=WHITE,
     crystal=(STEEL, ICE, RIME, WHITE), rock=(SLATE, STEEL, ICE, RIME),
 )
+
+
+
+def _zone(key: str, label: str, **over) -> dict:
+    """A zone of Floor 1 (the compass rose's four, T-049): the cave's floor with its own stone and crystal."""
+    t = dict(CAVE)
+    t.update(key=key, label=label, base="lantern_caves", **over)
+    return t
+
+
+# Floor 1's zones, each its own look (Floor 1 - The Lantern Caves: the goblins' north, the beasts'
+# east, the fey south, the undead west). The floor ramp stays the cave's, so telegraphs read the same
+# everywhere; walls, lips, rock and crystals change. The centre and the outer edge use the cave itself.
+CAVE_ZONES = [
+    _zone("lantern_caves_north", "Lantern Caves, north: the goblins' warrens",
+          top=[MAROON, BRICK, LEATHER, TAN], face=[INK, MAROON, BRICK, LEATHER], lip=FAIR,
+          glow=[BRICK, LEATHER, TAN], spark=FLAME, rock=(MAROON, BRICK, LEATHER, TAN)),
+    _zone("lantern_caves_east", "Lantern Caves, east: the beasts' dens",
+          top=[PINE, BARK, GOBLIN, TAN], face=[INK, PINE, BARK, GOBLIN], lip=VENOM,
+          glow=[PINE, GOBLIN, VENOM], spark=VENOM, crystal=(PINE, GOBLIN, VENOM, WHITE), rock=(PINE, BARK, GOBLIN, TAN)),
+    _zone("lantern_caves_south", "Lantern Caves, south: the fey hollows",
+          top=[DEEP, SOUL_DARK, STEEL, SOUL_LIGHT], face=[INK, DEEP, SOUL_DARK, STEEL], lip=SOUL_LIGHT,
+          glow=[SOUL_DARK, SOUL_LIGHT, RIME], spark=SOUL_LIGHT, crystal=(SOUL_DARK, SOUL_LIGHT, RIME, WHITE),
+          rock=(DEEP, SOUL_DARK, STEEL, SOUL_LIGHT)),
+    _zone("lantern_caves_west", "Lantern Caves, west: the undead barrows",
+          top=[DEEP, SLATE, IRON, RIME], face=[INK, DEEP, SLATE, IRON], lip=RIME,
+          glow=[SLATE, IRON, RIME], spark=ICE, crystal=(DEEP, STEEL, ICE, WHITE), rock=(DEEP, SLATE, IRON, RIME)),
+]
+
+
+def _cave(th) -> bool:
+    return th.get("base", th["key"]) == "lantern_caves"
+
+
+def _rime(th) -> bool:
+    return th["key"] == "rimehollow"
 
 
 # ---------------------------------------------------------------- noise helpers
@@ -208,7 +245,7 @@ def floor_rubble(th, seed, variant):
     spots = [(4.5, 5.5, 2.5, 2.0), (10.5, 9.5, 3.0, 2.5), (6.5, 11.5, 1.8, 1.5)] if variant == 0 else \
             [(10.5, 4.5, 2.2, 1.8), (5.5, 9.5, 3.0, 2.5), (12.0, 12.0, 1.5, 1.4), (3.0, 3.5, 1.4, 1.3)]
     for (cx, cy, rx, ry) in spots:
-        rock(layer, cx, cy, rx, ry, th["rock"] if th is CAVE else (SLATE, STEEL, ICE, RIME))
+        rock(layer, cx, cy, rx, ry, th["rock"] if _cave(th) else (SLATE, STEEL, ICE, RIME))
     return with_props(base, layer)
 
 
@@ -223,7 +260,7 @@ def floor_detail(th, seed, which):
         # lit lower edge of the crack
         return palette_map(idx, ramp + [th["spark"]])
     img = base.copy()
-    if th is CAVE:
+    if _cave(th):
         yy, xx = np.mgrid[0:T, 0:T]
         d = np.hypot(xx - 7.5, yy - 7.5)
         b = pixel.bayer(T, T)
@@ -323,7 +360,7 @@ def wall_face(th, seed, crack=False, extra=None):
     img = palette_map(idx, list(ramp))
     img[0, :] = INK
     img[1, :] = ramp[1]
-    img[2, :] = th["lip"] if th is RIME_T else ramp[3]
+    img[2, :] = th["lip"] if _rime(th) else ramp[3]
     img[3, :] = np.where((idx[3, :] == 1)[:, None], np.array(ramp[1]), img[3, :])
     return img
 
@@ -391,18 +428,18 @@ def doorway(th, seed, closed):
     op &= ~(((xx == 3) | (xx == 12)) & (yy == 4))
     fr = (xx >= 1) & (xx <= 14) & (yy >= 2) & ~op
     fr &= ~(((xx == 1) | (xx == 14)) & (yy == 2))
-    img[fr] = ramp[2] if th is CAVE else STEEL
+    img[fr] = ramp[2] if _cave(th) else STEEL
     img[fr & ((xx <= 2) | (yy <= 3))] = hi
-    img[fr & (yy == 2)] = WHITE if th is RIME_T else TAN
-    img[fr & (xx >= 13)] = ramp[1] if th is CAVE else SLATE
+    img[fr & (yy == 2)] = WHITE if _rime(th) else TAN
+    img[fr & (xx >= 13)] = ramp[1] if _cave(th) else SLATE
     img[op] = INK
     if not closed:
         img[op & (yy >= 6) & (yy <= 11) & (xx >= 4) & (xx <= 11)] = DEEP
-        img[op & (yy >= 8) & (yy <= 11) & (xx >= 5) & (xx <= 10)] = SLATE if th is CAVE else STEEL
-        img[op & (yy >= 13)] = STEEL if th is CAVE else RIME
+        img[op & (yy >= 8) & (yy <= 11) & (xx >= 5) & (xx <= 10)] = SLATE if _cave(th) else STEEL
+        img[op & (yy >= 13)] = STEEL if _cave(th) else RIME
         img[op & (yy == 12)] = DEEP
-        img[op & (yy == 13) & (xx >= 4) & (xx <= 11)] = ICE if th is CAVE else WHITE
-    elif th is CAVE:
+        img[op & (yy == 13) & (xx >= 4) & (xx <= 11)] = ICE if _cave(th) else WHITE
+    elif _cave(th):
         img[op] = BARK
         for x in (5, 7, 9, 11):
             img[op & (xx == x)] = MAROON
@@ -441,7 +478,7 @@ def portal(th, seed, frame):
     ringm = (d >= 5.2) & (d < 7.4)
     img[d < 5.2] = SOUL_DARK if frame == 0 else SOUL_DARK
     img[ringm] = SOUL_DARK
-    img[(d < 4.2)] = th["floor"][0] if th is CAVE else SLATE
+    img[(d < 4.2)] = th["floor"][0] if _cave(th) else SLATE
     img[(d < 4.2) & (d >= 2.6)] = SOUL_DARK
     img[(d < 2.6)] = SOUL_LIGHT if frame == 1 else SOUL_DARK
     img[7:9, 7:9] = WHITE if frame == 1 else SOUL_LIGHT
@@ -500,7 +537,7 @@ def crystal_prop(th, five: bool) -> np.ndarray:
     out = canvas(T, T)
     out[15, 2:15] = SHADOW
     mound = canvas(T, T)
-    rock(mound, 8, 13.6, 6.8 if five else 6.0, 2.4, th["rock"] if th is CAVE else (SLATE, STEEL, ICE, RIME))
+    rock(mound, 8, 13.6, 6.8 if five else 6.0, 2.4, th["rock"] if _cave(th) else (SLATE, STEEL, ICE, RIME))
     out = style.stamp(out, outline(mound, INK))
     cols = ([(3, 4, 7, 0), (13, 4, 9, 1), (8, 5, 13, 0)] if not five else
             [(2, 3, 6, 0), (14, 3, 5, 1), (5, 3, 10, 0), (11, 3, 8, 1), (8, 3, 13, 0)])
@@ -526,7 +563,7 @@ def spike_prop(th) -> np.ndarray:
 
 def pebbles_prop(th) -> np.ndarray:
     img = canvas(T, T)
-    if th is CAVE:
+    if _cave(th):
         for (cx, cy, rx, ry) in [(5.0, 9.0, 2.6, 2.2), (10.5, 11.0, 2.2, 1.8), (9.0, 6.0, 1.6, 1.4)]:
             rock(img, cx, cy, rx, ry, th["rock"])
         img = outline(img, INK)
@@ -544,7 +581,7 @@ def pebbles_prop(th) -> np.ndarray:
 
 def wall_face_detail(th, seed):
     img = wall_face(th, seed + 1)
-    if th is CAVE:
+    if _cave(th):
         yy, xx = np.mgrid[0:T, 0:T]
         b = pixel.bayer(T, T)
         for (cx, cy) in [(5, 10), (11, 8)]:
@@ -579,7 +616,7 @@ def wall_face_detail(th, seed):
 
 
 def wall_top_detail(th, seed):
-    if th is CAVE:
+    if _cave(th):
         img = wall_top(th, seed + 2)
         lay = canvas(T, T)
         crystal(lay, 4.5, 13, 4, 6, 0, CAVE["crystal"])
@@ -598,8 +635,8 @@ def build_atlas(th, seed) -> dict[str, np.ndarray]:
     c: dict[str, np.ndarray] = {}
     kinds = ["plain", "pebbles", "crack", "patchy"]
     for i, k in enumerate(kinds):
-        c[f"floor_{i}"] = floor_rgba(th, seed + i * 17, k if th is CAVE or k != "plain" else k)
-    if th is RIME_T:
+        c[f"floor_{i}"] = floor_rgba(th, seed + i * 17, k if _cave(th) or k != "plain" else k)
+    if _rime(th):
         c["floor_1"] = floor_rgba(th, seed + 17, "speck")
         c["floor_3"] = floor_rgba(th, seed + 51, "pebbles")
     c["floor_rubble_0"] = floor_rubble(th, seed + 1, 0)
@@ -608,7 +645,7 @@ def build_atlas(th, seed) -> dict[str, np.ndarray]:
     c["floor_detail_1"] = floor_detail(th, seed + 4, 1)
     c["floor_dark"] = floor_rgba(th, seed + 90, "plain", dark=True)
 
-    tops = [wall_top(th, seed + 100 + i * 7, snow=(th is RIME_T and i == 2)) for i in range(3)]
+    tops = [wall_top(th, seed + 100 + i * 7, snow=(_rime(th) and i == 2)) for i in range(3)]
     c["wall_top_0"], c["wall_top_1"], c["wall_top_2"] = tops
     c["wall_top_deep"] = wall_top(th, seed + 100, deep=True)
     c["wall_top_detail"] = wall_top_detail(th, seed + 110)
@@ -913,13 +950,14 @@ def build() -> None:
     fam = style.Family("tiles")
     OUT.mkdir(parents=True, exist_ok=True)
     atlases = {}
-    for th, seed in ((CAVE, 1000), (RIME_T, 2000)):
+    zones = [(th, 1100 + 100 * i) for i, th in enumerate(CAVE_ZONES)]
+    for th, seed in [(CAVE, 1000), (RIME_T, 2000)] + zones:
         cells = build_atlas(th, seed)
         atlases[th["key"]] = cells
         img = atlas_image(cells)
         name = f"{th['key']}_atlas"
         names = list(CELLS)
-        if th is RIME_T:
+        if _rime(th):
             names = [n.replace("crystal_3", "ice_cluster_3").replace("crystal_5", "ice_cluster_5").replace("spike", "ice_spike")
                      .replace("pebbles", "snow_drift") for n in CELLS]
         cellmap = {n: [i % 8, i // 8] for i, n in enumerate(names)}
@@ -962,7 +1000,7 @@ def contact_sheet(atlases) -> None:
                 blend(disp, t)
                 if t[..., 3].min() == 255:
                     disp = t
-                label = name.upper() if th is CAVE else name.replace("crystal_3", "ice_cluster_3").replace("crystal_5", "ice_cluster_5").replace("spike", "ice_spike").replace("pebbles", "snow_drift").upper()
+                label = name.upper() if _cave(th) else name.replace("crystal_3", "ice_cluster_3").replace("crystal_5", "ice_cluster_5").replace("spike", "ice_spike").replace("pebbles", "snow_drift").upper()
                 sh.add(disp, label[:16], k=3, bg=INK, gap=6)
         sh.title(f"{th['label']} floors tiled 3x3 (seams show)")
         for i in range(4):
@@ -991,6 +1029,9 @@ def contact_sheet(atlases) -> None:
     extras_r = [("doorway_open", 8, 2), ((pil[:, 0:16], -16), 3, 3), ((pil[:, 16:32], -16), 7, 4), ((bra[:, 0:16], -8), 10, 4),
                 ((pil[:, 32:48], -16), 5, 6), ((bra[:, 32:48], -8), 1, 6), ("floor_detail_0", 8, 6), ("ice_cluster_3" and "crystal_3", 9, 7)]
     sh.add(room_image(r, RIME_T, ROOM_R, extras_r), "rimehollow room 12x8 with pillars and braziers", k=3, bg=INK)
+    sh.title("Floor 1's zones: the same room in the north, east, south and west stone")
+    for th in CAVE_ZONES:
+        sh.add(room_image(atlases[th["key"]], th, ROOM_C, extras_c), th["label"][15:][:40], k=2, bg=INK)
     print(sh.save())
 
 
