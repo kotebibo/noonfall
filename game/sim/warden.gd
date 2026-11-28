@@ -48,6 +48,9 @@ static func step(sim: Sim, m: Monster) -> void:
 ## Cancels the move a warden is telegraphing; it goes on to the next step of its order. Never
 ## a phase change (a roar) or an enrage. True when something was cancelled.
 static func interrupt(sim: Sim, m: Monster) -> bool:
+	if _in_window(m):
+		_score(sim, m, 2)            # a warden interrupt is 2 break points in an Oath's window
+		return true
 	if m.w_roar > 0 or m.state != Monster.ST_WINDUP or m.w_act < 0:
 		return false
 	var phase := _phase(m)
@@ -115,12 +118,13 @@ static func _begin(sim: Sim, m: Monster, mv: Dictionary) -> void:
 			_warn(sim, m, mv, "cone")
 		"charge":
 			var t := pick(sim, m, String(mv.get("target", "farthest")))
+			m.l_target = t
 			if t >= 0:
 				m.aim = Geo.heading(m.x, m.y, sim.delvers[t].x, sim.delvers[t].y)
 				sim.emit({"type": "mark", "monster": m.id, "slot": t})
 			m.lock_x = m.x
 			m.lock_y = m.y
-			var end := sim.charge_end(m)
+			var end := sim.charge_end(m, int(mv.get("length", 4000)))
 			m.w_end_x = end[0]
 			m.w_end_y = end[1]
 			m.w_charge_pillar = end[2]
@@ -129,6 +133,18 @@ static func _begin(sim: Sim, m: Monster, mv: Dictionary) -> void:
 			_warn(sim, m, mv, "line")
 		"howl":
 			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "all")
+		"ring":
+			m.lock_x = m.x
+			m.lock_y = m.y
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "ring")
+		"oath":
+			m.lock_x = m.x
+			m.lock_y = m.y
+			m.w_points = 0
+			m.w_broken = false
+			m.state = Monster.ST_ACTIVE
 			_warn(sim, m, mv, "all")
 		"leap":
 			m.lock_x = m.x
@@ -165,6 +181,14 @@ static func _tick_move(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 						sim.warden_hits(d, m, mv)
 				m.state = Monster.ST_RECOVER
 		"charge":
+			# A tracking line (Perjury Lunge) follows its mark until `track` ticks before the dash.
+			if mv.has("track") and offset > 0 and offset < telegraph - int(mv["track"]) and m.l_target >= 0 and sim.delvers[m.l_target].alive():
+				var t := sim.delvers[m.l_target]
+				m.aim = Geo.heading(m.x, m.y, t.x, t.y)
+				var end := sim.charge_end(m, int(mv.get("length", 4000)))
+				m.w_end_x = end[0]
+				m.w_end_y = end[1]
+				m.w_charge_pillar = end[2]
 			if offset == telegraph:
 				if m.w_charge_pillar >= 0:
 					sim.pillar_shards(m, m.w_charge_pillar, mv.get("shards", {}))
@@ -180,6 +204,17 @@ static func _tick_move(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 			if offset == telegraph:
 				sim.howl(m, mv)
 				m.state = Monster.ST_RECOVER
+		"ring":
+			if offset == telegraph:
+				var inner := int(mv.get("inner", 40))
+				var outer := int(mv.get("outer", 104))
+				for d in sim.delvers:
+					var d2 := Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y)
+					if d.alive() and d2 > inner * inner and d2 <= outer * outer:
+						sim.warden_hits(d, m, mv)
+				m.state = Monster.ST_RECOVER
+		"oath":
+			_oath_tick(sim, m, mv, offset)
 		"leap":
 			var n := int(mv.get("ticks", 30))
 			var to: Array = mv.get("to", [0, 0])
@@ -193,6 +228,76 @@ static func _tick_move(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 				m.x = tx
 				m.y = ty
 				m.state = Monster.ST_ENGAGE
+
+
+## The Oath of Ruin (Boss - Ser Halrec the Forsworn): he strides to his place in `stride` ticks and
+## kneels facing the altar for a `channel`-tick channel; in the window's channel ticks, hits score break
+## points (a heavy from his rear 90 degrees 2, any other heavy 1, a warden interrupt 2); with enough he
+## stays kneeling, Broken, to the slot's end. Otherwise on channel tick 90 three hits of 16 dark, 6
+## ticks apart, strike every delver, no roll or Guard avoiding them, each a Forsworn stack.
+static func _oath_tick(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> void:
+	var stride := int(mv.get("stride", 30))
+	if offset < stride:
+		var to: Array = mv.get("to", [224, 176])
+		var hall := sim.hall_origin(m)
+		var tx := (hall[0] + int(to[0])) << 16
+		var ty := (hall[1] + int(to[1])) << 16
+		var k := offset + 1
+		m.x = m.lock_x + (tx - m.lock_x) / stride * k
+		m.y = m.lock_y + (ty - m.lock_y) / stride * k
+		if k == stride:
+			m.x = tx
+			m.y = ty
+			var altar: Array = mv.get("altar", [224, 24])
+			m.aim = Geo.heading(m.x, m.y, (hall[0] + int(altar[0])) << 16, (hall[1] + int(altar[1])) << 16)
+			m.state = Monster.ST_WINDUP
+		return
+	var c := offset - stride
+	if m.w_broken:
+		m.state = Monster.ST_STAGGER
+		return
+	var channel := int(mv.get("channel", 90))
+	var every := int(mv.get("every", 6))
+	if c >= channel and (c - channel) % every == 0 and (c - channel) / every < int(mv.get("hits", 3)):
+		m.state = Monster.ST_ACTIVE
+		for d in sim.delvers:
+			if d.alive():
+				sim._lose_hp(d, int(mv.get("damage", 16)), m.id, m.kind, true, {"dtype": String(mv.get("type", "dark")), "class": "oath"})
+				sim.forsworn_add(d, 1)
+
+
+## In the Oath's break window: true, and the channel tick, when the move under way is an Oath with
+## its brand burning.
+static func _in_window(m: Monster) -> bool:
+	if m.w_act < 0 or m.w_broken:
+		return false
+	var phase := _phase(m)
+	var entry: Dictionary = (phase.get("rotation", []) as Array)[m.w_act]
+	var mv := _move(m, String(entry["do"]))
+	if String(mv.get("kind", "")) != "oath":
+		return false
+	var c := m.w_clock - int(entry["at"]) - int(mv.get("stride", 30))
+	var window: Array = mv.get("window", [0, 0])
+	return c >= int(window[0]) and c <= int(window[1])
+
+
+## A delver's hit on a warden: in an Oath's window a heavy scores 2 from his rear 90 degrees, else 1.
+static func on_hit(sim: Sim, m: Monster, d: Delver, heavy: bool) -> void:
+	if not heavy or not _in_window(m):
+		return
+	var rear := (m.aim + 128) & 0xFF
+	var from := Geo.heading(m.x, m.y, d.x, d.y)
+	_score(sim, m, 2 if Geo.angle_diff(rear, from) <= 32 else 1)
+
+
+static func _score(sim: Sim, m: Monster, points: int) -> void:
+	m.w_points += points
+	var entry: Dictionary = (_phase(m).get("rotation", []) as Array)[m.w_act]
+	var mv := _move(m, String(entry["do"]))
+	if m.w_points >= int(mv.get("points", 2)):
+		m.w_broken = true
+		m.state = Monster.ST_STAGGER
+		sim.emit({"type": "break", "monster": m.id, "points": m.w_points})
 
 
 ## The dash: `speed` px a tick along the locked line to its end; delvers within `reach` px of
@@ -224,6 +329,15 @@ static func _dash(sim: Sim, m: Monster, mv: Dictionary) -> void:
 ## The delver a move aims at: "nearest" or "farthest" by squared distance, ties the lowest slot;
 ## an unseen delver only when nobody else can be seen. -1 when nobody stands.
 static func pick(sim: Sim, m: Monster, rule: String) -> int:
+	if rule == "threat":
+		# Faces by Threat (Ser Halrec between patterns): the most threat, ties the lowest slot; else nearest.
+		var top := -1
+		for d in sim.delvers:
+			if d.alive() and m.threat[d.slot] > 0 and (top < 0 or m.threat[d.slot] > m.threat[top]):
+				top = d.slot
+		if top >= 0:
+			return top
+		rule = "nearest"
 	var best := -1
 	var best_d2 := 0
 	for pass_unseen in [false, true]:

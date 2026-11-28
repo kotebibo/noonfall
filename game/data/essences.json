@@ -634,5 +634,60 @@
       ]
     },
     "mechanic": "duel"
+  },
+  "ossuary_knight_warden": {
+    "number": 16,
+    "name": "Ossuary Knight Essence (warden)",
+    "grade": 7,
+    "kind": "warden",
+    "colours": [
+      "rainbow"
+    ],
+    "line": {
+      "AGI": 7,
+      "CUT": 6,
+      "END": 6,
+      "FLX": -2
+    },
+    "passive": {
+      "id": "bloodless",
+      "kind": "half_dots",
+      "pct": 50,
+      "skill": "bloodless"
+    },
+    "actives": {
+      "rainbow": [
+        {
+          "id": "leech_strike",
+          "kind": "leech",
+          "cost": 30,
+          "cooldown": 600,
+          "ticks": 240,
+          "pct": 10,
+          "cap": 20,
+          "skill": "leech_strike"
+        },
+        {
+          "id": "marrow_lance",
+          "kind": "lance",
+          "cost": 20,
+          "cooldown": 300,
+          "length": 80,
+          "width": 12,
+          "damage_pct": 160,
+          "skill": "marrow_lance"
+        },
+        {
+          "id": "bone_ward",
+          "kind": "ward_next",
+          "cost": 20,
+          "cooldown": 450,
+          "ticks": 150,
+          "pct": 30,
+          "skill": "bone_ward"
+        }
+      ]
+    },
+    "mechanic": "duel"
   }
 }
