@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "dc5ecc6d7e6c7bbb616963733a25e27d876b4e0deb31f370d19816266fa62b6b"
+const GOLDEN_HASH := "d886f093ffd645ce5fb101eae98745cf374be01cc75fe50ab8c367c5563e288c"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -2303,7 +2303,7 @@ func _test_hoarfang_health() -> void:
 			ids.append("vanguard_b1")
 		_eq(_warden(_rime(ids, 70)).max_hp, want[players - 1], "Hoarfang for %d" % players)
 	var h := Content.monster("hoarfang")
-	_eq([int(h["radius"]), int(h["speed"]) / 30], [16, 2], "body radius 16, walks 2 px a tick")
+	_eq([int(h["radius"]), int(h["speed"]) / 30], [31, 2], "body radius 31 (the 128 px redraw, from 16), walks 2 px a tick")
 	_eq(int(h["moves"]["charge"]["speed"]), 8, "charges 8 px a tick")
 
 
@@ -6292,7 +6292,8 @@ func _test_halrec() -> void:
 	_eq(w.aim, locked, "12 ticks before the dash it locks")
 	# The Shackle Ring strikes 40 to 104 px round him (phase 2).
 	var ring: Dictionary = w.def["moves"]["shackle_ring"]
-	_eq([int(ring["inner"]), int(ring["outer"]), int(ring["telegraph"]), int(w.def["roar"]["ticks"])], [40, 104, 24, 45], "the Ring: 40 to 104 px, 24 ticks; a 45-tick kneel between phases")
+	_eq([int(ring["inner"]), int(ring["outer"]), int(ring["telegraph"]), int(w.def["roar"]["ticks"])], [43, 107, 24, 45],
+			"the Ring: 40 to 104 px from his old body, 43 to 107 from his new radius 19; 24 ticks; a 45-tick kneel between phases")
 
 
 ## Grusk the Unthawed (Boss - Grusk the Unthawed): the Rimehollow's variant on a draw below 10 when it
