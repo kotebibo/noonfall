@@ -2,9 +2,9 @@
 id: T-078
 title: "Audio for the whole Hollow: floor music, ambience, monster voices and the interface from the full audio set"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 02:31 UTC
 touches: [game/scenes/, game/assets/audio/, game/autoload/]
 depends: [T-016]
 ---

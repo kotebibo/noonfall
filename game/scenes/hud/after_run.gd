@@ -318,6 +318,7 @@ func _mock_written() -> void:
 		return
 	var view: Dictionary = await Characters.character(_asset)
 	_anim(_written_box, "ui/end_written")
+	Sound.moment("written")
 	_show_written(view, mine)
 	_say(_written_box, "OFFLINE MOCK: written to the mock character, not to the chain. Mock signature %s." % UiKit.short(signature, 6), UiKit.STEEL)
 
@@ -346,8 +347,10 @@ func _online_verdict() -> void:
 	match status:
 		"verified":
 			_anim(_verdict_box, "ui/pool_verified")
+			Sound.moment("verified")
 		"rejected":
 			_verdict_box.add_child(UiKit.icon("ui/pool_rejected", 30))
+			Sound.ui("error")
 			_say(_verdict_box, String(view.get("reason", "")), UiKit.SIGNAL)
 			_say(_verdict_box, "It does not rank. What happened still stands: every delver is written, deaths included.", UiKit.ICE)
 		"void":
@@ -407,6 +410,7 @@ func _online_written(run_id: String, run: Dictionary) -> void:
 				mine = r
 	var view: Dictionary = await Characters.character(_asset)
 	_anim(_written_box, "ui/end_written")
+	Sound.moment("written")
 	_show_written(view, mine)
 	for sig: Variant in run.get("records", []):
 		_link(_written_box, "Transaction " + UiKit.short(String(sig), 6), UiKit.explorer("tx", String(sig)))

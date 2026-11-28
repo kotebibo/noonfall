@@ -1,0 +1,1088 @@
+{
+ "about": "What the client plays (python tools/audio/write_cues.py; read by scenes/world/cues.gd). voices: monster id -> creature set and pitch_scale (+-3% per instance on top); families: the set a monster with no row speaks with; bosses: sound prefix, fight theme and move -> sound; places: music and ambience by floor number, rift id and screen; fights: intensity 1 and 2 of each theme (one bar grid, crossfaded by playhead); events: every Sim.events type with its sound and visual twin.",
+ "bosses": {
+  "curator": {
+   "fight": "lord",
+   "moves": {
+    "death": "curator_death",
+    "frost_slam": "frost_slam",
+    "index": "curator_index",
+    "lunge": "lunge",
+    "roar": "curator_roar",
+    "shelve": "curator_shelve",
+    "snare_trap": "snare_trap_arm",
+    "winter_howl": "winter_howl"
+   },
+   "prefix": "curator"
+  },
+  "dawnkeeper": {
+   "fight": "lord",
+   "moves": {
+    "death": "dawnkeeper_death",
+    "gloria": "dawnkeeper_gloria",
+    "lance_of_morning": "dawnkeeper_lance_of_morning",
+    "mercy": "dawnkeeper_mercy",
+    "noonfall": "dawnkeeper_noonfall",
+    "roar": "dawnkeeper_roar",
+    "second_sun": "dawnkeeper_second_sun"
+   },
+   "prefix": "dawnkeeper"
+  },
+  "ferrun": {
+   "fight": "warden",
+   "moves": {
+    "anvil_verdict": "ferrun_anvil_verdict",
+    "death": "ferrun_death",
+    "forge_brand": "ferrun_forge_brand",
+    "lodestar_hammer": "ferrun_lodestar_hammer",
+    "rivet_hammer": "ferrun_rivet_hammer",
+    "rivet_volley": "ferrun_rivet_volley",
+    "roar": "ferrun_roar"
+   },
+   "prefix": "ferrun"
+  },
+  "foreman": {
+   "fight": "warden",
+   "moves": {
+    "blackdamp": "foreman_blackdamp",
+    "cave_in": "foreman_cave_in",
+    "death": "foreman_death",
+    "firedamp": "foreman_firedamp",
+    "pick_swing": "foreman_pick_swing",
+    "roar": "foreman_roar",
+    "shift_change": "foreman_shift_change"
+   },
+   "prefix": "foreman"
+  },
+  "grusk": {
+   "fight": "warden",
+   "moves": {
+    "club_sweep": "grusk_club_sweep",
+    "death": "grusk_death",
+    "deep_cold": "grusk_deep_cold",
+    "floe_toss": "grusk_floe_toss",
+    "rime_breath": "grusk_rime_breath",
+    "roar": "grusk_roar",
+    "smother": "grusk_smother"
+   },
+   "prefix": "grusk"
+  },
+  "hael": {
+   "fight": "warden",
+   "moves": {
+    "death": "hael_death",
+    "echo_lance": "hael_echo_lance",
+    "masons_strike": "hael_masons_strike",
+    "resonant_toll": "hael_resonant_toll",
+    "rising_wall": "hael_rising_wall",
+    "roar": "hael_roar",
+    "sentinel_bolt": "hael_sentinel_bolt"
+   },
+   "prefix": "hael"
+  },
+  "halrec": {
+   "fight": "warden",
+   "moves": {
+    "death": "halrec_death",
+    "oath_of_ruin": "halrec_oath_of_ruin",
+    "oathblade_cut": "halrec_oathblade_cut",
+    "perjury_lunge": "halrec_perjury_lunge",
+    "roar": "halrec_roar",
+    "shackle_ring": "halrec_shackle_ring"
+   },
+   "prefix": "halrec"
+  },
+  "hoarfang": {
+   "fight": "warden",
+   "moves": {
+    "charge": "hoarfang_charge",
+    "cleave": "hoarfang_cleave",
+    "death": "hoarfang_death",
+    "howl": "hoarfang_winter_howl",
+    "icefall": "hoarfang_icefall",
+    "roar": "hoarfang_roar",
+    "stagger": "hoarfang_stagger",
+    "winter_howl": "hoarfang_winter_howl"
+   },
+   "prefix": "hoarfang"
+  },
+  "hollowmaw": {
+   "fight": "lord",
+   "moves": {
+    "death": "hollowmaw_death",
+    "disgorge": "hollowmaw_disgorge",
+    "inhale": "hollowmaw_inhale",
+    "rim_snap": "hollowmaw_rim_snap",
+    "roar": "hollowmaw_roar",
+    "shelf_break": "hollowmaw_shelf_break",
+    "tongue_lash": "hollowmaw_tongue_lash"
+   },
+   "prefix": "hollowmaw"
+  },
+  "last_vigil": {
+   "fight": "warden",
+   "moves": {
+    "death": "last_vigil_death",
+    "grave_lance": "last_vigil_grave_lance",
+    "hilt_strike": "last_vigil_hilt_strike",
+    "lunge": "last_vigil_lunge",
+    "roar": "last_vigil_roar",
+    "vesper_toll": "last_vigil_vesper_toll",
+    "vigil_cut": "last_vigil_vigil_cut"
+   },
+   "prefix": "last_vigil"
+  },
+  "leagueswallow": {
+   "fight": "lord",
+   "moves": {
+    "boarding_coil": "leagueswallow_boarding_coil",
+    "death": "leagueswallow_death",
+    "ram": "leagueswallow_ram",
+    "roar": "leagueswallow_roar",
+    "spout": "leagueswallow_spout",
+    "swallow": "leagueswallow_swallow",
+    "tail_sweep": "leagueswallow_tail_sweep",
+    "undertow": "leagueswallow_undertow"
+   },
+   "prefix": "leagueswallow"
+  },
+  "likeness": {
+   "fight": "warden",
+   "moves": {
+    "crystallise": "likeness_crystallise",
+    "death": "likeness_death",
+    "face_turn": "likeness_face_turn",
+    "roar": "likeness_roar",
+    "shatterglass": "likeness_shatterglass"
+   },
+   "prefix": "likeness"
+  },
+  "morrowgrim": {
+   "fight": "lord",
+   "moves": {
+    "death": "morrowgrim_death",
+    "doubts": "morrowgrim_doubts",
+    "dread_howl": "morrowgrim_dread_howl",
+    "lope": "morrowgrim_lope",
+    "rake": "morrowgrim_rake",
+    "roar": "morrowgrim_roar",
+    "shroud_of_doubt": "morrowgrim_shroud_of_doubt"
+   },
+   "prefix": "morrowgrim"
+  },
+  "mute_sovereign": {
+   "fight": "lord",
+   "moves": {
+    "court_of_ash": "mute_sovereign_court_of_ash",
+    "death": "mute_sovereign_death",
+    "decree": "mute_sovereign_decree",
+    "edict": "mute_sovereign_edict",
+    "roar": "mute_sovereign_roar",
+    "sceptre_arc": "mute_sovereign_sceptre_arc",
+    "the_breath": "mute_sovereign_the_breath"
+   },
+   "prefix": "mute_sovereign"
+  },
+  "nightfather": {
+   "fight": "lord",
+   "moves": {
+    "death": "nightfather_death",
+    "discord": "nightfather_discord",
+    "grasp": "nightfather_grasp",
+    "long_dark": "nightfather_long_dark",
+    "reaping_arm": "nightfather_reaping_arm",
+    "roar": "nightfather_roar",
+    "snuff": "nightfather_snuff",
+    "total_night": "nightfather_total_night"
+   },
+   "prefix": "nightfather"
+  },
+  "ocul": {
+   "fight": "warden",
+   "moves": {
+    "blinking": "ocul_blinking",
+    "death": "ocul_death",
+    "draining": "ocul_draining",
+    "lash": "ocul_lash",
+    "mirror": "ocul_mirror",
+    "roar": "ocul_roar",
+    "searing": "ocul_searing",
+    "stilling": "ocul_stilling",
+    "stone_gaze": "ocul_stone_gaze",
+    "warding": "ocul_warding"
+   },
+   "prefix": "ocul"
+  },
+  "orc_warchief": {
+   "fight": "warden",
+   "moves": {
+    "cleave": "orc_warchief_cleave",
+    "death": "orc_warchief_death",
+    "loom": "orc_warchief_loom",
+    "roar": "orc_warchief_roar",
+    "shaman_ward": "orc_warchief_shaman_ward",
+    "skull_splitter": "orc_warchief_skull_splitter",
+    "war_banner": "orc_warchief_war_banner",
+    "war_cry": "orc_warchief_war_cry"
+   },
+   "prefix": "orc_warchief"
+  },
+  "veyran": {
+   "fight": "warden",
+   "moves": {
+    "crimson_arc": "duke_veyran_crimson_arc",
+    "death": "duke_veyran_death",
+    "feast": "duke_veyran_feast",
+    "mist_step": "duke_veyran_mist_step",
+    "rapier_thrusts": "duke_veyran_rapier_thrusts",
+    "roar": "duke_veyran_roar"
+   },
+   "prefix": "duke_veyran"
+  },
+  "vhal": {
+   "fight": "lord",
+   "moves": {
+    "censer_swing": "vhal_censer_swing",
+    "death": "vhal_death",
+    "last_rite": "vhal_last_rite",
+    "litany": "vhal_litany",
+    "procession": "vhal_procession",
+    "roar": "vhal_roar",
+    "staff_fall": "vhal_staff_fall"
+   },
+   "prefix": "vhal"
+  }
+ },
+ "buses": {
+  "Ambience": -6.0,
+  "Cues": 0.0,
+  "Music": -4.0,
+  "SFX": 0.0,
+  "UI": -2.0,
+  "Voices": -1.0
+ },
+ "clock": {
+  "amber": 3600,
+  "red": 1800,
+  "toll": 300,
+  "toll_sound": "bell_toll"
+ },
+ "duck": {
+  "buses": [
+   "Music",
+   "Ambience",
+   "SFX",
+   "Voices"
+  ],
+  "cue_db": -5.0,
+  "cue_seconds": 0.7,
+  "stinger_db": -6.0
+ },
+ "events": {
+  "absorb": {
+   "at": "flat",
+   "sound": "essence_absorb",
+   "twin": "the absorb effect and toast"
+  },
+  "active": {
+   "at": "slot",
+   "code": "the active's id",
+   "sound": "skill",
+   "twin": "the skill's effect from map_skills"
+  },
+  "add": {
+   "at": "xy",
+   "db": -2,
+   "sound": "footstep_stone_1",
+   "twin": "landing dust"
+  },
+  "alert": {
+   "at": "monster",
+   "sound": "voice:alert",
+   "twin": "a '!' over the monster"
+  },
+  "attack_start": {
+   "at": "slot",
+   "code": "the bow only",
+   "sound": "bow_draw",
+   "twin": "the attack strip"
+  },
+  "attack_strike": {
+   "at": "slot",
+   "code": "by class weapon",
+   "sound": "swing",
+   "twin": "the weapon trail"
+  },
+  "blocked": {
+   "at": "slot",
+   "sound": "guard_block",
+   "twin": "the blocked spark and the word"
+  },
+  "brazier_lit": {
+   "at": "xy",
+   "db": -6,
+   "sound": "essence_orb_appear",
+   "twin": "the flame"
+  },
+  "brazier_out": {
+   "sound": null,
+   "twin": "a puff of smoke",
+   "why": "a brazier going out is quiet; the cold returns"
+  },
+  "channel_refused": {
+   "at": "flat",
+   "sound": "ui_error",
+   "twin": "the names of the barred, over the mouth"
+  },
+  "claim": {
+   "sound": null,
+   "twin": null,
+   "why": "for the relay (game/net sends the C4 claim)"
+  },
+  "cold": {
+   "sound": null,
+   "twin": "the hypothermia overlay and the frost edge",
+   "why": "the wind carries the cold"
+  },
+  "collapse": {
+   "at": "flat",
+   "sound": "rift_collapse",
+   "twin": "the collapse countdown and its number on every delver"
+  },
+  "dazed": {
+   "at": "monster",
+   "db": -4,
+   "sound": "hoarfang_stagger",
+   "twin": "the stun overlay and 'dazed'"
+  },
+  "death": {
+   "at": "target",
+   "code": "death_sting for the local delver",
+   "sound": "voice:death",
+   "twin": "death strip and puff; 'fallen' over a delver"
+  },
+  "dodge": {
+   "at": "slot",
+   "sound": "dodge_roll",
+   "twin": "roll dust and the roll strip"
+  },
+  "dodged": {
+   "sound": null,
+   "twin": "the word 'dodged'",
+   "why": "the roll already sounded"
+  },
+  "door_open": {
+   "at": "xy",
+   "sound": "ui_click",
+   "twin": "landing dust at the door"
+  },
+  "first_kill": {
+   "at": "flat",
+   "sound": "first_kill",
+   "twin": "the first-kill toast"
+  },
+  "guard_down": {
+   "sound": null,
+   "twin": "the guard overlay ends",
+   "why": "silent"
+  },
+  "guard_up": {
+   "sound": null,
+   "twin": "the guard overlay",
+   "why": "raising a guard is silent; the block sounds"
+  },
+  "heal": {
+   "sound": null,
+   "twin": "+n in green",
+   "why": "the Mend's own active sounds"
+  },
+  "hit": {
+   "at": "target",
+   "code": "armour, arrow and voice by target",
+   "sound": "hit_flesh",
+   "twin": "flash, number and impact on the target"
+  },
+  "interrupt": {
+   "at": "monster",
+   "db": -6,
+   "sound": "hit_armour",
+   "twin": "the word 'interrupted'"
+  },
+  "item": {
+   "at": "xy",
+   "db": -4,
+   "sound": "spoils_open",
+   "twin": "the chest effect"
+  },
+  "level": {
+   "at": "flat",
+   "sound": "level_up",
+   "twin": "the level-up effect and toast"
+  },
+  "loot": {
+   "sound": null,
+   "twin": "the HUD's loot toast",
+   "why": "the item event sounds"
+  },
+  "mark": {
+   "sound": null,
+   "twin": "the mark over its target",
+   "why": "the warden's move sounds on its telegraph"
+  },
+  "mouth": {
+   "at": "xy",
+   "sound": "rift_mouth",
+   "twin": "the mouth's mark at the edge of sight"
+  },
+  "noonfall": {
+   "at": "flat",
+   "sound": "stinger:noonfall",
+   "twin": "the HUD's Noonfall banner"
+  },
+  "orb": {
+   "at": "xy",
+   "sound": "essence_orb_appear",
+   "twin": "the orb"
+  },
+  "over": {
+   "at": "flat",
+   "code": "rift_clear, wipe or enrage by outcome",
+   "sound": "outcome",
+   "twin": "the after-run screen"
+  },
+  "phase": {
+   "sound": null,
+   "twin": "the words 'phase n'",
+   "why": "the roar at the phase start sounds"
+  },
+  "pickup": {
+   "at": "slot",
+   "db": -6,
+   "sound": "essence_absorb",
+   "twin": "the word 'taken'"
+  },
+  "pillar_shattered": {
+   "at": "xy",
+   "sound": "frost_slam",
+   "twin": "pillar shards and a shake"
+  },
+  "quake": {
+   "at": "flat",
+   "sound": "quake_rumble",
+   "twin": "a shake (if allowed) and 'the ground shakes'"
+  },
+  "rift_enter": {
+   "at": "flat",
+   "code": "the rift's music and ambience",
+   "sound": "rift_pass",
+   "twin": "the HUD's rift name"
+  },
+  "rift_leave": {
+   "at": "flat",
+   "code": "the floor's music and ambience",
+   "sound": "rift_pass",
+   "twin": "the HUD's floor name"
+  },
+  "roar": {
+   "at": "monster",
+   "sound": "boss:roar",
+   "twin": "the roar effect and a 2 px shake"
+  },
+  "sealed": {
+   "at": "flat",
+   "db": -6,
+   "sound": "enrage",
+   "twin": "a shake and the HUD's sealed banner"
+  },
+  "seen": {
+   "sound": null,
+   "twin": "the word 'seen'",
+   "why": "the monster's alert sounds"
+  },
+  "snare": {
+   "at": "xy",
+   "db": -2,
+   "sound": "snare_trap_arm",
+   "twin": "the snare on the ground"
+  },
+  "snare_disarmed": {
+   "at": "slot",
+   "sound": "ui_click",
+   "twin": "the word 'disarmed'"
+  },
+  "snare_sprung": {
+   "at": "target",
+   "sound": "snare_trap_snap",
+   "twin": "the root effect"
+  },
+  "snare_triggered": {
+   "at": "slot",
+   "sound": "trap_tell",
+   "twin": "the snare's warning ring"
+  },
+  "spoils": {
+   "at": "flat",
+   "sound": "spoils_open",
+   "twin": "the HUD's spoils banner"
+  },
+  "stagger": {
+   "at": "monster",
+   "sound": "boss:stagger",
+   "twin": "the stagger effect"
+  },
+  "stamp_ignored": {
+   "sound": null,
+   "twin": null,
+   "why": "a server fact the state refused: nothing happened"
+  },
+  "status": {
+   "sound": null,
+   "twin": "the status overlay and its word",
+   "why": "the hit that brought it sounded"
+  },
+  "taunt": {
+   "at": "monster",
+   "db": -6,
+   "sound": "voice:alert",
+   "twin": "a '!' over the monster"
+  },
+  "telegraph_start": {
+   "at": "flat",
+   "code": "telegraph_heavy, _crushing or _lethal by class, and the voice",
+   "sound": "telegraph",
+   "twin": "the telegraph shape; lethal adds the edge flash"
+  },
+  "warden_roll": {
+   "at": "flat",
+   "sound": "warden_roll",
+   "twin": "the three rolls as icons"
+  },
+  "xp": {
+   "sound": null,
+   "twin": "+n XP",
+   "why": "the first kill or level sounds"
+  }
+ },
+ "families": {
+  "aberrations": {
+   "pitch": 1.0,
+   "set": "slime"
+  },
+  "beasts": {
+   "pitch": 1.0,
+   "set": "razorhound"
+  },
+  "constructs": {
+   "pitch": 1.0,
+   "set": "cairn_golem"
+  },
+  "fey": {
+   "pitch": 1.0,
+   "set": "burrow_gnome"
+  },
+  "fiends": {
+   "pitch": 1.0,
+   "set": "cinder_dead"
+  },
+  "giants": {
+   "pitch": 1.0,
+   "set": "troll"
+  },
+  "goblins": {
+   "pitch": 1.0,
+   "set": "goblin"
+  },
+  "machines": {
+   "pitch": 1.0,
+   "set": "cogling"
+  },
+  "orcs": {
+   "pitch": 1.0,
+   "set": "orc"
+  },
+  "scaled": {
+   "pitch": 1.0,
+   "set": "drake"
+  },
+  "seaborn": {
+   "pitch": 1.0,
+   "set": "tide_broker"
+  },
+  "undead": {
+   "pitch": 1.0,
+   "set": "ghoul"
+  }
+ },
+ "fights": {
+  "lord": {
+   "bpm": 108,
+   "tracks": [
+    "music_raid_a",
+    "music_raid_b"
+   ]
+  },
+  "warden": {
+   "bpm": 126,
+   "tracks": [
+    "music_warden_a",
+    "music_warden_b"
+   ]
+  }
+ },
+ "moments": {
+  "bank": "bank_vault",
+  "buy": "market_buy",
+  "clan": "clan_join",
+  "class_confirm": "class_confirm",
+  "codex": "codex_page",
+  "guild": "guild_board",
+  "payout": "payout_coins",
+  "reveal": "character_reveal",
+  "roll_seal": "roll_seal",
+  "sell": "market_sell",
+  "temple": "temple",
+  "tithe_paid": "tithe_paid",
+  "training_point": "training_point",
+  "verified": "stamp_verified",
+  "written": "stamp_written"
+ },
+ "places": {
+  "floors": {
+   "1": {
+    "ambience": "cave_ambience",
+    "music": "music_caves",
+    "surface": "stone"
+   },
+   "10": {
+    "ambience": "ambience_floor10",
+    "music": "music_floor10_last_door",
+    "surface": "stone"
+   },
+   "11": {
+    "ambience": "ambience_floorb1",
+    "music": "music_floorb1_undercroft",
+    "surface": "stone"
+   },
+   "2": {
+    "ambience": "ambience_floor2",
+    "music": "music_floor2_false_sky",
+    "surface": "stone"
+   },
+   "3": {
+    "ambience": "ambience_floor3",
+    "music": "music_floor3_long_walk",
+    "surface": "stone"
+   },
+   "4": {
+    "ambience": "ambience_floor4",
+    "music": "music_floor4_stair",
+    "surface": "stone"
+   },
+   "5": {
+    "ambience": "ambience_floor5",
+    "music": "music_floor5_cinder_reach",
+    "surface": "stone"
+   },
+   "6": {
+    "ambience": "ambience_floor6",
+    "music": "music_floor6_saltdeep",
+    "surface": "stone"
+   },
+   "7": {
+    "ambience": "ambience_floor7",
+    "music": "music_floor7_blackshelf",
+    "surface": "stone"
+   },
+   "8": {
+    "ambience": "ambience_floor8",
+    "music": "music_floor8_first_light",
+    "surface": "stone"
+   },
+   "9": {
+    "ambience": "ambience_floor9",
+    "music": "music_floor9_star_cairns",
+    "surface": "stone"
+   }
+  },
+  "rifts": {
+   "bastion_of_echoes": {
+    "ambience": "ambience_rift_bastion_of_echoes",
+    "music": "music_rift_bastion_of_echoes",
+    "surface": "stone"
+   },
+   "burning_court": {
+    "ambience": "ambience_rift_burning_court",
+    "music": "music_rift_burning_court",
+    "surface": "stone"
+   },
+   "gilded_ruin": {
+    "ambience": "ambience_rift_gilded_ruin",
+    "music": "music_rift_gilded_ruin",
+    "surface": "stone"
+   },
+   "iron_barrow": {
+    "ambience": "ambience_rift_iron_barrow",
+    "music": "music_rift_iron_barrow",
+    "surface": "stone"
+   },
+   "lantern_caves": {
+    "ambience": "cave_ambience",
+    "music": "music_caves",
+    "surface": "stone"
+   },
+   "pale_sanctum": {
+    "ambience": "ambience_rift_pale_sanctum",
+    "music": "music_rift_pale_sanctum",
+    "surface": "stone"
+   },
+   "rimehollow": {
+    "ambience": "rimehollow_wind",
+    "fight": {
+     "bpm": 140,
+     "tracks": [
+      "music_rimehollow"
+     ]
+    },
+    "music": "",
+    "surface": "snow"
+   },
+   "sanguine_bastion": {
+    "ambience": "ambience_rift_sanguine_bastion",
+    "music": "music_rift_sanguine_bastion",
+    "surface": "stone"
+   },
+   "training": {
+    "ambience": "cave_ambience",
+    "music": "music_caves",
+    "surface": "stone"
+   },
+   "verdigris_shaft": {
+    "ambience": "ambience_rift_verdigris_shaft",
+    "music": "music_rift_verdigris_shaft",
+    "surface": "stone"
+   },
+   "winter_court": {
+    "ambience": "ambience_rift_winter_court",
+    "music": "music_rift_winter_court",
+    "surface": "stone"
+   }
+  },
+  "screens": {
+   "character": "music_lobby",
+   "city_day": "music_dunmarrow_day",
+   "city_eve": "music_dunmarrow_eve",
+   "lobby": "music_lobby",
+   "title": "music_lobby"
+  }
+ },
+ "stingers": {
+  "bell": "stinger_bell_tolls",
+  "epitaph": "stinger_epitaph",
+  "noonfall": "stinger_noonfall_closing",
+  "rolled": "stinger_character_rolled",
+  "tithe": "stinger_tithe_due"
+ },
+ "ui": {
+  "back": "ui_back",
+  "click": "ui_click",
+  "confirm": "ui_confirm",
+  "error": "ui_error",
+  "hover": "ui_hover"
+ },
+ "voices": {
+  "aegis_wisp": {
+   "pitch": 1.0,
+   "set": "aegis_wisp"
+  },
+  "barrow_knight": {
+   "pitch": 0.88,
+   "set": "bone_knight"
+  },
+  "blank_idol": {
+   "pitch": 1.0,
+   "set": "blank_idol"
+  },
+  "boiler_crawler": {
+   "pitch": 1.0,
+   "set": "boiler_crawler"
+  },
+  "brass_titan": {
+   "pitch": 1.0,
+   "set": "brass_titan"
+  },
+  "brinefather": {
+   "pitch": 0.7,
+   "set": "trench_colossus"
+  },
+  "burrow_gnome": {
+   "pitch": 1.0,
+   "set": "burrow_gnome"
+  },
+  "cairn_golem": {
+   "pitch": 1.0,
+   "set": "cairn_golem"
+  },
+  "charnel_golem": {
+   "pitch": 1.0,
+   "set": "charnel_golem"
+  },
+  "cinder_dead": {
+   "pitch": 1.0,
+   "set": "cinder_dead"
+  },
+  "cogling": {
+   "pitch": 1.0,
+   "set": "cogling"
+  },
+  "drake": {
+   "pitch": 1.0,
+   "set": "drake"
+  },
+  "dryad": {
+   "pitch": 1.0,
+   "set": "dryad"
+  },
+  "ghoul": {
+   "pitch": 1.0,
+   "set": "ghoul"
+  },
+  "ghoul_thrall": {
+   "pitch": 1.1,
+   "set": "ghoul"
+  },
+  "goblin": {
+   "pitch": 1.0,
+   "set": "goblin"
+  },
+  "goblin_hornblower": {
+   "alert": "goblin_hornblower_alert",
+   "pitch": 0.9,
+   "set": "goblin"
+  },
+  "goblin_runt": {
+   "pitch": 1.18,
+   "set": "goblin"
+  },
+  "goblin_sapper": {
+   "alert": "goblin_sapper_alert",
+   "pitch": 1.08,
+   "set": "goblin"
+  },
+  "goblin_slinger": {
+   "pitch": 1.0,
+   "set": "slinger"
+  },
+  "gorgon": {
+   "pitch": 1.0,
+   "set": "gorgon"
+  },
+  "grave_regent": {
+   "pitch": 1.0,
+   "set": "grave_regent"
+  },
+  "gravefiend": {
+   "pitch": 0.78,
+   "set": "ghoul"
+  },
+  "hag_lantern": {
+   "pitch": 1.0,
+   "set": "hag_lantern"
+  },
+  "hoardscale": {
+   "pitch": 0.8,
+   "set": "drake"
+  },
+  "hollow_mail": {
+   "pitch": 1.0,
+   "set": "hollow_mail"
+  },
+  "homunculus": {
+   "pitch": 1.0,
+   "set": "homunculus"
+  },
+  "ifrit": {
+   "pitch": 1.0,
+   "set": "ifrit"
+  },
+  "jinx_sovereign": {
+   "pitch": 1.0,
+   "set": "jinx_sovereign"
+  },
+  "manticore": {
+   "pitch": 1.0,
+   "set": "manticore"
+  },
+  "marionettist": {
+   "pitch": 1.0,
+   "set": "marionettist"
+  },
+  "mimic": {
+   "pitch": 1.0,
+   "set": "mimic"
+  },
+  "oathbinder": {
+   "pitch": 0.8,
+   "set": "hollow_mail"
+  },
+  "ogre": {
+   "pitch": 0.78,
+   "set": "troll"
+  },
+  "omen_crow": {
+   "pitch": 1.0,
+   "set": "omen_crow"
+  },
+  "orc_bonebreaker": {
+   "pitch": 0.84,
+   "set": "orc"
+  },
+  "orc_javelineer": {
+   "pitch": 1.12,
+   "set": "orc"
+  },
+  "orc_overlord": {
+   "pitch": 0.72,
+   "set": "orc"
+  },
+  "orc_raider": {
+   "pitch": 1.0,
+   "set": "orc"
+  },
+  "orc_shaman": {
+   "pitch": 1.0,
+   "set": "orc_shaman"
+  },
+  "ossuary_knight": {
+   "pitch": 1.0,
+   "set": "bone_knight"
+  },
+  "ossuary_knight_lance": {
+   "pitch": 1.0,
+   "set": "bone_knight"
+  },
+  "ossuary_knight_leech": {
+   "pitch": 1.0,
+   "set": "bone_knight"
+  },
+  "ossuary_knight_ward": {
+   "pitch": 1.0,
+   "set": "bone_knight"
+  },
+  "puppet": {
+   "pitch": 1.22,
+   "set": "marionettist"
+  },
+  "pyre_wisp": {
+   "pitch": 1.0,
+   "set": "pyre_wisp"
+  },
+  "ramhorn": {
+   "pitch": 1.0,
+   "set": "ramhorn"
+  },
+  "razorhound": {
+   "pitch": 1.0,
+   "set": "razorhound"
+  },
+  "redbellow": {
+   "pitch": 1.0,
+   "set": "redbellow"
+  },
+  "ridge_stalker": {
+   "pitch": 0.85,
+   "set": "sabre_cat"
+  },
+  "rimefox": {
+   "pitch": 1.0,
+   "set": "rimefox"
+  },
+  "rotgull_serpent": {
+   "pitch": 1.0,
+   "set": "rotgull_serpent"
+  },
+  "ruin_sentry": {
+   "pitch": 1.0,
+   "set": "ruin_sentry"
+  },
+  "sabre_cat": {
+   "pitch": 1.0,
+   "set": "sabre_cat"
+  },
+  "saurian_scout": {
+   "pitch": 1.0,
+   "set": "saurian_scout"
+  },
+  "shale_wyrm": {
+   "pitch": 1.0,
+   "set": "shale_wyrm"
+  },
+  "siren_queen": {
+   "pitch": 1.0,
+   "set": "siren_queen"
+  },
+  "slatehide": {
+   "pitch": 0.65,
+   "set": "drake"
+  },
+  "slime": {
+   "pitch": 1.0,
+   "set": "slime"
+  },
+  "sprite": {
+   "pitch": 1.0,
+   "set": "sprite"
+  },
+  "squallmaw": {
+   "pitch": 1.0,
+   "set": "squallmaw"
+  },
+  "stormcoil": {
+   "pitch": 1.0,
+   "set": "stormcoil"
+  },
+  "strigbear": {
+   "pitch": 1.0,
+   "set": "strigbear"
+  },
+  "tainted_shade": {
+   "pitch": 1.0,
+   "set": "tainted_shade"
+  },
+  "thrice_risen": {
+   "pitch": 1.1,
+   "set": "grave_regent"
+  },
+  "tide_broker": {
+   "pitch": 1.0,
+   "set": "tide_broker"
+  },
+  "training_dummy": {
+   "pitch": 1.0,
+   "set": ""
+  },
+  "trench_colossus": {
+   "pitch": 1.0,
+   "set": "trench_colossus"
+  },
+  "troll": {
+   "pitch": 1.0,
+   "set": "troll"
+  },
+  "wailwing": {
+   "pitch": 1.0,
+   "set": "wailwing"
+  },
+  "werewolf": {
+   "pitch": 1.0,
+   "set": "werewolf"
+  },
+  "wraith": {
+   "pitch": 1.0,
+   "set": "wraith"
+  },
+  "yeti": {
+   "pitch": 1.0,
+   "set": "yeti"
+  }
+ }
+}

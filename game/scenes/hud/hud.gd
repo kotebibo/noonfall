@@ -102,6 +102,14 @@ func _ready() -> void:
 	_layout()
 
 
+## Esc opens sound and screen (the mixer and the shake toggle); the run goes on underneath.
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and _after == null:
+		get_viewport().set_input_as_handled()
+		OptionsPanel.open(_root)
+
+
 # ---------------------------------------------------------------- building
 
 func _build_party() -> void:

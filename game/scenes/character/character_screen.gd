@@ -149,6 +149,7 @@ func _say(text: String, colour: Color = UiKit.ICE) -> void:
 
 func _refuse(text: String) -> void:
 	_say(text, UiKit.SIGNAL)
+	Sound.ui("error")
 
 
 func _text(parent: Control, text: String, colour: Color = UiKit.RIME, small: bool = true, width: float = 0.0) -> Label:
@@ -408,6 +409,7 @@ func _show_waiting() -> void:
 	var target := int(roll.get("commitSlot", 0)) + 2
 	_gap(_left, 50)
 	_anim(_left, "ui/char_roll_seal", false, 2)
+	Sound.moment("roll_seal")
 	var t := _text(_left, "ROLL SEALED ON CHAIN", UiKit.WHITE, false)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var w := _text(_left, "WAITING FOR SLOT %d" % target if target > 2 else "WAITING FOR THE REVEAL", UiKit.LANTERN)
@@ -452,6 +454,8 @@ func _show_reveal() -> void:
 	var stats: Dictionary = _view.get("stats", {})
 	var rdef := Content.race(race)
 	_heading(_left, "THE DEAL")
+	Sound.moment("reveal")
+	Sound.stinger("rolled")
 	var race_label := UiKit.label(String(rdef.get("name", race)).to_upper(), UiKit.WHITE, false, 3)
 	race_label.modulate.a = 0.0
 	_left.add_child(race_label)
@@ -745,6 +749,7 @@ func _choose() -> void:
 		_refuse(why)
 		return
 	await _reload_view(asset)
+	Sound.moment("class_confirm")
 	_say("Written. %s is a %s for life." % [char_name, String(Content.class_def(cls).get("name", cls))], UiKit.VENOM)
 
 
@@ -939,6 +944,7 @@ func _add_point(code: String) -> void:
 		_refuse(why)
 		return
 	_spend = trial
+	Sound.moment("training_point")
 	_refresh_training()
 
 
@@ -1025,6 +1031,7 @@ func _train() -> void:
 		_refuse(why_not)
 		return
 	await _reload_view(asset)
+	Sound.moment("written")
 	_say("Written: %s." % ", ".join(parts), UiKit.VENOM)
 
 
@@ -1032,6 +1039,7 @@ func _train() -> void:
 
 func _show_epitaph() -> void:
 	_clear()
+	Sound.stinger("epitaph")
 	var v := _view
 	var race := String(v.get("race", ""))
 	var cls := String(v.get("class", ""))

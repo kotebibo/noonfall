@@ -19,10 +19,7 @@ const SHAKE_PX := 2.0                  # projector rule: at most 2 px, and it ca
 const FIRST_ENTITY_ID := 16            # Sim: ids below are the delvers' slots
 const LARGE_HIT_PCT := 15              # a hit of 15% of the target's health uses the large impact
 const FALL_LEAD_TICKS := 7             # a ground travel (a shard) starts falling this many ticks before it lands
-const SOUND_PREFIX: Dictionary = {
-	"goblin": "goblin", "goblin_slinger": "slinger", "razorhound": "razorhound", "yeti": "yeti",
-	"hoarfang": "hoarfang",
-}
+const BOSS_LOW_PCT := 20                # a warden under 20% health: the fight theme's intensity 2
 const SWING: Dictionary = {"vanguard": "axe_swing", "striker": "twinblade_swing", "ranger": "bow_release"}
 ## The body strip a delver plays for an active, when it is not the cast (dashes play none).
 const ACTIVE_BODY: Dictionary = {
@@ -77,6 +74,9 @@ var _blocked: Dictionary = {}          # slots that blocked during the tick bein
 var _first_kill_tick: Dictionary = {}  # slot -> the tick its last first kill landed
 var _status_shown: Dictionary = {}     # "target:status" -> clock it was last named
 var _skill_now: Dictionary = {}        # slot -> the active used this tick (its hits take its impact)
+var _place: Dictionary = {}            # where the party is (cues.json places): music, ambience, surface
+var _floor_place: Dictionary = {}      # the floor's own place, for a party leaving a rift
+var _fighting: int = -1                # the boss whose theme plays, or -1
 
 
 func _ready() -> void:
@@ -224,14 +224,18 @@ func _on_started(started_sim: Sim) -> void:
 	tiles.configure(started_sim.arena_w, started_sim.arena_h, wall_tiles(started_sim), atlas)
 	tiles.set_doors(started_sim.doors)
 	_make_props(started_sim, atlas)
-	_surface = "snow" if atlas == "rimehollow" else "stone"
-	if atlas == "rimehollow":
-		sound.ambience("rimehollow_wind")
-		sound.music("music_rimehollow")
-	else:
-		sound.ambience("cave_ambience")
-		sound.music("music_caves")
-	_place(started_sim)
+	_fighting = -1
+	_floor_place = Cues.place_of(started_sim)
+	_enter_place(_floor_place)
+	# The voices the run's monsters will use start on their way (a pack on the web).
+	var voices: Array = []
+	for kind: String in kinds:
+		for move: String in Cues.MOVES:
+			voices.append(String(Cues.voice(kind, move, String(Content.monster(kind).get("family", ""))).get("sound", "")))
+	sound.prefetch(voices)
+	if started_sim.bell_descent() and started_sim.tick == 0:
+		_director_call("stinger", ["bell"])     # the Bell rings: a cohort descends
+	_place_view(started_sim)
 
 
 func _on_ticked(ticked_sim: Sim) -> void:
@@ -383,7 +387,7 @@ func _process(delta: float) -> void:
 		a.position = entity_pos(m.id).round()
 		a.animate_monster(m, _moved(m.id), clock, alpha)
 	_animate_props(_sim)
-	_place(_sim)
+	_place_view(_sim)
 	if input != null:
 		input.aim_origin = global_position - _shake() + entity_pos(slot)
 		driver.set_input(input.take_record())
@@ -400,7 +404,7 @@ func _moved(id: int) -> bool:
 
 ## Centres an arena that fits the view; a bigger one follows the local delver, clamped to its
 ## edges. Shake is added on top and never moves the aim.
-func _place(s: Sim) -> void:
+func _place_view(s: Sim) -> void:
 	var view := get_viewport_rect().size
 	var arena := Vector2(s.arena_w, s.arena_h)
 	var base := ((view - arena) / 2.0).floor()
@@ -437,7 +441,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 			_on_death(e, s)
 		"dodge":
 			var slot := int(e["slot"])
-			sound.play_at("dodge_roll", latest_pos(slot))
+			_play_row(type, latest_pos(slot))
 			fx.play("fx/roll_dust", {"caster": slot})
 		"dodged":
 			fx.text("dodged", latest_pos(int(e["slot"])) + Vector2(0, -22), Pal.RIME, clock)
@@ -445,7 +449,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 			var slot := int(e["slot"])
 			_blocked[slot] = true
 			var at := latest_pos(slot)
-			sound.play_at("guard_block", at)
+			_play_row(type, at)
 			var toward := (latest_pos(int(e.get("by", -1))) - at).normalized()
 			fx.play("status:blocked", {"at": at + Vector2(0, -12) + toward * 8.0})
 			fx.text("blocked", at + Vector2(0, -22), Pal.ICE, clock)
@@ -459,7 +463,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 		"attack_start":
 			var d := _delver(s, int(e["slot"]))
 			if d != null and d.class_id == "ranger":
-				sound.play_at("bow_draw", latest_pos(d.slot), -4.0)
+				_play_row(type, latest_pos(d.slot), -4.0)
 		"attack_strike":
 			var d := _delver(s, int(e["slot"]))
 			if d != null:
@@ -472,11 +476,12 @@ func _event(e: Dictionary, s: Sim) -> void:
 			_on_active(e, s)
 		"interrupt":
 			var at := latest_pos(int(e["monster"]))
+			_play_row(type, at)
 			fx.text("interrupted", at + Vector2(0, -26), Pal.LANTERN, clock)
 		"stagger":
 			var m := monster(int(e["monster"]))
 			if m != null and m.boss():
-				sound.play_at("hoarfang_stagger" if m.kind == "hoarfang" else m.kind + "_stagger", latest_pos(m.id))
+				sound.play_at(Cues.boss_sound(m.kind, "stagger"), latest_pos(m.id))
 				fx.play(FxBook.boss_key(m.kind, "stagger"), {"caster": m.id})
 		"status":
 			_on_status(e)
@@ -489,11 +494,15 @@ func _event(e: Dictionary, s: Sim) -> void:
 				fx.play(key, {"caster": slot, "target": slot, "seconds": 36000.0, "tag": "cold:%d" % slot})
 				if slot == local_slot():
 					fx.text(String(e.get("stage", "")).capitalize(), latest_pos(slot) + Vector2(0, -34), Pal.FROST, clock)
-		"alert":
+		"alert", "taunt":
+			# The creature's alert, and its visual twin: a mark over it. A boss waking starts its theme.
 			var m := monster(int(e["monster"]))
 			if m != null:
-				var prefix := String(SOUND_PREFIX.get(m.kind, ""))
-				sound.play_at("hoarfang_roar" if prefix == "hoarfang" else prefix + "_alert", latest_pos(m.id), -3.0)
+				var db := float(Cues.event(type).get("db", -3.0)) if type == "taunt" else -3.0
+				sound.voice_at(m.kind, "alert", latest_pos(m.id), m.id, db, String(m.def.get("family", "")))
+				fx.text("!", latest_pos(m.id) + Vector2(0, -30), Pal.SIGNAL if type == "alert" else Pal.LANTERN, clock, true, 0.9)
+				if m.boss():
+					_begin_fight(m)
 		"telegraph_start":
 			_on_telegraph(e, s)
 		"mark":
@@ -505,20 +514,29 @@ func _event(e: Dictionary, s: Sim) -> void:
 		"roar":
 			var m := monster(int(e["monster"]))
 			if m != null:
-				sound.play_at("hoarfang_roar" if m.kind == "hoarfang" else m.kind + "_roar", latest_pos(m.id))
+				sound.play_at(Cues.boss_sound(m.kind, "roar"), latest_pos(m.id))
 				fx.play(FxBook.boss_key(m.kind, "roar"), {"caster": m.id})
 				shake(2.0, float(e.get("ticks", 30)) / 60.0)
+				_begin_fight(m)
 		"phase":
 			var m := monster(int(e["monster"]))
 			if m != null:
 				fx.text("phase %d" % int(e.get("phase", 1)), latest_pos(m.id) + Vector2(0, -56), Pal.SIGNAL, clock, true, 1.6)
+				# The last phase turns the fight theme to its second intensity.
+				if int(e.get("phase", 1)) >= (m.def.get("phases", []) as Array).size():
+					_director_call("intensity", [2])
 		"dazed":
 			var m := int(e["monster"])
+			var dm := monster(m)
+			var dazed_sound := Cues.boss_sound(dm.kind, "stagger") if dm != null else ""
+			sound.play_at(dazed_sound if not dazed_sound.is_empty() else String(Cues.event(type).get("sound", "")), latest_pos(m),
+					float(Cues.event(type).get("db", -4.0)))
 			_play_status(m, "stun", int(e.get("ticks", 90)))
 			fx.text("dazed", latest_pos(m) + Vector2(0, -48), Pal.LANTERN, clock, true)
 		"add":
 			var at := Vector2(Fx.to_float(int(e["x"])), Fx.to_float(int(e["y"])))
 			fx.play("fx/landing_dust_cold" if _surface == "snow" else "fx/landing_dust", {"at": at})
+			sound.footstep(_surface, at, float(Cues.event(type).get("db", -2.0)))
 		"pillar_shattered":
 			_on_pillar(e, s)
 		"door_open":
@@ -528,28 +546,28 @@ func _event(e: Dictionary, s: Sim) -> void:
 				if String(door.get("id", "")) == String(e.get("door", "")):
 					var at := Vector2((float(door["x"]) + float(door["w"]) / 2.0) * Grid.TILE, (float(door["y"]) + float(door["h"])) * Grid.TILE)
 					fx.play("fx/landing_dust", {"at": at, "scale": 0.6})
-					sound.play_at("ui_click", at)
+					_play_row(type, at)
 		"brazier_lit":
 			var z := _brazier(s, int(e["id"]))
 			if z != null:
 				var at := brazier_pos(z)
 				fx.play("fx/brazier_flame", {"at": at})
-				sound.play_at("essence_orb_appear", at, -6.0)
+				_play_row(type, at)
 		"brazier_out":
 			var z := _brazier(s, int(e["id"]))
 			if z != null:
 				fx.play("fx/death_puff", {"at": brazier_pos(z) + Vector2(0, -10), "scale": 0.6})
 		"sealed":
-			sound.play_cue("enrage", -6.0)
+			_play_row(type, Vector2.ZERO)
 			shake(2.0, 0.4)
 			moment.emit("sealed", e)
 		"item":
 			var at := Vector2(Fx.to_float(int(e["x"])), Fx.to_float(int(e["y"])))
 			fx.play(FxBook.world_key("chest_open"), {"at": at})
-			sound.play_at("spoils_open", at, -4.0)
+			_play_row(type, at)
 		"pickup":
 			var slot := int(e["slot"])
-			sound.play_at("essence_absorb", latest_pos(slot), -6.0)
+			_play_row(type, latest_pos(slot))
 			fx.text("taken", latest_pos(slot) + Vector2(0, -34), Pal.LANTERN, clock)
 		"loot":
 			moment.emit("loot", e)
@@ -566,21 +584,21 @@ func _event(e: Dictionary, s: Sim) -> void:
 			var orb_owner := int(e.get("owner", -1))
 			if orb_owner == -1 or orb_owner == local_slot():
 				var at := Vector2(Fx.to_float(int(e["x"])), Fx.to_float(int(e["y"])))
-				sound.play_at("essence_orb_appear", at, 0.0 if orb_owner == local_slot() else -6.0)
+				_play_row(type, at, 0.0 if orb_owner == local_slot() else -6.0)
 				moment.emit("orb", e)
 		"absorb":
 			_on_absorb(e)
 		"snare":
-			sound.play_at("snare_trap_arm", Vector2(Fx.to_float(int(e["x"])), Fx.to_float(int(e["y"]))), -2.0)
+			_play_row(type, Vector2(Fx.to_float(int(e["x"])), Fx.to_float(int(e["y"]))))
 		"snare_triggered":
-			sound.play_at("snare_trap_arm", latest_pos(int(e.get("slot", -1))), -2.0)
+			_play_row(type, latest_pos(int(e.get("slot", -1))))
 		"snare_sprung":
 			var target := int(e.get("slot", e.get("monster", -1)))
-			sound.play_at("snare_trap_snap", latest_pos(target))
+			_play_row(type, latest_pos(target))
 			fx.play("fx/pin_root", {"caster": target})
 		"snare_disarmed":
 			var slot := int(e["slot"])
-			sound.play_at("ui_click", latest_pos(slot))
+			_play_row(type, latest_pos(slot))
 			fx.text("disarmed", latest_pos(slot) + Vector2(0, -30), Pal.LANTERN, clock)
 		"seen":
 			fx.text("seen", latest_pos(int(e["slot"])) + Vector2(0, -30), Pal.IRON, clock)
@@ -591,10 +609,12 @@ func _event(e: Dictionary, s: Sim) -> void:
 				var slot := int(e["slot"])
 				fx.text("+%d" % amount, latest_pos(slot) + Vector2(0, -24), Pal.VENOM, clock)
 		"spoils":
-			sound.play_cue("spoils_open")
+			_play_row(type, Vector2.ZERO)
 			moment.emit("spoils", e)
 		"over":
 			_on_over(e)
+		"noonfall", "quake", "mouth", "rift_enter", "rift_leave", "collapse", "channel_refused", "warden_roll":
+			_on_bell_event(type, e, s)
 
 
 func _delver(s: Sim, slot: int) -> Delver:
@@ -662,11 +682,14 @@ func _on_hit(e: Dictionary, s: Sim) -> void:
 	if by_d != null and int(by_d.weapon.get("speed", 0)) > 0 and skill.is_empty():
 		sound.play_at("arrow_hit", at, -2.0)
 	if tm != null and tm.alive():
-		var prefix := String(SOUND_PREFIX.get(tm.kind, ""))
-		if not prefix.is_empty() and prefix != "hoarfang":
-			sound.play_at(prefix + "_hurt", at, -3.0)
-		elif prefix.is_empty():
-			sound.play_at(tm.kind + "_hurt" if sound.stream(tm.kind + "_hurt") != null else "hit_flesh", at, -4.0)
+		# Its hurt voice (cues.json: its set at its pitch); a boss has none, and is heard by its roars.
+		if not tm.boss() and not sound.voice_at(tm.kind, "hurt", at, tm.id, -3.0, String(tm.def.get("family", ""))):
+			sound.play_at("hit_flesh", at, -4.0)
+		if tm.boss():
+			_begin_fight(tm)
+		# A warden under a fifth of its health: the fight theme's second intensity.
+		if tm.boss() and tm.id == _fighting and tm.hp * 100 < tm.max_hp * BOSS_LOW_PCT:
+			_director_call("intensity", [2])
 
 
 func _max_hp(s: Sim, id: int) -> int:
@@ -736,8 +759,12 @@ func _on_death(e: Dictionary, s: Sim) -> void:
 	fx.play("fx/death_puff", {"at": at + Vector2(0, -6)})
 	var m := monster(target)
 	if m != null:
-		var prefix := String(SOUND_PREFIX.get(m.kind, ""))
-		sound.play_at(prefix + "_death" if not prefix.is_empty() else "hit_armour", at)
+		if not sound.voice_at(m.kind, "death", at, m.id, 0.0, String(m.def.get("family", ""))):
+			sound.play_at("hit_armour", at)
+		if m.id == _fighting:
+			# The warden falls: its theme ends, and the rift's music with it (AUDIO_NOTES).
+			_fighting = -1
+			_director_call("end_fight", [false])
 
 
 func _all_fallen(s: Sim) -> bool:
@@ -850,27 +877,26 @@ func _on_telegraph(e: Dictionary, s: Sim) -> void:
 	var m := monster(int(e["monster"]))
 	if m == null:
 		return
+	if m.boss():
+		_begin_fight(m)        # a warden's first move is its wake: it has no alert of its own
 	var atk := attack_of(m)
 	match String(atk.get("hit", "")):
 		"heavy":
-			sound.play_cue("telegraph_heavy", -4.0)
+			sound.play_cue("telegraph_heavy", -4.0, true)
 		"crushing":
-			sound.play_cue("telegraph_crushing")
+			sound.play_cue("telegraph_crushing", 0.0, true)
 		"lethal":
-			sound.play_cue("telegraph_lethal")
+			sound.play_cue("telegraph_lethal", 0.0, true)
 			over.edge_flash_t0 = clock
 	var move := warden_move(m)
 	if not move.is_empty():
 		# Remember the move for the telegraph, so a volley's marks land as that move's effect.
 		if e.has("x") and e.has("y"):
 			_moves["%d:%s:%d:%d" % [m.id, String(e.get("shape", "")), int(e["x"]), int(e["y"])]] = move
-		sound.play_at(SoundBoard.voice(String(SOUND_PREFIX.get(m.kind, m.kind)), move), latest_pos(m.id))
+		sound.play_at(SoundBoard.voice(m.kind, move), latest_pos(m.id))
 		return
-	var prefix := String(SOUND_PREFIX.get(m.kind, ""))
-	if not prefix.is_empty() and String(e.get("shape", "")) != "snare":
-		sound.play_at(prefix + "_attack", latest_pos(m.id), -4.0)
-	elif prefix.is_empty() and String(e.get("shape", "")) != "snare":
-		sound.play_at(m.kind + "_attack", latest_pos(m.id), -4.0)
+	if String(e.get("shape", "")) != "snare":
+		sound.voice_at(m.kind, "attack", latest_pos(m.id), m.id, -4.0, String(m.def.get("family", "")))
 
 
 static func telegraph_key(t: Dictionary) -> String:
@@ -1041,8 +1067,98 @@ func _on_over(e: Dictionary) -> void:
 			sound.play_cue("wipe")
 		"enrage":
 			sound.play_cue("enrage")
+	_fighting = -1
 	sound.stop_music()
 	moment.emit("over", e)
+
+
+# ------------------------------------------------------------------ sound by place and event
+
+## Plays an event's sound from its row in cues.json: flat on the Cues bus, or in the world at `at`.
+## `volume_db` overrides the row's level.
+func _play_row(type: String, at: Vector2, volume_db: float = INF) -> void:
+	var row := Cues.event(type)
+	var name: Variant = row.get("sound")
+	if not name is String or String(name).is_empty() or String(name).contains(":"):
+		return
+	var db := volume_db if volume_db != INF else float(row.get("db", 0.0))
+	if String(row.get("at", "")) == "flat":
+		sound.play_cue(String(name), db)
+	else:
+		sound.play_at(String(name), at, db)
+
+
+## The party is somewhere new (the run's floor or rift, or an open rift entered): its music,
+## ambience and footsteps (cues.json places).
+func _enter_place(where: Dictionary) -> void:
+	_place = where
+	_surface = String(where.get("surface", "stone"))
+	sound.place(where)
+
+
+## A boss wakes: its fight theme (the warden or raid pair, or the place's own) replaces the music.
+func _begin_fight(m: Monster) -> void:
+	if _fighting == m.id or not m.alive():
+		return
+	var theme := Cues.fight_theme(m.kind, _place)
+	if theme.is_empty():
+		return
+	_fighting = m.id
+	_director_call("fight", [theme])
+
+
+## Music and stingers belong to the Sound autoload; nothing here when there is none (a check run).
+func _director_call(method: String, args: Array) -> void:
+	var d := SoundDirector.find()
+	if d == null or (method == "stinger" and sound.hush):
+		return
+	d.callv(method, args)
+
+
+## The Bell's events (C1 as amended for M2): each sound with a visual twin, and a moment for the
+## HUD. Noonfall's stinger; the quake's rumble and shake; a rift's mouth; passing in and out of an
+## open rift with its music and ambience; a collapse pulse; a channel the cooldown refused; the
+## warden's three rolls. T-076 draws the rift's own pictures.
+func _on_bell_event(type: String, e: Dictionary, s: Sim) -> void:
+	var me := latest_pos(local_slot())
+	match type:
+		"noonfall":
+			_director_call("stinger", ["noonfall"])
+			_director_call("stop_music", [3.0])
+			fx.text("NOONFALL", me + Vector2(0, -48), Pal.LANTERN, clock, true, 3.0)
+		"quake":
+			_play_row(type, me)
+			shake(2.0, float(e.get("ticks", 90)) / 30.0)
+			fx.text("the ground shakes", me + Vector2(0, -44), Pal.LANTERN, clock, true, 2.0)
+		"mouth":
+			var at := Vector2(Fx.to_float(int(e.get("x", 0))), Fx.to_float(int(e.get("y", 0))))
+			_play_row(type, at)
+			fx.text("a rift's mouth", at + Vector2(0, -24), Pal.SOUL_LIGHT, clock, true, 2.0)
+		"rift_enter":
+			_play_row(type, me)
+			var where := Cues.rift_place(String(e.get("rift", "")))
+			if not where.is_empty():
+				_enter_place(where)
+		"rift_leave":
+			_play_row(type, me)
+			_fighting = -1
+			_director_call("end_fight", [false])
+			_enter_place(_floor_place)
+		"collapse":
+			_play_row(type, me)
+			shake(1.0, 0.3)
+			fx.text("the rift collapses", me + Vector2(0, -44), Pal.SIGNAL, clock, true, 1.6)
+		"channel_refused":
+			_play_row(type, me)
+			var barred: PackedStringArray = []
+			for slot: int in e.get("slots", []):
+				var d := _delver(s, slot)
+				if d != null:
+					barred.append(String(d.sheet.get("name", "slot %d" % slot)))
+			fx.text("barred: " + ", ".join(barred), me + Vector2(0, -44), Pal.SIGNAL, clock, true, 2.4)
+		"warden_roll":
+			_play_row(type, me)
+	moment.emit(type, e)
 
 
 static func _status_colour(status: String) -> Color:

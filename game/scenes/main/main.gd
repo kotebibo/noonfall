@@ -5,7 +5,8 @@ extends Node
 ##
 ## Command line (after `--`), for smoke tests and screenshots:
 ##   --autostart                  a party of three pilots plays the training yard and quits with the result
-##   --screen title|character|lobby|run|bestiary   a screen to open at boot (run: the training yard;
+##   --screen title|character|lobby|run|options|bestiary   a screen to open at boot (run: the training yard;
+##                                options: sound and screen over the title;
 ##                                bestiary: every monster, boss and effect, which on the web
 ##                                fetches the art packs: a check of the web build's packs)
 ##   --fixture <state>            the offline mock with a canned character: none, rolled, dealt, alive,
@@ -62,6 +63,9 @@ func _ready() -> void:
 			_open_lobby(OnlineLobby.Mode.HOST)
 		"run":
 			await _start_training(args.has("--bots"), args.has("--autopilot"))
+		"options":
+			_show_title()
+			OptionsPanel.open(_layer)
 		"bestiary":
 			_clear_screen()
 			_layer = CanvasLayer.new()
@@ -112,6 +116,7 @@ func _run_tick() -> int:
 func _quit(code: int) -> void:
 	_end_run()
 	_clear_screen()
+	Sound.silence()
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1, true, false, true).timeout
 	get_tree().quit(code)
@@ -136,6 +141,7 @@ func _show_title() -> void:
 	_clear_screen()
 	_layer = CanvasLayer.new()
 	add_child(_layer)
+	Sound.screen("title")
 	var title := TitleScreen.new()
 	_layer.add_child(title)
 	title.chosen.connect(_on_title_chosen)
@@ -166,6 +172,7 @@ func _open_character() -> void:
 	_clear_screen()
 	_layer = CanvasLayer.new()
 	add_child(_layer)
+	Sound.screen("character")
 	var screen := preload("res://scenes/character/character_screen.tscn").instantiate() as CharacterScreen
 	_layer.add_child(screen)
 	screen.closed.connect(_show_title)
@@ -176,6 +183,7 @@ func _open_lobby(mode: int, saved: Dictionary = {}) -> void:
 	_clear_screen()
 	_layer = CanvasLayer.new()
 	add_child(_layer)
+	Sound.screen("lobby")
 	var lobby := preload("res://scenes/lobby/lobby.tscn").instantiate() as OnlineLobby
 	lobby.configure(mode)
 	_layer.add_child(lobby)

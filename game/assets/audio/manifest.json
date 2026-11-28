@@ -439,6 +439,14 @@
   "loop": false,
   "seconds": 3.64
  },
+ "sfx/bell_toll.ogg": {
+  "desc": "One bronze toll of the floor clock",
+  "event": "each second of the last 300 ticks before a floor closes (the floor clock)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.63
+ },
  "sfx/blank_idol_alert.ogg": {
   "desc": "blank_idol_alert (Blank Idol)",
   "event": "blank idol notices a delver",
@@ -2559,6 +2567,14 @@
   "loop": false,
   "seconds": 0.39
  },
+ "sfx/quake_rumble.ogg": {
+  "desc": "The quake: a deep rumble, stones knocking",
+  "event": "the quake event: a rift is about to open on this floor (90 ticks)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.37
+ },
  "sfx/ramhorn_alert.ogg": {
   "desc": "ramhorn_alert (Ramhorn)",
   "event": "ramhorn notices a delver",
@@ -2655,6 +2671,14 @@
   "loop": false,
   "seconds": 0.39
  },
+ "sfx/rift_channel.ogg": {
+  "desc": "The 90-tick channel at a mouth: air drawn in, bells building",
+  "event": "the party starts the 90-tick channel at a rift's mouth",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 4.94
+ },
  "sfx/rift_clear.wav": {
   "desc": "rift_clear (End states)",
   "event": "the rift is cleared (victory)",
@@ -2662,6 +2686,30 @@
   "kind": "wav",
   "loop": false,
   "seconds": 4.48
+ },
+ "sfx/rift_collapse.ogg": {
+  "desc": "A collapse pulse: stone grinding shut and a hard knock",
+  "event": "the collapse event: each pulse of a rift's collapse (fixed damage)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.49
+ },
+ "sfx/rift_mouth.ogg": {
+  "desc": "A rift's mouth: a tear in the air and a cold shimmer",
+  "event": "the mouth event: a rift's mouth shows at the edge of sight",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.46
+ },
+ "sfx/rift_pass.ogg": {
+  "desc": "Through a mouth: a rush of air closing behind",
+  "event": "the rift_enter and rift_leave events",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.51
  },
  "sfx/rimefox_alert.ogg": {
   "desc": "rimefox_alert (Rimefox)",
@@ -3311,6 +3359,14 @@
   "loop": false,
   "seconds": 0.42
  },
+ "sfx/trap_tell.ogg": {
+  "desc": "A trap's tell: a dry ratchet and a rising tick",
+  "event": "a trap is stepped on and warns before it springs",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.59
+ },
  "sfx/trench_colossus_alert.ogg": {
   "desc": "trench_colossus_alert (Trench Colossus)",
   "event": "trench colossus notices a delver; also played for Brinefather at pitch_scale 0.7",
@@ -3542,6 +3598,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 0.92
+ },
+ "sfx/warden_roll.ogg": {
+  "desc": "The warden's rolls: three soft rising chimes",
+  "event": "the warden_roll event: the warden's three rolls are revealed",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.38
  },
  "sfx/werewolf_alert.ogg": {
   "desc": "werewolf_alert (Werewolf)",
