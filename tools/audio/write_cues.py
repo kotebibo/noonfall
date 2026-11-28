@@ -95,7 +95,9 @@ MOMENTS = {
 # The weapon swing by weapon family (items.json family), and the sound of an active whose id is not a file name.
 WEAPONS = {"axe_shield": "axe_swing", "twin_blades": "twinblade_swing", "spear": "twinblade_swing",
            "bow": "bow_release", "hammer": "hammer_swing", "focus": "focus_bolt"}
-ACTIVES = {"snare_trap": "snare_trap_arm"}
+ACTIVES = {"snare_trap": "snare_trap_arm",
+           # Floor 2's essence actives (T-083) with no sound of their own yet
+           "pin": "pinning_shot", "raise_ghouls": "ghoul_alert", "warding_chant": "mend", "heat_sight": "essence_orb_appear"}
 
 # Every event the simulation emits (C1 and its amendments): the sound it plays, where (`at`: the slot
 # or monster named by `by`, the event's own x and y, or flat on the Cues bus), and its visual twin
@@ -207,6 +209,16 @@ EVENTS = {
     "unsummon": {"sound": None, "twin": "a puff where the summon stood", "why": "its death or end is enough"},
     # The Shale Wyrm (T-082)
     "surface": {"sound": "quake_rumble", "at": "monster", "db": -4, "twin": "dust where it breaks the ground, and 'surfaces!'"},
+    # The sim's own names for Floor 1's monster moments (T-050, T-082), and the events after them (T-138)
+    "rise": {"sound": "voice:alert", "at": "monster", "twin": "the body getting up, and 'risen'"},
+    "reveal": {"sound": "voice:attack", "at": "monster", "twin": "the ambusher appearing, '!' and 'ambush!' when it strikes"},
+    "hide": {"sound": None, "twin": "only an outline, inside a delver's detection", "why": "an ambusher hides in silence: that is the point"},
+    "burrow": {"sound": "sidestep", "at": "monster", "db": -6, "twin": "dust, and 'burrows'"},
+    "emerge": {"sound": "quake_rumble", "at": "monster", "db": -6, "twin": "dust where it comes up, and '!'"},
+    "channel": {"sound": "rift_channel", "at": "flat", "db": -4, "twin": "the ring filling round the mouth"},
+    "vanish": {"sound": None, "twin": "the item is gone from the ground", "why": "an item fading after its time is quiet"},
+    "reprieve": {"sound": "level_up", "at": "slot", "db": -4, "twin": "'reprieve!' over the delver"},
+    "shards_lost": {"sound": "ui_error", "at": "slot", "db": -6, "twin": "-n shards over the delver"},
     "dive": {"sound": "sidestep", "at": "monster", "db": -6, "twin": "dust, and the ripple while it is under"},
 }
 

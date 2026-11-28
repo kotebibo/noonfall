@@ -13,7 +13,8 @@ const KIND_PLACEHOLDER := 4                 # a monster with no sheet yet: a lab
 ## Events that name a monster and play its strip of the same name once, when the art has one
 ## ("monster/<id>_<event>"): a family's extras (the Slime's split, the undead core's collapse and
 ## rise, an ambusher's reveal) are art, not code.
-const EXTRA_EVENTS: Array[String] = ["split", "collapsed", "rose", "revealed", "hidden", "blink", "burrow", "emerge", "summon"]
+## The sim's event names (T-050, T-082: rise, reveal, hide, burrow, emerge) whose strips the art may carry.
+const EXTRA_EVENTS: Array[String] = ["split", "collapsed", "rise", "reveal", "hide", "blink", "burrow", "emerge", "summon"]
 const HIDDEN_FADE := 0.35                   # an ambusher seen inside a delver's detection: an outline
 const FLASH_SECONDS := 2.0 / 30.0           # a two-frame flash at 30 ticks per second
 const CORPSE_SECONDS := 3.0                 # a fallen monster lies this long, then fades

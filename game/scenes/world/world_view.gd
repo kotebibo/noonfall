@@ -774,8 +774,19 @@ func _event(e: Dictionary, s: Sim) -> void:
 			_on_over(e)
 		"noonfall", "quake", "mouth", "rift_enter", "rift_leave", "collapse", "channel_refused", "warden_roll":
 			_on_bell_event(type, e, s)
-		"collapsed", "rose", "revealed", "split", "blink":
+		"collapsed", "rise", "reveal", "hide", "split", "blink", "burrow", "emerge":
 			_on_monster_event(type, e)
+		"channel":
+			# The leader's channel at the mouth begins (the ground layer fills its ring).
+			_play_row(type, latest_pos(local_slot()))
+		"reprieve":
+			var slot := int(e.get("slot", -1))
+			_play_row(type, latest_pos(slot))
+			fx.text("reprieve!", latest_pos(slot) + Vector2(0, -34), Pal.LANTERN, clock, true, 1.6)
+		"shards_lost":
+			var slot := int(e.get("slot", -1))
+			_play_row(type, latest_pos(slot))
+			fx.text("-%d shards" % int(e.get("amount", 0)), latest_pos(slot) + Vector2(0, -30), Pal.SIGNAL, clock)
 		"horn", "alarm", "roam_join":
 			_play_row(type, Vector2.ZERO)
 			moment.emit(type, e)
@@ -1346,8 +1357,9 @@ func _on_over(e: Dictionary) -> void:
 
 # ------------------------------------------------------------------ Floor 1's monsters and hazards
 
-## Floor 1's monster events (T-050): the undead core's collapse and rise, an ambusher revealed,
-## the Slime's split and a blink, each with its voice (cues.json) and words.
+## Floor 1's monster events (T-050, T-082): the undead core's collapse and rise, an ambusher
+## revealed (and hiding again, in silence), the Slime's split, a blink, and a burrower going under
+## and coming up, each with its voice (cues.json) and words.
 func _on_monster_event(type: String, e: Dictionary) -> void:
 	var id := int(e.get("monster", -1))
 	var m := monster(id)
@@ -1362,11 +1374,17 @@ func _on_monster_event(type: String, e: Dictionary) -> void:
 		"collapsed":
 			fx.text("collapsed", at + Vector2(0, -20), Pal.IRON, clock)
 			fx.play("fx/death_puff", {"at": at + Vector2(0, -4), "scale": 0.7})
-		"rose":
+		"rise":
 			fx.text("risen", at + Vector2(0, -28), Pal.SIGNAL, clock, true)
-		"revealed":
+		"reveal":
 			fx.text("ambush!" if bool(e.get("struck", false)) else "!", at + Vector2(0, -28), Pal.SIGNAL, clock, true, 1.2)
 			fx.play("fx/landing_dust", {"at": at})
+		"burrow":
+			fx.play("fx/landing_dust", {"at": at})
+			fx.text("burrows", at + Vector2(0, -20), Pal.IRON, clock)
+		"emerge":
+			fx.play("fx/landing_dust", {"at": at})
+			fx.text("!", at + Vector2(0, -28), Pal.SIGNAL, clock, true, 0.9)
 		"split":
 			fx.text("split", at + Vector2(0, -24), Pal.VENOM, clock)
 		"blink":
