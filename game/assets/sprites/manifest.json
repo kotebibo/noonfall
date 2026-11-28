@@ -39032,6 +39032,20 @@
    ],
    "rows": 1
   },
+  "ui/city_facility_brood_house": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
   "ui/city_facility_guild": {
    "fps": 1,
    "frame": [
@@ -39047,6 +39061,34 @@
    "rows": 1
   },
   "ui/city_facility_library": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "ui/city_facility_mark_house": {
+   "fps": 1,
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "loop": false,
+   "pivot": [
+    8,
+    8
+   ],
+   "rows": 1
+  },
+  "ui/city_facility_pact_ring": {
    "fps": 1,
    "frame": [
     16,
