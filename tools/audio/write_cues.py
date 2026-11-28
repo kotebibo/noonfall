@@ -71,6 +71,9 @@ RIFT_PLACES = {
     "rimehollow": {"music": "", "ambience": "rimehollow_wind", "fight": {"tracks": ["music_rimehollow"], "bpm": 140}, "surface": "snow"},
     "lantern_caves": {"music": "music_caves", "ambience": "cave_ambience", "surface": "stone"},
     "training": {"music": "music_caves", "ambience": "cave_ambience", "surface": "stone"},
+    # rifts.json's draft 6, the Duke Veyran variant of the Sanguine Bastion (T-113): its rift's place until
+    # T-116 and T-135 give it its own (placeholder, lead review sweep 2026-11-28)
+    "sanguine_bastion_veyran": {"music": "music_rift_sanguine_bastion", "ambience": "ambience_rift_sanguine_bastion", "surface": "stone"},
 }
 NAMED_RIFTS = ["bastion_of_echoes", "burning_court", "gilded_ruin", "iron_barrow", "pale_sanctum",
                "sanguine_bastion", "verdigris_shaft", "winter_court"]
@@ -99,7 +102,10 @@ ACTIVES = {"snare_trap": "snare_trap_arm",
            # Floor 2's essence actives (T-083) with no sound of their own yet
            "pin": "pinning_shot", "raise_ghouls": "ghoul_alert", "warding_chant": "mend", "heat_sight": "essence_orb_appear",
            # the Mimic Essence's Hidden Hold (sim SIM_VERSION 35): the pack's stacks drawn in or let out
-           "hidden_hold": "essence_absorb"}
+           "hidden_hold": "essence_absorb",
+           # Sanguine Bastion's essence actives (sim SIM_VERSION 41), placeholders for T-135 (lead review sweep)
+           "rewind": "mend", "flesh_burst": "frost_slam", "leech_strike": "hit_flesh", "marrow_lance": "lunge",
+           "bone_ward": "guard_block"}
 
 # Every event the simulation emits (C1 and its amendments): the sound it plays, where (`at`: the slot
 # or monster named by `by`, the event's own x and y, or flat on the Cues bus), and its visual twin
