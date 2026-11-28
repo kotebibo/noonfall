@@ -22,12 +22,17 @@ def godot(binary, script, *args):
     return result.stdout
 
 
+LEAD = 0
+
+
 def run(binary, seed, floor, patience):
     with TemporaryDirectory() as directory:
         base = Path(directory) / "run"
         mode = ["--never-dodges"] if patience < 0 else ["--patience", patience]
         if floor == 2:
             mode.append("--fresh")
+        if LEAD:
+            mode += ["--lead", LEAD]
         summary = godot(binary, "pilot_run.gd", "--rift", floor, "--seed", seed, "--out", base, *mode)
         result_path = base.with_suffix(".json")
         godot(binary, "resim.gd", "--in", base.with_suffix(".nfl"), "--sheets",
@@ -56,9 +61,12 @@ def rimehollow(binary, seed):
         result = run(binary, seed, 1, patience)
         ticks.append(result["clearTick"] if result["outcome"] == "clear" else 0)
     never = run(binary, seed, 1, -1)
+    passed = (min(ticks) > 0 and ticks[1] - ticks[0] >= 300 and ticks[2] - ticks[1] >= 300
+              and never["outcome"] in {"wipe", "enrage"})
     print(f"Rimehollow {seed}: clear ticks {ticks}, never-dodges {never['outcome']}", flush=True)
-    return (min(ticks) > 0 and ticks[1] - ticks[0] >= 300 and ticks[2] - ticks[1] >= 300
-            and never["outcome"] in {"wipe", "enrage"})
+    print(f"| {seed} | {ticks[0]} | {ticks[1]} | {ticks[2]} | {never['outcome']} at {never['ticks']} | "
+          f"{'pass' if passed else 'FAIL'} |", flush=True)
+    return passed
 
 
 if __name__ == "__main__":
@@ -66,7 +74,9 @@ if __name__ == "__main__":
     parser.add_argument("--godot", default=os.environ.get("GODOT_BIN", "godot"))
     parser.add_argument("--floor", choices=("caves", "rimehollow", "both"), default="both")
     parser.add_argument("--seeds", type=int, nargs="+", default=range(1, 11))
+    parser.add_argument("--lead", type=int, default=0, help="input delay in ticks (Pilot.decide lead_ticks)")
     args = parser.parse_args()
+    LEAD = args.lead
     failures = 0
     for seed in args.seeds:
         if args.floor in ("caves", "both"):

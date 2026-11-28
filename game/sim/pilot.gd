@@ -559,7 +559,7 @@ const REACT_MIN := 4             # a late pilot still sees a telegraph this long
 const ROLL_LAST := 3             # roll once an unavoidable hit is this close
 const LOOK := 64                 # steps of threats weighed
 const LOOK_HOWL := 240           # a howl is planned for this far ahead (the walk to a shadow)
-const RAY_FROM := 48             # steps before a Charge locks that its line is weighed
+const RAY_FROM := 90             # steps before a Charge locks that its line is weighed
 const HIT_HEAVY := 10000
 const HIT_LIGHT := 2500
 const HIT_STUN := 8000
@@ -569,8 +569,8 @@ const MARGIN := 3                # px of safety on every shape
 const WARM_FROM := 540           # cold stacks: go to a fire (Stiff is 600: slower strikes, more cold damage)
 const WARM_UNTIL := 60
 const RELIGHT_AT := 480          # burn left on the fight's fire when the next one is lit
-const TANK_POST := 10            # px from the warden's centre: the holder is always the nearest
-const REAR_POST := 15
+const TANK_POST := 14            # px from the warden's centre: the holder is always the nearest
+const REAR_POST := 18
 const FAR_FROM_FIRE := 60        # the holder walks the warden back when he stands this far away
 const NEAR_FIRE := 120           # a fire this near the warden serves the fight
 const STANDOFF := 96
@@ -1203,7 +1203,7 @@ static func _strike(sim: Sim, d: Delver, ctx: Dictionary, plan: Dictionary, thre
 			tx = lead_at[0]
 			ty = lead_at[1]
 		else:
-			var slack := 3 + (2 * int(d.weapon.get("windup", 4)) if _moving(sim, m) else 0)
+			var slack := 2 + (2 * int(d.weapon.get("windup", 4)) if _moving(sim, m) else 0)
 			if dist > int(d.weapon.get("range", 24)) - slack:
 				continue
 		var aim := _heading(tx - int(ctx["x"]), ty - int(ctx["y"]))
@@ -1251,6 +1251,30 @@ static func _lead_point(sim: Sim, m: Monster, ticks: int) -> Array[int]:
 		return [x, y]
 	var px := m.move_speed() * ticks / Fx.TICKS
 	return [x + (Geo.cos_u(m.aim) * px >> 16), y + (Geo.sin_u(m.aim) * px >> 16)]
+
+
+## True when the warden stands where his phase's leap takes him and a Charge follows later in
+## the cycle (the howl and Icefall are cast from there).
+static func _at_leap_point(m: Monster) -> bool:
+	var phases: Array = m.def.get("phases", [])
+	if m.w_phase >= phases.size() or m.w_roar > 0:
+		return false
+	var rotation: Array = phases[m.w_phase].get("rotation", [])
+	var moves: Dictionary = m.def.get("moves", {})
+	var hall: Dictionary = m.def.get("hall", {})
+	var to: Array = []
+	var charge_at := -1
+	for e: Dictionary in rotation:
+		var mv: Dictionary = moves.get(String(e["do"]), {})
+		if String(mv.get("kind", "")) == "leap":
+			to = mv.get("to", [])
+		elif String(mv.get("kind", "")) == "charge":
+			charge_at = int(e["at"])
+	if to.is_empty() or charge_at < 0 or m.w_clock > charge_at:
+		return false
+	var lx := int(hall.get("x", 0)) + int(to[0])
+	var ly := int(hall.get("y", 0)) + int(to[1])
+	return Geo.dist2_px(m.x, m.y, lx << 16, ly << 16) <= 40 * 40
 
 
 ## The kind of the warden's move under way ("stalk", "cone" ...).
@@ -1678,7 +1702,7 @@ static func _hall_plan(sim: Sim, d: Delver, ctx: Dictionary, threats: Array[Dict
 			var shelter := _shelter(sim, d, int(t["x"]), int(t["y"]))
 			if not shelter.is_empty():
 				var trip := (_dist(x, y, shelter[0], shelter[1]) << 16) / v
-				if int(t["q0"]) <= trip + 16:
+				if int(t["q0"]) <= trip * 5 / 4 + 20:
 					return {"gx": shelter[0], "gy": shelter[1], "target": boss, "travel": true, "why": "shelter"}
 	# The next fire, lit by its lighter before the home fire goes out.
 	var lighter := _lighter(sim, tank)
@@ -1690,11 +1714,32 @@ static func _hall_plan(sim: Sim, d: Delver, ctx: Dictionary, threats: Array[Dict
 	var warm := near
 	if warm == null or Geo.dist2_px(warm.x(), warm.y(), boss.x, boss.y) > NEAR_FIRE * NEAR_FIRE:
 		warm = _fight_fire(sim, room, d.x, d.y)
-	if bool(mem["warm"]) and warm != null and Geo.dist2_px(d.x, d.y, warm.x(), warm.y()) > 40 * 40 \
-			and (d.slot != tank or _warden_move(boss) == "stalk" or d.cold >= 2 * WARM_FROM):
-		var spot := _beside(sim, warm)
-		return {"gx": spot[0], "gy": spot[1], "target": boss, "travel": true, "why": "warm"}
+	var melee := int(d.weapon.get("speed", 0)) == 0
+	var stalking := _warden_move(boss) == "stalk" and boss.w_daze == 0 and boss.w_roar == 0
+	if bool(mem["warm"]) and warm != null and Geo.dist2_px(d.x, d.y, warm.x(), warm.y()) > 50 * 50:
+		var bf := _dist(boss.x >> 16, boss.y >> 16, warm.x() >> 16, warm.y() >> 16)
+		if melee and bf <= 70:
+			# Warm and still in reach: his side towards the fire.
+			var hf := _heading((warm.x() - boss.x) >> 16, (warm.y() - boss.y) >> 16)
+			var post := TANK_POST if d.slot == tank else REAR_POST
+			return {"gx": (boss.x >> 16) + (Geo.cos_u(hf) * post >> 16), "gy": (boss.y >> 16) + (Geo.sin_u(hf) * post >> 16), "target": boss}
+		if d.slot != tank or stalking or d.cold >= 2 * WARM_FROM:
+			var spot := _beside(sim, warm)
+			return {"gx": spot[0], "gy": spot[1], "target": boss, "travel": true, "why": "warm"}
+	# The warden at his leap point, far from the home fire, with a Charge still to come: the
+	# melee wait on the home fire's near side for the Charge at the archer to bring him back.
+	if melee and home != null and _at_leap_point(boss) and Geo.dist2_px(boss.x, boss.y, home.x(), home.y()) > 120 * 120:
+		var hc := _heading((boss.x - home.x()) >> 16, (boss.y - home.y()) >> 16)
+		var wait_r := 36 if d.slot == tank else 48
+		var wx := (home.x() >> 16) + (Geo.cos_u(hc) * wait_r >> 16)
+		var wy := (home.y() >> 16) + (Geo.sin_u(hc) * wait_r >> 16)
+		if sim.body_fits(wx << 16, wy << 16, Delver.RADIUS):
+			return {"gx": wx, "gy": wy, "target": boss}
 	if d.slot == tank:
+		# Walk a stalking warden back to the home fire; else hold him at his side.
+		if home != null and stalking and Geo.dist2_px(boss.x, boss.y, home.x(), home.y()) > 80 * 80:
+			var lead_to := _beside(sim, home)
+			return {"gx": lead_to[0], "gy": lead_to[1], "target": boss}
 		return _hold_plan(sim, d, boss, near)
 	var adds: Array[Monster] = []
 	for m in sim.monsters:
@@ -1713,7 +1758,11 @@ static func _hall_plan(sim: Sim, d: Delver, ctx: Dictionary, threats: Array[Dict
 			if int(t["shape"]) == SH_CHARGE:
 				charge_due = true
 		var spot := _pocket(sim, d, boss, home, tank_d, mem, charge_due)
-		return {"gx": spot[0], "gy": spot[1], "target": boss if adds.is_empty() else _pick_foe(sim, d, adds)}
+		# The pocket is what keeps the fight by the fire and the pillars whole: walk there
+		# before shooting again.
+		var far_off := _dist(x, y, spot[0], spot[1]) > 30
+		return {"gx": spot[0], "gy": spot[1], "target": boss if adds.is_empty() else _pick_foe(sim, d, adds),
+				"travel": far_off, "why": "pocket"}
 	var rear := _rear_spot(sim, boss, tank_d)
 	return {"gx": rear[0], "gy": rear[1], "target": boss}
 
@@ -1808,7 +1857,7 @@ static func _rear_spot(sim: Sim, boss: Monster, tank_d: int) -> Array[int]:
 	var by := boss.y >> 16
 	var post := REAR_POST
 	if tank_d != 0x7FFFFFFF:
-		post = clampi(tank_d + 4, REAR_POST, 16)
+		post = clampi(tank_d + 4, REAR_POST, 19)
 	for turn: int in [0, 24, -24, 48, -48]:
 		var h := (boss.aim + 128 + turn) & 255
 		var px := bx + (Geo.cos_u(h) * post >> 16)
@@ -1818,25 +1867,45 @@ static func _rear_spot(sim: Sim, boss: Monster, tank_d: int) -> Array[int]:
 	return [bx, by]
 
 
-## The shadow point of the standing pillar nearest this delver, for a howl from (cx, cy).
+## The shadow point of a standing pillar for a howl from (cx, cy): the nearest, weighted
+## towards the home fire the fight returns to.
 static func _shelter(sim: Sim, d: Delver, cx: int, cy: int) -> Array[int]:
-	var best: Array[int] = []
+	var k := _shelter_pillar(sim, d, cx, cy, [] as Array[int])
+	if k < 0:
+		return []
+	return _shadow_point(sim, k, cx, cy)
+
+
+static func _shelter_pillar(sim: Sim, d: Delver, cx: int, cy: int, taken: Array[int]) -> int:
+	var best := -1
 	var best_d := 0x7FFFFFFF
-	for p: Dictionary in sim.pillars:
-		if not bool(p["standing"]):
+	for k in sim.pillars.size():
+		if taken.has(k) or not bool(sim.pillars[k]["standing"]):
 			continue
-		var px := (int(p["tx"]) + 1) * Grid.TILE
-		var py := (int(p["ty"]) + 1) * Grid.TILE
-		var h := _heading(px - cx, py - cy)
-		var sx := px + (Geo.cos_u(h) * 30 >> 16)
-		var sy := py + (Geo.sin_u(h) * 30 >> 16)
-		if not sim.body_fits(sx << 16, sy << 16, Delver.RADIUS) or not sim.pillar_between(cx << 16, cy << 16, sx << 16, sy << 16):
+		var pt := _shadow_point(sim, k, cx, cy)
+		if pt.is_empty():
 			continue
-		var dist := _dist(d.x >> 16, d.y >> 16, sx, sy)
+		var dist := _dist(d.x >> 16, d.y >> 16, pt[0], pt[1])
+		var home := _home_fire(sim, String((sim.rift.get("seal", {}) as Dictionary).get("room", "")))
+		if home != null:
+			dist += _dist(home.x() >> 16, home.y() >> 16, pt[0], pt[1]) / 2
 		if dist < best_d:
 			best_d = dist
-			best = [sx, sy]
+			best = k
 	return best
+
+
+## The point 30 px beyond pillar k from (cx, cy), when it fits and lies in the pillar's shadow.
+static func _shadow_point(sim: Sim, k: int, cx: int, cy: int) -> Array[int]:
+	var p: Dictionary = sim.pillars[k]
+	var px := (int(p["tx"]) + 1) * Grid.TILE
+	var py := (int(p["ty"]) + 1) * Grid.TILE
+	var h := _heading(px - cx, py - cy)
+	var sx := px + (Geo.cos_u(h) * 30 >> 16)
+	var sy := py + (Geo.sin_u(h) * 30 >> 16)
+	if not sim.body_fits(sx << 16, sy << 16, Delver.RADIUS) or not sim.pillar_between(cx << 16, cy << 16, sx << 16, sy << 16):
+		return []
+	return [sx, sy]
 
 
 ## After the clear: walk to this delver's held orb or item.
