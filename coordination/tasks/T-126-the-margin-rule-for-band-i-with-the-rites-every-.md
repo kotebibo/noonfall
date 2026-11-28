@@ -21,3 +21,4 @@ The Margin Rule for band I with M4's owned power: every band I warden (Hoarfang,
 ## Notes
 
 Milestone M4. Design: The Margin Rule, Races Overview, Hidden Pieces. The lead's benchmark decision for T-010 and T-056 is pending.
+- 2026-11-29 (lead, re-split for parallel work): The clear times use the client's reference pilots (T-180, T-181): builds against C1's pilot surface (P9) with Pilot.decide as on main; joins with them when both land (lead's integration check, T-185).

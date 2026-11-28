@@ -2,7 +2,7 @@
 id: T-098
 title: "The temple and the Tithe on chain: delete_essence, record_tithe and condemn_character"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [programs/noonfall/src/, server/src/chain/hooks.ts, server/test/chain/]
@@ -22,3 +22,4 @@ Meets C6, C10 and C18. delete_essence(slot) (the authority, the character alive 
 
 Milestone M3. Design: The Tithe, Essence Deletion and Exchange, Never Sold (G5).
 - Review sweep (lead), acceptance left from client T-105 and T-108: a temple deletion works end to end (tools/test-city-live.cmd stops listing temple/delete as waiting), and a character's Tithe can be followed to condemnation on chain.
+- 2026-11-28 22:49 UTC: split into T-158 (chain, program) and T-159 (net, server)

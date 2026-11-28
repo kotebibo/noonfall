@@ -5,7 +5,7 @@ lane: net
 status: open
 owner: ""
 claimed: 
-touches: []
+touches: [server/src/city/market.ts, server/src/city/ledger.ts, server/src/city/registry.ts, server/test/city/]
 depends: [T-094]
 ---
 
@@ -18,4 +18,4 @@ Owner decision 12 (2026-11-29, docs/ROADMAP.md 'Decided by the owner'): items ma
 - [ ] Works on the fake chain and LiteSVM end to end; local suites pass
 
 ## Notes
-
+- 2026-11-29 (lead, re-split for parallel work): P7 of the parallel work amendment fixes the contract (listing rails, the buy route, the gate on every rail, railBought and marked shards). The chain client half is T-173 (same lane). Builds against P7 with server/src/chain/fake.ts as T-173 extends it; joins with chain T-172 and client T-147 when they land (lead's integration check, T-184), where it runs on LiteSVM's program end to end.
