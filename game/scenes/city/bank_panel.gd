@@ -128,13 +128,13 @@ func _heir() -> void:
 	text("A change counts from the next Bell: naming is refused during a descent. Another player's wallet waits for the owner's decision (HEIRS_ANY_WALLET is off), so the route refuses it for now.", null, UiKit.STEEL)
 	gap(2)
 	heading("The heirloom seal")
-	var sealed: Variant = state().get("heirloom")
+	var sealed := heirloom_key()
 	var seal_row := hbox(null, 6)
 	var slot := PanelContainer.new()
 	slot.add_theme_stylebox_override("panel", UiKit.nine("ui/bank_heirloom_slot", 2))
 	seal_row.add_child(slot)
-	if sealed is Dictionary:
-		var t := thing(sealed)
+	if not sealed.is_empty():
+		var t := thing(CityItems.held_of(sealed))
 		slot.add_child(UiKit.icon(CityItems.icon_key(t), 16))
 		var words := VBoxContainer.new()
 		seal_row.add_child(words)
@@ -147,7 +147,7 @@ func _heir() -> void:
 	var list := scroll_list(null, 60)
 	for g in _candidates():
 		var t := thing(g)
-		if sealed is Dictionary and JSON.stringify(sealed) == JSON.stringify(g):
+		if not sealed.is_empty() and CityItems.key_of(g) == sealed:
 			continue
 		var r := item_row(list, t, "ASSET" if g.has("asset") else "GOOD PIECE")
 		small_button("SEAL", func() -> void: act("heirloom", g, "Sealed as the heirloom."), r)
@@ -180,7 +180,7 @@ func _name_heir(key: String) -> void:
 	if not is_inside_tree():
 		return
 	if not bool(res["ok"]):
-		say(CityService.words(res), UiKit.SIGNAL)
+		say("Naming an heir is not yet available: it waits on the chain's name_heir route (T-099)." if CityService.is_unavailable(res) else CityService.words(res), UiKit.SIGNAL if not CityService.is_unavailable(res) else UiKit.LANTERN)
 		return
 	say("Sign name_heir in the wallet...", UiKit.LANTERN)
 	var ok: bool = await CityService.sign(String((res["data"] as Dictionary).get("transaction", "")), asset())
@@ -194,7 +194,7 @@ func _purse() -> void:
 	var purse: Dictionary = screen.wallet.get("purse", {}) if screen.wallet.get("purse") is Dictionary else {}
 	heading("The purse")
 	if purse.is_empty():
-		text("The wallet's purse pays the rent of each find minted to it (C16). It shows once the chain's wallet view answers (T-095).", null, UiKit.STEEL)
+		unavailable("The wallet's purse, which pays the rent of each find minted to it (C16):", "it waits on the chain's purse in the wallet view (T-095, T-100).")
 		return
 	var row := hbox()
 	row.add_child(UiKit.label("%.4f SOL  /  PAYS %d MINT%s" % [float(purse.get("lamports", 0)) / 1e9, int(purse.get("mints", 0)),
@@ -247,21 +247,28 @@ func _estates() -> void:
 		for g: Dictionary in e.get("goods", []):
 			item_row(list, thing(g), "IN THE SEALED VAULT" if sealed else "PASSES TO YOUR VAULT")
 		for r: Dictionary in e.get("returned", []):
-			var it: Dictionary = r.get("item", {})
+			# C19: a returned piece is {"id", "item": its key, "fee"}, redeemed by its id.
+			var it := CityItems.held_of(CityItems.key_of(r.get("item")))
+			var rid: Variant = r.get("id", CityItems.key_of(r.get("item")))
 			var row := item_row(list, thing(it), "RETURNED BY A FINDER: REDEEM FOR %s" % CityItems.shards(int(r.get("fee", 0))))
-			small_button("REDEEM", func() -> void: act("inheritance/redeem", {"item": it}, "Redeemed into your vault."), row)
+			small_button("REDEEM", func() -> void: act("inheritance/redeem", {"item": rid}, "Redeemed into your vault."), row)
 	gap(4, list)
 	heading("Finds held at the Guild", list)
 	var finds: Array = state().get("finds", [])
 	if finds.is_empty():
 		text("None. What you carry out of a party mate's remains waits here for your choice.", list, UiKit.STEEL)
 	for f: Dictionary in finds:
-		var t := thing(f.get("item", {}))
-		var value := CityItems.assay(t)
-		var row := item_row(list, t, "FROM %s'S REMAINS  /  ASSAY %s" % [String(f.get("from", "")).to_upper(), CityItems.shards(value)])
-		var id := String(f.get("id", ""))
-		var keep := small_button("KEEP -%s" % CityItems.shards(maxi(1, value / 10)), func() -> void: act("finds/" + id, {"keep": true}, "Kept: it is yours."), row, not bool(f.get("heirloom", false)))
+		# C19: {"id", "item": its key, "from": the dead one's asset, "assay", "keep" (the duty),
+		# "bounty", "heirloom"}.
+		var t := thing(CityItems.held_of(CityItems.key_of(f.get("item"))))
+		var value := int(f.get("assay", CityItems.assay(t)))
+		var duty := int(f.get("keep", maxi(1, value / 10)))
+		var bounty := int(f.get("bounty", maxi(1, value * 2 / 100)))
+		var from := String(f.get("name", "")) if f.get("name") is String else UiKit.short(String(f.get("from", "")))
+		var row := item_row(list, t, "FROM %s'S REMAINS  /  ASSAY %s" % [from.to_upper(), CityItems.shards(value)])
+		var id := str(f.get("id", ""))
+		var keep := small_button("KEEP -%s" % CityItems.shards(duty), func() -> void: act("finds/" + id, {"keep": true}, "Kept: it is yours."), row, not bool(f.get("heirloom", false)))
 		keep.tooltip_text = "Pay 10% of assay (salvage duty) and keep it"
-		var ret := small_button("RETURN +%s" % CityItems.shards(maxi(1, value * 2 / 100)), func() -> void: act("finds/" + id, {"keep": false}, "Returned to the Guild for the heir."), row)
+		var ret := small_button("RETURN +%s" % CityItems.shards(bounty), func() -> void: act("finds/" + id, {"keep": false}, "Returned to the Guild for the heir."), row)
 		ret.tooltip_text = "Earn 2% (the bounty); it waits at the Guild for the dead one's heir"
 	text("A find not chosen before your next lock is Returned. A sealed heirloom can only be Returned.", list, UiKit.STEEL)

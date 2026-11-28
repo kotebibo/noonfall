@@ -265,7 +265,7 @@ static func tithe_words(tithe: Dictionary) -> String:
 	if int(tithe.get("rate", 100)) == 0:
 		return "NO TITHE: DRAGONKIN"
 	var left := int(tithe.get("bellsLeft", 12))
-	if bool(tithe.get("deferring", false)):
+	if CityService.truthy(tithe.get("deferring")):
 		return "YEAR %d DEFERRED AT ITS BELL" % int(tithe.get("year", 1))
 	return "TITHE IN %d BELL%s" % [left, "" if left == 1 else "S"]
 

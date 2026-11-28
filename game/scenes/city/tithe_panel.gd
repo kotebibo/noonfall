@@ -112,7 +112,7 @@ func _defer(t: Dictionary) -> void:
 	if deferred is Dictionary:
 		var d: Dictionary = deferred
 		text("Year %d was deferred: its %s falls due with year %d's, paid together as one." % [int(d.get("year", 0)), CityItems.shards(int(d.get("amount", 0))), int(d.get("year", 0)) + 1], null, UiKit.FLAME)
-	if bool(t.get("deferring", false)):
+	if CityService.truthy(t.get("deferring")):
 		var row := hbox(null, 4)
 		row.add_child(UiKit.icon("ui/tithe_notice", 16))
 		row.add_child(UiKit.label("YEAR %d WILL BE DEFERRED AT ITS BELL" % int(t.get("year", 1)), UiKit.LANTERN, true))

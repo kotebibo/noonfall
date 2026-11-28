@@ -31,8 +31,8 @@ func build() -> void:
 func _sell() -> void:
 	text("It pays assay at once for goods. An asset it buys is burnt (Never Sold): sign burn_item, and the shards land when it confirms.", null, UiKit.STEEL)
 	var list := scroll_list(null, 200)
-	var bound: Dictionary = state().get("bound", {}) if state().get("bound") is Dictionary else {}
-	var heirloom: Variant = state().get("heirloom")
+	var bound := bound()
+	var heirloom := heirloom_key()
 	for where: String in ["pack", "vault"]:
 		var goods: Array = state().get("pack", []) if where == "pack" else (state().get("vault", {}) as Dictionary).get("goods", [])
 		for g: Dictionary in goods:
@@ -41,7 +41,7 @@ func _sell() -> void:
 			var count := int(t.get("count", 1))
 			var free := count - (int(bound.get(String(t.get("id", "")), 0)) if where == "pack" else 0)
 			var line := "%s  /  ASSAY %s%s" % [where.to_upper(), CityItems.shards(value), " EACH" if count > 1 else ""]
-			if g.has("ref") and heirloom is Dictionary and String((heirloom as Dictionary).get("ref", "")) == String(g["ref"]):
+			if g.has("ref") and heirloom == String(g["ref"]):
 				line += "  /  SEALED HEIRLOOM"
 				free = 0
 			var row := item_row(list, t, line)
@@ -91,7 +91,8 @@ func _stock_page() -> void:
 	for s: Dictionary in _stock:
 		var t: Dictionary = {"id": s.get("id", ""), "count": s.get("count", 1)}
 		if s.has("ref"):
-			t = (s["piece"] as Dictionary).duplicate() if s.get("piece") is Dictionary else {"id": "", "name": "A good piece"}
+			# The stock row names a piece by ref and id; its pattern and tier come with `piece` (asked of net).
+			t = (s["piece"] as Dictionary).duplicate() if s.get("piece") is Dictionary else {"id": s.get("id", ""), "kind": "equipment", "count": 1}
 		var line := "%s  /  LIST %s" % ["ONE PIECE" if s.has("ref") else "%d ON THE SHELF" % int(s.get("count", 1)), CityItems.shards(int(s.get("price", 0)))]
 		var row := item_row(list, t, line)
 		price_tag(row, int(s.get("price", 0)))

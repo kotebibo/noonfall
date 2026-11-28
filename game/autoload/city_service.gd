@@ -4,12 +4,18 @@ extends Node
 ## heirs and the vault), with the signing the owner must do going through Characters and the
 ## Wallet autoload (C10).
 ##
-## OFFLINE MOCK, the fallback. The server's city (net T-088 to T-094) and the chain's item and
-## heir routes (T-095 to T-100) are not built yet. So at boot decide() asks the server once
-## (GET /api/city/prices): when it answers, every call is live; otherwise this node answers from
-## CityMock, an in-memory server that follows the contracts, and every city screen says
-## "OFFLINE MOCK" with mock_reason. `-- --mock` (or a `--fixture`) forces the mock, `-- --live`
-## the live routes. Nothing here touches the simulation.
+## Live by default: net's city (server/src/city/) answers every route. At boot decide() asks the
+## server once (GET /api/city/prices): when it answers, every call is live. Only when no server
+## answers (or `-- --mock`, or a `--fixture` for screenshots) does this node answer from CityMock,
+## an in-memory server that follows the live shapes, and every city screen says "OFFLINE MOCK"
+## with mock_reason; `-- --live` skips the probe. Nothing here touches the simulation.
+##
+## NOT YET AVAILABLE. Some routes wait on another lane: the chain's item, purse, heir, surrender
+## and epitaph routes (C5 M3, T-095 to T-100, T-069) answer the server's generic 404 "not found",
+## and a city action whose chain hook is not built answers 503 "unavailable" (or 502 "chain" with
+## "not built yet" from the temple, which refunds first). request() reports all three as the code
+## "unavailable", which the screens show as a plain "not yet available" state, never as the mock
+## and never as an error.
 
 ## decide() has settled offline_mock (once, at boot).
 signal mode_decided(offline_mock: bool)
@@ -104,9 +110,46 @@ func request(method: String, path: String, body: Dictionary = {}) -> Dictionary:
 	var data: Variant = res.get("data")
 	var refusal: Dictionary = data if data is Dictionary and (data as Dictionary).has("error") else {}
 	var error := ""
+	var status := int(res.get("status", 0))
 	if not bool(res.get("ok", false)):
-		error = String(refusal.get("error", "no_server" if int(res.get("status", 0)) == 0 else "status_%d" % int(res.get("status", 0))))
-	return {"ok": error.is_empty(), "status": int(res.get("status", 0)), "data": data, "error": error, "refusal": refusal}
+		error = String(refusal.get("error", "no_server" if status == 0 else "status_%d" % status))
+		if not_built(status, error, String(refusal.get("message", ""))):
+			error = "unavailable"
+	return {"ok": error.is_empty(), "status": status, "data": data, "error": error, "refusal": refusal}
+
+
+## True for an answer that means "the server does not do this yet", not a refusal: a 503 (a chain
+## hook or the sim data a route needs is not built), the server's generic 404 "not found" (a route
+## with no handler: the city's own 404s say "unknown"), or a refunded 502 "chain" whose hook is not
+## built yet.
+static func not_built(status: int, error: String, message: String) -> bool:
+	if status == 503 or error == "unavailable":
+		return true
+	if status == 404 and error == "not found":
+		return true
+	return error == "chain" and message.contains("not built yet")
+
+
+static func is_unavailable(res: Dictionary) -> bool:
+	return String(res.get("error", "")) == "unavailable"
+
+
+## A flag of a live view that may be null (C18 `deferring` is a year or null): bool(null) is an
+## error in GDScript.
+static func truthy(v: Variant) -> bool:
+	if v == null:
+		return false
+	if v is bool:
+		return v
+	if v is int or v is float:
+		return v != 0
+	if v is String:
+		return not (v as String).is_empty()
+	if v is Dictionary:
+		return not (v as Dictionary).is_empty()
+	if v is Array:
+		return not (v as Array).is_empty()
+	return true
 
 
 func get_route(path: String) -> Dictionary:
@@ -224,15 +267,17 @@ func _sync_mock_deaths() -> void:
 static func words(res: Dictionary) -> String:
 	var r: Dictionary = res.get("refusal", {})
 	var code := String(res.get("error", ""))
+	var message := String(r.get("message", "")) if r.get("message") is String else ""
 	match code:
 		"": return ""
 		"no_server": return "The server did not answer."
+		"unavailable": return "Not yet available: the server does not do this yet."
 		"session": return "Sign in with the wallet first."
 		"not_owner": return "This wallet does not own the character."
-		"unknown": return "That is not there any more."
+		"unknown": return "That is not there any more." if message.is_empty() else "Not there: %s." % message
 		"dead": return "The character is dead."
 		"in_descent": return "The character is in the Hollow: the city waits for Noonfall."
-		"short": return "Short by %s shards." % CityItems.shards(int(r.get("need", maxi(0, int(r.get("price", 0)) - int(r.get("balance", 0))))))
+		"short": return "Short by %s shards." % CityItems.shards(shortfall(r))
 		"carry":
 			var what := String(r.get("id", ""))
 			return "Over the carry limit of %d%s." % [int(r.get("limit", 0)), "" if what.is_empty() else " " + (what + "s" if what == "draught" else CityItems.name_of({"id": what}).to_lower())]
@@ -240,14 +285,14 @@ static func words(res: Dictionary) -> String:
 		"audit": return "The audit refuses it: %s." % String(GearAudit.WORDS.get(String(r.get("code", "")), String(r.get("code", ""))))
 		"held": return "It is held: listed, owed, carried, at the Guild or sealed as the heirloom."
 		"bound": return "The bound kit is never sold, listed or banked."
-		"not_sold": return "The city will not do that."
+		"not_sold": return "The city will not do that." if message.is_empty() else "The city will not do that: %s." % message
 		"confirm": return "Type the name exactly, and confirm a second time where asked."
 		"chain": return "The chain write failed; the shards were given back."
 		"gate":
 			match String(r.get("condition", "")):
-				"ageDays": return "The trade gate: the wallet must have held a character for 14 days."
-				"bells": return "The trade gate: its characters must have entered 24 Bells."
-				"listingsThisWeek": return "The trade gate: at most 10 listings a week."
+				"age", "ageDays": return "The trade gate: the wallet must have held a character for 14 days (%d so far)." % int(r.get("ageDays", 0))
+				"bells": return "The trade gate: its characters must have entered 24 Bells (%d so far)." % int(r.get("bells", 0))
+				"listings", "listingsThisWeek": return "The trade gate: at most 10 listings a week."
 			return "The trade gate is shut."
 		"own_listing": return "That is your own listing."
 		"closed": return "The listing is closed."
@@ -255,8 +300,16 @@ static func words(res: Dictionary) -> String:
 		"heir_wallet": return "Another player's wallet cannot be named heir yet (the owner's decision)."
 		"tithe": return "Barred from the Bells until the Tithe is paid."
 		"not_ready": return "The character has not chosen its class yet."
-		"bad_request": return "The request was malformed: %s." % String(r.get("message", "a field is missing"))
+		"bad_request": return "The request was malformed: %s." % (message if not message.is_empty() else "a field is missing")
 	# The server's own words for a code this screen does not know (net sends a human `message`).
-	if r.get("message") is String and not String(r["message"]).is_empty():
-		return String(r["message"]).capitalize() + "."
+	if not message.is_empty():
+		return message.capitalize() + "."
 	return "Refused (%s)." % code
+
+
+## How many shards a `short` refusal lacks: C15's `need` is what the action costs, beside the
+## `balance` there is, so the shortfall is their difference (a refusal without `balance` names it).
+static func shortfall(r: Dictionary) -> int:
+	if r.has("balance"):
+		return maxi(0, int(r.get("need", 0)) - int(r.get("balance", 0)))
+	return int(r.get("need", maxi(0, int(r.get("price", 0)))))
