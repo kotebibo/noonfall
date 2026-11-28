@@ -132,7 +132,11 @@ func _run() -> void:
 
 func _on_lobby(players: Array[Dictionary], host: int) -> void:
 	# The bot never hosts a room: a human (or the demo script, T-021) opens one and the bots join.
-	_client.set_ready(true)
+	# Ready once: answering every lobby message with another ready made the room's sockets echo
+	# each other until the clients' queues overflowed and dropped (code -1).
+	var mine := players.filter(func(p: Dictionary) -> bool: return int(p.get("slot", -1)) == _client.local_slot)
+	if mine.is_empty() or not bool((mine[0] as Dictionary).get("ready", false)):
+		_client.set_ready(true)
 	if host == _client.local_slot and players.size() >= _party and _everyone_ready(players):
 		# If the bot happens to be host, start once every slot is ready.
 		_client.start_run()
