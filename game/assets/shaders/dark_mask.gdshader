@@ -1,4 +1,4 @@
-// The dark of the floors and its lights (T-107, T-142): one full-screen pass over the tiles and the
+// The dark of the floors and its lights (T-107, T-145): one full-screen pass over the tiles and the
 // floor's decals, under everything a player must read (DarkLayer).
 //
 // Two darks, one pass:

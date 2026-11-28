@@ -1,6 +1,6 @@
 class_name DarkLayer
 extends Node2D
-## The dark of the floors and their lights (Light and Hunger, Telegraphs and Fairness; T-107, T-142).
+## The dark of the floors and their lights (Light and Hunger, Telegraphs and Fairness; T-107, T-145).
 ## Presentation only: it reads the sim and never writes it, and nothing here changes a result.
 ##
 ## Two darks (dark_mask.gdshader draws both in one full-screen pass):
@@ -48,11 +48,12 @@ const CRYSTAL_PX := {"crystal_3": 80.0, "crystal_5": 96.0}
 const STELE_PX := 56.0
 const PORTAL_PX := 72.0
 const MOUTH_PX := 64.0
-## Devices that glow (sim.devices_view kinds): colour name, radius, power. A rift's sim braziers are
-## lights of the sim already.
+## Devices that glow (Sim.devices_view kinds, C7 M4): colour name, radius, power; flames and lamps
+## flicker. A rift's braziers are lights of the sim already, so "brazier" is not here.
 const DEVICE_LIGHTS := {
-	"lamp_rack": ["lantern", 48.0, 0.7], "miner_lamp": ["lantern", 56.0, 0.8], "font": ["soul_light", 40.0, 0.5],
-	"anvil": ["flame", 44.0, 0.6], "lodestone": ["soul_light", 36.0, 0.45],
+	"lamp": ["lantern", 56.0, 0.8], "lamp_rack": ["lantern", 40.0, 0.55], "lantern": ["lantern", 64.0, 0.8],
+	"stele": ["lantern", 56.0, 0.7], "font": ["soul_light", 40.0, 0.5], "anvil": ["flame", 44.0, 0.6],
+	"lodestone": ["soul_light", 36.0, 0.45],
 }
 
 ## The accessibility setting (Sound and screen: Darkness), 1 the floor's own mood, 0 no mood at all.
@@ -79,6 +80,11 @@ var _lights: Array[Dictionary] = []
 var _rooms: Array[Rect2] = []
 var _shells: Array[Rect2] = []
 var _floors: Array[Rect2] = []
+## The same lights packed for the bodies' shading each frame: x, y, glow, power; r, g, b; and the
+## sim's own as x, y, rule radius.
+var _ls := PackedVector4Array()
+var _lc := PackedColorArray()
+var _rl := PackedVector3Array()
 
 
 func _init() -> void:
@@ -145,6 +151,9 @@ func prepare(s: Sim) -> void:
 	view.ground.telegraphs_above = _active
 	mask.visible = _active
 	_lights.clear()
+	_ls.clear()
+	_lc.clear()
+	_rl.clear()
 	if _active:
 		_update(s)
 	var now := view.clock
@@ -174,6 +183,10 @@ func _update(s: Sim) -> void:
 		var c: Color = l["colour"]
 		ls.append(Vector4(at.x, at.y, float(l["glow"]), float(l["power"])))
 		ts.append(Vector4(c.r, c.g, c.b, float(l["rule"])))
+		_lc.append(c)
+		if float(l["rule"]) > 0.0:
+			_rl.append(Vector3(at.x, at.y, float(l["rule"])))
+	_ls = ls.duplicate()
 	var count := ls.size()
 	ls.resize(MAX_LIGHTS)
 	ts.resize(MAX_LIGHTS)
@@ -336,21 +349,19 @@ static func regions(s: Sim, view_rect: Rect2) -> Dictionary:
 func seen(p: Vector2) -> float:
 	if not _active or not _rule or _all_lit:
 		return 1.0
-	return rule_seen(p, _rooms, _lights)
+	return rule_seen(p, _rooms, _rl)
 
 
-## The rule's test as the pass makes it: inside a lit room, or within a light's rule radius, fading
-## over 10 px in four steps. Only the sim's own lights carry a rule radius.
-static func rule_seen(p: Vector2, rooms: Array[Rect2], lights: Array[Dictionary]) -> float:
+## The rule's test as the pass makes it: inside a lit room, or within a sim light's radius (x, y,
+## radius), fading over 10 px in four steps. Only the sim's own lights count for it.
+static func rule_seen(p: Vector2, rooms: Array[Rect2], rule_lights: PackedVector3Array) -> float:
 	var q := p.floor() + Vector2(0.5, 0.5)
 	for r in rooms:
 		if r.has_point(q):
 			return 1.0
 	var lit := 0.0
-	for l in lights:
-		var rr := float(l["rule"])
-		if rr > 0.0:
-			lit = maxf(lit, 1.0 - clampf(((l["at"] as Vector2).distance_to(q) - rr) / 10.0, 0.0, 1.0))
+	for l in rule_lights:
+		lit = maxf(lit, 1.0 - clampf((Vector2(l.x, l.y).distance_to(q) - l.z) / 10.0, 0.0, 1.0))
 	return floorf(lit * 4.0 + 0.5) / 4.0
 
 
@@ -371,13 +382,14 @@ func _shade(p: Vector2, keep: float) -> Color:
 	var rule := seen(p)
 	var bright := 0.0
 	var add := Color(0, 0, 0)
-	for l in _lights:
-		var t := 1.0 - (l["at"] as Vector2).distance_to(p) / float(l["glow"])
+	for i in _ls.size():
+		var l := _ls[i]
+		var t := 1.0 - Vector2(l.x, l.y).distance_to(p) / l.z
 		if t <= 0.0:
 			continue
-		var w := ceilf(t * BANDS) / BANDS * float(l["power"])
+		var w := ceilf(t * BANDS) / BANDS * l.w
 		bright += w
-		add += (l["colour"] as Color) * w
+		add += _lc[i] * w
 	var a := lerpf(RULE_ALPHA, _mood * keep * (1.0 - clampf(bright, 0.0, 1.0)), rule)
 	var g := GLOW * rule
 	return Color(minf(add.r, 1.5) * g, minf(add.g, 1.5) * g, minf(add.b, 1.5) * g, a)

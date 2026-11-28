@@ -469,7 +469,7 @@ func _pose(f: Dictionary, age: float) -> Array:
 	return [at, angle]
 
 
-## The light of the effects playing now (T-142), for the dark's pass: each instance whose strip
+## The light of the effects playing now (T-145), for the dark's pass: each instance whose strip
 ## glows in the art's light map (fx/lights.json: fire and sparks warm, frost cold) lights round where
 ## it is drawn, rising fast as it starts and fading as it ends; a loop (a status, a zone) glows
 ## steadily. The effects come from Sim.events, so their light does too. Presentation only.

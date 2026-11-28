@@ -11,7 +11,7 @@ extends SceneTree
 ##  - the Bell's clock (T-072, C12): the next Bell and its gate from the clock, a Bell descent's
 ##    floor clock from the sim's views (the worked example: through the gate at 4:00, the HUD starts
 ##    at 8:00), amber and red, and exactly ten tolls in the last 300 ticks
-##  - the dark and its lights (T-142): the pass's rule test agrees with Sim.is_lit on Floor 1's floor,
+##  - the dark and its lights (T-145): the pass's rule test agrees with Sim.is_lit on Floor 1's floor,
 ##    the walls it lights round a lit room hold no walkable floor outside the rooms, the wall torches
 ##    and braziers stand on wall faces of lit rooms only, the same each time from the floor's seed, and
 ##    their light and every effect's never counts for the rule; a body takes far less of the mood than
@@ -472,7 +472,7 @@ func _controls() -> void:
 	_check(Feedback.why_nothing(sim, d, "dodge", false).is_empty(), "a roll that should go says nothing")
 
 
-## T-142: the dark is presentation, and never lighter than the rule.
+## T-145: the dark is presentation, and never lighter than the rule.
 func _lighting() -> void:
 	var seed := PackedByteArray()
 	for k in 32:
@@ -482,9 +482,9 @@ func _lighting() -> void:
 	var rift := Sim.create({"seed": seed, "rift": 1, "party": [{"slot": 0, "sheet": Content.baseline("vanguard_b1")}]})
 	_check(DarkLayer.mood_of(rift) == 0.0 and not DarkLayer.dark_here(rift), "a rift keeps its own look")
 	# The rule's test against the sim's, at every 24th pixel of the floor's open ground.
-	var lights: Array[Dictionary] = []
+	var lights := PackedVector3Array()
 	for l in s.lights():
-		lights.append({"at": Vector2(float(int(l["x"])), float(int(l["y"]))), "rule": float(int(l["radius"]))})
+		lights.append(Vector3(float(int(l["x"])), float(int(l["y"])), float(int(l["radius"]))))
 	var agree := 0
 	var wrong: Array[String] = []
 	for y in range(8, s.arena_h, 24):
@@ -498,7 +498,7 @@ func _lighting() -> void:
 			var lit := s.is_lit(x << 16, y << 16)
 			var edge := 99.0
 			for l in lights:
-				edge = minf(edge, absf((l["at"] as Vector2).distance_to(p + Vector2(0.5, 0.5)) - float(l["rule"])))
+				edge = minf(edge, absf(Vector2(l.x, l.y).distance_to(p + Vector2(0.5, 0.5)) - l.z))
 			if lit and seen < 1.0 or not lit and seen >= 1.0 and edge > 2.0:
 				wrong.append("%d,%d" % [x, y])
 			else:

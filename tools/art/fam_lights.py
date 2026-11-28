@@ -1,4 +1,4 @@
-"""Light sources of the dark floors (T-142): a wall torch and a wall brazier with animated flames, and
+"""Light sources of the dark floors (T-145): a wall torch and a wall brazier with animated flames, and
 the light map of every effect strip.
 
     python tools/art/build_all.py fam_lights
@@ -201,7 +201,7 @@ def build() -> None:
     import manifest
     manifest.merge()
     lights = effect_lights()
-    doc = {"about": "The light each effect strip gives while it plays (tools/art/fam_lights.py, T-142): colour is a "
+    doc = {"about": "The light each effect strip gives while it plays (tools/art/fam_lights.py, T-145): colour is a "
                     "palette name, radius in world pixels, power 0 to 1. Presentation only.",
            "lights": lights}
     (SPRITES / "fx" / "lights.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")

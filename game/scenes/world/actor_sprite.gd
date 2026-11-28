@@ -40,7 +40,7 @@ var footstep: bool = false                  # set on the frame a walking foot la
 var fade: float = 1.0
 var outline: Color = Color(1, 1, 1, 0)
 var monster_kind: String = ""
-## The floor's dark at the feet (DarkLayer.body_shade) and the cold rim it calls for (T-142).
+## The floor's dark at the feet (DarkLayer.body_shade) and the cold rim it calls for (T-145).
 var shade: Color = Color(0, 0, 0, 0)
 var rim: Color = Color(1, 1, 1, 0)
 

@@ -4,7 +4,7 @@ extends Node2D
 ## between ticks so 30 simulation ticks look smooth at any frame rate, and turns Sim.events
 ## into effects, sound and the character moments (C1). Layers, bottom to top:
 ##   tiles (TileLayer: floor, walls, doors), decals (the bog, the bodies' shadows), the dark's pass
-##   (DarkLayer.mask, T-142: the floor's mood and the rule's dark, with the lights), wall lights
+##   (DarkLayer.mask, T-145: the floor's mood and the rule's dark, with the lights), wall lights
 ##   (WallLights: torches and braziers), ground (snares, telegraphs, items, finds), actors (y-sorted
 ##   ActorSprites, each shaded by the dark at its feet, and the props: braziers, pillars), dark (what
 ##   the dark never hides: telegraphs on a dark floor, glints, flares), fx (FxLayer: every effect
@@ -61,8 +61,8 @@ var tiles: TileLayer = null
 var ground: GroundLayer = null
 var actors: Node2D = null
 var fx: FxLayer = null
-var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107, T-142)
-var walls: WallLights = null            # the wall torches and braziers of a lit room (T-142)
+var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107, T-145)
+var walls: WallLights = null            # the wall torches and braziers of a lit room (T-145)
 var over: OverLayer = null
 var sound: SoundBoard = null
 
@@ -94,6 +94,7 @@ var seen_rooms: Dictionary = {}
 ## Delvers holding INTERACT on an orb (CR-010): slot -> {t0, orb}; FxLayer draws the hold ring.
 var absorbing: Dictionary = {}
 var seen_corridors: Dictionary = {}
+var _on_screen: Rect2 = Rect2()        # this frame's view, grown: the bodies the dark shades
 
 
 func _ready() -> void:
@@ -537,6 +538,7 @@ func _process(delta: float) -> void:
 	_place_view(_sim)
 	dark.prepare(_sim)
 	var shaded := dark.active()
+	_on_screen = Rect2(-position, get_viewport_rect().size).grow(64.0)
 	var slot := local_slot()
 	for d in _sim.delvers:
 		var a := actor(d.slot)
@@ -565,12 +567,14 @@ func _process(delta: float) -> void:
 
 
 ## A body takes the dark at its feet: a share of the mood with a faint cold rim, all of the rule's
-## dark (DarkLayer.body_shade, T-142). Out of the dark, nothing.
+## dark (DarkLayer.body_shade, T-145). Out of the dark, nothing.
 func _shade(a: ActorSprite, at: Vector2, shaded: bool) -> void:
 	if not shaded:
 		a.shade = Color(0, 0, 0, 0)
 		a.rim = Color(1, 1, 1, 0)
 		return
+	if not _on_screen.has_point(at):
+		return                       # off screen: it is shaded again when it comes into view
 	a.shade = dark.body_shade(at)
 	a.rim = dark.rim_at(at, a.shade)
 

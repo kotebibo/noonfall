@@ -5,7 +5,7 @@ extends Node2D
 ## floor also: the Slime's trails, ground zones (the Mire), the traps the party has seen with a
 ## stepped-on trap's tell and the disarm hold (T-051, T-073), and an open rift's mouth with the
 ## leader's 90-tick channel (T-052, T-076).
-## With the dark (T-142): the ground's own marks (the Sump's bog, the bodies' shadows) are drawn under
+## With the dark (T-145): the ground's own marks (the Sump's bog, the bodies' shadows) are drawn under
 ## the dark's pass by `decals`; everything else here is drawn over it, so a danger or a find reads at
 ## full brightness in the mood's dark, and is not drawn at all where the rule's dark hides it (a chest
 ## or a find in the dark stays unseen; a telegraph, a trap's tell, a ground zone and a goblin's snare
