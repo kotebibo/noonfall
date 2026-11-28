@@ -60,6 +60,12 @@ func _init() -> void:
 			"canonicalJson": Content.canonical_json(Content.baseline(id)),
 			"sheetHash": Content.sheet_hash(Content.baseline(id), Sim.SIM_VERSION).hex_encode(),
 		}
+	var t0 := Time.get_ticks_msec()
+	var margins := Margin.measure(1, 200)
+	margins["measuredMs"] = Time.get_ticks_msec() - t0
+	var mf := FileAccess.open(out_dir.path_join("margins.json"), FileAccess.WRITE)
+	mf.store_string(JSON.stringify(margins, "  ") + "\n")
+	mf.close()
 	var bell_runs: Array = [_bell_run(out_dir)]
 	_bell_json(out_dir)
 	var doc := {"simVersion": Sim.SIM_VERSION, "runs": vectors, "bellRuns": bell_runs, "sheets": sheets_canonical}

@@ -2900,8 +2900,11 @@ func _test_margin_hits() -> void:
 	var b := Margin.band(1)
 	_eq([int(b["heavy"]), int(b["entry_level"]), int(b["level_cap"]), int(b["best_grade"])], [52, 2, 3, 7], "band I: heavy 52, levels 2 to 3, essences to grade 7")
 	_eq(Margin.legal_essences(b), ["burrow_gnome", "goblin", "goblin_slinger", "razorhound", "slime", "yeti"] as Array[String], "Hoarfang's essence rates 6: band II")
-	for id: String in ["vanguard_b1", "striker_b1", "ranger_b1"]:
-		_eq(Margin.hits_survived(Content.baseline(id), b), 3, "%s survives exactly three heavy hits of 52" % id)
+	_eq(Margin.classes(), ["caster", "mender", "ranger", "striker", "vanguard"] as Array[String], "the test set covers all five classes")
+	for cls in Margin.classes():
+		var id := "%s_b1" % cls
+		for size: int in [1, 3, 5]:
+			_eq(Margin.hits_survived(Content.baseline(id), b, size), 3, "%s survives exactly three heavy hits of 52 in a party of %d" % [id, size])
 	var strong := Content.baseline("vanguard_b1").duplicate(true)
 	strong["stats"]["BON"] = int(strong["stats"]["BON"]) + 10
 	_check(Margin.hits_survived(strong, b) != 3, "a Baseline made too strong breaks the three-hit rule")
