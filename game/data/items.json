@@ -776,5 +776,104 @@
     "carry": 0,
     "use_ticks": 30,
     "still": 1
+  },
+  "material_1": {
+    "number": 30,
+    "name": "Grade-1 material",
+    "kind": "material",
+    "grade": 1,
+    "tier": 0,
+    "asset": 0,
+    "price": 1000000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_2": {
+    "number": 31,
+    "name": "Grade-2 material",
+    "kind": "material",
+    "grade": 2,
+    "tier": 0,
+    "asset": 0,
+    "price": 300000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_3": {
+    "number": 32,
+    "name": "Grade-3 material",
+    "kind": "material",
+    "grade": 3,
+    "tier": 0,
+    "asset": 0,
+    "price": 100000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_4": {
+    "number": 33,
+    "name": "Grade-4 material",
+    "kind": "material",
+    "grade": 4,
+    "tier": 0,
+    "asset": 0,
+    "price": 30000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_5": {
+    "number": 34,
+    "name": "Grade-5 material",
+    "kind": "material",
+    "grade": 5,
+    "tier": 0,
+    "asset": 0,
+    "price": 10000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_6": {
+    "number": 35,
+    "name": "Grade-6 material",
+    "kind": "material",
+    "grade": 6,
+    "tier": 0,
+    "asset": 0,
+    "price": 3000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_7": {
+    "number": 36,
+    "name": "Grade-7 material",
+    "kind": "material",
+    "grade": 7,
+    "tier": 0,
+    "asset": 0,
+    "price": 800,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_8": {
+    "number": 37,
+    "name": "Grade-8 material",
+    "kind": "material",
+    "grade": 8,
+    "tier": 0,
+    "asset": 0,
+    "price": 200,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_9": {
+    "number": 38,
+    "name": "Grade-9 material",
+    "kind": "material",
+    "grade": 9,
+    "tier": 0,
+    "asset": 0,
+    "price": 40,
+    "weight": 100,
+    "carry": 0
   }
 }

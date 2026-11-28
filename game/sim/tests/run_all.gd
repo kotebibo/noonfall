@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "a259973dcdfd564e92226547988ea6af0625cf458799f181189f55ddb62abf18"
+const GOLDEN_HASH := "b4bfbd2b3cc944ebb886a34d331721d77a0c47877ce1592ba35f84d7fbfe552c"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -5936,6 +5936,53 @@ func _test_lord_frame() -> void:
 	var seized: Array = (poach.result()["items"] as Array).filter(func(e: Dictionary) -> bool: return e.has("seized"))
 	_check(seized.size() == 2 and seized.all(func(e: Dictionary) -> bool: return bool(e["seized"])), "a writless kill: both trophies seized")
 	_lord_cleanup()
+
+
+## A keyed opening (C12 M4): a carried lordstone cut to a rift of this floor, Interact held still 30
+## ticks at any rift anchor, opens that rift there at once, past a member's riftBells; it is spent
+## (C11: holder -1); the run's keyed openings count from 1 and key the claim; the result's opening
+## stays the copy's own draw.
+func _test_keyed_opening() -> void:
+	var holder := _bare("vanguard_b1")
+	holder["items"].append({"id": "lordstone", "count": 1, "rift": "rimehollow", "asset": "StoneAsset"})
+	var barred := _bare("striker_b1")
+	barred["riftBells"] = {"rimehollow": EXAMPLE_BELL}
+	var sim := Sim.create(_bell_config([holder, barred], 0))
+	if sim == null:
+		_check(false, "a sheet carries a lordstone: %s" % Sim.config_error(_bell_config([holder, barred], 0)))
+		return
+	var drawn: Variant = sim.result()["opening"]
+	var d := sim.delvers[0]
+	var a: Dictionary = sim.layout["anchors"][0]
+	d.x = int(a["x"]) << 16
+	d.y = int(a["y"]) << 16
+	sim.monsters.clear()
+	var seen: Array = []
+	for _k in 30:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0) + SimInput.neutral())
+		seen.append_array(sim.events)
+	var keyed := _of(seen, "keyed")
+	_check(keyed.size() == 1 and int(keyed[0]["opening"]) == 1 and sim.mouth_open and String(sim.opening["rift"]) == "rimehollow",
+			"30 ticks at an anchor open the lordstone's rift there, keyed opening 1")
+	_eq(sim.result()["opening"], drawn, "the result's opening stays the copy's own draw")
+	var stone: Array = (sim.result()["items"] as Array).filter(func(e: Dictionary) -> bool: return String(e["id"]) == "lordstone")
+	_check(stone.size() == 1 and int(stone[0]["holder"]) == -1 and String(stone[0]["asset"]) == "StoneAsset", "the lordstone is spent: C11 holder -1")
+	_channel(sim)
+	_eq([sim.rift_now, int(sim.rift_runs[0]["opening"]), sim.rift_runs[0]["keyed"]], [1, 1, "lordstone"], "the barred member goes in too: a keyed opening ignores riftBells")
+	var w: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	sim.kill_monster(w, 0)
+	var claim := _of(_run_events(sim, 1), "claim")
+	_check(claim.size() == 1 and int(claim[0]["opening"]) == 1, "its claim names opening 1")
+	_eq(sim.result()["rifts"][0]["keyed"], "lordstone", "and rifts[] says keyed")
+	var other := _bare("vanguard_b1")
+	other["items"].append({"id": "lordstone", "count": 1, "rift": "training"})
+	var s2 := Sim.create(_bell_config([other], 0))
+	s2.delvers[0].x = int(a["x"]) << 16
+	s2.delvers[0].y = int(a["y"]) << 16
+	s2.monsters.clear()
+	for _k in 31:
+		s2.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(s2.keyed, 0, "a lordstone cut to another floor's rift opens nothing")
 
 
 func _test_taunt() -> void:
