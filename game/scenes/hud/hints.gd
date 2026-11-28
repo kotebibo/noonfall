@@ -15,6 +15,8 @@ const HOLD_S := 7.0              # how long a hint stays when its action is neve
 const LEAST_S := 2.0             # a hint stays at least this long, even when its action comes at once
 const GAP_S := 0.6               # a pause between two hints
 const NEAR_PX := 44.0
+## The actions behind the three essence places, in hotbar order (Q, E and C by default).
+const ESSENCE_ACTIONS: Array[String] = ["skill_1", "skill_2", "skill_4"]
 const STALE_MS := 12000          # a hint that waited longer than this has missed its moment: it waits for the next
 
 ## Hints shown this session, for the playtest log: [{id, msec, tick}].
@@ -295,7 +297,7 @@ func _on_event(sim: Sim, d: Delver, e: Dictionary) -> void:
 		"absorb":
 			if int(e.get("slot", -1)) == slot:
 				var index := int(e.get("index", 0))
-				var action := ["skill_1", "skill_2", "skill_4"][index % 3] as String
+				var action := ESSENCE_ACTIONS[index % 3]
 				var keys: Array = [action] if index < 3 else ["skill_page", action]
 				offer("essence_key", keys, "YOUR NEW ESSENCE SKILL.  IT SPENDS SOUL, THE VIOLET BAR", action)
 		"level":

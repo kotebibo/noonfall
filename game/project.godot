@@ -28,7 +28,7 @@ Wallet="*res://autoload/wallet.gd"
 Characters="*res://autoload/characters.gd"
 CityService="*res://autoload/city_service.gd"
 Sound="*res://autoload/sound.gd"
-PlaytestLog="*res://autoload/playtest_log.gd"
+Playtest="*res://autoload/playtest_log.gd"
 
 [debug]
 

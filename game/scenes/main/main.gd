@@ -33,8 +33,9 @@ extends Node
 ##                                draws nothing, so it only quits)
 ##   --tour [--tour-portal <tick>] [--tour-direct]  every slot of a Bell descent is played by the tour pilot (TourPilot):
 ##                                it fights, opens chests, channels into the rift and heads for the portal
-##   --shots <dir> [--shot-every <ticks>]   screenshots of the whole run (ShotTaker): the first of each
-##                                moment, one every n ticks, the after-run screens; then quits
+##   --shots <dir> [--shot-every <ticks>] [--press <action>:<tick>,...]   screenshots of the whole run
+##                                (ShotTaker): the first of each moment, one every n ticks, the after-run
+##                                screens, and what the screen answered to each planned press; then quits
 
 const KITS: Array[String] = ["vanguard", "striker", "ranger"]
 
@@ -186,7 +187,7 @@ func _show_title() -> void:
 
 
 func _on_title_chosen(what: String) -> void:
-	PlaytestLog.note("title", {"chose": what})
+	PlaytestLog.remark("title", {"chose": what})
 	match what:
 		"floor1":
 			_start_bell(0, false, false, TitleScreen.floor_class)
@@ -373,7 +374,7 @@ func _begin_run(driver: RunDriver, online: bool = false, practice: bool = true, 
 	_run = Node.new()
 	add_child(_run)
 	_run.add_child(driver)
-	PlaytestLog.watch_run(driver)
+	PlaytestLog.run_began(driver)
 	var input := InputCapture.new()
 	_run.add_child(input)
 	var world := WorldView.new()
@@ -399,6 +400,9 @@ func _begin_run(driver: RunDriver, online: bool = false, practice: bool = true, 
 		taker.dir = args[shots + 1]
 		var every := args.find("--shot-every")
 		taker.every = int(args[every + 1]) if every >= 0 and every + 1 < args.size() else 0
+		var press := args.find("--press")
+		if press >= 0 and press + 1 < args.size():
+			taker.plan_presses(args[press + 1])
 		add_child(taker)
 		taker.watch(driver)
 		taker.finished.connect(func() -> void: _quit(0))

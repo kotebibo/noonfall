@@ -102,7 +102,7 @@ func _ready() -> void:
 
 	row.add_child(controls_card())
 
-	if PlaytestLog.on:
+	if PlaytestLog.is_on():
 		var play := UiKit.label("PLAYTEST: THE LOG IS ON.  START WITH FLOOR 1.", UiKit.VENOM, true)
 		play.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		play.offset_top = -24

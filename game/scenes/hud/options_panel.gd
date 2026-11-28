@@ -153,7 +153,7 @@ func _build_sound() -> VBoxContainer:
 	_hints.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hints.toggled.connect(func(on: bool) -> void:
 		Hints.set_enabled(on)
-		PlaytestLog.note("hints", {"enabled": on}))
+		PlaytestLog.remark("hints", {"enabled": on}))
 	hint_row.add_child(_hints)
 	var again := Button.new()
 	again.text = "Show every hint again"
@@ -162,7 +162,7 @@ func _build_sound() -> VBoxContainer:
 		Hints.set_enabled(true)
 		_hints.set_pressed_no_signal(true)
 		again.text = "Every hint is new again"
-		PlaytestLog.note("hints_reset"))
+		PlaytestLog.remark("hints_reset"))
 	hint_row.add_child(again)
 	return page
 
@@ -201,7 +201,7 @@ func _build_keys() -> VBoxContainer:
 	reset.text = "Reset to the defaults"
 	reset.pressed.connect(func() -> void:
 		InputCapture.reset_bindings()
-		PlaytestLog.note("rebind_reset")
+		PlaytestLog.remark("rebind_reset")
 		_refresh_keys())
 	page.add_child(reset)
 	var pads := UiKit.label("A PAD KEEPS ITS OWN BUTTONS.  ESC ALWAYS OPENS THIS PANEL.", UiKit.STEEL, true)
@@ -251,7 +251,7 @@ func _input(event: InputEvent) -> void:
 func _bind(event: InputEvent) -> void:
 	var action := _capturing
 	InputCapture.rebind(action, event)
-	PlaytestLog.note("rebind", {"action": action, "to": InputCapture.key_name(action)})
+	PlaytestLog.remark("rebind", {"action": action, "to": InputCapture.key_name(action)})
 	_capturing = ""
 	_refresh_keys()
 	var d := SoundDirector.find()
@@ -277,5 +277,5 @@ static func open(parent: Node) -> OptionsPanel:
 			return child
 	var p := OptionsPanel.new()
 	parent.add_child(p)
-	PlaytestLog.note("options")
+	PlaytestLog.remark("options")
 	return p

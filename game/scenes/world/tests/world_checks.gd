@@ -454,13 +454,13 @@ func _controls() -> void:
 	var sim := Sim.create(SheetDriver.bell_config(seed, [{"slot": 0, "sheet": Content.baseline("vanguard_b1")}], 0))
 	var d := sim.delvers[0]
 	d.active_cd = 100
-	_check(Hud.why_nothing(sim, d, "skill_3", false) == "SHIELD BASH READY IN 4 S", "a class skill cooling down says when it is ready")
+	_check(Feedback.why_nothing(sim, d, "skill_3", false) == "SHIELD BASH READY IN 4 S", "a class skill cooling down says when it is ready")
 	d.active_cd = 0
 	d.winded = true
-	_check(Hud.why_nothing(sim, d, "dodge", false).begins_with("NO ROLL: WINDED"), "a winded roll says why")
+	_check(Feedback.why_nothing(sim, d, "dodge", false).begins_with("NO ROLL: WINDED"), "a winded roll says why")
 	d.winded = false
-	_check(Hud.why_nothing(sim, d, "skill_4", false) == "THIS SLOT OPENS AT LEVEL 3", "a shut essence place says when it opens")
-	_check(Hud.why_nothing(sim, d, "dodge", false).is_empty(), "a roll that should go says nothing")
+	_check(Feedback.why_nothing(sim, d, "skill_4", false) == "THIS SLOT OPENS AT LEVEL 3", "a shut essence place says when it opens")
+	_check(Feedback.why_nothing(sim, d, "dodge", false).is_empty(), "a roll that should go says nothing")
 
 
 func _hitboxes() -> void:

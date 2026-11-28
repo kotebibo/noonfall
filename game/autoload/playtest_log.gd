@@ -1,3 +1,4 @@
+class_name PlaytestLog
 extends Node
 ## The playtest log (T-138): with --playtest on the command line, one JSON file per session in
 ## user://playtest/ (on Windows %APPDATA%\Godot\app_userdata\Noonfall\playtest\) with what a
@@ -6,6 +7,8 @@ extends Node
 ## rebound, the presses that did nothing and why, and each run's outcome.
 ## Presentation only: it listens to the RunDriver's signals and reads the Sim's views; nothing here
 ## can change a result. Without --playtest every call returns at once.
+## The autoload is named Playtest; screens reach it through the static calls below (PlaytestLog.find),
+## so scripts that load without the autoloads (headless checks) still compile.
 
 const DIR := "user://playtest"
 const FLUSH_EVERY_MS := 5000
@@ -25,6 +28,46 @@ var _last_hit: Dictionary = {}
 var _telegraph_at: Dictionary = {}
 var _dirty: bool = false
 var _last_flush_ms: int = 0
+
+
+static func find() -> PlaytestLog:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return null
+	return tree.root.get_node_or_null("Playtest") as PlaytestLog
+
+
+static func is_on() -> bool:
+	var p := find()
+	return p != null and p.on
+
+
+## A control was pressed (the HUD, every watched press).
+static func control_used(action: String, tick: int) -> void:
+	var p := find()
+	if p != null:
+		p.used(action, tick)
+
+
+## A press did nothing, and the HUD said why.
+static func press_refused(action: String, why: String, tick: int) -> void:
+	var p := find()
+	if p != null:
+		p.refused(action, why, tick)
+
+
+## A screen's moment worth a line (the title's choice, the options, a rebind, the hints switch).
+static func remark(what: String, info: Dictionary = {}) -> void:
+	var p := find()
+	if p != null:
+		p.note(what, info)
+
+
+## main.gd hands each run's driver here as the run begins.
+static func run_began(driver: RunDriver) -> void:
+	var p := find()
+	if p != null:
+		p.watch_run(driver)
 
 
 func _ready() -> void:

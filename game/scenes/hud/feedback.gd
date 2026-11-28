@@ -9,6 +9,9 @@ const LOW_PCT := 30              # health under this share pulses
 const BANDS := 10                # the edge is drawn in bands, pixel-art fashion
 const BAND_PX := 3.0
 const SAY_S := 1.6
+## The words for a status that stops an action, where its id is not the word a player reads.
+const STOP_WORDS := {"root": "rooted", "heavy_poison": "heavy poison", "paralysis": "paralysed", "stun": "stunned",
+		"pin": "pinned", "fallen": "fallen in"}
 
 var _flash: float = 0.0          # 0..1, the hit flash
 var _low: float = 0.0            # 0..1, how low health is under LOW_PCT
@@ -104,3 +107,82 @@ func _draw() -> void:
 static func _bump(t: float, at: float) -> float:
 	var x := (t - at) / 0.12
 	return maxf(0.0, 1.0 - x * x) if x >= -1.0 and x <= 1.0 else 0.0
+
+
+# ---------------------------------------------------------------- why a press did nothing
+
+## Why a press of `action` did nothing for this delver now, in words, or "" when nothing explains it.
+static func why_nothing(sim: Sim, d: Delver, action: String, page: bool) -> String:
+	if not d.alive():
+		return ""
+	if d.st.stops("input") or d.hitstun_ticks > 0:
+		return "REELING: NO ACTION UNTIL IT PASSES" if d.hitstun_ticks > 0 else "HELD FAST: NO ACTION"
+	var busy := d.state in [Delver.ST_WINDUP, Delver.ST_ACTIVE, Delver.ST_RECOVER]
+	match action:
+		"dodge":
+			if d.winded:
+				return "NO ROLL: WINDED.  LET THE GREEN BAR REFILL"
+			if d.stamina() < sim.dodge_cost(d):
+				return "NO ROLL: A ROLL COSTS %d STAMINA" % sim.dodge_cost(d)
+			if d.st.stops("roll"):
+				return "NO ROLL: %s" % _stopping(d, "roll")
+			if busy:
+				return "NO ROLL MID-SWING: ROLL BEFORE OR AFTER THE SWING"
+			if d.state == Delver.ST_DODGE or sim.tick < d.roll_ready:
+				return "TOO SOON FOR ANOTHER ROLL"
+			return ""
+		"skill_3":
+			var a := d.active
+			var aname := String(a.get("name", String(a.get("id", "")).replace("_", " "))).to_upper()
+			if d.active_cd > 0:
+				return "%s READY IN %d S" % [aname, ceili(d.active_cd / 30.0)]
+			if d.winded:
+				return "%s: WINDED" % aname
+			var cost := int(a.get("cost", 0))
+			var soul := String(a.get("resource", "stamina")) == "soul"
+			if (d.soul if soul else d.stamina()) < cost:
+				return "%s COSTS %d %s" % [aname, cost, "SOUL" if soul else "STAMINA"]
+			if d.st.stops("skill"):
+				return "%s: %s" % [aname, _stopping(d, "skill")]
+			if busy:
+				return "%s: MID-SWING" % aname
+			if String(a.get("kind", "")) == "heal":
+				return "%s: NO ALLY IN REACH TO MEND" % aname
+			return ""
+		"skill_1", "skill_2", "skill_4":
+			var i := Hints.ESSENCE_ACTIONS.find(action)
+			var place := i + (Delver.BAR_KEYS.size() if page else 0)
+			var key := InputCapture.key_name(action)
+			if place >= d.level:
+				return "THIS SLOT OPENS AT LEVEL %d" % (place + 1)
+			if place >= d.bar.size():
+				return "NO ESSENCE ON %s YET: ABSORB AN ORB TO FILL IT" % key
+			var bound: Dictionary = d.bar[place]
+			var act: Dictionary = bound.get("active", {})
+			var aname := String(act.get("name", String(act.get("id", "")).replace("_", " "))).to_upper()
+			var left := d.bar_cd[place] if place < d.bar_cd.size() else 0
+			if left > 0:
+				return "%s READY IN %d S" % [aname, ceili(left / 30.0)]
+			if d.soul < int(act.get("cost", 0)):
+				return "%s COSTS %d SOUL (YOU HAVE %d)" % [aname, int(act.get("cost", 0)), d.soul]
+			if d.st.stops("skill"):
+				return "%s: %s" % [aname, _stopping(d, "skill")]
+			if busy:
+				return "%s: MID-SWING" % aname
+			return ""
+		"heavy_guard":
+			if int(d.weapon.get("guard", 0)) == 1:
+				return "NO GUARD: WINDED" if d.winded else ""
+			if d.winded:
+				return "NO HEAVY: WINDED"
+			return ""
+	return ""
+
+
+## The status that stops `what` (roll, skill), in words.
+static func _stopping(d: Delver, what: String) -> String:
+	for r: Dictionary in Status.rows():
+		var id := String(r["id"])
+		if d.st.has(id) and (r.get("stops", []) as Array).has(what):
+			return String(STOP_WORDS.get(id, id.replace("_", " "))).to_upper()
+	return "NOT NOW"

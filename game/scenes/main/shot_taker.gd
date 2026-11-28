@@ -14,6 +14,9 @@ const MOMENTS: Array[String] = ["quake", "mouth", "channel", "rift_enter", "tele
 
 var dir: String = ""
 var every: int = 0              # ticks between periodic shots (0: none)
+## Presses to make as a player would (main.gd --press attack:30,skill_3:60): {tick: [actions]}, each
+## sent through the engine's input like a key, then a shot of what the screen answered.
+var presses: Dictionary = {}
 var _seen: Dictionary = {}
 var _next_tick: int = 0
 
@@ -25,7 +28,34 @@ func watch(driver: RunDriver) -> void:
 	driver.failed.connect(func(_why: String) -> void: _on_ended({}))
 
 
+## Reads "action:tick,action:tick" into `presses`.
+func plan_presses(spec: String) -> void:
+	for part in spec.split(",", false):
+		var bits := part.split(":")
+		if bits.size() == 2 and bits[1].is_valid_int():
+			var at := int(bits[1])
+			var list: Array = presses.get(at, [])
+			list.append(bits[0])
+			presses[at] = list
+
+
+func _press(action: String, tick: int) -> void:
+	var down := InputEventAction.new()
+	down.action = action
+	down.pressed = true
+	Input.parse_input_event(down)
+	await get_tree().create_timer(0.12, true, false, true).timeout
+	var up := InputEventAction.new()
+	up.action = action
+	up.pressed = false
+	Input.parse_input_event(up)
+	_later("%06d-press-%s" % [tick, action], 0.45)
+
+
 func _on_ticked(sim: Sim) -> void:
+	if presses.has(sim.tick):
+		for action: String in presses[sim.tick]:
+			_press(action, sim.tick)
 	for e: Dictionary in sim.events:
 		var type := String(e.get("type", ""))
 		if type in MOMENTS and not _seen.has(type):
