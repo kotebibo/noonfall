@@ -64,7 +64,7 @@ export class Bank {
   /** The finds waiting for a finder's choice (the city state's `finds`). */
   findsOf(asset: string): unknown[] {
     const rows = this.#city.db.prepare("SELECT * FROM guild_finds WHERE finder = ? AND state = 'held' ORDER BY id").all(asset) as unknown as FindRow[];
-    return rows.map((f) => ({ id: f.id, item: f.item, from: f.dead, assay: f.assay, keep: this.#keepDuty(f), bounty: this.#bounty(f), heirloom: f.heirloom === 1 }));
+    return rows.map((f) => ({ id: f.id, item: f.item, from: f.dead, name: this.estates.get(f.dead)?.name ?? "", assay: f.assay, keep: this.#keepDuty(f), bounty: this.#bounty(f), heirloom: f.heirloom === 1 }));
   }
 
   #keepDuty(f: FindRow): number {

@@ -210,7 +210,7 @@ export function buildDescentRecord(
       curses,
       rifts,
       death,
-      // Item assets do not ship in the slice; record_descent refuses any (ItemsNotEnabled).
+      // The chain hook adds the Core build's supported finds from the run's C11 items.
       items: [],
     },
     dropped,

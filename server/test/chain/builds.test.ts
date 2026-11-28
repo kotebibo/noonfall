@@ -14,7 +14,7 @@ import { isProgramError } from "../../src/chain/adapter.ts";
 import { ChainRefusal, encodeName } from "../../src/chain/characters.ts";
 import { FakeChain } from "../../src/chain/fake.ts";
 import { beginDescent, onRunVerified, pools, useChain } from "../../src/chain/hooks.ts";
-import { chooseClassIx, closePoolIx, instructionsFor, recordDescentIx, rollCharacterIx, setMaxClassIx } from "../../src/chain/instructions.ts";
+import { chooseClassIx, closePoolIx, decodeInstruction, instructionsFor, recordDescentIx, rollCharacterIx, setMaxClassIx } from "../../src/chain/instructions.ts";
 import {
   ALL_FEATURES,
   CORE_PROGRAM_ID,
@@ -207,7 +207,7 @@ test("the core-asset build (CR-008): roll and class name the asset and the Core 
   assert.equal(rec.keys.length, 11);
   assert.ok(rec.keys[6].pubkey.equals(purseAddress(w.fake.programId, owner.publicKey)) && rec.keys[6].isWritable);
   assert.ok(rec.keys[10].pubkey.equals(itemAddress(w.fake.programId, new PublicKey(asset), 5, 0)) && rec.keys[10].isWritable, "the item at its fifth descent, place 0");
-  // A descent recorded in this build carries the core accounts (no item: the records send none yet).
+  // A descent with no find still carries the Core accounts.
   const run = runId(3);
   await beginDescent({ runId: run, rift: 2, characters: [asset] });
   await onRunVerified({
@@ -217,4 +217,47 @@ test("the core-asset build (CR-008): roll and class name the asset and the Core 
   });
   assert.equal((await w.svc.view(asset)).level, 2);
   assert.equal(encodeFields(typesFor(ALL_FEATURES).PoolParams, { rift_id: 1, class: 1, band: 1, party_size: 1, entry_lamports: 1n, closes_ts: 1n, rake_bps: 0, min_parties: 4, seed_commitment: Buffer.alloc(32), sim_version: 13 }).length, 2 + 1 + 1 + 1 + 8 + 8 + 2 + 1 + 32 + 2);
+});
+
+test("CR-009 forwards the verified Rimehollow relic to its living holder only on a Core build", async () => {
+  const cases = [
+    { name: "carried out", features: ALL_FEATURES, ranks: true, alive: true, outcome: "clear", holder: 0, carriedIn: null, sends: true },
+    { name: "left in remains", features: ALL_FEATURES, ranks: true, alive: true, outcome: "clear", holder: -1, carriedIn: null, sends: false },
+    { name: "fallen holder", features: ALL_FEATURES, ranks: true, alive: false, outcome: "clear", holder: 0, carriedIn: null, sends: false },
+    { name: "rejected clear", features: ALL_FEATURES, ranks: false, alive: true, outcome: "clear", holder: 0, carriedIn: null, sends: false },
+    { name: "wipe", features: ALL_FEATURES, ranks: true, alive: true, outcome: "wipe", holder: 0, carriedIn: null, sends: false },
+    { name: "existing asset", features: ALL_FEATURES, ranks: true, alive: true, outcome: "clear", holder: 0, carriedIn: Keypair.generate().publicKey.toBase58(), sends: false },
+    { name: "standard build", features: IDL_FEATURES, ranks: true, alive: true, outcome: "clear", holder: 0, carriedIn: null, sends: false },
+  ];
+  for (const example of cases) {
+    const w = build(example.features);
+    const owner = funded(w.fake);
+    const asset = await character(w, owner);
+    const run = runId(4);
+    await beginDescent({ runId: run, rift: 1, characters: [asset] });
+
+    const send = w.fake.send.bind(w.fake);
+    let checked = false;
+    w.fake.send = async (instructions, options) => {
+      const ix = instructions[0];
+      const decoded = decodeInstruction(ix.data, example.features);
+      assert.equal(decoded?.def.name, "record_descent");
+      assert.deepEqual(decoded?.args.record.items, example.sends ? [{ id: 9311, asset: null }] : [], example.name);
+      checked = true;
+      if (!example.sends) return send(instructions, options);
+      assert.ok(ix.keys.at(-1)?.pubkey.equals(itemAddress(w.fake.programId, new PublicKey(asset), 1, 0)));
+      // Core execution is covered by the programme suite. The fake cannot run the Core CPI.
+      return "captured-core-record";
+    };
+    await onRunVerified({
+      runId: run, ranks: example.ranks, practice: false, rift: 1,
+      players: [{ slot: 0, character: asset, wallet: owner.publicKey.toBase58() }],
+      outcome: example.outcome, ticks: 900, clearTick: 750, deaths: example.alive ? 0 : 1,
+      inputHash: "ab".repeat(32), stateHash: "cd".repeat(32),
+      delvers: [{ slot: 0, asset, xpGained: 0, firstKills: [], essences: [], alive: example.alive,
+        death: example.alive ? null : { tick: 900, cause: "hoarfang" } }],
+      items: [{ id: "rimeseal_ring", asset: example.carriedIn, holder: example.holder }],
+    });
+    assert.equal(checked, true, example.name);
+  }
 });

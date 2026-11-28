@@ -19,13 +19,13 @@ import { rowView, type RegistryRow } from "./registry.ts";
 import { addStack, canonical, countOf, isStackHeld, slotsUsed, takeKey, takeStack, type CityRow, type Held } from "./state.ts";
 
 /** The Assay House's stock (`GET /api/city/assay`), cheapest first. */
-function assayStock(city: City): { ref?: string; id: string; count: number; price: number }[] {
+function assayStock(city: City): { ref?: string; id: string; count: number; price: number; piece?: Record<string, unknown> }[] {
   const rows = city.db.prepare("SELECT key, id, ref, count FROM assay_stock WHERE count > 0 ORDER BY id, key").all() as { key: string; id: string; ref: string | null; count: number }[];
-  return rows
+  return rows.filter((r) => entry(r.id)?.kind !== "offering")
     .map((r) => {
       const piece = r.ref ? city.registry.get(r.ref) : undefined;
       const price = listPrice(piece ? { id: piece.id, pattern: piece.pattern ?? undefined, tier: piece.tier } : { id: r.id });
-      return r.ref ? { ref: r.ref, id: r.id, count: r.count, price } : { id: r.id, count: r.count, price };
+      return r.ref && piece ? { ref: r.ref, id: r.id, count: r.count, price, piece: city.pieceView(piece) } : { id: r.id, count: r.count, price };
     })
     .sort((a, b) => a.price - b.price || a.id.localeCompare(b.id));
 }
@@ -191,6 +191,7 @@ function buy(city: City, row: CityRow, body: Record<string, unknown>, key: strin
     } else {
       const id = str(body.id, "id");
       const count = int(body.count ?? 1, "count", 1, 999);
+      if (entry(id)?.kind === "offering") throw refuse.notSold("the Assay House does not sell offerings");
       if (!isStack(id) || !stockTake(city, id, count)) throw refuse.unknown(`the Assay House has not ${count} ${id}`);
       city.ledger.write({ asset: row.asset, delta: -listPrice({ id }) * count, name: "goods", key, ref: id });
       stow(row, [{ id, count }], to);

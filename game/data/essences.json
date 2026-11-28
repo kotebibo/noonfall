@@ -634,5 +634,314 @@
       ]
     },
     "mechanic": "duel"
+  },
+  "ossuary_knight_warden": {
+    "number": 16,
+    "name": "Ossuary Knight Essence (warden)",
+    "grade": 7,
+    "kind": "warden",
+    "colours": [
+      "rainbow"
+    ],
+    "line": {
+      "AGI": 7,
+      "CUT": 6,
+      "END": 6,
+      "FLX": -2
+    },
+    "passive": {
+      "id": "bloodless",
+      "kind": "half_dots",
+      "pct": 50,
+      "skill": "bloodless"
+    },
+    "actives": {
+      "rainbow": [
+        {
+          "id": "leech_strike",
+          "kind": "leech",
+          "cost": 30,
+          "cooldown": 600,
+          "ticks": 240,
+          "pct": 10,
+          "cap": 20,
+          "skill": "leech_strike"
+        },
+        {
+          "id": "marrow_lance",
+          "kind": "lance",
+          "cost": 20,
+          "cooldown": 300,
+          "length": 80,
+          "width": 12,
+          "damage_pct": 160,
+          "skill": "marrow_lance"
+        },
+        {
+          "id": "bone_ward",
+          "kind": "ward_next",
+          "cost": 20,
+          "cooldown": 450,
+          "ticks": 150,
+          "pct": 30,
+          "skill": "bone_ward"
+        }
+      ]
+    },
+    "mechanic": "duel"
+  },
+  "rimefox": {
+    "number": 17,
+    "name": "Rimefox Essence",
+    "grade": 7,
+    "kind": "normal",
+    "colours": [
+      "blue",
+      "white"
+    ],
+    "line": {
+      "AGI": 4,
+      "SEN_COLD": 4,
+      "RES_COLD": 6,
+      "FLX": 4,
+      "CUT": 2,
+      "SIX": 2,
+      "BON": -3,
+      "WGT": -6
+    },
+    "passive": {
+      "id": "hoarfrost_bite",
+      "kind": "chill_bonus",
+      "damage_pct": 115,
+      "skill": "hoarfrost_bite"
+    },
+    "actives": {
+      "blue": [
+        {
+          "id": "frost_fangs",
+          "kind": "chill_hits",
+          "cost": 25,
+          "cooldown": 450,
+          "ticks": 180,
+          "status": "chill",
+          "status_ticks": 45,
+          "skill": "frost_fangs"
+        }
+      ],
+      "white": [
+        {
+          "id": "snowveil_skill",
+          "kind": "dash",
+          "cost": 20,
+          "cooldown": 300,
+          "distance": 80,
+          "ticks": 10,
+          "damage_pct": 100,
+          "stop": "through",
+          "knockback": 0,
+          "element": "cold",
+          "status": "chill",
+          "status_ticks": 60,
+          "skill": "snowveil_skill"
+        }
+      ]
+    },
+    "mechanic": "frost"
+  },
+  "troll": {
+    "number": 18,
+    "name": "Troll Essence",
+    "grade": 5,
+    "kind": "normal",
+    "colours": [
+      "red",
+      "green"
+    ],
+    "line": {
+      "REG": 5,
+      "STR": 6,
+      "BON": 6,
+      "WGT": 6,
+      "RES_FIRE": -20,
+      "COG": -5
+    },
+    "passive": {
+      "id": "trollblood",
+      "kind": "troll_regen",
+      "combat_div": 2,
+      "fire_stop": 150,
+      "skill": "trollblood"
+    },
+    "actives": {
+      "red": [
+        {
+          "id": "frenzy",
+          "kind": "rage_buff",
+          "cost": 25,
+          "cooldown": 900,
+          "ticks": 300,
+          "dealt_pct": 115,
+          "recovery_pct": 80,
+          "taken_pct": 115,
+          "skill": "frenzy"
+        }
+      ],
+      "green": [
+        {
+          "id": "knit_flesh",
+          "kind": "knit",
+          "cost": 35,
+          "cooldown": 1200,
+          "range": 64,
+          "hp": 8,
+          "every": 30,
+          "ticks": 240,
+          "skill": "knit_flesh"
+        }
+      ]
+    },
+    "mechanic": "regen"
+  },
+  "ridge_stalker": {
+    "number": 19,
+    "name": "Ridge Stalker Essence",
+    "grade": 8,
+    "kind": "normal",
+    "colours": [
+      "red",
+      "blue",
+      "yellow"
+    ],
+    "line": {
+      "AGI": 5,
+      "FLX": 6,
+      "VIS": 6,
+      "SIX": 4,
+      "BON": -3,
+      "WGT": -4
+    },
+    "passive": {
+      "id": "ambushers_edge",
+      "kind": "edge_untargeted",
+      "damage_pct": 125,
+      "skill": "ambushers_edge"
+    },
+    "actives": {
+      "red": [
+        {
+          "id": "skewer_shot",
+          "kind": "pierce_shot",
+          "cost": 20,
+          "cooldown": 300,
+          "within": 90,
+          "range": 160,
+          "through": 3,
+          "damage_pct": 120,
+          "skill": "skewer_shot"
+        }
+      ],
+      "blue": [
+        {
+          "id": "scree_burst",
+          "kind": "scree",
+          "cost": 25,
+          "cooldown": 450,
+          "reach": 96,
+          "radius": 32,
+          "damage_pct": 100,
+          "element": "earth",
+          "status": "mired",
+          "ticks": 90,
+          "skill": "scree_burst"
+        }
+      ],
+      "yellow": [
+        {
+          "id": "weak_point",
+          "kind": "mark_weak",
+          "cost": 20,
+          "cooldown": 600,
+          "range": 160,
+          "ticks": 150,
+          "taken_pct": 110,
+          "skill": "weak_point"
+        }
+      ]
+    },
+    "mechanic": "hunt"
+  },
+  "ramhorn": {
+    "number": 20,
+    "name": "Ramhorn Essence",
+    "grade": 7,
+    "kind": "normal",
+    "colours": [
+      "grey"
+    ],
+    "line": {
+      "WGT": 10,
+      "BON": 5,
+      "END": 6,
+      "PR": 1,
+      "STR": 2,
+      "AGI": -5,
+      "FLX": -6
+    },
+    "passive": {
+      "id": "braced",
+      "kind": "block_cheap",
+      "block_cost": 8,
+      "skill": "braced"
+    },
+    "actives": {
+      "grey": [
+        {
+          "id": "rooted_stance",
+          "kind": "rooted",
+          "cost": 20,
+          "cooldown": 600,
+          "ticks": 240,
+          "skill": "rooted_stance"
+        }
+      ]
+    },
+    "mechanic": "brace"
+  },
+  "ramhorn_warden": {
+    "number": 21,
+    "name": "Ramhorn Essence (warden)",
+    "grade": 7,
+    "kind": "warden",
+    "colours": [
+      "rainbow"
+    ],
+    "line": {
+      "WGT": 15,
+      "BON": 7,
+      "END": 6,
+      "PR": 1,
+      "STR": 2,
+      "AGI": -5,
+      "FLX": -5
+    },
+    "passive": {
+      "id": "braced",
+      "kind": "block_cheap",
+      "block_cost": 8,
+      "skill": "braced"
+    },
+    "actives": {
+      "rainbow": [
+        {
+          "id": "rooted_stance",
+          "kind": "rooted",
+          "cost": 20,
+          "cooldown": 600,
+          "ticks": 240,
+          "skill": "rooted_stance"
+        }
+      ]
+    },
+    "mechanic": "brace"
   }
 }

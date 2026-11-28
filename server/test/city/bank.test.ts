@@ -183,7 +183,8 @@ test("the Guild's finds: Keep pays 10% of assay, Return earns 2% and waits for t
   const unchosen = bank.hold({ dead: "fallen", finder: "mate", finderWallet: "w-mate", item: make().key, isAsset: false, runId: "r-f" });
   const state = await call(t, "GET", "/api/characters/mate/city");
   assert.equal((state.body.finds as unknown[]).length, 4);
-  assert.deepEqual((state.body.finds as { keep: number; bounty: number }[])[0], { id: kept, item: bank.find(kept)!.item, from: "fallen", assay: 900, keep: 90, bounty: 18, heirloom: false });
+  assert.deepEqual((state.body.finds as { keep: number; bounty: number }[])[0], { id: kept, item: bank.find(kept)!.item, from: "fallen", name: "FALLEN", assay: 900, keep: 90, bounty: 18, heirloom: false });
+  assert.ok((state.body.pieces as Record<string, unknown>)[bank.find(kept)!.item]);
   const k = await post(t, `/api/characters/mate/finds/${kept}`, { keep: true }, "w-mate");
   assert.equal(k.status, 200, JSON.stringify(k.body));
   assert.ok((k.body.pack as { ref?: string }[]).some((h) => h.ref === bank.find(kept)!.item));

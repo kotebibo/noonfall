@@ -48,6 +48,7 @@ export interface RunRecord {
   chiefClaims?: { slot: number; floor: number; seen: number; stamped: number }[];
   /** True for a practice run: not locked on chain, not recorded on chain. */
   practice: boolean;
+  ladder?: boolean;
   /** The pool the party staked in (CR-004), for the pool's anti-bot checks (T-064). */
   poolId?: string;
   /** True when a flag holds this clear for review: it is recorded but does not rank (T-064). */
@@ -207,6 +208,17 @@ export class RunStore {
       .prepare("SELECT r.id FROM run_characters c JOIN runs r ON r.id = c.run_id WHERE c.character = ? ORDER BY r.started_at, r.id")
       .all(character) as { id: string }[];
     return rows.map((r) => r.id);
+  }
+
+  /** Verified ladder clears, derived from durable verdicts so retries cannot count twice. */
+  ladderClears(): RunRecord[] {
+    const rows = this.db.prepare("SELECT record FROM runs WHERE status = 'verified' ORDER BY started_at, id").all() as { record: string }[];
+    return rows.map((row) => JSON.parse(row.record) as RunRecord).filter((r) => r.ladder === true && !r.practice && !r.poolId && !r.held && (r.result?.clearTick ?? 0) > 0);
+  }
+
+  /** Verified ladder clears credited to a character, for the future C26 gate. */
+  ladderClearCount(character: string): number {
+    return this.ladderClears().filter((r) => r.players.some((p) => p.character === character)).length;
   }
 
   /**

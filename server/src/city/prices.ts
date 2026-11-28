@@ -40,6 +40,21 @@ export const SCHEDULE: readonly PriceStep[] = [
   { name: "vault_slots", price: 20_000, fromBell: 0, announced: 0 },
   { name: "heirloom_seal", price: 1000, fromBell: 0, announced: 0 },
   /** Per curse stack cured at the temple. */
+  { name: "marks_1", price: 15000, fromBell: 0, announced: 0 },
+  { name: "marks_2", price: 30000, fromBell: 0, announced: 0 },
+  { name: "marks_3", price: 60000, fromBell: 0, announced: 0 },
+  { name: "marks_4", price: 120000, fromBell: 0, announced: 0 },
+  { name: "marks_5", price: 240000, fromBell: 0, announced: 0 },
+  { name: "marks_6", price: 480000, fromBell: 0, announced: 0 },
+  { name: "pact", price: 5000, fromBell: 0, announced: 0 },
+  { name: "feed_1", price: 10000, fromBell: 0, announced: 0 },
+  { name: "feed_2", price: 40000, fromBell: 0, announced: 0 },
+  { name: "feed_3", price: 150000, fromBell: 0, announced: 0 },
+  { name: "feed_4", price: 500000, fromBell: 0, announced: 0 },
+  { name: "word_1", price: 20000, fromBell: 0, announced: 0 },
+  { name: "word_2", price: 60000, fromBell: 0, announced: 0 },
+  { name: "word_3", price: 150000, fromBell: 0, announced: 0 },
+  { name: "word_4", price: 400000, fromBell: 0, announced: 0 },
   { name: "cure", price: 300, fromBell: 0, announced: 0 },
   /** Lever 1: the Assay House pays this percent of list (half list). */
   { name: "assay_rate", price: 50, fromBell: 0, announced: 0 },
@@ -106,7 +121,7 @@ export function scheduleFaults(schedule: readonly PriceStep[] = SCHEDULE): strin
 }
 
 /** The services that cost a Barbarian 125% (Currency and Prices rule 4). Goods are never marked up. */
-export const SERVICES = new Set(["board", "repair", "mend", "deletion", "cure", "appraisal", "search", "vault_slots", "heirloom_seal"]);
+export const SERVICES = new Set(["board", "repair", "mend", "deletion", "cure", "appraisal", "search", "vault_slots", "heirloom_seal", "mark_lift"]);
 
 /** A race's modifier on a service, in percent. */
 export function modifier(race: string | null | undefined, service: string): number {
