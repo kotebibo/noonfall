@@ -29,16 +29,18 @@ import style
 from monsters import M, Mat, Rig, ik, lerp, polar, spine_blade
 from style import DEEP, ICE, INK, MAROON, RIME, SLATE, STEEL, WHITE
 
-W, H_ = 64, 64
-BASE = 62.0  # bottom edge of the feet; the pivot row is 61
+W, H_ = 64, 64  # the design stage; every pose below is in these pixels
+BASE = 62.0  # bottom edge of the feet; the pivot row is 61 (123 in the output)
 CX = 32.0
+K = 2.0  # drawn at twice the design resolution: 128 x 128 frames, about three delvers tall
+OW, OH = int(W * K), int(H_ * K)
 
-FUR = Mat([DEEP, SLATE, STEEL, ICE], 1, lit=0.52, mid=-0.02, hi=0.88)
-FUR_FAR = Mat([DEEP, SLATE, STEEL, ICE], 1, lit=0.85, mid=0.2)
-MANE = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.58, mid=0.08, hi=0.86, deep=-0.45)
-FACE = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.62, mid=-0.05)
+FUR = Mat([DEEP, SLATE, STEEL, ICE], 1, lit=0.52, mid=-0.02, hi=0.88, tex="fur")
+FUR_FAR = Mat([DEEP, SLATE, STEEL, ICE], 1, lit=0.85, mid=0.2, tex="fur")
+MANE = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.58, mid=0.08, hi=0.86, deep=-0.45, tex="fur_fine")
+FACE = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.62, mid=-0.05, tex="hide")
 MUZZLE = Mat([DEEP, SLATE, STEEL, ICE], 2, lit=0.62, mid=0.05)
-ICE_M = M["ice"]
+ICE_M = M["ice"].textured("ice")
 FANG = Mat([ICE, RIME, WHITE], 2, lit=0.4, mid=-0.4)
 CLAW = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.4, mid=-0.3)
 MOUTH = M["mouth"]
@@ -126,22 +128,34 @@ def face_front(r: Rig, Hc, z, P):
     zd = z + 1.0
     for sx in (-1, 1):
         ex = Hc[0] + sx * 3.0 - (1.0 if sx < 0 else 0.0)
+        inner = ex + 1.25 if sx < 0 else ex - 0.25  # the end nearer the nose
+        outer = ex - 0.25 if sx < 0 else ex + 1.25
+        # a deep socket under a frost brow that slants down to the nose (half pixels are output pixels)
+        r.line(INK, ex - 0.5, ey + 0.75, ex + 1.5, ey + 0.75, zd - 0.01)
+        r.line(INK, outer, ey - 0.5, inner, ey - 0.25, zd - 0.01)
+        r.line(RIME, outer - 0.5 * sx, ey - 1.0, inner, ey - 0.6, zd)
         if eyes == "open":
             r.line(WHITE, ex, ey, ex + 1.0, ey, zd)
+            r.line(WHITE, ex, ey + 0.4, ex + 1.0, ey + 0.4, zd)
+            r.dot(ICE, outer, ey + 0.4, zd + 0.01, size=1)
         elif eyes == "daze":
-            r.dot(ICE, ex + 0.5, ey, zd)
+            r.dot(ICE, ex + 0.5, ey + 0.2, zd)
         else:
             r.line(INK, ex - 0.4, ey + 0.4, ex + 1.4, ey + 0.4, zd)
-    r.line(INK, Hc[0] - 1.0, Hc[1] + 3.0, Hc[0] + 0.0, Hc[1] + 3.0, zd)  # nose
+    r.dot(INK, Hc[0] - 1.0, Hc[1] + 3.0, zd, size=1)  # nostrils
+    r.dot(INK, Hc[0] + 0.5, Hc[1] + 3.0, zd, size=1)
+    r.line(RIME, Hc[0] - 1.0, Hc[1] + 2.5, Hc[0] + 0.5, Hc[1] + 2.5, zd)  # the lit ridge of the nose
     if jaw <= 0:
-        r.line(INK, Hc[0] - 3.0, my, Hc[0] + 3.0, my, zd)
+        r.line(INK, Hc[0] - 3.0, my + 0.4, Hc[0] - 1.5, my, zd)
+        r.line(INK, Hc[0] - 1.5, my, Hc[0] + 1.5, my, zd)
+        r.line(INK, Hc[0] + 1.5, my, Hc[0] + 3.0, my + 0.4, zd)
     for sx in (-1, 1):
         f0 = (Hc[0] + sx * 2.6, my - 1.0)
         spine_blade(r, f0, math.pi / 2 - sx * 0.05, 7.4 + jaw * 1.4, zd - 0.2, width=1.2, mat=FANG)
 
 
 def hoarfang_frame(facing: str, P: dict) -> np.ndarray:
-    r = Rig(W, H_, pivot=(CX, BASE))
+    r = Rig(W, H_, pivot=(CX, BASE), k=K)
     r.rot = P.get("rot", 0.0)
     r.off = P.get("off", (0.0, 0.0))
     r.sy = P.get("sy", 1.0)
@@ -238,13 +252,19 @@ def hoarfang_frame(facing: str, P: dict) -> np.ndarray:
         r.capsule(MUZZLE, Hc[0] + 3.4, Hc[1] + 0.6, Hc[0] + 8.4, Hc[1] + 1.8, 1.6, 1.2, 4.55)  # its lit ridge
         r.shaggy(MANE, Hc[0] + 0.4, Hc[1] - 2.2, 5.0, 2.2, 4.6, tufts=4, depth=0.35, a0=0.1, a1=1.9, phase=0.3)
         eyes = P.get("eyes", "open")
+        r.line(INK, Hc[0] + 2.2, Hc[1] + 0.55, Hc[0] + 4.0, Hc[1] + 0.55, 5.99)  # the socket
+        r.line(RIME, Hc[0] + 1.8, Hc[1] - 1.2, Hc[0] + 4.2, Hc[1] - 0.8, 6.0)  # the frost brow
+        r.line(INK, Hc[0] + 2.0, Hc[1] - 0.7, Hc[0] + 4.0, Hc[1] - 0.4, 5.99)
         if eyes == "open":
             r.line(WHITE, Hc[0] + 2.6, Hc[1] - 0.2, Hc[0] + 3.6, Hc[1] - 0.2, 6.0)
+            r.line(WHITE, Hc[0] + 2.6, Hc[1] + 0.2, Hc[0] + 3.6, Hc[1] + 0.2, 6.0)
+            r.dot(ICE, Hc[0] + 2.2, Hc[1] + 0.2, 6.01, size=1)
         elif eyes == "daze":
             r.dot(ICE, Hc[0] + 3.0, Hc[1] - 0.2, 6.0)
         else:
             r.line(INK, Hc[0] + 2.2, Hc[1] + 0.2, Hc[0] + 4.0, Hc[1] + 0.2, 6.0)
         r.dot(INK, Hc[0] + 10.2, Hc[1] + 1.4, 6.0)  # nose
+        r.line(RIME, Hc[0] + 9.0, Hc[1] + 0.4, Hc[0] + 10.4, Hc[1] + 0.6, 6.0)  # its wet glint
         spine_blade(r, (Hc[0] + 7.0, Hc[1] + 4.4), math.pi / 2 - 0.1, 7.4 + jaw * 1.2, 5.0, width=1.25, mat=FANG)
         crown(r, Hc, 5.2, "side", P)
         ra = P.get("ra", (48.0 + bx, 56.0 + by * 0.5))
@@ -266,6 +286,7 @@ def hoarfang_fallen(P: dict) -> np.ndarray:
 
         class _Fallen(Boss):
             W, H, base, cx = W, H_, BASE, CX
+            K = K
             spec = Spec(hip=14.0, hip_u=7.0, thigh=8.0, shin=7.6, foot_u=8.0, chest_v=12.0, sh_v=17.0, sh_u=13.0,
                         neck_v=19.0, head_v=4.2, upper=11.0, fore=11.0, r_thigh=5.0, r_knee=4.4, r_ankle=4.0,
                         r_upper=5.6, r_elbow=4.6, r_wrist=4.0, r_hand=4.0, foot=(5.0, 2.2, 5.4))
@@ -474,19 +495,19 @@ def build() -> None:
     from sheet import BG_SNOW, Sheet
 
     fam = style.Family("boss")
-    sheet = Sheet("boss", width=1600)
+    sheet = Sheet("boss", width=2200)
     built = {}
-    sheet.title("Hoarfang the Tyrant  64x64")
+    sheet.title(f"Hoarfang the Tyrant  {OW}x{OH}")
     for anim, nrows, fps, loop in ANIMS:
         img = strip_for(anim, nrows)
-        n = img.shape[1] // W
+        n = img.shape[1] // OW
         monsters.check_reserved(img, f"hoarfang_{anim}")
-        monsters.check_edges(img, W, H_, f"hoarfang_{anim}")
-        fam.sheet(img, "boss", f"hoarfang_{anim}", (W, H_), n, rows=nrows, fps=fps, loop=loop,
-                  pivot=(W // 2, int(BASE) - 1))
+        monsters.check_edges(img, OW, OH, f"hoarfang_{anim}")
+        fam.sheet(img, "boss", f"hoarfang_{anim}", (OW, OH), n, rows=nrows, fps=fps, loop=loop,
+                  pivot=(OW // 2, int(BASE * K) - 1))
         built[anim] = img
-        sheet.add(img, f"hoarfang_{anim}", k=3)
-        sheet.add(img, "on snow", k=3, bg=BG_SNOW)
+        sheet.add(img, f"hoarfang_{anim}", k=2)
+        sheet.add(img, "on snow", k=2, bg=BG_SNOW)
     sheet.title("every strip at 1x")
     for anim, _, _, _ in ANIMS:
         sheet.add(built[anim], anim, k=1, gap=8)
@@ -496,23 +517,24 @@ def build() -> None:
     held = []
     for anim in ("cleave", "charge"):
         for r_ in range(3):
-            held.append(built[anim][r_ * H_:(r_ + 1) * H_, 0:W])
-    held.append(built["icefall"][:, 0:W])
-    held.append(built["howl"][:, 2 * W:3 * W])
+            held.append(built[anim][r_ * OH:(r_ + 1) * OH, 0:OW])
+    held.append(built["icefall"][:, 0:OW])
+    held.append(built["howl"][:, 2 * OW:3 * OW])
     row = style.strip(held)
-    sheet.add(row, None, k=2)
+    sheet.add(row, None, k=1)
     sheet.add(monsters.silhouette(row), None, k=1, bg=BG_SNOW)
     # size line-up with a delver-sized figure and the monsters
-    sheet.title("size line-up: delver placeholder 32x32, goblin, slinger, razorhound, yeti, Hoarfang (pivots aligned)")
-    items = [(monsters.delver_placeholder(), 29)]
+    sheet.title("size line-up: a delver (human vanguard), goblin, slinger, razorhound, yeti, Hoarfang (pivots aligned)")
+    from bosskit import lineup_refs
+    items = lineup_refs()[:1]
     for cid in monsters.CREATURES:
         fn, ps, _ = monsters.CREATURES[cid]
         w, h, py = monsters.SIZES[cid]
         items.append((fn("down", {k: v for k, v in ps("idle", "down")[0].items() if v is not None}), py))
     for f in ("down", "side", "up"):
-        items.append((built["idle"][ROWS3.index(f) * H_:(ROWS3.index(f) + 1) * H_, 0:W], int(BASE) - 1))
+        items.append((built["idle"][ROWS3.index(f) * OH:(ROWS3.index(f) + 1) * OH, 0:OW], int(BASE * K) - 1))
     for bg in (style.DEEP, BG_SNOW):
-        sheet.add(monsters.lineup(items, bg, k=3), None, k=1)
+        sheet.add(monsters.lineup(items, bg, k=2), None, k=1)
     sheet.newline()
     for bg in (style.DEEP, BG_SNOW):
         sheet.add(monsters.lineup(items, bg, k=1), None, k=1)

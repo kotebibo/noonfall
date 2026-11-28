@@ -67,12 +67,19 @@ def axe(F: Fr, grip, d, L=21.0, pommel=3.5, ab=None, bias=B_WEAP, big=1.12):
     return b
 
 
+# ================================================================ the scale of a warden
+class Warden(Boss):
+    """A rift warden: designed on a 64 px stage, drawn at K = 2 into 128 px frames (about three delvers
+    tall), so the outline and every fixed pixel keep the delvers' density while the body gains detail."""
+    K = 2.0
+
+
 # ================================================================ The Orc Warchief
 SKIN_O = Mat([DEEP, PINE, GOBLIN, VENOM], 2, lit=0.74, mid=0.16)
 SKIN_O_D = Mat([DEEP, PINE, GOBLIN, VENOM], 1, lit=0.8, mid=0.0)
 
 
-class OrcWarchief(Boss):
+class OrcWarchief(Warden):
     id = "orc_warchief"
     title = "The Orc Warchief (floor 2, hidden)"
     base = 58.0
@@ -368,7 +375,7 @@ def club(F: Fr, grip, d, L=19.0, bias=B_WEAP):
         F.blade(ICE_T, add(add(grip, mul(d, L * 0.8 + k)), mul(n, 3.0)), add(n, mul(d, 0.4)), 3.4, 1.2, bias + 0.12)
 
 
-class Grusk(Boss):
+class Grusk(Warden):
     id = "grusk"
     title = "Grusk the Unthawed (Rimehollow variant warden)"
     base = 57.0
@@ -700,7 +707,7 @@ WAX = Mat([TAN, FAIR, RIME, WHITE], 2, lit=0.5, mid=-0.1)
 GRAVE = Mat([DEEP, SLATE, STEEL, ICE, WHITE], 2, lit=0.45, mid=-0.1, hi=0.92)
 
 
-class LastVigil(Boss):
+class LastVigil(Warden):
     id = "last_vigil"
     title = "The Last Vigil (Pale Sanctum warden, band II)"
     base = 57.0
@@ -885,7 +892,7 @@ def dissolve(img: np.ndarray, t: float) -> np.ndarray:
     return out
 
 
-class Likeness(Boss):
+class Likeness(Warden):
     id = "likeness"
     title = "The Likeness (Gilded Ruin warden, band II)"
     base = 58.0
@@ -1114,7 +1121,7 @@ def chain(F: Fr, a, b, n=6, bias=B_ARM + 0.3, sag=0.0):
         F.dot(RIME if i % 2 == 0 else SLATE, pts[i], z=F.z(pts[i]) + bias + 0.05)
 
 
-class Halrec(Boss):
+class Halrec(Warden):
     id = "halrec"
     title = "Ser Halrec the Forsworn (Sanguine Bastion warden, band I)"
     base = 57.0
@@ -1281,7 +1288,7 @@ def rapier(F: Fr, grip, d, L=21.0, bias=B_WEAP):
     F.line(WHITE, add(grip, mul(d, 4.0)), add(grip, mul(d, L * 0.8)), bias + 0.01)
 
 
-class Veyran(Boss):
+class Veyran(Warden):
     id = "veyran"
     title = "Duke Veyran (Sanguine Bastion variant warden)"
     base = 57.0
@@ -1507,7 +1514,7 @@ def hammer(F: Fr, grip, d, L=18.0, bias=B_WEAP, head=1.35):
     F.dot(RIME, add(c, add(mul(d, -1.6), mul(b, -1.6))), z=F.z(c) + bias + 0.2)
 
 
-class Ferrun(Boss):
+class Ferrun(Warden):
     id = "ferrun"
     title = "Ferrun the Rivet Saint (Iron Barrow warden, band I)"
     base = 57.0
@@ -1699,7 +1706,7 @@ def pick(F: Fr, grip, d, L=17.0, bias=B_WEAP, pb=None):
                bias + 0.06, mode="edge", cast=False)
 
 
-class Foreman(Boss):
+class Foreman(Warden):
     id = "foreman"
     title = "The Foreman (Verdigris Shaft warden, band I)"
     base = 57.0
@@ -1902,7 +1909,7 @@ def chisel(F: Fr, grip, d, bias=B_WEAP):
     F.dot(WHITE, add(grip, mul(d, 7.0 * F.fit)), z=F.z(grip) + bias + 0.1)
 
 
-class Hael(Boss):
+class Hael(Warden):
     id = "hael"
     title = "Hael the Mazewright (Bastion of Echoes warden, band III)"
     base = 57.0
@@ -2066,7 +2073,7 @@ EYES = {  # name: (direction on the body, iris colour)
 }
 
 
-class Ocul(Boss):
+class Ocul(Warden):
     id = "ocul"
     title = "Ocul the Seven-Eyed (Burning Court warden, band V)"
     base = 58.0
@@ -2269,7 +2276,7 @@ WARDENS = [OrcWarchief(), Grusk(), LastVigil(), Likeness(), Halrec(), Veyran(), 
 
 
 def build(only=None) -> None:
-    run_group("fam_wardens", WARDENS, only=only)
+    run_group("fam_wardens", WARDENS, only=only, sheet_width=2200, k=2)
 
 
 if __name__ == "__main__":

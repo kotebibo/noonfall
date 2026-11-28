@@ -41,7 +41,8 @@ class Lord(Boss):
     W = H = 128
     cx = 64.0
     base = 114.0
-    S = 2.0  # drawn at twice warden scale
+    S = 2.0  # posed at twice warden scale on a 128 px design stage
+    K = 1.5  # and drawn at 1.5 times that: 192 px frames, the outline still one pixel
 
     def fitted(self, facing, P):
         """As Boss.fitted, then: slide up to 5 px, then shrink by up to 8% (a lord's antlers or smoke may brush
@@ -1605,7 +1606,7 @@ LORDS = [Morrowgrim(), Hollowmaw(), Vhal(), Curator(), Sovereign(), Leagueswallo
 
 
 def build(only=None) -> None:
-    run_group("fam_lords", LORDS, only=only, sheet_width=2200, k=2)
+    run_group("fam_lords", LORDS, only=only, sheet_width=3200, k=2)
 
 
 if __name__ == "__main__":

@@ -38,10 +38,16 @@ class Mat:
     A dome-shaded pixel gets base+1 where its normal faces the light more than `lit`,
     base+2 above `hi`, base-1 below `mid` and base-2 below `deep`."""
 
-    def __init__(self, ramp, base, lit=0.70, mid=0.12, hi=None, deep=None):
+    def __init__(self, ramp, base, lit=0.70, mid=0.12, hi=None, deep=None, tex=None):
         self.ramp = list(ramp)
         self.base = base
         self.lit, self.mid, self.hi, self.deep = lit, mid, hi, deep
+        self.tex = tex  # surface detail drawn only at k > 1: see TEXTURES
+
+    def textured(self, tex):
+        """A copy of this material with a surface texture (fur, hide, scale, stone, cloth, ice, bark)."""
+        m = Mat(self.ramp, self.base, self.lit, self.mid, self.hi, self.deep, tex)
+        return m
 
     def level(self, dot):
         b = self.base
@@ -107,12 +113,12 @@ def _poly_mask(X, Y, pts):
     return inside
 
 
-def _chamfer(mask):
+def _chamfer(mask, cap=32):
     """4-connected distance to the outside, in pixels (1 on the edge)."""
     d = np.zeros(mask.shape, int)
     cur = mask.copy()
     k = 0
-    while cur.any() and k < 32:
+    while cur.any() and k < cap:
         k += 1
         d[cur] = k
         cur = pixel.erode(cur)
@@ -122,11 +128,18 @@ def _chamfer(mask):
 class Rig:
     """Collects posed parts for one frame and renders them to RGBA."""
 
-    def __init__(self, w: int, h: int, pivot=None):
+    def __init__(self, w: int, h: int, pivot=None, k: float = 1.0):
+        # k > 1 draws the same puppet at k times the resolution: every part is still given in design
+        # pixels (w x h), but the frame is round(w * k) x round(h * k) and each output pixel centre is
+        # sampled at design coordinates. The outline, inner lines and fixed pixels stay one output
+        # pixel, so a boss redrawn at k = 2 keeps the delvers' pixel density and gains surface detail.
+        self.k = float(k)
+        self.dw, self.dh = w, h
+        w, h = int(round(w * self.k)), int(round(h * self.k))
         self.w, self.h = w, h
         ys, xs = np.mgrid[0:h, 0:w]
-        self.X = xs + 0.5
-        self.Y = ys + 0.5
+        self.X = (xs + 0.5) / self.k
+        self.Y = (ys + 0.5) / self.k
         self.X0, self.Y0 = self.X, self.Y
         self.prims: list[Prim] = []
         self.decals: list[tuple] = []
@@ -170,10 +183,13 @@ class Rig:
         self._grp += 1
         return 10_000 + self._grp
 
-    def _add(self, mask, lvl, mat, z, cast=True, sep=False, grp=None, recv=True, bias=0):
+    def _add(self, mask, lvl, mat, z, cast=True, sep=False, grp=None, recv=True, bias=0, uv=None, tex=None):
         if not mask.any():
             return
         m = M[mat] if isinstance(mat, str) else mat
+        kind = m.tex if tex is None else tex
+        if kind and self.k > 1.0 and uv is not None:
+            lvl = texture(kind, uv[0] * self.k, uv[1] * self.k, mask, lvl, m.base, len(m.ramp))
         self.prims.append(Prim(mask, lvl + bias, m, z, cast, sep, grp if grp is not None else len(self.prims), recv))
 
     def _dome(self, mat, nx, ny, nz, turn=True):
@@ -197,21 +213,29 @@ class Rig:
         nz = np.sqrt(np.clip(1.0 - r2, 0.0, 1.0))
         nx = nu * c - nv * s
         ny = nu * s + nv * c
-        self._add(mask, self._dome(mat, nx, ny, nz), mat, z, **kw)
+        self._add(mask, self._dome(mat, nx, ny, nz), mat, z, uv=(u, v), **kw)
 
     def shaggy(self, mat, cx, cy, rx, ry, z, a=0.0, tufts=8, depth=0.25, a0=0.15, a1=math.pi - 0.15,
                phase=0.0, **kw):
         """An ellipse whose rim between angles a0 and a1 (0 = right, pi/2 = down, before
-        rotation) breaks into pointed tufts: fur. Shaded as the smooth ellipse."""
+        rotation) breaks into pointed tufts: fur. Shaded as the smooth ellipse. Drawn at k > 1 the
+        fringe splits into more locks of uneven length (a long lock, then a short one)."""
         pts = []
-        n = 96
+        fine = self.k > 1.0
+        n = 96 if not fine else int(96 * self.k)
+        nt = tufts if not fine else max(tufts, int(round(tufts * (1.0 + 0.55 * (self.k - 1.0)))))
         for i in range(n):
             t = 2 * math.pi * i / n
             r = 1.0
             tt = t % (2 * math.pi)
             if a0 <= tt <= a1 or (a1 > 2 * math.pi and tt <= a1 - 2 * math.pi):
-                f = ((tt - a0) / (a1 - a0) * tufts + phase) % 1.0
-                r = 1.0 + depth * (1.0 - abs(2.0 * f - 1.0))
+                q = (tt - a0) / (a1 - a0) * nt + phase
+                f = q % 1.0
+                dd = depth
+                if fine:
+                    j = int(math.floor(q))
+                    dd = depth * (1.0, 0.62, 0.85, 0.55, 0.95, 0.7)[j % 6]
+                r = 1.0 + dd * (1.0 - abs(2.0 * f - 1.0))
             ux, uy = math.cos(t) * rx * r, math.sin(t) * ry * r
             c, s = math.cos(a), math.sin(a)
             pts.append((cx + ux * c - uy * s, cy + ux * s + uy * c))
@@ -227,7 +251,7 @@ class Rig:
         k = np.where(r2 > 1.0, 1.0 / np.sqrt(r2 + 1e-9), 1.0)
         nx = (nu * c - nv * s) * k
         ny = (nu * s + nv * c) * k
-        self._add(mask, self._dome(mat, nx, ny, nz), mat, z, **kw)
+        self._add(mask, self._dome(mat, nx, ny, nz), mat, z, uv=(u, v), **kw)
 
     def capsule(self, mat, x0, y0, x1, y1, r0, r1=None, z=0.0, **kw):
         r1 = r0 if r1 is None else r1
@@ -241,7 +265,11 @@ class Rig:
         d = np.sqrt(ex * ex + ey * ey)
         mask = d <= r
         nz = np.sqrt(np.clip(1.0 - (d / r) ** 2, 0.0, 1.0))
-        self._add(mask, self._dome(mat, ex / r, ey / r, nz), mat, z, **kw)
+        uv = None
+        if self.k > 1.0:
+            L = math.sqrt(l2)
+            uv = (((self.X - x0) * -dy + (self.Y - y0) * dx) / L, ((self.X - x0) * dx + (self.Y - y0) * dy) / L)
+        self._add(mask, self._dome(mat, ex / r, ey / r, nz), mat, z, uv=uv, **kw)
 
     def limb(self, mat, pts, radii, z, **kw):
         """A chain of tapered capsules through pts (shoulder, elbow, hand ...), one group."""
@@ -264,9 +292,14 @@ class Rig:
             lvl = np.where(mask & (~down | ~right), m.base - 1, lvl)
             lvl = np.where(mask & (~up | ~left), m.base + 1, lvl)
         else:
-            d = _chamfer(mask).astype(float)
-            hgt = np.sqrt(np.minimum(d, 4.0))
-            gy, gx = np.gradient(hgt)
+            d = _chamfer(mask, 32 * max(1, int(math.ceil(self.k)))).astype(float)
+            if self.k == 1.0:
+                hgt = np.sqrt(np.minimum(d, 4.0))
+                gy, gx = np.gradient(hgt)
+            else:  # the same bevel in design pixels
+                hgt = np.sqrt(np.minimum(d / self.k, 4.0))
+                gy, gx = np.gradient(hgt)
+                gx, gy = gx * self.k, gy * self.k
             lvl = self._dome(mat, -gx * 1.6, -gy * 1.6, np.full(mask.shape, 0.55), turn=False)
         self._add(mask, lvl, mat, z, **kw)
 
@@ -290,14 +323,25 @@ class Rig:
     def tri(self, mat, base0, base1, tip, z, mode="edge", **kw):
         self.poly(mat, [base0, tip, base1], z, mode=mode, **kw)
 
-    def dot(self, colour, x, y, z, force=False):
-        """One fixed-colour pixel (an eye, a tooth) at the pixel containing (x, y)."""
+    def dot(self, colour, x, y, z, force=False, size=None):
+        """One fixed-colour pixel (an eye, a tooth) at the pixel containing (x, y). At k > 1 it is a
+        block of round(k) output pixels (or `size`), centred on the point: a feature, not a speck."""
         tx, ty = self.tf(x, y)
-        self.decals.append((int(math.floor(tx)), int(math.floor(ty)), colour, z, force))
+        if self.k == 1.0 and size is None:
+            self.decals.append((int(math.floor(tx)), int(math.floor(ty)), colour, z, force))
+            return
+        n = int(size) if size is not None else max(1, int(round(self.k)))
+        x0 = int(math.floor(tx * self.k - n / 2 + 0.5))
+        y0 = int(math.floor(ty * self.k - n / 2 + 0.5))
+        for yy in range(y0, y0 + n):
+            for xx in range(x0, x0 + n):
+                self.decals.append((xx, yy, colour, z, force))
 
     def line(self, colour, x0, y0, x1, y1, z, force=False):
         tx0, ty0 = self.tf(x0, y0)
         tx1, ty1 = self.tf(x1, y1)
+        if self.k != 1.0:
+            tx0, ty0, tx1, ty1 = tx0 * self.k, ty0 * self.k, tx1 * self.k, ty1 * self.k
         n = int(max(abs(tx1 - tx0), abs(ty1 - ty0))) + 1
         seen = set()
         for i in range(n + 1):
@@ -323,9 +367,12 @@ class Rig:
         base = np.zeros((h, w), int)
         for i, p in enumerate(self.prims):
             base[own == i] = p.mat.base
-        padded = np.pad(own, 1, constant_values=-1)
-        for dx, dy in ((0, -1), (-1, -1)):
-            nb = padded[1 + dy:1 + dy + h, 1 + dx:1 + dx + w]
+        reach = max(1, int(round(self.k)))  # the contact shadow is as deep as one design pixel
+        padded = np.pad(own, reach, constant_values=-1)
+        offs = ((0, -1), (-1, -1)) if reach == 1 else tuple((dx, dy) for d in range(1, reach + 1)
+                                                            for dx, dy in ((0, -d), (-d, -d)))
+        for dx, dy in offs:
+            nb = padded[reach + dy:reach + dy + h, reach + dx:reach + dx + w]
             for y, x in zip(*np.nonzero((own >= 0) & (nb >= 0) & (nb != own))):
                 a, b = self.prims[own[y, x]], self.prims[nb[y, x]]
                 if b.cast and a.recv and b.z > a.z and a.grp != b.grp:
@@ -365,19 +412,128 @@ class Rig:
         return img
 
 
+# ---------------------------------------------------------------- surface textures (k > 1 only)
+def _h(a, b, salt=0):
+    """A deterministic hash of integer arrays to [0, 1)."""
+    x = (a.astype(np.int64) * 73856093) ^ (b.astype(np.int64) * 19349663) ^ (salt * 83492791)
+    x = (x ^ (x >> 13)) * 1274126177
+    return ((x ^ (x >> 16)) & 0xFFFF) / 65536.0
+
+
+def texture(kind, U, V, mask, lvl, base, nlev):
+    """Surface detail in a part's own coordinates (U across, V along, in output pixels), so it moves
+    with the part from frame to frame. Returns the part's levels with the texture marked in: a strand,
+    crack or fold is one ramp step darker; a glint one lighter. Only where the part is drawn."""
+    ys, xs = np.nonzero(mask)
+    if len(ys) == 0:
+        return lvl
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    U = U[y0:y1, x0:x1]
+    V = V[y0:y1, x0:x1]
+    L = lvl[y0:y1, x0:x1].copy()
+    m = mask[y0:y1, x0:x1]
+    Ui, Vi = np.floor(U).astype(np.int64), np.floor(V).astype(np.int64)
+    dark = np.zeros(m.shape, bool)
+    light = np.zeros(m.shape, bool)
+    if kind in ("fur", "fur_fine"):
+        cw = 3 if kind == "fur" else 2
+        sl = np.floor(U + V * 0.18).astype(np.int64)  # strands lean a little
+        col = np.floor_divide(sl, cw)
+        xin = sl - col * cw
+        hc = _h(col, col * 0 + 7)
+        ln = 4 + np.floor(hc * 5)
+        vs = V + hc * ln
+        seg = np.floor(vs / ln)
+        t = vs - seg * ln
+        hs = _h(col, seg.astype(np.int64), 1)
+        on = (xin == np.floor(hs * cw)) & (t >= 1.0) & (t < ln - 1.0 - np.floor(hs * 2.0))
+        dark = on & (_h(col, seg.astype(np.int64), 2) < 0.5)
+        light = on & (_h(col, seg.astype(np.int64), 3) < 0.34)
+        dark &= L >= base
+        light &= L == base - 1
+    elif kind == "hide":
+        col, row = np.floor_divide(Ui, 6), np.floor_divide(Vi, 5)
+        hs = _h(col, row, 4)
+        xin, yin = Ui - col * 6, Vi - row * 5
+        dark = (yin == np.floor(hs * 4)) & (xin >= np.floor(_h(col, row, 5) * 3)) & \
+               (xin < np.floor(_h(col, row, 5) * 3) + 2 + np.floor(hs * 2)) & (_h(col, row, 6) < 0.45)
+        dark &= L >= base
+    elif kind == "scale":
+        row = np.floor_divide(Vi, 4)
+        sh = (row % 2) * 3
+        col = np.floor_divide(Ui + sh, 6)
+        xin, yin = Ui + sh - col * 6, Vi - row * 4
+        dark = ((yin == 3) & (xin >= 1) & (xin <= 4)) | ((yin == 2) & ((xin == 0) | (xin == 5)))
+        light = (yin == 0) & (xin >= 2) & (xin <= 3)
+        dark &= L >= base - 1
+        light &= L >= base
+    elif kind in ("stone", "ice"):
+        cs = 9 if kind == "stone" else 11
+        cx, cy = np.floor_divide(Ui, cs), np.floor_divide(Vi, cs)
+        d1 = np.full(m.shape, 1e9)
+        d2 = np.full(m.shape, 1e9)
+        i1 = np.zeros(m.shape, np.int64)
+        for oy in (-1, 0, 1):
+            for ox in (-1, 0, 1):
+                gx, gy = cx + ox, cy + oy
+                sx = (gx + _h(gx, gy, 8)) * cs
+                sy = (gy + _h(gx, gy, 9)) * cs
+                d = np.hypot(U - sx, V - sy)
+                closer = d < d1
+                d2 = np.where(closer, d1, np.minimum(d2, d))
+                i1 = np.where(closer, gx * 1000 + gy, i1)
+                d1 = np.where(closer, d, d1)
+        edge = (d2 - d1) < 1.0
+        keep = _h(i1, i1 * 0 + 3, 10) < (0.55 if kind == "stone" else 0.4)
+        if kind == "stone":
+            dark = edge & keep & (L >= base - 1)
+        else:
+            light = edge & keep & (L >= base)
+            dark = edge & keep & (L == base - 1)
+    elif kind in ("cloth", "bark"):
+        sp = 6 if kind == "cloth" else 4
+        col = np.floor_divide(Ui, sp)
+        xin = Ui - col * sp
+        hc = _h(col, col * 0 + 11, 12)
+        fx = np.floor(hc * (sp - 2)).astype(np.int64) + 1
+        if kind == "cloth":
+            start = np.floor(_h(col, col * 0, 13) * 6.0)
+            dark = (xin == fx) & (V >= start) & (hc < 0.8)
+            light = (xin == fx - 1) & (V >= start + 2) & (hc < 0.8)
+            dark &= L >= base - 1
+            light &= L == base
+        else:  # bark and wood: broken vertical grain
+            seg = np.floor((V + hc * 7) / 7)
+            dark = (xin == fx) & (_h(col, seg.astype(np.int64), 14) < 0.7) & ((V + hc * 7) - seg * 7 < 5.5)
+            dark &= L >= base - 1
+    elif kind == "feather":
+        row = np.floor_divide(Vi, 5)
+        sh = (row % 2) * 4
+        col = np.floor_divide(Ui + sh, 8)
+        xin, yin = Ui + sh - col * 8, Vi - row * 5
+        dark = (yin == 4) & (xin >= 1) | ((xin == 0) & (yin >= 1))
+        dark &= L >= base
+    lo, hi_ = 0, nlev - 1
+    L = np.where(m & dark, np.maximum(L - 1, lo), L)
+    L = np.where(m & light & ~dark, np.minimum(L + 1, hi_), L)
+    out = lvl.copy()
+    out[y0:y1, x0:x1] = L
+    return out
+
+
 def _clean(img, inside):
     """Orphans: an inside pixel whose four neighbours share one other colour takes it."""
     h, w = inside.shape
     code = (img[..., 0].astype(int) << 16) | (img[..., 1].astype(int) << 8) | img[..., 2].astype(int)
     code = np.where(inside, code, -1)
     out = img.copy()
-    for y in range(1, h - 1):
-        for x in range(1, w - 1):
-            if not inside[y, x]:
-                continue
-            n = (code[y - 1, x], code[y + 1, x], code[y, x - 1], code[y, x + 1])
-            if n[0] >= 0 and n[0] == n[1] == n[2] == n[3] and n[0] != code[y, x]:
-                out[y, x] = img[y - 1, x]
+    if h < 3 or w < 3:
+        return out
+    c = code[1:-1, 1:-1]
+    up, dn, lf, rt = code[:-2, 1:-1], code[2:, 1:-1], code[1:-1, :-2], code[1:-1, 2:]
+    sel = inside[1:-1, 1:-1] & (up >= 0) & (up == dn) & (dn == lf) & (lf == rt) & (up != c)
+    inner = out[1:-1, 1:-1]
+    inner[sel] = img[:-2, 1:-1][sel]
     return out
 
 
