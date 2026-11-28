@@ -66,6 +66,7 @@ var _boss_line: Label                    # under the boss bar: tolls, Reeling, t
 var _boss_state: Dictionary = {}         # the last boss_state: {monster, state, until}
 var _oath: Dictionary = {}               # the Oath's break window: {monster, points, tick}
 var _rift_meters: RiftMeters = null      # the Forsworn Curse and the miner's lamp (T-135)
+var _lord_banner_ms: int = -100000       # when a lord's waking took the banner
 var _clock: Control
 var _clock_hand: TextureRect
 var _clock_text: Label
@@ -656,14 +657,14 @@ static func boss_line(sim: Sim, boss: Monster, state: Dictionary, oath: Dictiona
 	if boss.role == "lord":
 		var meta := Content.lord(Content.lord_of_monster(boss.kind))
 		if boss.l_reeling > 0:
-			parts.append("REELING %ds: IT TAKES 150%%" % ceili(boss.l_reeling / 30.0))
+			parts.append("REELING %dS" % ceili(boss.l_reeling / 30.0))
 			colour = UiKit.VENOM
 		if boss.l_outside > 0:
 			var leash := int(meta.get("leash", 300))
-			parts.append("OUT OF ITS ARENA: IT HEALS IN %ds" % ceili(maxi(0, leash - boss.l_outside) / 30.0))
+			parts.append("LEASH %dS" % ceili(maxi(0, leash - boss.l_outside) / 30.0))
 			colour = UiKit.SIGNAL
 		var cap := int((meta.get("tolls", {}) as Dictionary).get("cap", 40))
-		parts.append("TOLLS %d%% OF %d%%" % [boss.l_tolls, cap])
+		parts.append("TOLLS %d/%d%%" % [boss.l_tolls, cap])
 		if boss.l_first_hit >= 0:
 			var left := int(meta.get("enrage", 12600)) - (sim.tick - boss.l_first_hit)
 			parts.append("ENRAGED" if left <= 0 else "ENRAGE " + UiKit.clock(left))
@@ -873,8 +874,14 @@ func _on_m4_moment(sim: Sim, kind: String, e: Dictionary) -> void:
 		"lord_wake":
 			var lord := Content.lord(String(e.get("lord", "")))
 			var writ := bool(e.get("writ", false))
+			_lord_banner_ms = Time.get_ticks_msec()
 			_show_banner("", ("THE PARTY HOLDS ITS WRIT: WHAT IT DROPS IS YOURS" if writ else "NO WRIT: THE GUILD SEIZES WHAT IT DROPS AT THE GATE"),
-					5.0, "%s WAKES" % String(lord.get("name", e.get("lord", "A LORD"))).to_upper())
+					4.5, "%s WAKES" % String(lord.get("name", e.get("lord", "A LORD"))).to_upper())
+			if sim.tick < 90:
+				# The floor's objective, after the waking.
+				get_tree().create_timer(5.2).timeout.connect(func() -> void:
+					if is_inside_tree() and driver != null and driver.sim != null:
+						_show_objective(driver.sim, true))
 		"lord_leave":
 			var name := String(Content.lord(String(e.get("lord", ""))).get("name", "THE LORD")).to_upper()
 			match String(e.get("why", "")):
@@ -1018,7 +1025,9 @@ func _show_gathering() -> void:
 
 
 ## A Bell descent's first moment: the floor's name and what to do on it, for every player, every time.
-func _show_objective(sim: Sim) -> void:
+func _show_objective(sim: Sim, force: bool = false) -> void:
+	if not force and Time.get_ticks_msec() - _lord_banner_ms < 5000:
+		return             # a lord's waking has the screen; the objective follows it
 	var portal: Variant = sim.layout.get("portal")
 	var line := "SURVIVE UNTIL THE FLOOR CLOSES AT NOONFALL"
 	if portal is Dictionary and bool((portal as Dictionary).get("open", false)):

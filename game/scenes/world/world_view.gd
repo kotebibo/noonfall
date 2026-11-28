@@ -965,7 +965,6 @@ func _on_lord_rise(e: Dictionary, s: Sim) -> void:
 		var roar := Cues.boss_sound(m.kind, "roar")
 		if not roar.is_empty():
 			sound.play_at(roar, latest_pos(id))
-		fx.text(String(m.def.get("name", m.kind)).to_lower() + " wakes", latest_pos(id) + over_head(id, 40.0), Pal.SIGNAL, clock, true, 2.4)
 		_begin_fight(m)
 
 
