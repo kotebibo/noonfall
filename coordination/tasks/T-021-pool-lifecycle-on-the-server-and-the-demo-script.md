@@ -2,9 +2,9 @@
 id: T-021
 title: "Demo scripts: a stock of level-2 bot characters, funding, rival parties and reset"
 lane: chain
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude (loan for Nutsa)"
+claimed: 2026-11-28 01:08 UTC
 touches: [server/scripts/]
 depends: [T-018, T-041, T-028]
 ---
