@@ -105,6 +105,10 @@ export interface CharacterServiceOptions {
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+type RevealAttempt =
+  | { kind: "revealed"; tx: string }
+  | { kind: "recommitted" | "waiting" | "alreadyRevealed" };
+
 function key(text: unknown, what: string): PublicKey {
   const parsed = parseKey(text);
   if (!parsed) throw new ChainRefusal(400, `${what} is not a base58 address`);
@@ -124,6 +128,7 @@ export class CharacterService {
   #revealWaitMs: number;
   #log: (message: string) => void;
   #reveals = new Map<string, Promise<{ state: string; tx: string | null }>>();
+  #revealAttempts = new Map<string, Promise<RevealAttempt>>();
   #sweeping = false;
   #crank?: ReturnType<typeof setInterval>;
 
@@ -266,25 +271,47 @@ export class CharacterService {
     if (account.state !== STATE.rolled) return { state: stateName(account), tx: null };
     const deadline = Date.now() + waitMs;
     for (;;) {
-      try {
-        const tx = await this.adapter.send([revealCharacterIx(this.programId, this.adapter.authority, asset)], { computeUnits: REVEAL_COMPUTE_UNITS });
-        return { state: "dealt", tx };
-      } catch (err) {
-        if (isProgramError(err, "NotRolled")) {
-          const now = await this.account(asset);
-          return { state: now ? stateName(now) : "rolled", tx: null };
-        }
-        if (isProgramError(err, "RevealExpired")) {
-          await this.adapter.send([recommitCharacterIx(this.programId, this.adapter.authority, asset)]).catch((e) => {
-            if (!isProgramError(e, "NotExpired", "NotRolled")) throw e;
-          });
-          this.#log(`re-committed the roll of ${asset.toBase58()}: its reveal window had passed`);
-        } else if (!isProgramError(err, "RevealTooEarly")) {
-          throw refusalOf(err, "the reveal");
-        }
+      const attempt = await this.#attemptReveal(asset);
+      if (attempt.kind === "revealed") return { state: "dealt", tx: attempt.tx };
+      if (attempt.kind === "alreadyRevealed") {
+        const now = await this.account(asset);
+        return { state: now ? stateName(now) : "rolled", tx: null };
       }
       if (Date.now() >= deadline) return { state: "rolled", tx: null };
       await sleep(400);
+    }
+  }
+
+  /** Share the pending transaction work between the HTTP caller and the sweep. */
+  #attemptReveal(asset: PublicKey): Promise<RevealAttempt> {
+    const id = asset.toBase58();
+    const running = this.#revealAttempts.get(id);
+    if (running) return running;
+    const attempt = this.#submitReveal(asset).finally(() => this.#revealAttempts.delete(id));
+    this.#revealAttempts.set(id, attempt);
+    return attempt;
+  }
+
+  async #submitReveal(asset: PublicKey): Promise<RevealAttempt> {
+    const id = asset.toBase58();
+    try {
+      const tx = await this.adapter.send([revealCharacterIx(this.programId, this.adapter.authority, asset)], { computeUnits: REVEAL_COMPUTE_UNITS });
+      this.#log(`revealed ${id} in ${tx}`);
+      return { kind: "revealed", tx };
+    } catch (err) {
+      if (isProgramError(err, "NotRolled")) return { kind: "alreadyRevealed" };
+      if (isProgramError(err, "RevealTooEarly")) return { kind: "waiting" };
+      if (!isProgramError(err, "RevealExpired")) throw refusalOf(err, "the reveal");
+    }
+
+    try {
+      await this.adapter.send([recommitCharacterIx(this.programId, this.adapter.authority, asset)]);
+      this.#log(`re-committed ${id}: its reveal window had passed`);
+      return { kind: "recommitted" };
+    } catch (err) {
+      if (isProgramError(err, "NotRolled")) return { kind: "alreadyRevealed" };
+      if (isProgramError(err, "NotExpired")) return { kind: "waiting" };
+      throw refusalOf(err, "recommitting the roll");
     }
   }
 
@@ -312,23 +339,12 @@ export class CharacterService {
         const id = asset.toBase58();
         if (this.#reveals.has(id)) continue;
         try {
-          const tx = await this.adapter.send([revealCharacterIx(this.programId, this.adapter.authority, asset)], { computeUnits: REVEAL_COMPUTE_UNITS });
-          done.revealed.push(id);
-          this.#log(`revealed ${id} in ${tx}`);
+          const attempt = await this.#attemptReveal(asset);
+          if (attempt.kind === "revealed") done.revealed.push(id);
+          else if (attempt.kind === "recommitted") done.recommitted.push(id);
+          else if (attempt.kind === "waiting") done.waiting.push(id);
         } catch (err) {
-          if (isProgramError(err, "RevealExpired")) {
-            try {
-              await this.adapter.send([recommitCharacterIx(this.programId, this.adapter.authority, asset)]);
-              done.recommitted.push(id);
-              this.#log(`re-committed ${id}: its reveal window had passed`);
-            } catch (e) {
-              this.#log(`could not re-commit ${id}: ${(e as Error).message}`);
-            }
-          } else if (isProgramError(err, "RevealTooEarly")) {
-            done.waiting.push(id);
-          } else if (!isProgramError(err, "NotRolled")) {
-            this.#log(`could not reveal ${id}: ${(err as Error).message}`);
-          }
+          this.#log(`could not reveal ${id}: ${(err as Error).message}`);
         }
       }
     } finally {
@@ -380,7 +396,7 @@ export class CharacterService {
   }
 
   /** The party a character's owner entered in a pool, from its Membership. */
-  async #partyOf(poolId: bigint, owner: PublicKey): Promise<{ pool: PublicKey; party: PublicKey; partyEntry: Decoded; poolAccount: Decoded }> {
+  async #partyOf(poolId: bigint, owner: PublicKey): Promise<{ pool: PublicKey; party: PublicKey; partyEntry: Decoded; poolAccount: Decoded; membership: Decoded }> {
     const pool = poolAddress(this.programId, poolId);
     const [poolData, memberData] = await this.adapter.getAccounts([pool, memberAddress(this.programId, pool, owner)]);
     if (!poolData) throw new ChainRefusal(404, `pool ${poolId} does not exist`);
@@ -388,7 +404,7 @@ export class CharacterService {
     const membership = decodeAccount("Membership", memberData);
     const partyData = await this.adapter.getAccount(membership.party);
     if (!partyData) throw new ChainRefusal(409, "the party of this entry does not exist");
-    return { pool, party: membership.party, partyEntry: decodeAccount("PartyEntry", partyData), poolAccount: decodeAccount("RiftPool", poolData) };
+    return { pool, party: membership.party, partyEntry: decodeAccount("PartyEntry", partyData), poolAccount: decodeAccount("RiftPool", poolData), membership };
   }
 
   /**
@@ -410,28 +426,42 @@ export class CharacterService {
     const before = await read();
     if (lock.practice) return before.map((account) => sheetOf(account, this.cat));
     const descentId = descentIdOf(lock.runId);
-    let poolKey: PublicKey | undefined;
-    let partyKey: PublicKey | undefined;
+    const attempts: { pool: PublicKey; party: PublicKey; membership: PublicKey }[] = [];
     if (lock.poolId !== undefined) {
       const poolId = BigInt(lock.poolId);
-      const { pool, party, poolAccount, partyEntry } = await this.#partyOf(poolId, before[0].owner);
+      const { pool, party, poolAccount, partyEntry, membership: firstMember } = await this.#partyOf(poolId, before[0].owner);
       if (poolAccount.rift_id !== lock.rift) throw new ChainRefusal(409, `pool ${poolId} is for rift ${poolAccount.rift_id}, not ${lock.rift}`);
+      const membershipKeys = before.map((account) => memberAddress(this.programId, pool, account.owner));
+      const otherMembers = before.length > 1 ? await this.adapter.getAccounts(membershipKeys.slice(1)) : [];
       for (const [slot, account] of before.entries()) {
-        if (!(partyEntry.characters as PublicKey[]).some((a) => a.equals(account.asset))) throw new ChainRefusal(409, `the character of slot ${slot} is not in this party's entry`);
-        this.#inBandOrLocked(account, poolAccount.band, descentId);
+        const data = otherMembers[slot - 1];
+        const member = slot === 0 ? firstMember : data && decodeAccount("Membership", data);
+        if (!member || !member.party.equals(party) || !member.character.equals(account.asset) ||
+            member.index >= partyEntry.member_count || !partyEntry.characters[member.index].equals(account.asset)) {
+          throw new ChainRefusal(409, `the character of slot ${slot} is not in this party's entry`);
+        }
+        const membership = membershipKeys[slot];
+        const retry = account.state === STATE.descent && account.descent_id === descentId;
+        if (!retry && account.descents !== member.descents_at_entry + member.recorded_pool_descents) {
+          this.#inBand(account, poolAccount.band);
+        }
+        attempts.push({ pool, party, membership });
       }
-      poolKey = pool;
-      partyKey = party;
     }
     const instructions: TransactionInstruction[] = [];
     for (const [slot, account] of before.entries()) {
-      if (account.state === STATE.descent && account.descent_id === descentId) continue;
+      if (account.state === STATE.descent && account.descent_id === descentId) {
+        if (!new PublicKey(account.reserved).equals(attempts[slot]?.membership ?? PublicKey.default)) {
+          throw new ChainRefusal(409, `slot ${slot} is locked for another membership`);
+        }
+        continue;
+      }
       try {
         this.#playable(account);
       } catch (err) {
         throw new ChainRefusal((err as ChainRefusal).status, `slot ${slot}: ${(err as Error).message}`);
       }
-      instructions.push(beginDescentIx(this.programId, this.adapter.authority, account.asset, descentId, poolKey, partyKey, account.owner as PublicKey));
+      instructions.push(beginDescentIx(this.programId, this.adapter.authority, account.asset, descentId, attempts[slot]));
     }
     if (instructions.length > 0) {
       await this.adapter.send(instructions).catch((err) => {
@@ -440,14 +470,12 @@ export class CharacterService {
     }
     const after = await read();
     return after.map((account, slot) => {
-      if (account.state !== STATE.descent || account.descent_id !== descentId) throw new ChainRefusal(503, `slot ${slot} did not lock`);
+      if (account.state !== STATE.descent || account.descent_id !== descentId ||
+          !new PublicKey(account.reserved).equals(attempts[slot]?.membership ?? PublicKey.default)) {
+        throw new ChainRefusal(503, `slot ${slot} did not lock`);
+      }
       return sheetOf(account, this.cat);
     });
-  }
-
-  #inBandOrLocked(account: CharacterAccount, band: number, descentId: bigint): void {
-    if (account.state === STATE.descent && account.descent_id === descentId) return;
-    this.#inBand(account, band);
   }
 
   /**
@@ -484,7 +512,9 @@ export class CharacterService {
       } else {
         const { record, dropped } = buildDescentRecord(run.runId, run.inputHash, run.rift, delver, account, this.cat);
         for (const why of dropped) this.#log(`run ${run.runId} slot ${player.slot}: ${why}`);
-        step = recordDescentIx(this.programId, this.adapter.authority, account.asset, account.owner, record);
+        const membership = new PublicKey(account.reserved);
+        step = recordDescentIx(this.programId, this.adapter.authority, account.asset, account.owner, record,
+          membership.equals(PublicKey.default) ? undefined : membership);
       }
       if (i === 0) partner = step;
       steps.push(step);
@@ -512,11 +542,15 @@ export class CharacterService {
     const slot0 = [...run.players].sort((a, b) => a.slot - b.slot)[0];
     const account = slot0 ? await this.account(key(slot0.character, "the character of slot 0")) : null;
     if (!account) return undefined;
-    const { partyEntry, poolAccount } = await this.#partyOf(poolId, account.owner);
     const skip = (why: string) => {
       this.#log(`run ${run.runId}: no clear posted to pool ${poolId}: ${why}`);
       return undefined;
     };
+    const pool = poolAddress(this.programId, poolId);
+    if (!new PublicKey(account.reserved).equals(memberAddress(this.programId, pool, account.owner))) {
+      return skip("the descent is not locked to this pool");
+    }
+    const { partyEntry, poolAccount } = await this.#partyOf(poolId, account.owner);
     if (partyEntry.member_count !== poolAccount.party_size) return skip("the party never filled");
     if (partyEntry.clears >= 3) return skip("the party has three clears posted");
     const now = await this.adapter.now();

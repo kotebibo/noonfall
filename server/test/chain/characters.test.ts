@@ -149,21 +149,19 @@ test("roll, reveal, class and train over HTTP: each view matches the account", a
     assert.equal((await call("POST", `/api/characters/${asset}/train`, { spend: { BON: 0 } })).status, 400);
     assert.equal((await call("POST", `/api/characters/${asset}/train`, { spend: { BON: 1.5 } })).status, 400);
     assert.equal((await call("POST", `/api/characters/${asset}/train`, { spend: [] })).status, 400);
-    assert.equal((await call("POST", `/api/characters/${asset}/train`, { spend: { BON: 4 } })).status, 409, "40 bp of 30");
     const before = (await call("GET", `/api/characters/${asset}`)).body;
-    // The deal is random: train a 10 bp stat the race leaves room for (BON first), so a race
-    // whose BON ceiling is within three points of the roll does not make this test fail.
-    const cat = catalogue();
-    const race = cat.raceById.get(before.race)!;
-    const code = ["BON", "STR", "END", "AGI"].find((c) => cat.statByCode.get(c)!.bp === 10 && (race.ceilings[c] ?? 255) - before.stats[c] >= 3)!;
-    const train = await call("POST", `/api/characters/${asset}/train`, { spend: { [code]: 3 } });
+    // A legal roll can leave BON close to its race ceiling. Choose enough headroom to test BP.
+    const race = catalogue().raceById.get(before.race)!;
+    const stat = catalogue().stats.find(({ code, bp }) => bp === 10 && before.stats[code] + 4 <= (race.ceilings[code] ?? 255))!.code;
+    assert.equal((await call("POST", `/api/characters/${asset}/train`, { spend: { [stat]: 4 } })).status, 409, "40 bp of 30");
+    const train = await call("POST", `/api/characters/${asset}/train`, { spend: { [stat]: 3 } });
     assert.equal(train.status, 200);
     await signAndSend(w.fake, train.body.transaction, owner);
     view = (await call("GET", `/api/characters/${asset}`)).body;
-    assert.equal(view.stats[code], before.stats[code] + 3);
+    assert.equal(view.stats[stat], before.stats[stat] + 3);
     assert.equal(view.trainingUnspent, 0);
     assert.equal(view.trainingSpent, 30);
-    assert.equal(view.sheet.stats[code], view.stats[code]);
+    assert.equal(view.sheet.stats[stat], view.stats[stat]);
     assert.deepEqual(view.essences, [
       { slot: 0, id: "goblin", colour: "green", grade: 9, rated: 9 },
       { slot: 1, id: "razorhound", colour: "red", grade: 9, rated: 9 },
@@ -207,6 +205,32 @@ test("the sweep reveals every roll, and re-commits one whose window has passed",
   assert.equal((await w.svc.view(first)).roll.recommits, 1);
   assert.equal((await w.svc.view(second)).state, "dealt");
   assert.deepEqual(await w.svc.sweep(), { revealed: [], recommitted: [], waiting: [] });
+});
+
+test("a reveal call shares the transaction already started by the sweep", async (t) => {
+  const w = world();
+  const asset = await character(w, funded(w.fake), "rolled");
+  w.fake.advanceSlots(3);
+  const send = w.fake.send.bind(w.fake);
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const submitted = t.mock.method(w.fake, "send", async (...args: Parameters<typeof w.fake.send>) => {
+    started.resolve();
+    await release.promise;
+    return send(...args);
+  });
+
+  const sweep = w.svc.sweep();
+  await started.promise;
+  const reveal = w.svc.reveal(asset);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  release.resolve();
+  const [swept, result] = await Promise.all([sweep, reveal]);
+
+  assert.equal(submitted.mock.callCount(), 1);
+  assert.deepEqual(swept, { revealed: [asset], recommitted: [], waiting: [] });
+  assert.equal(result.state, "dealt");
+  assert.equal(typeof result.tx, "string");
 });
 
 test("a reveal asked for after the window re-commits and then deals", async () => {

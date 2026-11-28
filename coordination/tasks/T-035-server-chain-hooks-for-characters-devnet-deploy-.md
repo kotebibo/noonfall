@@ -3,8 +3,8 @@ id: T-035
 title: "Server chain hooks for characters: devnet deploy, sessions, the character view, transactions, the reveal crank, the descent calls"
 lane: chain
 status: review
-owner: "Konstantine+claude (loan for Nutsa)"
-claimed: 2026-11-27 22:51 UTC
+owner: "nutsa"
+claimed: 2026-11-28 00:39 UTC
 touches: [server/src/chain/, server/test/chain/, server/scripts/]
 depends: [T-031]
 ---
@@ -25,3 +25,6 @@ Meets C5 (the chain routes and the hooks seam), C9 (sheetOf) and C10. Devnet dep
   - Readings of C5 where it left a choice (no other lane changes): the view's `stats` holds all 37 codes, zeros too ("...": 0); the view adds `rolledTs`; `descent.id` is the run id; a death cause of 0 reads `unknown` and a hazard `hazard_<n>`; the metadata name is `Unrevealed delver` until the class is chosen (the Core asset keeps that name until choose_class); the portrait route serves the sealed door also when the portrait file is not drawn yet; reveal answers 404 before the roll's account exists (the sweep reveals it within 10 s); a name is trimmed of surrounding spaces; Mender and Caster are a 400. `onRunVerified` sends `post_clear` in one transaction with slot 0's record so a retry never posts a clear twice, never sends what the program refuses for ever (a first kill already set, a taken slot, an unknown id; the level comes from the XP table), and abandons a delver the re-run did not report.
   - CR-004 (C5): `roomPool(code)` in the seam so net can band-check and lock pool rooms, and `/api/guest` routed to the chain handler. CR-001: chain ticked; the route is in.
 - 2026-11-27 23:40 UTC: Merged chain/T-030-characters again (T-031 reveal and the deal, T-032 class and train, T-033 descents). idl.test.ts now binds every instruction and account: the server's builders match the IDL, after two fixes (reveal_character's payer is not `mut`; PartyEntry.characters was appended after `bump`). Mender and Caster are accepted (CR-003, MAX_CLASS 5). The fake chain deals with the real deal port (deal.ts) instead of a stand-in. `test/chain/seam.test.ts` runs rooms through net's own createApp with the hooks and no injected seam. Still to come from T-034: Membership.character, ClearParams.descent_id and the character account on enter_party / join_party (the builders send it already; the IDL test skips that one account until it appears). My request was renumbered CR-004 (main took CR-002 for the hotbar).
+- 2026-11-28 00:23 UTC: nutsa took the independent reveal-crank follow-up on this loan branch. It shares in-flight reveal work between the HTTP route and sweep. The devnet demonstration and pool account alignment remain gated.
+- 2026-11-28 00:26 UTC: nutsa verified the reveal fix on this loan branch. The API caller and sweep share pending reveal and recommit work per character. The regression saw two sends before the fix and one after it. All 218 server tests and 1442 simulation checks passed. Pool account integration waits for CR-007. The lead integration branch already has the provisional T-034 builder at 04e0cc7. Devnet remains deferred.
+- 2026-11-28 00:42 UTC: nutsa aligned the server hooks and fake with the accepted CR-007 programme and regenerated IDL. Pool starts and retries use the canonical membership; records use the saved lock; voids get no credit. All 219 server tests ran with zero skips, and the 1491 simulation checks passed. The devnet demo remains deferred by the owner.

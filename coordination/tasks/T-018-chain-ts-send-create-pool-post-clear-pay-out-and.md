@@ -3,8 +3,8 @@ id: T-018
 title: "Pools on devnet from the server: create_pool, entries with character accounts, post_clear, pay_out, close_pool, settlement"
 lane: chain
 status: review
-owner: "Konstantine+claude (loan for Nutsa)"
-claimed: 2026-11-27 23:12 UTC
+owner: "nutsa"
+claimed: 2026-11-28 00:39 UTC
 touches: [server/src/chain/, server/test/chain/]
 depends: [T-004, T-034, T-035]
 ---
@@ -24,3 +24,6 @@ Meets C5 (pool routes) and C6. The server signs with the authority keypair and d
   - `server/scripts/pool-lifecycle.ts --fake` runs a pool from creation to an exact-sum close in memory and prints every transaction (650,000,000 staked, 590,000,000 paid, 60,000,000 rake), then settles again and pays nobody. `--url` takes a local validator; it refuses devnet, because its members reach level 2 by a descent the script records itself (test clusters only).
   - Not run on a real program here: `solana-test-validator` cannot start on this Windows machine without the symlink privilege (Developer Mode), and the litesvm npm package has no Windows binary. The program has only roll_character so far (T-030); `server/scripts/character-e2e.ts` is the T-035 run for a machine with a validator.
   - The layouts PartyEntry.characters, Membership.character and ClearParams.descent_id are the server's reading of C6 until T-034 ships; idl.test.ts will hold them to the IDL then.
+- 2026-11-28 00:42 UTC: nutsa verified class-1 create, entry and join accounts, ranked clear and retry, and exact-sum payout and refund via the server on chain/T-035-server-hooks. The local fake-chain tests are green. Devnet acceptance remains deferred with T-035.
+- 2026-11-28 00:46 UTC: PR #27 passes the local pool hooks and settlement tests. Live relay pool attribution remains gated by CR-004: main does not pass the room pool ID to beginDescent or run metadata. Net has the handoff. The devnet acceptance test is deferred.
+- 2026-11-28 00:51 UTC: After fetching 3113005, confirmed that lead/m1-local-e2e already has the net CR-004 implementation at 109d7ec. Reuse it after net review and integrate with the updated CR-007 builders. The lead local demonstration used the fake and the earlier IDL. Devnet remains deferred.

@@ -9,6 +9,8 @@ opened: 2026-11-27 23:28 UTC
 
 ## What should change
 
+CR-007 and the lead's C6 amendment on main `362e8c9` supersede the attempt counter in points 2 and 3 below. The optional membership at begin in point 1 still applies.
+
 Reading chosen for the amended begin_descent rule (main 22bdca7), built on chain/T-030-characters, T-034.
 
 1. Accounts. To compare Character.descents with the descents recorded in Membership at entry, begin_descent needs the Membership: a pool attempt now passes pool, party AND membership (PDA ['member', pool, owner]) as Anchor optional accounts (the program id in a slot means none). Any one or two of the three without the others, a membership of another party or character, or a party without this character: NotPartyCharacter. C6's accounts column should read 'authority, config, character; for a pool attempt also the pool, the party and the member's Membership'.

@@ -158,9 +158,6 @@ pub struct PartyEntry {
     pub characters: [Pubkey; MAX_PARTY_SIZE],
     /// The descent id (the run id) of the best clear.
     pub best_descent_id: u64,
-    /// Pool attempts begun by each member (slot order): `begin_descent` with this pool and party.
-    /// Kept per member, so the one attempt of a party of three counts once for each of them.
-    pub attempts_begun: [u8; MAX_PARTY_SIZE],
 }
 
 impl PartyEntry {
@@ -244,9 +241,10 @@ pub struct Membership {
     pub bump: u8,
     /// The character the wallet entered with (appended after `bump`).
     pub character: Pubkey,
-    /// `Character::descents` when it entered. While the character's descents are exactly this
-    /// plus its attempts begun in the party, it has grown only inside this pool (C6, canon 11).
+    /// `Character::descents` when it entered.
     pub descents_at_entry: u16,
+    /// Descents credited to this membership by a matching `record_descent` (C6, CR-007).
+    pub recorded_pool_descents: u16,
 }
 
 #[event]
@@ -411,7 +409,8 @@ pub struct Character {
     pub death_cause: u16,
     /// 407
     pub bump: u8,
-    /// 408: zero; room for later fields without a resize.
+    /// 408: the active pool membership address (C6, CR-007), or zero without a pool lock.
+    /// Uses the reserved bytes so existing character offsets and rent stay the same.
     pub reserved: [u8; 32],
 }
 
@@ -460,9 +459,22 @@ pub fn level_for(xp: u32) -> u8 {
 }
 
 impl Character {
+    /// Binds the run id to the checked pool membership, or zero for an ordinary descent.
+    pub fn lock(&mut self, descent_id: u64, timestamp: i64, membership: Pubkey) {
+        self.state = STATE_DESCENT;
+        self.descent_id = descent_id;
+        self.descent_ts = timestamp;
+        self.reserved = membership.to_bytes();
+    }
+
+    pub fn descent_membership(&self) -> Pubkey {
+        Pubkey::new_from_array(self.reserved)
+    }
+
     /// Clears the descent lock.
     pub fn unlock(&mut self) {
         self.descent_id = 0;
+        self.reserved = [0; 32];
     }
 }
 

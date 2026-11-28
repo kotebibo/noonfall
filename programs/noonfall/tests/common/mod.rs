@@ -636,7 +636,7 @@ impl World {
         self.begin_as(&authority, asset, None, descent_id)
     }
 
-    pub fn record_ix(&self, signer: &Pubkey, asset: &Pubkey, record: DescentRecord) -> Instruction {
+    pub fn record_ix(&self, signer: &Pubkey, asset: &Pubkey, record: DescentRecord, membership: Option<Pubkey>) -> Instruction {
         let owner = self.character(asset).owner;
         Instruction::new_with_bytes(
             noonfall::id(),
@@ -646,19 +646,26 @@ impl World {
                 config: self.config,
                 character: character_pda(asset),
                 wallet_record: wallet_pda(&owner),
+                membership,
             }
             .to_account_metas(None),
         )
     }
 
     pub fn record_as(&mut self, signer: &Keypair, asset: &Pubkey, record: DescentRecord) -> Sent {
-        let i = self.record_ix(&signer.pubkey(), asset, record);
+        let i = self.record_ix(&signer.pubkey(), asset, record, None);
         self.send_as(i, signer)
     }
 
     pub fn record(&mut self, asset: &Pubkey, record: DescentRecord) -> Sent {
         let authority = self.authority.insecure_clone();
         self.record_as(&authority, asset, record)
+    }
+
+    pub fn record_pool(&mut self, asset: &Pubkey, pool_id: u64, record: DescentRecord) -> Sent {
+        let membership = member_pda(pool_id, &self.character(asset).owner);
+        let i = self.record_ix(&self.authority.pubkey(), asset, record, Some(membership));
+        self.send_as_authority(i)
     }
 
     pub fn abandon_as(&mut self, signer: &Keypair, asset: &Pubkey) -> Sent {

@@ -23,6 +23,11 @@ fn hoarfang(slot: u8) -> EssenceIn {
     EssenceIn { slot, id: 5, grade: 8, rated: 6, colour: 13 }
 }
 
+fn recorded_pool_descents(w: &World, pool_id: u64, owner: &Keypair) -> u16 {
+    let membership: Membership = w.account(&member_pda(pool_id, &owner.pubkey()));
+    membership.recorded_pool_descents
+}
+
 #[test]
 fn an_entry_takes_the_members_own_living_character() {
     let mut w = World::new();
@@ -36,9 +41,9 @@ fn an_entry_takes_the_members_own_living_character() {
     let party = w.party(POOL, 1);
     assert_eq!(party.characters[..2], [ana_asset, ben_asset], "characters in slot order");
     assert_eq!(party.characters[2..], [Pubkey::default(); 3]);
-    assert_eq!(party.attempts_begun, [0; 5]);
     let m: Membership = w.account(&member_pda(POOL, &ben.pubkey()));
     assert_eq!((m.party, m.index, m.character, m.descents_at_entry), (party_pda(POOL, 1), 1, ben_asset, 1));
+    assert_eq!(m.recorded_pool_descents, 0);
     // The entry stakes as before.
     assert_eq!(w.pool(POOL).total_lamports, 2 * ENTRY);
 }
@@ -164,9 +169,12 @@ fn a_character_that_grew_only_in_this_partys_attempts_keeps_its_place() {
     let logs = w.begin_ix_sent(&a, attempt, 0x0101).unwrap();
     assert_eq!(events(&logs), 1, "DescentBegun");
     w.begin_ix_sent(&b, attempt, 0x0101).unwrap();
-    assert_eq!(w.party(POOL, 1).attempts_begun[..2], [1, 1], "one attempt counts once for each member");
-    w.record(&a, DescentRecord { essences: vec![hoarfang(1)], ..descent(0x0101, 6, 3) }).unwrap();
-    w.record(&b, descent(0x0101, 0, 2)).unwrap();
+    assert_eq!(recorded_pool_descents(&w, POOL, &ana), 0);
+    assert_eq!(recorded_pool_descents(&w, POOL, &ben), 0);
+    w.record_pool(&a, POOL, DescentRecord { essences: vec![hoarfang(1)], ..descent(0x0101, 6, 3) }).unwrap();
+    assert_eq!(recorded_pool_descents(&w, POOL, &ana), 1);
+    assert_eq!(recorded_pool_descents(&w, POOL, &ben), 0);
+    w.record_pool(&b, POOL, descent(0x0101, 0, 2)).unwrap();
     let authority = w.authority.insecure_clone();
     let clear = ClearParams { ticks: 4_500, deaths: 0, attempt: 1, input_hash: [1; 32], state_hash: [2; 32], descent_id: 0x0101 };
     let logs = w.post_clear_as(&authority, POOL, 1, clear).unwrap();
@@ -177,16 +185,17 @@ fn a_character_that_grew_only_in_this_partys_attempts_keeps_its_place() {
     w.begin_ix_sent(&a, attempt, 0x0202).unwrap();
     w.begin_ix_sent(&b, attempt, 0x0202).unwrap();
     // This time she levels past band I's cap.
-    w.record(&a, descent(0x0202, 13, 4)).unwrap();
-    w.record(&b, descent(0x0202, 0, 2)).unwrap();
+    w.record_pool(&a, POOL, descent(0x0202, 13, 4)).unwrap();
+    w.record_pool(&b, POOL, descent(0x0202, 0, 2)).unwrap();
     // Attempt 3: above the cap too, and still hers to play.
     w.begin_ix_sent(&a, attempt, 0x0303).unwrap();
     w.begin_ix_sent(&b, attempt, 0x0303).unwrap();
-    assert_eq!(w.party(POOL, 1).attempts_begun[..2], [3, 3]);
+    assert_eq!(recorded_pool_descents(&w, POOL, &ana), 2);
+    assert_eq!(recorded_pool_descents(&w, POOL, &ben), 2);
     let c = w.character(&a);
     assert_eq!((c.level, c.essences[1].rated, c.state), (4, 6, STATE_DESCENT));
     // But nowhere else: a new band I entry is refused.
-    w.record(&a, descent(0x0303, 0, 4)).unwrap();
+    w.record_pool(&a, POOL, descent(0x0303, 0, 4)).unwrap();
     pool_of_band(&mut w, POOL + 1, 1, 2);
     refused(w.enter(POOL + 1, 1, &ana), NoonfallError::AboveBand);
 }
@@ -210,18 +219,19 @@ fn a_descent_outside_the_pool_brings_the_band_check_back() {
     w.descend(&b, 0, vec![]);
     w.begin_ix_sent(&b, attempt(2), 2).unwrap();
     // ...but from then on every attempt is checked: band II power gained inside an attempt now counts.
-    w.record(&b, DescentRecord { essences: vec![hoarfang(1)], ..descent(2, 0, 2) }).unwrap();
+    w.record_pool(&b, POOL, DescentRecord { essences: vec![hoarfang(1)], ..descent(2, 0, 2) }).unwrap();
     refused(w.begin_ix_sent(&b, attempt(2), 3), NoonfallError::EssenceAboveBand);
 
-    // A void attempt (abandoned) is begun but adds no descent, so the next one is checked too;
-    // a character still inside the band passes it.
-    let (cara, c) = delver(&mut w, 2);
+    // A void earns no credit to offset an outside descent.
+    let (cara, c) = delver(&mut w, 3);
     w.enter(POOL, 3, &cara).unwrap();
     w.begin_ix_sent(&c, attempt(3), 4).unwrap();
     let authority = w.authority.insecure_clone();
     w.abandon_as(&authority, &c).unwrap();
-    w.begin_ix_sent(&c, attempt(3), 5).unwrap();
-    assert_eq!(w.party(POOL, 3).attempts_begun[0], 2);
+    assert_eq!(recorded_pool_descents(&w, POOL, &cara), 0);
+    assert_eq!(w.character(&c).reserved, [0; 32]);
+    w.descend(&c, 13, vec![]);
+    refused(w.begin_ix_sent(&c, attempt(3), 5), NoonfallError::AboveBand);
 }
 
 #[test]
@@ -254,8 +264,24 @@ fn a_pool_attempt_names_the_characters_own_party() {
         i.accounts[slot].pubkey = noonfall::id();
         refused(w.send_as_authority(i), NoonfallError::NotPartyCharacter);
     }
-    assert_eq!(w.party(POOL, 1).attempts_begun, [0; 5], "refused attempts are not counted");
+    assert_eq!(recorded_pool_descents(&w, POOL, &ana), 0);
     w.begin_ix_sent(&a, Some((POOL, 1)), 1).unwrap();
     // A locked character cannot begin another, here or anywhere.
     refused(w.begin_ix_sent(&a, Some((POOL + 1, 1)), 2), NoonfallError::InDescent);
+    let member = member_pda(POOL, &ana.pubkey());
+    assert_eq!(w.character(&a).reserved, member.to_bytes());
+    refused(w.record(&a, descent(1, 0, 2)), NoonfallError::NotPartyCharacter);
+    refused(w.record_pool(&a, POOL + 1, descent(1, 0, 2)), NoonfallError::NotPartyCharacter);
+    refused(w.record_pool(&a, POOL, descent(2, 0, 2)), NoonfallError::WrongDescent);
+    assert_eq!(recorded_pool_descents(&w, POOL, &ana), 0);
+    w.record_pool(&a, POOL, descent(1, 0, 2)).unwrap();
+    assert_eq!(w.character(&a).reserved, [0; 32]);
+    refused(w.record_pool(&a, POOL, descent(1, 0, 2)), NoonfallError::NotInDescent);
+    assert_eq!(recorded_pool_descents(&w, POOL, &ana), 1);
+    assert_eq!(recorded_pool_descents(&w, POOL + 1, &ana), 0);
+
+    w.begin(&a, 3).unwrap();
+    refused(w.record_pool(&a, POOL, descent(3, 0, 2)), NoonfallError::NotPartyCharacter);
+    w.record(&a, descent(3, 0, 2)).unwrap();
+    assert_eq!(recorded_pool_descents(&w, POOL, &ana), 1);
 }

@@ -49,10 +49,12 @@ fn a_descent_locks_the_character_and_its_record_unlocks_it() {
     refused(w.record(&asset, descent(77, 3, 2)), NoonfallError::NotInDescent);
     assert_eq!(w.character(&asset).xp, 3);
 
-    // The 30 bp spend: BON + 3.
-    let bon = c.stats[stat::BON as usize];
-    w.train(&owner, &asset, &[(stat::BON, 3)]).unwrap();
-    assert_eq!(w.character(&asset).stats[stat::BON as usize], bon + 3);
+    // STR costs 10 bp and has no race ceiling, so every dealt character can spend its 30 bp.
+    let strength = c.stats[stat::STR as usize];
+    w.train(&owner, &asset, &[(stat::STR, 3)]).unwrap();
+    let trained = w.character(&asset);
+    assert_eq!(trained.stats[stat::STR as usize], strength + 3);
+    assert_eq!((trained.training_unspent, trained.training_spent), (0, 30));
 
     // Only an alive character is locked.
     let other = w.wallet();
