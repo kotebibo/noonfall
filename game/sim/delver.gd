@@ -186,6 +186,8 @@ var wear_start: Dictionary = {}  # sheet index -> durability at the start (C11 w
 var _relics: Dictionary = {}     # effect -> the worn relic's entry, faded, none broken (recompute)
 var open_chest: int = -1         # the chest being opened (its entity id), or -1
 var open_ticks: int = 0          # Interact held still on it so far
+var pierce_until: int = 0        # Skewer Shot: the next ranged shot before this tick pierces
+var rooted_ticks: int = 0        # Rooted Stance: no knockback, pull or throw while above 0
 var fangs_ticks: int = 0         # Frost Fangs (Rimefox Essence): melee hits Chill while above 0
 var frenzy_ticks: int = 0        # Frenzy (Troll Essence): +15% dealt and taken, -20% recovery, no Guard
 var knit_ticks: int = 0          # Knit Flesh: healing left on its target
@@ -195,6 +197,14 @@ var gear_log: Array[Dictionary] = []   # Rewind (Hollow Mail Essence): {wears, r
 var leech_ticks: int = 0         # Leech Strike left
 var leech_left: int = 0          # its healing left this cast
 var ward_until: int = 0          # Bone Ward: the next hit before this tick is cut by 30%
+var lamp_oil: int = -1           # a miner's lamp's oil (Rift - The Verdigris Shaft); -1: no lamp
+var lamp_open: bool = true       # unshuttered
+var lamp_out: int = 0            # put out by Blackdamp: relit after 30 ticks outside every cloud
+var shutter_ticks: int = 0       # Interact held still to shutter or open it (10)
+var keg_ticks: int = 0           # Interact held still at a keg (30 refill it)
+var rites_run: Array[String] = []    # rites taken in this run (C11 M4 rites)
+var rite_visit: bool = false     # a rite taken on this visit: the other is closed until the delver leaves
+var basin_ticks: int = 0         # Interact held still at the basin
 var forsworn: int = 0            # the Forsworn Curse's stacks (Rift - Sanguine Bastion), 0 to 15
 var fonts_drunk: int = 0         # bit k: the rift's k-th font served this delver
 var font_ticks: int = 0          # Interact held still at a font
@@ -308,6 +318,15 @@ func recompute() -> void:
 		var line: Dictionary = Content.essence(String(e["id"])).get("line", {})
 		for code: String in line:
 			stats[code] = int(stats.get(code, 0)) + int(line[code])
+	# Rites (C9 M4): each held rite's packet adds, outside the race ceilings, the sheet's and this run's.
+	var rites: Array = (sheet.get("rites", []) as Array).duplicate()
+	for rt in rites_run:
+		if not rites.has(rt):
+			rites.append(rt)
+	for rt: Variant in rites:
+		var rp: Dictionary = Content.table("rites").get(String(rt), {}).get("stats", {})
+		for code: String in rp:
+			stats[code] = int(stats.get(code, 0)) + int(rp[code])
 	# Lasting marks (C9 M4): each held mark's packet applies, the sheet's and this run's.
 	var marks: Array = (sheet.get("marks", []) as Array).duplicate()
 	for mk in marks_run:
@@ -460,6 +479,11 @@ func stat(code: String) -> int:
 	return v
 
 
+## True while the delver's lamp gives light: carried, open, oiled and not put out.
+func lamp_lit() -> bool:
+	return lamp_oil > 0 and lamp_open and lamp_out == 0
+
+
 ## The worn relic whose effect is `effect` (relics.json), its primary number faded, or {} when
 ## none is worn or it is broken (Wear and Repair).
 func relic_def(effect: String) -> Dictionary:
@@ -544,6 +568,8 @@ func spend_item(id: String) -> void:
 ## The radius this delver sees by (Light and Hunger): 96 px with a lit torch, 32 without, plus VIS
 ## to +48.
 func light_px() -> int:
+	if lamp_lit():
+		return TORCH_PX + clampi(stat("VIS"), 0, VIS_CAP)   # a lit lamp lights as a torch (96 px)
 	if not torch_lit:
 		return UNLIT_PX + clampi(stat("VIS"), 0, VIS_CAP)
 	# №4471 Moth-Glass Lantern: the torch lights farther, counted with Vision inside the cap.
@@ -733,8 +759,18 @@ func write_state(w: StateWriter) -> void:
 	w.i(key_ticks)
 	w.i(stele_ticks)
 	w.i(forsworn)
+	w.i(rites_run.size())
+	w.i(lamp_oil)
+	w.b(lamp_open)
+	w.i(lamp_out)
+	w.i(shutter_ticks)
+	w.i(keg_ticks)
+	w.b(rite_visit)
+	w.i(basin_ticks)
 	w.i(gear_log.size())
 	w.i(fangs_ticks)
+	w.i(pierce_until)
+	w.i(rooted_ticks)
 	w.i(frenzy_ticks)
 	w.i(knit_ticks)
 	w.i(knit_target)
@@ -839,7 +875,7 @@ func descent_result() -> Dictionary:
 		"idle": idle,
 		"goods": goods() if alive() else [],
 		"marks": marks_run.duplicate(),
-		"rites": [],
+		"rites": rites_run.duplicate(),
 		"rawServed": 0,
 	}
 

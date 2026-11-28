@@ -10,5 +10,29 @@
     "channel": 30,
     "remove": 5,
     "reach": 24
+  },
+  "lodestone": {
+    "solid": 0
+  },
+  "basin": {
+    "channel": 45,
+    "damage": 40,
+    "rite": "quicksilver_draught",
+    "reach": 24
+  },
+  "anvil": {
+    "every": 300,
+    "warning": 36,
+    "damage": 52,
+    "type": "blunt",
+    "rite": "anvil_rite"
+  },
+  "lamp_rack": {
+    "oil": 5400
+  },
+  "oil_keg": {
+    "channel": 30,
+    "reach": 24,
+    "oil": 5400
   }
 }

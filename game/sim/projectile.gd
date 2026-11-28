@@ -25,6 +25,8 @@ var rider_ticks: int = 0
 var kind: String = ""            # the shooter's content id, the cause if it kills
 var hit_class: String = "light"  # a monster's shot: light or heavy (hit-stun and knockback)
 var heavy: bool = false          # a delver's heavy arrow
+var pierce: int = 0              # Skewer Shot: more enemies it passes through after the first
+var pierced: Array[int] = []     # the monsters it has struck
 var opener: bool = false         # loosed from a Stonecloak: critical
 var element: String = ""         # a magic bolt's element (the caster's attuned element), else ""
 var riders: Dictionary = {}      # a skill shot's statuses by the target's role (normal, other)
@@ -68,6 +70,8 @@ static func shot(entity_id: int, m: Monster, atk: Dictionary) -> Projectile:
 
 
 func write_state(w: StateWriter) -> void:
+	w.i(pierce)
+	w.i(pierced.size())
 	w.i(id)
 	w.i(slot)
 	w.i(x)
