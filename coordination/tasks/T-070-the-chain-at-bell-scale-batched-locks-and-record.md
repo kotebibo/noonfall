@@ -2,7 +2,7 @@
 id: T-070
 title: "The chain at Bell scale: batched locks and records, priority fees and a transaction budget"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [server/src/chain/, server/test/chain/]
@@ -21,3 +21,4 @@ At 480 parties a Bell (the Target Audience planning table) the server sends abou
 ## Notes
 
 Milestone M2. Design: Risks row 18, On-chain and Off-chain (costs). Owner: a paid RPC provider and its cost.
+- 2026-11-28 22:49 UTC: moved to net as T-176 (re-split for parallel work: net holds all of server/)

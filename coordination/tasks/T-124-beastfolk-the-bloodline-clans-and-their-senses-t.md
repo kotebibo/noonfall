@@ -6,7 +6,7 @@ status: open
 owner: ""
 claimed: 
 touches: [game/sim/, game/sim/deal.gd, game/data/races.json]
-depends: [T-112, T-083]
+depends: [T-083]
 ---
 
 ## Goal
@@ -21,3 +21,4 @@ Meets C20, C9 M4 and C10 M4's deal v2. deal.gd ports deal v2 (the `bloodline` st
 ## Notes
 
 Milestone M4. Design: Beastfolk, Character Creation (deal v2, written in T-112), C20.
+- 2026-11-29 (lead, re-split for parallel work): T-112 (lead) is done. deal.gd v2 builds against C10 M4 (contract) with its own cases; joins with chain T-164 and net T-165 through docs/vectors/chain/deal_v2.json (P5) when all land (lead's integration check, T-185). Ids fixed by P11: pact_ember_lynx, pact_tar_bear, pact_snow_hare, pact_slate_wolf; senses night_eyes, deep_nose, long_ears, trail.

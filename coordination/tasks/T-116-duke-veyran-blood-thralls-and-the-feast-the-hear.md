@@ -21,3 +21,4 @@ Meets C7 M4. The Duke as sanguine_bastion's variant (a draw mod 100 below 10, th
 ## Notes
 
 Milestone M4. Design: Boss - Duke Veyran, Vampire Essence, Warden and Floor-Lord Essences. Owner: the Vampire's band (T-112 recommends band II, rated 5).
+- 2026-11-29 (lead, re-split for parallel work): Ids fixed by P11 (the art already uses them): duke_veyran with rapier_thrusts, crimson_arc, mist_step, feast and heart, and blood_thrall; essence actives blood_mark, red_thirst and borrowed_blood; boss_state heart (C1 M4). The client draws them meanwhile from C1's events and its fallback; joins at T-185.

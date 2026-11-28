@@ -1,0 +1,25 @@
+---
+id: T-155
+title: "Items carried in (server): the sheet's assets, the lock with items and each record's settlements"
+lane: net
+status: open
+owner: ""
+claimed: 
+touches: [server/src/chain/sheet.ts, server/src/chain/hooks.ts, server/src/chain/fake.ts, server/test/chain/]
+depends: [T-153]
+---
+
+## Goal
+
+Shared goal (with T-154, from T-096): carried items frozen at begin_descent and settled by record_descent. This half: the server. sheetOf lists the item assets a character carries (its loadout from loadoutOf) with their addresses (C9 M3); beginDescent passes them in sheet order; onRunVerified builds thaw, guild and burn entries from the C11 result (out with its owner: thaw; left in remains: burn; carried out by another delver: guild, then releaseItem to the carrier); abandon passes the carried assets; the fake runs the same rules.
+
+## Definition of done
+
+- [ ] Server tests on the fake for each settlement path and the void path
+- [ ] The next descent's sheet shows the city loadout's items (acceptance left from client T-103); fake.ts passes docs/vectors/chain/carried.json once committed
+
+## Notes
+
+- Builds against C6 M3 (contract) with server/src/chain/fake.ts, the in-memory program that net extends from the contract while chain writes the Rust, kept in step by docs/vectors/chain/carried.json once chain commits it (parallel work amendment, P2); joins with T-154 (chain, program) when both land (lead's integration check, T-184).
+- Server to sim: builds against C11 M3 with recorded logs and result fixtures in docs/vectors/ (a hand-written result in server/test/ for a carried-out relic); joins at the same check.
+- Split from T-096 on 2026-11-29; the other half is T-154 (chain, program). Re-split for parallel work (2026-11-29): chain is the on-chain program only, net all of server/ (coordination/lanes.json; docs/CONTRACTS.md, parallel work amendment).

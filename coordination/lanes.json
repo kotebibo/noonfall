@@ -1,37 +1,42 @@
 {
-  "_comment": "Who owns which paths. The longest matching prefix wins. Checked by `python tools/coord.py check`.",
+  "_comment": "Who owns which paths. The longest matching prefix wins, so an exact file named here beats a folder another lane owns. Checked by `python tools/coord.py check`. Re-split for parallel work on 2026-11-29 (docs/CONTRACTS.md, 'Parallel work amendment').",
   "lanes": {
     "sim": {
       "owner": "Andria",
-      "what": "The deterministic simulation and its content data",
-      "paths": ["game/sim/", "game/data/", "docs/vectors/"]
+      "what": "Rules and content: the deterministic simulation, its content data, its test scripts and the shared vectors (except docs/vectors/chain/, and except the reference pilots, which are client's)",
+      "paths": [
+        "game/sim/", "game/data/", "docs/vectors/",
+        "tools/test-sim.cmd", "tools/test-sim.sh", "tools/test-margin.sh"
+      ]
     },
     "net": {
       "owner": "Alex",
-      "what": "Lockstep client, relay, verifier, HTTP API, build and deploy",
+      "what": "All of the server and the relay: lockstep client, relay, verifier, HTTP API, city, the server's chain client (server/src/chain/, the fake program, the chain queue and hooks), server scripts, build and deploy",
       "paths": [
         "game/net/", "server/src/net/", "server/src/index.ts", "server/src/config.ts",
         "server/src/db/", "server/src/city/", "server/test/city/",
+        "server/src/chain/", "server/test/chain/", "server/scripts/",
         "server/test/net/", "server/package.json", "Dockerfile", "fly.toml", "deploy/",
         "tools/build-web.cmd", "tools/build-web.sh", "tools/gzip_web.py", ".github/"
       ]
     },
     "chain": {
       "owner": "Nutsa",
-      "what": "Anchor program, pools and payouts, wallet, the stake and payout screens",
+      "what": "The on-chain program only: the Anchor program, its IDL, its LiteSVM tests and the program vectors in docs/vectors/chain/",
       "paths": [
         "programs/", "Anchor.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "target/idl/",
-        "server/src/chain/", "server/test/chain/", "server/scripts/",
-        "game/autoload/wallet.gd", "game/scenes/pool/"
+        "docs/vectors/chain/"
       ]
     },
     "client": {
       "owner": "Konstantine",
-      "what": "Everything the player sees and hears: scenes, HUD, lobby, effects, art, audio",
+      "what": "Everything the player sees and hears: scenes, HUD, lobby, effects, art, audio; the wallet bridge (game/autoload/wallet.gd, game/scenes/pool/); the reference pilots and bots' brain (game/sim/pilot*.gd and their tests)",
       "paths": [
         "game/scenes/", "game/assets/", "game/autoload/", "game/project.godot",
         "game/export_presets.cfg", "game/icon.png", "tools/art/", "tools/audio/",
-        "tools/test-city-live.cmd", "tools/test-city-live.sh", "tools/playtest/"
+        "tools/test-city-live.cmd", "tools/test-city-live.sh", "tools/playtest/",
+        "game/sim/pilot.gd", "game/sim/pilot.gd.uid", "game/sim/pilot_run.gd", "game/sim/pilot_run.gd.uid",
+        "game/sim/tests/pilot_acceptance.py", "game/sim/tests/pilot_checks.gd"
       ]
     },
     "lead": {
@@ -40,7 +45,8 @@
       "paths": [
         "README.md", "AGENTS.md", "CLAUDE.md", "LICENSE", "package.json", "pnpm-workspace.yaml",
         "pnpm-lock.yaml", ".gitignore", ".gitattributes", ".env.example", "docs/",
-        "coordination/lanes.json", "coordination/README.md", "tools/coord.py", "tools/hooks/"
+        "coordination/lanes.json", "coordination/README.md", "tools/coord.py", "tools/hooks/",
+        "tools/work_left.py"
       ]
     }
   },

@@ -2,7 +2,7 @@
 id: T-148
 title: "The wallet rail now: SOL and USDC item trades in the program's market escrow, and reaping Bell accounts each season"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: []
@@ -18,4 +18,4 @@ Owner decision 12 (2026-11-29, docs/ROADMAP.md 'Decided by the owner'): items ma
 - [ ] Works on the fake chain and LiteSVM end to end; local suites pass
 
 ## Notes
-
+- 2026-11-28 22:49 UTC: split into T-172 (chain, program) and T-173 (net, server); P7 of the parallel work amendment fixes its contract

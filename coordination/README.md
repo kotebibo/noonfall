@@ -16,13 +16,15 @@ Four people, each with their own AI agents, work in this repository at once. Thi
 
 | Lane | Person | Owns |
 |---|---|---|
-| `sim` | Andria | `game/sim/`, `game/data/`: the deterministic simulation and content data |
-| `net` | Alex | `game/net/`, `server/src/net/`, `server/src/index.ts`, build and deploy |
-| `chain` | Nutsa | `programs/`, `server/src/chain/`, `game/autoload/wallet.gd`, `game/scenes/pool/` |
-| `client` | Konstantine | `game/scenes/`, `game/assets/`, `game/autoload/`, `game/project.godot`, art and audio tools |
+| `sim` | Andria | Rules and content: `game/sim/`, `game/data/`, `docs/vectors/` (not `docs/vectors/chain/`), the sim test scripts; not the reference pilots |
+| `net` | Alex | All of the server and the relay: `game/net/`, all of `server/` (with `server/src/chain/`, `server/test/chain/`, `server/scripts/`), build and deploy |
+| `chain` | Nutsa | The on-chain program only: `programs/`, `Anchor.toml`, `Cargo.*`, `rust-toolchain.toml`, `target/idl/`, `docs/vectors/chain/` |
+| `client` | Konstantine | `game/scenes/`, `game/assets/`, `game/autoload/` (with the wallet bridge), `game/project.godot`, art and audio tools, and the reference pilots (`game/sim/pilot.gd`, `game/sim/pilot_run.gd` and their tests) |
 | `lead` | Konstantine | repository-wide files and `docs/`; changed through requests |
 
-The exact paths are in [`lanes.json`](lanes.json). The longest matching path wins, so `game/scenes/pool/` belongs to `chain` even though `game/scenes/` belongs to `client`.
+The exact paths are in [`lanes.json`](lanes.json). The longest matching path wins, so `game/sim/pilot.gd` belongs to `client` even though `game/sim/` belongs to `sim`, and `docs/vectors/chain/` belongs to `chain` inside sim's `docs/vectors/`. Re-split for parallel work on 2026-11-29: see the "Parallel work amendment" in `docs/CONTRACTS.md`.
+
+**Nobody waits for another lane.** A task's `depends:` names only tasks of its own lane. Where a task meets another lane, its body says which contract it builds against, with which stand-in, and which task it joins with. The lead's "M<n> joins" task for each milestone is the one place where tasks of different lanes meet: it wires the real halves together and runs every suite end to end.
 
 ## Daily use
 

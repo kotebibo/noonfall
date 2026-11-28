@@ -2,7 +2,7 @@
 id: T-099
 title: "Heirs on chain: name_heir and the parent link on the heir's next roll"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [programs/noonfall/src/, server/src/chain/hooks.ts, server/test/chain/]
@@ -21,3 +21,4 @@ Meets C10 and C19. name_heir(heir wallet) (the owner signs, the character alive)
 ## Notes
 
 Milestone M3. Design: Death and Inheritance, Character Records. Owner: may the heir be another wallet.
+- 2026-11-28 22:49 UTC: split into T-160 (chain, program) and T-161 (net, server)

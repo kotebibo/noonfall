@@ -12,6 +12,8 @@ These are the only places where the four lanes touch. Code on both sides of a co
 
 **The amendments of 2026-11-28 (milestone 4, task T-112)** finish band I: every Floor-1 rift on one rift sheet, the floor lords under writ, the war camp's hidden bosses, and the race mechanics of Barbarians, Beastfolk and Dragonkin. New C20 keeps race-mechanic state in a `Bloodline` account and in the sheet, bounded by the band caps, with the Last Gift. Dated M4 blocks on C1, C4 to C7 and C9 to C16 add the deal v2, the rift sheet and `lords.json`, rites and lasting marks, regalia and lordstones, the `lord_wake` stamp, the Stele, writs and the race halls, each ending with **Code that must change** by lane and task (T-113 to T-137). As in M3, money and policy stay the owner's: writ, race-hall and assay prices are defaults in `prices.ts`, and every *Choice:* line is a lead decision written in the vault note it names.
 
+**The parallel work amendment of 2026-11-29** (below the table, before C1) follows the owner's order to split the remaining work so that every lane works at once and nobody waits. The lanes were re-split by path: chain is the on-chain program only, net holds all of `server/`, the client holds the wallet bridge and the reference pilots. It names the stand-in at every boundary, fixes the program vectors in `docs/vectors/chain/`, freezes the error numbers, and pins the details a lane needed to build alone (version bytes, deal v2 vectors, field numbers, the wallet rail and Bell reaping, the absorb hold, the pilot surface, M4 ids). Where the table below says chain owns a contract, that is the program's half; the server's half of every contract is net's.
+
 | # | Contract | Owner | Consumers | Status |
 |---|---|---|---|---|
 | C1 | Simulation API | sim | net, client, verifier | frozen (amended 2026-11-27, 2026-11-28 for M2, M3 and M4) |
@@ -36,6 +38,87 @@ These are the only places where the four lanes touch. Code on both sides of a co
 | C20 | Bloodlines | chain | sim, net, client | draft until the M4 deploy on devnet (new 2026-11-28, M4) |
 
 Units used everywhere: **ticks** (30 per second), **pixels** (16 px tiles), **16.16 fixed point** inside the simulation (`Fx.ONE` = 65536 = 1.0), **angle units** 0 to 255 (0 = east, 64 = south, 128 = west, 192 = north; the screen's y axis points down), integers only.
+
+## Parallel work amendment of 2026-11-29 (lead): every lane builds alone against these contracts
+
+The owner asked for the remaining work to be split so that every lane can work at once and nobody waits. The lanes were re-split by path (`coordination/lanes.json`): **chain** is the on-chain program only, **net** holds all of `server/`, **client** holds the wallet bridge and the reference pilots, **sim** keeps rules and content. A task now depends only on tasks of its own lane. Where it meets another lane it builds against a contract with a named stand-in, and the lead's "M<n> joins" task (M2 T-183, M3 T-184, M4 T-185) wires the real halves together. This block fixes what the stand-ins need, so that each side can start today. Where it changes an earlier block, it wins. Anything it leaves open is a question for the lead (`coord.py msg --to lead`), never a reason to wait.
+
+**P1. Who builds what.** From 2026-11-29 the server's half of every contract is the net lane's, including what the earlier blocks list under "chain" for `server/src/chain/` (hooks, builders, the chain queue, the routes marked *chain* in C5, `sheetOf`, the views, the indexer and `server/scripts/`). The program's half (`programs/`, `target/idl/`) stays chain's, and C6, C10, C16 and C20 stay chain's contracts for what the program does. The C5 seam between `server/src/net/`, `server/src/city/` and `server/src/chain/` (`hooks.ts`) is now inside one lane: it changes without a request. The Wallet autoload (C10) and `game/scenes/pool/` are the client's. The reference pilots (`game/sim/pilot.gd`, `pilot_run.gd`) are the client's, inside `game/sim/` (P9). T-021, T-066 and T-095 (Nutsa, under way) finish as they are, server files included; later work follows this split.
+
+**P2. Program vectors and the fake (C6).** The chain lane writes vectors from its LiteSVM tests into `docs/vectors/chain/<family>.json`, in the same pull request as the instructions they cover. The net lane's `server/test/chain/vectors.test.ts` (first built in T-151) runs every committed file through `fake.ts` and must pass it. Until a file lands, net builds the fake from the contract text, and chain builds from the contract alone.
+
+```json
+{ "about": "what the family covers", "program": "<declare_id! of programs/noonfall>",
+  "build": {"classGate": true, "treasury": true, "coreAsset": true, "m2": true, "m3": true, "m4": false},
+  "cases": [
+    { "name": "list_item refuses a frozen asset",
+      "clock": {"slot": 1000, "unixTimestamp": 1764400000},
+      "keys": ["owner", "authority", "buyer"],
+      "before": {"<base58 address>": {"owner": "<base58 program>", "lamports": 1795680, "data": "<hex>"}},
+      "core": {"<asset base58>": {"owner": "<base58>", "frozen": false}},
+      "tx": [{"ix": "list_item", "args": {"price": "40000", "listing_id": "7", "rail": 0}, "accounts": {"owner": "<base58>", "...": "..."}}],
+      "signers": ["owner", "authority"],
+      "expect": {"error": "ItemHeld", "code": 6069} } ] }
+```
+
+- Every key named in `keys` is the ed25519 key whose seed is SHA-256(`"noonfall-vector:" + name`); every other address is a PDA of those keys and the program id, so both sides derive the same addresses.
+- `args` use the IDL's field names; integers above 2^53 and every u64 are decimal strings; byte arrays are hex.
+- A success writes `"expect": {"after": {"<address>": {"lamports": n, "data": "<hex>"} or null for a closed account}, "core": {...}, "events": ["<base64 of the event, as in the 'Program data:' log line>"]}`. Accounts not named in `after` are unchanged.
+- Core is not run by the fake (as today): `core` gives each asset's owner and frozen flag before and after, read by chain from the asset's plugins.
+- A case the fake cannot model (compute units, rent changes outside the program) carries `"fakeSkip": "<why>"`.
+- Families, one per task: `hygiene` (T-150), `items` (T-152), `carried` (T-154), `market` (T-156), `temple` (T-158), `heirs` (T-160), `bloodline` (T-162), `deal_v2` (T-164, P5), `gift` (T-166), `record_v3` (T-168), `lords` (T-170), `wallet_rail` (T-172).
+
+**P3. Error numbers are fixed now (C6).** The program as built on main ends at 6067 (`AlreadyMigrated`). The M3 table (6068 to 6084) and the M4 table (6085 to 6104) are final in their order; the M4 block's "these move up" no longer applies. New errors follow from 6105 in the order this block lists them. A lane that needs another error asks the lead for its number before using it.
+
+**P4. Version bytes (C6, T-071 as T-150 and T-151).** `Config`, `WalletRecord`, `RiftPool`, `PartyEntry` and `Membership` gain `version: u8` appended as their last field, value 1, written by the instruction that creates them (`initialize`, `roll_character`, `create_pool`, `enter_party` and `join_party`); `set_max_class` reallocs an older `Config` by one byte and writes 1. An account without the byte is version 0 and keeps working as today; nothing else is migrated. The server tells versions by data length, as `featuresOfConfig` already does for `Config`. Accounts that already carry `version` (Character v2, `Bell`, and every M3 and M4 account) keep theirs at the offset their tables give.
+
+**P5. Deal v2 vectors (C10 M4, C20).** The v2 vectors are `docs/vectors/chain/deal_v2.json`, written by chain from the Rust program (T-164). Their shape is `docs/vectors/deal.json`'s, with every v1 case kept byte for byte, and each case and seed row gains `"deal": 1 or 2`, `"clan"` (0 to 4), `"called"` (bool), `"pact"` (0 to 3, the third `bloodline` draw's type, for a Beastfolk) and `"heart"` (0, or the 9 chips held for a Dragonkin as `[{"stat", "points"}]`). `docs/vectors/deal.json` (v1, sim's) stays as it is. `deal.rs`, `deal.ts` (T-165) and `deal.gd` (T-124) each build from C10 M4 with their own cases, and all three must pass `deal_v2.json` at the M4 joins.
+
+**P6. Field numbers (C7).** `fields.json` numbers are unique and permanent: hypothermia 1, heat 2, blight 3, gloom 4, **forsworn 5, lodestone_pull 6, dark 7**; a new field takes the next free number. A death by a field is 49,152 + its number (C10). The chain and server build against these numbers today; sim's T-182 makes `fields.json` match.
+
+**P7. The wallet rail and the season's Bell reaping (owner decision 12 and the Bell reaping decision, both of 2026-11-29; C5, C6, C14, C17).** An item asset may be listed for shards (as C17), for SOL or for USDC. The fee on SOL and USDC is 5% for every seller, paid to the treasury (Market and Fees); on shards it stays as C17 says. Goods (stacks) are listed for shards only.
+
+- **`list_item(price, listing_id, rail)`**: `rail: u8` is appended (0 shards, 1 SOL, 2 USDC; anything else `WrongRail`). For rail 1 `price` is lamports, at least `MIN_PRICE_LAMPORTS`; for rail 2 it is USDC base units, a whole number of cents (`USDC_CENT`) and at least one cent (`PriceTooLow`). For rail 0 it is shards, for display, as before.
+- **`Listing`, 131 bytes**: as C6 M3, plus `rail` u8 at 130. Rent (128 + 131) × 6,960 = 1,802,640 lamports.
+- **`buy_item()`**, signed by the buyer, who pays the fees: accounts buyer, config, listing, asset, seller (the listing's seller; gets price − fee and the listing's rent), treasury (`Config.treasury`), items, Core program, system program; for rail 2 also the USDC mint, the buyer's, the seller's and the treasury's associated token accounts for it, and the token program. Checks: the listing's rail is 1 or 2 (`WrongRail`); for rail 2 the mint is `USDC_MINT` and each token account is the associated account of the named owner (`WrongMint`). fee = price × `WALLET_FEE_PCT` ÷ 100, rounded down, at least 1. Pays price − fee to the seller and the fee to the treasury, transfers the asset to the buyer through the transfer delegate, thaws it and closes the listing, in one transaction. Emits `ItemBought {asset, seller, buyer, rail, price, fee, listing_id}`. Nobody but the buyer signs: no server key can move an item (owner decision 6).
+- **`settle_sale`** refuses a listing whose rail is not 0 (`WrongRail`). **`delist`** works for every rail. `ItemListed` gains `rail`.
+- **`close_bell()`**, signed by the authority: accounts authority, config, bell. Refused unless the Bell is revealed (`BellNotRevealed`) and `bell_id + BELL_REAP_BELLS ≤ unix_timestamp ÷ 1,800` (`BellTooRecent`). Closes it, rent to the authority. Emits `BellClosed {bell_id, seed}`, so the seed stays in the program's log. The server sends it for every reapable Bell at the end of each season (its schedule), and keeps every seed in its database (`GET /api/bells/:id`), so every run stays verifiable.
+- **Constants:** `WALLET_FEE_PCT` 5; `MIN_PRICE_LAMPORTS` 1,000,000; `USDC_CENT` 10,000; `USDC_MINT` (Pubkey, set at build time from `NOONFALL_USDC_MINT`; on devnet a test mint made by `deploy.ts`); `BELL_REAP_BELLS` 336 (a Bell is kept at least a week).
+- **Errors:** 6105 `WrongRail`, 6106 `PriceTooLow`, 6107 `WrongMint`, 6108 `BellNotRevealed`, 6109 `BellTooRecent`.
+- **Routes (C17):** `POST /api/characters/:asset/market` takes `"rail": "shards" | "sol" | "usdc"` (default `"shards"`; goods on another rail are 409 `rail`), with `price` in the rail's unit. `GET /api/market` takes `?rail=`, and each listing gains `"rail"`, with `price` and `fee` in its unit (lamports or USDC base units). `POST /api/market/:listing/buy` on a SOL or USDC listing takes `{"wallet", "request"}` and answers 200 `{"transaction"}`: `buy_item` for that wallet to sign, with any missing associated token account created in the same transaction at the buyer's cost. The listing reads `"sold"` once `ItemBought` is seen. The trade gate counts listings on every rail.
+- **Marked shards (C14):** the registry marks an asset `railBought` once it is sold by `buy_item`. A `sale` or `assay` credit for an asset that was ever `railBought` is marked (`earned` 0), so it cannot pay the Tithe. No ledger entry is written for a SOL or USDC sale: no shards move.
+- **Who builds it:** chain T-172 (`buy_item`, `close_bell`, the rail on `list_item` and `settle_sale`) with T-097's half T-156; net T-146 (routes, gate, marked shards) and T-173 (the transactions, the indexer, the reaping job, the test mint); client T-147 (prices by rail, the buy flow, the purse top-up prompt from C5 M3's `purse.mints`).
+
+**P8. The absorb hold (C1, CR-010).** CR-010's text is the target now: an orb is absorbed when a delver it is open to touches it and holds INTERACT for 20 consecutive ticks; damage or moving off cancels the hold; events `absorb_start {slot, orb}` and `absorb_cancel {slot, orb, why: "damage" | "moved"}` beside `absorb`. Items stay pick-up by touch. Sim builds it in T-111; the client already draws it. CR-010 closes when T-111 lands.
+
+**P9. The reference pilots (C1).** `game/sim/pilot.gd` and `pilot_run.gd` belong to the client lane and follow every rule of `game/sim/` (whole numbers, no engine calls, `tools/test-sim` passes), because their records feed logs, tests and bots.
+
+- Frozen surface, used by sim's tests, net's bots and the client: `Pilot.record(sim, slot)`, `Pilot.row(sim)`, `Pilot.decide(sim, slot, patience, lead_ticks = 0)`, `Pilot.direct`, `Pilot.portal_after`, `Pilot.NEVER_DODGES`, `Pilot.DODGE_LEAD`, `PilotRun.play`, and `pilot_run.gd`'s command line and its summary line. A signature changes only by request.
+- `Pilot.record` and `Pilot.row` (the simple bot of the golden run, `make_vectors.gd`, `floor_cost.gd` and offline play) keep their output byte for byte. Behaviour work goes into `Pilot.decide` (the reference pilot), whose outputs may change.
+- The pilot cases now in `run_all.gd` move to `game/sim/tests/pilot_checks.gd` (client's) in sim's T-182; until then a pilot change keeps them passing. The Margin gate (`margin_clear.gd`, `margin_gate.gd`, `tools/test-margin.sh`) stays sim's and calls the pilot only through the frozen surface.
+
+**P10. C1 M4 events, as the client found them (client's message of 2026-11-28 22:17).** `lamp` stays the event for the lamp rack and the oil kegs (T-117); every other device kind uses `device` with C1's `id`, `kind`, `state` and `slot`, the anvil's drop-hammer included (its warning and its strike). `break` carries `needed` and `broken` and is also sent for a failed Oath. `boss_state` carries the states C1 lists. The client draws every event from C1's table, and the world view's fallback (`world_view._on_m4_event`) covers any event not yet emitted.
+
+**P11. Ids the art already uses for M4 kinds not yet written (C7, C8).** The sim names them so, which the client's art and sounds already carry: monsters `duke_veyran` (moves `rapier_thrusts`, `crimson_arc`, `mist_step`, `feast`, `heart`), `blood_thrall`, `old_hollowmaw` (`tongue_lash`, `rim_snap`, `disgorge`, `inhale`, `shelf_break`), `morrowgrim` (`rake`, `lope`, `dread_howl`, `shroud_of_doubt`, `doubts`, `rise`), `orc_warchief` and `orc_overlord` (`cleave`, `skull_splitter`, `war_cry`, `war_banner`, `loom`, `shaman_ward`); the Summon beasts `pact_ember_lynx`, `pact_tar_bear`, `pact_snow_hare`, `pact_slate_wolf`; essence actives `dread_howl`, `inhale`, `blood_mark`, `red_thirst`, `borrowed_blood`; the Words `word_stay`, `word_fall`, `word_burn`, `word_mend`; the senses `night_eyes`, `deep_nose`, `long_ears`, `trail`. A different id is a request.
+
+**P12. The stand-in at each boundary.**
+
+| Boundary | The lane builds against | Stand-in | Kept honest by |
+|---|---|---|---|
+| client to server | C4, C5, C15, C17 to C20 routes | The CityService mocks (`game/autoload/city_mock.gd`) and the OFFLINE MOCK pattern (`game/autoload/mock_chain.gd` for the Wallet), or a local server on the fake chain | `tools/test-city-live`, and the joins |
+| server to program | C6, C10, C16, C20 and P2 to P7 | `server/src/chain/fake.ts`, extended by net from the contract while chain writes the Rust | `docs/vectors/chain/` (chain writes them from LiteSVM, net's fake must pass them) and `idl.test.ts` |
+| server to sim | C3, C11, C13 | Recorded logs and result fixtures in `docs/vectors/` (and a hand-written C11 result in `server/test/` for a field no recorded log carries yet) | The headless re-run at the joins |
+| client to sim | C1 events and views | The event names in C1 and P10, and the world view's fallback for events not yet emitted; logs recorded with `pilot_run.gd` from what is on main | The world checks and the joins |
+| sim to the pilots | P9 | `Pilot.decide` as it is on main | The Margin gate at the joins |
+| program to sim data | C7 numbers (P6), `races.json` and `stats.json` | The numbers in this block | The `cargo test` that reads `game/data/` |
+
+**Code that must change**
+
+- chain: T-150, T-152, T-154, T-156, T-158, T-160, T-162, T-164, T-166, T-168, T-170, T-172: each writes its family of P2.
+- net: `server/test/chain/vectors.test.ts` (P2); T-151, T-153, T-155, T-157, T-159, T-161, T-163, T-165, T-167, T-169, T-171, T-173, T-146, and the moved T-174, T-175, T-176, T-177, T-178.
+- sim: T-182 (P6, P9, P10), T-111 (P8), T-124 (P5).
+- client: T-179 (the Wallet), T-180 and T-181 (P9), T-137 (the Wallet's `open_bloodline`, `set_heart` and `last_gift`), T-147 (P7).
+- lead: T-183, T-184, T-185; T-186 writes M5's contracts the same way.
 
 ---
 

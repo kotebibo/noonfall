@@ -2,7 +2,7 @@
 id: T-131
 title: "The deal v2 in reveal_character: the Beastfolk clan and talent draws and the Dragonkin heart reserve, with new deal vectors"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [programs/noonfall/src/deal.rs, programs/noonfall/src/instructions/reveal_character.rs, server/src/chain/deal.ts, server/scripts/deal-vectors.ts]
@@ -21,3 +21,4 @@ Meets C10 M4 (the deal v2). The bloodline stream (d = SHA-256(creation seed || '
 ## Notes
 
 Milestone M4. Design: Character Creation (deal v2), Beastfolk, Dragonkin, C10 M4.
+- 2026-11-28 22:49 UTC: split into T-164 (chain, program) and T-165 (net, server)
