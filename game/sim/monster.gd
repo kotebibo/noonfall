@@ -104,6 +104,8 @@ var w_phase: int = 0
 var w_clock: int = 0             # tick inside the phase's cycle
 var w_act: int = -1              # the rotation entry under way
 # a floor lord's fight (lord.gd, Floor Lords)
+var w_points: int = 0            # an Oath's break points this channel (Ser Halrec)
+var w_broken: bool = false       # the Oath under way is broken
 var l_writ: bool = false         # the party holds a writ: its trophies mint, else they are seized
 var l_index: int = 0             # the rotation entry next
 var l_rest: int = 0              # rest left before the next pattern
@@ -158,8 +160,8 @@ static func traits_of(def: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var fam: Dictionary = Content.table("families").get(String(def.get("family", "")), {})
 	for t: String in fam.get("traits", []):
-		if not out.has(t):
-			out.append(t)
+		if not out.has(t) and not (def.get("without", []) as Array).has(t):
+			out.append(t)               # `without`: a family trait this kind lacks (Ser Halrec: no core)
 	for t: String in def.get("traits", []):
 		if not out.has(t):
 			out.append(t)
@@ -344,6 +346,8 @@ func write_state(w: StateWriter) -> void:
 	w.i(w_phase)
 	w.i(w_clock)
 	w.i(w_act)
+	w.i(w_points)
+	w.b(w_broken)
 	w.b(l_writ)
 	w.i(l_index)
 	w.i(l_rest)

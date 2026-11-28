@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 41          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences)
+const SIM_VERSION := 42          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -1305,7 +1305,7 @@ func _build_map(players: int) -> Array:
 	for k in braziers.size():
 		if braziers[k].room == String((rift.get("seal", {}) as Dictionary).get("room", "")):
 			arena_fires.append(k)
-	first_fire = arena_fires[rng(Rng.STREAM_LAYOUT).below(arena_fires.size())]
+	first_fire = arena_fires[rng(Rng.STREAM_LAYOUT).below(arena_fires.size())] if not arena_fires.is_empty() else -1
 	layout = {"rooms": rooms_view, "doors": doors, "pillars": map["pillars"]}
 	var row := int(map["spawn_row"])
 	var tunnel: Dictionary = map["rooms"][0]
@@ -1484,8 +1484,9 @@ func _step_rift(inputs: PackedByteArray) -> void:
 		for k in doors.size():
 			if String(doors[k]["id"]) == String(seal.get("shuts", "")):
 				_set_door(k, false)
-		braziers[first_fire].light(int(conf.get("burn", 1800)))
-		emit({"type": "sealed", "tick_enrage": enrage_tick(), "brazier": braziers[first_fire].name})
+		if first_fire >= 0:
+			braziers[first_fire].light(int(conf.get("burn", 1800)))
+		emit({"type": "sealed", "tick_enrage": enrage_tick(), "brazier": braziers[first_fire].name if first_fire >= 0 else ""})
 
 
 # ------------------------------------------------------------------ wardens
@@ -1498,11 +1499,11 @@ func hall_origin(m: Monster) -> Array[int]:
 
 ## Where a Charge along the warden's locked aim stops: the last point its body fits before a wall
 ## or a pillar. Returns [x, y, pillar index or -1].
-func charge_end(m: Monster) -> Array[int]:
+func charge_end(m: Monster, max_px: int = 4000) -> Array[int]:
 	var step := 4 << 16
 	var x := m.x
 	var y := m.y
-	for _k in 1000:
+	for _k in maxi(1, max_px / 4):
 		var nx := x + Fx.mul(Geo.cos_u(m.aim), step)
 		var ny := y + Fx.mul(Geo.sin_u(m.aim), step)
 		if not body_fits(nx, ny, m.radius):
@@ -2898,6 +2899,8 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	emit(hit)
 	if amount > 0 and m.role == "lord" and m.hp > 0:
 		Lord.on_hit(self, m, d.slot)
+	if amount > 0 and m.role == "warden" and m.hp > 0:
+		Warden.on_hit(self, m, d, skill)
 	if amount > 0:
 		_after_monster_hit(d, m, amount, melee and element.is_empty())
 	if amount > 0 and d.seal_window > 0:
@@ -5113,6 +5116,16 @@ func _warden_telegraph(m: Monster) -> void:
 	var t := {"monster": m.id, "x": m.lock_x, "y": m.lock_y, "aim": m.aim, "hit": String(mv.get("hit", "heavy")),
 			"elapsed": m.w_clock - int(entry["at"]), "total": int(mv.get("telegraph", 0))}
 	match String(mv.get("kind", "")):
+		"ring":
+			t["shape"] = "ring"
+			t["radius"] = int(mv.get("outer", 104))
+			t["inner"] = int(mv.get("inner", 40))
+		"oath":
+			var stride := int(mv.get("stride", 30))
+			t["shape"] = "all"
+			t["elapsed"] = int(t["elapsed"]) - stride
+			t["total"] = int(mv.get("channel", 90))
+			t["window"] = [int((mv.get("window", [0, 0]) as Array)[0]), int((mv.get("window", [0, 0]) as Array)[1])]
 		"cone":
 			t["shape"] = "cone"
 			t["range"] = int(mv.get("range", 72))

@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "bcbc5197faeae27507290dd93a3a907fd26c108534525613fd3ff13655632072"
+const GOLDEN_HASH := "331a58e5777775c1df2db7c4faab3042ccade0aed716c7a4da04b3329cb546ba"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -6200,6 +6200,99 @@ func _test_keep_monsters() -> void:
 		t["essences"] = [{"slot": 0, "id": id, "colour": String(Content.essence(id)["colours"][0]), "grade": int(Content.essence(id)["grade"])}]
 		t["level"] = 2
 		_eq(Budget.audit(t, 1), "", id + " essence passes the audit")
+
+
+## A solo Sanguine Bastion with the delver in the great hall and the keep's rooms empty; Halrec's
+## clock starts at its first tick there.
+static func _halrec_hall(seed_tag: int) -> Sim:
+	var sim := Sim.create({"seed": _seed(seed_tag), "rift": 3, "party": _party(["vanguard_b1"] as Array[String])})
+	for m in sim.monsters.duplicate():
+		if m.role != "warden":
+			sim.monsters.erase(m)
+	var d := sim.delvers[0]
+	d.x = (32 + 224) << 16
+	d.y = (16 + 260) << 16
+	return sim
+
+
+## Steps until Halrec's clock reads `clock` (keeping the delver alive and unseen by his blades).
+static func _halrec_until(sim: Sim, w: Monster, clock: int, phase: int = 0) -> Array:
+	var seen: Array = []
+	while not (w.w_phase == phase and w.w_clock == clock) and sim.tick < 20000:
+		sim.delvers[0].hp = sim.delvers[0].max_hp
+		sim.step(SimInput.neutral())
+		seen.append_array(sim.events)
+	return seen
+
+
+## Ser Halrec (Boss - Ser Halrec the Forsworn): his phase-1 rotation by tick, the Oath of Ruin's
+## break window (a rear heavy 2 points, a front heavy 1, a warden interrupt 2), the three dark hits
+## and three stacks of a failure, the Lunge's line that follows its mark, and the Shackle Ring.
+func _test_halrec() -> void:
+	var sheet: Dictionary = Content.table("rifts")["sanguine_bastion"]
+	_eq(RiftSheet.check(sheet), [] as Array[String], "Sanguine Bastion keeps every limit of the rift sheet")
+	var sim := _halrec_hall(70)
+	var w: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	_eq([w.kind, w.max_hp, w.traits.has("undead_core"), w.affinity("blunt"), w.affinity("holy")], ["ser_halrec", 3300, false, 150, 150],
+			"grade 8, 3,300 solo, the undead row with no core")
+	var seen := _halrec_until(sim, w, 449)
+	var starts: Array = []
+	for e: Dictionary in _of(seen, "telegraph_start"):
+		starts.append(String(e["attack"]))
+	_eq(starts.slice(0, 3), ["oathblade_cut", "perjury_lunge", "oath_1"], "phase 1: Cut at 30, Lunge at 90, the Oath at 180")
+	_check(_of(seen, "hit").filter(func(e: Dictionary) -> bool: return String(e.get("class", "")) == "oath").size() == 3 and sim.delvers[0].forsworn >= 3,
+			"an unbroken Oath: three hits of 16 dark and a stack each")
+	# A rear heavy in the window breaks it: 2 points, phase 1 needs 2.
+	sim = _halrec_hall(71)
+	w = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	_halrec_until(sim, w, 180 + 30 + 60)
+	var d := sim.delvers[0]
+	d.x = w.x
+	d.y = w.y + (24 << 16)
+	_eq(Geo.angle_diff((w.aim + 128) & 0xFF, Geo.heading(w.x, w.y, d.x, d.y)) <= 32, true, "(the breaker stands south, at his back)")
+	sim.events.clear()
+	sim._hit_monster(d, w, 150, true)
+	_check(w.w_broken and _of(sim.events, "break").size() == 1, "a heavy from his rear 90 degrees on channel tick 60: 2 points, Broken")
+	var after := _halrec_until(sim, w, 389)
+	_eq(_of(after, "hit").filter(func(e: Dictionary) -> bool: return String(e.get("class", "")) == "oath").size(), 0, "a broken Oath strikes no one")
+	# A front heavy scores 1: not enough.
+	sim = _halrec_hall(72)
+	w = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	_halrec_until(sim, w, 180 + 30 + 60)
+	d = sim.delvers[0]
+	d.x = w.x
+	d.y = w.y - (24 << 16)
+	sim._hit_monster(d, w, 150, true)
+	_eq([w.w_points, w.w_broken], [1, false], "a heavy from his front scores 1")
+	sim._hit_monster(d, w, 100, false)
+	_eq(w.w_points, 1, "a light hit scores none")
+	_check(Warden.interrupt(sim, w) and w.w_broken, "a warden interrupt (Winter Howl) is 2: Broken")
+	# Before the window a heavy scores nothing.
+	sim = _halrec_hall(73)
+	w = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	_halrec_until(sim, w, 180 + 30 + 59)
+	d = sim.delvers[0]
+	d.x = w.x
+	d.y = w.y + (24 << 16)
+	sim._hit_monster(d, w, 150, true)
+	_eq(w.w_points, 0, "channel tick 59 is before phase 1's window (60 to 89)")
+	# The Lunge's line follows its mark until 12 ticks before the dash.
+	sim = _halrec_hall(74)
+	w = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	_halrec_until(sim, w, 91)
+	d = sim.delvers[0]
+	var aim0 := w.aim
+	d.x += 60 << 16
+	_halrec_until(sim, w, 92)
+	_check(w.aim != aim0, "the Lunge's line follows its mark")
+	_halrec_until(sim, w, 90 + 30 - 12 + 1)
+	var locked := w.aim
+	d.x -= 120 << 16
+	_halrec_until(sim, w, 90 + 30 - 12 + 2)
+	_eq(w.aim, locked, "12 ticks before the dash it locks")
+	# The Shackle Ring strikes 40 to 104 px round him (phase 2).
+	var ring: Dictionary = w.def["moves"]["shackle_ring"]
+	_eq([int(ring["inner"]), int(ring["outer"]), int(ring["telegraph"]), int(w.def["roar"]["ticks"])], [40, 104, 24, 45], "the Ring: 40 to 104 px, 24 ticks; a 45-tick kneel between phases")
 
 
 func _test_taunt() -> void:
