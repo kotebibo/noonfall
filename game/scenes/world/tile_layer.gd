@@ -203,7 +203,9 @@ func _draw_props() -> void:
 				draw_circle(at, 26.0, Color(Pal.SOUL_DARK, 0.25))
 				_prop_cell(tx, ty, "portal_floor_0", at - Vector2(16, 16), 2.0, Color(0.55, 0.55, 0.65, 1.0))
 			"stele":
-				_draw_stele(at)
+				# Drawn from devices.json's sheet among the actors (RiftLayer) when the art has it.
+				if not SpriteBank.has("tiles/device_stele"):
+					_draw_stele(at)
 
 
 func _prop_cell(tx: int, ty: int, cell: String, top_left: Vector2, scale_by: float, modulate: Color = Color.WHITE) -> void:
