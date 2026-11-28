@@ -182,7 +182,7 @@ static func counted_threat(sim: Sim, m: Monster, slot: int) -> int:
 ## counted threat, farther 130%; the highest counted wins, then the lowest slot. Never between
 ## the first wind-up tick and the last active tick (the caller checks).
 static func _retarget(sim: Sim, m: Monster) -> void:
-	if m.target < 0 or m.table == 0:
+	if m.target < 0 or m.table == 0 or m.pinned_ticks > 0:
 		return
 	var current := counted_threat(sim, m, m.target)
 	var pick := m.target
@@ -197,6 +197,21 @@ static func _retarget(sim: Sim, m: Monster) -> void:
 			pick = d.slot
 			pick_threat = counted
 	m.target = pick
+
+
+## Threat rule 7, a taunt: the taunter's stored threat rises to the highest stored on the monster,
+## and the monster is pinned to them for `ticks` (90): no target checks run while pinned.
+static func taunt(sim: Sim, m: Monster, slot: int, ticks: int) -> void:
+	if not m.alive() or not sim.delvers[slot].alive():
+		return
+	var top := 0
+	for v in m.threat:
+		top = maxi(top, v)
+	m.threat[slot] = top
+	m.table |= 1 << slot
+	m.target = slot
+	m.pinned_ticks = ticks
+	sim.emit({"type": "taunt", "monster": m.id, "slot": slot, "ticks": ticks})
 
 
 ## Threat rule 9: the target left the table, so choose again at once among the rest: the highest
@@ -265,7 +280,7 @@ static func _engage_chaser(sim: Sim, m: Monster, d: Delver, d2: int, think: bool
 		_begin_intent(sim, m, m.pattern % m.attacks().size())
 		return
 	var wait := start if d2 > start * start else start + SLOT_WAIT_PX
-	if d2 > wait * wait and m.root_ticks == 0:
+	if d2 > wait * wait and not m.rooted():
 		_walk_to(sim, m, d.x, d.y, m.move_speed(), think)
 
 
@@ -287,7 +302,7 @@ static func _engage_kiter(sim: Sim, m: Monster, d: Delver, d2: int, think: bool)
 		return
 	if m.back_off > 0:
 		m.back_off -= 1
-		if m.root_ticks == 0:
+		if not m.rooted():
 			var away := (Geo.heading(m.x, m.y, sim.delvers[nearest].x, sim.delvers[nearest].y) + 128) & 0xFF
 			_step_dir(sim, m, away, m.move_speed())
 		return
@@ -296,7 +311,7 @@ static func _engage_kiter(sim: Sim, m: Monster, d: Delver, d2: int, think: bool)
 	if d2 <= far * far and sight and sim.take_slot(m, d, m.next_attack()):
 		_begin_intent(sim, m, m.pattern % m.attacks().size())
 		return
-	if (d2 > far * far or not sight) and m.root_ticks == 0:
+	if (d2 > far * far or not sight) and not m.rooted():
 		_walk_to(sim, m, d.x, d.y, m.move_speed(), think)
 
 
@@ -334,7 +349,7 @@ static func _engage_lunger(sim: Sim, m: Monster, d: Delver, d2: int, think: bool
 		return
 	if at and think:
 		m.ring = (m.ring + 1) % RING_PLACES       # circling: one place clockwise per think tick
-	if not at and m.root_ticks == 0:
+	if not at and not m.rooted():
 		_walk_to(sim, m, place[0], place[1], m.move_speed(), think)
 
 
@@ -480,7 +495,7 @@ static func _face_target(sim: Sim, m: Monster) -> void:
 ## Moves towards a point: straight when the tile line is clear, else along an A* path
 ## recomputed on think ticks.
 static func _walk_to(sim: Sim, m: Monster, tx: int, ty: int, speed_px_s: int, think: bool) -> void:
-	if m.root_ticks > 0:
+	if m.rooted():
 		return
 	var gx := tx
 	var gy := ty

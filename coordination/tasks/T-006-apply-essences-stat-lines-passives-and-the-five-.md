@@ -2,7 +2,7 @@
 id: T-006
 title: "Apply essences from the sheet and from absorbed orbs: stat lines, passives and the slice actives"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 20:54 UTC
 touches: [game/sim/, game/data/essences.json]

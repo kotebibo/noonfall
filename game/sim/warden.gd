@@ -127,7 +127,7 @@ static func _begin(sim: Sim, m: Monster, mv: Dictionary) -> void:
 			_warn(sim, m, mv, "line")
 		"howl":
 			m.state = Monster.ST_WINDUP
-			_warn(sim, m, mv, "hall")
+			_warn(sim, m, mv, "all")
 		"leap":
 			m.lock_x = m.x
 			m.lock_y = m.y
@@ -216,8 +216,7 @@ static func _dash(sim: Sim, m: Monster, mv: Dictionary) -> void:
 	for d in sim.delvers:
 		if d.alive() and (m.hit_mask >> d.slot) & 1 == 0 and Geo.dist2_px(m.x, m.y, d.x, d.y) <= reach * reach:
 			m.hit_mask |= 1 << d.slot
-			if sim.warden_hits(d, m, mv):
-				sim.knock_back(d, m.aim, int(mv.get("knockback", 0)))
+			sim.warden_hits(d, m, mv)
 
 
 ## The delver a move aims at: "nearest" or "farthest" by squared distance, ties the lowest slot;

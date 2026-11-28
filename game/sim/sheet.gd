@@ -7,6 +7,10 @@ const KEYS: Array[String] = [
 	"asset", "attuned", "class", "essences", "firstKills", "items", "level", "look", "name",
 	"race", "stats", "warded", "xp", "zone",
 ]
+## Optional keys (CR-002): absent means the default; present, they are part of the canonical
+## sheet and so of its hash.
+const OPTIONAL_KEYS: Array[String] = ["bar"]
+const BAR_PLACES := 6
 const ESSENCE_KEYS: Array[String] = ["colour", "grade", "id", "slot"]
 const ITEM_KEYS: Array[String] = ["count", "id"]
 const ELEMENTS: Array[String] = ["fire", "cold", "lightning", "earth", "poison", "holy", "dark"]
@@ -21,7 +25,7 @@ const ESSENCE_SLOTS := 11
 
 ## "" when the sheet is in C9 form and every id is in the content data, else the reason.
 static func check(sheet: Dictionary) -> String:
-	var why := _exact_keys(sheet, KEYS, "sheet")
+	var why := _exact_keys(sheet, KEYS, "sheet", OPTIONAL_KEYS)
 	if not why.is_empty():
 		return why
 	for key: String in ["asset", "name", "race", "class", "attuned", "warded", "zone"]:
@@ -50,12 +54,30 @@ static func check(sheet: Dictionary) -> String:
 		why = _check_essences(sheet["essences"])
 	if why.is_empty():
 		why = _check_items(sheet["items"])
+	if why.is_empty() and sheet.has("bar"):
+		why = _check_bar(sheet["bar"], sheet["essences"])
 	return why
 
 
-static func _exact_keys(d: Dictionary, keys: Array[String], what: String) -> String:
+## The hotbar arrangement (CR-002): up to 6 essence slot numbers in place order (Q, E, C, then
+## the second page), each a filled slot of the sheet, each at most once.
+static func _check_bar(value: Variant, essences: Array) -> String:
+	if not value is Array or (value as Array).size() > BAR_PLACES:
+		return "bar is not a list of at most 6 slots"
+	var filled := {}
+	for e: Dictionary in essences:
+		filled[int(e["slot"])] = true
+	var seen := {}
+	for s: Variant in value:
+		if not s is int or not filled.has(int(s)) or seen.has(int(s)):
+			return "bar names a slot that is not filled, or one twice"
+		seen[int(s)] = true
+	return ""
+
+
+static func _exact_keys(d: Dictionary, keys: Array[String], what: String, optional: Array[String] = []) -> String:
 	for key: Variant in d:
-		if not key is String or not keys.has(key):
+		if not key is String or not (keys.has(key) or optional.has(key)):
 			return "%s has an unknown key %s" % [what, str(key)]
 	for key in keys:
 		if not d.has(key):

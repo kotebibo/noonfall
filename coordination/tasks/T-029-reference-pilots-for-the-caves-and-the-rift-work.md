@@ -2,7 +2,7 @@
 id: T-029
 title: "Reference pilots for the caves and the rift (worked by Alex on loan)"
 lane: sim
-status: blocked
+status: in-progress
 owner: "alex+claude"
 claimed: 2026-11-27 20:27 UTC
 touches: [game/sim/pilot.gd, game/sim/pilot_run.gd, game/sim/tests/]
@@ -70,3 +70,5 @@ Not yet landed, needs upstream work:
   `pilot_run_harness` test (determinism, replay, patience variants) still passes.
 - Full test suite: `tools/test-sim.cmd` → ALL SIM TESTS PASSED (919 checks).
 - 2026-11-27 21:10 UTC: Pilots now handle slice monster telegraphs and projectiles, class abilities and lesson orbs. Ten-seed progression checks await Lantern Caves (T-028) and Hoarfang (T-009).
+- 2026-11-27 21:51 UTC: SIM_VERSION 10 includes both Lantern Caves and Hoarfang. Fresh parties earned all three first kills and survived on eight of ten seeds, with independent replay checks. Hoarfang still needs a verified kill and the three patience margins. Seed 1: flawless party reached enrage alive at tick 12219; never-dodges wiped at 1273.
+- 2026-11-27 22:07 UTC: Lantern Caves now passes all ten fixed seeds (1-10). All three fresh characters survived to tick 18000 and earned goblin, goblin_slinger and razorhound on every seed; every log replay matched. The archer regroups with the vanguard near a pack. Rimehollow seed 1 still has no warden kill for patience 0/6/12; never-dodges wipes.

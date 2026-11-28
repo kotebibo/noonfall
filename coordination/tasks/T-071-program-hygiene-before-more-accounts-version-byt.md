@@ -1,0 +1,23 @@
+---
+id: T-071
+title: "Program hygiene before more accounts: version bytes, a multisig upgrade authority and a verifiable build"
+lane: chain
+status: open
+owner: ""
+claimed: 
+touches: [programs/, Anchor.toml, server/scripts/, server/test/chain/]
+depends: [T-022]
+---
+
+## Goal
+
+Before M3 adds item accounts: every account type carries a version byte (Character v2 from T-066), the devnet upgrade authority moves to a multisig (Squads) with the signers the owner names, the build is reproducible (solana-verify) and the IDL is published with the program. The upgrade procedure is written down. This is the first step on Legal Landscape's question of who may change the escrow.
+
+## Definition of done
+
+- [ ] A devnet upgrade needs the multisig; the verified build matches the deployed program
+- [ ] The upgrade steps are sent to the lead for docs/
+
+## Notes
+
+Milestone M2. Owner: the multisig's members.

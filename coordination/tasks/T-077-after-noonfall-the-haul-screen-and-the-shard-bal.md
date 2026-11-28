@@ -1,0 +1,22 @@
+---
+id: T-077
+title: "After Noonfall: the haul screen and the shard balance"
+lane: client
+status: open
+owner: ""
+claimed: 
+touches: [game/scenes/, game/autoload/api.gd]
+depends: [T-055, T-063, T-017]
+---
+
+## Goal
+
+When a floor closes, the haul screen lists what each living delver brought out (shards, first kills, essences, XP and the level reached) and the dead with their cause; after the verdict it shows the credited balance from GET /api/characters/:asset/shards and the character's new state. The character sheet shows the balance; there is nothing to spend until M3.
+
+## Definition of done
+
+- [ ] The haul screen matches the verdict for a party of three that includes a death
+
+## Notes
+
+Milestone M2. Design: Noonfall and Extraction.

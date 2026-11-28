@@ -2,34 +2,34 @@
   "goblin": {
     "number": 1, "name": "Goblin Essence", "grade": 9, "kind": "normal", "colours": ["green"],
     "line": { "AGI": 2, "SIX": 6, "RES_POISON": 4, "FSP": -2 },
-    "passive": { "id": "numbing_edge", "every": 4, "numb": 45 },
-    "actives": { "green": [ { "id": "snare_trap", "cost": 15, "cooldown": 300, "arm": 30, "radius": 16, "root": 60, "lasts": 900, "boss_numb": 60 } ] }
+    "passive": { "id": "numbing_edge", "kind": "on_hit", "hits": "melee", "every": 4, "status": "numb", "ticks": 45 },
+    "actives": { "green": [ { "id": "snare_trap", "kind": "trap", "cost": 15, "cooldown": 300, "arm": 30, "radius": 16, "root": 60, "lasts": 900, "boss_numb": 60 } ] }
   },
   "goblin_slinger": {
     "number": 2, "name": "Goblin Slinger Essence", "grade": 9, "kind": "normal", "colours": ["grey"],
     "line": { "VIS": 6, "AGI": 2, "FLX": 2, "RES_POISON": 2, "STR": -1 },
-    "passive": { "id": "tainted_shot", "poison": 150 },
-    "actives": { "grey": [ { "id": "soft_step", "cost": 20, "cooldown": 450, "ticks": 90 } ] }
+    "passive": { "id": "tainted_shot", "kind": "on_hit", "hits": "ranged", "status": "poison", "ticks": 150 },
+    "actives": { "grey": [ { "id": "soft_step", "kind": "stealth", "cost": 20, "cooldown": 450, "ticks": 90 } ] }
   },
   "razorhound": {
     "number": 3, "name": "Razorhound Essence", "grade": 9, "kind": "normal", "colours": ["red"],
     "line": { "AGI": 3, "CUT": 2, "VIS": 2, "STR": 1, "CTL": -2 },
-    "passive": { "id": "bloodscent", "range": 160, "below_pct": 50 },
-    "actives": { "red": [ { "id": "lunge", "cost": 15, "cooldown": 240, "distance": 64, "ticks": 8, "damage_pct": 150 } ] }
+    "passive": { "id": "bloodscent", "kind": "reveal", "range": 160, "below_pct": 50 },
+    "actives": { "red": [ { "id": "lunge", "kind": "dash", "cost": 15, "cooldown": 240, "distance": 64, "ticks": 8, "damage_pct": 150, "stop": "first" } ] }
   },
   "yeti": {
     "number": 4, "name": "Yeti Essence", "grade": 7, "kind": "normal", "colours": ["white"],
     "line": { "BON": 3, "SEN_COLD": 3, "RES_COLD": 5, "STR": 2, "AGI": 2, "RES_LIGHTNING": -5 },
-    "passive": { "id": "thick_pelt", "cold_taken_pct": 80, "hypothermia_pct": 50 },
-    "actives": { "white": [ { "id": "frost_slam", "cost": 25, "cooldown": 360, "radius": 40, "damage_pct": 120, "element": "cold", "chill": 60 } ] }
+    "passive": { "id": "thick_pelt", "kind": "resist", "taken": { "cold": 80 }, "field_gain": { "cold": 50 } },
+    "actives": { "white": [ { "id": "frost_slam", "kind": "burst", "cost": 25, "cooldown": 360, "radius": 40, "damage_pct": 120, "element": "cold", "status": "chill", "ticks": 60 } ] }
   },
   "hoarfang": {
     "number": 5, "name": "Hoarfang Essence", "grade": 8, "kind": "warden", "colours": ["rainbow"],
     "line": { "BON": 5, "STR": 4, "RES_COLD": 8, "SEN_COLD": 3, "RES_LIGHTNING": -8 },
-    "passive": { "id": "tyrants_hide", "physical_taken_pct": 90, "above_pct": 70 },
+    "passive": { "id": "tyrants_hide", "kind": "resist", "taken": { "physical": 90 }, "above_pct": 70 },
     "actives": { "rainbow": [
-      { "id": "winter_howl", "cost": 40, "cooldown": 900, "radius": 48, "stun": 60, "stun_half": 30 },
-      { "id": "glacier_charge", "cost": 30, "cooldown": 600, "distance": 96, "ticks": 12, "damage_pct": 200, "knockback": 32 }
+      { "id": "winter_howl", "kind": "howl", "cost": 40, "cooldown": 900, "radius": 48, "status": "stun", "ticks": 60 },
+      { "id": "glacier_charge", "kind": "dash", "cost": 30, "cooldown": 600, "distance": 96, "ticks": 12, "damage_pct": 200, "stop": "through", "knockback": 32 }
     ] }
   }
 }

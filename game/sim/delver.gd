@@ -22,11 +22,27 @@ const AGI_CAP := 60              # AGI moves speed and recovery by 0.5% a point:
 const SOUL_PER_LEVEL_LOW := 10   # levels 2 to 5
 const SOUL_PER_LEVEL_HIGH := 30  # levels 6 to 10
 const DODGE_COST := 25
-const DODGE_TICKS := 14
-const DODGE_IMMUNE_UNTIL := 10   # immune on dodge ticks 1..10
-const DODGE_SPEED_PCT := 220
-const STAMINA_REGEN_PER_S := 20
-const STAMINA_IDLE_TICKS := 30
+const DODGE_IMMUNE_UNTIL := 10   # immune on roll ticks 1..10
+## The roll (Controls and Feel): 5 px on each immune tick, then 2, 2, 1 and 1 on the four
+## recovery ticks: always 56 px, whatever the speed or slows. FLX shortens only the recovery
+## (-1 tick per 10 points, at most -4); a new roll waits 10 ticks after immunity ends.
+const ROLL_IMMUNE_PX := 5
+const ROLL_RECOVERY_PX: Array[int] = [2, 2, 1, 1]
+const ROLL_GAP := 10
+const STAMINA_IDLE_TICKS := 30   # regeneration starts after 30 idle ticks...
+const STAMINA_PULSE_EVERY := 3   # ...then every 3 ticks: 200 x (100 + END) / 100 hundredths
+const STAMINA_PULSE := 200
+const HEAVY_COST := 15
+const SPRINT_PX_S := 96          # sprint (hold the roll button) against a walk of 72
+const SPRINT_COST_PER_TICK := 50 # hundredths: 1 stamina every 2 ticks
+const CRIT_PCT := 150
+const CRIT_CAP := 15             # critical chance = LCK / 4 percent, at most 15
+## Hit-stun and knockback by hit class (Damage and Armour); PAIN takes 1 tick per 10 points
+## off the stun (at most 6), WGT 1% per point off the push (at most 50%). After a stun the
+## delver is steady for 20 ticks: hits still hurt but neither stun nor push.
+const HIT_STUN := {"light": 6, "heavy": 12, "crushing": 18}
+const HIT_PUSH := {"light": 0, "heavy": 24, "crushing": 48}
+const STEADY_TICKS := 20
 const GUARD_SPEED_PCT := 50
 const GUARD_BLOCK_COST := 10
 const GUARD_RAISE_TICKS := 2     # Guard blocks once held for 2 ticks (Controls and Feel)
@@ -41,11 +57,6 @@ const ACTIVE_KEY := SimInput.SKILL_3   # R, the class active (Controls and Feel:
 const XP_TABLE: Array[int] = [3, 9, 22, 50, 90, 150, 240, 370, 550]
 const MAX_LEVEL := 10
 const ATTACK_SLOTS := 2          # at most two monsters attack one delver at once, one with a heavy
-const NUMB_SLOW_PCT := 20
-const CHILL_SLOW_PCT := 30
-const SLOW_CAP_PCT := 50
-const POISON_EVERY := 15         # light poison: 2 fixed damage every 15 ticks (3 in bands IV and V)
-const HARD_CONTROL_IMMUNE := 90
 ## The essence hotbar (Controls and Feel): Q, E and C on C2 bits SKILL_1, SKILL_2 and SKILL_4,
 ## two pages of three, the second while SKILL_PAGE is held. Actives bind in slot order, each to
 ## the lowest empty place; with none empty an active stays unbound.
@@ -53,6 +64,7 @@ const BAR_KEYS: Array[int] = [SimInput.SKILL_1, SimInput.SKILL_2, SimInput.SKILL
 const BAR_PLACES := 6
 const SOUL_REGEN_EVERY := 60     # every 60 ticks: max x (100 + SRG) / 100 hundredths
 const VIS_CAP := 48
+const RST_CAP := 50              # Restoration: +1% healing received a point, at most +50%
 const RADIUS := 6                # collision radius in pixels
 
 # identity (fixed at creation, pinned by the sheet hash)
@@ -72,6 +84,7 @@ var max_stamina: int = 0
 var max_soul: int = 0
 var speed: int = 0               # pixels per second
 var recovery: int = 0            # light attack recovery in ticks, after Agility
+var heavy_recovery: int = 0      # heavy attack recovery in ticks, after Agility
 var start_xp: int = 0            # the sheet's XP, so xpGained = xp - start_xp
 
 # state
@@ -79,7 +92,7 @@ var x: int = 0                   # 16.16 pixels
 var y: int = 0
 var aim: int = 0                 # angle units
 var hp: int = 0
-var stamina30: int = 0           # stamina x 30, so regeneration per tick is a whole number
+var stamina100: int = 0          # stamina in hundredths (Stamina and Soul Power)
 var soul100: int = 0             # soul power in hundredths, so regeneration stays whole
 var soul: int:
 	get:
@@ -105,14 +118,7 @@ var winded: bool = false         # exhausted: no roll, no Guard, no class active
 var move_dir: int = 0            # the Sidestep's heading
 var attackers: Array[int] = []   # ids of the monsters holding this delver's attack slots
 var heavy_attacker: int = -1     # the one holding the heavy slot, or -1
-var numb_ticks: int = 0          # -20% move speed
-var chill_ticks: int = 0         # -30% move speed
-var poison_ticks: int = 0        # light poison left
-var poison_age: int = 0          # ticks poisoned since the first dose: a pulse every 15
-var poison_by: String = ""       # content id of the poisoner, the cause if it kills
-var root_ticks: int = 0          # no movement, no roll; may attack and guard
-var root_immune: int = 0
-var root_by: String = ""
+var st := Status.new()           # Status Effects (status.gd, statuses.json)
 var lines_due: bool = false      # an orb was absorbed: its line applies on the next tick
 var bar: Array[Dictionary] = []  # {essence, active}: the hotbar's bound actives, in place order
 var bar_cd: Array[int] = []      # ticks of cooldown left, one per bar place
@@ -127,8 +133,12 @@ var snare_id: int = -1           # this delver's Snare Trap, if one is out
 var cold: int = 0                # hypothermia stacks, 0 to 1,200 (the Rimehollow only)
 var frozen_ticks: int = 0        # ticks spent Frozen: 3 fixed damage every 30
 var hit_tick: int = -1           # the last tick a hit landed on it (breaks a brazier channel)
-var stun_ticks: int = 0          # Stun: no input is accepted
-var stun_immune: int = 0         # hard control: no new stun for 90 ticks after one ends
+var heavy: bool = false          # the attack under way is a heavy attack
+var roll_ticks: int = 14         # the length of the roll under way
+var roll_ready: int = 0          # the first tick a new roll may start
+var hitstun_ticks: int = 0       # cannot act
+var steady_ticks: int = 0        # after a hit-stun: no stun and no push
+var sprinting: bool = false
 
 
 ## A delver from a C9 sheet that Sheet.check has passed. Stats come from the sheet;
@@ -151,7 +161,7 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	d.start_xp = d.xp
 	d.recompute()
 	d.hp = d.max_hp
-	d.stamina30 = d.max_stamina * 30
+	d.stamina100 = d.max_stamina * 100
 	d.soul100 = d.max_soul * 100
 	d.rebind()
 	return d
@@ -182,8 +192,9 @@ func recompute() -> void:
 	max_soul = BASE_SOUL + maxi(0, stat("SOUL")) + level_soul(level)
 	speed = BASE_SPEED * (200 + agi) / 200
 	recovery = int(weapon.get("recovery", 10)) * (200 - agi) / 200
+	heavy_recovery = int(weapon.get("heavy_recovery", 2 * int(weapon.get("recovery", 10)))) * (200 - agi) / 200
 	hp = mini(hp, max_hp)
-	stamina30 = mini(stamina30, max_stamina * 30)
+	stamina100 = mini(stamina100, max_stamina * 100)
 	soul100 = mini(soul100, max_soul * 100)
 
 
@@ -195,7 +206,18 @@ func rebind() -> void:
 		old_cd[String(bar[k]["active"]["id"])] = bar_cd[k]
 	bar.clear()
 	bar_cd.clear()
-	for e in held_essences():
+	# The sheet's own arrangement first (CR-002: essence slots in place order), then every other
+	# held essence in slot order, each to the lowest empty place.
+	var order: Array[Dictionary] = []
+	var held := held_essences()
+	for s: Variant in sheet.get("bar", []):
+		for e in held:
+			if int(e["slot"]) == int(s):
+				order.append(e)
+	for e in held:
+		if not order.has(e):
+			order.append(e)
+	for e in order:
 		var def := Content.essence(String(e["id"]))
 		var actives: Dictionary = def.get("actives", {})
 		for colour: String in actives:
@@ -207,13 +229,25 @@ func rebind() -> void:
 					bar_cd.append(int(old_cd.get(String(a["id"]), 0)))
 
 
-## The passive of a held essence by id, or {} when none is held.
-func passive_of(id: String) -> Dictionary:
+## Every passive this delver has: its class's, then each held essence's in slot order.
+func passives() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not passive.is_empty():
+		out.append(passive)
 	for e in held_essences():
 		var p: Dictionary = Content.essence(String(e["id"])).get("passive", {})
-		if String(p.get("id", "")) == id:
-			return p
-	return {}
+		if not p.is_empty():
+			out.append(p)
+	return out
+
+
+## The passives of one kind (bonus_damage, on_hit, resist, reveal, guard ...).
+func passives_of(kind: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p in passives():
+		if String(p.get("kind", "")) == kind:
+			out.append(p)
+	return out
 
 
 ## Max soul power a level adds: +10 for each of levels 2 to 5, +30 for each of 6 to 10.
@@ -252,7 +286,50 @@ func alive() -> bool:
 
 
 func stamina() -> int:
-	return stamina30 / 30
+	return stamina100 / 100
+
+
+## The roll's length: 10 immune ticks and 4 recovery ticks, less 1 per 10 FLX (at most 4).
+func roll_length() -> int:
+	return DODGE_IMMUNE_UNTIL + ROLL_RECOVERY_PX.size() - mini(maxi(0, stat("FLX")) / 10, ROLL_RECOVERY_PX.size())
+
+
+## Pixels the roll covers on its tick k of n: 5 on each immune tick; the 6 px of the recovery
+## spread over the recovery ticks left (2, 2, 1, 1 at full length), so a roll is always 56 px.
+func roll_px(k: int, n: int) -> int:
+	if k <= DODGE_IMMUNE_UNTIL:
+		var px := ROLL_IMMUNE_PX
+		if k == DODGE_IMMUNE_UNTIL and n == DODGE_IMMUNE_UNTIL:
+			px += 6
+		return px
+	var r := n - DODGE_IMMUNE_UNTIL
+	var i := k - DODGE_IMMUNE_UNTIL - 1
+	if r == ROLL_RECOVERY_PX.size():
+		return ROLL_RECOVERY_PX[i]
+	return 6 / r + (1 if i < 6 % r else 0)
+
+
+## The attack under way's wind-up, active ticks and reach: the weapon's light attack, or its
+## heavy (base, wind-up and recovery doubled unless the weapon lists its own).
+func attack_windup() -> int:
+	return int(weapon.get("heavy_windup", 2 * int(weapon.get("windup", 4)))) if heavy else int(weapon.get("windup", 4))
+
+
+func attack_active() -> int:
+	return int(weapon.get("heavy_active", int(weapon.get("active", 1)))) if heavy else int(weapon.get("active", 1))
+
+
+func attack_recovery() -> int:
+	return heavy_recovery if heavy else recovery
+
+
+func attack_range() -> int:
+	return int(weapon.get("heavy_range", int(weapon.get("range", 24)))) if heavy else int(weapon.get("range", 24))
+
+
+## Critical chance in percent: LCK / 4, at most 15.
+func crit_chance() -> int:
+	return clampi(stat("LCK") / 4, 0, CRIT_CAP)
 
 
 ## True while a dodge roll or a Sidestep makes the delver immune to hits.
@@ -260,7 +337,7 @@ func immune() -> bool:
 	if state == ST_DODGE:
 		return state_ticks >= 1 and state_ticks <= DODGE_IMMUNE_UNTIL
 	if state == ST_SIDESTEP:
-		return state_ticks >= int(active.get("immune_from", 1)) and state_ticks <= int(active.get("immune_to", 0))
+		return state_ticks >= int(dash_def.get("immune_from", 1)) and state_ticks <= int(dash_def.get("immune_to", 0))
 	return false
 
 
@@ -278,7 +355,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(y)
 	w.i(aim)
 	w.i(hp)
-	w.i(stamina30)
+	w.i(stamina100)
 	w.i(soul100)
 	w.i(state)
 	w.i(state_ticks)
@@ -310,14 +387,7 @@ func write_state(w: StateWriter) -> void:
 	for a in attackers:
 		w.i(a)
 	w.i(heavy_attacker)
-	w.i(numb_ticks)
-	w.i(chill_ticks)
-	w.i(poison_ticks)
-	w.i(poison_age)
-	w.i(int(Content.monster(poison_by).get("number", 0)) if not poison_by.is_empty() else 0)
-	w.i(root_ticks)
-	w.i(root_immune)
-	w.i(int(Content.monster(root_by).get("number", 0)) if not root_by.is_empty() else 0)
+	st.write_state(w)
 	w.b(lines_due)
 	w.i(bar.size())
 	for k in bar.size():
@@ -335,51 +405,39 @@ func write_state(w: StateWriter) -> void:
 	w.i(cold)
 	w.i(frozen_ticks)
 	w.i(hit_tick)
-	w.i(stun_ticks)
-	w.i(stun_immune)
+	w.b(heavy)
+	w.i(roll_ticks)
+	w.i(roll_ready)
+	w.i(hitstun_ticks)
+	w.i(steady_ticks)
+	w.b(sprinting)
 	for code in Content.stat_order():
 		w.i(stat(code))
 
 
-## A status on this delver (Status Effects): the length after resistance, never below 25% of
-## base; the same status refreshes to the longer. Root is hard control: 90 ticks of immunity
-## after it ends. Returns the ticks applied, 0 when it did not take hold.
-func afflict(status: String, base: int, by: String) -> int:
-	var resist := 0
-	match status:
-		"numb", "poison":
-			resist = stat("RES_POISON")
-		"chill":
-			resist = stat("RES_COLD")
-		"root":
-			resist = stat("MR") / 2
-	var ticks := Monster.status_length(base, mini(resist, 75 if status != "root" else 100))
-	match status:
-		"numb":
-			numb_ticks = maxi(numb_ticks, ticks)
-		"chill":
-			chill_ticks = maxi(chill_ticks, ticks)
-		"poison":
-			if poison_ticks == 0:
-				poison_age = 0
-			poison_ticks = maxi(poison_ticks, ticks)
-			poison_by = by
-		"root":
-			if root_immune > 0:
-				return 0
-			root_ticks = maxi(root_ticks, ticks)
-			root_by = by
-	return ticks
+## A status on this delver (Status Effects) from `base` ticks, by `by` (content id). Returns
+## [the status that took hold, its ticks], or ["", 0].
+func afflict(status: String, base: int, by: String) -> Array:
+	return st.afflict(self, status, base, by, -1)
 
 
-## Walking speed after slows: they add, to -50% at most.
+## A status's length on this delver: its resisting stat (Status Effects), and none at all when
+## a threshold makes it immune (Pin at MR 80).
+func length_of(r: Dictionary, base: int) -> int:
+	var at: Dictionary = r.get("immune_at", {})
+	if not at.is_empty() and stat(String(at["stat"])) >= int(at["at"]):
+		return 0
+	var spec: Dictionary = r.get("resist", {})
+	return Status.resisted(r, base, stat(String(spec["stat"])) if not spec.is_empty() else 0)
+
+
+func status_stat(code: String) -> int:
+	return stat(code)
+
+
+## Walking speed after slows (Status Effects): they add, after Adaptability, to -50% at most.
 func slowed(speed_px_s: int) -> int:
-	var slow := 0
-	if numb_ticks > 0:
-		slow += NUMB_SLOW_PCT
-	if chill_ticks > 0:
-		slow += CHILL_SLOW_PCT
-	return speed_px_s * (100 - mini(slow, SLOW_CAP_PCT)) / 100
+	return speed_px_s * (100 - mini(st.slow_pct(stat("ADP"), false), Status.SLOW_CAP_PCT)) / 100
 
 
 ## This delver's C11 descent result at the end of the run.

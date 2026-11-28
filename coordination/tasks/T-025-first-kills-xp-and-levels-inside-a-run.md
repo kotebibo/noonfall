@@ -2,7 +2,7 @@
 id: T-025
 title: "First kills, XP and levels inside a run"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 20:34 UTC
 touches: [game/sim/, game/data/monsters.json]
