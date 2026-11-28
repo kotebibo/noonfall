@@ -18,10 +18,18 @@ idl-build = ["anchor-lang/idl-build"]
 anchor-debug = []
 custom-heap = []
 custom-panic = []
+# The Metaplex Core asset of each character (C10): created by roll_character, renamed by
+# choose_class, soulbound by a permanent freeze delegate that Config holds. Off: the character is
+# the program account only (C10's fallback), and the instructions take no Core accounts.
+# Test both builds (the tests refuse a build made with other features than theirs):
+#   anchor build --arch v0 && cargo test -p noonfall
+#   anchor build --arch v0 -- --features core-asset && cargo test -p noonfall --features core-asset
+core-asset = ["dep:mpl-core"]
 
 [dependencies]
 anchor-lang = { version = "1.2.0", features = ["init-if-needed"] }
 solana-sha256-hasher = "3.1.0"
+mpl-core = { version = "0.12.1", optional = true }
 
 [dev-dependencies]
 litesvm = "0.10.0"

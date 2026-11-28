@@ -24,9 +24,16 @@ pub struct RollCharacter<'info> {
     pub wallet_record: Box<Account<'info, WalletRecord>>,
     /// The character's id: the PDA `["asset", owner, index]` of the wallet's count. Without the
     /// `core-asset` feature nothing is created here (C10's fallback); a later instruction can mint
-    /// the asset at this address.
-    /// CHECK: only its address is used, and the seeds fix it.
-    #[account(seeds = [ASSET_SEED, owner.key().as_ref(), &wallet_record.characters.to_le_bytes()], bump)]
+    /// the asset at this address. With it, Core creates the asset here, signed by this PDA.
+    /// CHECK: the seeds fix the address; Core creates the account (it must not exist yet).
+    #[cfg_attr(
+        feature = "core-asset",
+        account(mut, seeds = [ASSET_SEED, owner.key().as_ref(), &wallet_record.characters.to_le_bytes()], bump)
+    )]
+    #[cfg_attr(
+        not(feature = "core-asset"),
+        account(seeds = [ASSET_SEED, owner.key().as_ref(), &wallet_record.characters.to_le_bytes()], bump)
+    )]
     pub asset: UncheckedAccount<'info>,
     #[account(
         init,
@@ -36,6 +43,11 @@ pub struct RollCharacter<'info> {
         bump
     )]
     pub character: Box<Account<'info, Character>>,
+    /// Metaplex Core (feature `core-asset` only; C6 puts it before the system program).
+    /// CHECK: the address is Core's.
+    #[cfg(feature = "core-asset")]
+    #[account(address = mpl_core::ID)]
+    pub core_program: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
 }
 
@@ -68,6 +80,22 @@ pub fn handle_roll_character(ctx: Context<RollCharacter>) -> Result<()> {
     character.commit_slot = clock.slot;
     character.rolled_ts = clock.unix_timestamp;
     character.bump = ctx.bumps.character;
+
+    // The Core asset at the same address, frozen to the wallet from the start (C10).
+    #[cfg(feature = "core-asset")]
+    {
+        let index_bytes = index.to_le_bytes();
+        let bump = [ctx.bumps.asset];
+        let seeds: &[&[u8]] = &[ASSET_SEED, owner.as_ref(), &index_bytes, &bump];
+        let core = crate::core_asset::CoreAccounts {
+            core_program: &ctx.accounts.core_program.to_account_info(),
+            asset: &ctx.accounts.asset.to_account_info(),
+            owner: &ctx.accounts.owner.to_account_info(),
+            config: &ctx.accounts.config.to_account_info(),
+            system_program: &ctx.accounts.system_program.to_account_info(),
+        };
+        crate::core_asset::create_character_asset(&core, seeds)?;
+    }
 
     emit!(CharacterRolled { asset, owner, index, commit_slot: clock.slot });
     Ok(())

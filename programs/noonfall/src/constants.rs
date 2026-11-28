@@ -106,6 +106,18 @@ pub const MAX_MONSTER: u16 = 511;
 /// Item assets do not ship yet: `record_descent` refuses any item (`ItemsNotEnabled`).
 pub const ITEMS_ENABLED: bool = false;
 
+/// The origin of the Core asset's `uri` (C6, C10): `<origin>/api/characters/`, the server's
+/// character routes (C5). One per deploy, so it is fixed at build time: set
+/// `NOONFALL_METADATA_BASE` when building for a cluster; unset, it is the local server.
+pub const METADATA_BASE: &str = match option_env!("NOONFALL_METADATA_BASE") {
+    Some(base) => base,
+    None => "http://localhost:8787/api/characters/",
+};
+/// The rest of the `uri` after the asset address: the C5 metadata route.
+pub const METADATA_FILE: &str = "/metadata.json";
+/// The Core asset's name until `choose_class` sets the chosen one (C10).
+pub const UNREVEALED_NAME: &str = "Unrevealed delver";
+
 /// The 37 sub-stats in C10 index order; `Character::stats` has room for 48.
 pub const STAT_COUNT: usize = 37;
 pub const STAT_SLOTS: usize = 48;

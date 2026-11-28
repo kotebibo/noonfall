@@ -143,7 +143,9 @@ fn a_roll_creates_both_accounts_at_the_c10_offsets() {
     let first_roll = before - w.lamports(&owner.pubkey());
     assert_eq!(rent(440), 3_953_280);
     assert_eq!(rent(81), 1_454_640);
-    assert_eq!(first_roll, 5_407_920, "a first roll costs the rent of both accounts and nothing else");
+    // With core-asset the wallet also pays the Core asset's rent (core_asset.rs checks it).
+    let asset_rent = w.lamports(&asset_pda(&owner.pubkey(), 0));
+    assert_eq!(first_roll, 5_407_920 + asset_rent, "a first roll costs the rent of both accounts and nothing else");
 
     let asset = asset_pda(&owner.pubkey(), 0);
     let data = w.raw(&character_pda(&asset));
@@ -172,7 +174,10 @@ fn a_roll_creates_both_accounts_at_the_c10_offsets() {
     assert_eq!(data[80], Pubkey::find_program_address(&[WALLET_SEED, owner.pubkey().as_ref()], &noonfall::id()).1);
 
     // Without the core-asset feature no account exists at the asset address (C10's fallback).
+    #[cfg(not(feature = "core-asset"))]
     assert!(w.svm.get_account(&asset).map_or(true, |a| a.lamports == 0 && a.data.is_empty()));
+    #[cfg(feature = "core-asset")]
+    assert_eq!(w.svm.get_account(&asset).unwrap().owner, mpl_core::ID, "the Core asset is at the character's address");
 }
 
 #[test]

@@ -1,4 +1,6 @@
 pub mod constants;
+#[cfg(feature = "core-asset")]
+pub mod core_asset;
 pub mod deal;
 pub mod error;
 pub mod instructions;

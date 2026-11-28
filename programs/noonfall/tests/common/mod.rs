@@ -130,11 +130,38 @@ pub fn split(total: u64, members: usize) -> Vec<u64> {
     shares
 }
 
+/// The program as `anchor build --arch v0` left it.
+pub const PROGRAM_SO: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/deploy/noonfall.so"));
+/// Metaplex Core as deployed on mainnet, dumped with
+/// `solana program dump -u m CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d tests/fixtures/mpl_core.so`.
+#[cfg(feature = "core-asset")]
+pub const MPL_CORE_SO: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/mpl_core.so"));
+
+/// The tests and the built program must agree on the `core-asset` feature, or every roll fails
+/// on its accounts. `anchor build` writes the IDL of the same build beside the program, and only
+/// a build with the feature names Core's program among `roll_character`'s accounts.
+fn check_build_features() {
+    let idl = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/idl/noonfall.json"))
+        .expect("target/idl/noonfall.json: run anchor build first");
+    let built_with_core = idl.contains("\"core_program\"");
+    let tests_with_core = cfg!(feature = "core-asset");
+    let build = if tests_with_core { "anchor build --arch v0 -- --features core-asset" } else { "anchor build --arch v0" };
+    assert_eq!(
+        built_with_core,
+        tests_with_core,
+        "the program was built {} the core-asset feature and the tests {}: run `{build}` first",
+        if built_with_core { "with" } else { "without" },
+        if tests_with_core { "use it" } else { "do not" },
+    );
+}
+
 impl World {
     pub fn new() -> Self {
+        check_build_features();
         let mut svm = LiteSVM::new();
-        let bytes = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/deploy/noonfall.so"));
-        svm.add_program(noonfall::id(), bytes).unwrap();
+        svm.add_program(noonfall::id(), PROGRAM_SO).unwrap();
+        #[cfg(feature = "core-asset")]
+        svm.add_program(mpl_core::ID, MPL_CORE_SO).unwrap();
         let authority = Keypair::new();
         let fees = Keypair::new();
         svm.airdrop(&authority.pubkey(), 10_000_000_000).unwrap();
@@ -526,6 +553,8 @@ impl World {
                 wallet_record: wallet_pda(owner),
                 asset,
                 character: character_pda(&asset),
+                #[cfg(feature = "core-asset")]
+                core_program: mpl_core::ID,
                 system_program: system_program::ID,
             }
             .to_account_metas(None),
@@ -592,7 +621,19 @@ impl World {
         Instruction::new_with_bytes(
             noonfall::id(),
             &ix::ChooseClass { class, name, look }.data(),
-            noonfall::accounts::ChooseClass { owner: *owner, character: character_pda(asset) }.to_account_metas(None),
+            noonfall::accounts::ChooseClass {
+                owner: *owner,
+                character: character_pda(asset),
+                #[cfg(feature = "core-asset")]
+                config: self.config,
+                #[cfg(feature = "core-asset")]
+                asset: *asset,
+                #[cfg(feature = "core-asset")]
+                core_program: mpl_core::ID,
+                #[cfg(feature = "core-asset")]
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
         )
     }
 

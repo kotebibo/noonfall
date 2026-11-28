@@ -199,6 +199,9 @@
       "accounts": [
         {
           "name": "owner",
+          "docs": [
+            "With `core-asset` it also pays the rent of the asset's longer name, so it is writable."
+          ],
           "signer": true
         },
         {
@@ -1362,7 +1365,7 @@
           "docs": [
             "The character's id: the PDA `[\"asset\", owner, index]` of the wallet's count. Without the",
             "`core-asset` feature nothing is created here (C10's fallback); a later instruction can mint",
-            "the asset at this address."
+            "the asset at this address. With it, Core creates the asset here, signed by this PDA."
           ],
           "pda": {
             "seeds": [
