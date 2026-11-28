@@ -216,7 +216,7 @@ static func _check_items(value: Variant) -> String:
 ## its entry's, with a tier of 1 to 5; wear is a count; asset only on a piece of tier 2 or more or a
 ## relic, riftkey or phial; essence and colour only on a phial; rift only on a riftkey.
 ## Kinds that are assets at any tier (C16): relics, riftkeys and filled phials.
-const ASSET_KINDS: Array[String] = ["relic", "riftkey", "phial"]
+const ASSET_KINDS: Array[String] = ["relic", "riftkey", "phial", "regalia", "lordstone"]
 
 
 static func _check_piece(entry: Dictionary, slots: Dictionary) -> String:

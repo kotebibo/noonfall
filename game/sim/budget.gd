@@ -63,8 +63,8 @@ static func audit(sheet: Dictionary, band: int) -> String:
 	var rb: Dictionary = b.get("relics", {})
 	for piece: Dictionary in worn_pieces(sheet):
 		var item := Content.item(String(piece["id"]))
-		if String(item.get("kind", "")) == "relic":
-			relics += 1
+		if ["relic", "regalia"].has(String(item.get("kind", ""))):
+			relics += 1                  # a regalia counts as one relic worn (C16 M4)
 			var a: Dictionary = item.get("audit", {})
 			relic_points += int(a.get("offence", 0)) + int(a.get("survival", 0))
 			relic_offence += int(a.get("offence", 0))

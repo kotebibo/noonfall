@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "75373cf757274496f3d6076f2a6d506a321d9611b001ba61591da0c1d3edb01e"
+const GOLDEN_HASH := "a259973dcdfd564e92226547988ea6af0625cf458799f181189f55ddb62abf18"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -5823,6 +5823,119 @@ func _test_hidden_hold() -> void:
 	sim._lose_hp(d, 9999, -1, "test", false)
 	_check(sim.remains[0].goods.any(func(g: Dictionary) -> bool: return String(g["id"]) == "small_draught" and int(g["count"]) == 6) and d.stash.is_empty(),
 			"on death the Hold spills into the remains")
+
+
+## A Bell descent of Floor 1 with a data-only test lord (number 200) woken on the first tick, writ
+## or not, standing 60 px east of slot 0.
+static func _lord_run(writ: int) -> Sim:
+	var monsters := Content.table("monsters")
+	monsters["test_lord"] = {"number": 250, "name": "Test Lord", "grade": 6, "family": "giants", "behaviour": "lord", "hp": 2300,
+		"light": 22, "heavy": 68, "speed": 0, "radius": 16, "arena": 240, "hold": 40, "pr": 0, "mr": 0, "traits": [],
+		"moves": {
+			"swipe": {"shape": "cone", "range": 48, "arc": 40, "hit": "light", "telegraph": 15, "target": "nearest", "type": "slashing"},
+			"slam": {"shape": "circle", "radius": 48, "ahead": 0, "hit": "heavy", "telegraph": 24, "target": "farthest", "type": "blunt",
+				"answer": {"kind": "struck_in_windup", "reeling": 90}},
+			"ruin": {"shape": "circle", "radius": 400, "ahead": 0, "hit": "ruin", "telegraph": 36, "target": "nearest", "type": "blunt"}},
+		"phases": [{"below_pct": 100, "rotation": [{"do": "swipe", "rest": 40}, {"do": "slam", "rest": 40}]},
+			{"below_pct": 50, "rotation": [{"do": "slam", "rest": 30}]}],
+		"enrage_book": [{"do": "ruin", "rest": 30}]}
+	Content.table("lords")["test_lord"] = {"number": 200, "monster": "test_lord", "name": "Test Lord", "floor": 1, "grade": 6, "interval": 1,
+		"phase": 0, "writ": 3000, "enrage": 600, "leash": 300, "tolls": {"slam": 15, "cap": 40},
+		"regalia": {"id": "test_regalia", "name": "Test Regalia", "slot": "trinket", "effects": [], "audit": {"offence": 0, "survival": 0}, "life": 600},
+		"lordstone": {"id": "lordstone", "floor": 1}}
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1")], 0))
+	monsters["test_lord"]["place"] = {"x": (sim.delvers[0].x >> 16) + 60, "y": sim.delvers[0].y >> 16}
+	sim.monsters.clear()
+	sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_LORD_WAKE, 2, 200, writ]))
+	return sim
+
+
+static func _lord_cleanup() -> void:
+	Content.table("monsters").erase("test_lord")
+	Content.table("lords").erase("test_lord")
+
+
+## The floor-lord frame (Floor Lords, C13 M4): waking by stamp on the first tick (resim refuses one off
+## the schedule), health on the warden row, fixed rotations with rests, the 40% toll cap, Reeling
+## (no action, 150% taken), the 300-tick leash, the enrage book from the first hit, +15 on a first kill,
+## and trophies seized without a writ.
+func _test_lord_frame() -> void:
+	var sim := _lord_run(1)
+	var lords := sim.lords()
+	_check(lords.size() == 1 and _of(sim.events, "lord_rise").size() == 1 and _of(sim.events, "lord_wake").size() == 1, "the stamp wakes the lord in its place")
+	var m: Monster = sim.monsters.filter(func(k: Monster) -> bool: return k.role == "lord")[0]
+	_eq(m.max_hp, 2300 * 180 / 100, "health on the warden and lord row, fixed at the rise (two delvers: 180%)")
+	var late := Sim.create(_bell_config([_bare("vanguard_b1")], 0))
+	late.step(SimInput.neutral())
+	late.step(SimInput.neutral(), PackedByteArray([Sim.STAMP_LORD_WAKE, 2, 200, 1]))
+	_eq([late.lords().size(), late.ignored_stamps], [0, 1], "a lord_wake after the first tick is ignored")
+	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
+	_check(Resim._forged_roll(PackedByteArray([Sim.STAMP_LORD_WAKE, 2, 1, 1]), bs, "p", 5).contains("schedule"), "resim refuses Morrowgrim (every 12 Bells) in Bell 5")
+	_eq(Resim._forged_roll(PackedByteArray([Sim.STAMP_LORD_WAKE, 2, 1, 1]), bs, "p", 24), "", "and admits it in Bell 24")
+	# The rotation and its rests.
+	var started: Array = []
+	for _k in 200:
+		sim.step(SimInput.neutral_row(2))
+		for d in sim.delvers:
+			d.hp = d.max_hp
+		for e in _of(sim.events, "telegraph_start"):
+			started.append([sim.tick, m.l_move])
+	_check(started.size() >= 3 and String(started[0][1]) != String(started[1][1]) and String(started[0][1]) == String(started[2][1])
+			and ["swipe", "slam"].has(String(started[0][1])) and ["swipe", "slam"].has(String(started[1][1])), "swipe and slam in rotation order")
+	_check(int(started[1][0]) - int(started[0][0]) >= 15 + 40, "a rest of at least 30 between patterns")
+	# A hit during the slam's telegraph answers it: a 15% toll and Reeling.
+	while m.l_move != "slam":
+		sim.step(SimInput.neutral_row(2))
+		for d in sim.delvers:
+			d.hp = d.max_hp
+	sim.events.clear()
+	var hp := m.hp
+	sim._hit_monster(sim.delvers[0], m, 100)
+	var tolls := _of(sim.events, "toll")
+	_check(tolls.size() == 1 and int(tolls[0]["amount"]) == m.max_hp * 15 / 100 and m.l_reeling == 90 and m.l_move == "", "answered: a toll of 15% and Reeling 90")
+	var before := m.hp
+	var plain := sim._hit_monster(sim.delvers[0], m, 100)
+	_check(before - m.hp == plain and plain > 0, "Reeling takes 150% (the hit's own number)")
+	Lord.toll(sim, m, "slam", 0)
+	Lord.toll(sim, m, "slam", 0)
+	Lord.toll(sim, m, "slam", 0)
+	_eq(m.l_tolls, 40, "tolls never pass 40% of maximum health a fight")
+	# The leash: nobody inside for 300 ticks restores full health.
+	m.l_reeling = 0
+	for d in sim.delvers:
+		d.x = m.home_x + (400 << 16)
+	var left := 0
+	for _k in 301:
+		sim.step(SimInput.neutral_row(2))
+		left += _of(sim.events, "lord_leave").size()
+	_eq([m.hp, left], [m.max_hp, 1], "300 ticks with nobody inside: full health")
+	# The enrage book from the first hit.
+	for d in sim.delvers:
+		d.x = m.x - (30 << 16)
+		d.y = m.y
+	Content.table("lords")["test_lord"]["enrage"] = 100
+	m.l_first_hit = sim.tick - 100
+	m.l_move = ""
+	m.l_rest = 0
+	sim.step(SimInput.neutral_row(2))
+	_eq(m.l_move, "ruin", "past its enrage the pattern book changes")
+	# Rewards: +15 on a first kill within 240 px, trophies minted with a writ.
+	sim.events.clear()
+	m.l_move = ""
+	m.hp = 1
+	sim._hit_monster(sim.delvers[0], m, 100)
+	var xp := _of(sim.events, "xp").filter(func(e: Dictionary) -> bool: return String(e.get("why", "")) == "lord")
+	_eq(xp.size(), 2, "+15 to each delver within 240 px on a first kill")
+	var trophies: Array = sim.items.filter(func(it: ItemDrop) -> bool: return it.item == "test_regalia" or it.item == "lordstone")
+	_check(trophies.size() == 2 and trophies.all(func(it: ItemDrop) -> bool: return not it.seized), "a writ kill: regalia and lordstone, not seized")
+	_eq(sim.result()["lords"], [{"lord": "test_lord", "riseTick": 0, "killTick": sim.tick, "writ": true, "tolls": 40}], "the result's lords")
+	var poach := _lord_run(0)
+	var pm: Monster = poach.monsters.filter(func(k: Monster) -> bool: return k.role == "lord")[0]
+	pm.hp = 1
+	poach._hit_monster(poach.delvers[0], pm, 100)
+	var seized: Array = (poach.result()["items"] as Array).filter(func(e: Dictionary) -> bool: return e.has("seized"))
+	_check(seized.size() == 2 and seized.all(func(e: Dictionary) -> bool: return bool(e["seized"])), "a writless kill: both trophies seized")
+	_lord_cleanup()
 
 
 func _test_taunt() -> void:
