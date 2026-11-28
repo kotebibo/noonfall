@@ -438,8 +438,14 @@ func status_stat(code: String) -> int:
 
 
 ## Walking speed after slows (Status Effects): they add, after Adaptability, to -50% at most.
-func slowed(speed_px_s: int) -> int:
-	return speed_px_s * (100 - mini(st.slow_pct(stat("ADP"), false), Status.SLOW_CAP_PCT)) / 100
+## `extra` is a ground slow that adds with them (a slime trail, Hazards).
+func slowed(speed_px_s: int, extra: int = 0) -> int:
+	return speed_px_s * (100 - mini(st.slow_pct(stat("ADP"), false) + extra, Status.SLOW_CAP_PCT)) / 100
+
+
+## Armour after Corroded stacks (Family - Aberrations): PR minus 2 a stack, never below 0.
+func armour_pr() -> int:
+	return maxi(0, stat("PR") - st.count("corroded") * int(Status.row("corroded").get("pr_minus", 2)))
 
 
 ## This delver's C11 descent result at the end of the run.
