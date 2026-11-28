@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "101b4c2335dee1d28d188b2da01d06f220408e07584ff3329c7835d36faf65d9"
+const GOLDEN_HASH := "bd784843ec3f8feec97ca1b43d3e9145e3154c3ca39de27f5cd232cf285c24c0"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -3908,6 +3908,72 @@ func _test_slime_essence() -> void:
 	_check(tremor.tremor_sees(td, tm), "then shows a moving monster within 96 px")
 	tremor.step(SimInput.pack(1, 0, 0, 0))
 	_check(not tremor.tremor_sees(td, tm), "and ends on the tick the delver moves")
+
+
+## The Caster (Classes, C7): the focus fires a 96 px bolt at 6 px a tick in the attuned element,
+## through element sensitivity and MR; Attuned adds 10%; Spark is a 120 px bolt of 100% for 10 soul
+## power every 90 ticks. The five Baselines keep the band I mean HP at 170.
+func _test_caster() -> void:
+	var sim := _arena(["caster_b1"] as Array[String], [{"x": 100, "y": 144}], [_dummy(160, 144)])
+	var d := sim.delvers[0]
+	sim.step(SimInput.pack(0, 0, SimInput.ATTACK, 0))
+	var bolt: Projectile = null
+	for _k in 10:
+		sim.step(SimInput.neutral())
+		if not sim.projectiles.is_empty():
+			bolt = sim.projectiles[0]
+			break
+	_check(bolt != null, "the focus looses a bolt")
+	if bolt == null:
+		return
+	_eq([bolt.element, bolt.range_px, bolt.speed], ["fire", 96, 6], "of fire, the attuned element, 96 px at 6 px a tick")
+	var hits: Array = []
+	for _k in 20:
+		sim.step(SimInput.neutral())
+		hits.append_array(_of(sim.events, "hit"))
+	_eq(int(hits[0]["amount"]) if not hits.is_empty() else -1, 10 * 116 / 100 * 110 / 100, "10 x (100 + SEN-fire 16) / 100, then Attuned x110: 12")
+	var spark := _arena(["caster_b1"] as Array[String], [{"x": 100, "y": 144}], [_dummy(210, 144)])
+	var sd := spark.delvers[0]
+	var soul := sd.soul100
+	spark.step(SimInput.pack(0, 0, Delver.ACTIVE_KEY, 0))
+	_eq(soul - sd.soul100, 1000, "Spark costs 10 soul power")
+	_eq([spark.projectiles.size(), spark.projectiles[0].range_px if not spark.projectiles.is_empty() else 0, String(spark.projectiles[0].element) if not spark.projectiles.is_empty() else ""],
+			[1, 120, "fire"], "a 120 px bolt of the attuned element")
+	var landed := _of(_run_events(spark, 30), "hit")
+	_check(not landed.is_empty() and int(landed[0]["amount"]) == 12, "it reaches 110 px, past the focus's 96, for 12")
+	spark.step(SimInput.pack(0, 0, Delver.ACTIVE_KEY, 0))
+	_eq(spark.projectiles.size(), 0, "and waits 90 ticks")
+	var fey := _arena(["caster_b1"] as Array[String], [{"x": 100, "y": 144}], [{"kind": "burrow_gnome", "x": 160, "y": 144, "role": "normal"}])
+	fey.monsters[0].hidden = false
+	fey.step(SimInput.pack(0, 0, Delver.ACTIVE_KEY, 0))
+	var burnt := _of(_run_events(fey, 20), "hit")
+	_check(not burnt.is_empty() and int(burnt[0]["amount"]) == 12 * 150 / 100, "fire on a fey: 18")
+	var total := 0
+	for id: String in ["vanguard_b1", "striker_b1", "ranger_b1", "mender_b1", "caster_b1"]:
+		total += Delver.BASE_HP + Delver.HP_PER_BON * int(Content.baseline(id)["stats"].get("BON", 0))
+	_eq([total, total / 5], [852, 170], "before essences the five band I Baselines average 170 HP (852 / 5)")
+
+
+## A party of the five classes plays the training yard and the Lantern Caves.
+func _test_five_classes_play() -> void:
+	var ids: Array[String] = ["vanguard_b1", "striker_b1", "ranger_b1", "mender_b1", "caster_b1"]
+	for rift: int in [0, CAVES]:
+		var party: Array = []
+		for slot in ids.size():
+			party.append({"slot": slot, "sheet": Content.baseline(ids[slot])})
+		var sim := Sim.create({"seed": _seed(77 + rift), "rift": rift, "party": party})
+		_check(sim != null, "rift %d: a five-class party is a valid config" % rift)
+		if sim == null:
+			continue
+		var acted := {}
+		for _k in 900:
+			if sim.is_over():
+				break
+			sim.step(Pilot.row(sim))
+			for e: Dictionary in sim.events:
+				if e["type"] == "attack_start" or e["type"] == "heal" or e["type"] == "active":
+					acted[int(e.get("slot", -1))] = true
+		_check(acted.size() >= 3, "rift %d: the party fights (%d of 5 acted)" % [rift, acted.size()])
 
 
 func _test_taunt() -> void:

@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 17          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences)
+const SIM_VERSION := 18          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -1597,6 +1597,13 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 			else:
 				d.state = Delver.ST_SIDESTEP
 				d.move_dir = SimInput.move_units(move) if move != 0 and String(a.get("heading", "aim")) == "move" else aim
+		"bolt":
+			# Spark (Classes): a bolt of damage_pct of the weapon base as the attuned element.
+			var b := Projectile.loose(_next_id, d, aim, int(a.get("damage_pct", 100)), false)
+			b.range_px = int(a.get("range", 120))
+			b.element = d.attuned
+			projectiles.append(b)
+			_next_id += 1
 		"shot":
 			var p := Projectile.loose(_next_id, d, d.aim, int(a.get("damage_pct", 100)), true)
 			p.riders = a.get("riders", {})
@@ -1786,6 +1793,9 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 		# An elemental skill: sensitivity, never STR; then MR; then the family's affinity.
 		amount = base * (100 + d.stat("SEN_" + element.to_upper())) / 100
 		amount = amount * _passive_pct(d, m) / 100
+		for bonus in d.passives_of("element_bonus"):
+			if element == d.attuned:
+				amount = amount * int(bonus.get("damage_pct", 100)) / 100
 		if crit:
 			amount = amount * Delver.CRIT_PCT / 100
 		amount = amount * 100 / (100 + clampi(int(m.def.get("mr", 0)), 0, Combat.RESIST_CAP))
@@ -2340,7 +2350,7 @@ func _step_projectiles() -> void:
 func _arrow_hits(p: Projectile, m: Monster) -> void:
 	p.alive = false
 	var d := delvers[p.slot]
-	_hit_monster(d, m, p.skill_pct, p.pin, true, "", false, p.opener)
+	_hit_monster(d, m, p.skill_pct, p.pin, true, p.element, false, p.opener)
 	for on_hit in d.passives_of("on_hit"):
 		if String(on_hit.get("hits", "")) == "ranged" and m.alive():
 			_monster_status(m, String(on_hit.get("status", "")), int(on_hit.get("ticks", 0)), d.slot)

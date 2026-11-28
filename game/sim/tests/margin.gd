@@ -4,7 +4,7 @@ class_name Margin
 ## and the hits each survives. The clear-time bounds (M1's 8%, M2's 20%, M3) need the flawless
 ## reference pilot of T-029 and are measured once it clears the benchmark.
 
-const PLAYABLE_FIELD := "slice"  # classes with a playable kit (slice 1) until Mender and Caster ship (T-054)
+const PLAYABLE_FIELD := "playable"  # classes.json: 1 for every class with its kit (all five since T-054)
 
 
 static func band(n: int) -> Dictionary:

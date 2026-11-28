@@ -2,7 +2,7 @@
 id: T-054
 title: "Mender and Caster: hammer and focus, Mend and Lampbearer, Spark and Attuned, healing received and healing threat"
 lane: sim
-status: in-progress
+status: done
 owner: "andria+claude"
 claimed: 2026-11-27 23:00 UTC
 touches: [game/sim/delver.gd, game/sim/combat.gd, game/sim/ai.gd, game/data/classes.json, game/data/items.json, game/data/baselines.json]
@@ -15,10 +15,18 @@ Meets C7 (classes.json: mender and caster playable; baselines mender_b1 and cast
 
 ## Definition of done
 
-- [ ] A party of the five classes plays the training yard and the Lantern Caves; tests for Mend, healing threat, Spark's element and the RST cap
-- [ ] Every Baseline survives exactly three heavy hits of 52; SIM_VERSION bumped
+- [x] A party of the five classes plays the training yard and the Lantern Caves; tests for Mend, healing threat, Spark's element and the RST cap
+- [x] Every Baseline survives exactly three heavy hits of 52; SIM_VERSION bumped
 
 ## Notes
 
 Milestone M2. Design: Classes, Party Roles, Threat. The Triune Lamp vows and priests are M6; here the Mender is open to every race.
 - 2026-11-27 23:03 UTC: The Mender half is on main via this PR (Mend as a heal kind, Lampbearer, RST, healing threat, the taunt rule). Left: the Caster (focus and its base wait on T-047's decision), Spark and Attuned, and the mender_b1 and caster_b1 Baselines keeping the five-class mean HP at 170.
+
+2026-11-28 (andria+claude): the Caster half landed. The focus (type 3 magic, base 10, 96 px bolt at
+6 px a tick, 8/1/14, heavy 16/1/28) fires in the attuned element through SEN and MR; Attuned x110 on
+the attuned element; Spark a 120 px bolt of 100%. classes.json: playable 1 for all five. Baselines
+(the notes give none; the four Baseline rules hold): mender_b1 BON 18 (174 HP, goblin + razorhound)
+and caster_b1 BON 16 (168 HP, goblin_slinger + goblin), each 900 bp, LCK 0, level 2. Integer BON
+cannot make the mean exactly 170 (850 - 510 = 340 is not 240 plus a multiple of 3); the five sum to
+852, 170 in integer division. Both survive exactly three heavy hits of 52.
