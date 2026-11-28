@@ -8,6 +8,32 @@ pub const POOL_SEED: &[u8] = b"pool";
 pub const PARTY_SEED: &[u8] = b"party";
 #[constant]
 pub const MEMBER_SEED: &[u8] = b"member";
+/// `Bell` accounts: `["bell", bell_id u32 LE]` (contract C6 as amended for M2, C12).
+#[constant]
+pub const BELL_SEED: &[u8] = b"bell";
+/// Bell b rings at b × BELL_SECONDS (C12); `commit_bell` is refused from then on.
+pub const BELL_SECONDS: i64 = 1_800;
+/// Bell b's seed may be revealed this long after its ring: the ring of b + 1, when b's last
+/// rebuilt floor (5 and the Undercroft, close tick 54,000) has closed (C12).
+pub const BELL_REVEAL_SECONDS: i64 = 1_800;
+/// The `Bell` layout's version byte (C6 M2).
+pub const BELL_VERSION: u8 = 1;
+/// A v1 `Character` (milestone 1) and a v2 one, grown by `migrate_character` (C10 M2).
+pub const CHARACTER_V1_SIZE: usize = 440;
+pub const CHARACTER_V2_SIZE: usize = 600;
+/// `Character.version` (offset 440) of a v2 account.
+pub const CHARACTER_VERSION: u8 = 2;
+/// Open rifts are numbered 1 to 31; `rift_bells` has 32 entries, 0 unused (C10 M2).
+pub const MAX_OPEN_RIFT: u8 = 31;
+pub const RIFT_SLOTS: usize = 32;
+/// A rift entered at Bell b may be entered again from Bell b + RIFT_REOPEN_BELLS (C6 M2).
+pub const RIFT_REOPEN_BELLS: u32 = 4;
+/// At most this many open rifts in one record (C11 M2).
+pub const MAX_RIFTS_OUT: usize = 8;
+/// Curses: stacks under CURSE_PERSIST fade at Noonfall; from it to CURSE_LIMIT they stay (C10 M2).
+pub const CURSE_PERSIST: u8 = 15;
+pub const CURSE_LIMIT: u8 = 30;
+
 /// `Character` accounts: `["character", asset]` (contract C10).
 #[constant]
 pub const CHARACTER_SEED: &[u8] = b"character";

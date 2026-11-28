@@ -50,6 +50,13 @@ export const PURSE_SEED = "purse";
 export const MAX_ITEMS_OUT = 8;
 /** `reveal_character` asks for this many compute units (C6). */
 export const REVEAL_COMPUTE_UNITS = 400_000;
+/** `Bell` accounts: `["bell", bell_id u32 LE]` (C6 M2, C12). */
+export const BELL_SEED = "bell";
+/** Bell b rings at b × BELL_SECONDS; `commit_bell` is refused from then on (C12). */
+export const BELL_SECONDS = 1_800;
+/** Bell b's seed may be revealed from b × BELL_SECONDS + BELL_REVEAL_SECONDS (the ring of b + 1). */
+export const BELL_REVEAL_SECONDS = 1_800;
+export const BELL_SIZE = 94;
 
 export const CHARACTER_SIZE = 440;
 export const WALLET_RECORD_SIZE = 81;
@@ -88,6 +95,10 @@ export const PROGRAM_ERRORS = [
   "BelowBand", "AboveBand", "EssenceAboveBand", "NotPartyCharacter", "ItemsNotEnabled",
   // 6054, T-022 (CR-006); 6056, T-037 (CR-009)
   "PoolIdUsed", "WrongTreasury", "InvalidItem",
+  // 6057, M2 (C6 as amended): the Bell (T-067), then Character v2 and DescentRecord v2 (T-066).
+  // C6 calls 6060 `SeedMismatch`; the program names it BellSeedMismatch because 6015 is SeedMismatch.
+  "BellStarted", "TooEarlyToReveal", "AlreadyRevealed", "BellSeedMismatch", "StaleBell", "PortalTwice",
+  "InvalidCurses", "InvalidRift", "RiftTooSoon", "NeedsMigration", "AlreadyMigrated",
 ] as const;
 export type ProgramErrorName = (typeof PROGRAM_ERRORS)[number];
 export const ERROR_BASE = 6000;
@@ -119,6 +130,8 @@ export interface Field {
   type: BorshType;
   /** A field a later program change appends (see ProgramFeatures); absent from a build without it. */
   feature?: keyof ProgramFeatures;
+  /** A field a later program change removes: present only in a build without that feature. */
+  until?: keyof ProgramFeatures;
 }
 
 /**
@@ -138,21 +151,28 @@ export interface ProgramFeatures {
    * does not show it, so the server takes it from NOONFALL_CORE_ASSET=1.
    */
   coreAsset: boolean;
+  /**
+   * Milestone 2 (C6 as amended): the Bell account with commit_bell and reveal_bell (T-067), and
+   * Character v2 with migrate_character and DescentRecord v2 (T-066). The M1 build that had the
+   * gate and the treasury was never deployed, so a Config of 82 bytes means this build.
+   */
+  m2: boolean;
 }
 
-/** The build target/idl/noonfall.json describes: chain/m1-program-finish (T-022 and the class gate, 05526ed). */
-export const IDL_FEATURES: ProgramFeatures = { classGate: true, treasury: true, coreAsset: false };
-export const ALL_FEATURES: ProgramFeatures = { classGate: true, treasury: true, coreAsset: true };
+/** The build target/idl/noonfall.json describes: milestone 2's (the Bell and Character v2) on top of T-022 and the class gate. */
+export const IDL_FEATURES: ProgramFeatures = { classGate: true, treasury: true, coreAsset: false, m2: true };
+export const ALL_FEATURES: ProgramFeatures = { classGate: true, treasury: true, coreAsset: true, m2: true };
 /** PR #26's build (chain/T-030-characters), before T-022 and the gate. */
-export const FIRST_FEATURES: ProgramFeatures = { classGate: false, treasury: false, coreAsset: false };
+export const FIRST_FEATURES: ProgramFeatures = { classGate: false, treasury: false, coreAsset: false, m2: false };
 
 /**
  * The features of the build that wrote this Config, from its length: 41 bytes for PR #26's, 82
- * once T-022 and the class gate are in (treasury and last_pool_id, then max_class).
+ * once T-022 and the class gate are in (treasury and last_pool_id, then max_class), which is
+ * the milestone 2 build: the M1 build with the same Config was never deployed.
  */
 export function featuresOfConfig(data: Buffer, coreAsset = false): ProgramFeatures {
   const finished = data.length >= 8 + 32 + 1 + 32 + 8 + 1;
-  return { classGate: finished, treasury: finished, coreAsset };
+  return { classGate: finished, treasury: finished, coreAsset, m2: finished };
 }
 
 /** The structs the accounts and instructions use, by IDL name: every field of every build. */
@@ -325,18 +345,30 @@ export const ALL_TYPES: Record<string, Field[]> = {
     { name: "descents_at_entry", type: "u16" },
     { name: "recorded_pool_descents", type: "u16" },
   ],
+  // C6 M2 (T-067): one per Bell, 94 bytes, never closed in M2.
+  Bell: [
+    { name: "version", type: "u8" },
+    { name: "bell_id", type: "u32" },
+    { name: "commitment", type: { array: ["u8", 32] } },
+    { name: "seed", type: { array: ["u8", 32] } },
+    { name: "committed_ts", type: "i64" },
+    { name: "revealed_ts", type: "i64" },
+    { name: "bump", type: "u8" },
+  ],
 };
 
 /** The structs of one build: the fields of the features it lacks left out. */
 export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
-  return Object.fromEntries(Object.entries(ALL_TYPES).map(([name, fields]) => [name, fields.filter((f) => !f.feature || features[f.feature])]));
+  return Object.fromEntries(
+    Object.entries(ALL_TYPES).map(([name, fields]) => [name, fields.filter((f) => (!f.feature || features[f.feature]) && (!f.until || !features[f.until]))]),
+  );
 }
 
 /** The structs of the build the committed IDL describes. */
 export const TYPES: Record<string, Field[]> = typesFor(IDL_FEATURES);
 
 /** The accounts the server decodes, by IDL name. */
-export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership"] as const;
+export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership", "Bell"] as const;
 export type AccountName = (typeof ACCOUNTS)[number];
 
 /** A decoded struct: field name to value (see BorshType for the value types). */
@@ -605,6 +637,11 @@ export function itemAddress(programId: PublicKey, asset: PublicKey, descents: nu
   const d = Buffer.alloc(2);
   d.writeUInt16LE(descents);
   return pda(programId, [Buffer.from(ITEM_SEED), asset.toBuffer(), d, Buffer.from([place])]);
+}
+
+/** A Bell's account (C6 M2): `["bell", bell_id u32 LE]`. */
+export function bellAddress(programId: PublicKey, bellId: number): PublicKey {
+  return pda(programId, [Buffer.from(BELL_SEED), u32le(bellId)]);
 }
 
 /** The run id (16 hex, 8 bytes) as the u64 `descent_id`: its 8 bytes read little-endian (C11). */
