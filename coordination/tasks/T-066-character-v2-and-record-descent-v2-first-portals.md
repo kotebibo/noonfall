@@ -2,9 +2,9 @@
 id: T-066
 title: "Character v2 and record_descent v2: first portals, curses, the Bell entered and rift re-entry, with a migration"
 lane: chain
-status: open
-owner: ""
-claimed: 
+status: blocked
+owner: "nutsa"
+claimed: 2026-11-28 22:01 UTC
 touches: [programs/noonfall/src/, server/src/chain/, server/test/chain/]
 depends: [T-033, T-047]
 ---
@@ -21,3 +21,4 @@ Meets C10 and C11 as amended. The Character account gains, by reserved bytes or 
 ## Notes
 
 Milestone M2. Design: Program Accounts, Character Records. Coordinate the devnet upgrade with net (the chain queue).
+- 2026-11-28 22:01 UTC: nutsa reconciled the existing Character v2 loan work locally at dd1191d and fixed retries of partially raced migrations. Fresh SBPF v0 builds passed 74 standard and 83 Core tests. Seventeen focused server cases pass with a disposable unique-number fixture. Canonical fields.json uses 2 for heat and forsworn, 3 for blight and lodestone_pull, and 4 for gloom and dark. The real server catalogue and local end-to-end acceptance wait for the sim-owned data correction.

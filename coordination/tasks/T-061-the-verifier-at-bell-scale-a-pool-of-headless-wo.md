@@ -2,7 +2,7 @@
 id: T-061
 title: "The verifier at Bell scale: a pool of headless workers, the cost per tick, and logs kept for the life of the character"
 lane: net
-status: in-progress
+status: done
 owner: "Konstantine+claude (loan for Alex)"
 claimed: 2026-11-28 03:18 UTC
 touches: [server/src/net/verify.ts, server/src/net/workers.ts, Dockerfile, fly.toml, server/test/net/]
@@ -36,3 +36,4 @@ Done on net/M2-bell-alex-loan (loan for Alex): server/src/net/workers.ts keeps V
 
 A five-player 21,600-tick Floor 1 is about 85 s of one core. 48 of them in a Bell is about 68 core-minutes against 30 minutes: at least three dedicated cores, so the shared-cpu-2x machine of fly.toml cannot keep up with a full Bell (sent to the lead with the proposal of a performance-cpu-4x machine and VERIFY_WORKERS=4, or verifier machines beside the relay).
 - 2026-11-28 03:38 UTC: pool, durable jobs, log route and cost done on net/M2-bell-alex-loan; the 48-log Bell check waits on the production machine (T-011) and a bigger machine (see the lead note)
+- 2026-11-28 19:21 UTC: Review sweep (lead): worker pool, durable jobs, the log route and the cost table on main (PR #47); the public re-run box is checked. The 48-log Bell check waits on the production machine: moved to T-011 with the sizing note (at least 3 dedicated cores).

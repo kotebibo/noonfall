@@ -1,12 +1,25 @@
 {
  "about": "What the client plays (python tools/audio/write_cues.py; read by scenes/world/cues.gd). voices: monster id -> creature set and pitch_scale (+-3% per instance on top); families: the set a monster with no row speaks with; bosses: sound prefix, fight theme and move -> sound; places: music and ambience by floor number, rift id and screen; fights: intensity 1 and 2 of each theme (one bar grid, crossfaded by playhead); events: every Sim.events type with its sound and visual twin.",
  "actives": {
+  "bone_ward": "guard_block",
+  "flesh_burst": "frost_slam",
+  "frenzy": "enrage",
+  "frost_fangs": "hit_flesh",
   "heat_sight": "essence_orb_appear",
   "hidden_hold": "essence_absorb",
+  "knit_flesh": "mend",
+  "leech_strike": "hit_flesh",
+  "marrow_lance": "lunge",
   "pin": "pinning_shot",
   "raise_ghouls": "ghoul_alert",
+  "rewind": "mend",
+  "rooted_stance": "guard_block",
+  "scree_burst": "frost_slam",
+  "skewer_shot": "pinning_shot",
   "snare_trap": "snare_trap_arm",
-  "warding_chant": "mend"
+  "snowveil_skill": "essence_orb_appear",
+  "warding_chant": "mend",
+  "weak_point": "hit_armour"
  },
  "bosses": {
   "curator": {
@@ -235,6 +248,31 @@
    },
    "prefix": "orc_warchief"
   },
+  "ser_halrec": {
+   "fight": "warden",
+   "moves": {
+    "death": "halrec_death",
+    "oath_of_ruin": "halrec_oath_of_ruin",
+    "oathblade_cut": "halrec_oathblade_cut",
+    "perjury_lunge": "halrec_perjury_lunge",
+    "roar": "halrec_roar",
+    "shackle_ring": "halrec_shackle_ring"
+   },
+   "prefix": "halrec"
+  },
+  "the_foreman": {
+   "fight": "warden",
+   "moves": {
+    "blackdamp": "foreman_blackdamp",
+    "cave_in": "foreman_cave_in",
+    "death": "foreman_death",
+    "firedamp": "foreman_firedamp",
+    "pick_swing": "foreman_pick_swing",
+    "roar": "foreman_roar",
+    "shift_change": "foreman_shift_change"
+   },
+   "prefix": "foreman"
+  },
   "veyran": {
    "fight": "warden",
    "moves": {
@@ -350,6 +388,13 @@
    "sound": "guard_block",
    "twin": "the blocked spark and the word"
   },
+  "boss_state": {
+   "at": "monster",
+   "db": -6,
+   "placeholder": "T-135",
+   "sound": "enrage",
+   "twin": "'exposed' or 'hallowed' over the warden for its ticks"
+  },
   "brazier_lit": {
    "at": "xy",
    "db": -6,
@@ -360,6 +405,13 @@
    "sound": null,
    "twin": "a puff of smoke",
    "why": "a brazier going out is quiet; the cold returns"
+  },
+  "break": {
+   "at": "monster",
+   "db": -2,
+   "placeholder": "T-135",
+   "sound": "hoarfang_stagger",
+   "twin": "Ser Halrec's Oath brand shatters, and 'broken!'"
   },
   "burrow": {
    "at": "monster",
@@ -389,6 +441,13 @@
    "twin": null,
    "why": "for the relay (game/net sends the C4 claim)"
   },
+  "cloud": {
+   "at": "xy",
+   "db": -8,
+   "placeholder": "T-135",
+   "sound": "quake_rumble",
+   "twin": "the damp cloud's edge for its ticks"
+  },
   "cold": {
    "sound": null,
    "twin": "the hypothermia overlay and the frost edge",
@@ -411,6 +470,13 @@
    "sound": "ui_error",
    "twin": "+n curse over the delver and its frame's curse pips"
   },
+  "curse_stage": {
+   "at": "slot",
+   "db": -2,
+   "placeholder": "T-135",
+   "sound": "ui_error",
+   "twin": "the curse meter's new stage on the delver's frame"
+  },
   "dazed": {
    "at": "monster",
    "db": -4,
@@ -427,6 +493,14 @@
    "at": "flat",
    "sound": "rift_pass",
    "twin": "the new floor, its name on the HUD, and +XP for a first opening"
+  },
+  "device": {
+   "at": "slot",
+   "code": "kind font (T-115)",
+   "db": -6,
+   "placeholder": "T-135",
+   "sound": "mend",
+   "twin": "the font's glow and the stacks it took off"
   },
   "dive": {
    "at": "monster",
@@ -461,6 +535,13 @@
    "sound": "quake_rumble",
    "twin": "dust where it comes up, and '!'"
   },
+  "firedamp": {
+   "at": "monster",
+   "db": -2,
+   "placeholder": "T-135",
+   "sound": "foreman_firedamp",
+   "twin": "the Foreman's firedamp burst"
+  },
   "first_kill": {
    "at": "flat",
    "sound": "first_kill",
@@ -494,6 +575,13 @@
    "twin": "+n in green",
    "why": "the Mend's own active sounds"
   },
+  "health_rewind": {
+   "at": "monster",
+   "db": -6,
+   "placeholder": "T-135",
+   "sound": "mend",
+   "twin": "the monster's health bar winding back to its hp"
+  },
   "hidden": {
    "sound": null,
    "twin": "only an outline, inside a delver's detection",
@@ -515,6 +603,13 @@
    "db": -8,
    "sound": "goblin_hornblower_alert",
    "twin": "the HUD's toast: a pack gathers in that zone"
+  },
+  "hum": {
+   "at": "xy",
+   "db": -8,
+   "placeholder": "T-135",
+   "sound": "rift_channel",
+   "twin": "the lodestone's ripple toward its pull"
   },
   "hunger": {
    "at": "slot",
@@ -539,6 +634,28 @@
    "sound": "spoils_open",
    "twin": "the chest effect"
   },
+  "keyed": {
+   "at": "slot",
+   "db": -4,
+   "placeholder": "T-136",
+   "sound": "rift_channel",
+   "twin": "the lordstone's glow at the anchor, and 'keyed'"
+  },
+  "lamp": {
+   "at": "slot",
+   "code": "what: lit, out, open, shut or filled",
+   "db": -8,
+   "placeholder": "T-135",
+   "sound": "essence_orb_appear",
+   "twin": "the lamp's flame on its bearer, and its oil on the HUD"
+  },
+  "lasting_mark": {
+   "at": "slot",
+   "db": -6,
+   "placeholder": "T-135",
+   "sound": "enrage",
+   "twin": "the mark's sigil over the delver, and its line on the character card"
+  },
   "level": {
    "at": "flat",
    "sound": "level_up",
@@ -556,10 +673,38 @@
    "twin": "the HUD's loot toast",
    "why": "the item event sounds"
   },
+  "lord_leave": {
+   "at": "flat",
+   "db": -4,
+   "placeholder": "T-136",
+   "sound": "rift_pass",
+   "twin": "the lord gone from sight, and 'leashed' or 'Noonfall'"
+  },
+  "lord_rise": {
+   "at": "xy",
+   "db": -2,
+   "placeholder": "T-136",
+   "sound": "enrage",
+   "twin": "the lord rising where it stands, and its name"
+  },
+  "lord_wake": {
+   "at": "flat",
+   "db": -4,
+   "placeholder": "T-136",
+   "sound": "quake_rumble",
+   "twin": "the HUD's toast: the floor lord wakes, and whether a writ holds it"
+  },
   "mark": {
    "sound": null,
    "twin": "the mark over its target",
    "why": "the warden's move sounds on its telegraph"
+  },
+  "monster_sealed": {
+   "at": "monster",
+   "db": -4,
+   "placeholder": "T-136",
+   "sound": "guard_block",
+   "twin": "the Rimeseal Ring's seal over the monster for its ticks"
   },
   "mouth": {
    "at": "xy",
@@ -614,6 +759,13 @@
    "sound": "quake_rumble",
    "twin": "a shake (if allowed) and 'the ground shakes'"
   },
+  "reeling": {
+   "at": "flat",
+   "db": -4,
+   "placeholder": "T-136",
+   "sound": "hoarfang_stagger",
+   "twin": "'reeling' on the lord's bar for its ticks"
+  },
   "remains": {
    "sound": null,
    "twin": "the remains where the delver fell",
@@ -652,10 +804,31 @@
    "sound": "rift_pass",
    "twin": "the HUD's floor name"
   },
+  "rimeblood": {
+   "at": "monster",
+   "db": -6,
+   "placeholder": "T-135",
+   "sound": "mend",
+   "twin": "frost knitting over Grusk as his bar rises"
+  },
   "rise": {
    "at": "monster",
    "sound": "voice:alert",
    "twin": "the body getting up, and 'risen'"
+  },
+  "rite": {
+   "at": "slot",
+   "db": -4,
+   "placeholder": "T-135",
+   "sound": "level_up",
+   "twin": "the rite's sigil over the delver"
+  },
+  "rite_refused": {
+   "at": "slot",
+   "db": -6,
+   "placeholder": "T-135",
+   "sound": "ui_error",
+   "twin": "the reason over the rite's altar"
   },
   "roam_join": {
    "sound": null,
@@ -706,6 +879,13 @@
    "db": -6,
    "sound": "ui_error",
    "twin": "-n shards over the delver"
+  },
+  "smother": {
+   "at": "monster",
+   "db": -4,
+   "placeholder": "T-135",
+   "sound": "frost_slam",
+   "twin": "the brazier snuffed under frost, and 'smothered'"
   },
   "snare": {
    "at": "xy",
@@ -759,6 +939,20 @@
    "twin": "the status overlay and its word",
    "why": "the hit that brought it sounded"
   },
+  "stele": {
+   "at": "slot",
+   "db": -4,
+   "placeholder": "T-135",
+   "sound": "essence_orb_appear",
+   "twin": "the Stele lit, and the favoured rift's name"
+  },
+  "stele_refused": {
+   "at": "slot",
+   "db": -6,
+   "placeholder": "T-135",
+   "sound": "ui_error",
+   "twin": "the reason over the Stele"
+  },
   "strike": {
    "sound": null,
    "twin": "the attack's effect at the locked shape",
@@ -793,6 +987,13 @@
    "code": "telegraph_heavy, _crushing or _lethal by class, and the voice",
    "sound": "telegraph",
    "twin": "the telegraph shape; lethal adds the edge flash"
+  },
+  "toll": {
+   "at": "flat",
+   "db": -4,
+   "placeholder": "T-136",
+   "sound": "bell_toll",
+   "twin": "-n% on the lord's health bar, and the fight's tolls so far"
   },
   "trap_disarmed": {
    "at": "slot",
@@ -1043,6 +1244,11 @@
     "surface": "snow"
    },
    "sanguine_bastion": {
+    "ambience": "ambience_rift_sanguine_bastion",
+    "music": "music_rift_sanguine_bastion",
+    "surface": "stone"
+   },
+   "sanguine_bastion_veyran": {
     "ambience": "ambience_rift_sanguine_bastion",
     "music": "music_rift_sanguine_bastion",
     "surface": "stone"

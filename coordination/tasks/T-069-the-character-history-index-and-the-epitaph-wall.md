@@ -21,3 +21,4 @@ Meets C5 as amended. An indexer follows the program's events (CharacterRolled to
 ## Notes
 
 Milestone M2. Design: Character Records, On-chain and Off-chain.
+- Review sweep (lead), acceptance left from client T-108: the Noon Wall reads GET /api/epitaphs live.

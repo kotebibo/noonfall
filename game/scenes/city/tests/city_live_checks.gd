@@ -482,12 +482,9 @@ func _flows() -> void:
 			b = _balance(res)
 	if not mail.is_empty():
 		_refused(await _act(a, "repair", {"ref": mail}), "not_sold", 409, "repairing an unworn piece")
-		res = await _act(a, "salvage", {"ref": mail})
-		if String(res["error"]) == "not_sold" and String((res["refusal"] as Dictionary).get("message", "")).contains("material"):
-			_checks += 1
-			_waiting.append("salvage: waits on sim (no material of tier 1 in items.json yet); the screen shows the server's words")
-		else:
-			_done(res, "salvaging a piece")
+	# The mail body is salvaged at the end of the loadout checks, after the heirloom and the
+	# off-hand have used it: a salvage that succeeds (items.json has materials since PR #74)
+	# destroys the piece.
 
 	# ---- the bank: slots and the heirloom
 	res = await _act(a, "vault/slots")
@@ -544,6 +541,14 @@ func _flows() -> void:
 	var flares: Array = (st["pack"] as Array).duplicate(true)
 	flares.append({"id": "flare", "count": 4})
 	_refused(await _act(a, "loadout", {"worn": st["worn"], "pack": flares, "buttons": st["buttons"]}, "PUT"), "carry", 409, "four flares in the pack", ["limit"])
+	# The forge's salvage, last: nothing after this uses the mail body.
+	if not mail.is_empty():
+		res = await _act(a, "salvage", {"ref": mail})
+		if String(res["error"]) == "not_sold" and String((res["refusal"] as Dictionary).get("message", "")).contains("material"):
+			_checks += 1
+			_waiting.append("salvage: waits on sim (no material of tier 1 in items.json yet); the screen shows the server's words")
+		else:
+			_done(res, "salvaging a piece")
 
 	# ---- the temple
 	var essences: Array = view.get("essences", [])

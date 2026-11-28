@@ -1,14 +1,12 @@
 // The server's check of a loadout before it becomes a sheet (contract C15): the parts of C9's
 // Sheet.check the city can see, and a port of the simulation's Budget.audit, tested on
-// docs/vectors/audit.json. `Sim.create` refuses anyway, so a bug here costs a refused start, never
+// docs/vectors/budget.json. `Sim.create` refuses anyway, so a bug here costs a refused start, never
 // a wrong result.
 //
-// Budget.audit (the band's gear, relic and total budgets) arrives with sim's T-084, with the
-// vectors; until both exist `budgetAudit` passes every sheet and the vector test skips. The
-// structural rules below are C9's own words and need no port.
 
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { budgetAudit } from "./budget.ts";
 import { buttonable, entry, isEquipment, patternsOf, slotFits, WORN_SLOTS } from "./catalog.ts";
 
 /** One C9 sheet item (as amended for M3). */
@@ -27,7 +25,7 @@ export interface SheetItem {
 }
 
 /** The audit's refusal codes the server raises itself (C15 409 `audit`, with `code`). */
-export const AUDIT_CODES = ["ERR_SLOT", "ERR_TWO_IN_SLOT", "ERR_TWO_HANDED", "ERR_RELIC_TWICE", "ERR_BUTTON", "ERR_PATTERN", "ERR_ASSET", "ERR_GEAR", "ERR_RELICS", "ERR_TOTAL"] as const;
+export const AUDIT_CODES = ["ERR_SLOT", "ERR_TWO_IN_SLOT", "ERR_TWO_HANDED", "ERR_RELIC_TWICE", "ERR_BUTTON", "ERR_PATTERN", "ERR_ASSET", "ERR_BASE", "ERR_TRAINING", "ERR_ESSENCE", "ERR_GEAR", "ERR_RITES", "ERR_RELICS", "ERR_TOTAL"] as const;
 
 const ASSET_KINDS = new Set(["relic", "riftkey", "phial"]);
 
@@ -63,20 +61,12 @@ export function structuralAudit(items: SheetItem[]): string | null {
   return null;
 }
 
-/**
- * The port of Budget.audit (T-084): the band's gear, relic and total budgets. Waits for the
- * simulation's audit and docs/vectors/audit.json; until then it passes, and `Sim.create` audits.
- */
-export function budgetAudit(_items: SheetItem[], _band: number): string | null {
-  return null;
-}
-
 /** Both checks: null when the loadout may become a sheet, else the code of the first refusal. */
 export function audit(items: SheetItem[], band = 1): string | null {
-  return structuralAudit(items) ?? budgetAudit(items, band);
+  return structuralAudit(items) ?? budgetAudit({ items }, band, true);
 }
 
-/** docs/vectors/audit.json once sim's T-084 writes it; undefined before. */
+/** Structural Sheet.check vectors from the simulation. */
 export function auditVectors(): { cases: { sheet: { items: SheetItem[] }; band?: number; code: string | null }[] } | undefined {
   const path = fileURLToPath(new URL("../../../docs/vectors/audit.json", import.meta.url));
   return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;

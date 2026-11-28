@@ -14,6 +14,7 @@ import { randomBytes } from "node:crypto";
 import { Keypair, PublicKey } from "@solana/web3.js";
 import { FakeChain } from "../../src/chain/fake.ts";
 import { beginDescent, onRunVerified, roomPool } from "../../src/chain/hooks.ts";
+import { decodeInstruction } from "../../src/chain/instructions.ts";
 import { characterAddress, configAddress, levelForXp, walletRecordAddress } from "../../src/chain/layout.ts";
 import type { Member, Player, PlayResult, Seat } from "../../scripts/demo/godot.ts";
 import {
@@ -246,4 +247,27 @@ test("demo-reset: unlocks a stuck character, settles an open pool, forgets its r
   assert.equal((await statuses(demo))[1].need, "ready");
   const again = await resetDemo(demo, { warp: true });
   assert.deepEqual([again.unlocked.length, again.settled.length, again.open.length, again.forgotten], [0, 0, 0, 0]);
+});
+
+test("demo-reset: a recovery queue that releases the same lock does not interrupt the reset", async () => {
+  const [row] = planStock(await statuses(demo), 0).ready;
+  await beginDescent({ runId: randomBytes(8).toString("hex"), rift: CAVES, characters: [row.asset!] });
+  const adapter = demo.chain.adapter;
+  const send = adapter.send.bind(adapter);
+  let raced = false;
+  adapter.send = async (instructions, options) => {
+    if (!raced && decodeInstruction(instructions[0].data)?.def.name === "abandon_descent") {
+      raced = true;
+      await send(instructions, options);
+    }
+    return send(instructions, options);
+  };
+  try {
+    const report = await resetDemo(demo, { warp: true });
+    assert.equal(raced, true);
+    assert.deepEqual(report.unlocked, []);
+    assert.equal((await demo.server.svc.view(row.asset!)).state, "alive");
+  } finally {
+    adapter.send = send;
+  }
 });
