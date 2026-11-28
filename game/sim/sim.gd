@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 27          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment)
+const SIM_VERSION := 28          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -12,7 +12,8 @@ const BELL_KEYS: Array[String] = ["bell", "bell_offset", "floor", "next_seeds", 
 const STAMP_SALT := 1
 const STAMP_WARDEN_ROLL := 2
 const STAMP_ABSENT := 3
-const STAMP_SIZES := {1: 4, 2: 6, 3: 2}
+const STAMP_RELIC_PICK := 4
+const STAMP_SIZES := {1: 4, 2: 6, 3: 2, 4: 6}
 const MEMBER_KEYS: Array[String] = ["sheet", "slot"]
 const MAX_PARTY := 5
 
@@ -111,6 +112,7 @@ var _arriving: String = ""                             # the party id while a de
 var _salt: PackedByteArray = PackedByteArray()         # this step's salt, empty when unsalted
 var _loot_salted: bool = false   # the loot stream was re-seeded in this salted step
 var _crit_salted: Array[bool] = []
+var _relic_due: Dictionary = {}  # this step's rift run whose warden_roll dropped a relic not yet picked
 
 
 ## The run of `config` (contract C1), or null when config_error() finds anything wrong with it.
@@ -735,6 +737,10 @@ func _step_open_rift() -> void:
 ## Back through the mouth: the floor's place as the party left it, everyone living at the anchor.
 func _leave_rift() -> void:
 	var left := String(rift_runs[rift_runs.size() - 1]["rift"])
+	for it in items:
+		if it.on_ground and not it.held and it.place == rift_now:
+			it.on_ground = false             # what is left in the rift is gone (Rift Loot Rolls)
+			emit({"type": "vanish", "id": it.id, "item": it.item})
 	for name in PLACE_FIELDS:
 		set(name, _saved[name])
 	_rng[Rng.STREAM_LAYOUT] = _saved["_layout_rng"]
@@ -774,6 +780,42 @@ func _warden_roll(payload: PackedByteArray) -> void:
 			if _is_boss(m) and not m.alive() and m.def.has("essence"):
 				_drop_orb(m, -1)
 				break
+	if bool(rolls["relic"]) or bool(rolls["riftkey"]):
+		_relic_due = run
+
+
+## The finds of a warden_roll (C13 M3), in draw order: the relic, the entry `pick` selects from the
+## rift's list with a capped entry (bit i of `mask`) passing it on (Relics.pick; pick -1 when no
+## relic_pick came gives the list's first entry), then the riftkey. Both lie where the warden fell,
+## anyone's to take.
+func _settle_roll(run: Dictionary, pick_value: int, mask: int) -> void:
+	var rolls: Dictionary = run["rolls"]
+	if bool(rolls["relic"]):
+		var relic := Relics.pick(Content.table("rifts").get(String(run["rift"]), {}).get("relics", []), pick_value, mask)
+		if not relic.is_empty():
+			_drop_item(relic, int(run["wx"]), int(run["wy"]), -1, "")
+	if bool(rolls["riftkey"]):
+		_drop_item("riftkey", int(run["wx"]), int(run["wy"]), -1, String(run["rift"]))
+
+
+## A find set on the ground (or held for the spoils window in a sealed rift) at 16.16 x, y.
+func _drop_item(item: String, x: int, y: int, owner: int, rift_id: String, pattern: String = "", tier: int = 0) -> ItemDrop:
+	var drop := ItemDrop.new()
+	drop.id = _next_id
+	_next_id += 1
+	drop.item = item
+	drop.owner = owner
+	drop.x = x
+	drop.y = y
+	drop.place = rift_now
+	drop.rift = rift_id
+	drop.pattern = pattern
+	drop.tier = tier
+	drop.held = sealed() and spoils_end == 0
+	items.append(drop)
+	if not drop.held:
+		emit({"type": "drop", "id": drop.id, "item": item, "x": x >> 16, "y": y >> 16})
+	return drop
 
 
 func _rift_results() -> Array:
@@ -1561,31 +1603,35 @@ func _warden_loot(m: Monster, killer: Delver) -> void:
 	if got["essence"]:
 		_drop_orb(m, killer.slot)
 	if got["relic"]:
-		var list: Array = relic.get("items", [])
+		# A sealed pool attempt picks from the loot stream and ignores supply (C13 M3).
+		var list: Array = rift.get("relics", [])
 		if not list.is_empty():
-			var pickable := String(list[0] if list.size() == 1 else list[rng(Rng.STREAM_LOOT).below(list.size())])
-			var drop := ItemDrop.new()
-			drop.id = _next_id
-			_next_id += 1
-			drop.item = pickable
-			drop.owner = killer.slot if sealed() else -1
-			drop.x = m.x
-			drop.y = m.y
-			drop.held = sealed() and spoils_end == 0
-			items.append(drop)
+			var total := Relics.total_weight(list)
+			var pick_value := 0 if list.size() == 1 or total <= 0 else rng(Rng.STREAM_LOOT).below(total)
+			_drop_item(Relics.pick(list, pick_value, 0), m.x, m.y, killer.slot if sealed() else -1, "")
+	if got["riftkey"]:
+		_drop_item("riftkey", m.x, m.y, killer.slot if sealed() else -1, _rift_id())
 
 
-## Items on the ground are picked up by touch, by their owner (anyone if unowned).
+## Items on the ground are picked up by touch, by their owner (anyone if unowned); one left lies
+## 1,800 ticks and is gone (Monster Drops: loot vanishes).
 func _step_items() -> void:
 	var touch := (ItemDrop.RADIUS + Delver.RADIUS) * (ItemDrop.RADIUS + Delver.RADIUS)
 	for it in items:
-		if it.held or not it.on_ground or it.place != rift_now:
+		if it.held or not it.on_ground:
+			continue
+		it.ticks_left -= 1
+		if it.ticks_left <= 0:
+			it.on_ground = false
+			emit({"type": "vanish", "id": it.id, "item": it.item})
+			continue
+		if it.place != rift_now:
 			continue
 		for d in delvers:
-			if d.alive() and (it.owner < 0 or it.owner == d.slot) and Geo.dist2_px(d.x, d.y, it.x, it.y) <= touch:
+			if d.alive() and not d.absent and (it.owner < 0 or it.owner == d.slot) and Geo.dist2_px(d.x, d.y, it.x, it.y) <= touch:
 				it.on_ground = false
 				it.holder = d.slot
-				emit({"type": "pickup", "slot": d.slot, "item": it.item, "id": it.id})
+				emit({"type": "pickup", "slot": d.slot, "item": it.item, "id": it.id, "x": it.x >> 16, "y": it.y >> 16})
 				break
 
 
@@ -1597,7 +1643,13 @@ func _item_results() -> Array:
 		if int(Content.item(it.item).get("asset", 0)) != 1:
 			continue
 		var holder := it.holder if it.holder >= 0 and delvers[it.holder].alive() else -1
-		out.append({"id": it.item, "asset": null, "holder": holder})
+		var e := {"id": it.item, "asset": null, "holder": holder}
+		if not it.pattern.is_empty():
+			e["pattern"] = it.pattern
+			e["tier"] = it.tier
+		if not it.rift.is_empty():
+			e["rift"] = it.rift
+		out.append(e)
 	return out
 
 
@@ -1669,10 +1721,19 @@ func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) 
 	_check_outcome()
 
 
+## The stamp records of this tick, then a relic a warden_roll dropped with no relic_pick: the list's
+## first entry (C13 M3).
+func _apply_stamps(stamps: PackedByteArray) -> void:
+	_read_stamps(stamps)
+	if not _relic_due.is_empty():
+		_settle_roll(_relic_due, -1, 0)
+		_relic_due = {}
+
+
 ## The stamp records of this tick (C13): [kind u8][len u8][payload]. The salt re-seeds loot and
 ## crit on their first draw; `absent` marks a slot; a warden's rolls wait for open rifts
 ## (T-052). A stamp the state does not allow changes nothing but ignored_stamps.
-func _apply_stamps(stamps: PackedByteArray) -> void:
+func _read_stamps(stamps: PackedByteArray) -> void:
 	_salt = PackedByteArray()
 	_loot_salted = false
 	_crit_salted.fill(false)
@@ -1699,6 +1760,12 @@ func _apply_stamps(stamps: PackedByteArray) -> void:
 					_ignore_stamp(kind)
 			STAMP_WARDEN_ROLL:
 				_warden_roll(payload)
+			STAMP_RELIC_PICK:
+				if _relic_due.is_empty() or not bool(_relic_due["rolls"]["relic"]):
+					_ignore_stamp(kind)
+				else:
+					_settle_roll(_relic_due, payload.decode_u32(0), payload.decode_u16(4))
+					_relic_due = {}
 			STAMP_ABSENT:
 				var slot := payload[0]
 				if slot < delvers.size() and payload[1] <= 1:
@@ -1772,6 +1839,19 @@ func result() -> Dictionary:
 	}
 
 
+## The rifts.json id of the rift the party is in (the open rift of a Bell descent, or a rift run's).
+func _rift_id() -> String:
+	var number := rift_now if rift_now > 0 else rift_number
+	var rifts := Content.table("rifts")
+	var keys := rifts.keys()
+	keys.sort()
+	for key: String in keys:
+		var r: Dictionary = rifts[key]
+		if int(r.get("number", -1)) == number and String(r.get("kind", "")) != "floor":
+			return key
+	return ""
+
+
 ## True when the rift is sealed (C7 kind "sealed").
 func sealed() -> bool:
 	return String(rift.get("kind", "")) == "sealed"
@@ -1828,6 +1908,31 @@ static func config_error(config: Dictionary) -> String:
 		var audit := Budget.audit(Content.ints(member["sheet"]), _config_band(config))
 		if not audit.is_empty():
 			return "slot %d: %s" % [index, audit]
+		if not bell_run and String(Content.rift_by_number(int(config["rift"])).get("kind", "")) == "sealed":
+			var staked := _staked_error(Content.ints(member["sheet"]), Content.rift_by_number(int(config["rift"])))
+			if not staked.is_empty():
+				return "slot %d: %s" % [index, staked]
+	return ""
+
+
+## A pool attempt (a sealed rift run) is a staked event: no relic that carries a reprieve is worn
+## (Reckoned Relics rule 7), and the pack holds exactly the rift's `issue` (C7 M3, C9 M3: nothing
+## from the delver's own pack).
+static func _staked_error(sheet: Dictionary, rift_def: Dictionary) -> String:
+	for piece: Dictionary in Budget.worn_pieces(sheet):
+		if int(Content.relic(String(piece["id"])).get("reprieve", 0)) == 1:
+			return "a reprieve relic in a staked event"
+	if not rift_def.has("issue"):
+		return ""
+	var want := {}
+	for e: Dictionary in rift_def["issue"]:
+		want[String(e["id"])] = int(want.get(String(e["id"]), 0)) + int(e["count"])
+	var have := {}
+	for it: Dictionary in sheet.get("items", []):
+		if Delver.CARRIED_KINDS.has(String(Content.item(String(it["id"])).get("kind", ""))):
+			have[String(it["id"])] = int(have.get(String(it["id"]), 0)) + int(it.get("count", 1))
+	if have != want:
+		return "a staked event's pack is its rift's issue"
 	return ""
 
 

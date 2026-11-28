@@ -212,7 +212,11 @@ static func _check_items(value: Variant) -> String:
 
 ## C9 M3: a worn piece names a slot its entry can fill, at most one entry a slot; a pattern is one of
 ## its entry's, with a tier of 1 to 5; wear is a count; asset only on a piece of tier 2 or more or a
-## relic; essence and colour only on a phial; rift only on a riftkey.
+## relic, riftkey or phial; essence and colour only on a phial; rift only on a riftkey.
+## Kinds that are assets at any tier (C16): relics, riftkeys and filled phials.
+const ASSET_KINDS: Array[String] = ["relic", "riftkey", "phial"]
+
+
 static func _check_piece(entry: Dictionary, slots: Dictionary) -> String:
 	var item := Content.item(String(entry["id"]))
 	if entry.has("slot"):
@@ -220,8 +224,7 @@ static func _check_piece(entry: Dictionary, slots: Dictionary) -> String:
 		if not slot is String or not SLOTS.has(slot):
 			return "an unknown slot"
 		var fits := String(item.get("slot", ""))
-		var kind := String(item.get("kind", ""))
-		if not (fits == slot or (fits == "trinket" and String(slot).begins_with("trinket")) or (kind == "relic" and ["head", "hands", "feet", "trinket1", "trinket2"].has(slot))):
+		if not (fits == slot or (fits == "trinket" and String(slot).begins_with("trinket"))):
 			return "an item in a slot it cannot fill"
 		if slots.has(slot):
 			return "two items in one slot"
@@ -233,7 +236,7 @@ static func _check_piece(entry: Dictionary, slots: Dictionary) -> String:
 			return "a tier is 1 to 5"
 	if entry.has("wear") and (not entry["wear"] is int or int(entry["wear"]) < 0):
 		return "wear is a count"
-	if entry.has("asset") and (not entry["asset"] is String or (int(entry.get("tier", 0)) < 2 and String(item.get("kind", "")) != "relic")):
+	if entry.has("asset") and (not entry["asset"] is String or (int(entry.get("tier", 0)) < 2 and not ASSET_KINDS.has(String(item.get("kind", ""))))):
 		return "an asset on an item that cannot be one"
 	if (entry.has("essence") or entry.has("colour")) and String(item.get("kind", "")) != "phial":
 		return "an orb outside a phial"

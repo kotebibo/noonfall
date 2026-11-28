@@ -10,7 +10,9 @@ class_name Budget
 ##   ERR_ESSENCE   an essence's line does not net its grade's budget, or its positives pass twice it
 ##   ERR_GEAR      a piece above the band's tier, a gear score over 60 x the highest tier worn, an
 ##                 offence sub-stat on a line other than the weapon's, or weapon offence over 20 x tier
-##   ERR_RELICS    more relics worn than the band admits
+##   ERR_RELICS    more relics worn than the band admits, audit values over its allowance, a relic of a
+##                 better tier than its best, or relic offence that with the weapon's passes the
+##                 band's offence share (Reckoned Relics rule 5)
 ## ERR_RITES and ERR_TOTAL wait for rites (C9 has none yet) and for totals a sheet could carry.
 
 const DEALT := 900
@@ -55,10 +57,19 @@ static func audit(sheet: Dictionary, band: int) -> String:
 	var score := 0
 	var top := 0
 	var relics := 0
+	var relic_points := 0
+	var relic_offence := 0
+	var weapon_offence := 0
+	var rb: Dictionary = b.get("relics", {})
 	for piece: Dictionary in worn_pieces(sheet):
 		var item := Content.item(String(piece["id"]))
 		if String(item.get("kind", "")) == "relic":
 			relics += 1
+			var a: Dictionary = item.get("audit", {})
+			relic_points += int(a.get("offence", 0)) + int(a.get("survival", 0))
+			relic_offence += int(a.get("offence", 0))
+			if int(item.get("tier", 4)) < int(rb.get("best", 4)):
+				return "ERR_RELICS"
 			continue
 		var tier := int(piece.get("tier", 0))
 		if tier <= 0:
@@ -78,9 +89,12 @@ static func audit(sheet: Dictionary, band: int) -> String:
 				offence += v
 		if offence > OFFENCE_PER_TIER * tier:
 			return "ERR_GEAR"
+		weapon_offence += offence
 	if score > GEAR_PER_TIER * top:
 		return "ERR_GEAR"
-	if relics > int((b.get("relics", {}) as Dictionary).get("worn", 1)):
+	if relics > int(rb.get("worn", 1)) or relic_points > int(rb.get("allowance", 40)):
+		return "ERR_RELICS"
+	if relic_offence > 0 and weapon_offence + relic_offence > int(b.get("offence_share", 20)):
 		return "ERR_RELICS"
 	return ""
 

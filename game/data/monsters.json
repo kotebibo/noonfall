@@ -556,10 +556,7 @@
     "loot": {
       "essence": 33,
       "relic": {
-        "chance": 33,
-        "items": [
-          "rimeseal_ring"
-        ]
+        "chance": 33
       },
       "riftkey": 66
     },

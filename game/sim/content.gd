@@ -31,8 +31,38 @@ static func race(id: String) -> Dictionary:
 	return table("races").get(id, {})
 
 
+## An items.json or relics.json entry: ids are unique across the two (C7 M3), and a relic's entry
+## reads kind "relic".
 static func item(id: String) -> Dictionary:
-	return table("items").get(id, {})
+	var e: Dictionary = table("items").get(id, {})
+	if not e.is_empty():
+		return e
+	var r: Dictionary = table("relics").get(id, {})
+	if not r.is_empty() and not r.has("kind"):
+		r["kind"] = "relic"
+	return r
+
+
+## A relics.json entry, or {}.
+static func relic(id: String) -> Dictionary:
+	return item(id) if table("relics").has(id) else {}
+
+
+## The number an id writes into the state: an item's `number`, a relic's catalogue № plus RELIC_CODE
+## (relics are kind 2 on chain, so №1 to №9 never meet items 1 to 9, C7 M3).
+const RELIC_CODE := 100000
+
+
+static func code(id: String) -> int:
+	if id.is_empty():
+		return 0
+	var n := int(item(id).get("number", 0))
+	return n + RELIC_CODE if table("relics").has(id) else n
+
+
+## A grade's row of grades.json (C7 M3): shard, shard_weight, posted.
+static func grade(g: int) -> Dictionary:
+	return table("grades").get(str(clampi(g, 1, 9)), {})
 
 
 static func essence(id: String) -> Dictionary:

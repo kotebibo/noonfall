@@ -1,0 +1,47 @@
+{
+  "1": {
+    "shard": 500000,
+    "shard_weight": 800,
+    "posted": 8000000
+  },
+  "2": {
+    "shard": 150000,
+    "shard_weight": 600,
+    "posted": 3000000
+  },
+  "3": {
+    "shard": 50000,
+    "shard_weight": 500,
+    "posted": 1200000
+  },
+  "4": {
+    "shard": 15000,
+    "shard_weight": 400,
+    "posted": 500000
+  },
+  "5": {
+    "shard": 5000,
+    "shard_weight": 300,
+    "posted": 200000
+  },
+  "6": {
+    "shard": 1500,
+    "shard_weight": 200,
+    "posted": 60000
+  },
+  "7": {
+    "shard": 400,
+    "shard_weight": 100,
+    "posted": 15000
+  },
+  "8": {
+    "shard": 100,
+    "shard_weight": 50,
+    "posted": 4000
+  },
+  "9": {
+    "shard": 20,
+    "shard_weight": 20,
+    "posted": 1000
+  }
+}
