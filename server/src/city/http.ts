@@ -10,7 +10,7 @@ import { CityError, refuse } from "./errors.ts";
 import { cityHooks, type CityCharacter } from "./hooks.ts";
 
 /** The sub-paths of /api/characters/:asset/ the city answers (C5 M3); the rest go to the chain. */
-export const CHARACTER_PATHS = new Set(["shards", "city", "loadout", "buy", "sell", "appraise", "search", "repair", "salvage", "vault", "heirloom", "inheritance", "finds", "temple", "guild", "tithe", "market"]);
+export const CHARACTER_PATHS = new Set(["shards", "city", "loadout", "buy", "sell", "appraise", "search", "repair", "salvage", "vault", "heirloom", "inheritance", "finds", "temple", "race", "guild", "tithe", "market"]);
 
 /** True for a path index.ts hands to the city. `parts` are the path's segments after the host. */
 export function isCityPath(parts: string[]): boolean {
