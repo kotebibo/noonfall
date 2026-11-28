@@ -3,8 +3,8 @@ id: T-037
 title: "Stretch: Hoarfang's relic minted as an item asset"
 lane: chain
 status: review
-owner: "Konstantine+claude (loan for Nutsa)"
-claimed: 2026-11-28 01:50 UTC
+owner: "nutsa"
+claimed: 2026-11-28 19:42 UTC
 touches: [programs/, server/src/chain/]
 depends: [T-036, T-009]
 ---
@@ -29,3 +29,4 @@ Meets C10 (item assets) and C11 (items). record_descent mints a Core item asset 
   - Tests: 60 without the feature, 69 with it.
 - 2026-11-28 03:00 UTC: Konstantine+claude (integration for Nutsa): program on main with PR #26 (9d81ad0, via PR #32) and the server builders with PR #27; core-asset tests 69 pass on main. Stays in review: CR-009 is accepted and folded into C16 by T-079, but the request is not closed yet (the lead asked Nutsa to close it), server records still send no items so nothing is minted outside LiteSVM, and the devnet check waits for T-036's deploy.
 - 2026-11-28 03:53 UTC: CR-009 was accepted into C16 (482291f) and its M1 programme landed through PRs #32/#26. The request is closed per the lead handoff. Verified C11 item forwarding, purse funding, metadata and live acceptance remain open.
+- 2026-11-28 19:42 UTC: nutsa added CR-009 forwarding for a verified, cleared Rimehollow and only the living holder on a Core build. The server transaction test covers rejected or wiped runs, remains, existing assets, and standard builds. A real local Core validator minted the ring from a verified-result fixture after a direct local purse transfer, debited 6,406,800 local lamports, and did not debit on retry. A full live verifier-driven mint, metadata route and live acceptance remain open.
