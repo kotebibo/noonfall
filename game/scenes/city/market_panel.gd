@@ -182,7 +182,7 @@ func _sell_page() -> void:
 	var gate: Dictionary = _mine.get("gate", {}) if _mine.get("gate") is Dictionary else {}
 	_gate_line(gate)
 	var list := scroll_list(null, 110)
-	var bound: Dictionary = state().get("bound", {}) if state().get("bound") is Dictionary else {}
+	var bound := bound()
 	for where: Array in [["PACK", state().get("pack", [])], ["VAULT", (state().get("vault", {}) as Dictionary).get("goods", [])]]:
 		for g: Dictionary in where[1]:
 			if g.has("ref"):

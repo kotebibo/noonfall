@@ -1,7 +1,11 @@
 {
  "about": "What the client plays (python tools/audio/write_cues.py; read by scenes/world/cues.gd). voices: monster id -> creature set and pitch_scale (+-3% per instance on top); families: the set a monster with no row speaks with; bosses: sound prefix, fight theme and move -> sound; places: music and ambience by floor number, rift id and screen; fights: intensity 1 and 2 of each theme (one bar grid, crossfaded by playhead); events: every Sim.events type with its sound and visual twin.",
  "actives": {
-  "snare_trap": "snare_trap_arm"
+  "heat_sight": "essence_orb_appear",
+  "pin": "pinning_shot",
+  "raise_ghouls": "ghoul_alert",
+  "snare_trap": "snare_trap_arm",
+  "warding_chant": "mend"
  },
  "bosses": {
   "curator": {
@@ -356,6 +360,18 @@
    "twin": "a puff of smoke",
    "why": "a brazier going out is quiet; the cold returns"
   },
+  "burrow": {
+   "at": "monster",
+   "db": -6,
+   "sound": "sidestep",
+   "twin": "dust, and 'burrows'"
+  },
+  "channel": {
+   "at": "flat",
+   "db": -4,
+   "sound": "rift_channel",
+   "twin": "the ring filling round the mouth"
+  },
   "channel_refused": {
    "at": "flat",
    "sound": "ui_error",
@@ -438,6 +454,12 @@
    "sound": "footstep_stone_1",
    "twin": "the item on the ground"
   },
+  "emerge": {
+   "at": "monster",
+   "db": -6,
+   "sound": "quake_rumble",
+   "twin": "dust where it comes up, and '!'"
+  },
   "first_kill": {
    "at": "flat",
    "sound": "first_kill",
@@ -472,6 +494,11 @@
    "why": "the Mend's own active sounds"
   },
   "hidden": {
+   "sound": null,
+   "twin": "only an outline, inside a delver's detection",
+   "why": "an ambusher hides in silence: that is the point"
+  },
+  "hide": {
    "sound": null,
    "twin": "only an outline, inside a delver's detection",
    "why": "an ambusher hides in silence: that is the point"
@@ -591,10 +618,21 @@
    "twin": "the remains where the delver fell",
    "why": "the death sounded"
   },
+  "reprieve": {
+   "at": "slot",
+   "db": -4,
+   "sound": "level_up",
+   "twin": "'reprieve!' over the delver"
+  },
   "respawn": {
    "sound": null,
    "twin": null,
    "why": "packs return out of sight"
+  },
+  "reveal": {
+   "at": "monster",
+   "sound": "voice:attack",
+   "twin": "the ambusher appearing, '!' and 'ambush!' when it strikes"
   },
   "revealed": {
    "at": "monster",
@@ -612,6 +650,11 @@
    "code": "the floor's music and ambience",
    "sound": "rift_pass",
    "twin": "the HUD's floor name"
+  },
+  "rise": {
+   "at": "monster",
+   "sound": "voice:alert",
+   "twin": "the body getting up, and 'risen'"
   },
   "roam_join": {
    "sound": null,
@@ -656,6 +699,12 @@
    "db": -10,
    "sound": "essence_absorb",
    "twin": "+n shards over the taker"
+  },
+  "shards_lost": {
+   "at": "slot",
+   "db": -6,
+   "sound": "ui_error",
+   "twin": "-n shards over the delver"
   },
   "snare": {
    "at": "xy",
@@ -770,6 +819,11 @@
    "db": -8,
    "sound": "ui_error",
    "twin": "the reason over the item button"
+  },
+  "vanish": {
+   "sound": null,
+   "twin": "the item is gone from the ground",
+   "why": "an item fading after its time is quiet"
   },
   "warden_roll": {
    "at": "flat",

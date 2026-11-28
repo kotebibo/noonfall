@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floor 1 playtest</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f2b; --muted: #5d6478; --line: #dcdbd4;
+    --accent: #b8860b; --accent-soft: #fbf1d3; --key: #eceae3; --keyline: #b9b7ae; --danger: #b3263e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12121c; --panel: #1b1d2c; --ink: #e4ecf2; --muted: #9aa8bd; --line: #2e3350;
+      --accent: #f9d25c; --accent-soft: #2a2717; --key: #2a2f48; --keyline: #566a8c; --danger: #ff6b84;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12121c; --panel: #1b1d2c; --ink: #e4ecf2; --muted: #9aa8bd; --line: #2e3350;
+    --accent: #f9d25c; --accent-soft: #2a2717; --key: #2a2f48; --keyline: #566a8c; --danger: #ff6b84;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lede { color: var(--muted); margin: 0 0 28px; font-size: 17px; }
+  h2 { font-size: 19px; margin: 36px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  p, li { max-width: 68ch; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 4px 0; }
+  .start { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: 16px 18px; }
+  .start p { margin: 6px 0; }
+  code, .path { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; overflow-wrap: anywhere; }
+  .path { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: 0.82em; background: var(--key); border: 1px solid var(--keyline);
+        border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr:last-child td { border-bottom: 0; }
+  .checks li { list-style: none; margin-left: -22px; }
+  .checks input { margin-right: 8px; transform: translateY(1px); }
+  .note { color: var(--muted); font-size: 14px; }
+  .warn { color: var(--danger); font-weight: 600; }
+  ol.questions li { margin: 10px 0; }
+  .toggle { float: right; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; font-size: 13px; }
+  @media (max-width: 520px) { h1 { font-size: 25px; } th:nth-child(3), td:nth-child(3) { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <button class="toggle" id="theme" type="button">Light or dark</button>
+  <h1>Floor 1 playtest</h1>
+  <p class="lede">Read this before you play, then play without it. The point is to find where Noonfall fails to explain itself, so play as a stranger would: no notes, no controls card, no help from anyone.</p>
+
+  <div class="start">
+    <p><strong>To start:</strong> on the desktop, open <em>Noonfall demo</em> and double-click <strong>0 Floor 1 playtest</strong>.</p>
+    <p>It opens the title and goes straight into a fresh descent of Floor 1, the Lantern Caves: a new floor every time, alone, as a Vanguard. It is practice: nothing is locked, nothing is written to a character, and nothing needs the server.</p>
+    <p>After a run, <strong>Again</strong> starts another. <strong>Menu</strong> goes to the title, where the button beside <em>Floor 1: the Lantern Caves</em> changes the class, and <em>Floor 1 with a party of bots</em> brings four Baseline bots with you.</p>
+  </div>
+
+  <h2>What the run is</h2>
+  <p>The clock at the top right counts down to Noonfall, when the floor closes: 12:00 on Floor 1. Find the portal and stand in its ring with the whole living party for 3 seconds to go down to Floor 2. The floor has four zones round the Stele at its centre (goblins and slingers in the north, razorhounds in the east, burrow gnomes in the south, ghouls in the west), packs that roam and answer horns, traps, chests, and on most floors a quake that opens a rift's mouth: hold Interact at the mouth for 3 seconds and the party goes into the Rimehollow, where Hoarfang waits. A death is the end of that run.</p>
+  <p class="note">Solo is hard. If a run ends in the first minute, try again, or try the party of bots; both are worth noting.</p>
+
+  <h2>The controls, as they start</h2>
+  <table>
+    <thead><tr><th>Do</th><th>Key</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Move, aim</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, mouse</td><td>The mouse aims from your delver.</td></tr>
+      <tr><td>Attack</td><td><kbd>Left click</kbd></td><td>Hold to keep swinging.</td></tr>
+      <tr><td>Heavy, or guard</td><td><kbd>Right click</kbd></td><td>A shield (Vanguard) guards while held; attack from guard for a heavy blow.</td></tr>
+      <tr><td>Roll, sprint</td><td><kbd>Space</kbd></td><td>A roll cannot be hit. Held while moving: sprint. Both cost stamina.</td></tr>
+      <tr><td>Interact (hold)</td><td><kbd>F</kbd></td><td>Chests, traps, the rift's mouth, the fallen; away from all of them it lights your torch.</td></tr>
+      <tr><td>Essence skills</td><td><kbd>Q</kbd> <kbd>E</kbd> <kbd>C</kbd></td><td>Cost soul (the violet bar). Hold <kbd>Shift</kbd> for skills 4 to 6.</td></tr>
+      <tr><td>Class skill</td><td><kbd>R</kbd></td><td>Shield Bash, Sidestep, Pinning Shot, Mend or Spark.</td></tr>
+      <tr><td>Items</td><td><kbd>1</kbd> <kbd>2</kbd></td><td><kbd>Shift</kbd> + <kbd>1</kbd> rummages your pack onto the button (stand still 2 s).</td></tr>
+      <tr><td>Map, ping</td><td><kbd>M</kbd>, <kbd>Middle click</kbd></td><td></td></tr>
+      <tr><td>Sound, screen, controls, hints</td><td><kbd>Esc</kbd></td><td>The run does not pause; your delver stands still while it is open.</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Every key and mouse button can be rebound under <kbd>Esc</kbd> → Controls, and is kept between sessions.</p>
+
+  <h2>What is new to judge</h2>
+  <ul>
+    <li><strong>First-time hints</strong> above the hotbar name the key the first time its moment comes: a wind-up aimed at you, a chest beside you, a trap, the dark, hunger, a new essence, the mouth, the portal. Each shows once, ever. Turn them off, or see them all again, under <kbd>Esc</kbd> → Sound and screen.</li>
+    <li><strong>Why nothing happened</strong>: when a press does nothing (a roll while winded, a skill on cooldown, an empty essence slot), a red line over the hotbar says why and the slot flashes red.</li>
+    <li><strong>Hits</strong>: the screen's edges flash red when you are hit, harder for bigger hits, and pulse like a heartbeat under 30% health. The stamina bar pulses while you are winded.</li>
+    <li>The floor's name and goal at the start of every descent, and one toast for the horns instead of four.</li>
+  </ul>
+
+  <h2>Things to try</h2>
+  <ul class="checks">
+    <li><label><input type="checkbox">Play the first run without opening the controls card or this page.</label></li>
+    <li><label><input type="checkbox">Roll through a red shape before it lands.</label></li>
+    <li><label><input type="checkbox">Use your class skill (<kbd>R</kbd>) and an essence skill (<kbd>Q</kbd>).</label></li>
+    <li><label><input type="checkbox">Open a chest; disarm a trap; light your torch somewhere dark.</label></li>
+    <li><label><input type="checkbox">Get hungry and eat a ration (it is in your pack, not on a button).</label></li>
+    <li><label><input type="checkbox">Open the map (<kbd>M</kbd>) and find the portal's zone (its crystals have five points).</label></li>
+    <li><label><input type="checkbox">After a quake, follow the violet arrow to the mouth and take the party in.</label></li>
+    <li><label><input type="checkbox">Reach the portal and go down.</label></li>
+    <li><label><input type="checkbox">Play a second class; play once with the bots.</label></li>
+    <li><label><input type="checkbox">Rebind one key you dislike, and turn the hints off once.</label></li>
+  </ul>
+
+  <h2>What to watch for</h2>
+  <ul>
+    <li>Every moment you did not know what to do next, or what a thing on screen meant. Note the clock time.</li>
+    <li>Presses that did nothing with no line saying why, and lines that said the wrong thing.</li>
+    <li>Hints that came too late, too early, too often, or that covered something you needed to see.</li>
+    <li>Deaths that felt unfair. The after-run screen names the killer and the tick; the log has the warning you had.</li>
+    <li>Anything hard to read: the clock, the bars, the minimap, the toasts, the damage numbers.</li>
+    <li>Errors, frozen screens, boxes where art should be, sounds that do not play.</li>
+  </ul>
+
+  <h2>Where the log is</h2>
+  <p>Each session writes one file, updated as you play and finished when you close the window:</p>
+  <span class="path">%APPDATA%\Godot\app_userdata\Noonfall\playtest\session-&lt;date&gt;_&lt;time&gt;.json</span>
+  <p>It holds the time to the first use of each control (in the session and in each run), every death with its cause, tick, zone, the last hit and how many ticks of warning it gave, how long each zone took, the hints shown, the keys rebound, the presses that did nothing and why, and each run's outcome. Nothing in it leaves the machine.</p>
+  <p class="note">Hints already shown are kept in <code>hints.cfg</code> and rebound keys in <code>controls.cfg</code>, in the same folder. Delete <code>hints.cfg</code> (or use <em>Show every hint again</em>) to play as a newcomer once more.</p>
+
+  <h2>After playing, answer these</h2>
+  <ol class="questions">
+    <li>In the first two minutes, what did you not know how to do, and how did you find out (a hint, the card, by accident, never)?</li>
+    <li>Which control felt wrong, slow or unresponsive? Did you rebind anything, and to what?</li>
+    <li>When a press did nothing, did the line over the hotbar tell you why, and was it right?</li>
+    <li>Was a hint ever wrong, late, or in the way? Which one would you cut, and which is missing?</li>
+    <li>Could you always tell when you were hit, how hurt you were, and when you were out of stamina?</li>
+    <li>Did you understand the goal (the portal before Noonfall) without reading this page? Did you find the portal, the mouth, the Rimehollow?</li>
+    <li>Your deaths: did each one feel fair, and did you see the attack that killed you coming?</li>
+    <li>One thing to change before anyone else plays.</li>
+  </ol>
+  <p class="note">Send the answers and the session file together. <span class="warn">Known limits:</span> the Stele's offering is not in the game yet; a practice run never writes to your character; the reference bots are not good at Floor 1, so a party of bots can fall quickly.</p>
+</main>
+<script>
+  (function () {
+    var root = document.documentElement;
+    var key = "noonfall-playtest-theme";
+    try { var saved = localStorage.getItem(key); if (saved) root.setAttribute("data-theme", saved); } catch (e) {}
+    document.getElementById("theme").addEventListener("click", function () {
+      var dark = root.getAttribute("data-theme") === "dark" ||
+        (!root.getAttribute("data-theme") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      var next = dark ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem(key, next); } catch (e) {}
+    });
+  })();
+</script>
+</body>
+</html>

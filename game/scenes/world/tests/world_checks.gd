@@ -45,6 +45,7 @@ func _init() -> void:
 	_gear()
 	_packs()
 	_hitboxes()
+	_controls()
 	if _failures.is_empty():
 		print("ALL WORLD CHECKS PASSED (%d checks)" % _checks)
 		quit(0)
@@ -406,6 +407,62 @@ func _packs() -> void:
 
 
 ## Every attack shape in the content, at every 8th aim: the drawn outline and Ai.in_shape agree.
+## T-138: the bindings in play, a rebind kept and read back, the hints kept between sessions, and
+## the words for a press that did nothing.
+func _controls() -> void:
+	InputCapture.controls_path = "user://check_controls.cfg"
+	DirAccess.remove_absolute(InputCapture.controls_path)
+	InputCapture.ensure_actions()
+	for action: String in InputCapture.BINDINGS:
+		_check(InputMap.has_action(action), "the action %s is registered" % action)
+	_check(InputCapture.key_name("dodge") == "SPACE", "the roll starts on Space (got %s)" % InputCapture.key_name("dodge"))
+	_check(InputCapture.key_name("attack") == "LEFT CLICK", "the attack starts on the left click")
+	var v := InputEventKey.new()
+	v.physical_keycode = KEY_V
+	InputCapture.rebind("dodge", v)
+	_check(InputCapture.key_name("dodge") == "V", "the roll rebinds to V")
+	InputCapture.rebind("attack", v)
+	_check(InputCapture.key_name("attack") == "V" and InputCapture.key_name("dodge") == "UNBOUND",
+			"a key taken by another action leaves the first")
+	for action: String in InputCapture.BINDINGS:
+		InputMap.erase_action(action)
+	InputCapture.ensure_actions()
+	_check(InputCapture.key_name("attack") == "V", "a rebind is read back from the file")
+	_check(not InputCapture.desk_events("attack").is_empty() and InputMap.action_get_events("attack").size() >= 2,
+			"a rebind keeps the pad's button")
+	InputCapture.reset_bindings()
+	_check(InputCapture.key_name("dodge") == "SPACE" and InputCapture.key_name("attack") == "LEFT CLICK", "the defaults come back")
+	DirAccess.remove_absolute(InputCapture.controls_path)
+	Hints.path = "user://check_hints.cfg"
+	DirAccess.remove_absolute(Hints.path)
+	Hints.loaded = false
+	_check(Hints.enabled() and not Hints.was_shown("roll"), "a new machine has every hint to show")
+	var h := Hints.new()
+	h._ready()
+	h.offer("roll", ["dodge"], "ROLL", "dodge")
+	h._show(h._queue.pop_front())
+	h.free()
+	Hints.set_enabled(false)
+	Hints.loaded = false
+	_check(Hints.was_shown("roll") and not Hints.enabled(), "shown hints and the switch are kept between sessions")
+	Hints.reset()
+	Hints.set_enabled(true)
+	_check(not Hints.was_shown("roll"), "every hint can be shown again")
+	DirAccess.remove_absolute(Hints.path)
+	var seed := PackedByteArray()
+	seed.resize(32)
+	var sim := Sim.create(SheetDriver.bell_config(seed, [{"slot": 0, "sheet": Content.baseline("vanguard_b1")}], 0))
+	var d := sim.delvers[0]
+	d.active_cd = 100
+	_check(Feedback.why_nothing(sim, d, "skill_3", false) == "SHIELD BASH READY IN 4 S", "a class skill cooling down says when it is ready")
+	d.active_cd = 0
+	d.winded = true
+	_check(Feedback.why_nothing(sim, d, "dodge", false).begins_with("NO ROLL: WINDED"), "a winded roll says why")
+	d.winded = false
+	_check(Feedback.why_nothing(sim, d, "skill_4", false) == "THIS SLOT OPENS AT LEVEL 3", "a shut essence place says when it opens")
+	_check(Feedback.why_nothing(sim, d, "dodge", false).is_empty(), "a roll that should go says nothing")
+
+
 func _hitboxes() -> void:
 	var table := Content.table("monsters")
 	for kind: String in table:

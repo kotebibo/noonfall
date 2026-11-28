@@ -53,6 +53,7 @@ var wallet_bells: int = 31            # Bells its characters have entered betwee
 
 var _next_entry: int = 1
 var _next_piece: int = 1
+var _next_find: int = 1
 var _rng := RandomNumberGenerator.new()
 
 
@@ -101,7 +102,7 @@ func attach(view: Dictionary) -> void:
 				continue
 			_add_stack(c["pack"], id, int(s.get("count", 1)))
 			(c["bound"] as Dictionary)[id] = int(s.get("count", 1))
-		c["buttons"] = {"1": "", "2": "ration" if _count_in(c["pack"], "ration") > 0 else ""}
+		c["buttons"] = {"2": "ration"} if _count_in(c["pack"], "ration") > 0 else {}
 		c["vault"] = {"slots": VAULT_START, "goods": [] as Array}
 		c["heir"] = c["wallet"]
 		c["heirloom"] = null
@@ -293,7 +294,7 @@ func _debit(c: Dictionary, price: int, name: String, key: String, ref: String = 
 		return {}
 	var have := balance(asset)
 	if have < price:
-		return _no(409, "short", {"need": price - have})
+		return _no(409, "short", {"need": price, "balance": have})
 	entry(asset, -price, "sink", name, key, ref)
 	return {}
 
@@ -319,12 +320,17 @@ func prices() -> Dictionary:
 		var e := Content.item(id)
 		if int(e.get("price", 0)) > 0 and e.has("sold"):
 			goods[id] = {"price": int(e["price"]), "where": String(e["sold"])}
-	for fam: String in ["offhand", "body", "head", "hands", "feet", "trinket"]:
-		for tier in [1, 2]:
-			goods["%s:t%d" % [fam, tier]] = {"price": CityItems.units(fam) * CityItems.gear("unit_price", tier), "where": "smithy"}
+	# A smithy's entry is its tier-1 price with each tier it makes (C15 GET /api/city/prices).
+	for id: String in Content.table("items"):
+		var e := Content.item(id)
+		if String(e.get("sold", "")) == "smithy":
+			var tiers := {}
+			for tier in [1, 2]:
+				tiers[str(tier)] = CityItems.units(id) * CityItems.gear("unit_price", tier)
+			goods[id] = {"price": tiers["1"], "where": "smithy", "tiers": tiers}
 	var services := SERVICES.duplicate()
 	services["tether"] = TETHER
-	return {"goods": goods, "services": services, "next": []}
+	return {"goods": goods, "services": services, "levers": {"assay_rate": 50, "repair_share": 50}, "next": []}
 
 
 func city_state(c: Dictionary) -> Dictionary:
@@ -339,8 +345,8 @@ func city_state(c: Dictionary) -> Dictionary:
 			if g.has("ref"):
 				refs[String(g["ref"])] = true
 	for f: Dictionary in c["finds"]:
-		if (f["item"] as Dictionary).has("ref"):
-			refs[String((f["item"] as Dictionary)["ref"])] = true
+		if String(f["item"]).begins_with("g:"):
+			refs[String(f["item"])] = true
 	var rows := {}
 	for r: String in refs:
 		if pieces.has(r):
@@ -351,10 +357,19 @@ func city_state(c: Dictionary) -> Dictionary:
 	return {"asset": asset, "balance": balance(asset), "earned": earned(asset), "marked": 0,
 		"worn": (c["worn"] as Dictionary).duplicate(true), "pack": (c["pack"] as Array).duplicate(true),
 		"buttons": (c["buttons"] as Dictionary).duplicate(), "vault": (c["vault"] as Dictionary).duplicate(true),
-		"pieces": rows, "heir": c["heir"], "heirloom": c["heirloom"], "finds": (c["finds"] as Array).duplicate(true),
-		"inheritance": _inheritance(c), "tithe": tithe_view(c), "board": CityItems.priced(SERVICES["board"], mod),
-		"bound": (c["bound"] as Dictionary).duplicate(), "bellsEntered": c["bellsEntered"],
-		"curses": c.get("curses", 0), "deletions": c.get("deletions", 0)}
+		"pieces": rows, "heir": c["heir"], "heirloom": c["heirloom"], "finds": _finds_view(c),
+		"inheritance": _inheritance(c), "tithe": tithe_view(c), "board": CityItems.priced(SERVICES["board"], mod)}
+
+
+## C19's finds as the server answers them: {id, item (its key), from (the dead one's asset), assay,
+## keep (the 10% duty), bounty (the 2%), heirloom}.
+func _finds_view(c: Dictionary) -> Array:
+	var out: Array = []
+	for f: Dictionary in c["finds"]:
+		var value := CityItems.assay(thing_of(CityItems.held_of(String(f["item"]))))
+		out.append({"id": f["id"], "item": f["item"], "from": f["from"], "assay": value, "keep": maxi(1, ceili(value * 10 / 100.0)),
+			"bounty": maxi(1, value * 2 / 100), "heirloom": f.get("heirloom", false)})
+	return out
 
 
 # ---------------------------------------------------------------- loadout (C15 PUT loadout)
@@ -458,7 +473,11 @@ func _loadout(c: Dictionary, body: Dictionary) -> Dictionary:
 	c["worn"] = worn.duplicate(true)
 	c["pack"] = new_pack
 	(c["vault"] as Dictionary)["goods"] = vault
-	c["buttons"] = {"1": String(buttons.get("1", "")), "2": String(buttons.get("2", ""))}
+	var kept := {}
+	for b: String in ["1", "2"]:
+		if not String(buttons.get(b, "")).is_empty():
+			kept[b] = String(buttons[b])
+	c["buttons"] = kept
 	return _ok(city_state(c))
 
 
@@ -617,13 +636,13 @@ func _sell(c: Dictionary, body: Dictionary, key: String) -> Dictionary:
 		var ref := String(body["ref"])
 		if not _holds_ref(c, ref, false):
 			return _no(404, "unknown") if not _holds_ref(c, ref, true) else _no(409, "held")
-		if c["heirloom"] is Dictionary and String((c["heirloom"] as Dictionary).get("ref", "")) == ref:
+		if c["heirloom"] is String and String(c["heirloom"]) == ref:
 			return _no(409, "held")
 		var row: Dictionary = pieces[ref]
 		var pay := CityItems.assay(row)
 		_take(c, {"ref": ref})
 		row["state"] = "sold"
-		assay_stock.append({"ref": ref, "count": 1, "price": CityItems.list_price(row), "piece": _piece_view(ref)})
+		assay_stock.append({"ref": ref, "id": row["id"], "count": 1, "price": CityItems.list_price(row)})
 		entry(asset, pay, "faucet", "assay", key, ref)
 		return _ok(city_state(c))
 	var id := String(body.get("id", ""))
@@ -736,7 +755,7 @@ func _heirloom(c: Dictionary, body: Dictionary, key: String) -> Dictionary:
 	var short := _debit(c, CityItems.priced(SERVICES["heirloom_seal"], _mod(c)), "heirloom_seal", key)
 	if not short.is_empty():
 		return short
-	_set_heirloom(c, {"asset": body["asset"]} if body.has("asset") else {"ref": body["ref"]})
+	_set_heirloom(c, String(body["asset"]) if body.has("asset") else String(body["ref"]))
 	return _ok(city_state(c))
 
 
@@ -745,13 +764,14 @@ func _set_heirloom(c: Dictionary, which: Variant) -> void:
 		(items[a] as Dictionary)["heirloom"] = false
 	for r: String in pieces:
 		(pieces[r] as Dictionary)["heirloom"] = false
+	# C15: the city state's `heirloom` is the sealed thing's key (a ref or an asset), or null.
 	c["heirloom"] = which
-	if which is Dictionary:
-		var w: Dictionary = which
-		if w.has("asset"):
-			(items[String(w["asset"])] as Dictionary)["heirloom"] = true
-		else:
-			(pieces[String(w["ref"])] as Dictionary)["heirloom"] = true
+	if which is String:
+		var k: String = which
+		if items.has(k):
+			(items[k] as Dictionary)["heirloom"] = true
+		elif pieces.has(k):
+			(pieces[k] as Dictionary)["heirloom"] = true
 
 
 ## C19 the finder's choice: Keep pays 10% of assay (salvage_duty); Return earns 2% (bounty) and
@@ -760,9 +780,10 @@ func _find_choice(c: Dictionary, id: String, body: Dictionary, key: String) -> D
 	var finds: Array = c["finds"]
 	for i in finds.size():
 		var f: Dictionary = finds[i]
-		if String(f["id"]) != id:
+		if str(f["id"]) != id:
 			continue
-		var thing := thing_of(f["item"])
+		var held := CityItems.held_of(String(f["item"]))
+		var thing := thing_of(held)
 		var value := CityItems.assay(thing)
 		if bool(body.get("keep", false)):
 			if bool(f.get("heirloom", false)):
@@ -770,12 +791,12 @@ func _find_choice(c: Dictionary, id: String, body: Dictionary, key: String) -> D
 			var short := _debit(c, maxi(1, value * 10 / 100), "salvage_duty", key, id)
 			if not short.is_empty():
 				return short
-			if (f["item"] as Dictionary).has("asset"):
-				var a: Dictionary = items[String((f["item"] as Dictionary)["asset"])]
+			if held.has("asset"):
+				var a: Dictionary = items[String(held["asset"])]
 				a["owner"] = wallet
 				a["state"] = "free"
 			else:
-				_place(c, f["item"], "pack")
+				_place(c, held, "pack")
 		else:
 			entry(String(c["asset"]), maxi(1, value * 2 / 100), "faucet", "bounty", key, id)
 		finds.remove_at(i)
@@ -789,7 +810,8 @@ func _inheritance(c: Dictionary) -> Array:
 		if String(e["heirWallet"]) == String(c.get("wallet", "")) and String(e["from"]) != String(c["asset"]):
 			var returned: Array = []
 			for r: Dictionary in e["returned"]:
-				returned.append({"item": r["item"], "fee": maxi(1, CityItems.assay(thing_of(r["item"])) * int(e.get("redeemPct", 10)) / 100)})
+				var fee := maxi(1, ceili(CityItems.assay(thing_of(CityItems.held_of(String(r["item"])))) * int(e.get("redeemPct", 10)) / 100.0))
+				returned.append({"id": r["id"], "item": r["item"], "fee": fee})
 			out.append({"from": e["from"], "name": e["name"], "state": e["state"], "owed": e["owed"],
 				"goods": (e["goods"] as Array).duplicate(true), "returned": returned, "forfeitAt": 12})
 	return out
@@ -813,12 +835,13 @@ func _redeem(c: Dictionary, body: Dictionary, key: String) -> Dictionary:
 			var returned: Array = e["returned"]
 			for i in returned.size():
 				var r: Dictionary = returned[i]
-				if JSON.stringify(r["item"]) == JSON.stringify(body["item"]) or String((r["item"] as Dictionary).get("ref", (r["item"] as Dictionary).get("asset", ""))) == String(body["item"]):
-					var fee := maxi(1, CityItems.assay(thing_of(r["item"])) * int(e.get("redeemPct", 10)) / 100)
+				if str(r["id"]) == str(body["item"]):
+					var held := CityItems.held_of(String(r["item"]))
+					var fee := maxi(1, ceili(CityItems.assay(thing_of(held)) * int(e.get("redeemPct", 10)) / 100.0))
 					var short := _debit(c, fee, "redeem_fee", key, String(e["from"]))
 					if not short.is_empty():
 						return short
-					_place(c, r["item"], "vault")
+					_place(c, held, "vault")
 					returned.remove_at(i)
 					return _ok(city_state(c))
 	return _no(404, "unknown")
@@ -929,13 +952,18 @@ func _tether(code: String, body: Dictionary) -> Dictionary:
 		var m: Dictionary = members[i]
 		var cost := leader_share if bool(m.get("leader", false)) else share
 		if balance(String(m["asset"])) < cost:
-			return _no(409, "short", {"need": cost - balance(String(m["asset"])), "slot": i})
+			return _no(409, "short", {"need": cost, "balance": balance(String(m["asset"])), "slot": i})
 	var request := String(body.get("request", _hex(16)))
 	for m: Dictionary in members:
 		var cost := leader_share if bool(m.get("leader", false)) else share
 		entry(String(m["asset"]), -cost, "sink", "tether", "req:%s:%s" % [String(m["asset"]), request], code)
 	room["tether"] = true
-	return _ok(mock_room(code, {}))
+	# The server answers {code, bell, tether, paid}; the desk reads the room again for its members.
+	var paid: Array = []
+	for i in n:
+		var m: Dictionary = members[i]
+		paid.append({"slot": i, "character": m["asset"], "amount": leader_share if bool(m.get("leader", false)) else share})
+	return _ok({"code": code, "bell": CityItems.bell_now() + 1, "tether": true, "paid": paid})
 
 
 # ---------------------------------------------------------------- the calendar and the Tithe (C18)
@@ -957,7 +985,7 @@ func tithe_view(c: Dictionary) -> Dictionary:
 	return {"year": year, "bellsEntered": bells, "dueAt": 12 * year, "bellsLeft": 12 * year - bells,
 		"rate": TITHE_RATE.get(race, 100), "amount": tithe_for(year, race),
 		"deferralsLeft": int(DEFERRALS.get(race, 0)) - int(t["deferrals"]), "deferred": t["deferred"],
-		"deferring": int(t["deferNext"]) == year, "debt": debt, "paid": (t["paid"] as Array).duplicate(true),
+		"deferring": year if int(t["deferNext"]) == year else null, "debt": debt, "paid": (t["paid"] as Array).duplicate(true),
 		"condemns": condemn_switch, "barred": bool(t.get("barred", false))}
 
 
@@ -968,7 +996,7 @@ func _tithe_pay(c: Dictionary, key: String) -> Dictionary:
 	var d: Dictionary = t["debt"]
 	var have := earned(String(c["asset"]))
 	if have < int(d["amount"]):
-		return _no(409, "short", {"need": int(d["amount"]) - have})
+		return _no(409, "short", {"need": int(d["amount"]), "balance": have})
 	_pay_tithe(c, int(d["year"]), int(d["amount"]))
 	return _ok(city_state(c))
 
@@ -1189,8 +1217,8 @@ func _my_market(c: Dictionary) -> Dictionary:
 func _market_list(c: Dictionary, body: Dictionary, key: String) -> Dictionary:
 	var g := gate(c)
 	if not bool(g["open"]):
-		var why := "ageDays" if int(g["ageDays"]) < 14 else ("bells" if int(g["bells"]) < 24 else "listingsThisWeek")
-		return _no(409, "gate", {"condition": why})
+		var why := "age" if int(g["ageDays"]) < 14 else ("bells" if int(g["bells"]) < 24 else "listings")
+		return _no(409, "gate", {"condition": why, "ageDays": g["ageDays"], "bells": g["bells"], "listingsThisWeek": g["listingsThisWeek"]})
 	var price := int(body.get("price", 0))
 	if price < 1:
 		return _no(404, "unknown")
@@ -1239,7 +1267,7 @@ func _market_buy(id: String, body: Dictionary) -> Dictionary:
 	var request := String(body.get("request", _hex(16)))
 	var price := int(l["price"])
 	if balance(String(c["asset"])) < price:
-		return _no(409, "short", {"need": price - balance(String(c["asset"]))})
+		return _no(409, "short", {"need": price, "balance": balance(String(c["asset"]))})
 	var it: Dictionary = l["item"]
 	if it.has("asset"):
 		entry(String(c["asset"]), -price, "transfer", "sale", "sale:%s:buyer" % id, id)
@@ -1549,12 +1577,14 @@ func _seed_character(c: Dictionary) -> void:
 	owed.append({"address": _key(44), "id": "body", "tier": 2, "needed": MINT_NEEDS})
 	# A find from a party mate's remains (C19), waiting for the finder's choice.
 	var axe := _new_piece("hands", "gauntlets", 1, 240, asset, "guild")
-	(c["finds"] as Array).append({"id": _hex(8), "item": {"ref": axe}, "from": "Tamsin", "heirloom": false})
+	(c["finds"] as Array).append({"id": _next_find, "item": axe, "from": _key(44), "heirloom": false})
+	_next_find += 1
 	# A dead character of this wallet whose vault waits for its heir (the open case of C19).
 	if estates.is_empty():
 		var dead := _key(44)
 		estates.append({"from": dead, "name": "Odo", "heirWallet": wallet, "goods": [{"id": "antidote", "count": 2}],
-			"returned": [{"item": {"id": "bandage", "count": 3}}], "owed": 6800, "state": "sealed", "redeemPct": 10})
+			"returned": [{"id": _next_find, "item": _new_piece("head", "hood", 1, 180, "", "guild")}], "owed": 6800, "state": "sealed", "redeemPct": 10})
+		_next_find += 1
 	_seed_assay(asset)
 
 
@@ -1566,7 +1596,7 @@ func _seed_assay(_asset: String) -> void:
 	for s in assay_stock:
 		s["price"] = CityItems.list_price({"id": String(s["id"])})
 	var boots := _new_piece("feet", "boots", 1, 150, "", "assay")
-	assay_stock.append({"ref": boots, "count": 1, "price": CityItems.list_price({"id": "feet", "pattern": "boots", "tier": 1, "kind": "equipment"}), "piece": _piece_view(boots)})
+	assay_stock.append({"ref": boots, "id": "feet", "count": 1, "price": CityItems.list_price({"id": "feet", "pattern": "boots", "tier": 1, "kind": "equipment"})})
 
 
 ## What the stand-in shows of a piece on a shelf (beyond C15's {ref, count, price}).

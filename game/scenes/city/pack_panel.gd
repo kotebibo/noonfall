@@ -132,8 +132,7 @@ func _count(id: String) -> int:
 
 
 func _bound(id: String) -> int:
-	var bound: Dictionary = state().get("bound", {}) if state().get("bound") is Dictionary else {}
-	return int(bound.get(id, 0))
+	return int(bound().get(id, 0))
 
 
 func _room(id: String) -> int:
