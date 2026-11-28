@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "060e06b29bfdfc3d6c6314c71c6a09ba54bcef3504a10c9cb97f96bfb04d0105"
+const GOLDEN_HASH := "f4a23aba176f54f4c7f482fbd97de043a26ac4f7d5924a7cc767774560656a40"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -43,7 +43,8 @@ func _init() -> void:
 		"doors_and_seal", "rimehollow_spoils", "rimehollow_walk", "hoarfang_health", "hoarfang_rotation",
 		"hoarfang_phases", "hoarfang_charge", "hoarfang_icefall", "hoarfang_howl", "hoarfang_enrage",
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
-		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table",
+		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
+		"bell_resim", "bell_seeds",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -3125,6 +3126,247 @@ func _test_status_table() -> void:
 	normal.st = Status.new()
 	_eq(normal.afflict("poison", 150, 0), ["", 0], "and one immune to poison never receives it")
 	_eq(Status.rows().size(), Content.table("statuses").size(), "every row of statuses.json is in the table")
+
+
+const EXAMPLE_SECRET := "noonfall example secret"
+const EXAMPLE_BELL := 987654
+
+
+## A Bell descent's config on floor 1 of the example Bell: the floor seed and the party seed of
+## the slot-0 sheet's asset, as the relay would send them (C12).
+static func _bell_config(sheets: Array, offset: int, cooldown: int = 0) -> Dictionary:
+	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
+	var party: Array = []
+	for slot in sheets.size():
+		party.append({"slot": slot, "sheet": sheets[slot]})
+	return {"seed": Seeds.floor_seed(bs, 1), "party_seed": Seeds.party_seed(bs, String(sheets[0]["asset"])), "floor": 1,
+			"bell": EXAMPLE_BELL, "bell_offset": offset, "tether": true, "rift_cooldown": cooldown, "party": party}
+
+
+## C1's Bell config: exactly one of rift and floor, all six Bell keys, an offset before the close.
+func _test_bell_config() -> void:
+	var good := _bell_config([_bare("vanguard_b1")], 0)
+	_eq(Sim.config_error(good), "", "a Bell descent's config is valid")
+	var both := good.duplicate()
+	both["rift"] = 0
+	_check(not Sim.config_error(both).is_empty(), "rift and floor together are refused")
+	for key: String in Sim.BELL_KEYS:
+		var short := good.duplicate()
+		short.erase(key)
+		_check(not Sim.config_error(short).is_empty(), "a Bell descent without %s is refused" % key)
+	var late := _bell_config([_bare("vanguard_b1")], 21600)
+	_check(not Sim.config_error(late).is_empty(), "an offset at the close tick is refused")
+	var mixed := {"seed": _seed(1), "rift": 0, "party": good["party"], "bell": 1}
+	_check(not Sim.config_error(mixed).is_empty(), "a rift run with a Bell key is refused")
+	var sim := Sim.create(good)
+	_eq([sim.bell, sim.bell_offset, sim.floor, sim.close_tick, sim.rift_now], [EXAMPLE_BELL, 0, 1, 21600, 0], "the Bell views")
+	_eq(int(sim.rift.get("band", 0)), 1, "Floor 1 is band I")
+	var rift_run := Sim.create({"seed": _seed(1), "rift": 0, "party": good["party"]})
+	_eq([rift_run.bell, rift_run.floor, rift_run.close_tick], [0, 0, 0], "a rift run has no Bell")
+	var res := rift_run.result()
+	_eq([res["bell"], res["floor"], res["opening"], res["rifts"], res["idle"], res["ignoredStamps"]], [0, 0, null, [], false, 0],
+			"a rift run's result carries the Bell keys at their defaults")
+
+
+## Seeded Generation rule 6: every party of a Bell walks the same rooms and meets the same packs;
+## loot, crit and ai are each party's own.
+func _test_bell_streams() -> void:
+	var a_sheet := _bare("vanguard_b1")
+	var b_sheet := _bare("vanguard_b1")
+	b_sheet["asset"] = "another_party_leader"
+	var a := Sim.create(_bell_config([a_sheet], 0))
+	var b := Sim.create(_bell_config([b_sheet], 0))
+	_eq(a.layout["rooms"], b.layout["rooms"], "two parties of one Bell get the same rooms")
+	var spawns := func(s: Sim) -> Array:
+		return s.monsters.map(func(m: Monster) -> Array: return [m.kind, m.x, m.y, m.role])
+	_eq(spawns.call(a), spawns.call(b), "and the same packs in the same places")
+	_check(a.rng(Rng.STREAM_LOOT).state != b.rng(Rng.STREAM_LOOT).state, "but different loot")
+	_check(a.crit_rng(0).state != b.crit_rng(0).state and a.rng(Rng.STREAM_AI).state != b.rng(Rng.STREAM_AI).state, "and their own crit and ai")
+	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
+	var walk := Sim.create({"seed": Seeds.child(Seeds.floor_seed(bs, 1), "zone:" + String(a_sheet["zone"])), "rift": CAVES,
+			"party": [{"slot": 0, "sheet": a_sheet}]})
+	_eq(a.layout["rooms"], walk.layout["rooms"], "the zone is the slice's room walk from child(floor seed, zone:<zone>)")
+	var east := _bare("vanguard_b1")
+	east["zone"] = "east" if String(a_sheet["zone"]) != "east" else "west"
+	_check(Sim.create(_bell_config([east], 0)).layout["rooms"] != a.layout["rooms"], "a party from another zone walks that zone")
+
+
+## Noonfall (Noonfall and Extraction rule 4): at the start of the floor's closing tick every
+## delver with 1 HP or more returns; one dead a tick earlier stays dead; the outcome is "timeout".
+func _test_noonfall() -> void:
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1")], 21600 - 10))
+	var by := sim.monsters[0]
+	for _k in 8:
+		sim.step(SimInput.neutral_row(2))
+	sim.delvers[0].hp = 1
+	sim.hurt_delver(sim.delvers[1], 100000, by)
+	_check(not sim.delvers[1].alive() and sim.delvers[0].alive(), "a tick before the close: one at 1 HP, one dead")
+	sim.step(SimInput.neutral_row(2))
+	_check(not sim.is_over(), "the ninth tick still plays")
+	sim.step(SimInput.neutral_row(2))
+	var fall := _of(sim.events, "noonfall")
+	_eq(fall.size(), 1, "the tenth is Noonfall")
+	_eq(fall[0]["slots"], [0] as Array[int], "the delver at 1 HP returns; the dead one does not")
+	_eq([sim.is_over(), String(sim.result()["outcome"]), sim.tick, sim.delvers[0].hp], [true, "timeout", 10, 1],
+			"the run ends at close_tick - bell_offset with the outcome timeout")
+	_eq(_of(sim.events, "hit").size(), 0, "nothing lands on the closing tick")
+	var full := Sim.create(_bell_config([_bare("vanguard_b1")], 7200))
+	_eq(full.close_tick - full.bell_offset, 14400, "through the gate at 4:00 a party plays 14,400 ticks of Floor 1")
+
+
+## Stamps (C13): the salt re-seeds loot and crit on their first draw in the tick; absent marks a
+## slot (no XP); a warden roll waits for open rifts; anything the state refuses is counted.
+func _test_bell_stamps() -> void:
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1")], 0))
+	var salt := PackedByteArray([1, 2, 3, 4])
+	var pf := Seeds.party_floor_seed(sim.party_seed, 1)
+	sim._apply_stamps(PackedByteArray([Sim.STAMP_SALT, 4]) + salt)
+	var want := Seeds.salted(pf, "loot", 1, salt, Rng.STREAM_LOOT)
+	_eq([sim.rng(Rng.STREAM_LOOT).state, sim.rng(Rng.STREAM_LOOT).inc], [want.state, want.inc], "a salted tick re-seeds loot on its first draw")
+	sim.rng(Rng.STREAM_LOOT).next_u32()
+	var drawn := sim.rng(Rng.STREAM_LOOT).state
+	_eq(sim.rng(Rng.STREAM_LOOT).state, drawn, "and only on the first")
+	_eq(sim.crit_rng(1).state, Seeds.salted(pf, "crit:1", 1, salt, Rng.STREAM_CRIT).state, "each slot's crit stream too")
+	var plain := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1")], 0))
+	sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_SALT, 4]) + salt)
+	plain.step(SimInput.neutral_row(2))
+	_check(sim.state_hash() != plain.state_hash(), "a salted step's loot differs from an unsalted one")
+	sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_ABSENT, 2, 1, 1]))
+	_check(sim.delvers[1].absent, "absent marks slot 1")
+	var xp := sim.delvers[1].xp
+	sim._gain_xp(sim.delvers[1], 5, "test")
+	_eq(sim.delvers[1].xp, xp, "an absent slot earns no XP")
+	sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_ABSENT, 2, 1, 0]))
+	_check(not sim.delvers[1].absent, "and the mark is lifted")
+	sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, 10, 20, 30]))
+	_eq([sim.ignored_stamps, _of(sim.events, "stamp_ignored").size()], [1, 1], "a warden roll with no dead warden is ignored and counted")
+	sim.step(SimInput.neutral_row(2), PackedByteArray([9, 1, 0, Sim.STAMP_ABSENT, 2, 7, 1]))
+	_eq(sim.ignored_stamps, 3, "an unknown kind and an absent mark for no slot are ignored")
+	var rift_run := Sim.create({"seed": _seed(1), "rift": 0, "party": [{"slot": 0, "sheet": _bare("vanguard_b1")}]})
+	rift_run.step(SimInput.neutral(), PackedByteArray([Sim.STAMP_SALT, 4]) + salt)
+	_eq(rift_run.ignored_stamps, 1, "a rift run is never salted")
+
+
+## The log v2 (C3): the Bell header, stamp groups before their tick, and the stamped input hash.
+func _test_nfl_v2() -> void:
+	var cfg := _bell_config([_bare("vanguard_b1")], 1234, 2)
+	var log := Nfl.new()
+	log.version = 2
+	log.sim_version = Sim.SIM_VERSION
+	log.players = 1
+	log.seed = cfg["seed"]
+	log.rift = 1
+	log.flags = Nfl.FLAG_BELL | Nfl.FLAG_TETHERED | Nfl.FLAG_SALTED
+	log.bell = EXAMPLE_BELL
+	log.bell_offset = 1234
+	log.party_seed = cfg["party_seed"]
+	log.rift_cooldown = 2
+	log.sheet_hashes.append(Content.sheet_hash(_bare("vanguard_b1"), Sim.SIM_VERSION))
+	var plain := Nfl.from_bytes(PackedByteArray())
+	_check(not plain.error.is_empty(), "an empty file is refused")
+	for t in 20:
+		if t == 5:
+			log.add_stamp(PackedByteArray([Sim.STAMP_ABSENT, 2, 0, 1]))
+			log.add_stamp(PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, 1, 2, 3]))
+		log.add_row(SimInput.neutral())
+	_eq(log.header_bytes().size(), 88 + 32, "the v2 header is 88 + 32 x players bytes")
+	var bytes := log.to_bytes()
+	var back := Nfl.from_bytes(bytes)
+	_eq(back.error, "", "a v2 log parses")
+	_eq([back.version, back.flags, back.bell, back.bell_offset, back.rift_cooldown, back.rift, back.party_seed, back.ticks()],
+			[2, 7, EXAMPLE_BELL, 1234, 2, 1, log.party_seed, 20], "its header round-trips")
+	_eq([back.stamps.keys(), back.stamps_at(5)], [[5], log.stamps_at(5)], "the stamps belong to their tick")
+	_eq(back.to_bytes(), bytes, "re-encoding gives the identical bytes")
+	_eq(back.input_hash(), log.input_hash(), "and the same input hash")
+	var unstamped := Nfl.from_bytes(bytes)
+	unstamped.stamps.clear()
+	_check(unstamped.input_hash() != log.input_hash(), "the written stamps are in the input hash")
+	var salted := bytes.duplicate()
+	var at := 88 + 32 + 2 + 4
+	salted.insert(at, 0)
+	salted.insert(at + 1, Sim.STAMP_SALT)
+	salted.insert(at + 2, 4)
+	for k in 4:
+		salted.insert(at + 3, 9)
+	_check(not Nfl.from_bytes(salted).error.is_empty(), "a written salt is refused")
+	var v1 := Nfl.new()
+	v1.sim_version = Sim.SIM_VERSION
+	v1.players = 1
+	v1.seed = _seed(1)
+	v1.sheet_hashes = log.sheet_hashes
+	v1.add_row(SimInput.neutral())
+	_eq(v1.to_bytes().slice(0, 4).get_string_from_ascii(), "NFL1", "rift runs still write NFL1 until net reads v2")
+	_eq(Nfl.from_bytes(v1.to_bytes()).error, "", "and NFL1 still reads")
+
+
+## The verifier's Bell re-run (C5): the floor and party seeds checked against --bell-seed, salts
+## derived each tick, every warden roll checked; the result is the live run's.
+func _test_bell_resim() -> void:
+	var sheets: Array = [_bare("vanguard_b1"), _bare("ranger_b1")]
+	var cfg := _bell_config(sheets, 6000)
+	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
+	var party_id := String(sheets[0]["asset"])
+	var key := Seeds.salt_key(bs, party_id)
+	var draws := Seeds.warden_draws(bs, 1, 0, party_id)
+	var roll := PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, draws[0], draws[1], draws[2]])
+	var live := Sim.create(cfg)
+	var log := Nfl.new()
+	log.version = 2
+	log.sim_version = Sim.SIM_VERSION
+	log.players = 2
+	log.seed = cfg["seed"]
+	log.rift = 1
+	log.flags = Nfl.FLAG_BELL | Nfl.FLAG_TETHERED | Nfl.FLAG_SALTED
+	log.bell = EXAMPLE_BELL
+	log.bell_offset = 6000
+	log.party_seed = cfg["party_seed"]
+	log.sheet_hashes = live.sheet_hashes()
+	for t in 400:
+		var written := PackedByteArray()
+		if t == 100:
+			written = PackedByteArray([Sim.STAMP_ABSENT, 2, 1, 1])
+		elif t == 200:
+			written = roll
+		if not written.is_empty():
+			log.add_stamp(written)
+		var r := Pilot.row(live)
+		log.add_row(r)
+		live.step(r, PackedByteArray([Sim.STAMP_SALT, 4]) + Seeds.salt(key, t + 1) + written)
+	var res := Resim.replay(Nfl.from_bytes(log.to_bytes()), sheets, bs)
+	_check(not res.has("error"), "the Bell log replays: %s" % str(res.get("error", "")))
+	_eq(String(res.get("stateHash", "")), live.state_hash().hex_encode(), "to the live run's state hash")
+	_eq([int(res.get("bell", 0)), int(res.get("floor", 0)), int(res.get("ignoredStamps", -1))], [EXAMPLE_BELL, 1, 1],
+			"with its Bell, its floor and the warden roll counted as ignored")
+	_check(Resim.replay(log, sheets).has("error"), "a Bell log without --bell-seed is refused")
+	_check(Resim.replay(log, sheets, Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL + 1)).has("error"), "and with another Bell's seed")
+	var forged := Nfl.from_bytes(log.to_bytes())
+	forged.stamps[200] = PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, (draws[0] + 1) % 100, draws[1], draws[2]])
+	_check(String(Resim.replay(forged, sheets, bs).get("error", "")).contains("warden_roll"), "a forged warden roll is refused")
+	var stolen := sheets.duplicate(true)
+	stolen[0]["asset"] = "someone_else"
+	_check(Resim.replay(log, stolen, bs).has("error"), "another party's sheets do not fit its party seed")
+
+
+## The Bell's numbers (C12) as docs/vectors/bell.json holds them: the seed tree, the salt and
+## the Floor-1 opening, which a cooldown bit removes.
+func _test_bell_seeds() -> void:
+	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
+	_eq(bs.size(), 32, "the bell seed is 32 bytes")
+	_eq(Seeds.commitment(bs), Seeds.sha256(bs), "its commitment is its SHA-256")
+	_eq(Seeds.floor_seed(bs, 1), _sha([bs, "floor:1"]), "floor:1 is SHA-256(bell seed + floor:1)")
+	_check(Seeds.salt(Seeds.salt_key(bs, "p"), 1) != Seeds.salt(Seeds.salt_key(bs, "p"), 2), "each tick has its own salt")
+	var f := Content.floor_by_number(1)
+	var counts := {}
+	var quakes_ok := true
+	for k in 200:
+		var o := Seeds.opening(_sha(["opening", str(k)]), f, 0)
+		counts[o["rift"]] = int(counts.get(o["rift"], 0)) + 1
+		if String(o["rift"]) != "":
+			quakes_ok = quakes_ok and int(o["quake_tick"]) >= 2160 and int(o["quake_tick"]) <= 6480
+		if String(o["rift"]) != "" and k < 3:
+			_eq(Seeds.opening(_sha(["opening", str(k)]), f, 1 << int(o["number"]))["rift"], "", "with the Rimehollow's bit set nothing else opens on Floor 1")
+	_check(quakes_ok, "every quake falls on Bell ticks 2,160 to 6,480")
+	_check(int(counts.get("rimehollow", 0)) > 90 and int(counts.get("rimehollow", 0)) < 150, "about 60 in 100 Bells open a rift on Floor 1 (%d of 200)" % int(counts.get("rimehollow", 0)))
 
 
 func _test_taunt() -> void:

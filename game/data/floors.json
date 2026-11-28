@@ -1,0 +1,4 @@
+{
+  "lantern_caves": { "number": 1, "name": "The Lantern Caves", "band": 1, "close_tick": 21600, "rebuilt": 1, "rift_chance": 60, "next": 2, "portal_open": 0,
+                     "play": "lantern_caves" }
+}
