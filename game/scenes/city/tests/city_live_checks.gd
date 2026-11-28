@@ -54,7 +54,7 @@ const VIEW := {"asset": "str", "owner": "str", "state": "str", "race": "str", "c
 
 ## Every page of the city, each with its tabs (the panels' TABS).
 const PAGES: Array[String] = ["map", "stalls", "smithy", "temple", "guild_desk", "tithe", "wall", "assay", "bank", "market",
-	"guild_hall", "greenstall", "pack", "gear", "wallet"]
+	"guild_hall", "greenstall", "pack", "gear", "wallet", "mark_house", "pact_ring", "brood_house"]
 
 
 ## Script errors while the screens draw are failures: Logger (Godot 4.5+) sees them all.
