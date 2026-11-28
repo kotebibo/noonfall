@@ -25,6 +25,7 @@ var rider_ticks: int = 0
 var kind: String = ""            # the shooter's content id, the cause if it kills
 var hit_class: String = "light"  # a monster's shot: light or heavy (hit-stun and knockback)
 var heavy: bool = false          # a delver's heavy arrow
+var opener: bool = false         # loosed from a Stonecloak: critical
 var riders: Dictionary = {}      # a skill shot's statuses by the target's role (normal, other)
 
 

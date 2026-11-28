@@ -303,8 +303,13 @@ static func _try_rehide(sim: Sim, m: Monster) -> void:
 
 ## True when a wall tile lies within `px` of the monster's centre.
 static func _near_wall(sim: Sim, m: Monster, px: int) -> bool:
-	var tx := Grid.tile_of(m.x)
-	var ty := Grid.tile_of(m.y)
+	return _near_wall_at(sim, m.x, m.y, px)
+
+
+## True when a wall tile lies within `px` of a point (16.16).
+static func _near_wall_at(sim: Sim, x: int, y: int, px: int) -> bool:
+	var tx := Grid.tile_of(x)
+	var ty := Grid.tile_of(y)
 	var reach := px / Grid.TILE + 1
 	for dy in range(-reach, reach + 1):
 		for dx in range(-reach, reach + 1):
@@ -312,7 +317,7 @@ static func _near_wall(sim: Sim, m: Monster, px: int) -> bool:
 				var cx := ((tx + dx) * Grid.TILE + Grid.TILE / 2) << 16
 				var cy := ((ty + dy) * Grid.TILE + Grid.TILE / 2) << 16
 				var edge := px + Grid.TILE / 2
-				if Geo.dist2_px(m.x, m.y, cx, cy) <= edge * edge:
+				if Geo.dist2_px(x, y, cx, cy) <= edge * edge:
 					return true
 	return false
 

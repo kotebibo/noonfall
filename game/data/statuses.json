@@ -8,5 +8,6 @@
   "paralysis": {"number": 7, "base": 60, "hard": 1, "slow": 50, "stops": ["attack", "raise_guard", "roll", "skill"], "element": "poison", "resist": {"stat": "RES_POISON", "div": 1, "cap": 75}, "stack": "refresh"},
   "stun": {"number": 8, "base": 60, "hard": 1, "stops": ["input"], "resist": {"stat": "MR", "div": 2, "cap": 100}, "stack": "none"},
   "pin": {"number": 9, "base": 150, "hard": 1, "stops": ["input"], "resist": {"stat": "MR", "div": 2, "cap": 100}, "stack": "none", "max": 150, "immune_at": {"stat": "MR", "at": 80}, "broken_by_damage": 1},
-  "corroded": {"number": 10, "base": 150, "stack": "stacks", "max_stacks": 5, "pr_minus": 2}
+  "corroded": {"number": 10, "base": 150, "stack": "stacks", "max_stacks": 5, "pr_minus": 2},
+  "mired": {"number": 11, "base": 2, "slow": 30, "stack": "refresh"}
 }
