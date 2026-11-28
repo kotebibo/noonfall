@@ -908,7 +908,7 @@
     "weight": 50,
     "carry": 0
   },
-  "lordstone_1": {
+  "lordstone": {
     "number": 21,
     "name": "Lordstone of the Lantern Caves",
     "kind": "lordstone",

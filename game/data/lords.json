@@ -26,7 +26,7 @@
       "life": 600
     },
     "lordstone": {
-      "id": "lordstone_1",
+      "id": "lordstone",
       "floor": 1
     }
   },
@@ -57,7 +57,7 @@
       "life": 600
     },
     "lordstone": {
-      "id": "lordstone_1",
+      "id": "lordstone",
       "floor": 1
     }
   }
