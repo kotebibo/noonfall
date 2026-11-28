@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "41b70f7dd4ae2dcc00f975b65b4cd337db9dc68b3e3d5bbdc586f50b7ddadfdb"
+const GOLDEN_HASH := "f430f196abc780ef4854741c5f79c232dc1665c8d24ed4f911fd216e1a51f3cd"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -483,7 +483,7 @@ func _test_descent_results() -> void:
 	var res := sim.result()
 	_eq(String(res["outcome"]), "running", "a new run is running")
 	_eq(res["items"], [], "no mintable items in the slice yet")
-	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death", "curses"]
+	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death", "curses", "rifts"]
 	keys.sort()
 	var entries: Array = res["delvers"]
 	_eq(entries.size(), 3, "one entry per delver")
@@ -4124,6 +4124,99 @@ func _test_floor_traps() -> void:
 				var allowed: Array = f["edge_traps"] if z == "edge" else f["zones"][z]["traps"]
 				kinds_ok = kinds_ok and allowed.has(t.kind)
 	_check(kinds_ok, "each trap is of a kind its region lists (north snares, edge pitfalls)")
+
+
+## Holds Interact at the mouth until the party is taken in (90 ticks), or `limit` ticks pass.
+static func _channel(sim: Sim, limit: int = 100) -> void:
+	var d := sim.delvers[0]
+	for _k in limit:
+		d.x = int(sim.opening["x"]) << 16
+		d.y = int(sim.opening["y"]) << 16
+		var row := PackedByteArray()
+		for slot in sim.delvers.size():
+			row.append_array(SimInput.pack(0, 0, SimInput.INTERACT if slot == 0 else 0, 0))
+		sim.step(row)
+		if sim.rift_now > 0:
+			return
+
+
+## Open rifts on the Bell (Rift Rules, C1, C12, C13): the example Bell's Floor 1 opens the
+## Rimehollow at Bell tick 6,366; 90 ticks of quake, then a mouth at a rift anchor; the leader
+## channels 90 ticks and the party goes in whole; the floor waits as it stood; the warden's death is
+## a claim; the stamped rolls apply only after it; 1,800 ticks later the party returns to the mouth.
+func _test_open_rift() -> void:
+	var early := Sim.create(_bell_config([_bare("vanguard_b1")], 6366 - 2))
+	_eq([String(early.opening.get("rift", "")), int(early.opening.get("quake", 0))], ["rimehollow", 6366], "the example Bell opens the Rimehollow at 6,366")
+	_check((early.layout["anchors"] as Array).any(func(a: Dictionary) -> bool: return int(a["x"]) == int(early.opening["x"]) and int(a["y"]) == int(early.opening["y"])),
+			"its mouth stands at one of the floor's rift anchors")
+	var shake := _run_events(early, 3)
+	_eq(_of(shake, "quake").size(), 1, "at the quake tick the floor shakes")
+	_eq(_of(_run_events(early, 90), "mouth").size(), 1, "and 90 ticks later the mouth opens")
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1")], 7000))
+	var floor_monsters := sim.monsters.size()
+	sim.step(SimInput.neutral_row(2))
+	_check(sim.mouth_open, "a party through the gate after the quake finds the mouth standing")
+	_channel(sim)
+	_eq([sim.rift_now, String(sim.rift.get("kind", "")), sim.delvers[0].rifts_entered], [1, "open", ["rimehollow"] as Array[String]],
+			"90 ticks of channel take the party into its own copy of the Rimehollow")
+	_check(sim.monsters.any(func(m: Monster) -> bool: return m.kind == "hoarfang"), "Hoarfang waits in the arena")
+	sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, 0, 0, 0]))
+	_eq([sim.ignored_stamps, sim.rift_runs[0]["rolls"]], [1, null], "a warden roll before his death changes nothing")
+	var w: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "hoarfang")[0]
+	sim.kill_monster(w, 0)
+	var claimed := _of(_run_events(sim, 1), "claim")
+	_check(claimed.size() == 1 and int(claimed[0]["rift"]) == 1 and int(claimed[0]["opening"]) == 0, "his death is a claim for rift 1, opening 0")
+	sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, 10, 50, 50]))
+	_eq(sim.rift_runs[0]["rolls"], {"essence": true, "relic": false, "riftkey": true}, "the stamped rolls: essence below 33, relic below 33, riftkey below 66")
+	_check(sim.orbs.any(func(o: Orb) -> bool: return o.essence == "hoarfang"), "the essence drops its orb")
+	sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, 10, 50, 50]))
+	_eq(sim.ignored_stamps, 2, "a second roll is ignored")
+	# Kept alive by hand while the rift stays open: the Yetis and the cold are not this test's subject.
+	var back: Array = []
+	for _k in 1800:
+		for kd in sim.delvers:
+			kd.hp = kd.max_hp
+			kd.cold = 0
+		sim.step(SimInput.neutral_row(2))
+		back.append_array(_of(sim.events, "rift_leave"))
+	_eq([back.size(), sim.rift_now, sim.monsters.size()], [1, 0, floor_monsters], "1,800 ticks after the clear the party is back on the floor as it was")
+	_check(Geo.dist2_px(sim.delvers[0].x, sim.delvers[0].y, int(sim.opening["x"]) << 16, int(sim.opening["y"]) << 16) <= 48 * 48, "at the mouth")
+	var res := sim.result()
+	_eq([res["opening"], (res["rifts"] as Array).size(), String(res["rifts"][0]["rift"])], [{"rift": "rimehollow", "quakeTick": 6366}, 1, "rimehollow"],
+			"the result reports the opening and the rift entered")
+	_eq(res["delvers"][0]["rifts"], ["rimehollow"], "and each delver's rifts")
+	_check(not _run_events(sim, 100).any(func(e: Dictionary) -> bool: return e["type"] == "rift_enter"), "the party cannot go in again this Bell")
+
+
+## Noonfall reaches into a rift (no rolls); the collapse after the enrage tick; riftBells bar a member.
+func _test_open_rift_endings() -> void:
+	var late := Sim.create(_bell_config([_bare("vanguard_b1")], 21600 - 150))
+	late.step(SimInput.neutral())
+	_channel(late)
+	_eq(late.rift_now, 1, "late in the Bell the party still goes in")
+	var events := _run_events(late, 100)
+	_check(late.is_over() and String(late.result()["outcome"]) == "timeout" and not _of(events, "noonfall").is_empty(), "Noonfall ends the run inside the rift")
+	_eq(late.result()["rifts"][0]["rolls"], null, "with no warden rolls")
+	var c := Sim.create(_bell_config([_bare("vanguard_b1")], 7000))
+	c.step(SimInput.neutral())
+	_channel(c)
+	c.rift_runs[0]["enterTick"] = c.tick - 3600 - 10800 + 1
+	c.seal_tick = -1
+	var pulses := _of(_run_events(c, 62), "collapse")
+	_eq(pulses.map(func(e: Dictionary) -> int: return int(e["amount"])), [10, 20, 30], "the collapse: 10, 20, 30 every 30 ticks from the enrage tick")
+	var sheet := _bare("striker_b1")
+	sheet["riftBells"] = {"rimehollow": EXAMPLE_BELL - 2}
+	var barred := Sim.create(_bell_config([_bare("vanguard_b1"), sheet], 7000))
+	barred.step(SimInput.neutral_row(2))
+	var refused: Array = []
+	for _k in 3:
+		var bd := barred.delvers[0]
+		bd.x = int(barred.opening["x"]) << 16
+		bd.y = int(barred.opening["y"]) << 16
+		barred.step(SimInput.pack(0, 0, SimInput.INTERACT, 0) + SimInput.neutral())
+		refused.append_array(_of(barred.events, "channel_refused"))
+	_check(not refused.is_empty() and (refused[0]["slots"] as Array) == [1], "a member who entered 2 Bells ago bars the channel and is named")
+	_eq(barred.rift_now, 0, "and nobody goes in")
 
 
 func _test_taunt() -> void:

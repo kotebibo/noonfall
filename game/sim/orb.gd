@@ -17,6 +17,7 @@ var y: int = 0
 var ticks_left: int = LIFETIME
 var held: bool = false           # held for the spoils window, not yet on the ground
 var alive: bool = true
+var place: int = 0               # where it lies: 0 the floor, else the open rift's number
 
 
 static func drop(entity_id: int, essence_id: String, colour_id: String, owner_slot: int, px: int, py: int) -> Orb:
@@ -45,3 +46,4 @@ func write_state(w: StateWriter) -> void:
 	w.i(ticks_left)
 	w.b(held)
 	w.b(alive)
+	w.i(place)
