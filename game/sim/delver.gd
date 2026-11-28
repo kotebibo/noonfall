@@ -549,14 +549,14 @@ func write_state(w: StateWriter) -> void:
 	w.i(hunger)
 	w.i(pack.size())
 	for it in pack:
-		w.i(int(Content.item(String(it["id"])).get("number", 0)))
+		w.i(Content.code(String(it["id"])))
 		w.i(int(it["count"]))
 	for b in buttons:
-		w.i(int(Content.item(b).get("number", 0)) if not b.is_empty() else 0)
+		w.i(Content.code(b))
 	w.b(torch_lit)
 	w.b(torch_burning)
 	w.i(torch_hold)
-	w.i(int(Content.item(using).get("number", 0)) if not using.is_empty() else 0)
+	w.i(Content.code(using))
 	w.i(use_ticks)
 	w.i(use_button)
 	w.i(draught_ready)
@@ -566,7 +566,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(gear_piece)
 	w.i(worn.size())
 	for piece in worn:
-		w.i(int(Content.item(String(piece["id"])).get("number", 0)))
+		w.i(Content.code(String(piece["id"])))
 		w.i(Sheet.SLOTS.find(String(piece["slot"])))
 		w.i(int(piece["tier"]))
 	w.b(idle)

@@ -159,14 +159,14 @@ static func _bell_json(out_dir: String) -> void:
 		openings.append(_opening_json(Seeds.opening(floor_seed, f, mask), mask))
 	var draws := Seeds.warden_draws(bs, 1, 0, EXAMPLE_PARTY)
 	var doc := {
-		"about": "Bell vectors (contract C12), written by game/sim/tests/make_vectors.gd from game/sim/seeds.gd. child(p, label) = SHA-256(p + ASCII label). bellSeed = HMAC-SHA256(secret, 'bell:' + bell); commitment = SHA-256(bellSeed); floor1 = child(bellSeed, 'floor:1'); partySeed = child(bellSeed, 'party:' + partyId); partyFloor1 = child(partySeed, 'floor:1'); saltKey = child(bellSeed, 'salt:' + partyId); salt(n) = HMAC-SHA256(saltKey, u32le(n))[0..4]; the opening from child(floor1, 'rifts') (C12 steps 1 to 3; anchorDraw is u(3), taken mod the floor's anchor count once floors.json lists them, T-049); warden draws from child(bellSeed, 'warden:<rift>:<opening>:<partyId>'), bytes 0-4, 4-8, 8-12 as u32 LE mod 100 (C13).",
+		"about": "Bell vectors (contract C12), written by game/sim/tests/make_vectors.gd from game/sim/seeds.gd. child(p, label) = SHA-256(p + ASCII label). bellSeed = HMAC-SHA256(secret, 'bell:' + bell); commitment = SHA-256(bellSeed); floor1 = child(bellSeed, 'floor:1'); partySeed = child(bellSeed, 'party:' + partyId); partyFloor1 = child(partySeed, 'floor:1'); saltKey = child(bellSeed, 'salt:' + partyId); salt(n) = HMAC-SHA256(saltKey, u32le(n))[0..4]; the opening from child(floor1, 'rifts') (C12 steps 1 to 3; anchorDraw is u(3), taken mod the floor's anchor count once floors.json lists them, T-049); warden draws from child(bellSeed, 'warden:<rift>:<opening>:<partyId>'), bytes 0-4, 4-8, 8-12 as u32 LE mod 100 (C13); relicPick is bytes 12-16 as u32 LE, the relic_pick stamp's pick (C13 M3).",
 		"secret": EXAMPLE_SECRET, "bell": EXAMPLE_BELL, "bellSeed": bs.hex_encode(), "commitment": Seeds.commitment(bs).hex_encode(),
 		"floor1": floor_seed.hex_encode(), "partyId": EXAMPLE_PARTY, "partySeed": party.hex_encode(),
 		"partyFloor1": Seeds.party_floor_seed(party, 1).hex_encode(), "saltKey": key.hex_encode(),
 		"salts": [{"tick": 1, "salt": Seeds.salt(key, 1).hex_encode()}, {"tick": 2, "salt": Seeds.salt(key, 2).hex_encode()},
 				{"tick": 3, "salt": Seeds.salt(key, 3).hex_encode()}],
 		"floor1Opening": openings,
-		"warden": {"rift": 1, "opening": 0, "essence": draws[0], "relic": draws[1], "riftkey": draws[2],
+		"warden": {"rift": 1, "opening": 0, "essence": draws[0], "relic": draws[1], "riftkey": draws[2], "relicPick": Seeds.relic_pick(bs, 1, 0, EXAMPLE_PARTY),
 				"drops": {"essence": draws[0] < Seeds.ESSENCE_BELOW, "relic": draws[1] < Seeds.RELIC_BELOW, "riftkey": draws[2] < Seeds.RIFTKEY_BELOW}},
 	}
 	var jf := FileAccess.open(out_dir.path_join("bell.json"), FileAccess.WRITE)
@@ -228,6 +228,16 @@ static func _audit_json(out_dir: String) -> void:
 			{"id": "offhand", "count": 1, "slot": "offhand", "pattern": "round", "tier": 1}]), 1, "ERR_TWO_HANDED")
 	add.call("one relic twice", piece.call("vanguard_b1", [{"id": "rimeseal_ring", "count": 1, "slot": "trinket1"},
 			{"id": "rimeseal_ring", "count": 1, "slot": "trinket2"}]), 1, "ERR_RELIC_TWICE")
+	add.call("Gravecheat in band I", piece.call("vanguard_b1", [{"id": "gravecheat", "count": 1, "slot": "head", "asset": "g"}]), 1, null)
+	add.call("a relic in another slot", piece.call("vanguard_b1", [{"id": "gravecheat", "count": 1, "slot": "trinket1"}]), 1, "ERR_SLOT")
+	add.call("a riftkey asset", piece.call("vanguard_b1", [{"id": "riftkey", "count": 1, "rift": "rimehollow", "asset": "k"}]), 1, null)
+	add.call("two relics in band I", piece.call("vanguard_b1", [{"id": "gravecheat", "count": 1, "slot": "head"},
+			{"id": "lodestone_charm", "count": 1, "slot": "trinket1"}]), 1, "ERR_RELICS")
+	add.call("two relics in band II", piece.call("vanguard_b1", [{"id": "gravecheat", "count": 1, "slot": "head"},
+			{"id": "lodestone_charm", "count": 1, "slot": "trinket1"}]), 2, null)
+	add.call("relic offence past band I's share", piece.call("vanguard_b1", [{"id": "quickening_glass", "count": 1, "slot": "trinket1"}]), 1, "ERR_RELICS")
+	add.call("a brute axe and the Rimeseal Ring", piece.call("vanguard_b1", [{"id": "axe_shield", "count": 1, "slot": "weapon", "pattern": "brute", "tier": 1},
+			{"id": "rimeseal_ring", "count": 1, "slot": "trinket1"}]), 1, "ERR_RELICS")
 	var bt: Dictionary = Content.baseline("vanguard_b1").duplicate(true)
 	bt["items"][2]["button"] = 1
 	add.call("a torch on a button", bt, 1, "ERR_BUTTON")
@@ -237,7 +247,7 @@ static func _audit_json(out_dir: String) -> void:
 	var structural: Array = cases.filter(func(c: Dictionary) -> bool: return c["code"] == null or not ["ERR_BASE", "ERR_TRAINING", "ERR_ESSENCE", "ERR_GEAR", "ERR_RELICS"].has(c["code"]))
 	var budget: Array = cases.filter(func(c: Dictionary) -> bool: return c["code"] != null and ["ERR_BASE", "ERR_TRAINING", "ERR_ESSENCE", "ERR_GEAR", "ERR_RELICS"].has(c["code"]))
 	var docs := {"audit.json": [structural, "The structural refusals of Sheet.check (C9 M3) and sheets that pass, written by make_vectors.gd: ERR_SLOT, ERR_TWO_IN_SLOT, ERR_TWO_HANDED, ERR_RELIC_TWICE, ERR_BUTTON, ERR_PATTERN and ERR_ASSET; code null passes. The Budget.audit codes are in budget.json."],
-			"budget.json": [budget, "Budget.audit's codes (Stat Budget, C9 M3), written by make_vectors.gd: ERR_BASE (under 900 bp, or BON under max(10, the race's BON floor)), ERR_TRAINING (over 900 + 30 x (level - 1)), ERR_ESSENCE, ERR_GEAR (a piece above the band's tier, gear score over 60 x the top tier worn, offence off the weapon line, weapon offence over 20 x tier) and ERR_RELICS (more relics worn than bands.json relics.worn)."]}
+			"budget.json": [budget, "Budget.audit's codes (Stat Budget, C9 M3), written by make_vectors.gd: ERR_BASE (under 900 bp, or BON under max(10, the race's BON floor)), ERR_TRAINING (over 900 + 30 x (level - 1)), ERR_ESSENCE, ERR_GEAR (a piece above the band's tier, gear score over 60 x the top tier worn, offence off the weapon line, weapon offence over 20 x tier) and ERR_RELICS (more relics worn than bands.json relics.worn, audit values over relics.allowance, a tier better than relics.best, or relic offence that with the weapon's passes offence_share)."]}
 	for file: String in docs:
 		var doc := {"about": String(docs[file][1]), "simVersion": Sim.SIM_VERSION, "cases": docs[file][0]}
 		var f := FileAccess.open(out_dir.path_join(file), FileAccess.WRITE)

@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "168cf2848bb07ca96dcd3c0e0a1c902a950ad0933c080373ddc2aaf57fd8f940"
+const GOLDEN_HASH := "59aa1c551bb29dfb1d1e1ed4a7d0b7edfc11374c108ab8ad70ae3efd85452551"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -2530,6 +2530,7 @@ func _test_hoarfang_enrage() -> void:
 func _test_hoarfang_loot() -> void:
 	var counts := [0, 0]
 	var seen_relic: Sim = null
+	var seen_key: Sim = null
 	for k in 300:
 		var sim := _rime(["vanguard_b1", "striker_b1"] as Array[String], 400 + k)
 		var w := _warden(sim)
@@ -2545,8 +2546,10 @@ func _test_hoarfang_loot() -> void:
 			return
 		counts[0] += 1 if bool(loot["essence"]) else 0
 		counts[1] += 1 if bool(loot["relic"]) else 0
-		if bool(loot["relic"]) and seen_relic == null:
+		if bool(loot["relic"]) and not bool(loot["riftkey"]) and seen_relic == null:
 			seen_relic = sim
+		if bool(loot["riftkey"]) and not bool(loot["relic"]) and seen_key == null:
+			seen_key = sim
 	_check(counts[0] > 60 and counts[0] < 140, "about a third drop the essence (%d of 300)" % counts[0])
 	_check(seen_relic != null, "a relic drops on some seed")
 	var sim := seen_relic
@@ -2561,6 +2564,9 @@ func _test_hoarfang_loot() -> void:
 	_eq(sim.result()["items"], [{"id": "rimeseal_ring", "asset": null, "holder": 1}], "C11: held by the slot that took it")
 	var xp := sim.result()["delvers"] as Array
 	_eq([int(xp[0]["xpGained"]), int(xp[1]["xpGained"])], [3, 3], "+3 warden XP to each delver within 240 px")
+	_check(seen_key != null and seen_key.items.size() == 1 and seen_key.items[0].item == "riftkey" and seen_key.items[0].held,
+			"a riftkey drops as an item, held for the killing blow")
+	_eq(seen_key.result()["items"], [{"id": "riftkey", "asset": null, "holder": -1, "rift": "rimehollow"}], "C11: a riftkey names its rift")
 
 
 ## The note's never-dodges pilot: walks straight at its target (the adds first), attacks, uses
@@ -5011,6 +5017,112 @@ func _test_margin_gear() -> void:
 		_eq(Budget.audit(s, 1), "", "%s's armoured corner passes the audit" % cls)
 		var h := Margin.hits_survived(s, b)
 		_check(h >= 2 and h <= 4, "%s's armoured health corner survives 2 to 4 heavy hits (%d)" % [cls, h])
+
+
+## Reckoned relics (Reckoned Relics rules 9 and 10, C13 M3): the pick by weight, a capped entry
+## passing it on, a warden_roll's relic and riftkey as finds, the stamp's order, the ground's 1,800
+## ticks, and resim's check of the pick.
+func _test_relic_picks() -> void:
+	var ten: Array = []
+	for k in 10:
+		ten.append({"relic": ["rimeseal_ring", "bulwark_greaves"][k % 2] if k < 2 else "gravecheat", "weight": 10})
+	_eq(Relics.pick(ten, 3456789012, 0), "bulwark_greaves", "worked: ten entries of 10, 3,456,789,012 mod 100 is 12, the second entry")
+	var three: Array = [{"relic": "rimeseal_ring", "weight": 10}, {"relic": "bulwark_greaves", "weight": 10}, {"relic": "gravecheat", "weight": 10}]
+	_eq([Relics.pick(three, 12, 0), Relics.pick(three, 12, 0b010), Relics.pick(three, 12, 0b110), Relics.pick(three, 12, 0b111), Relics.pick(three, -1, 0b001)],
+			["bulwark_greaves", "gravecheat", "rimeseal_ring", "rimeseal_ring", "rimeseal_ring"],
+			"a capped pick moves to the next uncapped entry, wrapping; all capped gives the first four-digit; no pick the first")
+	_eq(Relics.pick([], 5, 0), "", "an empty list gives nothing")
+	# A Bell's open rift with a three-entry list for the test.
+	var rifts := Content.table("rifts")
+	var kept: Array = rifts["rimehollow"]["relics"]
+	rifts["rimehollow"]["relics"] = three
+	var cases := [[PackedByteArray([Sim.STAMP_RELIC_PICK, 6, 12, 0, 0, 0, 0, 0]), "bulwark_greaves", 0],
+			[PackedByteArray([Sim.STAMP_RELIC_PICK, 6, 12, 0, 0, 0, 2, 0]), "gravecheat", 0],
+			[PackedByteArray(), "rimeseal_ring", 0]]
+	for c: Array in cases:
+		var sim := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1")], 7000))
+		sim.step(SimInput.neutral_row(2))
+		_channel(sim)
+		var w: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "hoarfang")[0]
+		sim.kill_monster(w, 0)
+		sim.step(SimInput.neutral_row(2))
+		sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, 50, 10, 10]) + (c[0] as PackedByteArray))
+		var drops := _of(sim.events, "drop")
+		_eq([drops.size(), sim.ignored_stamps], [2, int(c[2])], "a relic and a riftkey drop (%s)" % c[1])
+		var relic: ItemDrop = sim.items.filter(func(it: ItemDrop) -> bool: return it.item != "riftkey")[0]
+		_eq([relic.item, relic.owner, relic.x, relic.y], [String(c[1]), -1, w.x, w.y], "the pick's relic lies where the warden fell, anyone's")
+		if String(c[1]) == "rimeseal_ring":
+			var key: ItemDrop = sim.items.filter(func(it: ItemDrop) -> bool: return it.item == "riftkey")[0]
+			_eq([key.rift, key.id], ["rimehollow", relic.id + 1], "the riftkey is cut to its rift and drops after the relic")
+			key.x += 200 << 16
+			sim.delvers[1].x = relic.x
+			sim.delvers[1].y = relic.y
+			sim.step(SimInput.neutral_row(2))
+			_eq(_of(sim.events, "pickup").size(), 1, "touched, it is picked up")
+			var gone := 0
+			for _k in ItemDrop.LIFETIME:
+				for kd in sim.delvers:
+					kd.hp = kd.max_hp
+					kd.cold = 0
+				sim.step(SimInput.neutral_row(2))
+				gone += _of(sim.events, "vanish").size()
+			_eq(gone, 1, "the riftkey left on the ground is gone when the rift closes behind the party")
+			_eq(sim.result()["items"], [{"id": "rimeseal_ring", "asset": null, "holder": 1}, {"id": "riftkey", "asset": null, "holder": -1, "rift": "rimehollow"}],
+					"C11 lists both finds in entity id order with their holders")
+	var late := Sim.create(_bell_config([_bare("vanguard_b1")], 7000))
+	late.step(SimInput.neutral_row(1), PackedByteArray([Sim.STAMP_RELIC_PICK, 6, 1, 0, 0, 0, 0, 0]))
+	_eq(late.ignored_stamps, 1, "a relic_pick with no warden_roll on its tick is ignored")
+	rifts["rimehollow"]["relics"] = kept
+	# resim checks the pick against the same warden draws; the mask stands as written.
+	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
+	var draws := Seeds.warden_draws(bs, 1, 0, "p")
+	var pick := Seeds.relic_pick(bs, 1, 0, "p")
+	_eq(pick, Seeds.child(bs, "warden:1:0:p").decode_u32(12), "the pick is bytes 12 to 15 of the warden draws")
+	var roll := PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, draws[0], draws[1], draws[2]])
+	var good := PackedByteArray([Sim.STAMP_RELIC_PICK, 6, 0, 0, 0, 0, 7, 0])
+	good.encode_u32(2, pick)
+	var bad := good.duplicate()
+	bad.encode_u32(2, pick ^ 1)
+	_eq(Resim._forged_roll(roll + good, bs, "p"), "", "a derived pick passes, whatever its mask")
+	_check(Resim._forged_roll(roll + bad, bs, "p").contains("relic_pick"), "a forged pick is refused")
+
+
+## The band's relic rules in the audit (Reckoned Relics rule 5): one relic at band I within 40, none of
+## a better tier than the band's best, relic offence inside the offence share with the weapon's; and a
+## staked event bars a reprieve relic and carries only its rift's issue.
+func _test_relic_audit() -> void:
+	var with := func(extra: Array) -> Dictionary:
+		var s := _bare("vanguard_b1")
+		(s["items"] as Array).append_array(extra)
+		return s
+	_eq(Budget.audit(with.call([{"id": "gravecheat", "count": 1, "slot": "head"}]), 1), "", "band I wears one relic of 40")
+	_eq(Budget.audit(with.call([{"id": "gravecheat", "count": 1, "slot": "head"}, {"id": "lodestone_charm", "count": 1, "slot": "trinket1"}]), 1),
+			"ERR_RELICS", "but not two")
+	_eq(Budget.audit(with.call([{"id": "gravecheat", "count": 1, "slot": "head"}, {"id": "lodestone_charm", "count": 1, "slot": "trinket1"}]), 2),
+			"", "band II wears two")
+	_eq(Budget.audit(with.call([{"id": "quickening_glass", "count": 1, "slot": "trinket1"}]), 1), "ERR_RELICS",
+			"offence 40 passes band I's share of 20")
+	_eq(Budget.audit(with.call([{"id": "quickening_glass", "count": 1, "slot": "trinket1"}]), 2), "", "and fits band II's 40")
+	var brute: Dictionary = with.call([{"id": "axe_shield", "count": 1, "slot": "weapon", "pattern": "brute", "tier": 1}])
+	_eq(Budget.audit(brute, 1), "", "a brute axe's STR +2 fills band I's share")
+	(brute["items"] as Array).append({"id": "rimeseal_ring", "count": 1, "slot": "trinket1"})
+	_eq(Budget.audit(brute, 1), "ERR_RELICS", "so the Rimeseal Ring's offence 10 does not fit beside it")
+	var relics := Content.table("relics")
+	relics["test_heavy"] = {"number": 9999, "name": "t", "tier": 4, "slot": "trinket", "audit": {"offence": 0, "survival": 50}}
+	relics["test_three"] = {"number": 999, "name": "t", "tier": 3, "slot": "trinket", "audit": {"offence": 0, "survival": 30}}
+	_eq(Budget.audit(with.call([{"id": "test_heavy", "count": 1, "slot": "trinket1"}]), 1), "ERR_RELICS", "an audit of 50 passes band I's allowance of 40")
+	_eq([Budget.audit(with.call([{"id": "test_three", "count": 1, "slot": "trinket1"}]), 2), Budget.audit(with.call([{"id": "test_three", "count": 1, "slot": "trinket1"}]), 3)],
+			["ERR_RELICS", ""], "a three-digit relic is worn from band III")
+	relics.erase("test_heavy")
+	relics.erase("test_three")
+	_check(not Sheet.check(with.call([{"id": "gravecheat", "count": 1, "slot": "trinket1"}])).is_empty(), "a relic is worn in its own slot")
+	var staked := func(sheet: Dictionary) -> String:
+		return Sim.config_error({"seed": _seed(1), "rift": RIME, "party": [{"slot": 0, "sheet": sheet}]})
+	_eq(staked.call(_bare("vanguard_b1")), "", "a pool attempt with the rift's issue starts")
+	_check(staked.call(with.call([{"id": "gravecheat", "count": 1, "slot": "head"}])).contains("reprieve"), "Gravecheat is barred from a staked event")
+	_check(staked.call(with.call([{"id": "small_draught", "count": 1}])).contains("issue"), "and so is anything from the delver's own pack")
+	_eq(Sim.config_error(_bell_config([with.call([{"id": "gravecheat", "count": 1, "slot": "head"}, {"id": "small_draught", "count": 1}])], 0)), "",
+			"a Bell descent takes both")
 
 
 func _test_taunt() -> void:
