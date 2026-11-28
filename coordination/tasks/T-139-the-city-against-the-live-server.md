@@ -2,7 +2,7 @@
 id: T-139
 title: "The city against the live server"
 lane: client
-status: review
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 16:10 UTC
 touches: [game/autoload/, game/scenes/city/, tools/]

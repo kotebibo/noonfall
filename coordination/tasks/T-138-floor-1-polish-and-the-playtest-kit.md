@@ -2,7 +2,7 @@
 id: T-138
 title: "Floor 1 polish and the playtest kit"
 lane: client
-status: review
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 16:12 UTC
 touches: [game/scenes/, game/autoload/, game/project.godot, tools/playtest/]
