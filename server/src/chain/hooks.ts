@@ -10,6 +10,8 @@
 //   beginDescent(lock)                      begin_descent for the party; the sheets after it
 //   onRunVerified(run)                      post_clear when it ranks, then record_descent
 //   onRunVoid(run)                          abandon_descent for every locked character
+//   commitBell(bellId, commitment)          commit_bell before the Bell rings (C6 M2, T-067)
+//   revealBell(bellId, seed)                reveal_bell from the ring of the next Bell (T-067)
 //
 // The chain is reached through a ChainAdapter (adapter.ts). In production it is built from the
 // environment (env.ts); with no NOONFALL_RPC_URL every chain call refuses with 503 and the
@@ -18,6 +20,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Sheet } from "../net/sheets.ts";
 import { Web3Adapter, type ChainAdapter } from "./adapter.ts";
+import { BellService } from "./bells.ts";
 import { ChainRefusal, CharacterService, type CharacterServiceOptions, type DescentLock, type RunForChain, type VoidRunForChain } from "./characters.ts";
 import { chainEnv } from "./env.ts";
 import { PoolService, type PoolServiceOptions } from "./pools.ts";
@@ -32,6 +35,7 @@ const sessions = new Sessions();
 const guest = new GuestPurse();
 let service: CharacterService | undefined;
 let poolService: PoolService | undefined;
+let bellService: BellService | undefined;
 let booted = false;
 let bootError: string | undefined;
 
@@ -43,6 +47,7 @@ function boot(): void {
     if (!env) return;
     service = new CharacterService(new Web3Adapter({ rpcUrl: env.rpcUrl, programId: env.programId, authority: env.authority, cluster: env.cluster }));
     poolService = new PoolService(service);
+    bellService = new BellService(service.adapter);
     if (env.crank) service.startCrank();
     if (env.crank) poolService.startSettlement();
     console.log(`chain: ${env.cluster} at ${env.rpcUrl}, program ${env.programId.toBase58()}, authority ${env.authority.publicKey.toBase58()}`);
@@ -76,7 +81,14 @@ export function useChain(adapter: ChainAdapter | undefined, options: CharacterSe
   poolService?.stopSettlement();
   service = adapter ? new CharacterService(adapter, options) : undefined;
   poolService = service ? new PoolService(service, { log: options.log, ...options.pools }) : undefined;
+  bellService = adapter ? new BellService(adapter, { log: options.log }) : undefined;
   return service;
+}
+
+/** The Bell service (T-067), or a 503 refusal when no chain is configured. */
+export function bells(): BellService {
+  chain();
+  return bellService!;
 }
 
 /** The session store (tests reach it to open sessions without a wallet). */
@@ -139,6 +151,23 @@ export async function onRunVerified(run: RunForChain): Promise<string[]> {
 export async function onRunVoid(run: VoidRunForChain): Promise<string[]> {
   if (run.practice) return [];
   return chain().onRunVoid(run);
+}
+
+/**
+ * `commit_bell` for Bell `bellId` (C6 M2, C12): `commitment` is SHA-256(bell seed), 32 bytes.
+ * Net's seed scheduler calls it no later than the ring of the Bell before. Resolves with the
+ * signature, also for a Bell already holding this commitment; refuses once the Bell has rung.
+ */
+export async function commitBell(bellId: number, commitment: Uint8Array): Promise<string> {
+  return bells().commit(bellId, commitment);
+}
+
+/**
+ * `reveal_bell` for Bell `bellId` (C6 M2, C12): `seed` is the bell seed, 32 bytes, from
+ * `bellId × 1,800 + 1,800`. Resolves with the signature, also for a Bell already revealed.
+ */
+export async function revealBell(bellId: number, seed: Uint8Array): Promise<string> {
+  return bells().reveal(bellId, seed);
 }
 
 // A configured server starts its reveal sweep with the process.

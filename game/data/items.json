@@ -765,18 +765,6 @@
     "still": 1,
     "reach": 24
   },
-  "lordstone": {
-    "number": 21,
-    "name": "Lordstone",
-    "kind": "lordstone",
-    "tier": 0,
-    "asset": 1,
-    "price": 0,
-    "weight": 500,
-    "carry": 0,
-    "use_ticks": 30,
-    "still": 1
-  },
   "material_1": {
     "number": 30,
     "name": "Grade-1 material",
@@ -919,5 +907,18 @@
     "price": 0,
     "weight": 50,
     "carry": 0
+  },
+  "lordstone": {
+    "number": 21,
+    "name": "Lordstone of the Lantern Caves",
+    "kind": "lordstone",
+    "tier": 0,
+    "asset": 1,
+    "price": 0,
+    "weight": 500,
+    "carry": 0,
+    "use_ticks": 30,
+    "still": 1,
+    "floor": 1
   }
 }

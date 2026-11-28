@@ -71,5 +71,17 @@
   "acid_splash": {
     "damage": 3,
     "every": 60
+  },
+  "rimeblood": {
+    "pct": 1,
+    "every": 60,
+    "heat_px": 64,
+    "fire_stop": 150
+  },
+  "immovable": {
+    "immune": [
+      "pin"
+    ],
+    "no_knockback": 1
   }
 }

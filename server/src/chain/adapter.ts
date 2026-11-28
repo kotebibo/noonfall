@@ -42,6 +42,23 @@ export interface Memcmp {
   bytes: Buffer;
 }
 
+/** One transaction that touched an address, as getSignaturesForAddress lists it. */
+export interface SignatureInfo {
+  signature: string;
+  slot: number;
+  /** True when the transaction failed (it touched the address and changed nothing). */
+  failed: boolean;
+}
+
+export interface SignatureQuery {
+  /** Only transactions older than this signature. */
+  before?: string;
+  /** Stop at this signature (it is not listed). */
+  until?: string;
+  /** At most this many (the RPC's limit is 1,000). */
+  limit?: number;
+}
+
 export interface SendOptions {
   /** A compute budget for the transaction (the reveal asks for 400,000). */
   computeUnits?: number;
@@ -66,6 +83,8 @@ export interface ChainAdapter {
   cosign(tx: Transaction): void;
   /** The cluster's clock, unix seconds. */
   now(): Promise<number>;
+  /** The transactions that touched `address`, newest first (getSignaturesForAddress). */
+  signatures(address: PublicKey, query?: SignatureQuery): Promise<SignatureInfo[]>;
 }
 
 /** Reads the program error code out of whatever web3.js threw or a confirmation returned. */
@@ -162,6 +181,11 @@ export class Web3Adapter implements ChainAdapter {
     const info = await this.connection.getAccountInfo(SYSVAR_CLOCK_PUBKEY, "confirmed");
     if (!info) return Math.floor(Date.now() / 1000);
     return Number(Buffer.from(info.data).readBigInt64LE(32));
+  }
+
+  async signatures(address: PublicKey, query: SignatureQuery = {}): Promise<SignatureInfo[]> {
+    const found = await this.connection.getSignaturesForAddress(address, { before: query.before, until: query.until, limit: query.limit }, "confirmed");
+    return found.map((s) => ({ signature: s.signature, slot: s.slot, failed: s.err !== null }));
   }
 }
 

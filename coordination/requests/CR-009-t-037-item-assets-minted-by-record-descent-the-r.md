@@ -3,7 +3,7 @@ id: CR-009
 title: "T-037: item assets minted by record_descent (the relic), the purse, the items collection"
 from: chain
 contract: C6, C10, C11
-status: open
+status: closed
 opened: 2026-11-28 01:58 UTC
 ---
 
@@ -24,6 +24,8 @@ Consumers: chain server code (the record_descent builder, a create_item_collecti
 T-037 (the slice's second stretch goal): a verified Rimeseal Ring carried out of the Rimehollow becomes a tradeable asset in the holder's wallet, as C10's item-asset design says, without changing anything for a build without the feature. C10 describes item assets as design only and gives no accounts, seeds of the collection, errors or events; this request fixes the ones the program now uses, so the server's builders (PR #27's successors) and a later C16 can rely on them. The purse keeps the rent off the server's key and off the stakes; an owed item instead of a failed record keeps a short purse from locking a character until the 7,200 s abandon.
 
 ## Acknowledged by (tick your lane when your side is ready)
+
+The lead accepted this design into C16 in `482291f`. The M1 programme landed through PRs #32 and #26, and the matching builders through PRs #35 and #27. This closes the contract request as directed in the lead's merge handoff. T-037 remains in review for forwarding verified C11 items, purse funding, metadata routes and live acceptance.
 
 - [x] sim
 - [ ] net

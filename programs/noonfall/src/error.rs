@@ -121,4 +121,29 @@ pub enum NoonfallError {
     // Item assets (T-037), from 6056.
     #[msg("An item must be a mintable item carried out by a living delver, at most 8, each with its asset account in order")]
     InvalidItem,
+    // Milestone 2 (contract C6 as amended), from 6057: the Bell (T-067), then Character v2 and
+    // DescentRecord v2 (T-066). C6 calls 6060 `SeedMismatch`; that name is 6015's (the pool seed),
+    // so the Bell's is BellSeedMismatch.
+    #[msg("This Bell has rung: its commitment can no longer be posted")]
+    BellStarted,
+    #[msg("A Bell's seed is revealed only from the ring of the next Bell")]
+    TooEarlyToReveal,
+    #[msg("This Bell's seed is already revealed")]
+    AlreadyRevealed,
+    #[msg("SHA-256 of the seed is not the Bell's commitment")]
+    BellSeedMismatch,
+    #[msg("A Bell must be after the last Bell this character entered")]
+    StaleBell,
+    #[msg("A floor's first portal is recorded once")]
+    PortalTwice,
+    #[msg("Persistent curses are 0, or 15 to 30 stacks")]
+    InvalidCurses,
+    #[msg("Open rifts are 1 to 31, at most 8, and only in a Bell descent")]
+    InvalidRift,
+    #[msg("This character entered that rift fewer than 4 Bells ago")]
+    RiftTooSoon,
+    #[msg("This character account is v1: send migrate_character first")]
+    NeedsMigration,
+    #[msg("This character account is already v2")]
+    AlreadyMigrated,
 }
