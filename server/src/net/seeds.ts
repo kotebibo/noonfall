@@ -148,3 +148,30 @@ export function opening(floorSeedBytes: Uint8Array, floor: number, cooldown: num
   const close = info.closeTick;
   return { rift: chosen.id, number: chosen.number, quakeTick: Math.floor((close * 10) / 100) + (u(2) % (Math.floor((close * 20) / 100) + 1)), anchorDraw: u(3) };
 }
+
+/** Index picked from eligible rifts in ascending number, or -1 when none are eligible. */
+export function stelePick(u: number, eligible: readonly { id: string }[], favours: string): number {
+  const total = eligible.reduce((sum, r) => sum + (r.id === favours ? 70 : 10), 0);
+  if (!total) return -1;
+  const draw = u % total;
+  let running = 0;
+  return eligible.findIndex((r) => (running += r.id === favours ? 70 : 10) > draw);
+}
+
+/** The Stele redraw, including the simulation's exclusion of unmapped rifts. */
+export function offeringOpening(seed: Uint8Array, floor: number, cooldown: number, favours: string): Opening | undefined {
+  const info = floorByNumber(floor);
+  if (!info) return undefined;
+  const o = child(seed, "rifts");
+  const eligible = rifts().filter((r) => r.floor === floor && r.offering && r.mapped && ((cooldown >>> r.number) & 1) === 0);
+  const pick = stelePick(o.readUInt32LE(4), eligible, favours);
+  if (pick < 0) return undefined;
+  const chosen = eligible[pick];
+  const close = info.closeTick;
+  return { rift: chosen.id, number: chosen.number, quakeTick: Math.floor(close * 10 / 100) + o.readUInt32LE(8) % (Math.floor(close * 20 / 100) + 1), anchorDraw: o.readUInt32LE(12) };
+}
+
+/** Public weekly practice seed (C15 M4). */
+export function practiceSeed(rift: number, week: number): Buffer {
+  return sha256(Buffer.from(`noonfall-practice:${rift}:${week}`, "ascii"));
+}

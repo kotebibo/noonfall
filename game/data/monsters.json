@@ -330,7 +330,7 @@
     "pr": 0,
     "mr": 0,
     "speed": 60,
-    "radius": 16,
+    "radius": 31,
     "passive": {
       "id": "tyrants_hide",
       "kind": "resist",
@@ -497,7 +497,7 @@
         "hit": "heavy",
         "telegraph": 20,
         "recovery": 20,
-        "range": 72,
+        "range": 87,
         "arc": 32,
         "damage": 52,
         "type": "slashing",
@@ -509,8 +509,8 @@
         "telegraph": 30,
         "slot": 90,
         "speed": 8,
-        "width": 32,
-        "reach": 20,
+        "width": 62,
+        "reach": 35,
         "damage": 52,
         "type": "blunt",
         "knockback": 48,
@@ -1914,7 +1914,7 @@
     "pr": 0,
     "mr": 0,
     "speed": 60,
-    "radius": 16,
+    "radius": 19,
     "hall": {
       "x": 32,
       "y": 16,
@@ -2026,7 +2026,7 @@
         "hit": "heavy",
         "telegraph": 18,
         "recovery": 20,
-        "range": 64,
+        "range": 67,
         "arc": 32,
         "damage": 52,
         "type": "slashing",
@@ -2037,8 +2037,8 @@
         "hit": "heavy",
         "telegraph": 30,
         "speed": 8,
-        "width": 32,
-        "reach": 20,
+        "width": 38,
+        "reach": 23,
         "length": 160,
         "track": 12,
         "damage": 52,
@@ -2050,8 +2050,8 @@
         "kind": "ring",
         "hit": "heavy",
         "telegraph": 24,
-        "inner": 40,
-        "outer": 104,
+        "inner": 43,
+        "outer": 107,
         "damage": 52,
         "type": "blunt"
       },
@@ -2250,7 +2250,7 @@
     "pr": 0,
     "mr": 0,
     "speed": 60,
-    "radius": 16,
+    "radius": 22,
     "affinity": {
       "slashing": 100,
       "cold": 50,
@@ -2375,7 +2375,7 @@
         "hit": "heavy",
         "telegraph": 20,
         "recovery": 20,
-        "range": 64,
+        "range": 70,
         "arc": 43,
         "damage": 52,
         "type": "blunt",
@@ -2387,7 +2387,7 @@
         "hit": "heavy",
         "telegraph": 30,
         "recovery": 20,
-        "range": 112,
+        "range": 118,
         "arc": 21,
         "damage": 52,
         "type": "cold",
@@ -2403,7 +2403,7 @@
         "hit": "heavy",
         "telegraph": 36,
         "radius": 40,
-        "self_radius": 48,
+        "self_radius": 54,
         "within": 96,
         "damage": 52,
         "type": "cold",
@@ -2455,5 +2455,567 @@
     "traits": [
       "rimeblood"
     ]
+  },
+  "ridge_stalker": {
+    "number": 29,
+    "name": "Ridge Stalker",
+    "grade": 8,
+    "family": "beasts",
+    "essence": "ridge_stalker",
+    "behaviour": "ambusher",
+    "archetype": "ambusher",
+    "hp": 110,
+    "pr": 0,
+    "mr": 0,
+    "speed": 72,
+    "aggro": 40,
+    "leash": 192,
+    "hold": 20,
+    "hide_in": "always",
+    "hide_after": 0,
+    "struck_stagger": 10,
+    "radius": 6,
+    "opening": {
+      "id": "skewer_open",
+      "hit": "heavy",
+      "intent": 0,
+      "windup": 18,
+      "active": 3,
+      "recovery": 30,
+      "shape": "line",
+      "length": 160,
+      "width": 8,
+      "damage": 52,
+      "type": "piercing"
+    },
+    "attacks": [
+      {
+        "id": "rake",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 16,
+        "type": "slashing"
+      },
+      {
+        "id": "rake",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 16,
+        "type": "slashing"
+      },
+      {
+        "id": "skewer",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 18,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 160,
+        "width": 8,
+        "damage": 52,
+        "type": "piercing"
+      }
+    ],
+    "traits": []
+  },
+  "ramhorn": {
+    "number": 30,
+    "name": "Ramhorn",
+    "grade": 7,
+    "family": "beasts",
+    "essence": "ramhorn",
+    "behaviour": "chaser",
+    "archetype": "skirmisher",
+    "hp": 160,
+    "pr": 0,
+    "mr": 0,
+    "speed": 64,
+    "aggro": 112,
+    "leash": 320,
+    "hold": 20,
+    "radius": 7,
+    "attacks": [
+      {
+        "id": "horn",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "blunt"
+      },
+      {
+        "id": "horn",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "blunt"
+      },
+      {
+        "id": "ram_charge",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 24,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 96,
+        "width": 16,
+        "knockback": 48,
+        "damage": 60,
+        "type": "blunt"
+      }
+    ],
+    "traits": [
+      "immovable"
+    ]
+  },
+  "ferrun": {
+    "number": 31,
+    "name": "Ferrun the Rivet Saint",
+    "grade": 8,
+    "family": "",
+    "essence": "ramhorn_warden",
+    "behaviour": "warden",
+    "wakes": "seal",
+    "clock": "pull",
+    "hp": 3300,
+    "pr": 0,
+    "mr": 0,
+    "speed": 60,
+    "radius": 23,
+    "affinity": {
+      "blunt": 150,
+      "lightning": 150,
+      "poison": 0
+    },
+    "hall": {
+      "x": 48,
+      "y": 16,
+      "w": 416,
+      "h": 320,
+      "centre": [
+        208,
+        160
+      ]
+    },
+    "phases": [
+      {
+        "from_pct": 100,
+        "cycle": 450,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 6,
+            "do": "anvil_verdict"
+          },
+          {
+            "at": 100,
+            "do": "rivet_hammer"
+          },
+          {
+            "at": 160,
+            "do": "rivet_volley"
+          },
+          {
+            "at": 300,
+            "do": "rivet_hammer"
+          },
+          {
+            "at": 420,
+            "do": "to_anvil"
+          }
+        ]
+      },
+      {
+        "from_pct": 65,
+        "cycle": 450,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 6,
+            "do": "anvil_verdict"
+          },
+          {
+            "at": 80,
+            "do": "forge_brand"
+          },
+          {
+            "at": 150,
+            "do": "rivet_hammer"
+          },
+          {
+            "at": 210,
+            "do": "rivet_volley"
+          },
+          {
+            "at": 320,
+            "do": "forge_brand"
+          },
+          {
+            "at": 420,
+            "do": "to_anvil"
+          }
+        ]
+      },
+      {
+        "from_pct": 30,
+        "lodestar": 1,
+        "cycle": 450,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "lodestar_hammer"
+          },
+          {
+            "at": 90,
+            "do": "rivet_volley"
+          },
+          {
+            "at": 180,
+            "do": "to_anvil"
+          },
+          {
+            "at": 216,
+            "do": "anvil_verdict"
+          },
+          {
+            "at": 300,
+            "do": "forge_brand"
+          },
+          {
+            "at": 380,
+            "do": "rivet_hammer"
+          }
+        ]
+      }
+    ],
+    "roar": {
+      "ticks": 45
+    },
+    "moves": {
+      "rivet_hammer": {
+        "kind": "cone",
+        "hit": "heavy",
+        "telegraph": 20,
+        "recovery": 18,
+        "range": 71,
+        "arc": 32,
+        "damage": 52,
+        "type": "blunt",
+        "target": "nearest"
+      },
+      "rivet_volley": {
+        "kind": "volley_line",
+        "hit": "light",
+        "telegraph": 15,
+        "width": 16,
+        "rivets": 4,
+        "every": 20,
+        "damage": 16,
+        "type": "piercing",
+        "target": "farthest"
+      },
+      "anvil_verdict": {
+        "kind": "verdict",
+        "hit": "heavy",
+        "telegraph": 36,
+        "radius": 56,
+        "at": [
+          208,
+          160
+        ],
+        "damage": 52,
+        "type": "blunt",
+        "ticks": 150,
+        "exposed": 150,
+        "hallowed": 50
+      },
+      "forge_brand": {
+        "kind": "ring",
+        "hit": "heavy",
+        "telegraph": 24,
+        "inner": 55,
+        "outer": 119,
+        "damage": 52,
+        "type": "fire"
+      },
+      "lodestar_hammer": {
+        "kind": "cone",
+        "hit": "heavy",
+        "telegraph": 42,
+        "recovery": 18,
+        "range": 71,
+        "arc": 43,
+        "damage": 52,
+        "type": "blunt",
+        "target": "nearest"
+      },
+      "to_anvil": {
+        "kind": "leap",
+        "ticks": 30,
+        "to": [
+          208,
+          128
+        ]
+      },
+      "stalk": {
+        "kind": "stalk",
+        "target": "threat"
+      }
+    },
+    "loot": {
+      "essence": 33,
+      "relic": {
+        "chance": 33
+      },
+      "riftkey": 66
+    },
+    "archetype": "warden",
+    "traits": []
+  },
+  "the_foreman": {
+    "number": 32,
+    "name": "The Foreman",
+    "grade": 8,
+    "family": "fey",
+    "without": [
+      "glimmer"
+    ],
+    "essence": "burrow_gnome",
+    "behaviour": "warden",
+    "hp": 3300,
+    "pr": 0,
+    "mr": 0,
+    "speed": 60,
+    "radius": 22,
+    "stonecloak": 1,
+    "hall": {
+      "x": 48,
+      "y": 16,
+      "w": 416,
+      "h": 288,
+      "centre": [
+        208,
+        144
+      ]
+    },
+    "phases": [
+      {
+        "from_pct": 100,
+        "cycle": 360,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 40,
+            "do": "pick_swing"
+          },
+          {
+            "at": 100,
+            "do": "blackdamp"
+          },
+          {
+            "at": 180,
+            "do": "cave_in"
+          },
+          {
+            "at": 250,
+            "do": "pick_swing"
+          },
+          {
+            "at": 310,
+            "do": "stalk"
+          }
+        ]
+      },
+      {
+        "from_pct": 60,
+        "cycle": 450,
+        "once": {
+          "at": 0,
+          "do": "shift_change"
+        },
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 60,
+            "do": "pick_swing"
+          },
+          {
+            "at": 120,
+            "do": "blackdamp"
+          },
+          {
+            "at": 200,
+            "do": "cave_in"
+          },
+          {
+            "at": 280,
+            "do": "blackdamp"
+          },
+          {
+            "at": 360,
+            "do": "pick_swing"
+          }
+        ]
+      },
+      {
+        "from_pct": 25,
+        "cycle": 480,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "blackdamp"
+          },
+          {
+            "at": 70,
+            "do": "pick_swing"
+          },
+          {
+            "at": 130,
+            "do": "blackdamp"
+          },
+          {
+            "at": 210,
+            "do": "cave_in"
+          },
+          {
+            "at": 290,
+            "do": "firedamp"
+          },
+          {
+            "at": 360,
+            "do": "pick_swing"
+          }
+        ]
+      }
+    ],
+    "roar": {
+      "ticks": 45
+    },
+    "moves": {
+      "pick_swing": {
+        "kind": "cone",
+        "hit": "heavy",
+        "telegraph": 24,
+        "recovery": 18,
+        "range": 70,
+        "arc": 32,
+        "damage": 52,
+        "type": "piercing",
+        "target": "nearest"
+      },
+      "cave_in": {
+        "kind": "floe",
+        "hit": "heavy",
+        "telegraph": 36,
+        "radius": 40,
+        "damage": 52,
+        "type": "blunt",
+        "target": "farthest"
+      },
+      "blackdamp": {
+        "kind": "blackdamp",
+        "hit": "light",
+        "telegraph": 36,
+        "radius": 32,
+        "damage": 16,
+        "type": "poison",
+        "track": 12,
+        "cloud": 300,
+        "oil_cost": 600,
+        "target": "threat",
+        "status": "poison",
+        "status_ticks": 60
+      },
+      "shift_change": {
+        "kind": "adds",
+        "telegraph": 30,
+        "monster": "burrow_gnome",
+        "points": [
+          [
+            16,
+            48
+          ],
+          [
+            400,
+            48
+          ],
+          [
+            16,
+            240
+          ],
+          [
+            400,
+            240
+          ],
+          [
+            104,
+            16
+          ],
+          [
+            312,
+            16
+          ]
+        ]
+      },
+      "firedamp": {
+        "kind": "firedamp",
+        "hit": "heavy",
+        "telegraph": 36,
+        "margin": 16,
+        "damage": 52,
+        "type": "fire",
+        "lit": 60
+      },
+      "stalk": {
+        "kind": "stalk",
+        "target": "nearest"
+      }
+    },
+    "loot": {
+      "essence": 33,
+      "relic": {
+        "chance": 33
+      },
+      "riftkey": 66
+    },
+    "archetype": "warden",
+    "traits": []
   }
 }

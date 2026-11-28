@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "dc5ecc6d7e6c7bbb616963733a25e27d876b4e0deb31f370d19816266fa62b6b"
+const GOLDEN_HASH := "b9bc353ec038243c3c125daefd1f8022055f7bc84608e36684e9ac9bffe913a1"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -2303,7 +2303,7 @@ func _test_hoarfang_health() -> void:
 			ids.append("vanguard_b1")
 		_eq(_warden(_rime(ids, 70)).max_hp, want[players - 1], "Hoarfang for %d" % players)
 	var h := Content.monster("hoarfang")
-	_eq([int(h["radius"]), int(h["speed"]) / 30], [16, 2], "body radius 16, walks 2 px a tick")
+	_eq([int(h["radius"]), int(h["speed"]) / 30], [31, 2], "body radius 31 (the 128 px redraw, from 16), walks 2 px a tick")
 	_eq(int(h["moves"]["charge"]["speed"]), 8, "charges 8 px a tick")
 
 
@@ -2925,7 +2925,7 @@ func _test_margin_hits() -> void:
 	var b := Margin.band(1)
 	_eq([int(b["heavy"]), int(b["entry_level"]), int(b["level_cap"]), int(b["best_grade"])], [52, 2, 3, 7], "band I: heavy 52, levels 2 to 3, essences to grade 7")
 	_eq(Margin.legal_essences(b), ["burrow_gnome", "cairn_golem", "charnel_golem", "goblin", "goblin_slinger", "gravefiend", "hollow_mail", "mimic",
-			"orc_shaman", "ossuary_knight", "razorhound", "rimefox", "saurian_scout", "slime", "yeti"] as Array[String], "band I: every essence of grade 9 to 7; Hoarfang's rates 6: band II")
+			"orc_shaman", "ossuary_knight", "ramhorn", "razorhound", "ridge_stalker", "rimefox", "saurian_scout", "slime", "yeti"] as Array[String], "band I: every essence of grade 9 to 7; Hoarfang's rates 6: band II")
 	_eq(Margin.classes(), ["caster", "mender", "ranger", "striker", "vanguard"] as Array[String], "the test set covers all five classes")
 	for cls in Margin.classes():
 		var id := "%s_b1" % cls
@@ -5995,7 +5995,7 @@ func _test_rift_sheet() -> void:
 			"the Rimehollow keeps every limit but one: its Rimefoxes were cut from the slice (the lead's call)")
 	_eq([int(rifts["sanguine_bastion"]["number"]), int(rifts["verdigris_shaft"]["number"]), int(rifts["iron_barrow"]["number"]),
 			int(rifts["sanguine_bastion_veyran"]["number"])], [3, 4, 5, 6], "the Floor-1 rifts keep their C7 M4 numbers")
-	_check(String(Sim.config_error({"seed": _seed(1), "rift": 4, "party": _party(["vanguard_b1"] as Array[String])})).contains("draft"),
+	_check(String(Sim.config_error({"seed": _seed(1), "rift": 6, "party": _party(["vanguard_b1"] as Array[String])})).contains("draft"),
 			"a run on a draft sheet is refused")
 	_eq(Sim.create({"seed": _seed(1), "rift": RIME, "party": _party(["vanguard_b1"] as Array[String])}).device("brazier")["burn"], 1800,
 			"the brazier's integers come from devices.json")
@@ -6067,7 +6067,9 @@ func _test_stele() -> void:
 	var quake := int(sim.opening["quake"])
 	var seen := _at_stele(sim, 30)
 	var laid := _of(seen, "stele")
-	_check(laid.size() == 1 and String(laid[0]["rift"]) == "rimehollow", "30 ticks at the Stele lay the offering: the copy's opening is redrawn")
+	var want := Seeds.offering_opening(sim.seed, Content.floor_by_number(1), 0, "rimehollow")
+	_check(laid.size() == 1 and String(laid[0]["rift"]) == String(want["rift"]) and String(sim.opening["rift"]) == String(want["rift"]),
+			"30 ticks at the Stele lay the offering: the copy's opening is redrawn by C12 M4 (%s)" % String(want["rift"]))
 	_eq([sim.delvers[0].held_count("offering_rimehollow"), int(sim.opening["quake"]), sim.result()["stele"]], [1, quake, {"slot": 0, "tick": 29, "favours": "rimehollow"}],
 			"one offering spent, the scheduled quake kept, the result's stele")
 	var again := _of(_at_stele(sim, 31), "stele_refused")
@@ -6292,7 +6294,8 @@ func _test_halrec() -> void:
 	_eq(w.aim, locked, "12 ticks before the dash it locks")
 	# The Shackle Ring strikes 40 to 104 px round him (phase 2).
 	var ring: Dictionary = w.def["moves"]["shackle_ring"]
-	_eq([int(ring["inner"]), int(ring["outer"]), int(ring["telegraph"]), int(w.def["roar"]["ticks"])], [40, 104, 24, 45], "the Ring: 40 to 104 px, 24 ticks; a 45-tick kneel between phases")
+	_eq([int(ring["inner"]), int(ring["outer"]), int(ring["telegraph"]), int(w.def["roar"]["ticks"])], [43, 107, 24, 45],
+			"the Ring: 40 to 104 px from his old body, 43 to 107 from his new radius 19; 24 ticks; a 45-tick kneel between phases")
 
 
 ## Grusk the Unthawed (Boss - Grusk the Unthawed): the Rimehollow's variant on a draw below 10 when it
@@ -6372,6 +6375,205 @@ func _test_chief_resim() -> void:
 	_eq(Seeds.chief_draws(bs, 2, "p"), [Seeds.child(bs, "chief:2:p").decode_u32(0) % 100, Seeds.child(bs, "chief:2:p").decode_u32(4) % 100,
 			Seeds.child(bs, "chief:2:p").decode_u32(8) % 100], "the chief draws are bytes 0-4, 4-8, 8-12 mod 100")
 	_eq([int(Content.item("lordstone")["floor"]), String(Content.item("lordstone")["kind"])], [1, "lordstone"], "the lordstone names its floor")
+
+
+## The Iron Barrow's beasts (Family - Beasts): the Ridge Stalker (an ambusher, Skewer Shot 160 x 8) and
+## the Ramhorn (never knocked back, pulled or Pinned); their essences' rules: Ambusher's Edge, Skewer
+## Shot through three, Weak Point, Braced, Rooted Stance (a roll ends it).
+func _test_barrow_beasts() -> void:
+	_eq([int(Content.monster("ridge_stalker")["hp"]), String(Content.monster("ridge_stalker")["opening"]["shape"]), int(Content.monster("ridge_stalker")["opening"]["length"])],
+			[110, "line", 160], "the Ridge Stalker: 110 HP, Skewer Shot a 160 px line")
+	var sim := _arena_sheets([_bare("ranger_b1")], [{"x": 100, "y": 144}], [{"kind": "ramhorn", "x": 200, "y": 144, "role": "normal"},
+			{"kind": "goblin", "x": 260, "y": 144, "role": "normal"}, {"kind": "goblin", "x": 300, "y": 144, "role": "normal"}])
+	var ram: Monster = sim.monsters[0]
+	_eq(ram.afflict("pin", 150, 0), ["", 0], "the Ramhorn is never Pinned")
+	var d := sim.delvers[0]
+	# Skewer Shot: the next arrow passes through up to three.
+	d.pierce_until = sim.tick + 90
+	d.aim = 0
+	sim._delver_strike(d)
+	var p: Projectile = sim.projectiles[sim.projectiles.size() - 1]
+	_eq([p.pierce, p.range_px], [2, 160], "Skewer Shot: through 3, 160 px")
+	for _k in 40:
+		sim._step_projectiles()
+	_check(p.pierced.size() >= 2, "it strikes more than one enemy in line (%d)" % p.pierced.size())
+	# Ambusher's Edge and Weak Point.
+	var s := _bare("striker_b1")
+	s["essences"] = [{"slot": 0, "id": "ridge_stalker", "colour": "yellow", "grade": 8}]
+	s["level"] = 2
+	var a2 := _arena_sheets([s], [{"x": 100, "y": 144}], [{"kind": "training_dummy", "x": 120, "y": 144, "role": "normal"}])
+	var hunter := a2.delvers[0]
+	hunter.stats["LCK"] = 0                # no criticals: the comparisons are exact
+	hunter.passive = {}                    # and no rear-arc bonus from where it stands
+	var dummy: Monster = a2.monsters[0]
+	dummy.target = 0
+	var plain := a2._hit_monster(hunter, dummy, 100)
+	dummy.target = -1
+	_eq(a2._hit_monster(hunter, dummy, 100), plain * 125 / 100, "Ambusher's Edge: +25% on an enemy targeting nobody")
+	dummy.target = 0
+	dummy.weak_until = a2.tick + 150
+	_eq(a2._hit_monster(hunter, dummy, 100), plain * 110 / 100, "Weak Point: +10% physical taken")
+	# Ramhorn Essence: Rooted Stance and Braced.
+	var r := _bare("vanguard_b1")
+	r["essences"] = [{"slot": 0, "id": "ramhorn", "colour": "grey", "grade": 7}]
+	r["level"] = 2
+	var a3 := _arena_sheets([r], [{"x": 100, "y": 144}], [])
+	var tank := a3.delvers[0]
+	tank.soul100 = tank.max_soul * 100
+	_press_bar(a3, 0)
+	_check(tank.rooted_ticks > 0, "Rooted Stance holds")
+	var x := tank.x
+	a3.knock_back(tank, 0, 48)
+	_eq(tank.x, x, "no knockback while rooted")
+	tank.rooted_ticks = 0
+	a3.knock_back(tank, 0, 48)
+	_check(tank.x != x, "and knockback again once it ends")
+	for id: String in ["ridge_stalker", "ramhorn"]:
+		var t := _bare("vanguard_b1")
+		t["essences"] = [{"slot": 0, "id": id, "colour": String(Content.essence(id)["colours"][0]), "grade": int(Content.essence(id)["grade"])}]
+		t["level"] = 2
+		_eq(Budget.audit(t, 1), "", id + " essence nets its grade's budget")
+
+
+## The Iron Barrow (Rift - The Iron Barrow, Boss - Ferrun the Rivet Saint): its sheet; the pull (48 px
+## towards the room's stone after a 30-tick hum, 1% less per WGT to 50%); Ferrun's clock on the hum; the
+## Verdict's Exposed and Hallowed; the rites in a Bell copy (C11 rites, a second dose nothing, never in a
+## pool attempt) and ERR_RITES at 180 bp.
+func _test_iron_barrow() -> void:
+	_eq(RiftSheet.check(Content.table("rifts")["iron_barrow"]), [] as Array[String], "the Iron Barrow keeps every limit of the rift sheet")
+	var sim := Sim.create({"seed": _seed(80), "rift": 5, "party": _party(["vanguard_b1", "striker_b1"] as Array[String])})
+	for m in sim.monsters.duplicate():
+		if m.role != "warden":
+			sim.monsters.erase(m)
+	var d := sim.delvers[0]
+	var mate := sim.delvers[1]
+	# In the gallery, 60 px west of its stone, at Weight 20 and 50.
+	var stone := Sim._device_xy({"x": 16, "y": 48})
+	d.x = stone[0] - (60 << 16)
+	d.y = stone[1]
+	d.stats["WGT"] = 20
+	mate.x = stone[0] + (60 << 16)
+	mate.y = stone[1] + (32 << 16)
+	mate.stats["WGT"] = 50
+	sim.tick = 449
+	var x0 := d.x
+	var m0 := [mate.x, mate.y]
+	for _k in 40:
+		d.hp = d.max_hp
+		mate.hp = mate.max_hp
+		sim.step(SimInput.neutral_row(2))
+	var slid := Fx.isqrt(Geo.dist2_px(int(m0[0]), int(m0[1]), mate.x, mate.y))
+	_eq([(d.x - x0) >> 16, absi(slid - 24) <= 1], [38, true], "worked: WGT 20 slides 48 x 80 / 100 = 38 px; WGT 50 or more, 24 (%d)" % slid)
+	# Ferrun's clock is the lodestones'.
+	var w: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	sim.seal_tick = sim.tick
+	sim.first_in = sim.tick
+	Warden.step(sim, w)
+	_eq(w.w_clock, sim.rift_clock() % 450, "he joins his 450-tick cycle where the lodestones stand")
+	# The Verdict.
+	var verdict := Warden._move(w, "anvil_verdict")
+	Warden._begin(sim, w, verdict)
+	d.x = w.lock_x - (30 << 16)
+	d.y = w.lock_y
+	d.hp = d.max_hp
+	Warden._tick_move(sim, w, verdict, int(verdict["telegraph"]))
+	_eq([w.verdict_pct, d.hp < d.max_hp], [150, true], "someone inside takes 52 and he is Exposed: 150% from every type")
+	_eq(sim._affine(w, 100, "slashing"), 150, "Exposed: an 100 slashing hit lands as 150")
+	d.x = w.lock_x - (200 << 16)
+	Warden._begin(sim, w, verdict)
+	Warden._tick_move(sim, w, verdict, int(verdict["telegraph"]))
+	_eq([w.verdict_pct, sim._affine(w, 100, "blunt")], [50, 50], "nobody inside: Hallowed, 50% from every type (blunt 150 included)")
+	# Rites: never in a pool attempt.
+	_eq(sim._rite_refused(d, "quicksilver_draught"), "sealed", "the basin is dry in a sealed rift")
+	# In a Bell copy reached by a lordstone cut to the Iron Barrow.
+	var holder := _bare("vanguard_b1")
+	holder["items"].append({"id": "lordstone", "count": 1, "rift": "iron_barrow"})
+	var bell := Sim.create(_bell_config([holder], 0))
+	bell.monsters.clear()
+	var a: Dictionary = bell.layout["anchors"][0]
+	bell.delvers[0].x = int(a["x"]) << 16
+	bell.delvers[0].y = int(a["y"]) << 16
+	for _k in 30:
+		bell.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_channel(bell)
+	_eq(bell.rift_now, 5, "a lordstone opens the Iron Barrow on the Bell")
+	var b := bell.delvers[0]
+	var basin := Sim._device_xy({"x": 16, "y": 42})
+	b.x = basin[0]
+	b.y = basin[1] + (16 << 16)
+	bell.monsters.clear()
+	var hp := b.hp
+	var mr := b.stat("MR")
+	var seen: Array = []
+	for _k in 45:
+		bell.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+		seen.append_array(bell.events)
+	_check(_of(seen, "rite").size() == 1 and b.stat("MR") == mr + 3 and hp - b.hp >= 40, "45 ticks at the basin: 40 fixed damage, MR +3")
+	_eq(bell.result()["delvers"][0]["rites"], ["quicksilver_draught"], "C11 rites reports it")
+	_eq(bell._rite_refused(b, "quicksilver_draught"), "held", "a second dose does nothing")
+	_eq(bell._rite_refused(b, "anvil_rite"), "visit", "and the other rite waits for another visit")
+	# ERR_RITES at the cap.
+	var both := _bare("vanguard_b1")
+	both["rites"] = ["quicksilver_draught", "anvil_rite"]
+	_eq([Sheet.check(both), Budget.audit(both, 1)], ["", ""], "both rites: 180 bp, at the cap")
+	Content.table("rites")["test_rite"] = {"number": 3, "name": "t", "stats": {"MR": 1}, "bp": 30, "where": "x"}
+	both["rites"] = ["quicksilver_draught", "anvil_rite", "test_rite"]
+	_eq(Budget.audit(both, 1), "ERR_RITES", "over 180 bp: ERR_RITES")
+	Content.table("rites").erase("test_rite")
+
+
+## The Verdigris Shaft (Rift - The Verdigris Shaft, Boss - The Foreman): the dark (96 px round a lit
+## lamp, 32 without), a lamp from the rack for each delver with 5,400 ticks of oil, the keg's refill,
+## the arena's 10-tick shutter (no light, no oil burnt), Blackdamp's cloud (the lamp out, 600 ticks of
+## oil, relit 30 ticks outside), and Firedamp consuming its cycle's clouds.
+func _test_verdigris_shaft() -> void:
+	_eq(RiftSheet.check(Content.table("rifts")["verdigris_shaft"]), [] as Array[String], "the Verdigris Shaft keeps every limit of the rift sheet")
+	var sim := Sim.create({"seed": _seed(90), "rift": 4, "party": _party(["vanguard_b1"] as Array[String])})
+	var d := sim.delvers[0]
+	_eq([d.lamp_oil, d.lamp_lit(), d.light_px()], [5400, true, 96 + clampi(d.stat("VIS"), 0, Delver.VIS_CAP)], "a lamp from the rack: 5,400 ticks, 96 px")
+	_check(not sim.is_lit(d.x + (200 << 16), d.y), "the Shaft is dark beyond the lamps")
+	var w: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	_eq([w.kind, w.radius, w.affinity("fire"), w.affinity("earth"), w.traits.has("glimmer")], ["the_foreman", 22, 150, 50, false], "the Foreman: the fey row, no Glimmer")
+	for m in sim.monsters.duplicate():
+		sim.monsters.erase(m)
+	sim.step(SimInput.neutral())
+	_eq(d.lamp_oil, 5399, "an open lamp burns a tick of oil a tick")
+	# The keg.
+	var keg := Sim._device_xy({"x": 8, "y": 45})
+	d.x = keg[0]
+	d.y = keg[1] + (12 << 16)
+	d.lamp_oil = 100
+	for _k in 30:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(d.lamp_oil, 5400, "30 ticks at a keg refill it")
+	# The shutter, in the lift hall.
+	d.x = (3 * Grid.TILE + 60) << 16
+	d.y = (1 * Grid.TILE + 200) << 16
+	for _k in 10:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq([d.lamp_open, d.lamp_lit(), d.light_px()], [false, false, 32 + clampi(d.stat("VIS"), 0, Delver.VIS_CAP)], "10 ticks shutter it: no light")
+	var oil := d.lamp_oil
+	sim.step(SimInput.neutral())
+	_eq(d.lamp_oil, oil, "and no oil burnt")
+	for _k in 10:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_check(d.lamp_open, "10 more open it")
+	# Blackdamp: inside a cloud the lamp goes out and loses 600; outside 30 ticks it relights.
+	oil = d.lamp_oil
+	sim.blackdamp_cloud(d.x, d.y, {"radius": 32, "cloud": 300})
+	sim.step(SimInput.neutral())
+	_check(not d.lamp_lit() and d.lamp_oil <= oil - 600, "Blackdamp puts the lamp out and costs 600 ticks of oil")
+	d.x += 100 << 16
+	for _k in 31:
+		sim.step(SimInput.neutral())
+	_check(d.lamp_lit(), "30 ticks outside every cloud it relights")
+	# Firedamp consumes the clouds and lights the hall.
+	sim.blackdamp_cloud(d.x - (300 << 16), d.y, {"radius": 32, "cloud": 300})
+	var fire := Warden._move(w, "firedamp")
+	sim.monsters.append(w)
+	Warden._begin(sim, w, fire)
+	Warden._tick_move(sim, w, fire, int(fire["telegraph"]))
+	_check(sim.clouds.is_empty() and sim.is_lit(d.x + (300 << 16), d.y), "Firedamp consumes its clouds and lights the hall for 60 ticks")
 
 
 func _test_taunt() -> void:
