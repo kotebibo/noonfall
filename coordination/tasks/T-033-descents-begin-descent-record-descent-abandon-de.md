@@ -3,8 +3,8 @@ id: T-033
 title: "Descents: begin_descent, record_descent, abandon_descent and death for ever"
 lane: chain
 status: review
-owner: "Konstantine+claude (loan for Nutsa)"
-claimed: 2026-11-27 23:15 UTC
+owner: "nutsa"
+claimed: 2026-11-28 00:49 UTC
 touches: [programs/]
 depends: [T-032]
 ---
@@ -26,3 +26,4 @@ Meets C6, C10 and C11 (DescentRecord). begin_descent locks an alive character an
   - *Reading chosen (C6 over canon):* C6's choice checks the band again at every pool attempt, so a character that levels past the cap between attempts cannot play the next one. `_canon` section 11 says instead 'a character that levels past the band cap during its attempts keeps its place in that pool'. The program follows C6 (and the task); the lead is asked to settle the canon line.
   - 'A locked character cannot enter' is tested in T-034, where entries take characters.
 - 2026-11-28 00:14 UTC: nutsa verified lock ownership, the matching record ID, retry refusal, progression and epitaph writes, and both abandon paths in LiteSVM. The pool-specific band exception and pending account changes are tracked under T-034 and CR-007.
+- 2026-11-28 00:50 UTC: nutsa applied the lead local-run finding. The descent unlock test now spends its full 30 bp on STR, a ten-bp stat with no creation race ceiling, and verifies both balances. All 54 Rust tests and 1491 simulation checks passed.

@@ -35,6 +35,8 @@ TODO
 
 ## Acknowledged by (tick your lane when your side is ready)
 
+The lead's integration branch carries the net implementation at `109d7ec` and records its loan acknowledgement there. Alex's review and integration are pending. The CR-007 programme and server changes are in PRs #26 and #27.
+
 - [ ] sim
 - [ ] net
 - [x] chain (implemented on chain/T-035-server-hooks with T-018)
