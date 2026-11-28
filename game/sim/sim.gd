@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 49          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome)
+const SIM_VERSION := 51          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -2422,8 +2422,9 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	_step_font(d, move, low)
 	_step_torch(d, move, low)
 	d.mend_target = _heal_target(d, d.active, aim) if String(d.active.get("kind", "")) == "heal" else -1
-	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row.
-	d.neutral_ticks = d.neutral_ticks + 1 if move == 0 and low == 0 and high == 0 else 0
+	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row. Ticks inside a
+	# spoils window never count, and the run starts again after it (C11, amended 2026-11-29).
+	d.neutral_ticks = d.neutral_ticks + 1 if move == 0 and low == 0 and high == 0 and spoils_end == 0 else 0
 	if d.neutral_ticks >= Delver.IDLE_AFTER and not d.idle:
 		d.idle = true
 		emit({"type": "idle", "slot": d.slot})
@@ -2524,16 +2525,8 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			if d.guard_lower > 0:
 				d.guard_lower -= 1
 				_walk(d, move, 100)
-			elif (pressed_low & SimInput.DODGE) != 0 and not d.winded and not d.st.stops("roll") and d.brace_ticks == 0 and tick >= d.roll_ready \
-					and d.stamina100 >= dodge_cost(d) * 100:
-				_spend(d, dodge_cost(d))
-				d.rooted_ticks = 0               # a roll lifts the feet: Rooted Stance ends
-				d.state = Delver.ST_DODGE
-				d.state_ticks = 0
-				d.roll_ticks = d.roll_length()
-				d.roll_ready = tick + Delver.DODGE_IMMUNE_UNTIL + Delver.ROLL_GAP + 1
-				d.dodge_dir = SimInput.move_units(move) if move != 0 else aim
-				emit({"type": "dodge", "slot": d.slot})
+			elif ((pressed_low & SimInput.DODGE) != 0 or d.roll_buffer >= tick) and _can_roll(d):
+				_start_roll(d, move, aim)    # a press now, or one buffered during the swing
 			elif (pressed_low & Delver.ACTIVE_KEY) != 0 and not d.st.stops("skill") and _use_active(d, move, aim):
 				pass
 			elif _bar_pressed(d, pressed_low, high) >= 0 and not d.st.stops("skill") \
@@ -2553,6 +2546,11 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			else:
 				_walk(d, move, 100)
 		Delver.ST_WINDUP:
+			# A roll cancels an attack's wind-up (Controls and Feel, Cancels).
+			if (pressed_low & SimInput.DODGE) != 0 and _can_roll(d):
+				d.heavy = false
+				_start_roll(d, move, aim)
+				return
 			d.state_ticks += 1
 			if d.state_ticks >= d.attack_windup():
 				_delver_strike(d)
@@ -2562,11 +2560,15 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 					d.state = Delver.ST_RECOVER
 					d.state_ticks = 0
 		Delver.ST_ACTIVE:
+			if (pressed_low & SimInput.DODGE) != 0:
+				d.roll_buffer = tick + Delver.BUFFER_TICKS   # kept, never cancels the strike
 			d.state_ticks += 1
 			if d.state_ticks >= d.attack_active():
 				d.state = Delver.ST_RECOVER
 				d.state_ticks = 0
 		Delver.ST_RECOVER:
+			if (pressed_low & SimInput.DODGE) != 0:
+				d.roll_buffer = tick + Delver.BUFFER_TICKS   # fires on the first free tick
 			d.state_ticks += 1
 			if d.state_ticks >= d.attack_recovery() + int(cold_stage(d).get("recovery", 0)):
 				d.state = Delver.ST_IDLE
@@ -2594,6 +2596,26 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			if d.state_ticks >= n:
 				d.state = Delver.ST_IDLE
 				d.state_ticks = 0
+
+
+## True when a roll may start now: not exhausted, not stopped by a status or a brace, past the gap
+## after the last roll, and with the stamina for it.
+func _can_roll(d: Delver) -> bool:
+	return not d.winded and not d.st.stops("roll") and d.brace_ticks == 0 and tick >= d.roll_ready \
+			and d.stamina100 >= dodge_cost(d) * 100
+
+
+## Starts a roll toward the movement, or the aim when standing.
+func _start_roll(d: Delver, move: int, aim: int) -> void:
+	_spend(d, dodge_cost(d))
+	d.roll_buffer = -1
+	d.rooted_ticks = 0               # a roll lifts the feet: Rooted Stance ends
+	d.state = Delver.ST_DODGE
+	d.state_ticks = 0
+	d.roll_ticks = d.roll_length()
+	d.roll_ready = tick + Delver.DODGE_IMMUNE_UNTIL + Delver.ROLL_GAP + 1
+	d.dodge_dir = SimInput.move_units(move) if move != 0 else aim
+	emit({"type": "dodge", "slot": d.slot})
 
 
 ## Starts a light or heavy attack. A heavy costs 15 stamina and needs a delver who is not

@@ -29,6 +29,7 @@ const DODGE_IMMUNE_UNTIL := 10   # immune on roll ticks 1..10
 const ROLL_IMMUNE_PX := 5
 const ROLL_RECOVERY_PX: Array[int] = [2, 2, 1, 1]
 const ROLL_GAP := 10
+const BUFFER_TICKS := 6          # a press during a recovery is kept 6 ticks (Controls and Feel)
 const STAMINA_IDLE_TICKS := 30   # regeneration starts after 30 idle ticks...
 const STAMINA_PULSE_EVERY := 3   # ...then every 3 ticks: 200 x (100 + END) / 100 hundredths
 const STAMINA_PULSE := 200
@@ -233,6 +234,7 @@ var hit_tick: int = -1           # the last tick a hit landed on it (breaks a br
 var heavy: bool = false          # the attack under way is a heavy attack
 var roll_ticks: int = 14         # the length of the roll under way
 var roll_ready: int = 0          # the first tick a new roll may start
+var roll_buffer: int = -1        # a roll pressed during a swing's active or recovery ticks fires by this tick (Controls and Feel), -1 none
 var hitstun_ticks: int = 0       # cannot act
 var steady_ticks: int = 0        # after a hit-stun: no stun and no push
 var sprinting: bool = false
@@ -817,6 +819,7 @@ func write_state(w: StateWriter) -> void:
 	w.b(heavy)
 	w.i(roll_ticks)
 	w.i(roll_ready)
+	w.i(roll_buffer)
 	w.i(hitstun_ticks)
 	w.i(steady_ticks)
 	w.b(sprinting)

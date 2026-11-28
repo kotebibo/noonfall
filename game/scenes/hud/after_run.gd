@@ -34,6 +34,8 @@ var _local_fell: bool = false
 
 var _verdict_box: VBoxContainer
 var _written_box: VBoxContainer
+var _party_box: VBoxContainer
+var _haul_note: Label
 var _buttons: HBoxContainer
 var _primary: Button
 var _city: Button
@@ -188,22 +190,65 @@ func _subline(outcome: String) -> String:
 
 
 func _build_party() -> Control:
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 3)
+	var outer := VBoxContainer.new()
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_theme_constant_override("separation", 3)
+	_party_box = VBoxContainer.new()
+	_party_box.add_theme_constant_override("separation", 3)
+	outer.add_child(_party_box)
+	_haul_note = UiKit.label("", UiKit.STEEL, true)
+	_haul_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	outer.add_child(_haul_note)
+	_fill_party(_result)
+	return outer
+
+
+## One row per delver from a result (the local simulation's, then the verdict's once it comes).
+func _fill_party(result: Dictionary) -> void:
+	for c in _party_box.get_children():
+		c.queue_free()
 	var sim := _driver.sim if _driver != null else null
 	if sim == null:
-		return box
+		return
 	var results := {}
-	for r: Variant in _result.get("delvers", []):
+	for r: Variant in result.get("delvers", []):
 		if r is Dictionary:
 			results[int((r as Dictionary).get("slot", -1))] = r
 	for d in sim.delvers:
-		box.add_child(_party_row(d, results.get(d.slot, d.descent_result())))
-	return box
+		_party_box.add_child(_party_row(d, results.get(d.slot, d.descent_result()), result))
 
 
-func _party_row(d: Delver, r: Dictionary) -> Control:
+## The haul as the server judged it (T-077): the verdict's result (GET /api/runs/:id `result`,
+## the headless re-run's own) replaces what this screen's simulation saw, and the screen says
+## whether the two agree. They always should: a difference is a desync, and the verdict stands.
+func _verdict_haul(run: Dictionary) -> void:
+	var judged: Variant = run.get("result")
+	if not (judged is Dictionary and (judged as Dictionary).get("delvers") is Array):
+		return
+	var same := haul_matches(_result, judged as Dictionary)
+	_result = (judged as Dictionary).duplicate(true)
+	_fill_party(_result)
+	_haul_note.text = "THE HAUL ABOVE IS THE VERDICT'S: THE SERVER'S RE-RUN AGREES WITH YOUR SCREEN." if same 			else "THE VERDICT'S HAUL REPLACES WHAT YOUR SCREEN SAW: THE SERVER'S RE-RUN STANDS."
+	_haul_note.add_theme_color_override("font_color", UiKit.VENOM if same else UiKit.FLAME)
+
+
+## The keys of the haul that must agree between two results, delver by delver (C11).
+const HAUL_KEYS: Array[String] = ["alive", "shards", "xpGained", "level", "firstKills", "essences", "goods", "rites", "marks"]
+
+
+static func haul_matches(a: Dictionary, b: Dictionary) -> bool:
+	var da: Array = a.get("delvers", [])
+	var db: Array = b.get("delvers", [])
+	if da.size() != db.size():
+		return false
+	for i in da.size():
+		for k in HAUL_KEYS:
+			if JSON.stringify((da[i] as Dictionary).get(k)) != JSON.stringify((db[i] as Dictionary).get(k)):
+				return false
+	return true
+
+
+func _party_row(d: Delver, r: Dictionary, result: Dictionary = {}) -> Control:
 	var row := PanelContainer.new()
 	row.theme_type_variation = "Row"
 	var h := HBoxContainer.new()
@@ -268,6 +313,9 @@ func _party_row(d: Delver, r: Dictionary) -> Control:
 		more.append("IDLE")
 	if not more.is_empty():
 		v.add_child(UiKit.label("  /  ".join(more), UiKit.STEEL, true))
+	if alive:
+		_carried_line(v, d.slot, r, result)
+	_m4_line(v, r)
 	var icons := HBoxContainer.new()
 	icons.add_theme_constant_override("separation", 1)
 	h.add_child(icons)
@@ -283,6 +331,59 @@ func _party_row(d: Delver, r: Dictionary) -> Control:
 			pip.color = UiKit.ESSENCE_COLOURS.get(String((e as Dictionary).get("colour", "")), UiKit.WHITE)
 			icons.add_child(pip)
 	return row
+
+
+## What a living delver carries out (C11 M3): its stacks (`goods`) and the pieces, relics and
+## trophies it holds at the end (`items` with its slot as `holder`); a lord's trophy taken without a
+## writ is marked SEIZED: the Guild takes it at the gate (C11 M4).
+func _carried_line(v: VBoxContainer, slot: int, r: Dictionary, result: Dictionary) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	row.add_child(UiKit.label("CARRIED OUT", UiKit.STEEL, true))
+	var any := false
+	for g: Variant in r.get("goods", []):
+		if not g is Dictionary:
+			continue
+		var gd := g as Dictionary
+		var ic := UiKit.icon(CityItems.icon_key({"id": String(gd.get("id", ""))}), 10)
+		ic.tooltip_text = CityItems.name_of({"id": String(gd.get("id", ""))})
+		row.add_child(ic)
+		row.add_child(UiKit.label("%d" % int(gd.get("count", 1)), UiKit.ICE, true))
+		any = true
+	var named: PackedStringArray = []
+	for it: Variant in result.get("items", []):
+		if not it is Dictionary or int((it as Dictionary).get("holder", -1)) != slot:
+			continue
+		var item := it as Dictionary
+		var words := CityItems.name_of(item).to_upper()
+		if bool(item.get("seized", false)):
+			words += " (SEIZED)"
+		elif int(item.get("from", -1)) < 0:
+			words += " (FOUND)"
+		named.append(words)
+	if not named.is_empty():
+		var l := UiKit.label(", ".join(named), UiKit.LANTERN, true)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		any = true
+	if any:
+		v.add_child(row)
+	else:
+		row.free()
+
+
+## Milestone 4's lines (C11 M4): rites taken, lasting marks earned and Raw Mark served.
+func _m4_line(v: VBoxContainer, r: Dictionary) -> void:
+	var said: PackedStringArray = []
+	for id: Variant in r.get("rites", []):
+		said.append("RITE: " + String((Content.table("rites").get(String(id), {}) as Dictionary).get("name", id)).to_upper())
+	for id: Variant in r.get("marks", []):
+		said.append("MARKED: " + String((Content.table("marks").get(String(id), {}) as Dictionary).get("name", id)).to_upper())
+	if int(r.get("rawServed", 0)) > 0:
+		said.append("RAW MARK SERVED %s" % UiKit.clock(int(r["rawServed"])))
+	if not said.is_empty():
+		v.add_child(UiKit.label("  /  ".join(said), UiKit.SOUL_LIGHT, true))
 
 
 func _box(parent: VBoxContainer, heading: String) -> VBoxContainer:
@@ -406,6 +507,8 @@ func _online_verdict() -> void:
 		_:
 			_say(_verdict_box, "No verdict yet after %d seconds. It will still come; the character is written when it does." % VERIFY_TIMEOUT_S, UiKit.LANTERN)
 			return
+	if status in ["verified", "rejected"]:
+		_verdict_haul(view)
 	if view.get("inputHash") is String:
 		_say(_verdict_box, "INPUT  " + UiKit.short(String(view["inputHash"]), 8), UiKit.ICE)
 	if view.get("stateHash") is String:
