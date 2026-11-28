@@ -83,6 +83,7 @@ var blink_x: int = 0             # away from this point (the attacker's centre)
 var blink_y: int = 0
 var blink_ready: int = 0         # no Glimmer before this tick
 var roam: int = -1               # its roaming pack, or -1
+var dark_extra: int = 0          # ticks the dark rule added to the wind-up under way
 # a warden's pattern (warden.gd)
 var w_started: bool = false      # the fight clock has started
 var w_phase: int = 0
@@ -310,5 +311,6 @@ func write_state(w: StateWriter) -> void:
 	w.i(blink_y)
 	w.i(blink_ready)
 	w.i(roam)
+	w.i(dark_extra)
 	w.b(minion)
 	w.b(respawned)
