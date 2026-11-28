@@ -186,6 +186,7 @@ var wear_start: Dictionary = {}  # sheet index -> durability at the start (C11 w
 var _relics: Dictionary = {}     # effect -> the worn relic's entry, faded, none broken (recompute)
 var open_chest: int = -1         # the chest being opened (its entity id), or -1
 var open_ticks: int = 0          # Interact held still on it so far
+var key_ticks: int = 0          # Interact held still at a rift anchor with a lordstone (30 open it)
 var found_grams: int = 0         # the weight of the pieces and filled phials carried as items
 var use_orb: int = -1            # the orb a phial is bottling (its entity id), or -1
 var stash: Array[Dictionary] = []    # Hidden Hold (Mimic Essence): stacks that weigh nothing, {id, count}
@@ -701,6 +702,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(open_chest)
 	w.i(open_ticks)
 	w.i(found_grams)
+	w.i(key_ticks)
 	w.i(use_orb)
 	w.i(stash_ticks)
 	w.i(stash.size())

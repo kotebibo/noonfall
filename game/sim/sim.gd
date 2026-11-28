@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 36          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame)
+const SIM_VERSION := 37          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -76,6 +76,8 @@ var mouth: Dictionary = {}            # {rift, x, y} while a mouth stands on thi
 var collapse_next: int = 0            # the tick of the next collapse pulse inside an open rift, 0 when none (a view)
 var rift_runs: Array[Dictionary] = []    # {rift, number, opening, enterTick, clearTick, rolls, wx, wy}
 var lord_runs: Array[Dictionary] = []    # each lord that rose in this copy: {lord, riseTick, killTick, writ, id}
+var keyed: int = 0                       # keyed openings of this run so far (C12 M4: they count from 1)
+var drawn_opening: Dictionary = {}       # the floor's opening as this copy drew it (the result's opening)
 var _lords_due: Array = []               # [number, writ] of lords woken for a floor below, risen on arrival
 var _saved: Dictionary = {}           # the floor's place while the party is inside a rift
 var _left_floor_at: Array[int] = []   # [x, y] of the mouth, where the party comes back
@@ -279,6 +281,7 @@ func _fill_compass(players: int) -> void:
 	if not String(o["rift"]).is_empty() and not anchors.is_empty() and Content.table("rifts").has(String(o["rift"])):
 		var a: Dictionary = anchors[int(o["anchor_draw"]) % anchors.size()]
 		opening = {"rift": String(o["rift"]), "number": int(o["number"]), "quake": int(o["quake_tick"]), "x": int(a["x"]), "y": int(a["y"])}
+		drawn_opening = opening.duplicate()
 	var by_pack := {}
 	for p: Dictionary in Floorgen.packs(_floor_built, f, seed, players):
 		var m := Monster.spawn(_next_id, String(p["kind"]), int(p["x"]), int(p["y"]), players, "normal")
@@ -608,7 +611,8 @@ func _step_opening(inputs: PackedByteArray) -> void:
 			mouth = {"rift": String(opening["rift"]), "x": int(opening["x"]), "y": int(opening["y"])}
 			emit({"type": "mouth", "rift": String(opening["rift"]), "x": int(opening["x"]), "y": int(opening["y"])})
 		return
-	if rift_now != 0 or _entered(String(opening["rift"])):
+	var by_key := int(opening.get("opening", 0)) > 0
+	if rift_now != 0 or (_entered(String(opening["rift"])) and not by_key):
 		return
 	var leader := -1
 	for d in delvers:
@@ -624,7 +628,7 @@ func _step_opening(inputs: PackedByteArray) -> void:
 	if not interact or not near:
 		channel_ticks = 0
 		return
-	if channel_ticks == 0:
+	if channel_ticks == 0 and not by_key:      # a keyed opening ignores riftBells (C12 M4)
 		var barred: Array[int] = []
 		for m in delvers:
 			if m.alive() and _barred(m, String(opening["rift"])):
@@ -688,7 +692,7 @@ func _enter_rift() -> void:
 	seal_tick = -1
 	first_fire = -1
 	rift = def
-	var rift_seed := Seeds.child(seed, "rift:%d:0" % int(opening["number"]))
+	var rift_seed := Seeds.child(seed, "rift:%d:%d" % [int(opening["number"]), int(opening.get("opening", 0))])
 	_rng[Rng.STREAM_LAYOUT] = Rng.stream(rift_seed, Rng.STREAM_LAYOUT)
 	_rng[Rng.STREAM_SPAWNS] = Rng.stream(rift_seed, Rng.STREAM_SPAWNS)
 	var entering := 0
@@ -707,7 +711,8 @@ func _enter_rift() -> void:
 		k += 1
 	_fill_map(entering)
 	rift_now = int(opening["number"])
-	rift_runs.append({"rift": String(opening["rift"]), "number": rift_now, "opening": 0, "enterTick": tick, "clearTick": 0,
+	rift_runs.append({"rift": String(opening["rift"]), "number": rift_now, "opening": int(opening.get("opening", 0)),
+			"keyed": "lordstone" if int(opening.get("opening", 0)) > 0 else null, "enterTick": tick, "clearTick": 0,
 			"rolls": null, "wx": 0, "wy": 0, "pulse": 0})
 	emit({"type": "rift_enter", "rift": String(opening["rift"])})
 
@@ -731,7 +736,7 @@ func _step_open_rift() -> void:
 		if had and not alive:
 			run["clearTick"] = tick
 			collapse_next = 0
-			emit({"type": "claim", "kind": "warden", "rift": rift_now, "opening": 0})
+			emit({"type": "claim", "kind": "warden", "rift": rift_now, "opening": int(run["opening"])})
 			return
 		var start := int(run["enterTick"]) + int(rift.get("room_budget", 3600))
 		if seal_tick >= 0:
@@ -843,7 +848,7 @@ func _rift_results() -> Array:
 	var out: Array = []
 	for r in rift_runs:
 		out.append({"rift": String(r["rift"]), "opening": int(r["opening"]), "enterTick": int(r["enterTick"]),
-				"clearTick": int(r["clearTick"]), "rolls": r["rolls"]})
+				"clearTick": int(r["clearTick"]), "rolls": r["rolls"], "keyed": r.get("keyed")})
 	return out
 
 
@@ -1694,11 +1699,12 @@ func _item_results() -> Array:
 	var out: Array = []
 	for it in items:
 		# C11 M3: pieces, relics, riftkeys and filled phials; goods go to the pack (C11 goods).
-		if (it.pattern.is_empty() and not Sheet.ASSET_KINDS.has(String(Content.item(it.item).get("kind", "")))) or it.spent:
-			continue                     # a phial opened is not carried out
+		var kind := String(Content.item(it.item).get("kind", ""))
+		if (it.pattern.is_empty() and not Sheet.ASSET_KINDS.has(kind)) or (it.spent and kind != "lordstone"):
+			continue                     # a phial opened is not carried out; a spent lordstone is, at -1
 		if it.holder >= 0 and it.holder == it.from:
 			_sync_wear(it)
-		var holder := it.holder if it.holder >= 0 and delvers[it.holder].alive() else -1
+		var holder := it.holder if it.holder >= 0 and delvers[it.holder].alive() and not it.spent else -1
 		var e := {"id": it.item}
 		if not it.pattern.is_empty():
 			e["pattern"] = it.pattern
@@ -1909,7 +1915,7 @@ func result() -> Dictionary:
 	return {
 		"outcome": OUTCOME_NAMES[outcome], "ticks": tick, "clearTick": clear_tick, "deaths": deaths,
 		"bossHp": boss_hp, "delvers": per_delver, "items": _item_results(),
-		"bell": bell, "floor": floor, "opening": null if opening.is_empty() else {"rift": String(opening["rift"]), "quakeTick": int(opening["quake"])},
+		"bell": bell, "floor": floor, "opening": null if drawn_opening.is_empty() else {"rift": String(drawn_opening["rift"]), "quakeTick": int(drawn_opening["quake"])},
 		"rifts": _rift_results(), "lords": _lord_results(), "idle": delvers.any(func(d: Delver) -> bool: return d.idle), "ignoredStamps": ignored_stamps,
 	}
 
@@ -2086,6 +2092,7 @@ func state_hash() -> PackedByteArray:
 			w.i(ns.decode_s64(8 * k))
 	w.i(ring_ticks)
 	w.i(ignored_stamps)
+	w.i(keyed)
 	for r in lord_runs:
 		w.i(int(r["riseTick"]))
 		w.i(int(r["killTick"]))
@@ -2239,6 +2246,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 		_start_gear(d)
 	_step_chest(d, move, low)
 	_step_take(d, move, low)
+	_step_key(d, move, low)
 	_step_torch(d, move, low)
 	d.mend_target = _heal_target(d, d.active, aim) if String(d.active.get("kind", "")) == "heal" else -1
 	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row.
@@ -3772,6 +3780,57 @@ func lords() -> Array[Dictionary]:
 	return out
 
 
+## A keyed opening (C12 M4): a living member carrying a lordstone cut to a rift of this floor holds
+## Interact still within 24 px of any rift anchor for 30 ticks; the rift opens there at once, whatever
+## the cooldowns, the members' riftBells and the copy's opening say, and the lordstone is spent. Keyed
+## openings count from 1, and that number is their claim's and warden draws' opening.
+const KEY_TICKS := 30
+
+
+func _step_key(d: Delver, move: int, low: int) -> void:
+	var stone := _lordstone_of(d)
+	var at := _anchor_beside(d) if stone != null else -1
+	if (low & SimInput.INTERACT) == 0 or move != 0 or at < 0 or rift_now != 0 or (mouth_open and not opening.is_empty() and not _entered(String(opening["rift"]))):
+		d.key_ticks = 0
+		return
+	d.key_ticks += 1
+	if d.key_ticks < KEY_TICKS:
+		return
+	d.key_ticks = 0
+	var a: Dictionary = layout["anchors"][at]
+	var r: Dictionary = Content.table("rifts")[stone.rift]
+	keyed += 1
+	stone.spent = true
+	opening = {"rift": stone.rift, "number": int(r["number"]), "quake": bell_offset + tick - QUAKE_TICKS, "x": int(a["x"]), "y": int(a["y"]), "opening": keyed}
+	mouth_open = true
+	mouth = {"rift": stone.rift, "x": int(a["x"]), "y": int(a["y"])}
+	channel_ticks = 0
+	emit({"type": "keyed", "slot": d.slot, "rift": stone.rift, "opening": keyed})
+	emit({"type": "mouth", "rift": stone.rift, "x": int(a["x"]), "y": int(a["y"])})
+
+
+## The first lordstone a delver carries that is cut to a rift of this floor (lowest entity id), or null.
+func _lordstone_of(d: Delver) -> ItemDrop:
+	if not bell_descent():
+		return null
+	for it in items:
+		if it.holder == d.slot and not it.on_ground and not it.spent and it.remains < 0 and not it.rift.is_empty() \
+				and String(Content.item(it.item).get("kind", "")) == "lordstone" \
+				and int(Content.table("rifts").get(it.rift, {}).get("floor", -1)) == floor:
+			return it
+	return null
+
+
+## The rift anchor within 24 px of a delver (its index in the layout's anchors), or -1.
+func _anchor_beside(d: Delver) -> int:
+	var anchors: Array = layout.get("anchors", [])
+	for k in anchors.size():
+		var a: Dictionary = anchors[k]
+		if Geo.dist2_px(d.x, d.y, int(a["x"]) << 16, int(a["y"]) << 16) <= MOUTH_PX * MOUTH_PX:
+			return k
+	return -1
+
+
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
 ## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
 ## hungry, none starving; a quarter of it while any monster has the delver in its table.
@@ -3922,7 +3981,7 @@ func _beside_interactable(d: Delver) -> bool:
 			return true
 	if mouth_open and rift_now == 0 and Geo.dist2_px(d.x, d.y, int(opening["x"]) << 16, int(opening["y"]) << 16) <= MOUTH_PX * MOUTH_PX:
 		return true
-	return _chest_beside(d) != null or _remains_beside(d) != null
+	return _chest_beside(d) != null or _remains_beside(d) != null or (_lordstone_of(d) != null and _anchor_beside(d) >= 0)
 
 
 ## Flares (Light and Hunger): one lands 15 ticks after the throw and lights 240 px for 600 ticks;
