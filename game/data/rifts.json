@@ -352,16 +352,6 @@
         "relic": "rimeseal_ring",
         "weight": 100
       }
-    ],
-    "issue": [
-      {
-        "id": "torch",
-        "count": 1
-      },
-      {
-        "id": "ration",
-        "count": 2
-      }
     ]
   }
 }

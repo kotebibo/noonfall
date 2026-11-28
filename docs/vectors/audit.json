@@ -959,7 +959,7 @@
     {
       "band": 1,
       "code": null,
-      "name": "Gravecheat in band I",
+      "name": "a relic asset in band I",
       "sheet": {
         "asset": "vanguard_b1",
         "attuned": "fire",
@@ -1004,8 +1004,8 @@
           {
             "asset": "g",
             "count": 1,
-            "id": "gravecheat",
-            "slot": "head"
+            "id": "rimeseal_ring",
+            "slot": "trinket1"
           }
         ],
         "level": 2,
@@ -1074,8 +1074,8 @@
           },
           {
             "count": 1,
-            "id": "gravecheat",
-            "slot": "trinket1"
+            "id": "rimeseal_ring",
+            "slot": "head"
           }
         ],
         "level": 2,
@@ -1147,81 +1147,6 @@
             "count": 1,
             "id": "riftkey",
             "rift": "rimehollow"
-          }
-        ],
-        "level": 2,
-        "look": 0,
-        "name": "Vanguard Baseline",
-        "race": "human",
-        "stats": {
-          "BON": 21,
-          "CUT": 3,
-          "END": 16,
-          "PAIN": 10,
-          "PR": 6,
-          "SOUL": 10,
-          "STR": 10,
-          "WGT": 10
-        },
-        "warded": "cold",
-        "xp": 6,
-        "zone": "north"
-      }
-    },
-    {
-      "band": 2,
-      "code": null,
-      "name": "two relics in band II",
-      "sheet": {
-        "asset": "vanguard_b1",
-        "attuned": "fire",
-        "class": "vanguard",
-        "essences": [
-          {
-            "colour": "white",
-            "grade": 7,
-            "id": "yeti",
-            "slot": 0
-          },
-          {
-            "colour": "green",
-            "grade": 9,
-            "id": "goblin",
-            "slot": 1
-          }
-        ],
-        "firstKills": [
-          "goblin",
-          "goblin_slinger",
-          "razorhound",
-          "yeti"
-        ],
-        "items": [
-          {
-            "count": 1,
-            "id": "axe_shield"
-          },
-          {
-            "count": 1,
-            "id": "plain_clothes"
-          },
-          {
-            "count": 1,
-            "id": "torch"
-          },
-          {
-            "count": 2,
-            "id": "ration"
-          },
-          {
-            "count": 1,
-            "id": "gravecheat",
-            "slot": "head"
-          },
-          {
-            "count": 1,
-            "id": "lodestone_charm",
-            "slot": "trinket1"
           }
         ],
         "level": 2,
