@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "59aa1c551bb29dfb1d1e1ed4a7d0b7edfc11374c108ab8ad70ae3efd85452551"
+const GOLDEN_HASH := "6edc9b1af3cf4e0557f8ff2864ad756c8969a1f809c37f0f7b4599767aaae54d"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -5127,6 +5127,221 @@ func _test_relic_audit() -> void:
 	rime.erase("issue")
 	_eq(Sim.config_error(_bell_config([with.call([{"id": "gravecheat", "count": 1, "slot": "head"}, {"id": "small_draught", "count": 1}])], 0)), "",
 			"a Bell descent takes both")
+
+
+## A Baseline Vanguard wearing one relic (on ITEM_1 when it is active) in a training arena with a
+## goblin at 200, 144 and a warden dummy at 400, 144.
+static func _relic_arena(relic: String, extra: Array = []) -> Sim:
+	var def := Content.relic(relic)
+	var slot := String(def["slot"])
+	var entry := {"id": relic, "count": 1, "slot": "trinket1" if slot == "trinket" else slot}
+	if int(def.get("active", 0)) == 1:
+		entry["button"] = 1
+	var items: Array = [entry]
+	items.append_array(extra)
+	return _arena_sheets([_packed("vanguard_b1", items), _packed("vanguard_b1", [])], [{"x": 100, "y": 144}, {"x": 100, "y": 200}],
+			[{"kind": "goblin", "x": 200, "y": 144, "role": "normal"}, _dummy(400, 144, "warden")])
+
+
+## №9311 Rimeseal Ring: the press arms the next landed hit within 150 ticks; it seals a normal
+## monster or a variant to light and heavy attacks for 300 ticks; a warden is immune; fire resistance
+## -10 while worn; the cooldown is 1,800.
+func _test_relic_rimeseal() -> void:
+	var sim := _relic_arena("rimeseal_ring")
+	var d := sim.delvers[0]
+	_eq(d.stat("RES_FIRE"), sim.delvers[1].stat("RES_FIRE") - 10, "fire resistance -10 while worn")
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_1) + SimInput.neutral())
+	_eq([d.seal_window, d.relic_cd[0], _of(sim.events, "use").size()], [149, 1799, 1], "the press arms 150 ticks and starts the 1,800 cooldown (the press tick counted)")
+	var gob: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "goblin")[0]
+	var dummy: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	sim._hit_monster(d, dummy, 100)
+	_eq([dummy.sealed_ticks, d.seal_window], [0, 0], "a warden is immune, and the window is spent")
+	d.seal_window = 150
+	sim._hit_monster(d, gob, 10)
+	_eq([gob.sealed_ticks, d.seal_window], [300, 0], "a landed hit seals a normal monster for 300 ticks")
+	gob.def = gob.def.duplicate(true)
+	(gob.def["attacks"] as Array).insert(0, {"id": "skill", "hit": "none", "shape": "ward", "radius": 64})
+	gob.pattern = 0
+	_eq(gob.next_index(), 1, "sealed, it passes over an attack that is neither light nor heavy")
+	gob.sealed_ticks = 0
+	_eq(gob.next_index(), 0, "unsealed, it uses its pattern as written")
+	sim.step(SimInput.neutral_row(2))
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_1) + SimInput.neutral())
+	var refused := _of(sim.events, "use_refused")
+	_check(refused.size() == 1 and String(refused[0]["why"]) == "cooldown", "a press inside the cooldown is refused")
+
+
+## №8142 Bulwark Greaves: PR +40 and MR +40 for 90 ticks, each capped at 100; half speed and no
+## roll while it lasts.
+func _test_relic_bulwark() -> void:
+	var sim := _relic_arena("bulwark_greaves")
+	var d := sim.delvers[0]
+	var pr := d.stat("PR")
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_1) + SimInput.neutral())
+	_eq([d.stat("PR"), d.stat("MR"), d.brace_ticks], [mini(100, pr + 40), mini(100, sim.delvers[1].stat("MR") + 40), 89], "PR and MR +40 for 90 ticks (the press tick counted)")
+	d.stats["PR"] = 80
+	_eq(d.stat("PR"), 100, "capped at 100")
+	d.stats["PR"] = pr
+	var x0 := d.x
+	var o0 := sim.delvers[1].x
+	for _k in 10:
+		sim.step(SimInput.pack(1, 0, 0, 0) + SimInput.pack(1, 0, 0, 0))
+	_eq((d.x - x0) * 2 / (sim.delvers[1].x - o0), 1, "it walks at half speed")
+	sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0) + SimInput.neutral())
+	_check(d.state != Delver.ST_DODGE, "and cannot roll")
+	for _k in 79:
+		sim.step(SimInput.neutral_row(2))
+	_eq([d.stat("PR"), d.brace_ticks], [pr, 0], "after 90 ticks PR is its own again")
+
+
+## №7350 Gravecheat: max HP x 90 / 100 while worn; a hit that would kill leaves 10% (at least 1)
+## and spends a charge, once per descent; while it is unspent a heavy hit removes at least a quarter
+## of max HP; the third charge spent, it crumbles.
+func _test_relic_gravecheat() -> void:
+	var sim := _relic_arena("gravecheat")
+	var d := sim.delvers[0]
+	var mate := sim.delvers[1]
+	_eq(d.max_hp, mate.max_hp * 90 / 100, "max HP x 90 / 100 while worn")
+	_eq(d.cheat_charges, 3, "three charges")
+	var gob: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "goblin")[0]
+	sim.events.clear()
+	var hp := d.hp
+	sim.hurt_delver(d, 1, gob, "slashing", "heavy")
+	_eq(hp - d.hp, (d.max_hp + 3) / 4, "an unspent reprieve: a heavy hit removes at least a quarter of max HP")
+	hp = d.hp
+	sim.hurt_delver(d, 1, gob, "slashing", "light")
+	_check(hp - d.hp < (d.max_hp + 3) / 4, "a light hit does not")
+	sim.hurt_delver(d, 5000, gob, "slashing", "heavy")
+	var rep := _of(sim.events, "reprieve")
+	_eq([d.alive(), d.hp, d.cheat_charges, rep.size()], [true, maxi(1, d.max_hp / 10), 2, 1], "a killing hit leaves 10% of max HP and spends a charge")
+	sim.hurt_delver(d, 5000, gob, "slashing", "heavy")
+	_check(not d.alive(), "one reprieve per descent: the next killing hit kills")
+	var last := _relic_arena("gravecheat")
+	last.delvers[0].cheat_charges = 1
+	var lg: Monster = last.monsters.filter(func(m: Monster) -> bool: return m.kind == "goblin")[0]
+	last.events.clear()
+	last.hurt_delver(last.delvers[0], 5000, lg, "slashing", "heavy")
+	var worn := _of(last.events, "wear")
+	_check(last.delvers[0].alive() and worn.size() == 1 and String(worn[0]["state"]) == "broken", "the third charge spent, it crumbles")
+	_eq([last.delvers[0].relic_def("cheat_death"), last.delvers[0].max_hp], [{}, last.delvers[1].max_hp], "and its drawback lifts")
+	var worn_sheet := _packed("vanguard_b1", [{"id": "gravecheat", "count": 1, "slot": "head", "wear": 2}])
+	_eq(Delver.from_sheet(0, worn_sheet).cheat_charges, 2, "its charges are the sheet's wear")
+
+
+## №7007 Gambler's Torc: the wearer's share of every noonshard is raised by 20%; each heavy- or
+## crushing-class hit taken destroys 10% of the shards carried, at least 1.
+func _test_relic_gambler() -> void:
+	var sim := _relic_arena("gamblers_torc")
+	var d := sim.delvers[0]
+	sim.shards.append(Shard.drop(900, 8, 440, d.x, d.y, 0))
+	sim.step(SimInput.neutral_row(2))
+	_eq([d.shards, sim.delvers[1].shards], [264, 220], "worked: 440 shared by two, the wearer's 220 x 120 / 100 = 264")
+	d.shards = 2000
+	d.shard_grams = 1000
+	var gob: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "goblin")[0]
+	sim.hurt_delver(d, 5, gob, "slashing", "heavy")
+	_eq([d.shards, d.shard_grams], [1800, 900], "carrying 2,000, a heavy hit destroys 200 and their weight")
+	sim.hurt_delver(d, 5, gob, "slashing", "light")
+	_eq(d.shards, 1800, "a light hit destroys none")
+	d.shards = 3
+	d.shard_grams = 3
+	sim.hurt_delver(d, 5, gob, "slashing", "heavy")
+	_eq(d.shards, 2, "at least 1")
+
+
+## №6120 Lodestone Charm: noonshards within 64 px fly to the wearer at 4 px a tick and are picked
+## up; shards carried weigh 25% more.
+func _test_relic_lodestone() -> void:
+	var sim := _relic_arena("lodestone_charm")
+	var d := sim.delvers[0]
+	sim.shards.append(Shard.drop(900, 9, 20, d.x + (60 << 16), d.y - (100 << 16), 0))
+	sim.shards.append(Shard.drop(901, 9, 20, d.x + (60 << 16), d.y, 0))
+	var ticks := 0
+	while sim.shards.size() == 2 and ticks < 30:
+		sim.step(SimInput.neutral_row(2))
+		ticks += 1
+	_eq([ticks, sim.shards.size(), int(sim.shards[0].id)], [9, 1, 900], "the shard at 60 px flies 4 px a tick and is taken at 24 px; the far one stays")
+	d.shard_grams = 8000
+	var bare := Delver.from_sheet(0, _packed("vanguard_b1", []))
+	bare.shard_grams = 8000 * 125 / 100
+	_eq(d.load_state(), bare.load_state(), "shards carried weigh 25% more")
+	_eq(Shard.grams_of(9, 20), 20, "(a grade-9 shard of 20 weighs 20 g)")
+
+
+## №4471 Moth-Glass Lantern: the torch lights 24 px farther, counted with Vision inside the +48
+## cap; monsters notice the wearer 16 px farther.
+func _test_relic_moth_glass() -> void:
+	var sim := _relic_arena("moth_glass_lantern")
+	var d := sim.delvers[0]
+	d.torch_lit = true
+	d.stats["VIS"] = 0
+	_eq(d.light_px(), 96 + 24, "the torch lights 24 px farther")
+	d.stats["VIS"] = 30
+	_eq(d.light_px(), 96 + 48, "inside Vision's +48 cap")
+	d.torch_lit = false
+	_eq(d.light_px(), 32 + 30, "unlit, the relic adds nothing")
+	sim.monsters.clear()
+	sim.delvers[1].x = 400 << 16
+	var g := Monster.spawn(90, "goblin", 100 + 120, 144, 1, "normal")
+	sim.monsters.append(g)
+	_check(Ai._detect(sim, g) == 0, "a goblin notices the wearer at 112 + 16 px")
+	d.worn = []
+	_check(Ai._detect(sim, g) == -1, "and not a delver without it at 120 px")
+
+
+## №2907 Warder's Vambrace: damage taken -5%; the press gives 60 ticks with no knockback and no new
+## status effects; max stamina -10.
+func _test_relic_vambrace() -> void:
+	var sim := _relic_arena("warders_vambrace")
+	var d := sim.delvers[0]
+	var mate := sim.delvers[1]
+	_eq(d.max_stamina, mate.max_stamina - 10, "max stamina -10")
+	var gob: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "goblin")[0]
+	var hp := [d.hp, mate.hp]
+	sim.hurt_delver(d, 100, gob, "slashing", "light")
+	sim.hurt_delver(mate, 100, gob, "slashing", "light")
+	_eq(hp[0] - d.hp, (hp[1] - mate.hp) * 95 / 100, "damage taken -5%")
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_1) + SimInput.neutral())
+	_eq(d.steady_relic_ticks, 59, "the press: 60 ticks (the press tick counted)")
+	var x := d.x
+	d.hitstun_ticks = 0
+	sim.hurt_delver(d, 5, gob, "slashing", "heavy")
+	_eq(d.x, x, "no knockback")
+	_eq(d.afflict("numb", 45, "goblin"), ["", 0], "no new status effects")
+	for _k in 59:
+		sim.step(SimInput.neutral_row(2))
+	_check(int(d.afflict("numb", 45, "goblin")[1]) > 0, "after 60 ticks statuses land again")
+
+
+## №1648 Quickening Glass: for 600 ticks every essence active's cooldown is cut by 30% (the cap of
+## every source together); when it ends, Lethargy for 300 ticks: no soul regeneration.
+func _test_relic_quickening() -> void:
+	var s := _packed("vanguard_b1", [{"id": "quickening_glass", "count": 1, "slot": "trinket1", "button": 1}])
+	s["essences"] = [{"slot": 0, "id": "yeti", "colour": "white", "grade": 7}]
+	s["level"] = 2
+	s["xp"] = Delver.XP_TABLE[0]
+	# Its offence of 40 needs band II's share (band I's is 20): a band II arena.
+	var rifts := Content.table("rifts")
+	rifts["test_arena"] = {"number": 990, "name": "Test", "kind": "training", "floor": 1, "band": 2, "time_limit": 100000,
+			"arena": {"w": 480, "h": 288}, "starts": [{"x": 100, "y": 144}], "monsters": [_dummy(400, 144)]}
+	var sim := Sim.create({"seed": _seed(32), "rift": 990, "party": [{"slot": 0, "sheet": s}]})
+	rifts.erase("test_arena")
+	if sim == null:
+		_check(false, "the Quickening sheet starts")
+		return
+	var d := sim.delvers[0]
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_1))
+	_eq([d.quicken_ticks, sim.cooldown_cut(d)], [599, 30], "600 ticks of cooldown reduction 30% (the press tick counted)")
+	var a: Dictionary = d.bar[0]["active"]
+	_press_bar(sim, 0)
+	_eq([d.bar_cd[0], int(a["cooldown"])], [252, 360], "worked: Frost Slam's 360-tick cooldown becomes 360 x 70 / 100 = 252")
+	d.quicken_ticks = 1
+	sim.step(SimInput.neutral())
+	_check(d.st.has("lethargy") and d.st.stops("soul_regen"), "when it ends, Lethargy")
+	d.soul100 = 0
+	sim.tick = Delver.SOUL_REGEN_EVERY * 10 - 1
+	sim.step(SimInput.neutral())
+	_eq(d.soul100, 0, "no soul regeneration under Lethargy")
 
 
 func _test_taunt() -> void:

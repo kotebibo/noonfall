@@ -191,10 +191,12 @@ static func _check_items(value: Variant) -> String:
 		if not why.is_empty():
 			return why
 		if entry.has("button"):
-			# C9 M3: a button holds a consumable (a draught or another), one entry a button.
+			# C9 M3: a button holds a consumable (a draught or another) or a worn active relic, one
+			# entry a button.
 			var kind := String(Content.item(entry["id"]).get("kind", ""))
-			if not entry["button"] is int or not [1, 2].has(int(entry["button"])) or not ["consumable", "draught"].has(kind):
-				return "button is 1 or 2, on a consumable"
+			var active_relic := kind == "relic" and entry.has("slot") and int(Content.item(entry["id"]).get("active", 0)) == 1
+			if not entry["button"] is int or not [1, 2].has(int(entry["button"])) or not (["consumable", "draught"].has(kind) or active_relic):
+				return "button is 1 or 2, on a consumable or a worn active relic"
 			if buttons.has(int(entry["button"])):
 				return "two items on one button"
 			buttons[int(entry["button"])] = true

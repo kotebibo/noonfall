@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 28          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds)
+const SIM_VERSION := 29          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -2173,7 +2173,8 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	for k in d.bar_cd.size():
 		if d.bar_cd[k] > 0:
 			d.bar_cd[k] -= 1
-	if tick > 0 and tick % Delver.SOUL_REGEN_EVERY == 0:
+	_step_relics(d)
+	if tick > 0 and tick % Delver.SOUL_REGEN_EVERY == 0 and not d.st.stops("soul_regen"):
 		d.soul100 = mini(d.max_soul * 100, d.soul100 + d.max_soul * (100 + maxi(0, d.stat("SRG"))) / 100)
 	if d.unseen_ticks > 0:
 		d.unseen_ticks -= 1
@@ -2237,7 +2238,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			if d.guard_lower > 0:
 				d.guard_lower -= 1
 				_walk(d, move, 100)
-			elif (pressed_low & SimInput.DODGE) != 0 and not d.winded and not d.st.stops("roll") and tick >= d.roll_ready \
+			elif (pressed_low & SimInput.DODGE) != 0 and not d.winded and not d.st.stops("roll") and d.brace_ticks == 0 and tick >= d.roll_ready \
 					and d.stamina100 >= dodge_cost(d) * 100:
 				_spend(d, dodge_cost(d))
 				d.state = Delver.ST_DODGE
@@ -2369,6 +2370,8 @@ func _walk(d: Delver, move: int, pct: int, speed_px_s: int = -1) -> void:
 		speed = speed * Delver.LADEN_SPEED_PCT / 100
 	if d.winded:
 		speed /= 2
+	if d.brace_ticks > 0:
+		speed = speed * int((d.relic_def("brace").get("drawback", {}) as Dictionary).get("speed_pct", 100)) / 100   # №8142
 	_move(d, SimInput.move_units(move), speed)
 
 
@@ -2722,6 +2725,13 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	if crit:
 		hit["crit"] = true
 	emit(hit)
+	if amount > 0 and d.seal_window > 0:
+		# №9311 Rimeseal Ring: the next landed hit seals a normal monster or a variant; wardens,
+		# floor lords and the Named are immune, and the window is spent either way.
+		d.seal_window = 0
+		if (m.role == "normal" or m.role == "variant") and m.hp > 0:
+			m.sealed_ticks = int(d.relic_def("seal_next_hit").get("seal_ticks", 300))
+			emit({"type": "sealed", "monster": m.id, "slot": d.slot, "ticks": m.sealed_ticks})
 	if m.hp <= 0:
 		_monster_downed(m, d.slot, Combat.type_name(int(d.weapon.get("type", 0))) if element.is_empty() else element)
 		return amount
@@ -3022,6 +3032,139 @@ func _sheet_with(d: Delver, k: int) -> Dictionary:
 	return sh
 
 
+## Reckoned relics on a button (Relic Catalogue): a press uses the button's active relic once its
+## cooldown has run, and starts the cooldown.
+func _use_relic(d: Delver, b: int) -> void:
+	var id := d.buttons[b - 1]
+	var r := Content.relic(id)
+	if int(r.get("active", 0)) != 1 or not d.worn.any(func(p: Dictionary) -> bool: return String(p["id"]) == id):
+		emit({"type": "use_refused", "slot": d.slot, "item": id, "why": "none_left"})
+		return
+	if d.relic_cd[b - 1] > 0:
+		emit({"type": "use_refused", "slot": d.slot, "item": id, "why": "cooldown"})
+		return
+	match String(r.get("effect", "")):
+		"seal_next_hit":
+			d.seal_window = int(r.get("within", 150))
+		"brace":
+			d.brace_ticks = int(r.get("ticks", 90))
+		"steady":
+			d.steady_relic_ticks = int(r.get("ticks", 60))
+		"quicken":
+			d.quicken_ticks = int(r.get("ticks", 600))
+	d.relic_cd[b - 1] = int(r.get("cooldown", 0))
+	emit({"type": "use", "slot": d.slot, "item": id, "button": b})
+
+
+## A relic's windows count down each tick; when №1648's ends, Lethargy follows.
+func _step_relics(d: Delver) -> void:
+	for k in d.relic_cd.size():
+		if d.relic_cd[k] > 0:
+			d.relic_cd[k] -= 1
+	if d.seal_window > 0:
+		d.seal_window -= 1
+	if d.brace_ticks > 0:
+		d.brace_ticks -= 1
+	if d.steady_relic_ticks > 0:
+		d.steady_relic_ticks -= 1
+	if d.quicken_ticks > 0:
+		d.quicken_ticks -= 1
+		if d.quicken_ticks == 0:
+			var after: Dictionary = d.relic_def("quicken").get("drawback", {})
+			if not after.is_empty():
+				_afflict(d, String(after.get("status", "")), int(after.get("ticks", 300)), "")
+
+
+## Cooldown reduction on essence actives, every source together, at most 30% (canon caps):
+## №1648 Quickening Glass while it lasts.
+func cooldown_cut(d: Delver) -> int:
+	var cut := 0
+	if d.quicken_ticks > 0:
+		cut += int(d.relic_def("quicken").get("cdr", 0))
+	return mini(cut, COOLDOWN_CUT_CAP)
+
+
+const COOLDOWN_CUT_CAP := 30
+
+
+## The reprieve (Reckoned Relics rule 7, Death and Inheritance): the hit that would kill leaves the
+## delver at №7350's 10% of max HP (at least 1) and spends a charge and the descent's one reprieve.
+## The third charge spent, the relic crumbles: it is no longer worn and its drawback lifts.
+func _reprieve(d: Delver, by_kind: String) -> void:
+	var r := d.relic_def("cheat_death")
+	d.hp = maxi(1, d.max_hp * int(r.get("hp_pct", 10)) / 100)
+	d.reprieve_spent = true
+	d.cheat_charges -= 1
+	emit({"type": "reprieve", "slot": d.slot, "by": by_kind, "hp": d.hp, "charges": d.cheat_charges})
+	if d.cheat_charges > 0:
+		return
+	var items: Array = d.sheet.get("items", [])
+	for k in items.size():
+		var it: Dictionary = items[k]
+		if it.has("slot") and String(it["id"]) == String(_relic_id(r)):
+			emit({"type": "wear", "slot": d.slot, "piece": k, "state": "broken"})
+	var keep: Array[Dictionary] = []
+	for piece in d.worn:
+		if Content.relic(String(piece["id"])) != r:
+			keep.append(piece)
+	d.worn = keep
+	var hp_before := d.hp
+	d.recompute()
+	d.hp = mini(hp_before, d.max_hp)
+
+
+## The relics.json id of a relic entry.
+static func _relic_id(r: Dictionary) -> String:
+	var relics := Content.table("relics")
+	for id: String in relics:
+		if relics[id] == r:
+			return id
+	return ""
+
+
+## №7007 Gambler's Torc's drawback: each heavy- or crushing-class hit destroys 10% of the shards
+## carried, at least 1, with their weight.
+func _burn_shards(d: Delver, hit_class: String) -> void:
+	if hit_class == "light" or d.shards <= 0:
+		return
+	var r := d.relic_def("shard_bet")
+	if r.is_empty():
+		return
+	var lost := mini(d.shards, maxi(1, d.shards * int((r.get("drawback", {}) as Dictionary).get("burn_pct", 10)) / 100))
+	d.shard_grams -= d.shard_grams * lost / d.shards
+	d.shards -= lost
+	emit({"type": "shards_lost", "slot": d.slot, "amount": lost})
+
+
+## №6120 Lodestone Charm: a shard within its reach of a living wearer flies 4 px a tick toward the
+## nearest one (the lower slot on a tie).
+func _draw_in(sh: Shard) -> void:
+	var best: Delver = null
+	var best_d2 := 0
+	for d in delvers:
+		if not d.alive() or d.absent:
+			continue
+		var r := d.relic_def("draw_in")
+		if r.is_empty():
+			continue
+		var d2 := Geo.dist2_px(d.x, d.y, sh.x, sh.y)
+		if d2 <= int(r.get("reach", 64)) * int(r.get("reach", 64)) and (best == null or d2 < best_d2):
+			best = d
+			best_d2 = d2
+	if best == null:
+		return
+	var dx := best.x - sh.x
+	var dy := best.y - sh.y
+	var len := Fx.length(dx, dy)
+	var step := int(best.relic_def("draw_in").get("fly", 4)) << 16
+	if len <= step:
+		sh.x = best.x
+		sh.y = best.y
+	else:
+		sh.x += dx * step / len
+		sh.y += dy * step / len
+
+
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
 ## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
 ## hungry, none starving; a quarter of it while any monster has the delver in its table.
@@ -3046,6 +3189,9 @@ func _step_hunger(d: Delver) -> void:
 ## after another; a ration, an antidote or a bandage is a still channel; a flare is thrown at once.
 func _start_use(d: Delver, b: int, move: int, aim: int) -> void:
 	var id := d.buttons[b - 1]
+	if not Content.relic(id).is_empty():
+		_use_relic(d, b)
+		return
 	var def := Content.item(id)
 	if id.is_empty() or d.held_count(id) == 0:
 		emit({"type": "use_refused", "slot": d.slot, "item": id, "why": "none_left"})
@@ -3262,6 +3408,7 @@ func _step_shards() -> void:
 		if sh.place != rift_now:
 			kept.append(sh)
 			continue
+		_draw_in(sh)
 		var taker := -1
 		for d in delvers:
 			if d.alive() and not d.absent and Geo.dist2_px(d.x, d.y, sh.x, sh.y) <= Shard.PICKUP_PX * Shard.PICKUP_PX:
@@ -3277,8 +3424,10 @@ func _step_shards() -> void:
 		var share := (sh.value + shard_rest) / eligible.size()
 		shard_rest = (sh.value + shard_rest) - share * eligible.size()
 		for d in eligible:
-			d.shards += share
-			d.shard_grams += Shard.grams_of(sh.grade, share)
+			# №7007 Gambler's Torc: the wearer's share is raised by 20%.
+			var got := share * (100 + int(d.relic_def("shard_bet").get("share_pct", 0))) / 100
+			d.shards += got
+			d.shard_grams += Shard.grams_of(sh.grade, got)
 		emit({"type": "shard_pickup", "id": sh.id, "slot": taker, "value": sh.value, "share": share, "members": eligible.size()})
 	shards = kept
 
@@ -3484,7 +3633,7 @@ func _use_essence_active(d: Delver, place: int, aim: int) -> bool:
 	if not _cast(d, a, 0, aim):
 		return false
 	d.soul100 -= cost * 100
-	d.bar_cd[place] = int(a.get("cooldown", 0))
+	d.bar_cd[place] = int(a.get("cooldown", 0)) * (100 - cooldown_cut(d)) / 100
 	emit({"type": "active", "slot": d.slot, "id": String(a.get("id", "")), "aim": aim})
 	return true
 
@@ -3690,12 +3839,17 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 			keep = keep * int(taken[key]) / 100
 		elif not element and taken.has(damage_type):
 			keep = keep * int(taken[damage_type]) / 100   # by physical type (Cairn Hide)
+	keep = keep * (100 - int(d.relic_def("steady").get("taken_pct", 0))) / 100   # №2907: damage taken -5%
 	if keep != 100:
 		# Owned reductions never pass x0.5; a penalty (Cairn Hide's blunt +15%) applies as it stands.
 		amount = maxi(Combat.MIN_DAMAGE, amount * maxi(keep, 50) / 100)
 	# The fifth-hit floor, sealed rifts only: a heavy-class hit removes at least max HP / 5.
 	if sealed() and hit_class != "light":
 		amount = maxi(amount, (d.max_hp + 4) / 5)
+	# The quarter floor (The Margin Rule): while a reprieve is unspent, a heavy hit removes at least
+	# a quarter of max HP, rounded up.
+	if d.reprieve_ready() and hit_class != "light":
+		amount = maxi(amount, (d.max_hp + 3) / 4)
 	if d.guarding and Geo.angle_diff(d.aim, Geo.heading(d.x, d.y, from_x, from_y)) <= Delver.GUARD_FRONT \
 			and d.stamina100 >= Delver.GUARD_BLOCK_COST * 100:
 		d.blocked_hp += amount - maxi(1, amount / 2)
@@ -3707,6 +3861,7 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 	_lose_hp(d, amount, by_id, by_kind, false, {"dtype": damage_type, "class": hit_class})
 	if d.alive():
 		_stagger_delver(d, hit_class, from_x, from_y, push)
+		_burn_shards(d, hit_class)
 	return true
 
 
@@ -3725,7 +3880,7 @@ func _stagger_delver(d: Delver, hit_class: String, from_x: int, from_y: int, pus
 			d.heavy = false
 		emit({"type": "status", "target": d.slot, "status": "hitstun", "ticks": stun})
 	var px := int(Delver.HIT_PUSH.get(hit_class, 0)) if push < 0 else push
-	if px > 0:
+	if px > 0 and d.steady_relic_ticks == 0:
 		knock_back(d, Geo.heading(from_x, from_y, d.x, d.y), px)
 
 
@@ -3754,6 +3909,9 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool, 
 	hit.merge(extra)
 	emit(hit)
 	if d.hp > 0:
+		return
+	if not fixed and d.reprieve_ready():
+		_reprieve(d, by_kind)
 		return
 	d.hp = 0
 	d.state = Delver.ST_DEAD

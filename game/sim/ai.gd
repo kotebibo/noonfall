@@ -62,6 +62,8 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 		m.quiet_ticks -= 1
 	if m.back_off_cd > 0:
 		m.back_off_cd -= 1
+	if m.sealed_ticks > 0:
+		m.sealed_ticks -= 1
 	if m.target >= 0 and sim.delvers[m.target].alive():
 		m.last_x = sim.delvers[m.target].x
 		m.last_y = sim.delvers[m.target].y
@@ -165,6 +167,7 @@ static func _detect(sim: Sim, m: Monster) -> int:
 			aggro = int(m.def["aggro_wounded"])
 		if d.torch_lit:
 			aggro += TORCH_NOTICE_PX        # a lit torch is noticed 32 px sooner
+		aggro += int((d.relic_def("far_light").get("drawback", {}) as Dictionary).get("notice", 0))   # №4471
 		var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
 		var near := d2 <= CLOSE_NOTICE_PX * CLOSE_NOTICE_PX
 		if not near and (d2 > aggro * aggro or not sim.grid.clear_line(m.x, m.y, d.x, d.y)):
@@ -467,8 +470,8 @@ static func _engage_burrower(sim: Sim, m: Monster, d: Delver, d2: int, think: bo
 static func _engage_chaser(sim: Sim, m: Monster, d: Delver, d2: int, think: bool) -> void:
 	var atk := m.next_attack()
 	var start := int(atk.get("starts_within", m.def.get("hold", 20)))
-	if d2 <= start * start and sim.take_slot(m, d, atk):
-		_begin_intent(sim, m, m.pattern % m.attacks().size())
+	if not atk.is_empty() and d2 <= start * start and sim.take_slot(m, d, atk):
+		_begin_intent(sim, m, m.next_index())
 		return
 	var wait := start if d2 > start * start else start + SLOT_WAIT_PX
 	if d2 > wait * wait and not m.rooted():
@@ -499,8 +502,8 @@ static func _engage_kiter(sim: Sim, m: Monster, d: Delver, d2: int, think: bool)
 		return
 	var far := int(m.def.get("hold_max", 144))
 	var sight := sim.grid.clear_line(m.x, m.y, d.x, d.y)
-	if d2 <= far * far and sight and sim.take_slot(m, d, m.next_attack()):
-		_begin_intent(sim, m, m.pattern % m.attacks().size())
+	if d2 <= far * far and sight and not m.next_attack().is_empty() and sim.take_slot(m, d, m.next_attack()):
+		_begin_intent(sim, m, m.next_index())
 		return
 	if (d2 > far * far or not sight) and not m.rooted():
 		_walk_to(sim, m, d.x, d.y, m.move_speed(), think)
@@ -536,7 +539,7 @@ static func _engage_lunger(sim: Sim, m: Monster, d: Delver, d2: int, think: bool
 	var at := Geo.dist2_px(m.x, m.y, place[0], place[1]) <= AT_PLACE_PX * AT_PLACE_PX
 	if at and sim.take_slot(m, d, atk):
 		_face_target(sim, m)
-		_begin_intent(sim, m, m.pattern % m.attacks().size())
+		_begin_intent(sim, m, m.next_index())
 		return
 	if at and think:
 		m.ring = (m.ring + 1) % RING_PLACES       # circling: one place clockwise per think tick
@@ -574,7 +577,7 @@ static func _free_place(sim: Sim, m: Monster, d: Delver, ring_px: int) -> int:
 static func _begin_intent(sim: Sim, m: Monster, index: int) -> void:
 	m.attack_index = index
 	if index >= 0:
-		m.pattern = (m.pattern + 1) % m.attacks().size()
+		m.pattern = (index + 1) % m.attacks().size()
 	m.state = Monster.ST_INTENT
 	m.state_ticks = 0
 	if int(m.attack().get("intent", 6)) == 0:
