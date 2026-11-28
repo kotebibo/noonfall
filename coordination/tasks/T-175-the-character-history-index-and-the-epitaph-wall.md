@@ -11,11 +11,15 @@ depends: []
 
 ## Goal
 
-TODO: one or two sentences.
+Meets C5 as amended. An indexer follows the program's events (CharacterRolled to CharacterDied, and the pool events) into the database, so the server answers GET /api/characters/:asset/history and GET /api/epitaphs (dead characters by level, then recency, with cause, tick and input hash) without walking RPC history, and backfills by signature after a gap. This is the archive that public verifiability needs.
 
 ## Definition of done
 
-- [ ] TODO
+- [ ] After a restart the index catches up with no gap and no double row (on the fake and a local validator)
+- [ ] The epitaph wall lists every devnet death with its cause and input hash (with the deploy, T-011); the Noon Wall reads GET /api/epitaphs live (acceptance left from client T-108)
 
 ## Notes
 
+- Builds against C6's events (contract) with server/src/chain/fake.ts, whose transactions emit them; T-060 (net) is done.
+- Milestone M2. Design: Character Records, On-chain and Off-chain.
+- Moved from chain T-069 on 2026-11-29. Re-split for parallel work (2026-11-29): chain is the on-chain program only, net all of server/ (coordination/lanes.json; docs/CONTRACTS.md, parallel work amendment).
