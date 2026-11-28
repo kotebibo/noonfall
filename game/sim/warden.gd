@@ -67,6 +67,8 @@ static func _phase(m: Monster) -> Dictionary:
 static func _move(m: Monster, id: String) -> Dictionary:
 	var moves: Dictionary = m.def.get("moves", {})
 	var mv: Dictionary = moves.get(id, {"kind": "stalk"})
+	if not mv.has("id"):
+		mv["id"] = id              # for events: the move's id beside its kind
 	return mv
 
 
@@ -140,7 +142,7 @@ static func _begin(sim: Sim, m: Monster, mv: Dictionary) -> void:
 
 static func _warn(sim: Sim, m: Monster, mv: Dictionary, shape: String) -> void:
 	sim.emit({"type": "telegraph_start", "monster": m.id, "shape": shape, "ticks": int(mv.get("telegraph", 0)),
-			"attack": String(mv.get("kind", ""))})
+			"attack": String(mv.get("id", mv.get("kind", ""))), "kind": String(mv.get("kind", ""))})
 
 
 ## One tick of the move under way, `offset` ticks after it began.

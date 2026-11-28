@@ -45,6 +45,8 @@ const RING_W := 0
 const RING_E := 16
 ## Where a Tethered party stands in its start room: within 48 px of each other (Parties and Tether).
 const CLUSTER: Array = [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]]
+const SINGLE_PACK := 1000        # pack numbers of singles; room packs use their room's id
+const ROAM_PACK := 2000          # pack numbers of roaming packs
 
 
 ## Builds the floor from its seed. Returns {w, h (tiles), rooms: [{id, zone, cell: [col, row],
@@ -282,10 +284,95 @@ static func packs(built: Dictionary, f: Dictionary, floor_seed: PackedByteArray,
 			points -= _points(pick)
 		for kind: String in list:
 			for _k in Sim.pack_size(int(base.get(kind, 0)), players):
-				out.append({"kind": kind, "pack": int(r["id"]),
-						"x": (int(r["x"]) + 2 + spawns.below(int(r["w"]) - 4)) * Grid.TILE + Grid.TILE / 2,
-						"y": (int(r["y"]) + 2 + spawns.below(int(r["h"]) - 4)) * Grid.TILE + Grid.TILE / 2})
+				var at := _place(r, kind, spawns)
+				out.append({"kind": kind, "pack": int(r["id"]), "x": at[0], "y": at[1]})
+	# Singles (Floor 1's Slimes, "singly anywhere"): one in each listed region, in a room drawn
+	# from child(region seed, "single"): a zone's non-edge rooms, the centre's gates, the edge's.
+	var singles: Dictionary = f.get("singles", {})
+	var regions: Array = singles.get("regions", [])
+	for k in regions.size():
+		var region := String(regions[k])
+		var rooms: Array = []
+		for r: Dictionary in built["rooms"]:
+			if String(r["zone"]) != region or String(r["role"]) == "stele":
+				continue
+			if region != "centre" and region != "edge" and (built["zones"][region]["edge"] as Array).has(int(r["id"])):
+				continue
+			rooms.append(r)
+		if rooms.is_empty():
+			continue
+		var rng := Rng.stream(Seeds.child(Seeds.child(floor_seed, "zone:" + region), "single"), Rng.STREAM_SPAWNS)
+		var room: Dictionary = rooms[rng.below(rooms.size())]
+		var at := _place(room, String(singles["kind"]), rng)
+		out.append({"kind": String(singles["kind"]), "pack": SINGLE_PACK + k, "x": at[0], "y": at[1]})
 	return out
+
+
+## A monster's spawn point in a room, in pixels: a tile at least 2 inside it; an ambusher on the
+## room's edge tiles, beside the rock it hides against (Family - Fey).
+static func _place(r: Dictionary, kind: String, rng: Rng) -> Array[int]:
+	var tx := int(r["x"]) + 2 + rng.below(int(r["w"]) - 4)
+	var ty := int(r["y"]) + 2 + rng.below(int(r["h"]) - 4)
+	if String(Content.monster(kind).get("behaviour", "")) == "ambusher":
+		match rng.below(4):
+			0:
+				ty = int(r["y"])
+			1:
+				tx = int(r["x"]) + int(r["w"]) - 1
+			2:
+				ty = int(r["y"]) + int(r["h"]) - 1
+			_:
+				tx = int(r["x"])
+	return [tx * Grid.TILE + Grid.TILE / 2, ty * Grid.TILE + Grid.TILE / 2]
+
+
+## The floor's traps (Hazards): rooms / 3 + floor / 2 in each zone, of the kinds its row lists, and
+## in the outer edge of its own list; each in a room (a zone's non-edge rooms; the edge's rooms) and
+## on a tile at least 2 inside it, all drawn from child(region seed, "traps"). Returns [{kind, tx,
+## ty, room}] in region order.
+static func traps(built: Dictionary, f: Dictionary, floor_seed: PackedByteArray) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var defs: Dictionary = f.get("zones", {})
+	var regions: Array = []
+	for z in ZONES:
+		regions.append([z, (defs.get(z, {}) as Dictionary).get("traps", [])])
+	regions.append(["edge", f.get("edge_traps", [])])
+	for entry: Array in regions:
+		var region := String(entry[0])
+		var kinds: Array = entry[1]
+		if kinds.is_empty():
+			continue
+		var rooms: Array = []
+		for r: Dictionary in built["rooms"]:
+			if String(r["zone"]) != region:
+				continue
+			if region != "edge" and (built["zones"][region]["edge"] as Array).has(int(r["id"])):
+				continue
+			rooms.append(r)
+		if rooms.is_empty():
+			continue
+		var count := (rooms.size() + (built["zones"][region]["edge"] as Array).size() if region != "edge" else rooms.size()) / 3 \
+				+ int(f.get("number", 1)) / 2
+		var rng := Rng.stream(Seeds.child(Seeds.child(floor_seed, "zone:" + region), "traps"), Rng.STREAM_LAYOUT)
+		for _k in count:
+			var room: Dictionary = rooms[rng.below(rooms.size())]
+			var kind := String(kinds[rng.below(kinds.size())])
+			out.append({"kind": kind, "room": int(room["id"]), "tx": int(room["x"]) + 2 + rng.below(int(room["w"]) - 4),
+					"ty": int(room["y"]) + 2 + rng.below(int(room["h"]) - 4)})
+	return out
+
+
+## A zone's roaming route (Monster Behaviours, Hazards): its rooms in an order drawn from
+## child(zone seed, "roam"), and that stream, which later draws each member's kind.
+static func roam_route(built: Dictionary, floor_seed: PackedByteArray, zone: String) -> Array:
+	var rng := Rng.stream(Seeds.child(Seeds.child(floor_seed, "zone:" + zone), "roam"), Rng.STREAM_SPAWNS)
+	var route: Array = (built["zones"][zone]["rooms"] as Array).duplicate()
+	for k in range(route.size() - 1, 0, -1):
+		var j := rng.below(k + 1)
+		var t: int = route[k]
+		route[k] = route[j]
+		route[j] = t
+	return [route, rng]
 
 
 ## A monster's pack points (Monster Grades): 2 unless its row says otherwise.

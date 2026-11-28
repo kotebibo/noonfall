@@ -1,0 +1,664 @@
+// The character side of the chain hooks (contracts C5, C6, C9, C10, C11): reading characters,
+// the transactions a wallet signs for its roll, class and training, the reveal crank, the check
+// a room makes before it seats a character, and the descent calls around a run.
+//
+// Everything reaches the chain through a ChainAdapter, so the same code runs against a cluster
+// and against the fake chain of the tests.
+
+import { PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
+import type { Sheet } from "../net/sheets.ts";
+import { ChainTxError, isProgramError, type ChainAdapter } from "./adapter.ts";
+import { catalogue, type Catalogue } from "./catalogue.ts";
+import {
+  abandonDescentIx,
+  beginDescentIx,
+  chooseClassIx,
+  postClearIx,
+  recommitCharacterIx,
+  recordDescentIx,
+  revealCharacterIx,
+  rollCharacterIx,
+  setMaxClassIx,
+  trainIx,
+} from "./instructions.ts";
+import {
+  BAND_BEST_GRADE,
+  BAND_ENTRY_LEVEL,
+  BAND_LEVEL_CAP,
+  CHARACTER_SIZE,
+  CHARACTER_STATE_OFFSET,
+  MAX_CLASS,
+  MIN_MAX_CLASS,
+  NAME_BYTES,
+  REVEAL_COMPUTE_UNITS,
+  STATE,
+  accountDiscriminator,
+  assetAddress,
+  characterAddress,
+  configAddress,
+  decodeAccount,
+  descentIdOf,
+  featuresOfConfig,
+  memberAddress,
+  parseKey,
+  poolAddress,
+  walletRecordAddress,
+  type Decoded,
+  type ProgramFeatures,
+} from "./layout.ts";
+import { buildDescentRecord, type DelverResult } from "./records.ts";
+import { characterView, decodeCharacter, decodeWalletRecord, sheetOf, stateName, type CharacterAccount } from "./sheet.ts";
+
+/** A refusal with its HTTP status; the net lane reads `status` (ChainError has the same shape). */
+export class ChainRefusal extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** The largest transaction the cluster takes, in bytes. */
+export const PACKET_BYTES = 1232;
+
+/** What the relay asks for before `start` (net's DescentLock). */
+export interface DescentLock {
+  runId: string;
+  rift: number;
+  poolId?: string;
+  practice?: boolean;
+  characters: string[];
+}
+
+/** What the verifier hands over for a verified or rejected run (net's VerifiedRun). */
+export interface RunForChain {
+  runId: string;
+  room?: string;
+  ranks: boolean;
+  practice: boolean;
+  poolId?: string;
+  rift: number;
+  players: { slot: number; character: string; wallet: string; name?: string }[];
+  sheets?: Sheet[];
+  outcome: string;
+  ticks: number;
+  clearTick: number;
+  deaths: number;
+  inputHash: string;
+  stateHash: string;
+  delvers?: unknown[];
+  items?: unknown[];
+}
+
+/** What the verifier hands over for a void run (net's VoidRun). */
+export interface VoidRunForChain {
+  runId: string;
+  practice: boolean;
+  poolId?: string;
+  rift?: number;
+  players: { slot: number; character: string; wallet?: string }[];
+  reason?: string;
+}
+
+export interface CharacterServiceOptions {
+  catalogue?: Catalogue;
+  /**
+   * The build of the program on the cluster. Default: read from its Config (the class gate and the
+   * treasury are appended fields), with the core-asset build when NOONFALL_CORE_ASSET=1 (a build
+   * flag the Config does not show); the fake chain says which build it runs.
+   */
+  features?: ProgramFeatures;
+  /** How long a reveal call keeps trying while the slot is not yet there. 0 tries once. */
+  revealWaitMs?: number;
+  /** Logs what a record left out and what the sweep did. */
+  log?: (message: string) => void;
+}
+
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+type RevealAttempt =
+  | { kind: "revealed"; tx: string }
+  | { kind: "recommitted" | "waiting" | "alreadyRevealed" };
+
+function key(text: unknown, what: string): PublicKey {
+  const parsed = parseKey(text);
+  if (!parsed) throw new ChainRefusal(400, `${what} is not a base58 address`);
+  return parsed;
+}
+
+/** A refusal for what the program said, or a 503 for a cluster that could not be reached. */
+function refusalOf(err: unknown, what: string): ChainRefusal {
+  if (err instanceof ChainRefusal) return err;
+  if (err instanceof ChainTxError && err.errorName) return new ChainRefusal(409, `${what}: the program refused it (${err.errorName})`);
+  return new ChainRefusal(503, `${what}: the chain could not be reached (${(err as Error).message})`);
+}
+
+export class CharacterService {
+  readonly adapter: ChainAdapter;
+  readonly cat: Catalogue;
+  #revealWaitMs: number;
+  #log: (message: string) => void;
+  #reveals = new Map<string, Promise<{ state: string; tx: string | null }>>();
+  #revealAttempts = new Map<string, Promise<RevealAttempt>>();
+  #sweeping = false;
+  #crank?: ReturnType<typeof setInterval>;
+  #features?: ProgramFeatures;
+
+  constructor(adapter: ChainAdapter, options: CharacterServiceOptions = {}) {
+    this.adapter = adapter;
+    this.#features = options.features ?? (adapter as { features?: ProgramFeatures }).features;
+    this.cat = options.catalogue ?? catalogue();
+    this.#revealWaitMs = options.revealWaitMs ?? 6_000;
+    this.#log = options.log ?? ((message) => console.log(`chain: ${message}`));
+  }
+
+  get programId(): PublicKey {
+    return this.adapter.programId;
+  }
+
+  // ------------------------------------------------------------ the program's build and Config
+
+  /** The program's Config, decoded (fields a build lacks read as zero), or a 503 refusal. */
+  async config(): Promise<Decoded> {
+    const data = await this.adapter.getAccount(configAddress(this.programId)).catch((err) => {
+      throw refusalOf(err, "reading the program's Config");
+    });
+    if (!data) throw new ChainRefusal(503, "the program has no Config: it was never initialized");
+    this.#features ??= featuresOfConfig(data, process.env.NOONFALL_CORE_ASSET === "1");
+    return decodeAccount("Config", data);
+  }
+
+  /** Which build of the program the cluster runs (see ProgramFeatures), read once. */
+  async features(): Promise<ProgramFeatures> {
+    if (!this.#features) await this.config();
+    return this.#features!;
+  }
+
+  /** The highest class choose_class takes now: Config.max_class with the class gate (CR-003), every class without it. */
+  async maxClass(): Promise<number> {
+    if (!(await this.features()).classGate) return MAX_CLASS;
+    const n = (await this.config()).max_class as number;
+    return n >= MIN_MAX_CLASS && n <= MAX_CLASS ? n : MIN_MAX_CLASS;
+  }
+
+  /** `set_max_class` (CR-003, authority only): classes 1 to `n` (3 to 5) may be chosen from now on. */
+  async setMaxClass(n: number): Promise<string> {
+    if (!Number.isInteger(n) || n < MIN_MAX_CLASS || n > MAX_CLASS) throw new ChainRefusal(400, `the class gate is ${MIN_MAX_CLASS} to ${MAX_CLASS}`);
+    if (!(await this.features()).classGate) throw new ChainRefusal(409, "this build of the program has no class gate");
+    return this.adapter.send([setMaxClassIx(this.programId, this.adapter.authority, n)]).catch((err) => {
+      throw refusalOf(err, "set_max_class");
+    });
+  }
+
+  // ------------------------------------------------------------ reads
+
+  async account(asset: PublicKey): Promise<CharacterAccount | null> {
+    const data = await this.adapter.getAccount(characterAddress(this.programId, asset));
+    if (!data || data.length !== CHARACTER_SIZE) return null;
+    const account = decodeCharacter(data);
+    return account.asset.equals(asset) ? account : null;
+  }
+
+  async accounts(assets: PublicKey[]): Promise<(CharacterAccount | null)[]> {
+    const data = await this.adapter.getAccounts(assets.map((a) => characterAddress(this.programId, a)));
+    return data.map((d, i) => {
+      if (!d || d.length !== CHARACTER_SIZE) return null;
+      const account = decodeCharacter(d);
+      return account.asset.equals(assets[i]) ? account : null;
+    });
+  }
+
+  async mustAccount(asset: PublicKey): Promise<CharacterAccount> {
+    const account = await this.account(asset).catch((err) => {
+      throw refusalOf(err, "reading the character");
+    });
+    if (!account) throw new ChainRefusal(404, "no such character");
+    return account;
+  }
+
+  /** `GET /api/wallets/:wallet`. */
+  async walletView(walletText: string): Promise<Decoded> {
+    const wallet = key(walletText, "the wallet");
+    const data = await this.adapter.getAccount(walletRecordAddress(this.programId, wallet));
+    if (!data) return { wallet: wallet.toBase58(), living: null, characters: [], deaths: 0 };
+    const record = decodeWalletRecord(data);
+    const characters = Array.from({ length: record.characters }, (_, i) => assetAddress(this.programId, wallet, i).toBase58());
+    return {
+      wallet: wallet.toBase58(),
+      living: record.living.equals(PublicKey.default) ? null : record.living.toBase58(),
+      characters,
+      deaths: record.deaths,
+    };
+  }
+
+  /** `GET /api/characters/:asset`. */
+  async view(assetText: string): Promise<Decoded> {
+    return characterView(await this.mustAccount(key(assetText, "the asset")), this.cat);
+  }
+
+  // ------------------------------------------------------------ transactions a wallet signs
+
+  async #unsigned(feePayer: PublicKey, ix: TransactionInstruction): Promise<string> {
+    const tx = new Transaction({ feePayer, recentBlockhash: await this.adapter.recentBlockhash() }).add(ix);
+    return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
+  }
+
+  /** `POST /api/characters/roll`: the roll for the wallet to sign, and the asset it will create. */
+  async rollTransaction(walletText: unknown): Promise<{ transaction: string; asset: string }> {
+    const wallet = key(walletText, "wallet");
+    const data = await this.adapter.getAccount(walletRecordAddress(this.programId, wallet));
+    const record = data ? decodeWalletRecord(data) : undefined;
+    if (record && !record.living.equals(PublicKey.default)) throw new ChainRefusal(409, "this wallet already has a living character");
+    const { ix, asset } = rollCharacterIx(this.programId, wallet, record?.characters ?? 0, await this.features());
+    return { transaction: await this.#unsigned(wallet, ix), asset: asset.toBase58() };
+  }
+
+  /** `POST /api/characters/:asset/class`: `choose_class` for the owner to sign. */
+  async classTransaction(assetText: string, body: Decoded): Promise<{ transaction: string }> {
+    const asset = key(assetText, "the asset");
+    const cls = typeof body.class === "string" ? this.cat.classById.get(body.class) : undefined;
+    if (!cls) throw new ChainRefusal(400, "class must be a class id of classes.json");
+    if (cls.number < 1 || cls.number > (await this.maxClass())) throw new ChainRefusal(400, `the ${cls.name} is not open yet: the program takes classes 1 to ${await this.maxClass()}`);
+    const name = encodeName(body.name);
+    const look = body.look;
+    if (typeof look !== "number" || !Number.isInteger(look) || look < 0 || look > 3) throw new ChainRefusal(400, "look must be 0 to 3");
+    const account = await this.mustAccount(asset);
+    if (account.state !== STATE.dealt) throw new ChainRefusal(409, `the class is chosen once, right after the deal; this character is ${stateName(account)}`);
+    return { transaction: await this.#unsigned(account.owner, chooseClassIx(this.programId, account.owner, asset, cls.number, name, look, await this.features())) };
+  }
+
+  /** `POST /api/characters/:asset/train`: `train` for the owner to sign. */
+  async trainTransaction(assetText: string, body: Decoded): Promise<{ transaction: string }> {
+    const asset = key(assetText, "the asset");
+    const spendIn = body.spend;
+    if (!spendIn || typeof spendIn !== "object" || Array.isArray(spendIn)) throw new ChainRefusal(400, 'spend must be an object of stat codes and points, as {"BON": 3}');
+    const spend: { stat: number; points: number }[] = [];
+    for (const [code, points] of Object.entries(spendIn as Record<string, unknown>)) {
+      const stat = this.cat.statByCode.get(code);
+      if (!stat) throw new ChainRefusal(400, `${code} is not a stat code`);
+      if (typeof points !== "number" || !Number.isInteger(points) || points < 1 || points > 255) throw new ChainRefusal(400, `${code}: points are a whole number from 1 to 255`);
+      spend.push({ stat: stat.index, points });
+    }
+    if (spend.length === 0) throw new ChainRefusal(400, "spend names no stat");
+    spend.sort((a, b) => a.stat - b.stat);
+    const account = await this.mustAccount(asset);
+    if (account.state === STATE.descent) throw new ChainRefusal(409, "this character is in a descent; training waits for its return");
+    if (account.state !== STATE.alive) throw new ChainRefusal(409, `only a living character trains; this one is ${stateName(account)}`);
+    const race = this.cat.races.get(account.race);
+    let cost = 0;
+    for (const { stat, points } of spend) {
+      const def = this.cat.stats[stat];
+      cost += points * def.bp;
+      const ceiling = race?.ceilings[def.code] ?? 255;
+      if (account.stats[stat] + points > ceiling) throw new ChainRefusal(409, `${def.code} would pass the ${race?.name ?? "race"} ceiling of ${ceiling}`);
+    }
+    if (cost > account.training_unspent) throw new ChainRefusal(409, `this costs ${cost} bp and ${account.training_unspent} bp are unspent`);
+    return { transaction: await this.#unsigned(account.owner, trainIx(this.programId, account.owner, asset, spend)) };
+  }
+
+  // ------------------------------------------------------------ the reveal crank
+
+  /**
+   * `POST /api/characters/:asset/reveal`: sends `reveal_character` as fee payer. While the slot
+   * it needs is not there yet, it keeps trying for a few seconds; a roll whose window has passed
+   * is re-committed first. Answers with the state after it.
+   */
+  async reveal(assetText: string): Promise<{ state: string; tx: string | null }> {
+    const asset = key(assetText, "the asset");
+    const id = asset.toBase58();
+    const running = this.#reveals.get(id);
+    if (running) return running;
+    const attempt = this.#reveal(asset, this.#revealWaitMs).finally(() => this.#reveals.delete(id));
+    this.#reveals.set(id, attempt);
+    return attempt;
+  }
+
+  async #reveal(asset: PublicKey, waitMs: number): Promise<{ state: string; tx: string | null }> {
+    const account = await this.mustAccount(asset);
+    if (account.state !== STATE.rolled) return { state: stateName(account), tx: null };
+    const deadline = Date.now() + waitMs;
+    for (;;) {
+      const attempt = await this.#attemptReveal(asset);
+      if (attempt.kind === "revealed") return { state: "dealt", tx: attempt.tx };
+      if (attempt.kind === "alreadyRevealed") {
+        const now = await this.account(asset);
+        return { state: now ? stateName(now) : "rolled", tx: null };
+      }
+      if (Date.now() >= deadline) return { state: "rolled", tx: null };
+      await sleep(400);
+    }
+  }
+
+  /** Share the pending transaction work between the HTTP caller and the sweep. */
+  #attemptReveal(asset: PublicKey): Promise<RevealAttempt> {
+    const id = asset.toBase58();
+    const running = this.#revealAttempts.get(id);
+    if (running) return running;
+    const attempt = this.#submitReveal(asset).finally(() => this.#revealAttempts.delete(id));
+    this.#revealAttempts.set(id, attempt);
+    return attempt;
+  }
+
+  async #submitReveal(asset: PublicKey): Promise<RevealAttempt> {
+    const id = asset.toBase58();
+    try {
+      const tx = await this.adapter.send([revealCharacterIx(this.programId, this.adapter.authority, asset)], { computeUnits: REVEAL_COMPUTE_UNITS });
+      this.#log(`revealed ${id} in ${tx}`);
+      return { kind: "revealed", tx };
+    } catch (err) {
+      if (isProgramError(err, "NotRolled")) return { kind: "alreadyRevealed" };
+      if (isProgramError(err, "RevealTooEarly")) return { kind: "waiting" };
+      if (!isProgramError(err, "RevealExpired")) throw refusalOf(err, "the reveal");
+    }
+
+    try {
+      await this.adapter.send([recommitCharacterIx(this.programId, this.adapter.authority, asset)]);
+      this.#log(`re-committed ${id}: its reveal window had passed`);
+      return { kind: "recommitted" };
+    } catch (err) {
+      if (isProgramError(err, "NotRolled")) return { kind: "alreadyRevealed" };
+      if (isProgramError(err, "NotExpired")) return { kind: "waiting" };
+      throw refusalOf(err, "recommitting the roll");
+    }
+  }
+
+  /**
+   * The sweep (every 10 s): every character still rolled is revealed, or re-committed when its
+   * window has passed. Returns what it did.
+   */
+  async sweep(): Promise<{ revealed: string[]; recommitted: string[]; waiting: string[] }> {
+    const done = { revealed: [] as string[], recommitted: [] as string[], waiting: [] as string[] };
+    if (this.#sweeping) return done;
+    this.#sweeping = true;
+    try {
+      const rolled = await this.adapter.programAccounts(CHARACTER_SIZE, [
+        { offset: 0, bytes: accountDiscriminator("Character") },
+        { offset: CHARACTER_STATE_OFFSET, bytes: Buffer.from([STATE.rolled]) },
+      ]);
+      for (const { data } of rolled) {
+        let account: CharacterAccount;
+        try {
+          account = decodeCharacter(data);
+        } catch {
+          continue;
+        }
+        const asset = account.asset;
+        const id = asset.toBase58();
+        if (this.#reveals.has(id)) continue;
+        try {
+          const attempt = await this.#attemptReveal(asset);
+          if (attempt.kind === "revealed") done.revealed.push(id);
+          else if (attempt.kind === "recommitted") done.recommitted.push(id);
+          else if (attempt.kind === "waiting") done.waiting.push(id);
+        } catch (err) {
+          this.#log(`could not reveal ${id}: ${(err as Error).message}`);
+        }
+      }
+    } finally {
+      this.#sweeping = false;
+    }
+    return done;
+  }
+
+  /** Starts the 10-second sweep. The timer does not keep the process alive. */
+  startCrank(intervalMs = 10_000): void {
+    if (this.#crank) return;
+    this.#crank = setInterval(() => void this.sweep().catch((err) => this.#log(`the sweep failed: ${(err as Error).message}`)), intervalMs);
+    this.#crank.unref();
+  }
+
+  stopCrank(): void {
+    if (this.#crank) clearInterval(this.#crank);
+    this.#crank = undefined;
+  }
+
+  // ------------------------------------------------------------ rooms and descents
+
+  /**
+   * The check a room makes before it seats a character (C5): the view when `wallet` owns a
+   * living character outside any descent, in `band` when one is given. Throws a refusal with its
+   * HTTP status otherwise: 404 no such character, 403 another wallet's, 409 not playable now.
+   */
+  async checkCharacter(walletText: string, assetText: string, band?: number): Promise<Decoded> {
+    const wallet = key(walletText, "the wallet");
+    const account = await this.mustAccount(key(assetText, "the character"));
+    if (!account.owner.equals(wallet)) throw new ChainRefusal(403, "this wallet does not own that character");
+    this.#playable(account);
+    if (band !== undefined) this.#inBand(account, band);
+    return characterView(account, this.cat);
+  }
+
+  #playable(account: CharacterAccount): void {
+    if (account.state === STATE.descent) throw new ChainRefusal(409, "this character is already in a descent");
+    if (account.state === STATE.dead) throw new ChainRefusal(409, "this character has fallen");
+    if (account.state !== STATE.alive) throw new ChainRefusal(409, `this character is ${stateName(account)}: it plays once its class is chosen`);
+  }
+
+  #inBand(account: CharacterAccount, band: number): void {
+    const b = band - 1;
+    if (!(b >= 0 && b < BAND_ENTRY_LEVEL.length)) throw new ChainRefusal(400, `band ${band} does not exist`);
+    if (account.level < BAND_ENTRY_LEVEL[b]) throw new ChainRefusal(409, `band ${band} starts at level ${BAND_ENTRY_LEVEL[b]}; this character is level ${account.level}`);
+    if (account.level > BAND_LEVEL_CAP[b]) throw new ChainRefusal(409, `band ${band} ends at level ${BAND_LEVEL_CAP[b]}; this character is level ${account.level}`);
+    if (account.essences.some((e) => e.id !== 0 && e.rated < BAND_BEST_GRADE[b])) throw new ChainRefusal(409, `an essence is above band ${band}'s best grade ${BAND_BEST_GRADE[b]}`);
+  }
+
+  /** The party a character's owner entered in a pool, from its Membership. */
+  async #partyOf(poolId: bigint, owner: PublicKey): Promise<{ pool: PublicKey; party: PublicKey; partyEntry: Decoded; poolAccount: Decoded; membership: Decoded }> {
+    const pool = poolAddress(this.programId, poolId);
+    const [poolData, memberData] = await this.adapter.getAccounts([pool, memberAddress(this.programId, pool, owner)]);
+    if (!poolData) throw new ChainRefusal(404, `pool ${poolId} does not exist`);
+    if (!memberData) throw new ChainRefusal(409, `${owner.toBase58()} has not entered pool ${poolId}`);
+    const membership = decodeAccount("Membership", memberData);
+    const partyData = await this.adapter.getAccount(membership.party);
+    if (!partyData) throw new ChainRefusal(409, "the party of this entry does not exist");
+    return { pool, party: membership.party, partyEntry: decodeAccount("PartyEntry", partyData), poolAccount: decodeAccount("RiftPool", poolData), membership };
+  }
+
+  /**
+   * Before `start` (C4, C5): locks every character with `begin_descent` in one transaction, so
+   * they are all locked or none is, and returns the sheets read after the lock, in slot order.
+   * A character already locked by this same run (a retry) is not locked again.
+   */
+  async beginDescent(lock: DescentLock): Promise<Sheet[]> {
+    const assets = lock.characters.map((c, slot) => key(c, `the character of slot ${slot}`));
+    const read = async () => {
+      const found = await this.accounts(assets).catch((err) => {
+        throw refusalOf(err, "reading the characters");
+      });
+      return found.map((account, slot) => {
+        if (!account) throw new ChainRefusal(409, `the character of slot ${slot} does not exist`);
+        return account;
+      });
+    };
+    const before = await read();
+    if (lock.practice) return before.map((account) => sheetOf(account, this.cat));
+    const descentId = descentIdOf(lock.runId);
+    const attempts: { pool: PublicKey; party: PublicKey; membership: PublicKey }[] = [];
+    if (lock.poolId !== undefined) {
+      const poolId = BigInt(lock.poolId);
+      const { pool, party, poolAccount, partyEntry, membership: firstMember } = await this.#partyOf(poolId, before[0].owner);
+      if (poolAccount.rift_id !== lock.rift) throw new ChainRefusal(409, `pool ${poolId} is for rift ${poolAccount.rift_id}, not ${lock.rift}`);
+      const membershipKeys = before.map((account) => memberAddress(this.programId, pool, account.owner));
+      const otherMembers = before.length > 1 ? await this.adapter.getAccounts(membershipKeys.slice(1)) : [];
+      for (const [slot, account] of before.entries()) {
+        const data = otherMembers[slot - 1];
+        const member = slot === 0 ? firstMember : data && decodeAccount("Membership", data);
+        if (!member || !member.party.equals(party) || !member.character.equals(account.asset) ||
+            member.index >= partyEntry.member_count || !partyEntry.characters[member.index].equals(account.asset)) {
+          throw new ChainRefusal(409, `the character of slot ${slot} is not in this party's entry`);
+        }
+        const membership = membershipKeys[slot];
+        const retry = account.state === STATE.descent && account.descent_id === descentId;
+        if (!retry && account.descents !== member.descents_at_entry + member.recorded_pool_descents) {
+          this.#inBand(account, poolAccount.band);
+        }
+        attempts.push({ pool, party, membership });
+      }
+    }
+    const instructions: TransactionInstruction[] = [];
+    for (const [slot, account] of before.entries()) {
+      if (account.state === STATE.descent && account.descent_id === descentId) {
+        if (!new PublicKey(account.reserved).equals(attempts[slot]?.membership ?? PublicKey.default)) {
+          throw new ChainRefusal(409, `slot ${slot} is locked for another membership`);
+        }
+        continue;
+      }
+      try {
+        this.#playable(account);
+      } catch (err) {
+        throw new ChainRefusal((err as ChainRefusal).status, `slot ${slot}: ${(err as Error).message}`);
+      }
+      instructions.push(beginDescentIx(this.programId, this.adapter.authority, account.asset, descentId, attempts[slot]));
+    }
+    if (instructions.length > 0) {
+      await this.adapter.send(instructions).catch((err) => {
+        throw refusalOf(err, "locking the party");
+      });
+    }
+    const after = await read();
+    return after.map((account, slot) => {
+      if (account.state !== STATE.descent || account.descent_id !== descentId ||
+          !new PublicKey(account.reserved).equals(attempts[slot]?.membership ?? PublicKey.default)) {
+        throw new ChainRefusal(503, `slot ${slot} did not lock`);
+      }
+      return sheetOf(account, this.cat);
+    });
+  }
+
+  /**
+   * After the verdict of a verified or rejected run (C5, C11): `post_clear` for a pool run that
+   * ranks, then `record_descent` for every delver still locked by this run. A character this run
+   * no longer holds (recorded or abandoned already) is skipped, which makes a retry safe. The
+   * clear goes in one transaction with slot 0's record, so once it has landed slot 0 is no
+   * longer locked and a retry never posts the clear twice. A delver the re-run did not report is
+   * abandoned: nothing gained, nothing lost.
+   *
+   * `clear` builds the `post_clear` instruction (pools.ts); it is called only while slot 0 is
+   * still locked by this run.
+   */
+  async onRunVerified(run: RunForChain, clear?: () => Promise<TransactionInstruction | undefined>): Promise<string[]> {
+    if (run.practice) return [];
+    const descentId = descentIdOf(run.runId);
+    const players = [...run.players].sort((a, b) => a.slot - b.slot);
+    const assets = players.map((p) => key(p.character, `the character of slot ${p.slot}`));
+    const accounts = await this.accounts(assets).catch((err) => {
+      throw refusalOf(err, "reading the characters");
+    });
+    const delvers = new Map<number, DelverResult>();
+    for (const d of (run.delvers ?? []) as DelverResult[]) if (d && typeof d === "object" && Number.isInteger(d.slot)) delvers.set(d.slot, d);
+    const steps: TransactionInstruction[] = [];
+    let partner: TransactionInstruction | undefined;
+    for (const [i, player] of players.entries()) {
+      const account = accounts[i];
+      if (!account || account.state !== STATE.descent || account.descent_id !== descentId) continue;
+      const delver = delvers.get(player.slot);
+      let step: TransactionInstruction;
+      if (!delver || (delver.asset !== undefined && delver.asset !== player.character)) {
+        this.#log(`run ${run.runId}: no result for slot ${player.slot}; abandoning its descent so nothing changes`);
+        step = abandonDescentIx(this.programId, this.adapter.authority, account.asset);
+      } else {
+        const { record, dropped } = buildDescentRecord(run.runId, run.inputHash, run.rift, delver, account, this.cat);
+        for (const why of dropped) this.#log(`run ${run.runId} slot ${player.slot}: ${why}`);
+        const membership = new PublicKey(account.reserved);
+        step = recordDescentIx(this.programId, this.adapter.authority, account.asset, account.owner, record,
+          membership.equals(PublicKey.default) ? undefined : membership, await this.features(), account.descents);
+      }
+      if (i === 0) partner = step;
+      steps.push(step);
+    }
+    const signatures: string[] = [];
+    let rest = steps;
+    const clearIx = partner && clear ? await clear() : undefined;
+    if (partner && clearIx) {
+      signatures.push(await this.adapter.send([clearIx, partner]));
+      rest = steps.filter((ix) => ix !== partner);
+    }
+    for (const batch of this.pack(rest)) signatures.push(await this.adapter.send(batch));
+    return signatures;
+  }
+
+  /**
+   * The `post_clear` of a pool run that ranks (C5, C6): the clear tick as `ticks`, the party's
+   * next attempt number, the run's hashes and its descent id. Undefined, with a log line, when the
+   * run does not rank or the program would refuse the clear (a party that never filled, three
+   * clears posted, the posting window over): the records are written either way.
+   */
+  async clearInstruction(run: RunForChain): Promise<TransactionInstruction | undefined> {
+    if (!run.ranks || run.poolId === undefined || run.outcome !== "clear" || !(run.clearTick > 0)) return undefined;
+    const poolId = BigInt(run.poolId);
+    const slot0 = [...run.players].sort((a, b) => a.slot - b.slot)[0];
+    const account = slot0 ? await this.account(key(slot0.character, "the character of slot 0")) : null;
+    if (!account) return undefined;
+    const skip = (why: string) => {
+      this.#log(`run ${run.runId}: no clear posted to pool ${poolId}: ${why}`);
+      return undefined;
+    };
+    const pool = poolAddress(this.programId, poolId);
+    if (!new PublicKey(account.reserved).equals(memberAddress(this.programId, pool, account.owner))) {
+      return skip("the descent is not locked to this pool");
+    }
+    const { partyEntry, poolAccount } = await this.#partyOf(poolId, account.owner);
+    if (partyEntry.member_count !== poolAccount.party_size) return skip("the party never filled");
+    if (partyEntry.clears >= 3) return skip("the party has three clears posted");
+    const now = await this.adapter.now();
+    if (BigInt(now) >= poolAccount.closes_ts + 600n || poolAccount.paid_lamports > 0n) return skip("the posting window is over");
+    return postClearIx(this.programId, this.adapter.authority, poolId, partyEntry.party_id, {
+      ticks: run.clearTick,
+      deaths: Math.min(255, Math.max(0, run.deaths)),
+      attempt: partyEntry.clears + 1,
+      input_hash: Buffer.from(run.inputHash, "hex"),
+      state_hash: Buffer.from(run.stateHash, "hex"),
+      descent_id: descentIdOf(run.runId),
+    });
+  }
+
+  /** For a void run (C5): `abandon_descent` for every character this run still holds. */
+  async onRunVoid(run: VoidRunForChain): Promise<string[]> {
+    if (run.practice) return [];
+    const descentId = descentIdOf(run.runId);
+    const assets = run.players.map((p) => parseKey(p.character)).filter((a): a is PublicKey => !!a);
+    const accounts = await this.accounts(assets);
+    const steps = accounts.flatMap((account) =>
+      account && account.state === STATE.descent && account.descent_id === descentId ? [abandonDescentIx(this.programId, this.adapter.authority, account.asset)] : [],
+    );
+    const signatures: string[] = [];
+    for (const batch of this.pack(steps)) signatures.push(await this.adapter.send(batch));
+    return signatures;
+  }
+
+  /** Splits instructions into transactions the authority can send, each under the packet size. */
+  pack(instructions: TransactionInstruction[]): TransactionInstruction[][] {
+    const batches: TransactionInstruction[][] = [];
+    let current: TransactionInstruction[] = [];
+    for (const ix of instructions) {
+      if (current.length > 0 && transactionSize(this.adapter.authority, [...current, ix]) > PACKET_BYTES) {
+        batches.push(current);
+        current = [];
+      }
+      current.push(ix);
+    }
+    if (current.length > 0) batches.push(current);
+    return batches;
+  }
+}
+
+/** The serialized size of a transaction the authority alone signs. */
+export function transactionSize(feePayer: PublicKey, instructions: TransactionInstruction[]): number {
+  const tx = new Transaction({ feePayer, recentBlockhash: PublicKey.default.toBase58() }).add(...instructions);
+  const message = tx.compileMessage();
+  const signers = message.header.numRequiredSignatures;
+  return 1 + 64 * signers + message.serialize().length;
+}
+
+/** The 24 name bytes `choose_class` takes: 1 to 24 bytes of UTF-8, no control character. */
+export function encodeName(name: unknown): Buffer {
+  if (typeof name !== "string") throw new ChainRefusal(400, "name is required");
+  const trimmed = name.trim();
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(trimmed)) throw new ChainRefusal(400, "a name holds no control character");
+  const bytes = Buffer.from(trimmed, "utf8");
+  if (bytes.length < 1 || bytes.length > NAME_BYTES) throw new ChainRefusal(400, `a name is 1 to ${NAME_BYTES} bytes of UTF-8`);
+  const out = Buffer.alloc(NAME_BYTES);
+  bytes.copy(out);
+  return out;
+}

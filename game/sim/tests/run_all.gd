@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "a724c7d41e71ccbdcbbd6809541dbd78e669f27da0a07254092b69343e25a2d2"
+const GOLDEN_HASH := "f430f196abc780ef4854741c5f79c232dc1665c8d24ed4f911fd216e1a51f3cd"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -44,7 +44,8 @@ func _init() -> void:
 		"hoarfang_phases", "hoarfang_charge", "hoarfang_icefall", "hoarfang_howl", "hoarfang_enrage",
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
-		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs",
+		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -482,7 +483,7 @@ func _test_descent_results() -> void:
 	var res := sim.result()
 	_eq(String(res["outcome"]), "running", "a new run is running")
 	_eq(res["items"], [], "no mintable items in the slice yet")
-	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death"]
+	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death", "curses", "rifts"]
 	keys.sort()
 	var entries: Array = res["delvers"]
 	_eq(entries.size(), 3, "one entry per delver")
@@ -2269,7 +2270,7 @@ static func _warnings(sim: Sim, ticks: int, keep: Callable = Callable()) -> Arra
 			start = sim.tick - 1
 		for e: Dictionary in sim.events:
 			if e["type"] == "telegraph_start" and int(e["monster"]) == w.id and String(e["attack"]) != "volley":
-				out.append([int(e["tick"]) - start, String(e["attack"])])
+				out.append([int(e["tick"]) - start, String(e.get("kind", e["attack"]))])
 	return out
 
 
@@ -2318,7 +2319,7 @@ func _test_hoarfang_rotation() -> void:
 		c.delvers[0].y = w.y
 		c.step(SimInput.neutral_row(2))
 		for e: Dictionary in c.events:
-			if e["type"] == "telegraph_start" and String(e["attack"]) == "cone":
+			if e["type"] == "telegraph_start" and String(e.get("kind", e["attack"])) == "cone":
 				aimed = w.aim
 			if e["type"] == "hit" and int(e["target"]) <= 1 and int(e["by"]) == w.id:
 				hits.append([int(e["target"]), int(e["amount"])])
@@ -2898,7 +2899,7 @@ func _test_deal_vectors() -> void:
 func _test_margin_hits() -> void:
 	var b := Margin.band(1)
 	_eq([int(b["heavy"]), int(b["entry_level"]), int(b["level_cap"]), int(b["best_grade"])], [52, 2, 3, 7], "band I: heavy 52, levels 2 to 3, essences to grade 7")
-	_eq(Margin.legal_essences(b), ["goblin", "goblin_slinger", "razorhound", "yeti"] as Array[String], "Hoarfang's essence rates 6: band II")
+	_eq(Margin.legal_essences(b), ["burrow_gnome", "goblin", "goblin_slinger", "razorhound", "slime", "yeti"] as Array[String], "Hoarfang's essence rates 6: band II")
 	for id: String in ["vanguard_b1", "striker_b1", "ranger_b1"]:
 		_eq(Margin.hits_survived(Content.baseline(id), b), 3, "%s survives exactly three heavy hits of 52" % id)
 	var strong := Content.baseline("vanguard_b1").duplicate(true)
@@ -3121,8 +3122,7 @@ func _test_status_table() -> void:
 	_eq(variant.afflict("root", 60, 0), ["root", 30], "a variant takes hard control for half")
 	_eq(warden.afflict("stun", 60, 0), ["", 0], "a warden is immune to hard control")
 	_eq(normal.afflict("poison", 150, 0), ["poison", 75], "a family that resists poison halves it")
-	normal.def = normal.def.duplicate(true)
-	normal.def["immune"] = ["poison"]
+	normal.aff["poison"] = 0
 	normal.st = Status.new()
 	_eq(normal.afflict("poison", 150, 0), ["", 0], "and one immune to poison never receives it")
 	_eq(Status.rows().size(), Content.table("statuses").size(), "every row of statuses.json is in the table")
@@ -3554,6 +3554,9 @@ func _test_floor_packs() -> void:
 		else:
 			ok = ok and (n == 2 or n == 3)
 	for p: Dictionary in solo:
+		if int(p["pack"]) >= Floorgen.SINGLE_PACK:
+			kinds_ok = kinds_ok and String(p["kind"]) == "slime"
+			continue
 		var z := String(built["rooms"][int(p["pack"])]["zone"])
 		if z != "centre":
 			kinds_ok = kinds_ok and (f["zones"][z]["monsters"] as Array).has(String(p["kind"]))
@@ -3561,6 +3564,659 @@ func _test_floor_packs() -> void:
 	_check(kinds_ok, "each zone's packs are its own family")
 	_check(trio.size() > solo.size(), "a party of three meets bigger packs (%d against %d)" % [trio.size(), solo.size()])
 	_eq(Floorgen.packs(built, f, _sha(["packs"]), 1), solo, "the same floor always holds the same packs")
+
+
+## The affinity matrix as data (Damage Types and Affinities, families.json, traits.json): each
+## family's row, the traits on top, a monster's own overrides; physical hits take it too.
+func _test_affinities() -> void:
+	var ghoul := Monster.spawn(90, "ghoul", 0, 0, 1, "normal")
+	var slime := Monster.spawn(91, "slime", 0, 0, 1, "normal")
+	var gnome := Monster.spawn(92, "burrow_gnome", 0, 0, 1, "normal")
+	var yeti := Monster.spawn(93, "yeti", 0, 0, 1, "normal")
+	var dummy := Monster.spawn(94, "training_dummy", 0, 0, 1, "normal")
+	_eq([ghoul.affinity("blunt"), ghoul.affinity("piercing"), ghoul.affinity("cold"), ghoul.affinity("poison"), ghoul.affinity("holy"), ghoul.affinity("dark")],
+			[150, 50, 50, 0, 150, 50], "undead: blunt 150, piercing 50, cold 50, poison 0, holy 150, dark 50")
+	_eq([slime.affinity("slashing"), slime.affinity("blunt"), slime.affinity("piercing"), slime.affinity("poison")], [100, 50, 50, 50],
+			"the Slime: slashing 100, blunt and piercing 50, poison 50")
+	_eq([gnome.affinity("fire"), gnome.affinity("earth"), gnome.affinity("slashing")], [150, 50, 100], "fey: fire 150, earth 50")
+	_eq([yeti.affinity("lightning"), yeti.affinity("cold"), yeti.affinity("fire")], [150, 50, 100], "rime on a beast: lightning 150, cold 50, fire only normal")
+	var plain := true
+	for t: String in Monster.DAMAGE_TYPES:
+		plain = plain and dummy.affinity(t) == 100
+	_check(plain, "the training dummy takes everything at 100")
+	var sim := _arena(["ranger_b1"] as Array[String], [{"x": 100, "y": 100}], [])
+	_eq([sim._affine(slime, 11, "piercing"), sim._affine(slime, 11, "slashing")], [5, 11], "an arrow of 11 on a Slime deals 5; an axe of 11 deals 11")
+	_eq(sim._affine(gnome, 10, "fire"), 15, "a fire hit of 10 on a fey deals 15")
+	_eq(ghoul.afflict("poison", 150, 0), ["", 0], "poison never lands on the undead")
+	_eq(ghoul.afflict("numb", 45, 0), ["", 0], "nor its statuses")
+	var eth := Monster.spawn(95, "ghoul", 0, 0, 1, "normal")
+	eth.traits.append("ethereal")
+	eth.aff.merge(Content.table("traits")["ethereal"]["affinity"], true)
+	_eq(sim._affine(eth, 30, "slashing"), 0, "an ethereal body takes nothing from a blade")
+
+
+## The core (Family - Undead): at 0 HP a Ghoul collapses for 90 ticks into a core of 20%; ignored
+## it rises with half; a holy blow skips it; fire is x150 on the core; experience at true death only.
+func _test_undead_core() -> void:
+	var sim := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [{"kind": "ghoul", "x": 300, "y": 100, "role": "normal"}])
+	var d := sim.delvers[0]
+	var g := sim.monsters[0]
+	g.hp = 1
+	sim._hit_monster(d, g, 100)
+	_eq([g.state, g.hp, g.alive()], [Monster.ST_COLLAPSED, 14, true], "at 0 HP it collapses into a core of 70 x 20 / 100 = 14")
+	_eq([_of(sim.events, "death").size(), _of(sim.events, "collapsed").size(), g.table, d.first_kills_run.size()], [0, 1, 0, 0],
+			"no death, no threat, no experience")
+	_eq(sim._affine(g, 10, "fire"), 15, "fire on a core is x150")
+	_run_events(sim, 89)
+	_eq(g.state, Monster.ST_COLLAPSED, "it lies still for 90 ticks")
+	var rose := _of(_run_events(sim, 1), "rose")
+	_eq([rose.size(), g.hp, g.life_hp], [1, 35, 35], "then rises with half the health it last had")
+	g.hp = 1
+	sim._hit_monster(d, g, 100)
+	_eq(g.state, Monster.ST_COLLAPSED, "it falls again")
+	g.hp = 1
+	sim._hit_monster(d, g, 100)
+	_eq([g.state, d.first_kills_run], [Monster.ST_DEAD, ["ghoul"] as Array[String]], "breaking the core is the true death and the first kill")
+	var holy := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [{"kind": "ghoul", "x": 300, "y": 100, "role": "normal"}])
+	holy.monsters[0].hp = 1
+	holy._hit_monster(holy.delvers[0], holy.monsters[0], 100, true, false, "holy")
+	_eq(holy.monsters[0].state, Monster.ST_DEAD, "a holy killing blow skips the collapse")
+	var last := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [{"kind": "ghoul", "x": 300, "y": 100, "role": "normal"}])
+	var lg := last.monsters[0]
+	lg.life_hp = 1
+	lg.hp = 1
+	last._hit_monster(last.delvers[0], lg, 100)
+	_run_events(last, 90)
+	_eq([lg.state, last.delvers[0].first_kills_run.size()], [Monster.ST_DEAD, 1], "when half its health would be 0 it stays down, and the kill is the last striker's")
+
+
+## The Burrow Gnome (Family - Fey, Monster Behaviours): hidden while IDLE beside rock; it reveals
+## within 40 px straight into a 15-tick Opening Strike (45 piercing); struck first it loses the
+## strike and starts in STAGGER; it hides again 300 ticks after its last hurt; Glimmer blinks 48 px.
+func _test_burrow_gnome() -> void:
+	var sim := _arena(["striker_b1"] as Array[String], [{"x": 200, "y": 100}], [{"kind": "burrow_gnome", "x": 12, "y": 100, "role": "normal"}])
+	var d := sim.delvers[0]
+	var g := sim.monsters[0]
+	_check(g.hidden and g.opening, "it starts hidden, holding its Opening Strike")
+	_run_events(sim, 30)
+	_check(g.hidden and g.state == Monster.ST_IDLE, "a delver 188 px away does not reveal it")
+	d.x = 44 << 16
+	var events := _run_events(sim, 16)
+	var shown := _of(events, "revealed")
+	var tg := _of(events, "telegraph_start")
+	_check(not shown.is_empty() and not bool(shown[0]["struck"]), "within 40 px it reveals itself")
+	_check(not tg.is_empty() and String(tg[0]["attack"]) == "ambush_stab" and int(tg[0]["ticks"]) == 15, "straight into the Opening Strike: 15 ticks, no intent")
+	_eq(String(Content.monster("burrow_gnome")["opening"]["type"]) + str(int(Content.monster("burrow_gnome")["opening"]["damage"])), "piercing45", "45 piercing")
+	var hit := _arena(["striker_b1"] as Array[String], [{"x": 200, "y": 100}], [{"kind": "burrow_gnome", "x": 12, "y": 100, "role": "normal"}])
+	var hg := hit.monsters[0]
+	hit._hit_monster(hit.delvers[0], hg, 10)
+	_eq([hg.hidden, hg.opening, hg.state, hg.stagger_len], [false, false, Monster.ST_STAGGER, 10], "struck first: revealed, no Opening Strike, STAGGER")
+	hit.delvers[0].x = 460 << 16
+	hit.delvers[0].y = 270 << 16
+	hg.state = Monster.ST_IDLE
+	hg.target = -1
+	hg.table = 0
+	_run_events(hit, 315)
+	_check(hg.hidden and hg.opening, "300 ticks after its last hurt, beside rock and alone, it hides again with its strike")
+	var blink := _arena(["striker_b1"] as Array[String], [{"x": 150, "y": 144}], [{"kind": "burrow_gnome", "x": 200, "y": 144, "role": "normal"}])
+	var bg := blink.monsters[0]
+	bg.hidden = false
+	bg.opening = false
+	var x0 := bg.x
+	# A hit between steps belongs to the step just run, so its blink comes with the second step.
+	blink._hit_monster(blink.delvers[0], bg, 10)
+	blink.step(SimInput.neutral())
+	_eq(bg.x, x0, "the blink waits for the next tick")
+	blink.step(SimInput.neutral())
+	_eq((bg.x - x0) >> 16, 48, "Glimmer: 48 px straight away from the striker")
+	var x1 := bg.x
+	blink._hit_monster(blink.delvers[0], bg, 10)
+	blink.step(SimInput.neutral())
+	blink.step(SimInput.neutral())
+	_check(absi(bg.x - x1) < (8 << 16), "at most once per 150 ticks")
+	var wall := _arena(["striker_b1"] as Array[String], [{"x": 400, "y": 144}], [{"kind": "burrow_gnome", "x": 440, "y": 144, "role": "normal"}])
+	var wg := wall.monsters[0]
+	wg.hidden = false
+	wall._hit_monster(wall.delvers[0], wg, 10)
+	wall.step(SimInput.neutral())
+	wall.step(SimInput.neutral())
+	_check((wg.x >> 16) + wg.radius + 8 <= 480 and (wg.x >> 16) > 440, "against a wall it stops 8 px short")
+
+
+## The Slime (Family - Aberrations): Corroded (-2 PR a stack, 5 at most, 150 ticks), slime tiles
+## (-20% speed), and Split into two copies of 17 HP that give nothing.
+func _test_slime() -> void:
+	var sim := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [{"kind": "slime", "x": 300, "y": 100, "role": "normal"}])
+	var d := sim.delvers[0]
+	var s := sim.monsters[0]
+	d.stats["PR"] = 10
+	for _k in 6:
+		d.steady_ticks = 0
+		d.hitstun_ticks = 0
+		sim.monster_hits(d, s, s.attacks()[0])
+	_eq([d.st.count("corroded"), d.st.left("corroded"), d.armour_pr()], [5, 150, 0], "five Corroded stacks at most, 150 ticks: PR 10 becomes 0")
+	_eq([Combat.armoured(45, 10), Combat.armoured(45, d.armour_pr())], [40, 45], "a Goblin's 45 then lands for 45, not 40")
+	var walk := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [])
+	var wd := walk.delvers[0]
+	var y0 := wd.y
+	walk.step(SimInput.pack(13, 192, 0, 0))
+	var free := y0 - wd.y
+	walk.trails[walk.grid.key(Grid.tile_of(wd.x), Grid.tile_of(wd.y))] = walk.tick + 300
+	var y1 := wd.y
+	walk.step(SimInput.pack(13, 192, 0, 0))
+	_eq(y1 - wd.y, ((wd.speed * 80 / 100) << 16) / Fx.TICKS, "on a slime tile a delver walks 20% slower")
+	_check(free > y1 - wd.y, "than off it")
+	var trail := _arena(["vanguard_b1"] as Array[String], [{"x": 40, "y": 40}], [{"kind": "slime", "x": 300, "y": 200, "role": "normal"}])
+	trail.step(SimInput.neutral())
+	var key := trail.grid.key(Grid.tile_of(trail.monsters[0].x), Grid.tile_of(trail.monsters[0].y))
+	_eq(int(trail.trails.get(key, 0)), trail.tick + 300, "a slime leaves its tile slick for 300 ticks")
+	s.hp = 1
+	sim._hit_monster(d, s, 100)
+	var copies := sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "slime_copy")
+	_eq(copies.size(), 2, "a Slime splits into two copies")
+	_eq([copies[0].max_hp, copies[0].hp, copies[0].minion, copies[0].state], [17, 17, true, Monster.ST_ENGAGE],
+			"of 70 x 25 / 100 = 17 HP, engaged at once")
+	var kills := d.first_kills_run.size()
+	copies[0].hp = 1
+	sim._hit_monster(d, copies[0], 100)
+	_eq([d.first_kills_run.size(), sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "slime_copy").size()], [kills, 2],
+			"a copy gives no first kill and does not split")
+
+
+## First kills and first-lesson orbs for the new grade-9 types (Levelling and Experience).
+func _test_floor_one_first_kills() -> void:
+	for kind: String in ["burrow_gnome", "slime"]:
+		var sim := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 100}], [{"kind": kind, "x": 130, "y": 100, "role": "normal"}])
+		var d := sim.delvers[0]
+		var m := sim.monsters[0]
+		m.hidden = false
+		m.hp = 1
+		sim._hit_monster(d, m, 100)
+		var orbs := _of(sim.events, "orb")
+		_check(d.first_kills_run.has(kind) and _of(sim.events, "first_kill").size() == 1, "%s: a first kill and its XP" % kind)
+		_check(orbs.size() == 1 and String(orbs[0]["essence"]) == kind and int(orbs[0]["owner"]) == 0, "%s: its first-lesson orb, owned" % kind)
+
+
+## Roaming packs (Monster Behaviours, Hazards): one a zone, members = min(base + 3, base + Bell ticks
+## / G) with G = 21,600 / 6 = 3,600 and base 2, by the party's pack scaling; a horn 90 ticks before
+## each step; the leader walks its route at half speed and pauses 90 ticks at each waypoint.
+func _test_roaming_packs() -> void:
+	var solo := Sim.create(_bell_config([_bare("vanguard_b1")], 0))
+	_eq(solo.roams.size(), 4, "one roaming pack a zone")
+	_eq([solo.roam_size(), _living_count(solo.roams[0])], [2, 2], "two members solo at the Bell")
+	var late := Sim.create(_bell_config([_bare("vanguard_b1")], 7200))
+	_eq(late.roam_size(), 4, "two steps later, four")
+	var latest := Sim.create(_bell_config([_bare("vanguard_b1")], 18000))
+	_eq(latest.roam_size(), 5, "at most base + 3")
+	var trio := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1"), _bare("ranger_b1")], 0))
+	_eq(trio.roam_size(), 4, "a party of three: 2 x 200 / 100")
+	var horn := Sim.create(_bell_config([_bare("vanguard_b1")], 3500))
+	var heard := _of(_run_events(horn, 12), "horn")
+	_eq(heard.size(), 4, "every zone's horn sounds 90 ticks before Bell tick 3,600")
+	_eq(int(heard[0]["tick"]), 10, "on tick 3,510 of the Bell")
+	var r: Dictionary = solo.roams[0]
+	var leader: Monster = r["members"][0]
+	var goal := Floorgen.room_centre(solo._floor_built["rooms"][int((r["route"] as Array)[0])])
+	_check(Geo.dist2_px(leader.x, leader.y, goal[0] << 16, goal[1] << 16) <= 30 * 30, "the pack starts at its first waypoint")
+	r["pause"] = 1
+	solo.step(SimInput.neutral())
+	_eq(int(r["at"]), 1, "after its pause it moves on")
+	var next := Floorgen.room_centre(solo._floor_built["rooms"][int((r["route"] as Array)[1])])
+	var far0 := Geo.dist2_px(leader.x, leader.y, next[0] << 16, next[1] << 16)
+	_run_events(solo, 60)
+	_check(leader.state != Monster.ST_IDLE or Geo.dist2_px(leader.x, leader.y, next[0] << 16, next[1] << 16) < far0, "the leader walks towards the next waypoint")
+	_eq(leader.home_x, next[0] << 16, "and its anchor is that waypoint")
+	for m: Monster in r["members"]:
+		solo.kill_monster(m, -1)
+	solo.step(SimInput.neutral())
+	r["dead_at"] = solo.tick - 5400
+	solo.step(SimInput.neutral())
+	_eq([int(r["at"]), _living_count(r)], [0, solo.roam_size()], "a wiped roaming pack returns at its route's start 5,400 ticks later")
+
+
+static func _living_count(r: Dictionary) -> int:
+	return (r["members"] as Array).filter(func(m: Monster) -> bool: return m.alive()).size()
+
+
+## Respawn (Monster Drops): a room pack returns 3,600 ticks after its last member died if no
+## delver is within 480 px of its anchor, else it checks again every 150 ticks; it pays no XP.
+func _test_respawn() -> void:
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1")], 0))
+	var p: Dictionary = {}
+	for q in sim.room_packs:
+		if int(q["pack"]) < Floorgen.SINGLE_PACK and not (q["makeup"] as Array).is_empty():
+			p = q
+			break
+	for m: Monster in p["members"]:
+		sim.kill_monster(m, -1)
+	sim.step(SimInput.neutral())
+	_eq(int(p["next"]), sim.tick - 1 + 3600, "3,600 ticks after the last member died")
+	var d := sim.delvers[0]
+	d.x = int(p["x"]) << 16
+	d.y = int(p["y"]) << 16
+	p["next"] = sim.tick
+	sim.step(SimInput.neutral())
+	_eq(int(p["next"]), sim.tick - 1 + 150, "a delver within 480 px puts it off by 150 ticks")
+	d.x = (int(p["x"]) + 2000) << 16
+	p["next"] = sim.tick
+	sim.step(SimInput.neutral())
+	var back: Array = p["members"]
+	_check(back.size() == (p["makeup"] as Array).size() and (back[0] as Monster).alive() and (back[0] as Monster).respawned,
+			"it returns with its original make-up")
+	var xp := d.xp
+	d.x = (back[0] as Monster).x
+	d.y = (back[0] as Monster).y
+	(back[0] as Monster).hp = 1
+	(back[0] as Monster).hidden = false
+	sim._hit_monster(d, back[0], 100)
+	if (back[0] as Monster).state == Monster.ST_COLLAPSED:
+		(back[0] as Monster).hp = 1
+		sim._hit_monster(d, back[0], 100)
+	_eq(d.xp, xp, "and pays no experience")
+
+
+## Skill ids (C7, Essence Rules: No Duplicates): every passive and active carries one, and an orb
+## is blocked when any id it would grant is held, whichever essence granted it.
+func _test_skill_ids() -> void:
+	var ok := true
+	for id: String in Content.table("essences"):
+		var e := Content.essence(id)
+		ok = ok and not String((e.get("passive", {}) as Dictionary).get("skill", "")).is_empty() and e.has("mechanic")
+		for colour: String in e.get("actives", {}):
+			for a: Dictionary in e["actives"][colour]:
+				ok = ok and not String(a.get("skill", "")).is_empty()
+	_check(ok, "every essence's passive and actives carry a skill id, and the essence a mechanic tag")
+	var table := Content.table("essences")
+	table["test_twin"] = {"number": 999, "name": "Twin", "grade": 9, "kind": "normal", "colours": ["grey"], "line": {},
+			"passive": {"id": "twin_passive", "skill": "tainted_shot", "kind": "on_hit", "hits": "ranged", "status": "poison", "ticks": 150},
+			"actives": {}, "mechanic": "test"}
+	var sim := _arena_sheets([_holding("ranger_b1", [["goblin_slinger", "grey"]])], [{"x": 100, "y": 100}], [_dummy(400, 250)])
+	var d := sim.delvers[0]
+	_check(not sim._can_absorb(d, Orb.drop(900, "test_twin", "grey", 0, d.x >> 16, d.y >> 16)), "an orb sharing a skill id with a held essence is blocked")
+	table.erase("test_twin")
+
+
+## Stonecloak (Burrow Gnome Essence) on the stealth code Soft Step uses: only within 32 px of a
+## wall and outside any fight; unseen for 600 ticks; moving or damage ends it; the attack that
+## ends it is critical (x150).
+func _test_stonecloak() -> void:
+	var sheet := _holding("striker_b1", [["burrow_gnome", "brown"]])
+	var open := _arena_sheets([sheet], [{"x": 240, "y": 144}], [_dummy(400, 250)])
+	_press_bar(open, 0)
+	_eq(open.delvers[0].unseen_ticks, 0, "in the open it does not cast")
+	var sim := _arena_sheets([sheet.duplicate(true)], [{"x": 12, "y": 144}], [_dummy(26, 144)])
+	var d := sim.delvers[0]
+	var soul := d.soul100
+	_press_bar(sim, 0)
+	_check(d.unseen_ticks > 590 and d.cloaked, "beside a wall it cloaks the delver for 600 ticks")
+	_eq(soul - d.soul100, 1000, "for 10 soul power")
+	_eq(sim.monsters[0].threat[0], 0, "and clears nothing: there was nothing to clear")
+	d.stats["LCK"] = 0
+	d.aim = 0
+	sim.step(SimInput.pack(0, 0, SimInput.ATTACK, 0))
+	_check(d.unseen_ticks == 0 and d.opener, "attacking ends it, and the attack is the opener")
+	var crits := []
+	for _k in 20:
+		sim.step(SimInput.neutral())
+		crits.append_array(sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "hit" and e.has("crit")))
+	_check(not crits.is_empty() and not d.opener, "its hit is a critical, and only that attack's")
+	var walk := _arena_sheets([sheet.duplicate(true)], [{"x": 12, "y": 144}], [_dummy(400, 250)])
+	_press_bar(walk, 0)
+	walk.step(SimInput.pack(1, 0, 0, 0))
+	_eq(walk.delvers[0].unseen_ticks, 0, "moving ends it")
+	var hurt := _arena_sheets([sheet.duplicate(true)], [{"x": 12, "y": 144}], [_dummy(400, 250)])
+	_press_bar(hurt, 0)
+	hurt.hurt_delver(hurt.delvers[0], 5, hurt.monsters[0])
+	_eq(hurt.delvers[0].unseen_ticks, 0, "taking damage ends it")
+	var fight := _arena_sheets([sheet.duplicate(true)], [{"x": 12, "y": 144}], [_dummy(400, 250)])
+	fight.monsters[0].table = 1
+	_press_bar(fight, 0)
+	_eq(fight.delvers[0].unseen_ticks, 0, "it cannot be cast in a fight the delver is part of")
+
+
+## The Slime Essence: Corrode (each hit, a Corroded stack on the target: -2 PR, 5 at most) and
+## Mire (a 32 px pool for 150 ticks; enemies inside move 30% slower). Tremor Sense: after 30
+## still ticks, moving monsters within 96 px are shown.
+func _test_slime_essence() -> void:
+	var sheet := _holding("vanguard_b1", [["slime", "green"]])
+	var sim := _arena_sheets([sheet], [{"x": 100, "y": 144}], [_dummy(118, 144), _dummy(300, 144)])
+	var d := sim.delvers[0]
+	var m := sim.monsters[0]
+	m.def = m.def.duplicate(true)
+	m.def["pr"] = 10
+	for _k in 6:
+		sim._hit_monster(d, m, 10)
+	_eq([m.st.count("corroded"), m.armour_pr()], [5, 0], "each hit adds a Corroded stack: five strip PR 10 to 0")
+	_press_bar(sim, 0)
+	_eq(sim.zones.size(), 1, "Mire lays a pool at the delver's feet")
+	sim.step(SimInput.neutral())
+	var near := sim.monsters[0]
+	var far := sim.monsters[1]
+	_check(near.st.has("mired") and not far.st.has("mired"), "an enemy inside is mired, one outside is not")
+	_eq(near.move_speed(), int(near.def.get("speed", 48)) * 70 / 100, "it moves 30% slower")
+	_run_events(sim, 150)
+	_check(sim.zones.is_empty() and not near.st.has("mired"), "the pool lasts 150 ticks")
+	var gnome := _holding("striker_b1", [["burrow_gnome", "brown"]])
+	var tremor := _arena_sheets([gnome], [{"x": 100, "y": 144}], [_dummy(150, 144)])
+	var td := tremor.delvers[0]
+	var tm := tremor.monsters[0]
+	tm.state = Monster.ST_ENGAGE
+	_run_events(tremor, 29)
+	_check(not tremor.tremor_sees(td, tm), "Tremor Sense waits for 30 still ticks")
+	tremor.step(SimInput.neutral())
+	tm.state = Monster.ST_ENGAGE
+	_check(tremor.tremor_sees(td, tm), "then shows a moving monster within 96 px")
+	tremor.step(SimInput.pack(1, 0, 0, 0))
+	_check(not tremor.tremor_sees(td, tm), "and ends on the tick the delver moves")
+
+
+## The Caster (Classes, C7): the focus fires a 96 px bolt at 6 px a tick in the attuned element,
+## through element sensitivity and MR; Attuned adds 10%; Spark is a 120 px bolt of 100% for 10 soul
+## power every 90 ticks. The five Baselines keep the band I mean HP at 170.
+func _test_caster() -> void:
+	var sim := _arena(["caster_b1"] as Array[String], [{"x": 100, "y": 144}], [_dummy(160, 144)])
+	var d := sim.delvers[0]
+	sim.step(SimInput.pack(0, 0, SimInput.ATTACK, 0))
+	var bolt: Projectile = null
+	for _k in 10:
+		sim.step(SimInput.neutral())
+		if not sim.projectiles.is_empty():
+			bolt = sim.projectiles[0]
+			break
+	_check(bolt != null, "the focus looses a bolt")
+	if bolt == null:
+		return
+	_eq([bolt.element, bolt.range_px, bolt.speed], ["fire", 96, 6], "of fire, the attuned element, 96 px at 6 px a tick")
+	var hits: Array = []
+	for _k in 20:
+		sim.step(SimInput.neutral())
+		hits.append_array(_of(sim.events, "hit"))
+	_eq(int(hits[0]["amount"]) if not hits.is_empty() else -1, 10 * 116 / 100 * 110 / 100, "10 x (100 + SEN-fire 16) / 100, then Attuned x110: 12")
+	var spark := _arena(["caster_b1"] as Array[String], [{"x": 100, "y": 144}], [_dummy(210, 144)])
+	var sd := spark.delvers[0]
+	var soul := sd.soul100
+	spark.step(SimInput.pack(0, 0, Delver.ACTIVE_KEY, 0))
+	_eq(soul - sd.soul100, 1000, "Spark costs 10 soul power")
+	_eq([spark.projectiles.size(), spark.projectiles[0].range_px if not spark.projectiles.is_empty() else 0, String(spark.projectiles[0].element) if not spark.projectiles.is_empty() else ""],
+			[1, 120, "fire"], "a 120 px bolt of the attuned element")
+	var landed := _of(_run_events(spark, 30), "hit")
+	_check(not landed.is_empty() and int(landed[0]["amount"]) == 12, "it reaches 110 px, past the focus's 96, for 12")
+	spark.step(SimInput.pack(0, 0, Delver.ACTIVE_KEY, 0))
+	_eq(spark.projectiles.size(), 0, "and waits 90 ticks")
+	var fey := _arena(["caster_b1"] as Array[String], [{"x": 100, "y": 144}], [{"kind": "burrow_gnome", "x": 160, "y": 144, "role": "normal"}])
+	fey.monsters[0].hidden = false
+	fey.step(SimInput.pack(0, 0, Delver.ACTIVE_KEY, 0))
+	var burnt := _of(_run_events(fey, 20), "hit")
+	_check(not burnt.is_empty() and int(burnt[0]["amount"]) == 12 * 150 / 100, "fire on a fey: 18")
+	var total := 0
+	for id: String in ["vanguard_b1", "striker_b1", "ranger_b1", "mender_b1", "caster_b1"]:
+		total += Delver.BASE_HP + Delver.HP_PER_BON * int(Content.baseline(id)["stats"].get("BON", 0))
+	_eq([total, total / 5], [852, 170], "before essences the five band I Baselines average 170 HP (852 / 5)")
+
+
+## A party of the five classes plays the training yard and the Lantern Caves.
+func _test_five_classes_play() -> void:
+	var ids: Array[String] = ["vanguard_b1", "striker_b1", "ranger_b1", "mender_b1", "caster_b1"]
+	for rift: int in [0, CAVES]:
+		var party: Array = []
+		for slot in ids.size():
+			party.append({"slot": slot, "sheet": Content.baseline(ids[slot])})
+		var sim := Sim.create({"seed": _seed(77 + rift), "rift": rift, "party": party})
+		_check(sim != null, "rift %d: a five-class party is a valid config" % rift)
+		if sim == null:
+			continue
+		var acted := {}
+		for _k in 900:
+			if sim.is_over():
+				break
+			sim.step(Pilot.row(sim))
+			for e: Dictionary in sim.events:
+				if e["type"] == "attack_start" or e["type"] == "heal" or e["type"] == "active":
+					acted[int(e.get("slot", -1))] = true
+		_check(acted.size() >= 3, "rift %d: the party fights (%d of 5 acted)" % [rift, acted.size()])
+
+
+## A test arena of band `band` with one trap of `kind` at tile (tx, ty).
+static func _trap_arena(ids: Array[String], starts: Array, kind: String, tx: int, ty: int, band: int = 1) -> Sim:
+	var sheets: Array = []
+	for id in ids:
+		sheets.append(_bare(id))
+	var sim := _arena_sheets(sheets, starts, [])
+	sim.rift["band"] = band
+	var t := Trap.place(900, kind, tx, ty)
+	t.lane_x0 = 0
+	t.lane_x1 = 29
+	sim.traps.append(t)
+	return sim
+
+
+## Traps (Hazards, traps.json): each clicks when stepped on, warns for its telegraph, then fires on
+## whoever stands in its area; detection at 24 + 2 x SIX px; disarm by holding Interact 45 ticks.
+func _test_traps() -> void:
+	_eq(Content.table("traps").size(), 6, "six traps: snare, spike plate, dart wall, pitfall, alarm, curse rune")
+	var ok := true
+	for id: String in Content.table("traps"):
+		var t: Dictionary = Content.table("traps")[id]
+		var worst := int((t["damage"] as Array).max())
+		ok = ok and int(t["telegraph"]) >= 15 and (worst * 2 < 170 or int(t["telegraph"]) >= 24)
+	_check(ok, "every trap warns for at least 15 ticks (24 for half the Baseline HP)")
+	# Spike plate: band I 20 piercing on its tile and the four beside it; band V 46.
+	var spike := _trap_arena(["vanguard_b1", "striker_b1"] as Array[String], [{"x": 104, "y": 104}, {"x": 120, "y": 104}], "spike_plate", 6, 6)
+	var hp0 := spike.delvers[0].hp
+	var hp1 := spike.delvers[1].hp
+	var fired := _run_events(spike, 16)
+	_check(not _of(fired, "telegraph_start").is_empty(), "stepped on, the plate clicks first")
+	_check(not _of(fired, "trap_fired").is_empty(), "and fires 15 ticks later")
+	_eq(hp0 - spike.delvers[0].hp, Combat.armoured(20, spike.delvers[0].stat("PR")), "20 piercing on its tile in band I, through armour")
+	_eq(hp1 - spike.delvers[1].hp, Combat.armoured(20, spike.delvers[1].stat("PR")), "and on the tile beside it")
+	_eq(Trap.place(1, "spike_plate", 0, 0).damage(5), 46, "46 in band V")
+	# A delver who steps off before the end takes nothing.
+	var dodge := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 104}], "spike_plate", 6, 6)
+	var dd := dodge.delvers[0]
+	var dhp := dd.hp
+	dodge.step(SimInput.neutral())
+	for _k in 15:
+		dodge.step(SimInput.pack(1, 0, 0, 0))
+	_eq(dd.hp, dhp, "stepping off in time takes nothing")
+	# Dart wall: a dart and light poison for each delver in the lane.
+	var darts := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 104}], "dart_wall", 6, 6)
+	_run_events(darts, 16)
+	_check(darts.delvers[0].st.has("poison"), "the dart carries light poison")
+	# Pitfall: 20 ticks of crumbling, 15 fixed damage, 90 ticks to climb out.
+	var pit := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 104}], "pitfall", 6, 6)
+	var php := pit.delvers[0].hp
+	_run_events(pit, 20)
+	_eq(pit.delvers[0].hp, php, "the floor crumbles for 20 ticks")
+	_run_events(pit, 1)
+	_eq([php - pit.delvers[0].hp, pit.delvers[0].st.left("fallen")], [15, 90], "then 15 fixed damage and 90 ticks to climb out")
+	_check(pit.delvers[0].st.stops("move"), "the fallen delver cannot walk out")
+	# Curse rune: 24 ticks, a 32 px circle, +3 stacks (MR resists: n x (100 - MR / 2) / 100, at least 1).
+	var rune := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 104}], "curse_rune", 6, 6)
+	_run_events(rune, 23)
+	_eq(rune.delvers[0].curses, 0, "the rune warns for 24 ticks")
+	_run_events(rune, 2)
+	_eq(rune.delvers[0].curses, 3, "then adds 3 curse stacks")
+	var mr := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 104}], "curse_rune", 6, 6)
+	mr.delvers[0].stats["MR"] = 100
+	_run_events(mr, 25)
+	_eq(mr.delvers[0].curses, 1, "MR 100 halves it: 3 x 50 / 100 = 1")
+	# Detection and disarm.
+	var seen := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 200}], "spike_plate", 6, 6)
+	var sd := seen.delvers[0]
+	sd.stats["SIX"] = 0
+	_run_events(seen, 2)
+	_check(not seen.traps[0].seen, "with SIX 0 a trap 96 px away stays hidden")
+	sd.stats["SIX"] = 40
+	_run_events(seen, 1)
+	_check(seen.traps[0].seen, "with SIX 40 it is drawn within 24 + 80 = 104 px")
+	sd.y = (104 + 20) << 16
+	for _k in 44:
+		seen.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(seen.traps[0].state, Trap.ARMED, "44 ticks of Interact are not enough")
+	seen.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(seen.traps[0].state, Trap.DISARMED, "45 ticks disarm it")
+	var nopit := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 124}], "pitfall", 6, 6)
+	nopit.traps[0].seen = true
+	for _k in 60:
+		nopit.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(nopit.traps[0].state, Trap.ARMED, "a pitfall cannot be disarmed")
+
+
+## Curses (Hazards, Status Effects): Withered at 15 (Body sub-stats at 90%, rounded down), at most
+## 30; a sheet's persistent stacks start the run; the result keeps 15 or more, and fades the rest.
+func _test_curses() -> void:
+	var sim := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 100}], [])
+	var d := sim.delvers[0]
+	var str0 := d.stat("STR")
+	var hp0 := d.max_hp
+	sim.add_curse(d, 14)
+	_eq([d.curses, d.stat("STR")], [14, str0], "below 15 stacks a curse does nothing")
+	_eq(int(sim.result()["delvers"][0]["curses"]), 0, "and fades at Noonfall")
+	sim.add_curse(d, 1)
+	_eq([d.stat("STR"), d.max_hp], [str0 * 90 / 100, 120 + 3 * (Content.baseline("striker_b1")["stats"]["BON"] * 90 / 100)], "at 15 the delver is Withered: STR and BON at 90%")
+	_check(d.max_hp < hp0, "and max HP falls with it")
+	_eq(int(sim.result()["delvers"][0]["curses"]), 15, "15 or more stay, in the result")
+	sim.add_curse(d, 50)
+	_eq(d.curses, 30, "30 at most")
+	var sheet := _bare("striker_b1")
+	sheet["curses"] = 20
+	var cursed := _arena_sheets([sheet], [{"x": 100, "y": 100}], [])
+	_eq([cursed.delvers[0].curses, cursed.delvers[0].stat("STR")], [20, int(sheet["stats"]["STR"]) * 90 / 100], "a sheet's stacks start the run, Withered")
+
+
+## The field frame (Hazards, fields.json): hypothermia reads its row; heat, blight and gloom are data.
+func _test_field_frame() -> void:
+	var f := Content.table("fields")
+	_eq([f.has("hypothermia"), f.has("heat"), f.has("blight"), f.has("gloom")], [true, true, true, true], "four fields as data")
+	_eq([int(f["hypothermia"]["gain"]), int(f["hypothermia"]["loss"]), int(f["hypothermia"]["max"])], [2, 6, 1200], "hypothermia: +2, -6, 1,200")
+	_check(not Content.rift_by_number(1).has("cold") and (Content.rift_by_number(1)["fields"] as Array).has("hypothermia"),
+			"the Rimehollow names its field instead of holding it")
+	var sim := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 100}], [])
+	sim.tick = 120
+	_eq(sim.field_step(f["heat"], 3, true, 1), 4, "heat: +1 on its 120-tick step in the open")
+	sim.tick = 121
+	_eq(sim.field_step(f["heat"], 3, true, 1), 3, "and not between steps")
+	sim.tick = 150
+	_eq(sim.field_step(f["heat"], 3, false, 1), 2, "-1 every 30 ticks in shade")
+
+
+## A Bell floor holds its traps: rooms / 3 + floor / 2 in each zone, pitfalls in the outer edge.
+func _test_floor_traps() -> void:
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1")], 0))
+	var by_zone := {}
+	for t in sim.traps:
+		var room := -1
+		for r: Dictionary in sim.layout["rooms"]:
+			if t.tx * 16 >= int(r["x"]) and t.tx * 16 < int(r["x"]) + int(r["w"]) and t.ty * 16 >= int(r["y"]) and t.ty * 16 < int(r["y"]) + int(r["h"]):
+				room = int(r["id"])
+				by_zone[String(r["zone"])] = int(by_zone.get(String(r["zone"]), 0)) + 1
+		_check(room >= 0, "trap %d stands in a room" % t.id)
+	for z: String in Floorgen.ZONES:
+		var n := (sim.layout["zones"][z]["rooms"] as Array).size() / 3
+		_eq(int(by_zone.get(z, 0)), n, "%s: rooms / 3 + 1 / 2 = %d traps" % [z, n])
+	_eq(int(by_zone.get("edge", 0)), 2, "the outer edge: 8 / 3 = 2 pitfalls")
+	var f := Content.floor_by_number(1)
+	var kinds_ok := true
+	for t in sim.traps:
+		for r: Dictionary in sim.layout["rooms"]:
+			if t.tx * 16 >= int(r["x"]) and t.tx * 16 < int(r["x"]) + int(r["w"]) and t.ty * 16 >= int(r["y"]) and t.ty * 16 < int(r["y"]) + int(r["h"]):
+				var z := String(r["zone"])
+				var allowed: Array = f["edge_traps"] if z == "edge" else f["zones"][z]["traps"]
+				kinds_ok = kinds_ok and allowed.has(t.kind)
+	_check(kinds_ok, "each trap is of a kind its region lists (north snares, edge pitfalls)")
+
+
+## Holds Interact at the mouth until the party is taken in (90 ticks), or `limit` ticks pass.
+static func _channel(sim: Sim, limit: int = 100) -> void:
+	var d := sim.delvers[0]
+	for _k in limit:
+		d.x = int(sim.opening["x"]) << 16
+		d.y = int(sim.opening["y"]) << 16
+		var row := PackedByteArray()
+		for slot in sim.delvers.size():
+			row.append_array(SimInput.pack(0, 0, SimInput.INTERACT if slot == 0 else 0, 0))
+		sim.step(row)
+		if sim.rift_now > 0:
+			return
+
+
+## Open rifts on the Bell (Rift Rules, C1, C12, C13): the example Bell's Floor 1 opens the
+## Rimehollow at Bell tick 6,366; 90 ticks of quake, then a mouth at a rift anchor; the leader
+## channels 90 ticks and the party goes in whole; the floor waits as it stood; the warden's death is
+## a claim; the stamped rolls apply only after it; 1,800 ticks later the party returns to the mouth.
+func _test_open_rift() -> void:
+	var early := Sim.create(_bell_config([_bare("vanguard_b1")], 6366 - 2))
+	_eq([String(early.opening.get("rift", "")), int(early.opening.get("quake", 0))], ["rimehollow", 6366], "the example Bell opens the Rimehollow at 6,366")
+	_check((early.layout["anchors"] as Array).any(func(a: Dictionary) -> bool: return int(a["x"]) == int(early.opening["x"]) and int(a["y"]) == int(early.opening["y"])),
+			"its mouth stands at one of the floor's rift anchors")
+	var shake := _run_events(early, 3)
+	_eq(_of(shake, "quake").size(), 1, "at the quake tick the floor shakes")
+	_eq(_of(_run_events(early, 90), "mouth").size(), 1, "and 90 ticks later the mouth opens")
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1")], 7000))
+	var floor_monsters := sim.monsters.size()
+	sim.step(SimInput.neutral_row(2))
+	_check(sim.mouth_open, "a party through the gate after the quake finds the mouth standing")
+	_channel(sim)
+	_eq([sim.rift_now, String(sim.rift.get("kind", "")), sim.delvers[0].rifts_entered], [1, "open", ["rimehollow"] as Array[String]],
+			"90 ticks of channel take the party into its own copy of the Rimehollow")
+	_check(sim.monsters.any(func(m: Monster) -> bool: return m.kind == "hoarfang"), "Hoarfang waits in the arena")
+	sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, 0, 0, 0]))
+	_eq([sim.ignored_stamps, sim.rift_runs[0]["rolls"]], [1, null], "a warden roll before his death changes nothing")
+	var w: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "hoarfang")[0]
+	sim.kill_monster(w, 0)
+	var claimed := _of(_run_events(sim, 1), "claim")
+	_check(claimed.size() == 1 and int(claimed[0]["rift"]) == 1 and int(claimed[0]["opening"]) == 0, "his death is a claim for rift 1, opening 0")
+	sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, 10, 50, 50]))
+	_eq(sim.rift_runs[0]["rolls"], {"essence": true, "relic": false, "riftkey": true}, "the stamped rolls: essence below 33, relic below 33, riftkey below 66")
+	_check(sim.orbs.any(func(o: Orb) -> bool: return o.essence == "hoarfang"), "the essence drops its orb")
+	sim.step(SimInput.neutral_row(2), PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 1, 0, 0, 10, 50, 50]))
+	_eq(sim.ignored_stamps, 2, "a second roll is ignored")
+	# Kept alive by hand while the rift stays open: the Yetis and the cold are not this test's subject.
+	var back: Array = []
+	for _k in 1800:
+		for kd in sim.delvers:
+			kd.hp = kd.max_hp
+			kd.cold = 0
+		sim.step(SimInput.neutral_row(2))
+		back.append_array(_of(sim.events, "rift_leave"))
+	_eq([back.size(), sim.rift_now, sim.monsters.size()], [1, 0, floor_monsters], "1,800 ticks after the clear the party is back on the floor as it was")
+	_check(Geo.dist2_px(sim.delvers[0].x, sim.delvers[0].y, int(sim.opening["x"]) << 16, int(sim.opening["y"]) << 16) <= 48 * 48, "at the mouth")
+	var res := sim.result()
+	_eq([res["opening"], (res["rifts"] as Array).size(), String(res["rifts"][0]["rift"])], [{"rift": "rimehollow", "quakeTick": 6366}, 1, "rimehollow"],
+			"the result reports the opening and the rift entered")
+	_eq(res["delvers"][0]["rifts"], ["rimehollow"], "and each delver's rifts")
+	_check(not _run_events(sim, 100).any(func(e: Dictionary) -> bool: return e["type"] == "rift_enter"), "the party cannot go in again this Bell")
+
+
+## Noonfall reaches into a rift (no rolls); the collapse after the enrage tick; riftBells bar a member.
+func _test_open_rift_endings() -> void:
+	var late := Sim.create(_bell_config([_bare("vanguard_b1")], 21600 - 150))
+	late.step(SimInput.neutral())
+	_channel(late)
+	_eq(late.rift_now, 1, "late in the Bell the party still goes in")
+	var events := _run_events(late, 100)
+	_check(late.is_over() and String(late.result()["outcome"]) == "timeout" and not _of(events, "noonfall").is_empty(), "Noonfall ends the run inside the rift")
+	_eq(late.result()["rifts"][0]["rolls"], null, "with no warden rolls")
+	var c := Sim.create(_bell_config([_bare("vanguard_b1")], 7000))
+	c.step(SimInput.neutral())
+	_channel(c)
+	c.rift_runs[0]["enterTick"] = c.tick - 3600 - 10800 + 1
+	c.seal_tick = -1
+	var pulses := _of(_run_events(c, 62), "collapse")
+	_eq(pulses.map(func(e: Dictionary) -> int: return int(e["amount"])), [10, 20, 30], "the collapse: 10, 20, 30 every 30 ticks from the enrage tick")
+	var sheet := _bare("striker_b1")
+	sheet["riftBells"] = {"rimehollow": EXAMPLE_BELL - 2}
+	var barred := Sim.create(_bell_config([_bare("vanguard_b1"), sheet], 7000))
+	barred.step(SimInput.neutral_row(2))
+	var refused: Array = []
+	for _k in 3:
+		var bd := barred.delvers[0]
+		bd.x = int(barred.opening["x"]) << 16
+		bd.y = int(barred.opening["y"]) << 16
+		barred.step(SimInput.pack(0, 0, SimInput.INTERACT, 0) + SimInput.neutral())
+		refused.append_array(_of(barred.events, "channel_refused"))
+	_check(not refused.is_empty() and (refused[0]["slots"] as Array) == [1], "a member who entered 2 Bells ago bars the channel and is named")
+	_eq(barred.rift_now, 0, "and nobody goes in")
 
 
 func _test_taunt() -> void:

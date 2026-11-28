@@ -60,4 +60,65 @@ pub enum NoonfallError {
     AboveFirstPrize,
     #[msg("A party's members are paid equal shares; only slot 0 may hold the lamports that do not divide")]
     UnevenSplit,
+    // Characters (contract C6, amended 2026-11-27), from 6028.
+    #[msg("Only the character's owner can do this")]
+    NotOwner,
+    #[msg("This wallet already has a living character")]
+    HasLivingCharacter,
+    #[msg("This character is not waiting to be revealed")]
+    NotRolled,
+    #[msg("The slot that seeds this character has not been reached yet")]
+    RevealTooEarly,
+    #[msg("The slot that seeds this character has left SlotHashes: it must be re-committed")]
+    RevealExpired,
+    #[msg("This roll can still be revealed")]
+    NotExpired,
+    #[msg("This character is not waiting for its class")]
+    NotDealt,
+    #[msg("That class is not available")]
+    ClassNotAvailable,
+    #[msg("A name is 1 to 24 bytes of UTF-8 without control characters, and a look is 0 to 3")]
+    InvalidChoice,
+    #[msg("This character is not alive")]
+    NotAlive,
+    #[msg("This character is in a descent")]
+    InDescent,
+    #[msg("This character is not in a descent")]
+    NotInDescent,
+    #[msg("This is not the character's descent")]
+    WrongDescent,
+    #[msg("Only the authority can abandon a descent this soon")]
+    TooEarlyToAbandon,
+    #[msg("Each training entry needs a sub-stat below 37 and points above zero")]
+    InvalidStat,
+    #[msg("Training would take a sub-stat above the race's ceiling")]
+    AboveCeiling,
+    #[msg("Not enough unspent training")]
+    NotEnoughTraining,
+    #[msg("The level does not match the experience")]
+    LevelMismatch,
+    #[msg("A first kill is not a monster number from 1 to 511, or it is already recorded")]
+    AlreadyKilled,
+    #[msg("An essence needs a slot below the level, an id, a grade from 1 to 9, a rated grade from 1 to its grade and a colour")]
+    InvalidEssence,
+    #[msg("That essence slot is already filled")]
+    SlotTaken,
+    #[msg("This character is below the band's entry level")]
+    BelowBand,
+    #[msg("This character is above the band's level cap")]
+    AboveBand,
+    #[msg("An essence of this character rates better than the band's best grade")]
+    EssenceAboveBand,
+    #[msg("This character is not in that party")]
+    NotPartyCharacter,
+    #[msg("Item assets are not enabled yet")]
+    ItemsNotEnabled,
+    // Program leftovers (T-022), from 6054.
+    #[msg("A pool id must be above every pool id opened before")]
+    PoolIdUsed,
+    #[msg("The rake goes only to the treasury named in Config")]
+    WrongTreasury,
+    // Item assets (T-037), from 6056.
+    #[msg("An item must be a mintable item carried out by a living delver, at most 8, each with its asset account in order")]
+    InvalidItem,
 }

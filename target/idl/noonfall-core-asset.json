@@ -1,0 +1,4151 @@
+{
+  "address": "7em2fD2i3AXCf7Ed3tPe4iKnNi8HvFgfKL6T4ZgyjJ46",
+  "metadata": {
+    "name": "noonfall",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Noonfall: sealed-rift party pools that only close when the payouts sum exactly"
+  },
+  "docs": [
+    "Noonfall: characters and the prize pools of sealed rifts (contracts C6 and C10).",
+    "",
+    "Every character is a program account from its roll: dealt on chain from a slot hash nobody",
+    "could see when it was committed, then given a class, trained, locked for each descent and",
+    "written by the server's verified re-runs, until it dies for ever. Parties of one to five",
+    "characters stake an entry each in a pool, the server posts their verified clears, and the pool",
+    "pays the members out. The program holds the stakes and refuses to close unless paid + rake",
+    "equals them exactly."
+  ],
+  "instructions": [
+    {
+      "name": "abandon_descent",
+      "docs": [
+        "Unlocks a character with nothing changed: the authority at once, anyone after 7,200 s."
+      ],
+      "discriminator": [
+        162,
+        205,
+        137,
+        118,
+        112,
+        14,
+        166,
+        149
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "The authority at any time (a void run, C5), or anyone once ABANDON_SECONDS have passed."
+          ],
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "begin_descent",
+      "docs": [
+        "Locks an alive character for a run; a pool attempt also names the pool and the party."
+      ],
+      "discriminator": [
+        12,
+        81,
+        80,
+        13,
+        115,
+        209,
+        26,
+        122
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "docs": [
+            "A pool attempt names its pool, the party and the member's membership; any other descent",
+            "leaves all three out."
+          ],
+          "optional": true
+        },
+        {
+          "name": "party",
+          "optional": true
+        },
+        {
+          "name": "membership",
+          "optional": true
+        }
+      ],
+      "args": [
+        {
+          "name": "descent_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "choose_class",
+      "docs": [
+        "The owner chooses the class (once, 1 to `Config::max_class`), the name and the look of a",
+        "dealt character."
+      ],
+      "discriminator": [
+        163,
+        50,
+        90,
+        117,
+        95,
+        218,
+        218,
+        62
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "docs": [
+            "With `core-asset` it also pays the rent of the asset's longer name, so it is writable."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "docs": [
+            "Holds the class gate, `max_class` (C6, CR-003), in both builds; with `core-asset` it is",
+            "also the Core asset's update authority."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "asset",
+          "docs": [
+            "are the two below)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "core_program",
+          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+        },
+        {
+          "name": "system_program",
+          "docs": [
+            "Core's update takes the system program (for the rent of a longer name)."
+          ],
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "class",
+          "type": "u8"
+        },
+        {
+          "name": "name",
+          "type": {
+            "array": [
+              "u8",
+              24
+            ]
+          }
+        },
+        {
+          "name": "look",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "close_pool",
+      "docs": [
+        "Reveals the seed and closes the pool, the rake to the treasury. Fails unless paid + rake",
+        "equals the stakes, and unless `refund` is what the program derives from its own counters.",
+        "A refunded pool's account is closed."
+      ],
+      "discriminator": [
+        140,
+        189,
+        209,
+        23,
+        239,
+        62,
+        239,
+        11
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "Signs the close. Receives the rent of a refunded pool, whose account is closed; it paid",
+            "that rent in `create_pool`."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "RiftPool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "treasury",
+          "docs": [
+            "Receives the rake (nothing for a refunded pool, but it is named all the same)."
+          ],
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "results_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "seed",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "refund",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "create_item_collection",
+      "docs": [
+        "Creates the Noonfall items collection, once (feature `core-asset`). The authority's alone."
+      ],
+      "discriminator": [
+        141,
+        97,
+        132,
+        176,
+        177,
+        183,
+        204,
+        216
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "Signs and pays the collection's rent."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "items",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  116,
+                  101,
+                  109,
+                  115
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "core_program",
+          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_pool",
+      "docs": [
+        "Opens a pool for one sealed rift, with the commitment (SHA-256) of its layout seed."
+      ],
+      "discriminator": [
+        233,
+        146,
+        209,
+        142,
+        207,
+        104,
+        64,
+        188
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "docs": [
+            "Writable: it keeps the highest pool id opened."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "pool_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "pool_id",
+          "type": "u64"
+        },
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "PoolParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "enter_party",
+      "docs": [
+        "Starts a new party and stakes the first member's entry. The authority co-signs."
+      ],
+      "discriminator": [
+        132,
+        175,
+        123,
+        3,
+        199,
+        164,
+        85,
+        109
+      ],
+      "accounts": [
+        {
+          "name": "member",
+          "docs": [
+            "The party's first member (slot 0). Pays the stake and the rent of both new accounts."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "The server co-signs every entry, so no stake reaches a pool without its checks",
+            "(one entry per account, no strangers in a party)."
+          ],
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "RiftPool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "party",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "arg",
+                "path": "party_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "membership",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "member"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "character",
+          "docs": [
+            "The member's character, checked at entry (C6). Last, so the accounts before it keep",
+            "their places."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "party_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "initialize",
+      "docs": [
+        "One-time setup: records the server key that may open pools and post results, and the",
+        "treasury that receives the rake."
+      ],
+      "discriminator": [
+        175,
+        175,
+        109,
+        31,
+        13,
+        152,
+        155,
+        237
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "authority",
+          "type": "pubkey"
+        },
+        {
+          "name": "treasury",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "join_party",
+      "docs": [
+        "Joins a party that is not yet full and stakes the member's entry. The authority co-signs."
+      ],
+      "discriminator": [
+        61,
+        233,
+        64,
+        74,
+        153,
+        121,
+        183,
+        82
+      ],
+      "accounts": [
+        {
+          "name": "member",
+          "docs": [
+            "Pays the stake and the rent of the membership account."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "The server co-signs every join, as it does every entry."
+          ],
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "RiftPool"
+              }
+            ]
+          },
+          "relations": [
+            "party"
+          ]
+        },
+        {
+          "name": "party",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "party.party_id",
+                "account": "PartyEntry"
+              }
+            ]
+          }
+        },
+        {
+          "name": "membership",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "member"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "character",
+          "docs": [
+            "The member's character, checked at entry (C6). Last, so the accounts before it keep",
+            "their places."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "pay_out",
+      "docs": [
+        "Pays one member (a share of a prize, or a stake back) after entries have stopped. Anyone",
+        "may give stakes back from a week after the closing time (the way out)."
+      ],
+      "discriminator": [
+        122,
+        7,
+        14,
+        119,
+        71,
+        188,
+        166,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "The authority; or anyone once WAY_OUT_SECONDS have passed since the closing time, for",
+            "stakes given back only (the way out if the server disappears)."
+          ],
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "RiftPool"
+              }
+            ]
+          },
+          "relations": [
+            "party"
+          ]
+        },
+        {
+          "name": "party",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "party.party_id",
+                "account": "PartyEntry"
+              }
+            ]
+          }
+        },
+        {
+          "name": "member",
+          "docs": [
+            "it can only receive lamports here."
+          ],
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "post_clear",
+      "docs": [
+        "Records a verified clear of a full party; the party's best and the pool's best are kept."
+      ],
+      "discriminator": [
+        9,
+        74,
+        152,
+        193,
+        101,
+        93,
+        32,
+        185
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "RiftPool"
+              }
+            ]
+          },
+          "relations": [
+            "party"
+          ]
+        },
+        {
+          "name": "party",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "party.party_id",
+                "account": "PartyEntry"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "clear",
+          "type": {
+            "defined": {
+              "name": "ClearParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "recommit_character",
+      "docs": [
+        "Commits a roll again once its reveal window has passed. The authority's alone."
+      ],
+      "discriminator": [
+        116,
+        68,
+        166,
+        52,
+        205,
+        133,
+        68,
+        209
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "record_descent",
+      "docs": [
+        "Writes a verified run's result (C11) and unlocks the character, alive or dead for ever.",
+        "With `core-asset`, mints each mintable item a living delver carried out, from its purse."
+      ],
+      "discriminator": [
+        48,
+        239,
+        166,
+        57,
+        15,
+        99,
+        245,
+        221
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "wallet_record",
+          "docs": [
+            "The owner's record: a death empties its `living`."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  97,
+                  108,
+                  108,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.owner",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "membership",
+          "docs": [
+            "Required only for a pool descent. Its address must match the membership in the lock."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "owner",
+          "docs": [
+            "The holder's wallet, the owner of any item minted (feature `core-asset`, as are the four",
+            "below; the item assets themselves follow as remaining accounts, one per item in order)."
+          ]
+        },
+        {
+          "name": "purse",
+          "docs": [
+            "The owner's purse, which pays each mint (C10)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  117,
+                  114,
+                  115,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.owner",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "items",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  116,
+                  101,
+                  109,
+                  115
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "core_program",
+          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "record",
+          "type": {
+            "defined": {
+              "name": "DescentRecord"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "reveal_character",
+      "docs": [
+        "Deals a rolled character from the hash of the first slot at or after its commit slot + 2.",
+        "Anyone may send it; ask for 400,000 compute units."
+      ],
+      "discriminator": [
+        187,
+        45,
+        56,
+        86,
+        23,
+        1,
+        10,
+        156
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "docs": [
+            "Anyone may reveal (the server does, within seconds of the roll); it only pays the fee."
+          ],
+          "signer": true
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "roll_character",
+      "docs": [
+        "Rolls a new character for the signing wallet, which must hold no living character."
+      ],
+      "discriminator": [
+        103,
+        232,
+        234,
+        137,
+        54,
+        29,
+        129,
+        160
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "docs": [
+            "The wallet that rolls. It signs and pays the rent of the new accounts."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "wallet_record",
+          "docs": [
+            "Created by the wallet's first roll and kept for ever after."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  97,
+                  108,
+                  108,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "asset",
+          "docs": [
+            "The character's id: the PDA `[\"asset\", owner, index]` of the wallet's count. Without the",
+            "`core-asset` feature nothing is created here (C10's fallback); a later instruction can mint",
+            "the asset at this address. With it, Core creates the asset here, signed by this PDA."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  115,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "wallet_record.characters",
+                "account": "WalletRecord"
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "asset"
+              }
+            ]
+          }
+        },
+        {
+          "name": "core_program",
+          "docs": [
+            "Metaplex Core (feature `core-asset` only; C6 puts it before the system program)."
+          ],
+          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "set_max_class",
+      "docs": [
+        "Sets the class gate: `choose_class` accepts 1 to `max_class` (3 to `MAX_CLASS`). The",
+        "authority's alone; milestone 1 plays 3 classes, milestone 2 raises it to 5."
+      ],
+      "discriminator": [
+        38,
+        79,
+        8,
+        252,
+        13,
+        214,
+        39,
+        137
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "max_class",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "train",
+      "docs": [
+        "The owner spends unspent training on sub-stats, within the race's ceilings."
+      ],
+      "discriminator": [
+        27,
+        158,
+        209,
+        155,
+        170,
+        217,
+        179,
+        11
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "character",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "spend",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "TrainPoint"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Character",
+      "discriminator": [
+        140,
+        115,
+        165,
+        36,
+        241,
+        153,
+        102,
+        84
+      ]
+    },
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "Membership",
+      "discriminator": [
+        231,
+        141,
+        180,
+        98,
+        109,
+        168,
+        175,
+        166
+      ]
+    },
+    {
+      "name": "PartyEntry",
+      "discriminator": [
+        101,
+        66,
+        165,
+        164,
+        161,
+        46,
+        128,
+        2
+      ]
+    },
+    {
+      "name": "RiftPool",
+      "discriminator": [
+        73,
+        143,
+        101,
+        28,
+        55,
+        141,
+        106,
+        222
+      ]
+    },
+    {
+      "name": "WalletRecord",
+      "discriminator": [
+        146,
+        10,
+        246,
+        18,
+        155,
+        66,
+        81,
+        49
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "CharacterDealt",
+      "discriminator": [
+        105,
+        29,
+        27,
+        33,
+        3,
+        61,
+        49,
+        220
+      ]
+    },
+    {
+      "name": "CharacterDied",
+      "discriminator": [
+        0,
+        143,
+        188,
+        194,
+        222,
+        85,
+        193,
+        234
+      ]
+    },
+    {
+      "name": "CharacterRecommitted",
+      "discriminator": [
+        59,
+        234,
+        115,
+        42,
+        222,
+        161,
+        208,
+        227
+      ]
+    },
+    {
+      "name": "CharacterRolled",
+      "discriminator": [
+        188,
+        139,
+        219,
+        148,
+        178,
+        209,
+        42,
+        191
+      ]
+    },
+    {
+      "name": "ClassChosen",
+      "discriminator": [
+        235,
+        60,
+        208,
+        222,
+        91,
+        131,
+        141,
+        97
+      ]
+    },
+    {
+      "name": "ClearPosted",
+      "discriminator": [
+        78,
+        39,
+        79,
+        57,
+        130,
+        151,
+        46,
+        124
+      ]
+    },
+    {
+      "name": "DescentAbandoned",
+      "discriminator": [
+        184,
+        35,
+        82,
+        102,
+        135,
+        0,
+        87,
+        112
+      ]
+    },
+    {
+      "name": "DescentBegun",
+      "discriminator": [
+        9,
+        62,
+        29,
+        229,
+        245,
+        253,
+        165,
+        166
+      ]
+    },
+    {
+      "name": "DescentRecorded",
+      "discriminator": [
+        104,
+        41,
+        219,
+        220,
+        251,
+        224,
+        174,
+        145
+      ]
+    },
+    {
+      "name": "ItemMinted",
+      "discriminator": [
+        198,
+        99,
+        150,
+        97,
+        91,
+        34,
+        179,
+        246
+      ]
+    },
+    {
+      "name": "ItemOwed",
+      "discriminator": [
+        104,
+        76,
+        11,
+        153,
+        190,
+        224,
+        214,
+        55
+      ]
+    },
+    {
+      "name": "MemberPaid",
+      "discriminator": [
+        179,
+        79,
+        62,
+        187,
+        28,
+        198,
+        229,
+        102
+      ]
+    },
+    {
+      "name": "PartyEntered",
+      "discriminator": [
+        125,
+        52,
+        124,
+        211,
+        64,
+        55,
+        130,
+        130
+      ]
+    },
+    {
+      "name": "PartyJoined",
+      "discriminator": [
+        217,
+        180,
+        73,
+        210,
+        236,
+        122,
+        155,
+        44
+      ]
+    },
+    {
+      "name": "PoolCreated",
+      "discriminator": [
+        202,
+        44,
+        41,
+        88,
+        104,
+        220,
+        157,
+        82
+      ]
+    },
+    {
+      "name": "PoolSettled",
+      "discriminator": [
+        71,
+        220,
+        136,
+        147,
+        65,
+        185,
+        90,
+        47
+      ]
+    },
+    {
+      "name": "Trained",
+      "discriminator": [
+        39,
+        162,
+        198,
+        128,
+        46,
+        95,
+        230,
+        85
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "Unauthorized",
+      "msg": "Only the pool authority can do this"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidPool",
+      "msg": "Invalid pool parameters"
+    },
+    {
+      "code": 6002,
+      "name": "CloseInPast",
+      "msg": "The closing time must be in the future"
+    },
+    {
+      "code": 6003,
+      "name": "EntriesClosed",
+      "msg": "Entries for this pool have closed"
+    },
+    {
+      "code": 6004,
+      "name": "PoolStillOpen",
+      "msg": "Entries for this pool are still open"
+    },
+    {
+      "code": 6005,
+      "name": "PoolClosed",
+      "msg": "This pool has been closed"
+    },
+    {
+      "code": 6006,
+      "name": "PartyFull",
+      "msg": "This party is already full"
+    },
+    {
+      "code": 6007,
+      "name": "PartyNotFull",
+      "msg": "This party never reached the pool's party size"
+    },
+    {
+      "code": 6008,
+      "name": "InvalidClear",
+      "msg": "Invalid clear: ticks must be above zero, the attempt 1 to 3, and a prize needs a posted clear"
+    },
+    {
+      "code": 6009,
+      "name": "InvalidMember",
+      "msg": "No member at that index in this party"
+    },
+    {
+      "code": 6010,
+      "name": "WrongMember",
+      "msg": "That wallet is not a member of this party"
+    },
+    {
+      "code": 6011,
+      "name": "AlreadyPaid",
+      "msg": "This member has already been paid"
+    },
+    {
+      "code": 6012,
+      "name": "InvalidAmount",
+      "msg": "A payout must be above zero"
+    },
+    {
+      "code": 6013,
+      "name": "WrongAmount",
+      "msg": "A refund (a refunded pool, or a party that never filled) is exactly the entry"
+    },
+    {
+      "code": 6014,
+      "name": "Overpaid",
+      "msg": "Payouts would exceed the stakes in the pool"
+    },
+    {
+      "code": 6015,
+      "name": "SeedMismatch",
+      "msg": "The revealed seed does not match the commitment"
+    },
+    {
+      "code": 6016,
+      "name": "RefundRequired",
+      "msg": "Too few complete parties or no clear: this pool can only be closed as a refund"
+    },
+    {
+      "code": 6017,
+      "name": "PayoutMismatch",
+      "msg": "Payouts plus the rake must equal the stakes exactly"
+    },
+    {
+      "code": 6018,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6019,
+      "name": "NotARefund",
+      "msg": "This pool pays prizes: it cannot be closed as a refund"
+    },
+    {
+      "code": 6020,
+      "name": "ClearsClosed",
+      "msg": "Clears can no longer be posted: the posting window has ended or payouts have begun"
+    },
+    {
+      "code": 6021,
+      "name": "TooManyClears",
+      "msg": "This party already has three clears posted"
+    },
+    {
+      "code": 6022,
+      "name": "NotSettled",
+      "msg": "A party is part paid, or a party that never filled has not had its stakes back"
+    },
+    {
+      "code": 6023,
+      "name": "NotBestParty",
+      "msg": "The first prize must go to the party with the pool's best clear"
+    },
+    {
+      "code": 6024,
+      "name": "TooManyPaid",
+      "msg": "More parties would be paid a prize than the pool's paid places"
+    },
+    {
+      "code": 6025,
+      "name": "BelowFloor",
+      "msg": "A prize must be at least 1.5 times the party's stake"
+    },
+    {
+      "code": 6026,
+      "name": "AboveFirstPrize",
+      "msg": "No prize may be above the first prize"
+    },
+    {
+      "code": 6027,
+      "name": "UnevenSplit",
+      "msg": "A party's members are paid equal shares; only slot 0 may hold the lamports that do not divide"
+    },
+    {
+      "code": 6028,
+      "name": "NotOwner",
+      "msg": "Only the character's owner can do this"
+    },
+    {
+      "code": 6029,
+      "name": "HasLivingCharacter",
+      "msg": "This wallet already has a living character"
+    },
+    {
+      "code": 6030,
+      "name": "NotRolled",
+      "msg": "This character is not waiting to be revealed"
+    },
+    {
+      "code": 6031,
+      "name": "RevealTooEarly",
+      "msg": "The slot that seeds this character has not been reached yet"
+    },
+    {
+      "code": 6032,
+      "name": "RevealExpired",
+      "msg": "The slot that seeds this character has left SlotHashes: it must be re-committed"
+    },
+    {
+      "code": 6033,
+      "name": "NotExpired",
+      "msg": "This roll can still be revealed"
+    },
+    {
+      "code": 6034,
+      "name": "NotDealt",
+      "msg": "This character is not waiting for its class"
+    },
+    {
+      "code": 6035,
+      "name": "ClassNotAvailable",
+      "msg": "That class is not available"
+    },
+    {
+      "code": 6036,
+      "name": "InvalidChoice",
+      "msg": "A name is 1 to 24 bytes of UTF-8 without control characters, and a look is 0 to 3"
+    },
+    {
+      "code": 6037,
+      "name": "NotAlive",
+      "msg": "This character is not alive"
+    },
+    {
+      "code": 6038,
+      "name": "InDescent",
+      "msg": "This character is in a descent"
+    },
+    {
+      "code": 6039,
+      "name": "NotInDescent",
+      "msg": "This character is not in a descent"
+    },
+    {
+      "code": 6040,
+      "name": "WrongDescent",
+      "msg": "This is not the character's descent"
+    },
+    {
+      "code": 6041,
+      "name": "TooEarlyToAbandon",
+      "msg": "Only the authority can abandon a descent this soon"
+    },
+    {
+      "code": 6042,
+      "name": "InvalidStat",
+      "msg": "Each training entry needs a sub-stat below 37 and points above zero"
+    },
+    {
+      "code": 6043,
+      "name": "AboveCeiling",
+      "msg": "Training would take a sub-stat above the race's ceiling"
+    },
+    {
+      "code": 6044,
+      "name": "NotEnoughTraining",
+      "msg": "Not enough unspent training"
+    },
+    {
+      "code": 6045,
+      "name": "LevelMismatch",
+      "msg": "The level does not match the experience"
+    },
+    {
+      "code": 6046,
+      "name": "AlreadyKilled",
+      "msg": "A first kill is not a monster number from 1 to 511, or it is already recorded"
+    },
+    {
+      "code": 6047,
+      "name": "InvalidEssence",
+      "msg": "An essence needs a slot below the level, an id, a grade from 1 to 9, a rated grade from 1 to its grade and a colour"
+    },
+    {
+      "code": 6048,
+      "name": "SlotTaken",
+      "msg": "That essence slot is already filled"
+    },
+    {
+      "code": 6049,
+      "name": "BelowBand",
+      "msg": "This character is below the band's entry level"
+    },
+    {
+      "code": 6050,
+      "name": "AboveBand",
+      "msg": "This character is above the band's level cap"
+    },
+    {
+      "code": 6051,
+      "name": "EssenceAboveBand",
+      "msg": "An essence of this character rates better than the band's best grade"
+    },
+    {
+      "code": 6052,
+      "name": "NotPartyCharacter",
+      "msg": "This character is not in that party"
+    },
+    {
+      "code": 6053,
+      "name": "ItemsNotEnabled",
+      "msg": "Item assets are not enabled yet"
+    },
+    {
+      "code": 6054,
+      "name": "PoolIdUsed",
+      "msg": "A pool id must be above every pool id opened before"
+    },
+    {
+      "code": 6055,
+      "name": "WrongTreasury",
+      "msg": "The rake goes only to the treasury named in Config"
+    },
+    {
+      "code": 6056,
+      "name": "InvalidItem",
+      "msg": "An item must be a mintable item carried out by a living delver, at most 8, each with its asset account in order"
+    }
+  ],
+  "types": [
+    {
+      "name": "Character",
+      "docs": [
+        "A character: 440 bytes with the discriminator. Never closed: a dead account is its epitaph."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "docs": [
+              "8: the character's id, the PDA `[\"asset\", owner, index]`."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "docs": [
+              "40: the wallet that rolled it; never changes."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "docs": [
+              "72: the wallet's n-th character, from 0."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "state",
+            "docs": [
+              "76: 0 rolled, 1 dealt, 2 alive, 3 in descent, 4 dead. The server's sweep filters on this byte."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "race",
+            "docs": [
+              "77: 1 to 6; 0 until dealt."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "class",
+            "docs": [
+              "78: 1 to 5; 0 until chosen."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "level",
+            "docs": [
+              "79: 1 to 10."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "xp",
+            "docs": [
+              "80: cumulative."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "training_unspent",
+            "docs": [
+              "84: bp; carries over."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "training_spent",
+            "docs": [
+              "86: bp; unspent + spent = 30 × (level − 1)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "attuned",
+            "docs": [
+              "88: element; meaningless until dealt."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "warded",
+            "docs": [
+              "89: element."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "zone",
+            "docs": [
+              "90: zone."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "look",
+            "docs": [
+              "91: 0 to 3."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "name",
+            "docs": [
+              "92: UTF-8, zero padded."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                24
+              ]
+            }
+          },
+          {
+            "name": "stats",
+            "docs": [
+              "116: points per sub-stat, dealt plus trained, by C10 index; 37 used."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                48
+              ]
+            }
+          },
+          {
+            "name": "essences",
+            "docs": [
+              "164: slot order."
+            ],
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "EssenceSlot"
+                  }
+                },
+                11
+              ]
+            }
+          },
+          {
+            "name": "first_kills",
+            "docs": [
+              "219: bit n (byte n ÷ 8, bit n mod 8) set = monster `number` n killed."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          },
+          {
+            "name": "commit_slot",
+            "docs": [
+              "283: set by the roll and any re-commit."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "recommits",
+            "docs": [
+              "291: public count of re-commits."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "hash_slot",
+            "docs": [
+              "292: the slot whose hash seeded the deal."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "creation_seed",
+            "docs": [
+              "300: zero until dealt; anyone can re-deal from it."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "rolled_ts",
+            "docs": [
+              "332"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bells_entered",
+            "docs": [
+              "340: the character's age: 12 are a year."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "descents",
+            "docs": [
+              "342: descents recorded."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "deepest_floor",
+            "docs": [
+              "344"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "descent_id",
+            "docs": [
+              "345: the run id while locked, else 0."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "descent_ts",
+            "docs": [
+              "353: when the lock began."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "died_slot",
+            "docs": [
+              "361: 0 while alive."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "death_input_hash",
+            "docs": [
+              "369: the input hash of the run it died in (C3)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "death_tick",
+            "docs": [
+              "401"
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "death_cause",
+            "docs": [
+              "405: a monster number; 32,768 + n for hazard n (later); 0 unknown."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "407"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "reserved",
+            "docs": [
+              "408: the active pool membership address (C6, CR-007), or zero without a pool lock.",
+              "Uses the reserved bytes so existing character offsets and rent stay the same."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CharacterDealt",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "race",
+            "type": "u8"
+          },
+          {
+            "name": "attuned",
+            "type": "u8"
+          },
+          {
+            "name": "warded",
+            "type": "u8"
+          },
+          {
+            "name": "zone",
+            "type": "u8"
+          },
+          {
+            "name": "hash_slot",
+            "type": "u64"
+          },
+          {
+            "name": "creation_seed",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CharacterDied",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "input_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "tick",
+            "type": "u32"
+          },
+          {
+            "name": "cause",
+            "type": "u16"
+          },
+          {
+            "name": "level",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CharacterRecommitted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "commit_slot",
+            "type": "u64"
+          },
+          {
+            "name": "recommits",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CharacterRolled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u32"
+          },
+          {
+            "name": "commit_slot",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClassChosen",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "class",
+            "type": "u8"
+          },
+          {
+            "name": "name",
+            "type": {
+              "array": [
+                "u8",
+                24
+              ]
+            }
+          },
+          {
+            "name": "look",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClearParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ticks",
+            "docs": [
+              "The clear tick (C11: the warden's death, not the end of the spoils window), in ticks of",
+              "30 per second, as re-run by the server."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "deaths",
+            "type": "u8"
+          },
+          {
+            "name": "attempt",
+            "docs": [
+              "Which of the party's attempts this was, 1 to 3."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "input_hash",
+            "docs": [
+              "The input hash of the merged input log (contract C3)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "state_hash",
+            "docs": [
+              "The final state hash of the re-run."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "descent_id",
+            "docs": [
+              "The run's descent id (`begin_descent`'s): the run id's 8 bytes, little-endian."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClearPosted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "party_id",
+            "type": "u64"
+          },
+          {
+            "name": "seq",
+            "docs": [
+              "The clear's place in the pool's order of verification, from 1."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "ticks",
+            "type": "u32"
+          },
+          {
+            "name": "deaths",
+            "type": "u8"
+          },
+          {
+            "name": "attempt",
+            "type": "u8"
+          },
+          {
+            "name": "input_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "state_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "best",
+            "docs": [
+              "True when this clear became the party's best."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "pool_best",
+            "docs": [
+              "True when this clear became the pool's best."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "descent_id",
+            "docs": [
+              "The run's descent id (`begin_descent`'s)."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Config",
+      "docs": [
+        "Who may open pools, co-sign entries, post verified clears and settle: the Noonfall server.",
+        "Also the update authority of every Core asset and the holder of their permanent delegates."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "treasury",
+            "docs": [
+              "41: receives the rake. A key that signs nothing here, so a leaked server key does not",
+              "also hold the revenue (Program Accounts note). Appended after `bump` so the offsets",
+              "above stay (CR-006)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "last_pool_id",
+            "docs": [
+              "73: the highest pool id opened so far. `create_pool` takes only a higher one, so the id",
+              "of a refunded pool, whose account `close_pool` closes, can never open again over its old",
+              "`PartyEntry` and `Membership` accounts (CR-006)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_class",
+            "docs": [
+              "81: the highest class `choose_class` accepts (C6, CR-003): 3 from `initialize`, raised",
+              "to `MAX_CLASS` by `set_max_class`. 82 bytes in all with the discriminator."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DeathIn",
+      "docs": [
+        "How the character died (C11)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tick",
+            "type": "u32"
+          },
+          {
+            "name": "cause",
+            "docs": [
+              "A monster number; 32,768 + n for hazard n; 0 unknown."
+            ],
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DescentAbandoned",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "descent_id",
+            "type": "u64"
+          },
+          {
+            "name": "by",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DescentBegun",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "descent_id",
+            "type": "u64"
+          },
+          {
+            "name": "pool",
+            "docs": [
+              "The pool of a pool attempt; the default key when none."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "level",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DescentRecord",
+      "docs": [
+        "What a verified (or rejected) run gives one character (C11)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "descent_id",
+            "docs": [
+              "The run id's 8 bytes, little-endian (`begin_descent`'s)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "input_hash",
+            "docs": [
+              "The input hash of the run's merged log (C3)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "xp_gained",
+            "type": "u32"
+          },
+          {
+            "name": "level",
+            "docs": [
+              "The level at the end; the program checks it against its own XP table."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "first_kills",
+            "docs": [
+              "Monster numbers first killed in this run."
+            ],
+            "type": {
+              "vec": "u16"
+            }
+          },
+          {
+            "name": "essences",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "EssenceIn"
+                }
+              }
+            }
+          },
+          {
+            "name": "bells",
+            "docs": [
+              "1 when the rift's kind is \"floor\", else 0."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "floor",
+            "docs": [
+              "The rift's floor; kept as `deepest_floor` when larger."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "death",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "DeathIn"
+                }
+              }
+            }
+          },
+          {
+            "name": "items",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "ItemOut"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "DescentRecorded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "descent_id",
+            "type": "u64"
+          },
+          {
+            "name": "input_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "xp",
+            "type": "u32"
+          },
+          {
+            "name": "level",
+            "type": "u8"
+          },
+          {
+            "name": "died",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EssenceIn",
+      "docs": [
+        "An essence absorbed in the run (C11), with the rated grade the authority read from essences.json."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "slot",
+            "type": "u8"
+          },
+          {
+            "name": "id",
+            "type": "u16"
+          },
+          {
+            "name": "grade",
+            "type": "u8"
+          },
+          {
+            "name": "rated",
+            "type": "u8"
+          },
+          {
+            "name": "colour",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EssenceSlot",
+      "docs": [
+        "One essence slot, 5 bytes. `id` is an `essences.json` number (0 = empty)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u16"
+          },
+          {
+            "name": "grade",
+            "docs": [
+              "The printed grade, 1 (best) to 9."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "rated",
+            "docs": [
+              "The rated grade the pool checks read: written by the authority from `essences.json`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "colour",
+            "docs": [
+              "Colour 1 to 13 (13 = rainbow, a warden essence)."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ItemMinted",
+      "docs": [
+        "An item asset minted by `record_descent` (T-037, feature `core-asset`)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "item",
+            "docs": [
+              "The item asset's address."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "character",
+            "docs": [
+              "The finder's character, its descent number and the item's place in the record."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "descent",
+            "type": "u16"
+          },
+          {
+            "name": "place",
+            "type": "u8"
+          },
+          {
+            "name": "number",
+            "docs": [
+              "The `items.json` number."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "owner",
+            "docs": [
+              "The holder's wallet."
+            ],
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ItemOut",
+      "docs": [
+        "A mintable item carried out by this delver (C11): `id` its `items.json` number, `asset` set",
+        "for an item asset carried in (refused: not yet) and `None` for a new find, which is minted",
+        "with `core-asset` (T-037) and refused without it."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u16"
+          },
+          {
+            "name": "asset",
+            "type": {
+              "option": "pubkey"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ItemOwed",
+      "docs": [
+        "A mintable item carried out while the holder's purse could not pay its mint: nothing is",
+        "minted, and the item is owed off chain until the purse is funded (C10)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "item",
+            "type": "pubkey"
+          },
+          {
+            "name": "character",
+            "type": "pubkey"
+          },
+          {
+            "name": "descent",
+            "type": "u16"
+          },
+          {
+            "name": "place",
+            "type": "u8"
+          },
+          {
+            "name": "number",
+            "type": "u16"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "needed",
+            "docs": [
+              "What the purse must hold to pay one mint."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "purse",
+            "docs": [
+              "What it held."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MemberPaid",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "party_id",
+            "type": "u64"
+          },
+          {
+            "name": "member",
+            "type": "pubkey"
+          },
+          {
+            "name": "member_index",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "refund",
+            "docs": [
+              "True for a stake given back exactly, false for a share of a prize."
+            ],
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Membership",
+      "docs": [
+        "Exists once a wallet is in a party of a pool. Its address is derived from the pool and the",
+        "wallet alone, so creating it a second time fails: one wallet, one party per pool."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "party",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "docs": [
+              "The wallet's index in `PartyEntry::members`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "character",
+            "docs": [
+              "The character the wallet entered with (appended after `bump`)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "descents_at_entry",
+            "docs": [
+              "`Character::descents` when it entered."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "recorded_pool_descents",
+            "docs": [
+              "Descents credited to this membership by a matching `record_descent` (C6, CR-007)."
+            ],
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PartyEntered",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "party_id",
+            "type": "u64"
+          },
+          {
+            "name": "member",
+            "type": "pubkey"
+          },
+          {
+            "name": "parties",
+            "type": "u32"
+          },
+          {
+            "name": "total_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "character",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PartyEntry",
+      "docs": [
+        "One party in one pool: its members, what each was paid, and its best verified clear."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "party_id",
+            "type": "u64"
+          },
+          {
+            "name": "members",
+            "docs": [
+              "Wallets in the order they staked. Only the first `member_count` are set.",
+              "The index here is the member's slot (leftover lamports of a split go to slot 0)."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                5
+              ]
+            }
+          },
+          {
+            "name": "member_count",
+            "type": "u8"
+          },
+          {
+            "name": "paid",
+            "docs": [
+              "Per member: paid already? Each member is paid at most once."
+            ],
+            "type": {
+              "array": [
+                "bool",
+                5
+              ]
+            }
+          },
+          {
+            "name": "payouts",
+            "docs": [
+              "Per member: lamports received (0 until paid)."
+            ],
+            "type": {
+              "array": [
+                "u64",
+                5
+              ]
+            }
+          },
+          {
+            "name": "clears",
+            "docs": [
+              "Clears posted for this party, at most MAX_ATTEMPTS. The fields below mean nothing while it is 0."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "best_ticks",
+            "type": "u32"
+          },
+          {
+            "name": "best_deaths",
+            "type": "u8"
+          },
+          {
+            "name": "best_attempt",
+            "docs": [
+              "Which of the party's attempts (1 to 3) produced the best clear."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "best_seq",
+            "docs": [
+              "The best clear's sequence number in the pool (`RiftPool::clears_posted` when it was posted).",
+              "Lower is earlier: this breaks a tie on ticks and deaths."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "best_input_hash",
+            "docs": [
+              "The input hash of the merged input log (contract C3)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "best_state_hash",
+            "docs": [
+              "The final state hash of the server's re-run."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "characters",
+            "docs": [
+              "Each member's character (its asset), in slot order (C6). Appended after `bump` so the",
+              "offsets of the fields above do not move."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                5
+              ]
+            }
+          },
+          {
+            "name": "best_descent_id",
+            "docs": [
+              "The descent id (the run id) of the best clear."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PartyJoined",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "party_id",
+            "type": "u64"
+          },
+          {
+            "name": "member",
+            "type": "pubkey"
+          },
+          {
+            "name": "member_index",
+            "type": "u8"
+          },
+          {
+            "name": "full",
+            "docs": [
+              "True when this member completed the party."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "total_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "character",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "rift_id",
+            "type": "u16"
+          },
+          {
+            "name": "class",
+            "type": "u8"
+          },
+          {
+            "name": "band",
+            "type": "u8"
+          },
+          {
+            "name": "party_size",
+            "type": "u8"
+          },
+          {
+            "name": "entry_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "closes_ts",
+            "type": "i64"
+          },
+          {
+            "name": "rake_bps",
+            "type": "u16"
+          },
+          {
+            "name": "min_parties",
+            "type": "u8"
+          },
+          {
+            "name": "seed_commitment",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "sim_version",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "rift_id",
+            "type": "u16"
+          },
+          {
+            "name": "class",
+            "docs": [
+              "Must be 1 (OPEN)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "band",
+            "docs": [
+              "1 to 5."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "party_size",
+            "docs": [
+              "Members per party, 1 to 5."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "entry_lamports",
+            "docs": [
+              "The stake of one member, at least MIN_ENTRY_LAMPORTS."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "closes_ts",
+            "docs": [
+              "Unix time after which nobody can enter or join and payouts may start."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "rake_bps",
+            "docs": [
+              "At most MAX_RAKE_BPS."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "min_parties",
+            "docs": [
+              "At least MIN_PARTIES."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "seed_commitment",
+            "docs": [
+              "SHA-256 of the 32-byte layout seed, which is revealed on-chain at the close."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "sim_version",
+            "docs": [
+              "The simulation version that judges every party (`Sim.SIM_VERSION`), above 0."
+            ],
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "seed",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "results_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "rake",
+            "type": "u64"
+          },
+          {
+            "name": "refunded",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RiftPool",
+      "docs": [
+        "The prize pool of one sealed rift. Every member of every party stakes",
+        "`entry_lamports` into this account, and the stakes stay here until they are paid out."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "rift_id",
+            "type": "u16"
+          },
+          {
+            "name": "class",
+            "docs": [
+              "Always 1 (OPEN)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "band",
+            "docs": [
+              "1 to 5."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "party_size",
+            "docs": [
+              "Members per party, 1 to 5. A party only counts once it has exactly this many."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "entry_lamports",
+            "docs": [
+              "The stake of one member."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "closes_ts",
+            "docs": [
+              "Entries and joins stop here; payouts and the close start here."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "rake_bps",
+            "docs": [
+              "The house's share of the complete parties' stakes, in basis points (at most MAX_RAKE_BPS)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "min_parties",
+            "docs": [
+              "With fewer complete parties than this (at least MIN_PARTIES), the pool can only be refunded."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "seed_commitment",
+            "docs": [
+              "SHA-256 of the rift's layout seed, fixed when the pool opens."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "seed",
+            "docs": [
+              "The seed itself, all zero until the pool closes."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "parties",
+            "docs": [
+              "Parties created."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "full_parties",
+            "docs": [
+              "Parties that reached `party_size`."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "clears_posted",
+            "docs": [
+              "Clears posted so far. Each clear's sequence number (its place in the order of verification)",
+              "is this counter after it was posted, so the first clear is 1."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "prize_parties",
+            "docs": [
+              "Parties whose prize has been paid in full."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "parties_in_payment",
+            "docs": [
+              "Parties with some but not all members paid. The close needs this to be 0."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "total_lamports",
+            "docs": [
+              "Stakes received from every member, including members of parties that never filled."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "paid_lamports",
+            "docs": [
+              "Paid out to members so far: prizes and refunds."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "refunded_lamports",
+            "docs": [
+              "The part of `paid_lamports` that was stakes given back exactly (every payout of a refunded",
+              "pool, and the members of parties that never filled)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "top_payout",
+            "docs": [
+              "The first prize paid in full, which went to `best_party`. No later prize may be above it."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "best_party",
+            "docs": [
+              "The `PartyEntry` with the pool's best clear: fewest ticks, then fewer deaths, then the",
+              "earlier one. Means nothing while `clears_posted` is 0."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "best_ticks",
+            "type": "u32"
+          },
+          {
+            "name": "best_deaths",
+            "type": "u8"
+          },
+          {
+            "name": "results_hash",
+            "docs": [
+              "SHA-256 of the standings and payouts the server published, set at the close."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "closed",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "sim_version",
+            "docs": [
+              "The simulation version that judges every party of this pool (`Sim.SIM_VERSION`, the u16",
+              "of the log header, C3), fixed when the pool opens. Appended after `bump`."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "way_out",
+            "docs": [
+              "Set by the first payout sent by someone other than the authority, which is allowed only",
+              "WAY_OUT_SECONDS after the closing time and before any prize: from then on the pool is a",
+              "refunded pool, every stake goes back and no rake is taken."
+            ],
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TrainPoint",
+      "docs": [
+        "Points of training for one sub-stat (`train`)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "stat",
+            "docs": [
+              "The C10 index, below 37."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "points",
+            "docs": [
+              "Whole points, above 0; each costs the sub-stat's bp per point."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Trained",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "spend",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "TrainPoint"
+                }
+              }
+            }
+          },
+          {
+            "name": "training_unspent",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "WalletRecord",
+      "docs": [
+        "One per wallet, from its first roll; never closed. 81 bytes with the discriminator."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "docs": [
+              "8"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "living",
+            "docs": [
+              "40: the asset of the wallet's living character (rolled, dealt, alive or in a descent),",
+              "all zero when none. Only a recorded death empties it."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "characters",
+            "docs": [
+              "72: characters rolled so far; the next one's index."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "deaths",
+            "docs": [
+              "76"
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "80"
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    }
+  ],
+  "constants": [
+    {
+      "name": "ASSET_SEED",
+      "docs": [
+        "The asset address of a character: `[\"asset\", wallet, index u32]`, where `index` is the",
+        "wallet's `WalletRecord::characters` before the roll (contract C10)."
+      ],
+      "type": "bytes",
+      "value": "[97, 115, 115, 101, 116]"
+    },
+    {
+      "name": "CHARACTER_SEED",
+      "docs": [
+        "`Character` accounts: `[\"character\", asset]` (contract C10)."
+      ],
+      "type": "bytes",
+      "value": "[99, 104, 97, 114, 97, 99, 116, 101, 114]"
+    },
+    {
+      "name": "CONFIG_SEED",
+      "type": "bytes",
+      "value": "[99, 111, 110, 102, 105, 103]"
+    },
+    {
+      "name": "MEMBER_SEED",
+      "type": "bytes",
+      "value": "[109, 101, 109, 98, 101, 114]"
+    },
+    {
+      "name": "PARTY_SEED",
+      "type": "bytes",
+      "value": "[112, 97, 114, 116, 121]"
+    },
+    {
+      "name": "POOL_SEED",
+      "type": "bytes",
+      "value": "[112, 111, 111, 108]"
+    },
+    {
+      "name": "WALLET_SEED",
+      "docs": [
+        "`WalletRecord` accounts: `[\"wallet\", wallet]` (contract C10)."
+      ],
+      "type": "bytes",
+      "value": "[119, 97, 108, 108, 101, 116]"
+    }
+  ]
+}

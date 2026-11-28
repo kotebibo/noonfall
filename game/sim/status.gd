@@ -219,6 +219,8 @@ func on_damage() -> Array[String]:
 ## [{status, amount, kind, slot}], the amount after Adaptability and before armour.
 func tick(which: int, band: int, adp: int) -> Array[Dictionary]:
 	var pulses: Array[Dictionary] = []
+	if ticks.count(0) == ticks.size() and immune.count(0) == immune.size():
+		return pulses                # nothing held and no immunity: the common case, done natively
 	for k in ticks.size():
 		var dot := _rows[k].has("pulse")
 		if (which == DOTS and not dot) or (which == OTHERS and dot):

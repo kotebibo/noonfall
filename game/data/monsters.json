@@ -9,7 +9,21 @@
     "pr": 0,
     "mr": 0,
     "speed": 0,
-    "radius": 8
+    "radius": 8,
+    "archetype": "tower",
+    "traits": [],
+    "affinity": {
+      "slashing": 100,
+      "blunt": 100,
+      "piercing": 100,
+      "fire": 100,
+      "cold": 100,
+      "lightning": 100,
+      "earth": 100,
+      "poison": 100,
+      "holy": 100,
+      "dark": 100
+    }
   },
   "goblin": {
     "number": 2,
@@ -26,10 +40,6 @@
     "leash": 320,
     "radius": 6,
     "hold": 20,
-    "resist": [
-      "poison"
-    ],
-    "weak": [],
     "attacks": [
       {
         "id": "jab",
@@ -89,7 +99,9 @@
       "root": 60,
       "lasts": 900,
       "disarm": 45
-    }
+    },
+    "archetype": "skirmisher",
+    "traits": []
   },
   "goblin_slinger": {
     "number": 3,
@@ -107,10 +119,6 @@
     "radius": 6,
     "hold_min": 96,
     "hold_max": 144,
-    "resist": [
-      "poison"
-    ],
-    "weak": [],
     "back_off": {
       "within": 56,
       "ticks": 60,
@@ -178,7 +186,9 @@
       "damage": 7,
       "type": "blunt",
       "within": 24
-    }
+    },
+    "archetype": "shooter",
+    "traits": []
   },
   "razorhound": {
     "number": 4,
@@ -197,10 +207,6 @@
     "radius": 6,
     "hold": 20,
     "ring": 56,
-    "resist": [],
-    "weak": [
-      "lightning"
-    ],
     "attacks": [
       {
         "id": "lunge",
@@ -242,7 +248,9 @@
         "damage": 14,
         "type": "slashing"
       }
-    ]
+    ],
+    "archetype": "skirmisher",
+    "traits": []
   },
   "yeti": {
     "number": 5,
@@ -259,12 +267,6 @@
     "leash": 320,
     "radius": 10,
     "hold": 24,
-    "resist": [
-      "cold"
-    ],
-    "weak": [
-      "lightning"
-    ],
     "rime": 1,
     "attacks": [
       {
@@ -311,6 +313,10 @@
           "ticks": 60
         }
       }
+    ],
+    "archetype": "brute",
+    "traits": [
+      "rime"
     ]
   },
   "hoarfang": {
@@ -325,12 +331,6 @@
     "mr": 0,
     "speed": 60,
     "radius": 16,
-    "resist": [
-      "cold"
-    ],
-    "weak": [
-      "lightning"
-    ],
     "passive": {
       "id": "tyrants_hide",
       "kind": "resist",
@@ -562,6 +562,266 @@
         ]
       },
       "riftkey": 66
-    }
+    },
+    "archetype": "warden",
+    "traits": [
+      "rime"
+    ]
+  },
+  "ghoul": {
+    "number": 7,
+    "name": "Ghoul",
+    "grade": 9,
+    "family": "undead",
+    "essence": "",
+    "behaviour": "chaser",
+    "archetype": "skirmisher",
+    "traits": [],
+    "hp": 70,
+    "pr": 0,
+    "mr": 0,
+    "speed": 64,
+    "aggro": 112,
+    "leash": 320,
+    "radius": 6,
+    "hold": 20,
+    "attacks": [
+      {
+        "id": "claw",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 14,
+        "type": "slashing"
+      },
+      {
+        "id": "claw",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 14,
+        "type": "slashing"
+      },
+      {
+        "id": "leaping_bite",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 20,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 40,
+        "width": 12,
+        "damage": 45,
+        "type": "slashing"
+      }
+    ]
+  },
+  "burrow_gnome": {
+    "number": 8,
+    "name": "Burrow Gnome",
+    "grade": 9,
+    "family": "fey",
+    "essence": "burrow_gnome",
+    "behaviour": "ambusher",
+    "archetype": "ambusher",
+    "traits": [],
+    "hp": 70,
+    "pr": 0,
+    "mr": 0,
+    "speed": 72,
+    "aggro": 40,
+    "leash": 192,
+    "radius": 6,
+    "hold": 20,
+    "hide_after": 300,
+    "hide_wall": 32,
+    "hide_clear": 64,
+    "struck_stagger": 10,
+    "opening": {
+      "id": "ambush_stab",
+      "hit": "heavy",
+      "intent": 0,
+      "windup": 15,
+      "active": 3,
+      "recovery": 30,
+      "shape": "cone",
+      "range": 24,
+      "arc": 21,
+      "damage": 45,
+      "type": "piercing"
+    },
+    "attacks": [
+      {
+        "id": "jab",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 14,
+        "type": "piercing"
+      },
+      {
+        "id": "jab",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 14,
+        "type": "piercing"
+      },
+      {
+        "id": "lunge",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 20,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 40,
+        "width": 12,
+        "damage": 45,
+        "type": "piercing"
+      }
+    ]
+  },
+  "slime": {
+    "number": 9,
+    "name": "Slime",
+    "grade": 9,
+    "family": "aberrations",
+    "essence": "slime",
+    "behaviour": "chaser",
+    "archetype": "skirmisher",
+    "traits": [
+      "split"
+    ],
+    "affinity": {
+      "blunt": 50,
+      "piercing": 50
+    },
+    "trail": 300,
+    "hp": 70,
+    "pr": 0,
+    "mr": 0,
+    "speed": 40,
+    "aggro": 112,
+    "leash": 320,
+    "radius": 7,
+    "hold": 20,
+    "attacks": [
+      {
+        "id": "squelch",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 14,
+        "type": "blunt",
+        "rider": {
+          "status": "corroded",
+          "ticks": 150
+        }
+      },
+      {
+        "id": "squelch",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 14,
+        "type": "blunt",
+        "rider": {
+          "status": "corroded",
+          "ticks": 150
+        }
+      },
+      {
+        "id": "engulf",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 20,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 40,
+        "width": 12,
+        "damage": 45,
+        "type": "blunt",
+        "rider": {
+          "status": "corroded",
+          "ticks": 150
+        }
+      }
+    ]
+  },
+  "slime_copy": {
+    "number": 10,
+    "name": "Slime Copy",
+    "grade": 9,
+    "family": "aberrations",
+    "essence": "",
+    "behaviour": "chaser",
+    "archetype": "swarm",
+    "traits": [],
+    "affinity": {
+      "blunt": 50,
+      "piercing": 50
+    },
+    "minion": 1,
+    "points": 1,
+    "hp": 17,
+    "pr": 0,
+    "mr": 0,
+    "speed": 80,
+    "aggro": 112,
+    "leash": 320,
+    "radius": 5,
+    "hold": 16,
+    "attacks": [
+      {
+        "id": "nip",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 14,
+        "type": "blunt",
+        "rider": {
+          "status": "corroded",
+          "ticks": 150
+        }
+      }
+    ]
   }
 }

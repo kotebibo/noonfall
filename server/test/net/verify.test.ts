@@ -115,5 +115,5 @@ test("verifyRun rejects a run whose hashes disagree with the re-run", { skip }, 
 test("a malformed file is void, not rejected", { skip }, async () => {
   const junk = join(tempDir(), "junk.nfl");
   writeFileSync(junk, "this is not a run log");
-  await assert.rejects(resim(junk, trioSheetsPath), /not an NFL1 file/);
+  await assert.rejects(resim(junk, trioSheetsPath), /not an NFL1 or NFL2 file/);
 });

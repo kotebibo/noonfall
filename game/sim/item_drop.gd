@@ -14,6 +14,7 @@ var y: int = 0
 var held: bool = false           # held for the spoils window
 var on_ground: bool = true
 var holder: int = -1             # the slot carrying it, or -1
+var place: int = 0               # where it lies: 0 the floor, else the open rift's number
 
 
 func write_state(w: StateWriter) -> void:
@@ -25,3 +26,4 @@ func write_state(w: StateWriter) -> void:
 	w.b(held)
 	w.b(on_ground)
 	w.i(holder)
+	w.i(place)
