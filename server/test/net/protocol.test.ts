@@ -27,8 +27,42 @@ test("TICK round trip", () => {
   const row = Uint8Array.of(1, 2, 3, 4, 16, 255, 255, 15);
   const frame = encodeTick(7, row, 0b10);
   assert.equal(frame.toString("hex"), TICK_HEX);
-  assert.deepEqual(decodeTick(frame, 2), { tick: 7, row: Buffer.from(row), mask: 0b10 });
+  assert.deepEqual(decodeTick(frame, 2), { tick: 7, row: Buffer.from(row), mask: 0b10, salt: undefined, stamps: Buffer.alloc(0) });
   assert.equal(encodeTick(1, new Uint8Array(20), 0).length, 6 + 4 * 5);
+});
+
+/** The same tick salted and stamped (C4, C13); game/net/tests/net_tests.gd checks the same bytes. */
+const STAMPED_TICK_HEX = "03070000000102030410ffff0fc2fff141ad02030201010206010000502f1a";
+
+test("a salted, stamped TICK frame round-trips (C4 and C13 as amended for M2)", () => {
+  const row = Uint8Array.of(1, 2, 3, 4, 16, 255, 255, 15);
+  const absent = Buffer.from("03020101", "hex");
+  const roll = Buffer.from("0206010000502f1a", "hex");
+  const frame = encodeTick(7, row, 0b10, Buffer.from("fff141ad", "hex"), [absent, roll]);
+  assert.equal(frame.toString("hex"), STAMPED_TICK_HEX);
+  const back = decodeTick(frame, 2);
+  assert.equal(back.mask, 0b10);
+  assert.equal(back.salt?.toString("hex"), "fff141ad");
+  assert.equal(back.stamps.toString("hex"), "030201010206010000502f1a");
+  assert.equal(encodeTick(1, new Uint8Array(20), 0, Buffer.alloc(4)).length, 6 + 20 + 4, "plus 4 with a salt");
+  for (const bad of [
+    STAMPED_TICK_HEX.slice(0, -2),
+    STAMPED_TICK_HEX.replace("02030201010206", "02030201010906"),
+    STAMPED_TICK_HEX + "00",
+    "03070000000102030410ffff0f42fff1",
+    "03070000000102030410ffff0f8200",
+    "03070000000102030410ffff0f22",
+    "03070000000102030410ffff0f820104fff141ad",
+  ]) {
+    assert.throws(() => decodeTick(Buffer.from(bad, "hex"), 2), ProtocolError, bad);
+  }
+});
+
+test("claim messages are parsed to the fields C4 names", () => {
+  assert.deepEqual(parseClientMessage('{"t":"claim","kind":"warden","rift":1,"opening":0,"tick":9031,"extra":1}'), { t: "claim", kind: "warden", rift: 1, opening: 0, tick: 9031 });
+  for (const bad of ['{"t":"claim","kind":"relic","rift":1,"opening":0,"tick":1}', '{"t":"claim","kind":"warden","rift":0,"opening":0,"tick":1}', '{"t":"claim","kind":"warden","rift":1,"opening":256,"tick":1}', '{"t":"claim","kind":"warden","rift":1,"opening":0}']) {
+    assert.throws(() => parseClientMessage(bad), ProtocolError, bad);
+  }
 });
 
 test("a decoded frame does not alias the socket's buffer", () => {

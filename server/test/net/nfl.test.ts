@@ -12,8 +12,10 @@ import { vectorFile, vectors } from "./helpers.ts";
 const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
 const hex = (data: Uint8Array) => Buffer.from(data).toString("hex");
 
+/** A version-1 log, as the slice wrote them: the v1 tests below keep their byte offsets. */
 function sampleLog(players: number, rows: number[][]): NflLog {
   return {
+    version: 1,
     simVersion: 2,
     seed: Buffer.alloc(32, 7),
     rift: 0,
@@ -103,8 +105,8 @@ test("decode rejects malformed files and any class byte other than 1", () => {
     return change(bytes) ?? bytes;
   };
   const cases: [string, Buffer, RegExp][] = [
-    ["wrong magic", broken((b) => void b.write("NFL2")), /not an NFL1 file/],
-    ["shorter than a header", good.subarray(0, 20), /not an NFL1 file/],
+    ["wrong magic", broken((b) => void b.write("NFL3")), /not an NFL1 or NFL2 file/],
+    ["shorter than a header", good.subarray(0, 20), /truncated header/],
     ["no players", broken((b) => void (b[7] = 0)), /player count/],
     ["six players", broken((b) => void (b[7] = 6)), /player count/],
     ["another tick rate", broken((b) => void (b[6] = 60)), /tick rate/],

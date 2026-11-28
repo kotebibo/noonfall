@@ -2,7 +2,7 @@
 id: T-082
 title: "Floor 2 monsters: the Kennel Wilds, the Barrowfields, the Shale Waste, the Sump and the orc war camp"
 lane: sim
-status: in-progress
+status: done
 owner: "andria+claude"
 claimed: 2026-11-28 04:05 UTC
 touches: [game/sim/ai.gd, game/sim/monster.gd, game/data/monsters.json]
@@ -15,8 +15,8 @@ Meets C7. Floor 2's roster with its archetypes: the Sabre Cat (ambusher hidden i
 
 ## Definition of done
 
-- [ ] Every monster's signature rule has a test with its family note's numbers
-- [ ] A five-player Floor 2 run stays inside the per-tick budget of T-061, with the number written in this task
+- [x] Every monster's signature rule has a test with its family note's numbers
+- [x] A five-player Floor 2 run stays inside the per-tick budget of T-061, with the number written in this task
 
 ## Notes
 
@@ -30,3 +30,12 @@ Bonebreaker (brute) and Javelineer, Blood-up for every orc, Ghouls in the Barrow
 the Sump; Floor 2's regions hold their packs (6 to 10 points), roaming packs (base 4). Part two: the
 Gravefiend (summoner, thralls in the threat table, Grave Mending), the Shale Wyrm (burrow), the Orc
 Shaman (caster, Warding Chant), and the five-player per-tick cost.
+
+2026-11-28 (andria+claude): part two landed: the Gravefiend (summoner, 4 pack points: Raise Ghouls calls
+2 thralls by the pack row, at most two calls' worth alive, thralls die with it and give nothing;
+Grave Mending 2 HP a 30 ticks, stopped 150 ticks by holy), the Shale Wyrm (burrowed: unseen and
+undamageable, travels underground 60 ticks, surfaces into a 24-tick Burrow Line, Bites twice, dives),
+the Orc Shaman (caster: Warding Chant 30-tick warning and a 300-tick channel, 30% less for other orcs
+within 96 px, ended by a stun, a stagger or death; Hex Bolt on the target's position within 144 px).
+Per-tick cost, five players on Floor 2 with 192 monsters, the reference pilot, headless, sim only,
+i7-13620H: 2.4 ms mean, 27.5 ms worst (3,000 ticks).
