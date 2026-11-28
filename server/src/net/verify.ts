@@ -27,6 +27,7 @@ import type { ChainQueue } from "./chainQueue.ts";
 import type { VerifiedRun, VoidRun } from "./descent.ts";
 import { checkAttemptBound, checkLiveSpan, type DecodedLog, type LiveSpan, type RiftBound } from "./attempt.ts";
 import { closeTick } from "./bell.ts";
+import type { BellBook } from "./bells.ts";
 import { riftByNumber } from "./content.ts";
 import { decode, FLAG_BELL, FLAG_SALTED, FLAG_TETHERED, MAX_TICKS, NflError, RECORD_SIZE, type NflLog } from "./nfl.ts";
 import { floorSeed, partySeed, serverBellSeed } from "./seeds.ts";
@@ -178,6 +179,8 @@ export interface VerifyOptions {
   chain?: ChainQueue;
   /** Replaces the headless re-run, for tests that cannot or should not run Godot. */
   resim?: Resim;
+  /** The Bell record a Bell descent is checked against, before and after its re-run (T-058). */
+  bells?: BellBook;
 }
 
 /** The Bell seed of a Bell descent, from the server's secret (C12), as 64 hex; undefined for a rift run. */
@@ -191,7 +194,7 @@ export function runBellSeed(finished: FinishedRun): string | undefined {
  * offset, the floor, the flags, the rift cooldown, the floor seed and the party seed, then the
  * live span against the floor's close tick. Any mismatch is ours: the run is void.
  */
-function bellRefusal(finished: FinishedRun, log: NflLog, decoded: DecodedLog): string | undefined {
+function bellRefusal(finished: FinishedRun, log: NflLog, decoded: DecodedLog, bells?: BellBook): string | undefined {
   if (!config.seedSecret) return "the server has no SEED_SECRET to check a Bell descent with";
   const flags = log.flags ?? 0;
   if (log.version !== 2 || !(flags & FLAG_BELL)) return "the log is not a Bell descent";
@@ -202,6 +205,11 @@ function bellRefusal(finished: FinishedRun, log: NflLog, decoded: DecodedLog): s
   if (log.bellOffset !== bellOffset) return `the log's Bell offset ${log.bellOffset} is not the run's ${bellOffset}`;
   if (log.rift !== floor) return `the log's floor ${log.rift} is not the run's ${floor}`;
   if (log.riftCooldown !== (finished.riftCooldown ?? 0)) return `the log's rift cooldown ${log.riftCooldown} is not the Bell's ${(finished.riftCooldown ?? 0)}`;
+  if (bells) {
+    const record = bells.record(bell);
+    if (!record) return `the server holds no record of Bell ${bell}`;
+    if (record.riftCooldown !== (finished.riftCooldown ?? 0)) return `the run's rift cooldown is not Bell ${bell}'s record (${record.riftCooldown})`;
+  }
   if (!(flags & FLAG_TETHERED)) return "the log's party is not Tethered";
   if (Boolean(flags & FLAG_SALTED) !== (finished.salted ?? false)) return "the log's salted flag is not the run's";
   const seed = serverBellSeed(bell);
@@ -218,7 +226,7 @@ function bellRefusal(finished: FinishedRun, log: NflLog, decoded: DecodedLog): s
 }
 
 /** Check the NFL header and paced rows before running Godot or recording a descent. */
-export function attemptRefusal(finished: FinishedRun): string | undefined {
+export function attemptRefusal(finished: FinishedRun, bells?: BellBook): string | undefined {
   if (finished.practice) return undefined;
   if (!finished.bell && !finished.seedCommit) return "the run record has no seed commitment";
   let decoded: DecodedLog;
@@ -237,7 +245,7 @@ export function attemptRefusal(finished: FinishedRun): string | undefined {
   } catch (err) {
     return `the log on disk could not be decoded: ${err instanceof NflError ? err.message : (err as Error).message}`;
   }
-  if (finished.bell) return bellRefusal(finished, log, decoded);
+  if (finished.bell) return bellRefusal(finished, log, decoded, bells);
   if ((log.flags ?? 0) !== 0) return "a rift run's log carries Bell flags";
   const info = riftByNumber(finished.rift);
   const riftTicks = info ? info.timeLimit + (info.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS;
@@ -262,7 +270,7 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
   let result: ResimResult | undefined;
   let voidReason: string | undefined;
   try {
-    voidReason = attemptRefusal(finished);
+    voidReason = attemptRefusal(finished, options.bells);
     if (!voidReason) result = await doResim(finished.nflPath, finished.sheetsPath, { timeoutMs: verifyTimeout(finished.ticks), bellSeed: runBellSeed(finished) });
   } catch (err) {
     voidReason = (err as Error).message;
@@ -276,7 +284,8 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
     return record;
   }
 
-  const verdict = judge(finished, result);
+  const opened = finished.bell ? openingRefusal(finished, result, options.bells) : undefined;
+  const verdict: Verdict = opened ? { kind: "void", reason: opened } : judge(finished, result);
   const { outcome, ticks, deaths, bossHp, stateHash, clearTick, delvers, items } = result;
   const resultView = {
     outcome, ticks, deaths, bossHp, clearTick: clearTick ?? 0, delvers: delvers ?? [], items: items ?? [],
@@ -326,6 +335,22 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
   const record = store.update(finished.id, { status, reason, result: resultView, stateHash, verifyMs, outbox });
   if (outbox) options.chain?.submit(outbox);
   return record;
+}
+
+/**
+ * After the re-run of a Bell descent: the opening the simulation drew for its entry floor must be
+ * the record's (C5 as amended for M2); a mismatch is ours, so the run is void. A re-run that
+ * reports no opening (the sim before T-052 always does) is not checked yet.
+ */
+export function openingRefusal(finished: FinishedRun, result: ResimResult, bells?: BellBook): string | undefined {
+  if (!bells || result.opening === undefined || result.opening === null) return undefined;
+  const want = bells.opening(finished.bell ?? 0, finished.floor ?? 0);
+  const got = result.opening as { rift?: unknown; quakeTick?: unknown };
+  if (!want) return `the server holds no opening for floor ${finished.floor} of Bell ${finished.bell}`;
+  if (got.rift !== want.rift || got.quakeTick !== want.quakeTick) {
+    return `the re-run's opening (${String(got.rift)} at ${String(got.quakeTick)}) is not the Bell record's (${String(want.rift)} at ${String(want.quakeTick)})`;
+  }
+  return undefined;
 }
 
 function voidOutbox(finished: FinishedRun, reason: string): { kind: "void"; run: VoidRun } {

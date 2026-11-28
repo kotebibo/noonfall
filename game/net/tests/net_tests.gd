@@ -18,7 +18,7 @@ var _current := ""
 func _init() -> void:
 	for test: String in [
 		"input_frame", "hash_frame", "tick_frame", "control_messages", "start_config",
-		"bell_lobby", "bell_start_config", "client_plays_a_bell_start",
+		"bell_lobby", "bell_start_config", "client_plays_a_bell_start", "bell_floors_rebuild_the_sim_floor",
 		"client_steps_rows_in_order", "client_catches_up_eight_a_frame", "client_ignores_rows_after_the_end",
 		"client_fails_on_a_gap", "client_latches_taps", "client_reconnect_replays_from_start",
 		"client_reports_sends_and_masks", "input_lag_from_the_echo", "input_lag_ignores_what_it_cannot_tell",
@@ -194,6 +194,25 @@ func _test_client_plays_a_bell_start() -> void:
 	_eq(client.sim.bell_offset, 7200, "the sim's offset")
 	_eq(client.sim.close_tick - client.sim.bell_offset, 14400, "floor 1 closes 14,400 ticks later")
 	client.free()
+
+
+## The public re-build (bell_floors.gd, T-058): from the revealed seed of bell.json's Bell, the
+## floor seed, the commitment and the layout hash of the floor every party of the Bell plays.
+func _test_bell_floors_rebuild_the_sim_floor() -> void:
+	var script: GDScript = load("res://net/bell_floors.gd")
+	var bell_hex := "7dea55d21d293b97e57535c67f6776d33b6c6cf66584d0787e0db3d59de5bc45"
+	var out: Dictionary = script.call("rebuild", bell_hex, "4d8893792cb2b658c04fbd69b3b775bf2dee5cef243bcacabf1e2d95310f877a", 0)
+	_check(not out.has("error"), "rebuild: %s" % str(out.get("error", "")))
+	_eq(out.get("commitmentOk"), true, "the seed matches its commitment")
+	var floors: Array = out.get("floors", [])
+	_eq(floors.size(), 1, "floor 1 is the only floor the sim builds in M2")
+	var f1: Dictionary = floors[0]
+	_eq(f1["seed"], BELL_FLOOR1, "floor 1's seed")
+	_eq((f1["opening"] as Dictionary)["rift"], "rimehollow", "the vector's opening")
+	_eq((f1["opening"] as Dictionary)["quakeTick"], 6366, "the vector's quake tick")
+	var sim := Sim.create(NetProtocol.sim_config(NetProtocol.parse_message(JSON.stringify(_bell_start([_member(0, "vanguard")])))))
+	_eq(f1["layoutHash"], script.call("layout_hash", sim._floor_built), "the layout hash is that of the floor the sim built")
+	_eq((script.call("rebuild", "abcd") as Dictionary).has("error"), true, "a short seed is refused")
 
 
 func _test_client_steps_rows_in_order() -> void:

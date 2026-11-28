@@ -108,6 +108,10 @@ export interface ChainSeam {
   onRunVoid(run: VoidRun): Promise<string[]>;
   /** The pool a room's party staked in, or undefined outside a pool (CR-004). Optional for test seams. */
   roomPool?(code: string): { poolId: string; band: number; partyId: string } | undefined;
+  /** commit_bell for a Bell's commitment (32 bytes), no later than the ring of the Bell before (C5 as amended for M2, T-067). */
+  commitBell?(bellId: number, commitment: Uint8Array): Promise<string>;
+  /** reveal_bell with the Bell's seed (32 bytes), at its reveal time (T-067). */
+  revealBell?(bellId: number, seed: Uint8Array): Promise<string>;
 }
 
 // These exports arrive with T-035. Keep admission closed while the chain module
@@ -150,6 +154,11 @@ export const defaultSeam: ChainSeam = {
   onRunVoid: (run) => requireHook("onRunVoid")(run),
   roomPool: (code) => hooks.roomPool?.(code),
 };
+
+// The Bell hooks (T-067) light up when chain/hooks.ts exports them; until then the scheduler
+// publishes commitments and seeds over HTTP only.
+if (hooks.commitBell) defaultSeam.commitBell = (bellId, commitment) => hooks.commitBell!(bellId, commitment);
+if (hooks.revealBell) defaultSeam.revealBell = (bellId, seed) => hooks.revealBell!(bellId, seed);
 
 let current: ChainSeam = defaultSeam;
 

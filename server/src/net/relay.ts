@@ -19,6 +19,7 @@ import { writeFileSync } from "node:fs";
 import { randomBytes as crand } from "node:crypto";
 import { deriveAttemptSeed, seedCommitment } from "./attempt.ts";
 import { bellTick, closeTick, gateClosed, gateOpen, nextBell } from "./bell.ts";
+import type { BellBook } from "./bells.ts";
 import type { ChainQueue } from "./chainQueue.ts";
 import { riftByNumber } from "./content.ts";
 import { config } from "../config.ts";
@@ -183,6 +184,7 @@ export class Relay {
   rooms: Rooms;
   #clock: Clock;
   #wall: WallClock;
+  #bells?: BellBook;
   #store: RunStore;
   #onEnd: (run: FinishedRun) => void;
   #seam: () => ChainSeam;
@@ -193,9 +195,10 @@ export class Relay {
   /** Rooms whose `start` is waiting on the chain lock: the host cannot start them again. */
   #starting = new Set<Room>();
 
-  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; wall?: WallClock; seam?: ChainSeam | (() => ChainSeam); chain?: ChainQueue }) {
+  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; wall?: WallClock; bells?: BellBook; seam?: ChainSeam | (() => ChainSeam); chain?: ChainQueue }) {
     this.#clock = options.clock ?? realClock;
     this.#wall = options.wall ?? Date.now;
+    this.#bells = options.bells;
     this.#store = options.store;
     this.#onEnd = options.onEnd;
     this.#chain = options.chain;
@@ -583,9 +586,12 @@ export class Relay {
     };
   }
 
-  /** The mask of the rifts that opened in the three Bells before `bell` (C12); every party of the Bell gets the same. */
-  #riftCooldown(_bell: number): number {
-    return 0;
+  /**
+   * The mask of the rifts that opened in the three Bells before `bell` (C12), from the Bell
+   * record; every party of the Bell gets the same. A relay without a record (tests) sends 0.
+   */
+  #riftCooldown(bell: number): number {
+    return this.#bells?.riftCooldown(bell) ?? 0;
   }
 
   /**

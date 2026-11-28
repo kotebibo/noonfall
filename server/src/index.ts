@@ -8,6 +8,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { handlePoolRequest } from "./chain/hooks.ts";
 import { config } from "./config.ts";
 import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
+import { BellBook } from "./net/bells.ts";
 import { ChainQueue } from "./net/chainQueue.ts";
 import { routeCharacterRequest, routeDevRequest, seam } from "./net/descent.ts";
 import { RateLimit } from "./net/ratelimit.ts";
@@ -34,6 +35,8 @@ const WS_MAX_PAYLOAD = 1024;
 const WS_MAX_BUFFERED = 1024 * 1024;
 const WS_PING_MS = 15_000;
 const SWEEP_MS = 60_000;
+/** How often the seed scheduler commits the next Bells and reveals the past ones (T-058). */
+const BELL_SWEEP_MS = 30_000;
 
 /** A refusal with its HTTP status. RoomError has the same shape. */
 class HttpError extends Error {
@@ -132,6 +135,7 @@ export interface App {
   server: Server;
   relay: Relay;
   store: RunStore;
+  bells: BellBook;
   /** Stops the timers and closes every socket, so a test process can exit. */
   close(): Promise<void>;
 }
@@ -155,7 +159,20 @@ export function createApp(options: AppOptions = {}): App {
   store.recoverPending();
   chainQueue.resume();
   const wall = options.wall ?? Date.now;
-  const relay = new Relay({ store, chain: chainQueue, wall, onEnd: (run) => void verifyRun(run, store, { chain: chainQueue }).catch((err) => console.error(`run ${run.id}: verification failed:`, err)) });
+  // The Bell record and its commit and reveal schedule (C12, T-058). Without a secret no Bell
+  // can be seeded, so the scheduler stays off and the Bell routes answer 503.
+  const bells = new BellBook({ dir: join(dataDir, "bells"), wall, hooks: () => seam() });
+  const sweepBells = () => {
+    if (config.seedSecret) void bells.sweep().catch((err) => console.error("bells: the seed scheduler failed:", err));
+  };
+  sweepBells();
+  const relay = new Relay({
+    store,
+    chain: chainQueue,
+    wall,
+    bells: config.seedSecret ? bells : undefined,
+    onEnd: (run) => void verifyRun(run, store, { chain: chainQueue, bells: config.seedSecret ? bells : undefined }).catch((err) => console.error(`run ${run.id}: verification failed:`, err)),
+  });
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
   const webRoot = resolve(options.webDir ?? config.webDir);
 
@@ -214,6 +231,14 @@ export function createApp(options: AppOptions = {}): App {
     if (req.method === "GET" && resource === "bells" && id === "next" && parts.length === 3) {
       const bell = nextBell(wall());
       return json(res, 200, { ...bellSchedule(bell), commitment: bellCommitment(bell) });
+    }
+    // A Bell's commitment, and after its reveal its seed and openings (C5 as amended for M2).
+    if (req.method === "GET" && resource === "bells" && parts.length === 3) {
+      const bell = /^\d{1,10}$/.test(id) ? Number(id) : NaN;
+      if (!validBellId(bell)) throw new HttpError(400, "a bell id is a whole number");
+      if (!config.seedSecret) throw new HttpError(503, "the server has no SEED_SECRET: no Bell is seeded");
+      const view = bells.view(bell);
+      return view ? json(res, 200, view) : json(res, 404, { error: "that Bell is not committed yet" });
     }
     if (req.method === "POST" && resource === "rooms" && parts.length === 2) {
       const wait = roomLimit.take(clientAddress(req));
@@ -321,16 +346,20 @@ export function createApp(options: AppOptions = {}): App {
     relay.sweep();
     roomLimit.sweep();
   }, SWEEP_MS);
+  const bellSweep = setInterval(sweepBells, BELL_SWEEP_MS);
   ping.unref();
   sweep.unref();
+  bellSweep.unref();
 
   return {
     server,
     relay,
     store,
+    bells,
     close() {
       clearInterval(ping);
       clearInterval(sweep);
+      clearInterval(bellSweep);
       chainQueue.stop();
       for (const ws of sockets.clients) ws.terminate();
       return new Promise((done) => server.close(() => done()));
