@@ -7,6 +7,8 @@ extends LocalDriver
 ## Soak runs and screenshots only (main.gd --tour): every slot is played by the tour pilot, so the
 ## whole party walks to the chests, the rift's mouth and the portal's ring together.
 var tour: bool = false
+## Previews only (main.gd --lord): the C13 stamps of the run's first tick, a lord's waking.
+var first_stamps: PackedByteArray = PackedByteArray()
 
 
 ## An offline Bell descent of Floor 1 (C1 as amended for M2): the Bell config a relay would send,
@@ -61,6 +63,21 @@ func start_sheets(sheets: Array, slot: int = 0, rift: int = 0, seed: PackedByteA
 
 
 func _physics_process(delta: float) -> void:
+	if not first_stamps.is_empty() and sim != null and sim.tick == 0 and not _over_sent:
+		var first := PackedByteArray()
+		for d in sim.delvers:
+			if tour:
+				first.append_array(TourPilot.decide(sim, d.slot))
+			elif d.slot == local_slot and not autopilot:
+				first.append_array(_record)
+			elif bots:
+				first.append_array(Pilot.record(sim, d.slot))
+			else:
+				first.append_array(SimInput.neutral())
+		sim.step(first, first_stamps)
+		first_stamps = PackedByteArray()
+		ticked.emit(sim)
+		return
 	if not tour:
 		super(delta)
 		return

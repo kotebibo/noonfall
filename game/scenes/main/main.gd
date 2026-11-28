@@ -16,6 +16,10 @@ extends Node
 ##   --autopilot                  the local slot is played by a pilot too (in an online run as well:
 ##                                the reference pilot, Pilot.decide, for soak runs and screenshots)
 ##   --bots                       a party of three in the training yard (or in a Bell descent)
+##   --lord <id> [--no-writ] [--lord-east <px>]   with --bell: the floor lord wakes on the first tick
+##                                (its lord_wake stamp; a stand-in fight until sim T-122, LordPreview)
+##   --party <race:class,...> [--blood]   with --bell: a party of those races (PartyPreview), and each
+##                                race's mechanic shown (BloodLayer.preview) until the sim takes `blood`
 ##   --bell <offset>              with --screen run: an offline Bell descent of Floor 1 entered <offset> Bell
 ##                                ticks after the ring (practice only: the real Bell is started by the relay)
 ##   --floor <n>                  with --bell: the floor to descend on (1, or 2: the False Sky)
@@ -407,6 +411,19 @@ func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: Str
 		for cls in CharacterScreen.playable_classes():
 			if cls != local_class and not Content.baseline(cls + "_b1").is_empty():
 				sheets.append(Content.baseline(cls + "_b1"))
+	var pargs := OS.get_cmdline_user_args()
+	var party_at := pargs.find("--party")
+	if party_at >= 0 and party_at + 1 < pargs.size():
+		# Previews (T-137): a party of chosen races, and with --blood each race's mechanic shown.
+		var chosen := PartyPreview.sheets(pargs[party_at + 1])
+		if not chosen.is_empty():
+			sheets = chosen
+		BloodLayer.preview.clear()
+		if pargs.has("--blood"):
+			for i in sheets.size():
+				var race := String((sheets[i] as Dictionary).get("race", ""))
+				if PartyPreview.SHOWCASE.has(race):
+					BloodLayer.preview[i] = (PartyPreview.SHOWCASE[race] as Dictionary).duplicate(true)
 	var driver := SheetDriver.new()
 	driver.autopilot = autopilot
 	_begin_run(driver, false, true, false)
@@ -417,7 +434,15 @@ func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: Str
 		for k in 32:
 			seed.append((k * 37 + 11 + int(args[at + 1]) * 7) & 0xFF)
 	var floor_at := args.find("--floor")
-	driver.start_bell(sheets, offset, 0, seed, int(args[floor_at + 1]) if floor_at >= 0 and floor_at + 1 < args.size() else 1)
+	var lord_at := args.find("--lord")
+	var lord := args[lord_at + 1] if lord_at >= 0 and lord_at + 1 < args.size() else ""
+	if not lord.is_empty():
+		# A floor lord's waking and fight, offline (T-136): its lord_wake stamp on the first tick.
+		LordPreview.install(lord, null)
+	if not driver.start_bell(sheets, offset, 0, seed, int(args[floor_at + 1]) if floor_at >= 0 and floor_at + 1 < args.size() else 1):
+		return
+	if not lord.is_empty() and LordPreview.install(lord, driver.sim, int(args[args.find("--lord-east") + 1]) if args.find("--lord-east") >= 0 else 150):
+		driver.first_stamps = LordPreview.stamp(lord, not args.has("--no-writ"))
 
 
 ## A rift run of Baseline sheets (main's --rift <number>: 1 is the Rimehollow and Hoarfang), for

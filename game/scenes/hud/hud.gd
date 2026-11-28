@@ -62,6 +62,10 @@ var _boss_bar: HudBar
 var _boss_name: Label
 var _boss_marks: Array[TextureRect] = []
 var _boss_id: int = -1
+var _boss_line: Label                    # under the boss bar: tolls, Reeling, the leash, the enrage; a warden's state
+var _boss_state: Dictionary = {}         # the last boss_state: {monster, state, until}
+var _oath: Dictionary = {}               # the Oath's break window: {monster, points, tick}
+var _rift_meters: RiftMeters = null      # the Forsworn Curse and the miner's lamp (T-135)
 var _clock: Control
 var _clock_hand: TextureRect
 var _clock_text: Label
@@ -148,6 +152,8 @@ func _ready() -> void:
 	_build_gear()
 	_build_hunger()
 	_build_items()
+	_rift_meters = RiftMeters.new()
+	_root.add_child(_rift_meters)
 	_toasts = VBoxContainer.new()
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -241,6 +247,11 @@ func _build_boss() -> void:
 	_boss_name.size = Vector2(240, 10)
 	_boss_name.position = Vector2(0, 16)
 	_boss.add_child(_boss_name)
+	_boss_line = UiKit.hud_label("", UiKit.LANTERN)
+	_boss_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_line.size = Vector2(240, 8)
+	_boss_line.position = Vector2(0, 28)
+	_boss.add_child(_boss_line)
 
 
 func _build_clock() -> void:
@@ -413,6 +424,8 @@ func _layout() -> void:
 	_cold.position = Vector2(w - 92, h - 20)
 	_gear.position = Vector2(floorf(w / 2.0 - 50), h - 74)
 	_hunger.position = Vector2(8, h - 62)
+	if _rift_meters != null:
+		_rift_meters.position = Vector2(8, h - 82)
 	var bar_end := x0 + _slots.size() * (HotbarSlot.SIZE + 2) + 6 + HotbarSlot.SIZE + 8
 	for b in _items.size():
 		_items[b].position = Vector2(bar_end + b * (HotbarSlot.SIZE + 2), h - 52)
@@ -525,6 +538,7 @@ func _show_local(sim: Sim, d: Delver) -> void:
 	_show_gear(d)
 	_show_hunger(d)
 	_show_items(d)
+	_rift_meters.show_delver(sim, d)
 
 
 func _show_hotbar(d: Delver) -> void:
@@ -595,6 +609,10 @@ func _show_boss(sim: Sim) -> void:
 		return
 	_boss.visible = true
 	_boss_bar.set_value(boss.hp, boss.max_hp)
+	var line := boss_line(sim, boss, _boss_state, _oath)
+	_boss_line.text = String(line["text"])
+	_boss_line.add_theme_color_override("font_color", line["colour"])
+	_boss_bar.modulate = Color(1.0, 0.85, 0.55) if boss.role == "lord" and boss.l_reeling > 0 else Color.WHITE
 	if boss.id != _boss_id:
 		_boss_id = boss.id
 		_boss_name.text = String(boss.def.get("name", boss.kind)).to_upper()
@@ -627,6 +645,38 @@ func _show_clock(sim: Sim) -> void:
 	_clock_text.text = UiKit.clock(left)
 	_clock_text.add_theme_color_override("font_color", UiKit.SIGNAL if left < 900 and sim.spoils_end == 0 else UiKit.WHITE)
 	_clock_hand.rotation = TAU * (1.0 - float(left) / float(maxi(1, total)))
+
+
+## The line under a boss's bar (T-135, T-136): a floor lord's Reeling, the leash counting down
+## while the party is out of its arena, its tolls against the 40% cap and the enrage after its first
+## hit; a warden's state (Exposed, Hallowed) and the Oath's break window.
+static func boss_line(sim: Sim, boss: Monster, state: Dictionary, oath: Dictionary) -> Dictionary:
+	var parts: PackedStringArray = []
+	var colour := UiKit.LANTERN
+	if boss.role == "lord":
+		var meta := Content.lord(Content.lord_of_monster(boss.kind))
+		if boss.l_reeling > 0:
+			parts.append("REELING %ds: IT TAKES 150%%" % ceili(boss.l_reeling / 30.0))
+			colour = UiKit.VENOM
+		if boss.l_outside > 0:
+			var leash := int(meta.get("leash", 300))
+			parts.append("OUT OF ITS ARENA: IT HEALS IN %ds" % ceili(maxi(0, leash - boss.l_outside) / 30.0))
+			colour = UiKit.SIGNAL
+		var cap := int((meta.get("tolls", {}) as Dictionary).get("cap", 40))
+		parts.append("TOLLS %d%% OF %d%%" % [boss.l_tolls, cap])
+		if boss.l_first_hit >= 0:
+			var left := int(meta.get("enrage", 12600)) - (sim.tick - boss.l_first_hit)
+			parts.append("ENRAGED" if left <= 0 else "ENRAGE " + UiKit.clock(left))
+			if left <= 0:
+				colour = UiKit.SIGNAL
+		return {"text": "  /  ".join(parts), "colour": colour}
+	if int(state.get("monster", -1)) == boss.id and int(state.get("until", 0)) > sim.tick:
+		var word := String(state.get("state", "")).to_upper()
+		parts.append("%s %ds" % [word, ceili((int(state["until"]) - sim.tick) / 30.0)])
+		colour = UiKit.VENOM if word == "EXPOSED" else UiKit.LANTERN
+	if int(oath.get("monster", -1)) == boss.id and sim.tick - int(oath.get("tick", 0)) < 120:
+		parts.append("THE OATH: %d BLOWS" % int(oath.get("points", 0)))
+	return {"text": "  /  ".join(parts), "colour": colour}
 
 
 ## A Bell descent's clock (C1, C12): the time left on the floor, counted from the Bell; the hand
@@ -810,6 +860,94 @@ func _on_moment(sim: Sim, kind: String, e: Dictionary) -> void:
 		"death":
 			if int(e.get("target", -1)) == local and not e.has("by"):
 				_show_death(sim, e)
+		_:
+			_on_m4_moment(sim, kind, e)
+
+
+## Milestone 4's moments in words (C1 M4): the lords' waking, tolls and Reeling (T-136); the rifts'
+## fonts, rites, marks, lamps and the Stele (T-135); the bloods' marks, Words and beasts (T-137).
+func _on_m4_moment(sim: Sim, kind: String, e: Dictionary) -> void:
+	var local := driver.local_slot
+	var mine := int(e.get("slot", -2)) == local
+	match kind:
+		"lord_wake":
+			var lord := Content.lord(String(e.get("lord", "")))
+			var writ := bool(e.get("writ", false))
+			_show_banner("", ("THE PARTY HOLDS ITS WRIT: WHAT IT DROPS IS YOURS" if writ else "NO WRIT: THE GUILD SEIZES WHAT IT DROPS AT THE GATE"),
+					5.0, "%s WAKES" % String(lord.get("name", e.get("lord", "A LORD"))).to_upper())
+		"lord_leave":
+			var name := String(Content.lord(String(e.get("lord", ""))).get("name", "THE LORD")).to_upper()
+			match String(e.get("why", "")):
+				"leash":
+					_toast("", "%s RETURNS TO ITS PLACE: FULL HEALTH" % name, UiKit.SIGNAL, 3.5)
+				"noonfall":
+					_toast("", "%s SINKS BACK AT NOONFALL" % name, UiKit.ICE, 3.0)
+				_:
+					_toast("", "%s LEAVES" % name, UiKit.ICE, 3.0)
+		"toll":
+			_toast("", "A TOLL: -%s  /  %d%% OF ITS HEALTH SO FAR" % [UiKit.num(int(e.get("amount", 0))), int(e.get("pct", 0))], UiKit.VENOM, 2.5)
+		"reeling":
+			_toast("", "REELING: STRIKE NOW", UiKit.VENOM, 2.5)
+		"curse_stage":
+			if mine:
+				var stage := int(e.get("stage", 0))
+				var names: Array = ["CLEAN", "MARKED", "BOUND", "FORSWORN"]
+				_toast("icons/status_forsworn", "THE FORSWORN CURSE: %s" % String(names[clampi(stage, 0, 3)]), UiKit.SIGNAL if stage > 0 else UiKit.VENOM, 3.0)
+		"device":
+			if mine and String(e.get("kind", "")) == "font":
+				_toast("", "THE FONT: FORSWORN %d" % int(e.get("stacks", 0)), UiKit.RIME, 2.5)
+		"lasting_mark":
+			if mine:
+				var mark: Dictionary = Content.table("marks").get(String(e.get("mark", "")), {})
+				_show_banner("", "A LASTING MARK, UNTIL THE TEMPLE LIFTS IT", 4.0, String(mark.get("name", e.get("mark", ""))).to_upper())
+		"rite":
+			if mine:
+				var rite: Dictionary = Content.table("rites").get(String(e.get("rite", "")), {})
+				_show_banner("", "A RITE, FOR LIFE", 4.0, String(rite.get("name", e.get("rite", ""))).to_upper())
+		"rite_refused":
+			if mine:
+				var words := {"sealed": "NO RITE IN A SEALED RIFT", "held": "YOU HOLD THIS RITE ALREADY", "visit": "ONE RITE A VISIT",
+					"cap": "YOUR RITES ARE AT THEIR CAP"}
+				_toast("", "THE RITE REFUSES: " + String(words.get(String(e.get("why", "")), String(e.get("why", "")).to_upper())), UiKit.SIGNAL, 3.0)
+		"stele":
+			var rdef: Dictionary = Content.table("rifts").get(String(e.get("favours", e.get("rift", ""))), {})
+			_show_banner("", "THE OFFERING IS TAKEN: THE RIFT THAT OPENS FAVOURS %s" % String(rdef.get("name", e.get("favours", ""))).to_upper(), 4.0, "THE STELE")
+		"stele_refused":
+			if mine:
+				var why := {"late": "TOO LATE: THE GROUND HAS SHAKEN", "offered": "THIS FLOOR HAS TAKEN ONE OFFERING", "ineligible": "THAT RIFT CANNOT OPEN THIS BELL"}
+				_toast("", "THE STELE REFUSES: " + String(why.get(String(e.get("why", "")), String(e.get("why", "")).to_upper())), UiKit.SIGNAL, 3.0)
+		"lamp":
+			if mine:
+				match String(e.get("what", "")):
+					"out":
+						_toast("", "YOUR LAMP IS OUT" + (": NO OIL" if int(e.get("oil", 0)) <= 0 else ": BLACKDAMP"), UiKit.SIGNAL, 3.0)
+					"filled":
+						_toast("", "LAMP FILLED", UiKit.LANTERN, 2.0)
+		"firedamp":
+			_toast("", "FIREDAMP: THE HALL BURNS BRIGHT", UiKit.FLAME, 2.0)
+		"boss_state":
+			_boss_state = {"monster": int(e.get("monster", -1)), "state": String(e.get("state", "")), "until": sim.tick + int(e.get("ticks", 0))}
+		"break":
+			_oath = {"monster": int(e.get("monster", -1)), "points": int(e.get("points", 0)), "tick": sim.tick}
+		"keyed":
+			if mine:
+				_toast("icons/lordstone", "THE LORDSTONE OPENS A RIFT", UiKit.SOUL_LIGHT, 3.0)
+		"raw_mark":
+			if mine:
+				var left := int(e.get("left", 0))
+				_toast("icons/status_raw_mark", "THE MARK HAS SET" if left <= 0 else "RAW MARK: %s TO SERVE" % UiKit.clock(left), UiKit.SIGNAL if left > 0 else UiKit.VENOM, 3.0)
+		"word":
+			if mine:
+				_toast("icons/word_" + String(e.get("word", "")), "THE WORD: %s" % String(e.get("word", "")).to_upper(), UiKit.FLAME, 2.5)
+		"beast":
+			if mine:
+				var what := {"call": "YOUR BEAST ANSWERS", "death": "YOUR BEAST FALLS", "empower": "THE BEAST'S STRENGTH IS YOURS", "sense": "THE BEAST'S SENSES ARE YOURS"}
+				_toast("", String(what.get(String(e.get("what", "")), String(e.get("what", "")).to_upper())), UiKit.LANTERN, 2.5)
+		"drum":
+			_toast("", "A WAR DRUM FALLS: %d STAND  /  %s" % [int(e.get("left", 0)), UiKit.clock(int(e.get("window", 0)))], UiKit.FLAME, 3.0)
+		"upgrade":
+			if mine:
+				_toast("", "A RAINBOW ORB: THE ESSENCE IN SLOT %d RISES" % (int(e.get("index", 0)) + 1), UiKit.SOUL_LIGHT, 3.0)
 
 
 ## The hotbar's key letters, read again after a rebind.
