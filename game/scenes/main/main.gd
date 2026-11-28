@@ -65,6 +65,9 @@ func _ready() -> void:
 			_open_character()
 		"lobby":
 			_open_lobby(OnlineLobby.Mode.HOST)
+		"city":
+			var page := args.find("--city-page")
+			_open_city(args[page + 1] if page >= 0 and page + 1 < args.size() else "map")
 		"run":
 			var bell := args.find("--bell")
 			if bell >= 0 and bell + 1 < args.size():
@@ -173,6 +176,42 @@ func _on_title_chosen(what: String) -> void:
 			_open_lobby(OnlineLobby.Mode.HOST)
 		"join":
 			_open_lobby(OnlineLobby.Mode.JOIN)
+		"city":
+			_open_city("map")
+
+
+## Dunmarrow between Bells (T-102): the wards and their panels, then the gate (the party board
+## in the lobby), the character screen or the title.
+func _open_city(page: String = "map") -> void:
+	_end_run()
+	_clear_screen()
+	_layer = CanvasLayer.new()
+	add_child(_layer)
+	Sound.screen("character")
+	var city := CityScreen.new()
+	city.page = page
+	_layer.add_child(city)
+	city.closed.connect(_city_closed)
+
+
+func _city_closed(target: String) -> void:
+	match target:
+		"gate":
+			_open_lobby(OnlineLobby.Mode.HOST)
+		"character":
+			_open_character()
+		_:
+			_show_title()
+
+
+func _after_run_closed(target: String) -> void:
+	match target:
+		"character":
+			_open_character()
+		"city":
+			_open_city("map")
+		_:
+			_show_title()
 
 
 func _open_character() -> void:
@@ -306,8 +345,4 @@ func _begin_run(driver: RunDriver, online: bool = false, practice: bool = true, 
 	_run.add_child(hud)
 	hud.bind(driver)
 	hud.bind_world(world)
-	hud.after_run_closed.connect(func(target: String) -> void:
-		if target == "character":
-			_open_character()
-		else:
-			_show_title())
+	hud.after_run_closed.connect(_after_run_closed)

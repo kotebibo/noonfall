@@ -3,7 +3,7 @@ extends Control
 ## The title: the logo, the wallet's character (or the word that there is none), the ways in,
 ## the controls card and the build stamp. Emits `chosen` with what the player picked.
 
-signal chosen(what: String)   ## character, training, training_bots, host, join
+signal chosen(what: String)   ## character, training, training_bots, city, host, join
 
 var _chip_face: TextureRect
 var _chip_name: Label
@@ -65,6 +65,7 @@ func _ready() -> void:
 
 	_training = _button(col, "Training yard", "training")
 	_training_bots = _button(col, "Training yard, party of three", "training_bots")
+	_button(col, "Dunmarrow, between Bells", "city")
 	_button(col, "Host online room", "host")
 	_button(col, "Join by room code", "join")
 	var options := Button.new()

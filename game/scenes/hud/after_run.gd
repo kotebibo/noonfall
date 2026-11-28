@@ -7,7 +7,7 @@ extends Control
 ## A practice run says that nothing is written; OFFLINE MOCK runs write to the mock character
 ## and say so. A local death hands over to the epitaph on the character screen.
 
-signal closed(target: String)       ## "character" or "menu"
+signal closed(target: String)       ## "character", "city" or "menu"
 
 const POLL_S := 1.0
 const VERIFY_TIMEOUT_S := 60
@@ -33,6 +33,7 @@ var _verdict_box: VBoxContainer
 var _written_box: VBoxContainer
 var _buttons: HBoxContainer
 var _primary: Button
+var _city: Button
 var _anims: Array[Dictionary] = []   # {rect, key, frame, time}
 
 
@@ -93,6 +94,11 @@ func _ready() -> void:
 	menu.text = "Menu"
 	menu.pressed.connect(func() -> void: closed.emit("menu"))
 	_buttons.add_child(menu)
+	_city = Button.new()
+	_city.text = "Dunmarrow"
+	_city.tooltip_text = "The city between Bells: the stalls, the Assay House, the bank, the temple and the Guild"
+	_city.pressed.connect(func() -> void: closed.emit("city"))
+	_buttons.add_child(_city)
 	_primary = Button.new()
 	_primary.text = "Character"
 	_primary.pressed.connect(func() -> void: closed.emit("character"))
@@ -489,6 +495,7 @@ func _show_written(view: Dictionary, mine: Dictionary) -> void:
 	if String(view.get("state", "")) == "dead":
 		_say(_written_box, "Dead for ever. Its epitaph is on the character screen.", UiKit.SIGNAL)
 		_primary.text = "Read the epitaph"
+		_city.visible = false
 		_primary.grab_focus()
 	elif int(view.get("trainingUnspent", 0)) > 0:
 		_primary.text = "Train"
