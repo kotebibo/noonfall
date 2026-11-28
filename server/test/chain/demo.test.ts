@@ -15,7 +15,7 @@ import { Keypair, PublicKey } from "@solana/web3.js";
 import { FakeChain } from "../../src/chain/fake.ts";
 import { beginDescent, onRunVerified, roomPool } from "../../src/chain/hooks.ts";
 import { characterAddress, configAddress, levelForXp, walletRecordAddress } from "../../src/chain/layout.ts";
-import type { Member, Player, PlayResult, Room } from "../../scripts/demo/godot.ts";
+import type { Member, Player, PlayResult, Seat } from "../../scripts/demo/godot.ts";
 import {
   CAVES,
   closeLine,
@@ -25,10 +25,11 @@ import {
   openPool,
   openRoom,
   pickParties,
-  playRooms,
+  playParties,
   resetDemo,
   seatParties,
   settlePool,
+  stakeParty,
   statuses,
   topUpStock,
   type Demo,
@@ -112,18 +113,21 @@ class StubPlayer implements Player {
   rooms: { code: string; rift: number; names: string[]; poolId?: string }[] = [];
   /** Wallets whose next run kills their character. */
   kill = new Set<string>();
-  /** Clear ticks by room code, for pool rooms that clear. */
+  /** Clear ticks by the wallet of the party's first member, for pool parties that clear. */
   clears = new Map<string, number>();
   demo!: Demo;
 
-  async play(api: Api, room: Room, party: Member[], rift: number): Promise<PlayResult> {
+  async play(api: Api, party: Member[], rift: number, seat?: Seat): Promise<PlayResult> {
+    // The first member's bot opens the room (bot_client.gd --create), then the party is seated.
+    const room = await openRoom(this.demo, party[0], rift);
+    if (seat) await seat(room.code);
     const poolId = roomPool(room.code)?.poolId;
     this.rooms.push({ code: room.code, rift, names: party.map((m) => m.name), poolId });
     const runId = randomBytes(8).toString("hex");
     const characters = party.map((m) => m.asset);
     await beginDescent({ runId, rift, poolId, characters });
     const views = await Promise.all(characters.map((a) => api.must("GET", `/api/characters/${a}`)));
-    const clearTick = this.clears.get(room.code) ?? 0;
+    const clearTick = this.clears.get(party[0].wallet) ?? 0;
     const delvers = party.map((m, slot) => {
       const gained = rift === CAVES && views[slot].level === 1 ? 3 : 0;
       const dies = this.kill.delete(m.wallet);
@@ -191,7 +195,7 @@ test("demo-bots: a bot that falls is rolled again and levelled on the next stock
   const rows = await statuses(demo);
   const victim = rows[1];
   player.kill.add(victim.bot.wallet);
-  await playRooms(demo, [{ room: await openRoom(demo, memberOf(demo, victim), CAVES), party: [memberOf(demo, victim)] }], CAVES);
+  await playParties(demo, [[memberOf(demo, victim)]], CAVES);
   const dead = await demo.server.api.must("GET", `/api/characters/${victim.asset}`);
   assert.equal(dead.state, "dead");
   assert.equal((await statuses(demo))[1].need, "roll");
@@ -208,19 +212,19 @@ test("demo-parties: a pool with four rival parties, staked, played, settled and 
   const ready = planStock(await statuses(demo), 0).ready;
   const parties = pickParties(ready, 4, 1).map((p) => p.map((s) => memberOf(demo, s)));
   const pool = await openPool(demo, { partySize: 1, entryLamports: 50_000_000n, closesIn: 1035 });
-  const seated = await seatParties(demo, pool.poolId, parties, 1);
+  player.clears.set(parties[2][0].wallet, 5_400);
+  player.clears.set(parties[0][0].wallet, 6_000);
+  const results = await playParties(demo, parties, 1, { parallel: 4, seat: (party, code) => stakeParty(demo, pool.poolId, party, code) });
+  assert.ok(results.every((r) => r.status === "verified"));
   const detail = await demo.server.api.must("GET", `/api/pools/${pool.poolId}`);
   assert.equal(detail.standings.length, 4);
-  assert.deepEqual(detail.standings.map((p: any) => p.room).sort(), seated.map((s) => s.room.code).sort(), "each party's room is known (CR-004)");
-  player.clears.set(seated[2].room.code, 5_400);
-  player.clears.set(seated[0].room.code, 6_000);
-  const results = await playRooms(demo, seated, 1);
-  assert.ok(results.every((r) => r.status === "verified"));
-  assert.ok(await creditedToPool(demo, pool.poolId, seated[0].party[0]), "the descent was bound to the pool and credited");
+  assert.deepEqual(detail.standings.map((p: any) => p.room).sort(), results.map((r) => r.code).sort(), "each party's room is known (CR-004)");
+  assert.deepEqual(player.rooms.slice(-4).map((r) => r.poolId), [pool.poolId, pool.poolId, pool.poolId, pool.poolId], "every room plays the pool");
+  assert.ok(await creditedToPool(demo, pool.poolId, parties[0][0]), "the descent was bound to the pool and credited");
   const settled = await settlePool(demo, pool.poolId, { warp: true });
   assert.equal(settled.state, "closed");
   assert.equal(settled.refund, false);
-  assert.equal(settled.paid[0].wallet, seated[2].party[0].wallet, "first place first: the faster clear");
+  assert.equal(settled.paid[0].wallet, parties[2][0].wallet, "first place first: the faster clear");
   const line = closeLine((await demo.server.pools.pool(BigInt(pool.poolId)))!);
   assert.deepEqual([line.stakes, line.rake, line.exact, line.refund], [200_000_000n, 20_000_000n, true, false]);
   assert.equal((await settlePool(demo, pool.poolId)).paid.length, 0, "a second settlement pays nobody");

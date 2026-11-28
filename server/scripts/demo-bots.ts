@@ -7,8 +7,8 @@
 // For every wallet of the stock (new ones are made until there are --target): roll, the server's
 // reveal and the bot's class, all through the C5 routes and signed by the bot's wallet; then the
 // bots still at level 1 play the Lantern Caves in parties of --party, through this process's
-// server: the room's host is game/net/tests/e2e_bot.gd, the others game/net/bot_client.gd (net's
-// T-041), the relay plays the run, the headless re-run judges it and record_descent writes it. A
+// server: net's headless game/net/bot_client.gd (T-041) in every slot, the first opening the room
+// (--create), the relay plays the run, the headless re-run judges it and record_descent writes it. A
 // bot that dies is rolled again in the next round; one that leaves the band is retired and
 // replaced. Running it again tops the stock up: dead characters are replaced.
 //

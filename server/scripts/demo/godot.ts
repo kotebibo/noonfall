@@ -1,12 +1,15 @@
-// Plays a party's room with headless Godot bots (T-021, with net's T-041). The room's host slot is
-// played by game/net/tests/e2e_bot.gd, which takes the token the room's creation handed back and
-// starts the run once the whole party is ready; every other member is game/net/bot_client.gd,
-// which signs in with its own wallet file, joins with its living character and plays the
-// reference pilot (Pilot.decide). bot_client.gd never opens a room itself, so the host needs the
-// token route. Everything after that is the server's: the relay, the headless re-run, the verdict
-// and the chain writes.
+// Plays a party's room with headless Godot bots: net's game/net/bot_client.gd (T-041) in every
+// slot. The first member's bot opens the room (`--create <rift> --party <n>`) and prints its code;
+// `seat` runs then (a pool party's stakes); the others join with `--code`, and the host starts
+// once the whole party is in and ready. Everything after that is the server's: the relay, the
+// headless re-run, the verdict and the chain writes.
+//
+// A pool party of one would start before its stake could land, so that room is opened by the
+// script over HTTP and its one slot is played by game/net/tests/e2e_bot.gd with the room token.
 
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { Keypair } from "@solana/web3.js";
 import { config } from "../../src/config.ts";
 import { riftByNumber } from "../../src/net/content.ts";
 import type { Api } from "./world.ts";
@@ -19,14 +22,8 @@ export interface Member {
   asset: string;
 }
 
-export interface Room {
-  code: string;
-  /** The host's token: slot 0 is the first member, who opened the room. */
-  token: string;
-}
-
 export interface PlayResult {
-  code: string;
+  code: string | null;
   runId: string | null;
   /** The verdict: verified, rejected, void, or "not started" / "timed out". */
   status: string;
@@ -38,20 +35,25 @@ export interface PlayResult {
   exits: (number | null)[];
 }
 
-/** What plays a room once its party is seated. The scripts use GodotPlayer; the tests their own. */
+/** Runs once the room is open and before any other member joins: a pool party stakes here. */
+export type Seat = (code: string) => Promise<void>;
+
+/** What plays a party's room. The scripts use GodotPlayer; the tests their own. */
 export interface Player {
-  play(api: Api, room: Room, party: Member[], rift: number): Promise<PlayResult>;
+  play(api: Api, party: Member[], rift: number, seat?: Seat): Promise<PlayResult>;
 }
 
 interface Proc {
-  code: number | null;
-  lines: string[];
+  child: ChildProcess;
+  done: Promise<{ code: number | null; lines: string[] }>;
+  /** Resolves with the first JSON line the bot prints. */
+  first: Promise<Record<string, unknown> | null>;
 }
 
 export interface GodotOptions {
   godotBin?: string;
   gameDir?: string;
-  /** Pilot.decide's patience for the joiners (0 dodges every telegraph). */
+  /** Pilot.decide's patience (0 dodges every telegraph). */
   patience?: number;
   log?: (line: string) => void;
 }
@@ -79,46 +81,82 @@ export class GodotPlayer implements Player {
     this.#log = options.log ?? (() => {});
   }
 
-  #spawn(tag: string, args: string[], timeoutMs: number): Promise<Proc> {
-    return new Promise((done) => {
-      const child = spawn(this.#bin, ["--headless", "--path", this.#gameDir, ...args], { stdio: ["ignore", "pipe", "pipe"] });
-      const lines: string[] = [];
-      const take = (chunk: Buffer) => {
-        for (const line of chunk.toString("utf8").split(/\r?\n/)) {
-          const text = line.trim();
-          // The bots print one JSON report (or error) line; Godot's banner and warnings are left out.
-          if (text.startsWith("{")) {
-            lines.push(text);
-            this.#log(`  [${tag}] ${text}`);
-          }
+  #spawn(tag: string, args: string[], timeoutMs: number): Proc {
+    const child = spawn(this.#bin, ["--headless", "--path", this.#gameDir, ...args], { stdio: ["ignore", "pipe", "pipe"] });
+    const lines: string[] = [];
+    let announce: (line: Record<string, unknown> | null) => void = () => {};
+    const first = new Promise<Record<string, unknown> | null>((done) => (announce = done));
+    const take = (chunk: Buffer) => {
+      for (const line of chunk.toString("utf8").split(/\r?\n/)) {
+        const text = line.trim();
+        // The bots print JSON lines (the room, the report, an error); Godot's banner is left out.
+        if (!text.startsWith("{")) continue;
+        lines.push(text);
+        this.#log(`  [${tag}] ${text}`);
+        try {
+          announce(JSON.parse(text) as Record<string, unknown>);
+        } catch {
+          // a line that only looks like JSON
         }
-      };
-      child.stdout.on("data", take);
-      child.stderr.on("data", take);
-      const timer = setTimeout(() => child.kill(), timeoutMs);
+      }
+    };
+    child.stdout!.on("data", take);
+    child.stderr!.on("data", take);
+    const timer = setTimeout(() => child.kill(), timeoutMs);
+    const done = new Promise<{ code: number | null; lines: string[] }>((resolve) => {
       child.on("error", (err) => lines.push(JSON.stringify({ error: String(err) })));
       child.on("close", (code) => {
         clearTimeout(timer);
-        done({ code, lines });
+        announce(null);
+        resolve({ code, lines });
       });
     });
+    return { child, done, first };
   }
 
-  async play(api: Api, room: Room, party: Member[], rift: number): Promise<PlayResult> {
+  #bot(tag: string, base: string, m: Member, extra: string[], timeoutMs: number): Proc {
+    return this.#spawn(`${tag} ${m.name}`, ["-s", "res://net/bot_client.gd", "--", "--url", base, "--wallet", m.walletFile, "--patience", String(this.#patience), ...extra], timeoutMs);
+  }
+
+  async play(api: Api, party: Member[], rift: number, seat?: Seat): Promise<PlayResult> {
     const info = riftByNumber(rift);
     if (!info) throw new Error(`rift ${rift} is not in the game data`);
-    // The rift's time limit at 30 ticks a second, and time for the lobby and the reconnects.
-    const timeoutMs = Math.ceil((info.timeLimit * 1000) / 30) + 120_000;
-    const host = this.#spawn(`${room.code} ${party[0].name}`, ["-s", "res://net/tests/e2e_bot.gd", "--", "--url", api.base, "--room", room.code, "--token", room.token, "--players", String(party.length), "--timeout", String(Math.ceil(timeoutMs / 1000))], timeoutMs);
-    const joiners = party.slice(1).map((m) =>
-      this.#spawn(`${room.code} ${m.name}`, ["-s", "res://net/bot_client.gd", "--", "--url", api.base, "--code", room.code, "--wallet", m.walletFile, "--patience", String(this.#patience)], timeoutMs),
-    );
-    const procs = await Promise.all([host, ...joiners]);
-    const exits = procs.map((p) => p.code);
-    const view = await api.call("GET", `/api/rooms/${room.code}`);
+    // The rift's time limit at 30 ticks a second, and time for the lobby and the re-run.
+    const timeoutMs = Math.ceil((info.timeLimit * 1000) / 30) + 180_000;
+    const size = String(party.length);
+    let code: string;
+    let procs: Proc[];
+    if (seat && party.length === 1) {
+      const kp = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(party[0].walletFile, "utf8")) as number[]));
+      const opened = await api.must("POST", "/api/rooms", { rift, character: party[0].asset, practice: false }, await api.signIn(kp));
+      code = opened.code as string;
+      await seat(code);
+      procs = [this.#spawn(`${code} ${party[0].name}`, ["-s", "res://net/tests/e2e_bot.gd", "--", "--url", api.base, "--room", code, "--token", opened.token as string, "--players", "1", "--timeout", String(Math.ceil(timeoutMs / 1000))], timeoutMs)];
+    } else {
+      const host = this.#bot("host", api.base, party[0], ["--create", String(rift), "--party", size], timeoutMs);
+      const first = await host.first;
+      if (!first || typeof first.room !== "string") {
+        const { code: exit, lines } = await host.done;
+        return { code: null, runId: null, status: "not started", exits: [exit], reason: lines.join(" ") || "the host bot opened no room" };
+      }
+      code = first.room;
+      if (seat) {
+        try {
+          await seat(code);
+        } catch (err) {
+          host.child.kill();
+          await host.done;
+          throw err;
+        }
+      }
+      procs = [host, ...party.slice(1).map((m) => this.#bot(code, api.base, m, ["--code", code, "--party", size], timeoutMs))];
+    }
+    const ended = await Promise.all(procs.map((p) => p.done));
+    const exits = ended.map((p) => p.code);
+    const view = await api.call("GET", `/api/rooms/${code}`);
     const runId = typeof view.body?.runId === "string" ? (view.body.runId as string) : null;
-    if (!runId) return { code: room.code, runId: null, status: "not started", exits, reason: procs.flatMap((p) => p.lines).join(" ") || null };
-    return { ...(await verdict(api, runId)), code: room.code, exits };
+    if (!runId) return { code, runId: null, status: "not started", exits, reason: ended.flatMap((p) => p.lines).join(" ") || null };
+    return { ...(await verdict(api, runId)), code, exits };
   }
 }
 

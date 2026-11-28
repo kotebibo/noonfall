@@ -4,9 +4,10 @@
 //   node server/scripts/demo-parties.ts --url http://127.0.0.1:8899 --authority <keypair file> ...
 //
 // It creates the pool (the Rimehollow, band I, class 1), takes --parties full parties from the
-// ready stock (server/scripts/demo-bots.ts), opens a room for each, stakes every member through
-// POST /api/pools/:id/enter (the bot's wallet signs, the authority co-signs) and plays the rooms
-// with headless bots through the relay, the re-run and the chain writes. The server runs in this
+// ready stock (server/scripts/demo-bots.ts) and plays each in a room of its own with net's
+// headless bots (bot_client.gd): the first member's bot opens the room, every member stakes
+// through POST /api/pools/:id/enter (the bot's wallet signs, the authority co-signs), the others
+// join, and the relay, the re-run and the chain writes do the rest. The server runs in this
 // process on --port (default 8787) until the pool is settled, so the people at the demo play the
 // fourth party on it: open the web build there, enter the pool, play. Then it waits out entries
 // and the 600 s posting window, pays every member in the program's order and closes the pool,
@@ -23,7 +24,7 @@
 
 import { parseArgs } from "node:util";
 import { COMMON_OPTIONS, int, lamports, log, main, openDemo } from "./demo/cli.ts";
-import { closeLine, creditedToPool, memberOf, openPool, pickParties, playRooms, poolDetail, seatParties, settlePool, statuses, table, topUpStock, RIMEHOLLOW } from "./demo/flow.ts";
+import { closeLine, creditedToPool, memberOf, openPool, pickParties, playParties, poolDetail, seatParties, settlePool, stakeParty, statuses, table, topUpStock, RIMEHOLLOW } from "./demo/flow.ts";
 import { planStock } from "./demo/stock.ts";
 import { sol } from "./demo/world.ts";
 
@@ -62,15 +63,17 @@ await main(async () => {
     const picked = pickParties(ready, parties, partySize).map((party) => party.map((s) => memberOf(demo, s)));
 
     const pool = await openPool(demo, { rift, band, partySize, entryLamports: lamports(values.entry, 50_000_000n), closesIn: int(values["closes-in"], 1035, 60), rakeBps: int(values.rake, 1_000, 0, 2_000) });
-    const seated = await seatParties(demo, pool.poolId, picked, rift);
-    log(`pool   ${pool.poolId}: ${seated.length} bot parties seated; people at the demo enter at ${demo.server.api.base} (the pool screen) until ${new Date(pool.closesTs * 1000).toISOString()}`);
-
+    log(`pool   ${pool.poolId}: people at the demo enter at ${demo.server.api.base} (the pool screen) until ${new Date(pool.closesTs * 1000).toISOString()}`);
     if (play) {
-      const results = await playRooms(demo, seated, rift, int(values.parallel, 4, 1, 16));
-      const credited = await Promise.all(seated.map(({ party }) => creditedToPool(demo, pool.poolId, party[0])));
+      // Every party plays at once, so each is seated (its bot opens the room, the members stake) right away.
+      const results = await playParties(demo, picked, rift, { parallel: Math.max(parties, int(values.parallel, 4, 1, 16)), seat: (party, code) => stakeParty(demo, pool.poolId, party, code) });
+      const credited = await Promise.all(picked.map((party) => creditedToPool(demo, pool.poolId, party[0])));
       if (results.some((r, i) => r.status === "verified" && !credited[i])) {
-        log("warn   a verified run was recorded outside the pool: the relay on this branch locks pool rooms without their pool id (CR-004's net side, lead/m1-local-e2e 109d7ec), so no clear is posted and the pool will be refunded");
+        log("warn   a verified run was recorded outside the pool: this server's relay locked the room without its pool id (roomPool, CR-004), so no clear was posted");
       }
+    } else {
+      const seated = await seatParties(demo, pool.poolId, picked, rift);
+      log(`pool   ${seated.length} bot parties seated in rooms ${seated.map((s) => s.room.code).join(", ")}, not played (--no-play)`);
     }
 
     const detail = await poolDetail(demo, pool.poolId);

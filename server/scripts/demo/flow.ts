@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { PublicKey } from "@solana/web3.js";
 import { CLEAR_WINDOW_SECONDS, type PoolAccount, type SettleResult } from "../../src/chain/pools.ts";
 import { decodeAccount, memberAddress, runIdOf, STATE } from "../../src/chain/layout.ts";
-import type { Member, Player, PlayResult, Room } from "./godot.ts";
+import type { Member, Player, PlayResult } from "./godot.ts";
 import { Stock, assess, characterName, chunk, pickParties, planStock, type BotStatus, type StockBot, type StockPlan } from "./stock.ts";
 import { signAndSend, sleep, sol, type DemoChain, type DemoServer } from "./world.ts";
 
@@ -118,8 +118,14 @@ export async function prepare(demo: Demo, s: BotStatus): Promise<BotStatus> {
 
 // ---------------------------------------------------------------- rooms
 
-/** The party's first member signs in and opens a descent room; the other members join when they play. */
-export async function openRoom(demo: Demo, host: Member, rift: number): Promise<Room> {
+/** A room the script opened for a party's first member (a party seated without playing). */
+export interface OpenedRoom {
+  code: string;
+  token: string;
+}
+
+/** The party's first member signs in and opens a descent room, as the lobby screen does. */
+export async function openRoom(demo: Demo, host: Member, rift: number): Promise<OpenedRoom> {
   const api = demo.server.api;
   const bot = demo.stock.bots.find((b) => b.wallet === host.wallet)!;
   const session = await api.signIn(demo.stock.keypair(bot));
@@ -127,22 +133,30 @@ export async function openRoom(demo: Demo, host: Member, rift: number): Promise<
   return { code: opened.code as string, token: opened.token as string };
 }
 
-/** Plays rooms, at most `parallel` at a time. */
-export async function playRooms(demo: Demo, rooms: { room: Room; party: Member[] }[], rift: number, parallel = 4): Promise<PlayResult[]> {
-  const results: PlayResult[] = new Array(rooms.length);
+/**
+ * Plays parties, each in a room of its own, at most `parallel` at a time. `seat` runs for each
+ * party once its room is open and before the others join (a pool party stakes there).
+ */
+export async function playParties(demo: Demo, parties: Member[][], rift: number, options: { parallel?: number; seat?: (party: Member[], code: string) => Promise<void> } = {}): Promise<PlayResult[]> {
+  const results: PlayResult[] = new Array(parties.length);
   let next = 0;
   const lane = async () => {
-    while (next < rooms.length) {
+    while (next < parties.length) {
       const i = next++;
-      const { room, party } = rooms[i];
-      demo.log(`play   room ${room.code} (rift ${rift}): ${party.map((m) => m.name).join(", ")}`);
-      results[i] = await demo.player.play(demo.server.api, room, party, rift);
+      const party = parties[i];
+      demo.log(`play   rift ${rift}: ${party.map((m) => m.name).join(", ")}`);
+      const seat = options.seat;
+      try {
+        results[i] = await demo.player.play(demo.server.api, party, rift, seat && ((code) => seat(party, code)));
+      } catch (err) {
+        results[i] = { code: null, runId: null, status: "not started", exits: [], reason: (err as Error).message };
+      }
       const r = results[i];
-      demo.log(`done   room ${room.code}: ${r.status}${r.outcome ? `, ${r.outcome} at tick ${r.ticks}` : ""}${r.chainStatus ? `, chain ${r.chainStatus}` : ""}${r.reason ? ` (${r.reason})` : ""}`);
+      demo.log(`done   room ${r.code ?? "-"} (${party.map((m) => m.name).join(", ")}): ${r.status}${r.outcome ? `, ${r.outcome} at tick ${r.ticks}` : ""}${r.chainStatus ? `, chain ${r.chainStatus}` : ""}${r.reason ? ` (${r.reason})` : ""}`);
       demo.chain.save();
     }
   };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(parallel, rooms.length)) }, lane));
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(options.parallel ?? 4, parties.length)) }, lane));
   return results;
 }
 
@@ -194,9 +208,7 @@ export async function topUpStock(demo: Demo, options: StockOptions): Promise<Sto
       break;
     }
     demo.log(`round ${round}: ${plan.ready.length}/${options.target} ready; ${climbers.length} descend into the Lantern Caves`);
-    const rooms: { room: Room; party: Member[] }[] = [];
-    for (const party of chunk(climbers.map((s) => memberOf(demo, s)), size)) rooms.push({ room: await openRoom(demo, party[0], CAVES), party });
-    await playRooms(demo, rooms, CAVES, options.parallel);
+    await playParties(demo, chunk(climbers.map((s) => memberOf(demo, s)), size), CAVES, { parallel: options.parallel });
     plan = planStock(await statuses(demo, band), options.target);
   }
   demo.stock.save();
@@ -227,21 +239,26 @@ export async function openPool(demo: Demo, options: PoolOptions): Promise<{ pool
   return { poolId: created.poolId, closesTs, signature: created.signature };
 }
 
-/** Opens a room for each party, then stakes every member through POST /api/pools/:id/enter (their wallet signs, the authority co-signs). */
-export async function seatParties(demo: Demo, poolId: string, parties: Member[][], rift: number): Promise<{ room: Room; party: Member[] }[]> {
+/** Stakes every member of a party for its room: POST /api/pools/:id/enter, the member's wallet signs, the authority has co-signed. */
+export async function stakeParty(demo: Demo, poolId: string, party: Member[], code: string): Promise<void> {
   const api = demo.server.api;
-  const seated: { room: Room; party: Member[] }[] = [];
-  for (const party of parties) {
-    const room = await openRoom(demo, party[0], rift);
-    for (const m of party) {
-      const bot = demo.stock.bots.find((b) => b.wallet === m.wallet)!;
-      const entry = await api.must("POST", `/api/pools/${poolId}/enter`, { room: room.code, wallet: m.wallet, character: m.asset });
-      const signature = await signAndSend(demo.chain, entry.transaction, demo.stock.keypair(bot));
-      demo.log(`stake  ${m.name} in room ${room.code}: ${entry.kind === "enter" ? "enter_party" : "join_party"}, party ${entry.partyId} (${signature.slice(0, 16)}...)`);
-    }
-    seated.push({ room, party });
+  for (const m of party) {
+    const bot = demo.stock.bots.find((b) => b.wallet === m.wallet)!;
+    const entry = await api.must("POST", `/api/pools/${poolId}/enter`, { room: code, wallet: m.wallet, character: m.asset });
+    const signature = await signAndSend(demo.chain, entry.transaction, demo.stock.keypair(bot));
+    demo.log(`stake  ${m.name} in room ${code}: ${entry.kind === "enter" ? "enter_party" : "join_party"}, party ${entry.partyId} (${signature.slice(0, 16)}...)`);
   }
   demo.chain.save();
+}
+
+/** Seats parties without playing them: a room each, opened by the first member, and the stakes. */
+export async function seatParties(demo: Demo, poolId: string, parties: Member[][], rift: number): Promise<{ room: OpenedRoom; party: Member[] }[]> {
+  const seated: { room: OpenedRoom; party: Member[] }[] = [];
+  for (const party of parties) {
+    const room = await openRoom(demo, party[0], rift);
+    await stakeParty(demo, poolId, party, room.code);
+    seated.push({ room, party });
+  }
   return seated;
 }
 
