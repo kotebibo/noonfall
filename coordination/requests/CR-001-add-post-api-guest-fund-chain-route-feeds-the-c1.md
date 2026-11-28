@@ -33,6 +33,6 @@ TODO
 - [x] sim (no sim code consumes C5 chain routes)
 - [ ] net
 - [ ] chain
-- [ ] client
+- [x] client
 
 When every consuming lane has ticked, the requester changes docs/CONTRACTS.md and the code in one pull request and sets status: closed.

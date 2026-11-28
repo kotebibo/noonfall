@@ -25,6 +25,7 @@ general/default_playback_type.web=0
 
 Api="*res://autoload/api.gd"
 Wallet="*res://autoload/wallet.gd"
+Characters="*res://autoload/characters.gd"
 
 [debug]
 
@@ -41,6 +42,21 @@ window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/stretch/scale_mode="fractional"
+
+[gui]
+
+theme/custom="res://assets/theme/noonfall.tres"
+
+[importer_defaults]
+
+texture={
+"compress/mode": 0,
+"detect_3d/compress_to": 0,
+"mipmaps/generate": false
+}
+wav={
+"edit/loop_mode": 1
+}
 
 [physics]
 
