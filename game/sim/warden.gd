@@ -454,6 +454,9 @@ static func _oath_tick(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 		return
 	var channel := int(mv.get("channel", 90))
 	var every := int(mv.get("every", 6))
+	if c == channel:
+		# The window closed unbroken (C1 M4, P10): the failed Oath has its event too.
+		sim.emit({"type": "break", "monster": m.id, "points": m.w_points, "needed": int(mv.get("points", 2)), "broken": false})
 	if c >= channel and (c - channel) % every == 0 and (c - channel) / every < int(mv.get("hits", 3)):
 		m.state = Monster.ST_ACTIVE
 		for d in sim.delvers:
@@ -512,7 +515,7 @@ static func _score(sim: Sim, m: Monster, points: int) -> void:
 	if m.w_points >= int(mv.get("points", 2)):
 		m.w_broken = true
 		m.state = Monster.ST_STAGGER
-		sim.emit({"type": "break", "monster": m.id, "points": m.w_points})
+		sim.emit({"type": "break", "monster": m.id, "points": m.w_points, "needed": int(mv.get("points", 2)), "broken": true})
 
 
 ## The dash: `speed` px a tick along the locked line to its end; delvers within `reach` px of

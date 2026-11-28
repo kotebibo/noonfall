@@ -6247,6 +6247,11 @@ func _test_halrec() -> void:
 	_eq(starts.slice(0, 3), ["oathblade_cut", "perjury_lunge", "oath_1"], "phase 1: Cut at 30, Lunge at 90, the Oath at 180")
 	_check(_of(seen, "hit").filter(func(e: Dictionary) -> bool: return String(e.get("class", "")) == "oath").size() == 3 and sim.delvers[0].forsworn >= 3,
 			"an unbroken Oath: three hits of 16 dark and a stack each")
+	var failed := _of(seen, "break")
+	_eq(failed.size(), 1, "a failed Oath sends its break event")
+	if failed.size() == 1:
+		_eq([int(failed[0]["points"]), int(failed[0]["needed"]), bool(failed[0]["broken"]), int(failed[0]["monster"])], [0, 2, false, w.id],
+				"break: 0 points of the 2 needed, not broken")
 	# A rear heavy in the window breaks it: 2 points, phase 1 needs 2.
 	sim = _halrec_hall(71)
 	w = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
@@ -6258,7 +6263,10 @@ func _test_halrec() -> void:
 	sim.events.clear()
 	sim._hit_monster(d, w, 150, true)
 	_check(w.w_broken and _of(sim.events, "break").size() == 1, "a heavy from his rear 90 degrees on channel tick 60: 2 points, Broken")
+	var won: Dictionary = _of(sim.events, "break")[0] if not _of(sim.events, "break").is_empty() else {}
+	_eq([int(won.get("points", -1)), int(won.get("needed", -1)), bool(won.get("broken", false))], [2, 2, true], "break: 2 of 2 needed, broken")
 	var after := _halrec_until(sim, w, 389)
+	_eq(_of(after, "break").size(), 0, "a broken Oath sends no failure")
 	_eq(_of(after, "hit").filter(func(e: Dictionary) -> bool: return String(e.get("class", "")) == "oath").size(), 0, "a broken Oath strikes no one")
 	# A front heavy scores 1: not enough.
 	sim = _halrec_hall(72)
