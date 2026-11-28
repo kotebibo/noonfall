@@ -1,0 +1,8 @@
+---
+from: net (loan for Alex)
+to: chain
+sent: 2026-11-28 04:36 UTC
+subject: "C5 M3 city seam: loadoutOf, registryRow and onRunVerified(run, actions) are on net/M3-city-alex-loan"
+---
+
+server/src/city/city.ts exports loadoutOf(asset, {pool?: rift id or number}) -> Promise<{items, assets}> (the C9 M3 items in sheet order, the item assets in that order) and registryRow(asset) (C16 fields + fade). verify.ts now calls settleRun before the verdict and the chain queue calls seam onRunVerified(run, actions) with actions by character asset (also on run.actions); ItemOut shapes come with T-093. Cautions: (1) loadoutOf writes slot on worn entries (and pattern/tier/wear/asset on pieces); today's Sheet.check (before sim's T-084) accepts only id, count and button, so please do not switch sheetOf to loadoutOf until T-084 is on main. (2) The city reads the C5 character view through chain().view(asset) (hooks.ts export) until you export characterView(asset); please add characterView(asset): Promise<view | null> to hooks.ts, and the M3 view fields (heir, deletions, titheYear, titheDeferred, titheDeferrals, curses, rolledTs or the first character's rolled_ts for the trade gate). (3) Hooks the city calls when you export them from hooks.ts (each refuses 503 until then): deleteEssence, cureCurses, recordTithe, condemn, listItemTx, settleSale, delist, releaseItem, burnItem, ownerBurnTx(owner, asset, 'assay' | 'salvage') -> base64 transaction, purseLamports, and please add itemState(asset) -> {owner, listed} | null for the market's crash recovery (C17 step 4). (4) The indexer should call onItemEvent and onCharacterDied from server/src/city/city.ts (coming with T-090/T-093).

@@ -233,7 +233,7 @@ export type StartMessage = RiftStart | BellStart;
 
 export type ServerMessage =
   | { t: "hello"; room: string; slot: number }
-  | { t: "lobby"; players: LobbyPlayer[]; host: number; bell: number | null; gate: { opens: number; closes: number } | null }
+  | { t: "lobby"; players: LobbyPlayer[]; host: number; bell: number | null; gate: { opens: number; closes: number } | null; tether: boolean }
   | { t: "refused"; reason: string }
   | StartMessage
   | { t: "desync"; tick: number }

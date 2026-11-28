@@ -84,7 +84,8 @@ test("a five-player party and three solo players enter one Bell on the same floo
   const starts = [five, ...solos].map((p) => p.conns[0].last("start") as BellStart);
   assert.ok(starts.every((s) => s.seed === starts[0].seed), "every party plays the same floor seed");
   assert.equal(new Set(starts.map((s) => s.partySeed)).size, 4, "each with its own party seed");
-  assert.ok(starts.every((s) => s.bell === BELL && s.tether === true));
+  assert.ok(starts.every((s) => s.bell === BELL));
+  assert.deepEqual(starts.map((s) => s.tether), [false, true, true, true], "a party that bought no Tether starts untethered; a solo delver always Tethered (C1 M3)");
   assert.deepEqual(locks.map((l) => l.characters.length), [5, 1, 1, 1], "locked at the gate, in the order the posts were made, one lock per party");
   assert.ok(locks.every((l) => l.bell === BELL && l.floor === 1));
   // A late joiner is refused once the party is inside the Hollow.
@@ -181,4 +182,20 @@ test("GET /api/bells/:id/parties: that Bell's open posts, oldest first, never a 
   assert.equal(parties[0].ready, false);
   assert.equal(typeof parties[0].leader, "string");
   assert.equal((await fetch(`${base}/api/bells/x/parties`)).status, 400);
+});
+
+test("a party whose leader bought the Tether starts Tethered: the lobby says so, start carries it, the header's flag is set (C4 M3)", async () => {
+  locks = [];
+  const b = board(atTick(BELL, -9000));
+  const trio = b.post(3);
+  assert.equal(trio.conns[0].last("lobby")?.tether, false, "untethered until it is bought");
+  b.relay.tether(trio.room);
+  assert.ok(trio.conns.every((c) => c.last("lobby")?.tether === true), "every member sees the Tether");
+  b.setWall(atTick(BELL, 30));
+  b.relay.gateTick();
+  await b.settle();
+  assert.equal(trio.room.state, "running");
+  assert.equal((trio.conns[0].last("start") as BellStart).tether, true);
+  const solo = b.post(1, { solo: true });
+  assert.equal(solo.conns[0].last("lobby")?.tether, true, "always true in a solo room");
 });

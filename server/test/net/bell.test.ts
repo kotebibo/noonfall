@@ -188,7 +188,7 @@ test("a party entering 2,000 ticks after the Bell gets the Bell keys and closes 
   assert.equal(message.floor, 1);
   assert.equal(message.bell, BELL);
   assert.equal(message.bellOffset, 2000);
-  assert.equal(message.tether, true);
+  assert.equal(message.tether, false, "a party of three that bought no Tether starts untethered (C1 M3, C4 M3)");
   assert.equal(message.riftCooldown, 0);
   assert.equal(typeof message.salted, "boolean");
   assert.equal(message.simVersion, config.simVersion);
@@ -216,7 +216,7 @@ test("a party entering 2,000 ticks after the Bell gets the Bell keys and closes 
   const log = decode(readFileSync(run.nflPath));
   assert.equal(tickCount(log), 19_600);
   assert.equal(log.version, 2);
-  assert.equal(log.flags! & (FLAG_BELL | FLAG_TETHERED), FLAG_BELL | FLAG_TETHERED);
+  assert.equal(log.flags! & (FLAG_BELL | FLAG_TETHERED), FLAG_BELL, "untethered: the Tethered flag is clear");
   assert.equal(log.bell, BELL);
   assert.equal(log.bellOffset, 2000);
   assert.equal(log.rift, 1, "the place is the floor");

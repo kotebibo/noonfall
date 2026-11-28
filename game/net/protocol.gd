@@ -29,7 +29,7 @@ const MASK_SUBSTITUTED := 0x1f
 const MASK_SALT := 0x40
 const MASK_STAMPS := 0x80
 ## The stamp kinds a TICK frame's list may carry, and their payload sizes (C13); the salt has its own field.
-const FRAME_STAMPS := {2: 6, 3: 2}
+const FRAME_STAMPS := {2: 6, 3: 2, 4: 6}
 
 
 static func encode_input(tick: int, record: PackedByteArray) -> PackedByteArray:

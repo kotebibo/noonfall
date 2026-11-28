@@ -214,7 +214,7 @@ export class ChainQueue {
     if (!job) return;
     this.#running.add(runId);
     try {
-      const records = job.kind === "verified" ? await this.#seam.onRunVerified(job.run as VerifiedRun) : await this.#seam.onRunVoid(job.run as VoidRun);
+      const records = job.kind === "verified" ? await this.#seam.onRunVerified(job.run as VerifiedRun, (job.run as VerifiedRun).actions ?? {}) : await this.#seam.onRunVoid(job.run as VoidRun);
       // The outbox is cleared in the same atomic write that marks the record `written`.
       this.#store.update(runId, { records: records ?? [], tx: records?.[0], chainStatus: "written", chainAttempts: job.attempts + 1, chainError: undefined, outbox: undefined });
       this.#remove(runId);

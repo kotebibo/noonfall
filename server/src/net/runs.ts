@@ -38,6 +38,8 @@ export interface RunRecord {
   partySeed?: string;
   /** True when every TICK frame carried its salt (C3 flag bit 2). */
   salted?: boolean;
+  /** A Bell party that started Tethered (C1 M3); absent before M3, when every party was. */
+  tether?: boolean;
   /** The warden claims the relay stamped (C13): the slot that claimed first, the tick it saw (logged only) and the stamp's tick. */
   wardenClaims?: { slot: number; rift: number; opening: number; seen: number; stamped: number }[];
   /** True for a practice run: not locked on chain, not recorded on chain. */

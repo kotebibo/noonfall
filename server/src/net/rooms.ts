@@ -66,6 +66,17 @@ export interface Room {
   touched: number;
   /** When it was made, on the wall clock (ms): the gate starts ready posts in this order (C4). */
   made: number;
+  /** The leader bought the Tether for this Bell (C15, C4 M3); see `tethered` for what the start uses. */
+  tether?: boolean;
+}
+
+/**
+ * Whether a room's party starts Tethered (C1 M3, C4 M3): a Bell party once its leader has bought
+ * the Tether, and always a solo delver; a rift run (a pool attempt, practice, the training yard)
+ * starts together at its rift's entrance.
+ */
+export function tethered(room: Room): boolean {
+  return room.bell === null || room.solo || room.players.length === 1 || room.tether === true;
 }
 
 /** A refusal with the HTTP status that carries it. */
@@ -103,6 +114,7 @@ export function roomView(room: Room) {
     rift: room.rift,
     bell: room.bell,
     practice: room.practice,
+    tether: tethered(room),
     players: lobbyPlayers(room),
     host: room.host.slot,
     runId: room.runId,
@@ -110,8 +122,8 @@ export function roomView(room: Room) {
 }
 
 /** The `lobby` message's Bell keys (C4): the Bell and its gate, or null for a rift room. */
-export function lobbyBell(room: Room): { bell: number | null; gate: { opens: number; closes: number } | null } {
-  return room.bell === null ? { bell: null, gate: null } : { bell: room.bell, gate: gate(room.bell) };
+export function lobbyBell(room: Room): { bell: number | null; gate: { opens: number; closes: number } | null; tether: boolean } {
+  return room.bell === null ? { bell: null, gate: null, tether: tethered(room) } : { bell: room.bell, gate: gate(room.bell), tether: tethered(room) };
 }
 
 export interface JoinRequest {
@@ -131,6 +143,7 @@ interface StoredRoom {
   host: number;
   made: number;
   players: Omit<Player, "ready">[];
+  tether?: boolean;
 }
 
 export class Rooms {
@@ -170,6 +183,7 @@ export class Rooms {
           runId: null,
           touched: this.#now(),
           made: stored.made,
+          tether: stored.tether === true,
         };
         this.#rooms.set(room.code, room);
       } catch (err) {
@@ -195,10 +209,18 @@ export class Rooms {
       host: room.host.slot,
       made: room.made,
       players: room.players.map(({ ready: _ready, ...p }) => p),
+      ...(room.tether ? { tether: true } : {}),
     };
     this.#db
       .prepare("INSERT INTO rooms (code, bell, made_at, room) VALUES (?, ?, ?, ?) ON CONFLICT (code) DO UPDATE SET bell = excluded.bell, room = excluded.room")
       .run(room.code, room.bell, room.made, JSON.stringify(stored));
+  }
+
+  /** The leader bought the Tether for the room's Bell (C15): kept with the lobby. */
+  setTether(room: Room): void {
+    room.tether = true;
+    room.touched = this.#now();
+    this.#store(room);
   }
 
   /** Every room, in the order they were made. */
