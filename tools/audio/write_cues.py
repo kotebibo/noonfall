@@ -107,7 +107,9 @@ ACTIVES = {"snare_trap": "snare_trap_arm",
            "rewind": "mend", "flesh_burst": "frost_slam", "leech_strike": "hit_flesh", "marrow_lance": "lunge",
            "bone_ward": "guard_block",
            # T-119's essence actives (SIM_VERSION 43): the Rimefox, the Troll and Grusk, placeholders for T-135
-           "frenzy": "enrage", "frost_fangs": "hit_flesh", "knit_flesh": "mend", "snowveil_skill": "essence_orb_appear"}
+           "frenzy": "enrage", "frost_fangs": "hit_flesh", "knit_flesh": "mend", "snowveil_skill": "essence_orb_appear",
+           # T-117 and T-118's essence actives (the Shaft and the Barrow), placeholders for T-135
+           "rooted_stance": "guard_block", "scree_burst": "frost_slam", "skewer_shot": "pinning_shot", "weak_point": "hit_armour"}
 
 # Every event the simulation emits (C1 and its amendments): the sound it plays, where (`at`: the slot
 # or monster named by `by`, the event's own x and y, or flat on the Cues bus), and its visual twin

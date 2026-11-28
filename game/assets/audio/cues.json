@@ -13,9 +13,13 @@
   "pin": "pinning_shot",
   "raise_ghouls": "ghoul_alert",
   "rewind": "mend",
+  "rooted_stance": "guard_block",
+  "scree_burst": "frost_slam",
+  "skewer_shot": "pinning_shot",
   "snare_trap": "snare_trap_arm",
   "snowveil_skill": "essence_orb_appear",
-  "warding_chant": "mend"
+  "warding_chant": "mend",
+  "weak_point": "hit_armour"
  },
  "bosses": {
   "curator": {
