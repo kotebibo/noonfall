@@ -88,10 +88,10 @@ func _build_frame() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer)
-	_mock_tag = UiKit.label("OFFLINE MOCK CHAIN", UiKit.LANTERN, true)
+	_mock_tag = UiKit.label("OFFLINE MOCK", UiKit.LANTERN, true)
 	_mock_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_mock_tag.visible = Characters.is_mock()
-	_mock_tag.tooltip_text = "The chain's character routes (T-035) are not on the trunk yet. Characters are kept on this machine."
+	_mock_tag.tooltip_text = Characters.mock_label() if Characters.is_mock() else ""
 	_mock_tag.mouse_filter = Control.MOUSE_FILTER_PASS
 	top.add_child(_mock_tag)
 	var chip := PanelContainer.new()

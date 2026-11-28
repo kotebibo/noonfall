@@ -11,9 +11,11 @@ func _ready() -> void:
 		base_url = "http://localhost:8787"
 
 
-## Sends a JSON request and returns {"ok": bool, "status": int, "data": Variant}.
-func request_json(method: HTTPClient.Method, path: String, body: Dictionary = {}) -> Dictionary:
+## Sends a JSON request and returns {"ok": bool, "status": int, "data": Variant}. A timeout
+## (seconds, 0 for none) answers status 0, as no server does.
+func request_json(method: HTTPClient.Method, path: String, body: Dictionary = {}, timeout_s: float = 0.0) -> Dictionary:
 	var http := HTTPRequest.new()
+	http.timeout = timeout_s
 	add_child(http)
 	var headers := PackedStringArray(["Content-Type: application/json"])
 	# C5 sessions: a room route acts for a wallet, so send the session once signed in.
@@ -29,11 +31,21 @@ func request_json(method: HTTPClient.Method, path: String, body: Dictionary = {}
 	http.queue_free()
 	var status: int = res[1]
 	var raw: PackedByteArray = res[3]
-	return {"ok": status >= 200 and status < 300, "status": status, "data": JSON.parse_string(raw.get_string_from_utf8())}
+	return {"ok": status >= 200 and status < 300, "status": status, "data": parse_body(raw)}
 
 
-func get_json(path: String) -> Dictionary:
-	return await request_json(HTTPClient.METHOD_GET, path)
+## A response body as JSON, or null when it is empty or not JSON (no server, an HTML page),
+## without logging a parse error for those.
+static func parse_body(raw: PackedByteArray) -> Variant:
+	var text := raw.get_string_from_utf8()
+	if text.strip_edges().is_empty():
+		return null
+	var json := JSON.new()
+	return json.data if json.parse(text) == OK else null
+
+
+func get_json(path: String, timeout_s: float = 0.0) -> Dictionary:
+	return await request_json(HTTPClient.METHOD_GET, path, {}, timeout_s)
 
 
 func post_json(path: String, body: Dictionary = {}) -> Dictionary:

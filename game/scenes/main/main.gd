@@ -8,7 +8,10 @@ extends Node
 ##   --screen title|character|lobby|run|bestiary   a screen to open at boot (run: the training yard;
 ##                                bestiary: every monster, boss and effect, which on the web
 ##                                fetches the art packs: a check of the web build's packs)
-##   --fixture <state>            OFFLINE MOCK only: none, rolled, dealt, alive, trained, descent, dead
+##   --fixture <state>            the offline mock with a canned character: none, rolled, dealt, alive,
+##                                trained, descent, dead
+##   --mock | --live              force the offline mock, or the live character routes (by default the
+##                                client asks the server at boot and uses the mock when it has no routes)
 ##   --autopilot                  the local slot is played by a pilot too (in an online run as well:
 ##                                the reference pilot, Pilot.decide, for soak runs and screenshots)
 ##   --bots                       a party of three in the training yard
@@ -44,6 +47,8 @@ func _ready() -> void:
 		driver.start(KITS, 0, 0)
 		_shot_later(args)
 		return
+	# Live character routes or the offline mock: settled once, before any screen reads it.
+	await Characters.decide()
 	var fixture := args.find("--run-fixture")
 	if fixture >= 0 and fixture + 1 < args.size():
 		AfterRun.fixture = _run_fixture(args[fixture + 1])
@@ -83,7 +88,7 @@ func _shot_later(args: PackedStringArray) -> void:
 		await get_tree().process_frame
 	else:
 		await get_tree().create_timer(delay, true, false, true).timeout
-	var image := get_viewport().get_texture().get_image()
+	var image: Image = null if DisplayServer.get_name() == "headless" else get_viewport().get_texture().get_image()
 	if image != null and not image.is_empty():
 		image.save_png(args[shot + 1])
 	else:
@@ -183,7 +188,7 @@ func _open_lobby(mode: int, saved: Dictionary = {}) -> void:
 
 
 ## The training yard. With a living character whose class is chosen, it plays that character's
-## sheet; otherwise a Baseline sheet. With OFFLINE_MOCK the run is written to the mock character.
+## sheet; otherwise a Baseline sheet. With the offline mock the run is written to the mock character.
 func _start_training(with_bots: bool, autopilot: bool) -> void:
 	var view: Dictionary = await Characters.living_character() if Characters.is_connected_to_wallet() or Characters.is_mock() else {}
 	_clear_screen()

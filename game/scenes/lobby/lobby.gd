@@ -288,6 +288,13 @@ func _refresh_character_label() -> void:
 
 
 func _refresh_wallet_label() -> void:
+	if Characters.is_mock():
+		# The server has no character routes (or no wallet is here): rooms need an on-chain character.
+		_wallet_label.text = "OFFLINE MOCK (%s): online rooms need the chain's character routes." % Characters.mock_reason
+		_wallet_label.modulate = UiKit.LANTERN
+		_wallet_button.disabled = true
+		_wallet_button.text = "No character routes on this server"
+		return
 	if not Wallet.is_available():
 		_wallet_label.text = "Online needs a browser wallet (web build only)."
 		_wallet_button.disabled = true
@@ -388,7 +395,7 @@ func _cycle_pool() -> void:
 
 
 func _refresh_action_button() -> void:
-	var enabled := Wallet.is_available() and Wallet.is_connected_to_wallet() and _is_signed_in() and not _character.is_empty() and not _busy
+	var enabled := not Characters.is_mock() and Wallet.is_available() and Wallet.is_connected_to_wallet() and _is_signed_in() and not _character.is_empty() and not _busy
 	if _mode == Mode.HOST:
 		_action_button.text = "Create and stake" if _stake == Stake.POOL else "Create room"
 		enabled = enabled and not _rifts.is_empty() and (_stake != Stake.POOL or not _pools.is_empty())

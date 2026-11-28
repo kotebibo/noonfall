@@ -3,8 +3,9 @@ extends RefCounted
 ## OFFLINE MOCK of the chain's character side (C5 character view, C10 account rules). It stands
 ## in for the routes T-035 has not landed yet (/api/wallets/*, /api/characters/*) so the
 ## character screen and the after-run screens can be built and checked with no server. It keeps
-## one wallet's characters in user://mock_chain.json. Used only when Characters.OFFLINE_MOCK is
-## true; nothing here is on chain, and every screen that shows its data says "mock".
+## one wallet's characters in user://mock_chain.json. Used only while Characters.is_mock() (the
+## server does not answer the character routes); nothing here is on chain, and every screen
+## that shows its data says "OFFLINE MOCK".
 ##
 ## The deal follows the Character Creation note (floor chips, marks, talents, lots, void draws,
 ## zone) closely enough to give legal-looking 900 bp characters, but it is not the program's

@@ -71,6 +71,21 @@ func _ready() -> void:
 
 	row.add_child(controls_card())
 
+	if Characters.is_mock():
+		# The offline mock in plain sight: what is in use and why, at the top of the screen.
+		var tag_box := VBoxContainer.new()
+		tag_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		tag_box.offset_top = 4
+		tag_box.add_theme_constant_override("separation", 0)
+		tag_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(tag_box)
+		var mock_head := UiKit.label("OFFLINE MOCK", UiKit.LANTERN)
+		mock_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag_box.add_child(mock_head)
+		var mock_line := UiKit.label(Characters.mock_reason.to_upper() + ": CHARACTERS ARE KEPT ON THIS MACHINE, NOT ON CHAIN", UiKit.LANTERN, true)
+		mock_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag_box.add_child(mock_line)
+
 	var foot := UiKit.label(_footer(), UiKit.STEEL, true)
 	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	foot.offset_top = -14
@@ -111,8 +126,7 @@ func _footer() -> String:
 	if not version.is_empty():
 		parts.append("BUILD " + version.substr(0, 10))
 	parts.append("SIM V%d" % Sim.SIM_VERSION)
-	if Characters.is_mock():
-		parts.append("OFFLINE MOCK CHAIN: CHARACTERS ARE KEPT ON THIS MACHINE")
+	parts.append("OFFLINE MOCK CHAIN" if Characters.is_mock() else "LIVE CHARACTER ROUTES")
 	return "  /  ".join(parts)
 
 

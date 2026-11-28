@@ -3,17 +3,31 @@ extends Node
 ## plus latest_character() (the newest character, for the epitaph) and last_error (the words for
 ## a refusal). Live, every call goes to the Wallet autoload (chain lane) and the C5 routes.
 ##
-## OFFLINE MOCK. The chain's character routes are not on the trunk yet (T-035: /api/wallets/*,
-## /api/characters/* with the roll, reveal, class and train transactions, and record_descent),
-## so while OFFLINE_MOCK is true this node answers from MockChain instead: a wallet and its
-## characters kept in user://mock_chain.json, dealt, classed, trained and written the way C5 and
-## C10 describe. Nothing it writes is on chain, and every screen showing its data says "mock".
-## Set OFFLINE_MOCK to false once T-035 is merged. It is the only switch.
-const OFFLINE_MOCK := true
+## OFFLINE MOCK, the fallback. The chain's character routes (T-035: /api/wallets/*,
+## /api/characters/* with the roll, reveal, class and train transactions, and record_descent)
+## are on the chain lane's branches, not yet on main. So at boot decide() asks the server once
+## (GET /api/wallets/<a key>): when it answers and a wallet is here (the web build's bridge, or
+## the chain lane's desktop wallet), every call is live; otherwise this node answers from
+## MockChain: a wallet and its characters kept in user://mock_chain.json, dealt, classed,
+## trained and written the way C5 and C10 describe. Nothing it writes is on chain, and every
+## screen showing its data says "OFFLINE MOCK" with mock_reason. `-- --mock` forces the mock,
+## `-- --live` forces the live routes, and a `--fixture` (screenshots) implies the mock.
 
 signal connected(public_key: String)
 signal disconnected()
 signal character_changed(asset: String)
+## decide() has settled offline_mock (once, at boot).
+signal mode_decided(offline_mock: bool)
+
+## A well-formed key no wallet signs for (the system program): the probe's wallet view.
+const PROBE_KEY := "11111111111111111111111111111111"
+const PROBE_TIMEOUT_S := 3.0
+
+## True while the screens are served by MockChain. Read it through is_mock().
+var offline_mock: bool = true
+## Why the mock is in use, in a few words for the screens ("" when live).
+var mock_reason: String = "checking the server"
+var decided: bool = false
 
 var public_key: String = ""
 var session: String = ""
@@ -21,16 +35,70 @@ var session: String = ""
 var last_error: String = ""
 
 var mock: MockChain = null
+var _deciding: bool = false
 
 
 func _ready() -> void:
-	if OFFLINE_MOCK:
+	# A `-s` script (the sim tests, the server's headless re-run) has no screens: never probe.
+	var cmd := OS.get_cmdline_args()
+	if cmd.has("-s") or cmd.has("--script"):
+		return
+	decide()
+
+
+## Settles live or mock once. Screens await this (main does, before the first screen).
+func decide() -> void:
+	if decided:
+		return
+	if _deciding:
+		await mode_decided
+		return
+	_deciding = true
+	var args := OS.get_cmdline_user_args()
+	var live := false
+	if args.has("--mock") or args.has("--fixture"):
+		mock_reason = "asked for on the command line"
+	elif args.has("--live"):
+		live = true
+	elif not Wallet.is_available():
+		mock_reason = "no wallet on this build" if OS.has_feature("web") else "no wallet on a desktop build"
+		# A desktop build is told where the server is; say so when it is not there either.
+		if not OS.has_feature("web"):
+			var answers: bool = await _server_answers()
+			if not answers:
+				mock_reason = "no server at " + Api.base_url
+	else:
+		live = await _routes_answer()
+	_set_mode(not live, args)
+
+
+## True when the server serves the chain's wallet view (any answer but "not here").
+func _routes_answer() -> bool:
+	var res: Dictionary = await Api.get_json("/api/wallets/" + PROBE_KEY, PROBE_TIMEOUT_S)
+	var status := int(res.get("status", 0))
+	if status == 0:
+		mock_reason = "no server at " + (Api.base_url if not Api.base_url.is_empty() else "this address")
+		return false
+	if status == 404 or status >= 500:
+		mock_reason = "the server has no character routes yet"
+		return false
+	return true
+
+
+func _server_answers() -> bool:
+	var res: Dictionary = await Api.get_json("/api/health", PROBE_TIMEOUT_S)
+	return int(res.get("status", 0)) != 0
+
+
+func _set_mode(use_mock: bool, args: PackedStringArray) -> void:
+	offline_mock = use_mock
+	if use_mock:
 		mock = MockChain.new()
-		var args := OS.get_cmdline_user_args()
 		var at := args.find("--fixture")
 		if at >= 0 and at + 1 < args.size():
 			mock.fixture(args[at + 1])
 	else:
+		mock_reason = ""
 		Wallet.connected.connect(func(key: String) -> void:
 			public_key = key
 			connected.emit(key))
@@ -39,14 +107,23 @@ func _ready() -> void:
 			session = ""
 			disconnected.emit())
 		Wallet.character_changed.connect(func(asset: String) -> void: character_changed.emit(asset))
+	decided = true
+	_deciding = false
+	print("Characters: ", "OFFLINE MOCK (%s)" % mock_reason if use_mock else "live character routes")
+	mode_decided.emit(use_mock)
+
+
+## The words every screen shows while the mock is in use.
+func mock_label() -> String:
+	return "OFFLINE MOCK: " + mock_reason.to_upper() + ". CHARACTERS ARE KEPT ON THIS MACHINE"
 
 
 func is_mock() -> bool:
-	return OFFLINE_MOCK
+	return offline_mock
 
 
 func is_available() -> bool:
-	return true if OFFLINE_MOCK else Wallet.is_available()
+	return true if offline_mock else Wallet.is_available()
 
 
 func is_connected_to_wallet() -> bool:
@@ -55,7 +132,7 @@ func is_connected_to_wallet() -> bool:
 
 func connect_wallet() -> void:
 	last_error = ""
-	if OFFLINE_MOCK:
+	if offline_mock:
 		public_key = mock.connect_wallet()
 		connected.emit(public_key)
 		return
@@ -69,7 +146,7 @@ func connect_wallet() -> void:
 
 
 func sign_in() -> bool:
-	if OFFLINE_MOCK:
+	if offline_mock:
 		session = Crypto.new().generate_random_bytes(32).hex_encode()
 		return true
 	var ok: bool = await Wallet.sign_in()
@@ -80,26 +157,26 @@ func sign_in() -> bool:
 
 
 func sign_message(text: String) -> String:
-	if OFFLINE_MOCK:
+	if offline_mock:
 		return mock.random_key(88)
 	return await Wallet.sign_message(text)
 
 
 func sign_and_send(transaction_base64: String) -> String:
-	if OFFLINE_MOCK:
+	if offline_mock:
 		return mock.random_key(88)
 	return await Wallet.sign_and_send(transaction_base64)
 
 
 func living_character() -> Dictionary:
-	if OFFLINE_MOCK:
+	if offline_mock:
 		await _latency(0.15)
 		return mock.view(mock.living())
 	return await Wallet.living_character()
 
 
 func character(asset: String) -> Dictionary:
-	if OFFLINE_MOCK:
+	if offline_mock:
 		await _latency(0.15)
 		return mock.view(mock.find(asset))
 	return await Wallet.character(asset)
@@ -107,7 +184,7 @@ func character(asset: String) -> Dictionary:
 
 ## The living character, or else the newest one (dead, for its epitaph), or {} if none.
 func latest_character() -> Dictionary:
-	if OFFLINE_MOCK:
+	if offline_mock:
 		await _latency(0.15)
 		var living := mock.living()
 		return mock.view(living if not living.is_empty() else mock.latest())
@@ -128,7 +205,7 @@ func latest_character() -> Dictionary:
 
 func roll_character() -> String:
 	last_error = ""
-	if OFFLINE_MOCK:
+	if offline_mock:
 		await _latency(0.6)
 		var out := mock.roll()
 		if String(out[0]).is_empty():
@@ -144,7 +221,7 @@ func roll_character() -> String:
 
 
 func await_deal(asset: String, timeout_s: int = 60) -> Dictionary:
-	if OFFLINE_MOCK:
+	if offline_mock:
 		# The server's crank reveals after slot commit + 2: a second or two on devnet.
 		var reveal_at := Time.get_ticks_msec() + 2200
 		var deadline := Time.get_ticks_msec() + timeout_s * 1000
@@ -168,7 +245,7 @@ func await_deal(asset: String, timeout_s: int = 60) -> Dictionary:
 
 func choose_class(asset: String, class_id: String, char_name: String, look: int) -> bool:
 	last_error = ""
-	if OFFLINE_MOCK:
+	if offline_mock:
 		await _latency(1.2)
 		var why := mock.choose_class(asset, class_id, char_name, look)
 		if not why.is_empty():
@@ -184,7 +261,7 @@ func choose_class(asset: String, class_id: String, char_name: String, look: int)
 
 func train(asset: String, spend: Dictionary) -> bool:
 	last_error = ""
-	if OFFLINE_MOCK:
+	if offline_mock:
 		await _latency(1.2)
 		var why := mock.train(asset, spend)
 		if not why.is_empty():
@@ -202,7 +279,7 @@ func train(asset: String, spend: Dictionary) -> bool:
 
 ## OFFLINE MOCK of begin_descent, for an offline run played with the mock character.
 func mock_begin_descent(asset: String, run_id: String) -> void:
-	if OFFLINE_MOCK:
+	if offline_mock:
 		mock.begin_descent(asset, run_id)
 		character_changed.emit(asset)
 
@@ -210,7 +287,7 @@ func mock_begin_descent(asset: String, run_id: String) -> void:
 ## OFFLINE MOCK of record_descent: writes a C11 delver result to the mock character and
 ## returns a mock signature ("" when nothing was written).
 func mock_record_descent(asset: String, delver_result: Dictionary, input_hash: String, floor: int) -> String:
-	if not OFFLINE_MOCK:
+	if not offline_mock:
 		return ""
 	await _latency(1.5)
 	var signature := mock.record_descent(asset, delver_result, input_hash, floor)
