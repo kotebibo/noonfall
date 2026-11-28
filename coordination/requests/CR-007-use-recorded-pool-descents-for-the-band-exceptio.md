@@ -3,7 +3,7 @@ id: CR-007
 title: "Use recorded pool descents for the band exception"
 from: chain
 contract: C6
-status: open
+status: accepted
 opened: 2026-11-28 00:14 UTC
 ---
 
@@ -22,6 +22,8 @@ Acceptance: after a void and outside progression, the band re-check still happen
 A start counter includes void attempts. A completed count tied to the matching run preserves the band's rules and keeps results from unrelated descents out of the exception.
 
 ## Acknowledged by (tick your lane when your side is ready)
+
+Lead decision (main `362e8c9`, 2026-11-28): C6 now credits matching recorded descents. PR #26 implements the programme side and publishes the regenerated IDL. The T-035 server builders follow on their own branch.
 
 - [ ] sim
 - [ ] net

@@ -166,7 +166,6 @@
         },
         {
           "name": "party",
-          "writable": true,
           "optional": true
         },
         {
@@ -1198,6 +1197,14 @@
               }
             ]
           }
+        },
+        {
+          "name": "membership",
+          "docs": [
+            "Required only for a pool descent. Its address must match the membership in the lock."
+          ],
+          "writable": true,
+          "optional": true
         }
       ],
       "args": [
@@ -2289,7 +2296,8 @@
           {
             "name": "reserved",
             "docs": [
-              "408: zero; room for later fields without a resize."
+              "408: the active pool membership address (C6, CR-007), or zero without a pool lock.",
+              "Uses the reserved bytes so existing character offsets and rent stay the same."
             ],
             "type": {
               "array": [
@@ -2960,8 +2968,14 @@
           {
             "name": "descents_at_entry",
             "docs": [
-              "`Character::descents` when it entered. While the character's descents are exactly this",
-              "plus its attempts begun in the party, it has grown only inside this pool (C6, canon 11)."
+              "`Character::descents` when it entered."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "recorded_pool_descents",
+            "docs": [
+              "Descents credited to this membership by a matching `record_descent` (C6, CR-007)."
             ],
             "type": "u16"
           }
@@ -3134,19 +3148,6 @@
               "The descent id (the run id) of the best clear."
             ],
             "type": "u64"
-          },
-          {
-            "name": "attempts_begun",
-            "docs": [
-              "Pool attempts begun by each member (slot order): `begin_descent` with this pool and party.",
-              "Kept per member, so the one attempt of a party of three counts once for each of them."
-            ],
-            "type": {
-              "array": [
-                "u8",
-                5
-              ]
-            }
           }
         ]
       }

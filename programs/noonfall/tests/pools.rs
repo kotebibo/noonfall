@@ -110,8 +110,8 @@ fn account_sizes() {
     // 330 and 42 before the characters were added (C6): PartyEntry appends the characters
     // (5 × 32), the best clear's descent id (8) and the attempts begun (5); Membership the
     // character (32) and its descents at entry (2).
-    assert_eq!(8 + PartyEntry::INIT_SPACE, 503);
-    assert_eq!(8 + Membership::INIT_SPACE, 76);
+    assert_eq!(8 + PartyEntry::INIT_SPACE, 498);
+    assert_eq!(8 + Membership::INIT_SPACE, 78);
 }
 
 #[test]

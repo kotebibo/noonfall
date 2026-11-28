@@ -16,7 +16,6 @@ pub struct BeginDescent<'info> {
     /// A pool attempt names its pool, the party and the member's membership; any other descent
     /// leaves all three out.
     pub pool: Option<Box<Account<'info, RiftPool>>>,
-    #[account(mut)]
     pub party: Option<Box<Account<'info, PartyEntry>>>,
     pub membership: Option<Box<Account<'info, Membership>>>,
 }
@@ -30,32 +29,35 @@ pub fn handle_begin_descent(ctx: Context<BeginDescent>, descent_id: u64) -> Resu
     let character = &mut ctx.accounts.character;
     character.require_alive()?;
 
-    let pool_key = match (&ctx.accounts.pool, &mut ctx.accounts.party, &ctx.accounts.membership) {
-        (None, None, None) => Pubkey::default(),
+    let (pool_key, membership_key) = match (&ctx.accounts.pool, &ctx.accounts.party, &ctx.accounts.membership) {
+        (None, None, None) => (Pubkey::default(), Pubkey::default()),
         (Some(pool), Some(party), Some(membership)) => {
-            require!(party.pool == pool.key(), NoonfallError::NotPartyCharacter);
+            let pool_key = pool.key();
+            require!(party.pool == pool_key, NoonfallError::NotPartyCharacter);
             let slot = party.slot_of_character(&character.asset).ok_or(NoonfallError::NotPartyCharacter)?;
+            let membership_key = Pubkey::find_program_address(
+                &[MEMBER_SEED, pool_key.as_ref(), character.owner.as_ref()],
+                ctx.program_id,
+            ).0;
             require!(
-                membership.party == party.key()
+                membership.key() == membership_key
+                    && membership.party == party.key()
                     && membership.character == character.asset
                     && membership.index as usize == slot,
                 NoonfallError::NotPartyCharacter
             );
-            let begun = party.attempts_begun[slot];
-            let only_this_party = character.descents as u32 == membership.descents_at_entry as u32 + begun as u32;
+            let recorded_here = u32::from(membership.descents_at_entry) + u32::from(membership.recorded_pool_descents);
+            let only_this_party = u32::from(character.descents) == recorded_here;
             if !only_this_party {
                 character.require_in_band(pool.band)?;
             }
-            party.attempts_begun[slot] = begun.checked_add(1).ok_or(NoonfallError::MathOverflow)?;
-            pool.key()
+            (pool_key, membership_key)
         }
         // Part of a pool attempt without the rest names no attempt.
         _ => return err!(NoonfallError::NotPartyCharacter),
     };
 
-    character.state = STATE_DESCENT;
-    character.descent_id = descent_id;
-    character.descent_ts = Clock::get()?.unix_timestamp;
+    character.lock(descent_id, Clock::get()?.unix_timestamp, membership_key);
 
     emit!(DescentBegun { asset: character.asset, descent_id, pool: pool_key, level: character.level });
     Ok(())
