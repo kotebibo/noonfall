@@ -895,7 +895,8 @@
     "pr": 0,
     "mr": 0,
     "radius": 7,
-    "traits": []
+    "traits": [],
+    "stele": "rimehollow"
   },
   "werewolf": {
     "number": 12,
@@ -955,7 +956,8 @@
     "pr": 0,
     "mr": 0,
     "radius": 7,
-    "traits": []
+    "traits": [],
+    "stele": "rimehollow"
   },
   "saurian_scout": {
     "number": 13,
@@ -1127,7 +1129,8 @@
     "pr": 0,
     "mr": 0,
     "radius": 7,
-    "traits": []
+    "traits": [],
+    "stele": "verdigris_shaft"
   },
   "orc_javelineer": {
     "number": 15,
@@ -1374,7 +1377,8 @@
       "damage": 8,
       "type": "slashing",
       "within": 24
-    }
+    },
+    "stele": "sanguine_bastion"
   },
   "ghoul_thrall": {
     "number": 19,
@@ -1472,7 +1476,8 @@
         "damage": 16,
         "type": "slashing"
       }
-    ]
+    ],
+    "stele": "iron_barrow"
   },
   "orc_shaman": {
     "number": 21,

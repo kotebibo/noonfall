@@ -875,5 +875,49 @@
     "price": 40,
     "weight": 100,
     "carry": 0
+  },
+  "offering_rimehollow": {
+    "number": 39,
+    "name": "Offering for the Rimehollow",
+    "kind": "offering",
+    "favours": "rimehollow",
+    "tier": 0,
+    "asset": 0,
+    "price": 0,
+    "weight": 50,
+    "carry": 0
+  },
+  "offering_sanguine_bastion": {
+    "number": 40,
+    "name": "Offering for Sanguine Bastion",
+    "kind": "offering",
+    "favours": "sanguine_bastion",
+    "tier": 0,
+    "asset": 0,
+    "price": 0,
+    "weight": 50,
+    "carry": 0
+  },
+  "offering_verdigris_shaft": {
+    "number": 41,
+    "name": "Offering for the Verdigris Shaft",
+    "kind": "offering",
+    "favours": "verdigris_shaft",
+    "tier": 0,
+    "asset": 0,
+    "price": 0,
+    "weight": 50,
+    "carry": 0
+  },
+  "offering_iron_barrow": {
+    "number": 42,
+    "name": "Offering for the Iron Barrow",
+    "kind": "offering",
+    "favours": "iron_barrow",
+    "tier": 0,
+    "asset": 0,
+    "price": 0,
+    "weight": 50,
+    "carry": 0
   }
 }

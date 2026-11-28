@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "b4bfbd2b3cc944ebb886a34d331721d77a0c47877ce1592ba35f84d7fbfe552c"
+const GOLDEN_HASH := "08eeb4e586e6151eba7278fa71e5b8d85c79c9cf904efdd695a428d73a85d72b"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -6019,6 +6019,67 @@ func _test_rift_sheet() -> void:
 		var s: Dictionary = base.duplicate(true)
 		(breaks[why] as Callable).call(s)
 		_check(RiftSheet.check(s).has(why), "refused: " + why)
+
+
+## Holds Interact still at the Stele with slot 0 for `ticks` ticks.
+static func _at_stele(sim: Sim, ticks: int) -> Array:
+	var d := sim.delvers[0]
+	d.x = int(sim.layout["stele"]["x"]) << 16
+	d.y = (int(sim.layout["stele"]["y"]) + 10) << 16
+	var seen: Array = []
+	for _k in ticks:
+		var row := SimInput.pack(0, 0, SimInput.INTERACT, 0)
+		for _o in sim.delvers.size() - 1:
+			row += SimInput.neutral()
+		sim.step(row)
+		seen.append_array(sim.events)
+	return seen
+
+
+## The Cartographer's Stele (Hidden Pieces, C12 M4): a Stele monster's grade-8 shard is picked up whole
+## as an offering good; an offering carried in and laid at the Stele (30 ticks of Interact) redraws the
+## copy's opening 70 to 10 and is spent; refused, and kept, when late, when the run already offered, or
+## when the favoured rift's bit is set.
+func _test_stele() -> void:
+	var eligible := [[3, "sanguine_bastion"], [4, "verdigris_shaft"], [5, "iron_barrow"]]
+	_eq(Seeds.stele_pick(1234567, eligible, "iron_barrow"), 2, "worked: W = 90, r = 37, running 10, 20, 90: the Iron Barrow")
+	_eq([Seeds.stele_pick(19, eligible, "iron_barrow"), Seeds.stele_pick(20, eligible, "iron_barrow"), Seeds.stele_pick(89, eligible, "iron_barrow")],
+			[1, 2, 2], "it opens for any r from 20 to 89: 70 in 90")
+	_eq(String(Content.monster("shale_wyrm").get("stele", "")), "iron_barrow", "monsters.json stele names the favoured rift")
+	var two := Sim.create(_bell_config_two([_bare("vanguard_b1"), _bare("striker_b1")], 0))
+	two.monsters.clear()
+	var cat := Monster.spawn(two._next_id, "sabre_cat", (two.delvers[0].x >> 16) + 30, two.delvers[0].y >> 16, 2, "normal")
+	two._next_id += 1
+	two.monsters.append(cat)
+	two.kill_monster(cat, 0)
+	var sh: Shard = two.shards[0]
+	_eq(sh.offering, "rimehollow", "a Sabre Cat's grade-8 shard favours the Rimehollow")
+	sh.x = two.delvers[0].x
+	sh.y = two.delvers[0].y
+	two.step(SimInput.neutral_row(2))
+	_eq([two.delvers[0].held_count("offering_rimehollow"), two.delvers[0].shards, two.delvers[1].shards], [1, 0, 0], "picked up whole as an offering, outside the split")
+	_check(two.result()["delvers"][0]["goods"].has({"id": "offering_rimehollow", "count": 1}), "and carried out in goods")
+	# Banked and carried in on a later Bell: laid at the Stele before the quake.
+	var carrier := _bare("vanguard_b1")
+	carrier["items"].append({"id": "offering_rimehollow", "count": 2})
+	var sim := Sim.create(_bell_config([carrier], 0))
+	sim.monsters.clear()
+	var quake := int(sim.opening["quake"])
+	var seen := _at_stele(sim, 30)
+	var laid := _of(seen, "stele")
+	_check(laid.size() == 1 and String(laid[0]["rift"]) == "rimehollow", "30 ticks at the Stele lay the offering: the copy's opening is redrawn")
+	_eq([sim.delvers[0].held_count("offering_rimehollow"), int(sim.opening["quake"]), sim.result()["stele"]], [1, quake, {"slot": 0, "tick": 29, "favours": "rimehollow"}],
+			"one offering spent, the scheduled quake kept, the result's stele")
+	var again := _of(_at_stele(sim, 31), "stele_refused")
+	_check(again.size() == 1 and String(again[0]["why"]) == "offered" and sim.delvers[0].held_count("offering_rimehollow") == 1, "a second offering is refused and kept")
+	var late := Sim.create(_bell_config([carrier], 7000))
+	late.monsters.clear()
+	var lr := _of(_at_stele(late, 30), "stele_refused")
+	_check(lr.size() == 1 and String(lr[0]["why"]) == "late" and late.delvers[0].held_count("offering_rimehollow") == 2, "after the quake it is refused and kept")
+	var cool := Sim.create(_bell_config([carrier], 0, 1 << 1))
+	cool.monsters.clear()
+	var cr := _of(_at_stele(cool, 30), "stele_refused")
+	_check(cr.size() == 1 and String(cr[0]["why"]) == "cooldown", "with the favoured rift's bit set it is refused")
 
 
 func _test_taunt() -> void:

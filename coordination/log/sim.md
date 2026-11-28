@@ -45,3 +45,4 @@ Newest at the bottom. Only the sim lane writes here.
 - 2026-11-28 17:26 UTC [sim] T-052 closed on bell_resim's coverage (lead). Hidden Hold in, by the lead's rule. SIM_VERSION 35.
 - 2026-11-28 18:49 UTC [sim] T-121 done: the floor-lord frame and the lordstone's keyed opening. SIM_VERSION 37.
 - 2026-11-28 18:58 UTC [sim] T-113 done: devices.json, the rift sheet and RiftSheet.check; the Rimehollow bit for bit; drafts 3 to 6.
+- 2026-11-28 19:04 UTC [sim] T-114 done: the Stele, offerings and the 70-to-10 redraw. SIM_VERSION 39.

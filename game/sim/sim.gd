@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 38          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials)
+const SIM_VERSION := 39          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -77,6 +77,7 @@ var collapse_next: int = 0            # the tick of the next collapse pulse insi
 var rift_runs: Array[Dictionary] = []    # {rift, number, opening, enterTick, clearTick, rolls, wx, wy}
 var lord_runs: Array[Dictionary] = []    # each lord that rose in this copy: {lord, riseTick, killTick, writ, id}
 var keyed: int = 0                       # keyed openings of this run so far (C12 M4: they count from 1)
+var stele: Dictionary = {}               # the run's offering: {slot, tick, favours} (C1 M4 result stele)
 var drawn_opening: Dictionary = {}       # the floor's opening as this copy drew it (the result's opening)
 var _lords_due: Array = []               # [number, writ] of lords woken for a floor below, risen on arrival
 var _saved: Dictionary = {}           # the floor's place while the party is inside a rift
@@ -1917,7 +1918,7 @@ func result() -> Dictionary:
 		"outcome": OUTCOME_NAMES[outcome], "ticks": tick, "clearTick": clear_tick, "deaths": deaths,
 		"bossHp": boss_hp, "delvers": per_delver, "items": _item_results(),
 		"bell": bell, "floor": floor, "opening": null if drawn_opening.is_empty() else {"rift": String(drawn_opening["rift"]), "quakeTick": int(drawn_opening["quake"])},
-		"rifts": _rift_results(), "lords": _lord_results(), "idle": delvers.any(func(d: Delver) -> bool: return d.idle), "ignoredStamps": ignored_stamps,
+		"rifts": _rift_results(), "lords": _lord_results(), "stele": null if stele.is_empty() else stele.duplicate(), "idle": delvers.any(func(d: Delver) -> bool: return d.idle), "ignoredStamps": ignored_stamps,
 	}
 
 
@@ -2104,6 +2105,7 @@ func state_hash() -> PackedByteArray:
 	w.i(ring_ticks)
 	w.i(ignored_stamps)
 	w.i(keyed)
+	w.i(int(stele.get("tick", -1)))
 	for r in lord_runs:
 		w.i(int(r["riseTick"]))
 		w.i(int(r["killTick"]))
@@ -2258,6 +2260,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	_step_chest(d, move, low)
 	_step_take(d, move, low)
 	_step_key(d, move, low)
+	_step_stele(d, move, low)
 	_step_torch(d, move, low)
 	d.mend_target = _heal_target(d, d.active, aim) if String(d.active.get("kind", "")) == "heal" else -1
 	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row.
@@ -3842,6 +3845,62 @@ func _anchor_beside(d: Delver) -> int:
 	return -1
 
 
+## The Cartographer's Stele (Hidden Pieces, C12 M4): a delver carrying an offering holds Interact
+## still 30 ticks within 24 px of the Stele; before the copy's quake tick and before any mouth has
+## opened, once a run, and when the favoured rift's bit is clear in rift_cooldown, the offering is
+## spent and the copy's opening redrawn (Seeds.offering_opening). Otherwise it is refused and kept.
+const STELE_TICKS := 30
+const STELE_GRADE := 8
+
+
+func _step_stele(d: Delver, move: int, low: int) -> void:
+	var id := _offering_of(d)
+	if (low & SimInput.INTERACT) == 0 or move != 0 or id.is_empty() or not _stele_beside(d) or rift_now != 0:
+		d.stele_ticks = 0
+		return
+	d.stele_ticks += 1
+	if d.stele_ticks < STELE_TICKS:
+		return
+	d.stele_ticks = 0
+	var favours := String(Content.item(id).get("favours", ""))
+	var f := Content.floor_by_number(floor)
+	var redraw := Seeds.offering_opening(seed, f, rift_cooldown, favours)
+	var why := ""
+	if not stele.is_empty():
+		why = "offered"
+	elif mouth_open or bell_offset + tick >= int(redraw["quake_tick"]):
+		why = "late"
+	elif (rift_cooldown >> int(Content.table("rifts").get(favours, {}).get("number", 0))) & 1 == 1:
+		why = "cooldown"
+	if not why.is_empty():
+		emit({"type": "stele_refused", "slot": d.slot, "favours": favours, "why": why})
+		return
+	d.spend_item(id)
+	stele = {"slot": d.slot, "tick": tick, "favours": favours}
+	var anchors: Array = layout.get("anchors", [])
+	if not String(redraw["rift"]).is_empty() and not anchors.is_empty():
+		var a: Dictionary = anchors[int(redraw["anchor_draw"]) % anchors.size()]
+		opening = {"rift": String(redraw["rift"]), "number": int(redraw["number"]), "quake": int(redraw["quake_tick"]), "x": int(a["x"]), "y": int(a["y"])}
+		drawn_opening = opening.duplicate()
+	emit({"type": "stele", "slot": d.slot, "favours": favours, "rift": String(redraw["rift"])})
+
+
+## The first offering good a delver carries, or "".
+func _offering_of(d: Delver) -> String:
+	for it in d.pack:
+		if int(it["count"]) > 0 and String(Content.item(String(it["id"])).get("kind", "")) == "offering":
+			return String(it["id"])
+	return ""
+
+
+## True within 24 px of this floor's Stele.
+func _stele_beside(d: Delver) -> bool:
+	var s: Dictionary = layout.get("stele", {})
+	if s.is_empty() or int(s.get("room", -1)) < 0:
+		return false
+	return Geo.dist2_px(d.x, d.y, int(s["x"]) << 16, int(s["y"]) << 16) <= MOUTH_PX * MOUTH_PX
+
+
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
 ## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
 ## hungry, none starving; a quarter of it while any monster has the delver in its table.
@@ -3992,7 +4051,7 @@ func _beside_interactable(d: Delver) -> bool:
 			return true
 	if mouth_open and rift_now == 0 and Geo.dist2_px(d.x, d.y, int(opening["x"]) << 16, int(opening["y"]) << 16) <= MOUTH_PX * MOUTH_PX:
 		return true
-	return _chest_beside(d) != null or _remains_beside(d) != null or (_lordstone_of(d) != null and _anchor_beside(d) >= 0)
+	return _chest_beside(d) != null or _remains_beside(d) != null or (_offering_of(d) != "" and _stele_beside(d)) or (_lordstone_of(d) != null and _anchor_beside(d) >= 0)
 
 
 ## Flares (Light and Hunger): one lands 15 ticks after the throw and lights 240 px for 600 ticks;
@@ -4077,6 +4136,8 @@ func _drop_shard(m: Monster) -> void:
 	if worth <= 0:
 		return
 	var sh := Shard.drop(_next_id, grade, worth, m.x, m.y, rift_now)
+	if grade == STELE_GRADE and not String(m.def.get("stele", "")).is_empty():
+		sh.offering = String(m.def["stele"])   # Hidden Pieces: a Stele monster's grade-8 shard is an offering
 	# Glint (Mimic Essence): who holds it within its radius of the death, never in a sealed rift.
 	if not sealed():
 		for d in delvers:
@@ -4109,6 +4170,11 @@ func _step_shards() -> void:
 				break
 		if taker < 0:
 			kept.append(sh)
+			continue
+		if not sh.offering.is_empty():
+			# Picked up whole as an offering good, outside the split (C7 M4).
+			delvers[taker].add_item("offering_" + sh.offering, 1)
+			emit({"type": "shard_pickup", "id": sh.id, "slot": taker, "value": sh.value, "share": 0, "members": 1, "offering": sh.offering})
 			continue
 		var eligible: Array[Delver] = []
 		for d in delvers:
