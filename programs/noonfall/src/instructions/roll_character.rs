@@ -14,12 +14,14 @@ pub struct RollCharacter<'info> {
     #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
     /// Created by the wallet's first roll and kept for ever after.
+    // Check the record before Anchor tries to allocate the next Character account.
     #[account(
         init_if_needed,
         payer = owner,
         space = 8 + WalletRecord::INIT_SPACE,
         seeds = [WALLET_SEED, owner.key().as_ref()],
-        bump
+        bump,
+        constraint = wallet_record.living == Pubkey::default() @ NoonfallError::HasLivingCharacter
     )]
     pub wallet_record: Box<Account<'info, WalletRecord>>,
     /// The character's id: the PDA `["asset", owner, index]` of the wallet's count. Without the
@@ -50,8 +52,6 @@ pub fn handle_roll_character(ctx: Context<RollCharacter>) -> Result<()> {
         record.wallet = owner;
         record.bump = ctx.bumps.wallet_record;
     }
-    require!(record.living == Pubkey::default(), NoonfallError::HasLivingCharacter);
-
     let index = record.characters;
     record.characters = index.checked_add(1).ok_or(NoonfallError::MathOverflow)?;
     record.living = asset;

@@ -256,12 +256,15 @@ export const TYPES: Record<string, Field[]> = {
     { name: "bump", type: "u8" },
     // Appended after bump by the program (T-034), so no earlier offset moved.
     { name: "characters", type: { array: ["pubkey", MAX_PARTY_SIZE] } },
+    { name: "best_descent_id", type: "u64" },
   ],
   Membership: [
     { name: "party", type: "pubkey" },
     { name: "index", type: "u8" },
-    { name: "character", type: "pubkey" },
     { name: "bump", type: "u8" },
+    { name: "character", type: "pubkey" },
+    { name: "descents_at_entry", type: "u16" },
+    { name: "recorded_pool_descents", type: "u16" },
   ],
 };
 

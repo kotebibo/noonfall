@@ -57,11 +57,6 @@ const ACTIVE_KEY := SimInput.SKILL_3   # R, the class active (Controls and Feel:
 const XP_TABLE: Array[int] = [3, 9, 22, 50, 90, 150, 240, 370, 550]
 const MAX_LEVEL := 10
 const ATTACK_SLOTS := 2          # at most two monsters attack one delver at once, one with a heavy
-const NUMB_SLOW_PCT := 20
-const CHILL_SLOW_PCT := 30
-const SLOW_CAP_PCT := 50
-const POISON_EVERY := 15         # light poison: 2 fixed damage every 15 ticks (3 in bands IV and V)
-const HARD_CONTROL_IMMUNE := 90
 ## The essence hotbar (Controls and Feel): Q, E and C on C2 bits SKILL_1, SKILL_2 and SKILL_4,
 ## two pages of three, the second while SKILL_PAGE is held. Actives bind in slot order, each to
 ## the lowest empty place; with none empty an active stays unbound.
@@ -123,14 +118,7 @@ var winded: bool = false         # exhausted: no roll, no Guard, no class active
 var move_dir: int = 0            # the Sidestep's heading
 var attackers: Array[int] = []   # ids of the monsters holding this delver's attack slots
 var heavy_attacker: int = -1     # the one holding the heavy slot, or -1
-var numb_ticks: int = 0          # -20% move speed
-var chill_ticks: int = 0         # -30% move speed
-var poison_ticks: int = 0        # light poison left
-var poison_age: int = 0          # ticks poisoned since the first dose: a pulse every 15
-var poison_by: String = ""       # content id of the poisoner, the cause if it kills
-var root_ticks: int = 0          # no movement, no roll; may attack and guard
-var root_immune: int = 0
-var root_by: String = ""
+var st := Status.new()           # Status Effects (status.gd, statuses.json)
 var lines_due: bool = false      # an orb was absorbed: its line applies on the next tick
 var bar: Array[Dictionary] = []  # {essence, active}: the hotbar's bound actives, in place order
 var bar_cd: Array[int] = []      # ticks of cooldown left, one per bar place
@@ -145,8 +133,6 @@ var snare_id: int = -1           # this delver's Snare Trap, if one is out
 var cold: int = 0                # hypothermia stacks, 0 to 1,200 (the Rimehollow only)
 var frozen_ticks: int = 0        # ticks spent Frozen: 3 fixed damage every 30
 var hit_tick: int = -1           # the last tick a hit landed on it (breaks a brazier channel)
-var stun_ticks: int = 0          # Stun: no input is accepted
-var stun_immune: int = 0         # hard control: no new stun for 90 ticks after one ends
 var heavy: bool = false          # the attack under way is a heavy attack
 var roll_ticks: int = 14         # the length of the roll under way
 var roll_ready: int = 0          # the first tick a new roll may start
@@ -220,7 +206,18 @@ func rebind() -> void:
 		old_cd[String(bar[k]["active"]["id"])] = bar_cd[k]
 	bar.clear()
 	bar_cd.clear()
-	for e in held_essences():
+	# The sheet's own arrangement first (CR-002: essence slots in place order), then every other
+	# held essence in slot order, each to the lowest empty place.
+	var order: Array[Dictionary] = []
+	var held := held_essences()
+	for s: Variant in sheet.get("bar", []):
+		for e in held:
+			if int(e["slot"]) == int(s):
+				order.append(e)
+	for e in held:
+		if not order.has(e):
+			order.append(e)
+	for e in order:
 		var def := Content.essence(String(e["id"]))
 		var actives: Dictionary = def.get("actives", {})
 		for colour: String in actives:
@@ -390,14 +387,7 @@ func write_state(w: StateWriter) -> void:
 	for a in attackers:
 		w.i(a)
 	w.i(heavy_attacker)
-	w.i(numb_ticks)
-	w.i(chill_ticks)
-	w.i(poison_ticks)
-	w.i(poison_age)
-	w.i(int(Content.monster(poison_by).get("number", 0)) if not poison_by.is_empty() else 0)
-	w.i(root_ticks)
-	w.i(root_immune)
-	w.i(int(Content.monster(root_by).get("number", 0)) if not root_by.is_empty() else 0)
+	st.write_state(w)
 	w.b(lines_due)
 	w.i(bar.size())
 	for k in bar.size():
@@ -415,8 +405,6 @@ func write_state(w: StateWriter) -> void:
 	w.i(cold)
 	w.i(frozen_ticks)
 	w.i(hit_tick)
-	w.i(stun_ticks)
-	w.i(stun_immune)
 	w.b(heavy)
 	w.i(roll_ticks)
 	w.i(roll_ready)
@@ -427,45 +415,29 @@ func write_state(w: StateWriter) -> void:
 		w.i(stat(code))
 
 
-## A status on this delver (Status Effects): the length after resistance, never below 25% of
-## base; the same status refreshes to the longer. Root is hard control: 90 ticks of immunity
-## after it ends. Returns the ticks applied, 0 when it did not take hold.
-func afflict(status: String, base: int, by: String) -> int:
-	var resist := 0
-	match status:
-		"numb", "poison":
-			resist = stat("RES_POISON")
-		"chill":
-			resist = stat("RES_COLD")
-		"root":
-			resist = stat("MR") / 2
-	var ticks := Monster.status_length(base, mini(resist, 75 if status != "root" else 100))
-	match status:
-		"numb":
-			numb_ticks = maxi(numb_ticks, ticks)
-		"chill":
-			chill_ticks = maxi(chill_ticks, ticks)
-		"poison":
-			if poison_ticks == 0:
-				poison_age = 0
-			poison_ticks = maxi(poison_ticks, ticks)
-			poison_by = by
-		"root":
-			if root_immune > 0:
-				return 0
-			root_ticks = maxi(root_ticks, ticks)
-			root_by = by
-	return ticks
+## A status on this delver (Status Effects) from `base` ticks, by `by` (content id). Returns
+## [the status that took hold, its ticks], or ["", 0].
+func afflict(status: String, base: int, by: String) -> Array:
+	return st.afflict(self, status, base, by, -1)
 
 
-## Walking speed after slows: they add, to -50% at most.
+## A status's length on this delver: its resisting stat (Status Effects), and none at all when
+## a threshold makes it immune (Pin at MR 80).
+func length_of(r: Dictionary, base: int) -> int:
+	var at: Dictionary = r.get("immune_at", {})
+	if not at.is_empty() and stat(String(at["stat"])) >= int(at["at"]):
+		return 0
+	var spec: Dictionary = r.get("resist", {})
+	return Status.resisted(r, base, stat(String(spec["stat"])) if not spec.is_empty() else 0)
+
+
+func status_stat(code: String) -> int:
+	return stat(code)
+
+
+## Walking speed after slows (Status Effects): they add, after Adaptability, to -50% at most.
 func slowed(speed_px_s: int) -> int:
-	var slow := 0
-	if numb_ticks > 0:
-		slow += NUMB_SLOW_PCT
-	if chill_ticks > 0:
-		slow += CHILL_SLOW_PCT
-	return speed_px_s * (100 - mini(slow, SLOW_CAP_PCT)) / 100
+	return speed_px_s * (100 - mini(st.slow_pct(stat("ADP"), false), Status.SLOW_CAP_PCT)) / 100
 
 
 ## This delver's C11 descent result at the end of the run.

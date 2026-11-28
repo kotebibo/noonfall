@@ -159,12 +159,17 @@
         {
           "name": "pool",
           "docs": [
-            "A pool attempt names its pool and party; any other descent leaves both out."
+            "A pool attempt names its pool, the party and the member's membership; any other descent",
+            "leaves all three out."
           ],
           "optional": true
         },
         {
           "name": "party",
+          "optional": true
+        },
+        {
+          "name": "membership",
           "optional": true
         }
       ],
@@ -551,6 +556,36 @@
         {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "character",
+          "docs": [
+            "The member's character, checked at entry (C6). Last, so the accounts before it keep",
+            "their places."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
         }
       ],
       "args": [
@@ -746,6 +781,36 @@
         {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "character",
+          "docs": [
+            "The member's character, checked at entry (C6). Last, so the accounts before it keep",
+            "their places."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
         }
       ],
       "args": []
@@ -1132,6 +1197,14 @@
               }
             ]
           }
+        },
+        {
+          "name": "membership",
+          "docs": [
+            "Required only for a pool descent. Its address must match the membership in the lock."
+          ],
+          "writable": true,
+          "optional": true
         }
       ],
       "args": [
@@ -2223,7 +2296,8 @@
           {
             "name": "reserved",
             "docs": [
-              "408: zero; room for later fields without a resize."
+              "408: the active pool membership address (C6, CR-007), or zero without a pool lock.",
+              "Uses the reserved bytes so existing character offsets and rent stay the same."
             ],
             "type": {
               "array": [
@@ -2394,7 +2468,8 @@
           {
             "name": "ticks",
             "docs": [
-              "Length of the run in ticks (30 per second), as re-run by the server."
+              "The clear tick (C11: the warden's death, not the end of the spoils window), in ticks of",
+              "30 per second, as re-run by the server."
             ],
             "type": "u32"
           },
@@ -2432,6 +2507,13 @@
                 32
               ]
             }
+          },
+          {
+            "name": "descent_id",
+            "docs": [
+              "The run's descent id (`begin_descent`'s): the run id's 8 bytes, little-endian."
+            ],
+            "type": "u64"
           }
         ]
       }
@@ -2499,6 +2581,13 @@
               "True when this clear became the pool's best."
             ],
             "type": "bool"
+          },
+          {
+            "name": "descent_id",
+            "docs": [
+              "The run's descent id (`begin_descent`'s)."
+            ],
+            "type": "u64"
           }
         ]
       }
@@ -2868,6 +2957,27 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "character",
+            "docs": [
+              "The character the wallet entered with (appended after `bump`)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "descents_at_entry",
+            "docs": [
+              "`Character::descents` when it entered."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "recorded_pool_descents",
+            "docs": [
+              "Descents credited to this membership by a matching `record_descent` (C6, CR-007)."
+            ],
+            "type": "u16"
           }
         ]
       }
@@ -2896,6 +3006,10 @@
           {
             "name": "total_lamports",
             "type": "u64"
+          },
+          {
+            "name": "character",
+            "type": "pubkey"
           }
         ]
       }
@@ -3027,6 +3141,13 @@
                 5
               ]
             }
+          },
+          {
+            "name": "best_descent_id",
+            "docs": [
+              "The descent id (the run id) of the best clear."
+            ],
+            "type": "u64"
           }
         ]
       }
@@ -3062,6 +3183,10 @@
           {
             "name": "total_lamports",
             "type": "u64"
+          },
+          {
+            "name": "character",
+            "type": "pubkey"
           }
         ]
       }
@@ -3131,7 +3256,7 @@
           {
             "name": "class",
             "docs": [
-              "0 = SPEC, 1 = OPEN."
+              "Must be 1 (OPEN)."
             ],
             "type": "u8"
           },
@@ -3250,7 +3375,7 @@
           {
             "name": "class",
             "docs": [
-              "0 = SPEC, 1 = OPEN."
+              "Always 1 (OPEN)."
             ],
             "type": "u8"
           },

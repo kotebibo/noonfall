@@ -3,7 +3,7 @@ id: CR-003
 title: "choose_class accepts every class of classes.json (1 to MAX_CLASS = 5), not 1 to 3"
 from: chain
 contract: C6
-status: open
+status: accepted
 opened: 2026-11-27 23:16 UTC
 ---
 
@@ -20,6 +20,8 @@ Consumers: net and client see no shape change (same instruction, same error). Th
 The owner decided to build the full game (docs/ROADMAP.md): Mender and Caster are milestone 2 and their art is done, so the program must not refuse them. One named constant keeps a later class a one-line change. (Renumbered from CR-002, which main had already used for the hotbar request.)
 
 ## Acknowledged by (tick your lane when your side is ready)
+
+Lead decision (main `362e8c9`, 2026-11-28): C6 now accepts all five classes. The programme already follows this rule and its class tests pass against the amended specification.
 
 - [ ] sim
 - [ ] net

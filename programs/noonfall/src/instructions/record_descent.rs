@@ -3,7 +3,7 @@ use anchor_lang::prelude::*;
 use crate::{
     constants::*,
     error::NoonfallError,
-    state::{level_for, Character, CharacterDied, Config, DescentRecorded, EssenceSlot, WalletRecord},
+    state::{level_for, Character, CharacterDied, Config, DescentRecorded, EssenceSlot, Membership, WalletRecord},
 };
 
 /// An essence absorbed in the run (C11), with the rated grade the authority read from essences.json.
@@ -62,6 +62,9 @@ pub struct RecordDescent<'info> {
     /// The owner's record: a death empties its `living`.
     #[account(mut, seeds = [WALLET_SEED, character.owner.as_ref()], bump = wallet_record.bump)]
     pub wallet_record: Box<Account<'info, WalletRecord>>,
+    /// Required only for a pool descent. Its address must match the membership in the lock.
+    #[account(mut)]
+    pub membership: Option<Box<Account<'info, Membership>>>,
 }
 
 /// Writes a run's result to a locked character and unlocks it, alive or dead for ever. Sent
@@ -70,6 +73,14 @@ pub fn handle_record_descent(ctx: Context<RecordDescent>, record: DescentRecord)
     let character = &mut ctx.accounts.character;
     require!(character.state == STATE_DESCENT, NoonfallError::NotInDescent);
     require!(character.descent_id == record.descent_id, NoonfallError::WrongDescent);
+    let locked_membership = character.descent_membership();
+    match &ctx.accounts.membership {
+        None => require!(locked_membership == Pubkey::default(), NoonfallError::NotPartyCharacter),
+        Some(membership) => require!(
+            membership.key() == locked_membership && membership.character == character.asset,
+            NoonfallError::NotPartyCharacter
+        ),
+    }
 
     // Experience and the level it reaches; 30 bp of training per level gained.
     character.xp = character.xp.checked_add(record.xp_gained).ok_or(NoonfallError::MathOverflow)?;
@@ -107,6 +118,12 @@ pub fn handle_record_descent(ctx: Context<RecordDescent>, record: DescentRecord)
     character.descents = character.descents.checked_add(1).ok_or(NoonfallError::MathOverflow)?;
     character.deepest_floor = character.deepest_floor.max(record.floor);
     require!(ITEMS_ENABLED || record.items.is_empty(), NoonfallError::ItemsNotEnabled);
+    if let Some(membership) = &mut ctx.accounts.membership {
+        membership.recorded_pool_descents = membership
+            .recorded_pool_descents
+            .checked_add(1)
+            .ok_or(NoonfallError::MathOverflow)?;
+    }
 
     let descent_id = character.descent_id;
     character.unlock();

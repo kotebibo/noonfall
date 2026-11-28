@@ -396,7 +396,7 @@ export class CharacterService {
   }
 
   /** The party a character's owner entered in a pool, from its Membership. */
-  async #partyOf(poolId: bigint, owner: PublicKey): Promise<{ pool: PublicKey; party: PublicKey; partyEntry: Decoded; poolAccount: Decoded }> {
+  async #partyOf(poolId: bigint, owner: PublicKey): Promise<{ pool: PublicKey; party: PublicKey; partyEntry: Decoded; poolAccount: Decoded; membership: Decoded }> {
     const pool = poolAddress(this.programId, poolId);
     const [poolData, memberData] = await this.adapter.getAccounts([pool, memberAddress(this.programId, pool, owner)]);
     if (!poolData) throw new ChainRefusal(404, `pool ${poolId} does not exist`);
@@ -404,7 +404,7 @@ export class CharacterService {
     const membership = decodeAccount("Membership", memberData);
     const partyData = await this.adapter.getAccount(membership.party);
     if (!partyData) throw new ChainRefusal(409, "the party of this entry does not exist");
-    return { pool, party: membership.party, partyEntry: decodeAccount("PartyEntry", partyData), poolAccount: decodeAccount("RiftPool", poolData) };
+    return { pool, party: membership.party, partyEntry: decodeAccount("PartyEntry", partyData), poolAccount: decodeAccount("RiftPool", poolData), membership };
   }
 
   /**
@@ -426,28 +426,42 @@ export class CharacterService {
     const before = await read();
     if (lock.practice) return before.map((account) => sheetOf(account, this.cat));
     const descentId = descentIdOf(lock.runId);
-    let poolKey: PublicKey | undefined;
-    let partyKey: PublicKey | undefined;
+    const attempts: { pool: PublicKey; party: PublicKey; membership: PublicKey }[] = [];
     if (lock.poolId !== undefined) {
       const poolId = BigInt(lock.poolId);
-      const { pool, party, poolAccount, partyEntry } = await this.#partyOf(poolId, before[0].owner);
+      const { pool, party, poolAccount, partyEntry, membership: firstMember } = await this.#partyOf(poolId, before[0].owner);
       if (poolAccount.rift_id !== lock.rift) throw new ChainRefusal(409, `pool ${poolId} is for rift ${poolAccount.rift_id}, not ${lock.rift}`);
+      const membershipKeys = before.map((account) => memberAddress(this.programId, pool, account.owner));
+      const otherMembers = before.length > 1 ? await this.adapter.getAccounts(membershipKeys.slice(1)) : [];
       for (const [slot, account] of before.entries()) {
-        if (!(partyEntry.characters as PublicKey[]).some((a) => a.equals(account.asset))) throw new ChainRefusal(409, `the character of slot ${slot} is not in this party's entry`);
-        this.#inBandOrLocked(account, poolAccount.band, descentId);
+        const data = otherMembers[slot - 1];
+        const member = slot === 0 ? firstMember : data && decodeAccount("Membership", data);
+        if (!member || !member.party.equals(party) || !member.character.equals(account.asset) ||
+            member.index >= partyEntry.member_count || !partyEntry.characters[member.index].equals(account.asset)) {
+          throw new ChainRefusal(409, `the character of slot ${slot} is not in this party's entry`);
+        }
+        const membership = membershipKeys[slot];
+        const retry = account.state === STATE.descent && account.descent_id === descentId;
+        if (!retry && account.descents !== member.descents_at_entry + member.recorded_pool_descents) {
+          this.#inBand(account, poolAccount.band);
+        }
+        attempts.push({ pool, party, membership });
       }
-      poolKey = pool;
-      partyKey = party;
     }
     const instructions: TransactionInstruction[] = [];
     for (const [slot, account] of before.entries()) {
-      if (account.state === STATE.descent && account.descent_id === descentId) continue;
+      if (account.state === STATE.descent && account.descent_id === descentId) {
+        if (!new PublicKey(account.reserved).equals(attempts[slot]?.membership ?? PublicKey.default)) {
+          throw new ChainRefusal(409, `slot ${slot} is locked for another membership`);
+        }
+        continue;
+      }
       try {
         this.#playable(account);
       } catch (err) {
         throw new ChainRefusal((err as ChainRefusal).status, `slot ${slot}: ${(err as Error).message}`);
       }
-      instructions.push(beginDescentIx(this.programId, this.adapter.authority, account.asset, descentId, poolKey, partyKey));
+      instructions.push(beginDescentIx(this.programId, this.adapter.authority, account.asset, descentId, attempts[slot]));
     }
     if (instructions.length > 0) {
       await this.adapter.send(instructions).catch((err) => {
@@ -456,14 +470,12 @@ export class CharacterService {
     }
     const after = await read();
     return after.map((account, slot) => {
-      if (account.state !== STATE.descent || account.descent_id !== descentId) throw new ChainRefusal(503, `slot ${slot} did not lock`);
+      if (account.state !== STATE.descent || account.descent_id !== descentId ||
+          !new PublicKey(account.reserved).equals(attempts[slot]?.membership ?? PublicKey.default)) {
+        throw new ChainRefusal(503, `slot ${slot} did not lock`);
+      }
       return sheetOf(account, this.cat);
     });
-  }
-
-  #inBandOrLocked(account: CharacterAccount, band: number, descentId: bigint): void {
-    if (account.state === STATE.descent && account.descent_id === descentId) return;
-    this.#inBand(account, band);
   }
 
   /**
@@ -500,7 +512,9 @@ export class CharacterService {
       } else {
         const { record, dropped } = buildDescentRecord(run.runId, run.inputHash, run.rift, delver, account, this.cat);
         for (const why of dropped) this.#log(`run ${run.runId} slot ${player.slot}: ${why}`);
-        step = recordDescentIx(this.programId, this.adapter.authority, account.asset, account.owner, record);
+        const membership = new PublicKey(account.reserved);
+        step = recordDescentIx(this.programId, this.adapter.authority, account.asset, account.owner, record,
+          membership.equals(PublicKey.default) ? undefined : membership);
       }
       if (i === 0) partner = step;
       steps.push(step);
@@ -528,11 +542,15 @@ export class CharacterService {
     const slot0 = [...run.players].sort((a, b) => a.slot - b.slot)[0];
     const account = slot0 ? await this.account(key(slot0.character, "the character of slot 0")) : null;
     if (!account) return undefined;
-    const { partyEntry, poolAccount } = await this.#partyOf(poolId, account.owner);
     const skip = (why: string) => {
       this.#log(`run ${run.runId}: no clear posted to pool ${poolId}: ${why}`);
       return undefined;
     };
+    const pool = poolAddress(this.programId, poolId);
+    if (!new PublicKey(account.reserved).equals(memberAddress(this.programId, pool, account.owner))) {
+      return skip("the descent is not locked to this pool");
+    }
+    const { partyEntry, poolAccount } = await this.#partyOf(poolId, account.owner);
     if (partyEntry.member_count !== poolAccount.party_size) return skip("the party never filled");
     if (partyEntry.clears >= 3) return skip("the party has three clears posted");
     const now = await this.adapter.now();

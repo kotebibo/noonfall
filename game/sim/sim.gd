@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 12          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts)
+const SIM_VERSION := 13          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]
 const MEMBER_KEYS: Array[String] = ["sheet", "slot"]
@@ -556,11 +556,7 @@ func howl(m: Monster, mv: Dictionary) -> void:
 	for d in delvers:
 		if not d.alive() or pillar_between(m.x, m.y, d.x, d.y):
 			continue
-		if d.stun_immune > 0 or d.stun_ticks > 0:
-			continue
-		var ticks := Monster.status_length(int(mv.get("ticks", 60)), d.stat("MR") / 2)
-		d.stun_ticks = ticks
-		emit({"type": "status", "target": d.slot, "status": "stun", "ticks": ticks})
+		_afflict(d, "stun", int(mv.get("ticks", 60)), m.kind)
 
 
 ## A warden's hit on a delver; true when it landed.
@@ -682,7 +678,7 @@ func step(inputs: PackedByteArray) -> void:
 		else:
 			_step_delver(d, 0, d.aim, 0, 0)
 	_step_projectiles()
-	_poison_monsters()
+	_monster_pulses()
 	if spoils_end == 0:
 		for m in monsters:
 			Ai.step(self, m)
@@ -859,20 +855,16 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 		d.soul100 = mini(d.max_soul * 100, d.soul100 + d.max_soul * (100 + maxi(0, d.stat("SRG"))) / 100)
 	if d.unseen_ticks > 0:
 		d.unseen_ticks -= 1
+	var held_fast := d.st.stops("input")   # sampled before the count: a 60-tick stun holds 60 ticks
 	_tick_statuses(d)
 	if not d.alive():
 		return
-	if d.stun_ticks > 0:
-		# Stunned: no input is accepted.
-		d.stun_ticks -= 1
-		if d.stun_ticks == 0:
-			d.stun_immune = Delver.HARD_CONTROL_IMMUNE
+	if held_fast:
+		# Stunned or pinned: no input is accepted.
 		move = 0
 		low = 0
 		high = 0
 		aim = d.aim
-	elif d.stun_immune > 0:
-		d.stun_immune -= 1
 	if d.hitstun_ticks > 0:
 		d.hitstun_ticks -= 1
 		if d.hitstun_ticks == 0:
@@ -898,7 +890,8 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	match d.state:
 		Delver.ST_IDLE:
 			d.aim = aim
-			var holding := int(d.weapon.get("guard", 0)) == 1 and (low & SimInput.HEAVY_GUARD) != 0 and not d.winded
+			var holding := int(d.weapon.get("guard", 0)) == 1 and (low & SimInput.HEAVY_GUARD) != 0 and not d.winded \
+					and not d.st.stops("raise_guard")
 			if holding and d.guard_lower == 0:
 				# Heavy attack from Guard: attack pressed while the shield is up is the heavy, and
 				# lowers the shield for its whole length (Damage and Armour, decision).
@@ -921,7 +914,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			if d.guard_lower > 0:
 				d.guard_lower -= 1
 				_walk(d, move, 100)
-			elif (pressed_low & SimInput.DODGE) != 0 and not d.winded and d.root_ticks == 0 and tick >= d.roll_ready \
+			elif (pressed_low & SimInput.DODGE) != 0 and not d.winded and not d.st.stops("roll") and tick >= d.roll_ready \
 					and d.stamina100 >= dodge_cost(d) * 100:
 				_spend(d, dodge_cost(d))
 				d.state = Delver.ST_DODGE
@@ -930,15 +923,16 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 				d.roll_ready = tick + Delver.DODGE_IMMUNE_UNTIL + Delver.ROLL_GAP + 1
 				d.dodge_dir = SimInput.move_units(move) if move != 0 else aim
 				emit({"type": "dodge", "slot": d.slot})
-			elif (pressed_low & Delver.ACTIVE_KEY) != 0 and _use_active(d, move, aim):
+			elif (pressed_low & Delver.ACTIVE_KEY) != 0 and not d.st.stops("skill") and _use_active(d, move, aim):
 				pass
-			elif _bar_pressed(d, pressed_low, high) >= 0 and _use_essence_active(d, _bar_pressed(d, pressed_low, high), aim):
+			elif _bar_pressed(d, pressed_low, high) >= 0 and not d.st.stops("skill") \
+					and _use_essence_active(d, _bar_pressed(d, pressed_low, high), aim):
 				pass
 			elif int(d.weapon.get("guard", 0)) != 1 and (pressed_low & SimInput.HEAVY_GUARD) != 0 and _start_attack(d, true):
 				pass
 			elif (low & SimInput.ATTACK) != 0 and _start_attack(d, false):
 				pass
-			elif (low & SimInput.DODGE) != 0 and move != 0 and not d.winded and d.root_ticks == 0 and d.stamina100 > 0:
+			elif (low & SimInput.DODGE) != 0 and move != 0 and not d.winded and not d.st.stops("move") and d.stamina100 > 0:
 				# Sprint: the roll button held while moving; 96 px a second for 1 stamina a 2 ticks.
 				d.sprinting = true
 				d.stamina100 = maxi(0, d.stamina100 - Delver.SPRINT_COST_PER_TICK)
@@ -992,6 +986,8 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 ## Starts a light or heavy attack. A heavy costs 15 stamina and needs a delver who is not
 ## exhausted; false when it cannot start.
 func _start_attack(d: Delver, heavy: bool) -> bool:
+	if d.st.stops("attack"):
+		return false
 	if heavy and (d.winded or d.stamina100 < Delver.HEAVY_COST * 100):
 		return false
 	if heavy:
@@ -1028,7 +1024,7 @@ func _spend(d: Delver, stamina: int) -> void:
 ## Walks in the move direction at pct% of speed, after slows; half speed again while
 ## exhausted; not at all while rooted.
 func _walk(d: Delver, move: int, pct: int, speed_px_s: int = -1) -> void:
-	if move == 0 or d.root_ticks > 0:
+	if move == 0 or d.st.stops("move"):
 		return
 	var base := (d.speed if speed_px_s < 0 else speed_px_s) * pct / 100
 	# Rimehollow rule 5: hypothermia's slow and other slows do not add; the larger applies.
@@ -1105,7 +1101,7 @@ func _use_active(d: Delver, move: int, aim: int) -> bool:
 func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 	var kind := String(a.get("kind", ""))
 	var striking_dash := kind == "dash" and a.has("damage_pct")
-	if striking_dash and d.root_ticks > 0:
+	if striking_dash and d.st.stops("move"):
 		return false
 	if kind != "stealth" and (kind != "dash" or striking_dash):
 		_end_unseen(d)
@@ -1113,7 +1109,7 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 		"cone_strike":
 			_cone_strike(d, a)
 		"dash":
-			if d.root_ticks > 0:
+			if d.st.stops("move"):
 				return false
 			d.state_ticks = 0
 			d.dash_def = a
@@ -1163,7 +1159,7 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 						m.state_ticks = 0
 						emit({"type": "interrupt", "monster": m.id, "by": d.slot})
 				else:
-					_monster_status(m, String(a.get("status", "stun")), int(a.get("ticks", 60)), d.slot, int(a.get("half_ticks", 0)))
+					_monster_status(m, String(a.get("status", "stun")), int(a.get("ticks", 60)), d.slot)
 		"heal":
 			var who := _heal_target(d, a, aim)
 			if who < 0:
@@ -1200,6 +1196,7 @@ func heal(target: Delver, amount: int, healer: Delver) -> int:
 	for p in healer.passives_of("healing_given"):
 		amount = amount * int(p.get("heal_pct", 100)) / 100
 	amount = amount * (100 + clampi(target.stat("RST"), 0, Delver.RST_CAP)) / 100
+	amount = amount * target.st.healing_pct() / 100     # heavy poison: healing received -50%
 	var healed := mini(amount, target.max_hp - target.hp)
 	target.hp += healed
 	emit({"type": "heal", "slot": target.slot, "by": healer.slot, "amount": healed})
@@ -1213,29 +1210,19 @@ func heal(target: Delver, amount: int, healer: Delver) -> int:
 	return healed
 
 
-## A status on a monster by name, with its event (numb, chill, poison, root, stun).
-func _monster_status(m: Monster, status: String, ticks: int, slot: int, half: int = 0) -> void:
-	match status:
-		"numb":
-			m.numb(ticks)
-			emit({"type": "status", "target": m.id, "status": "numb", "ticks": m.numb_ticks})
-		"chill":
-			m.chill(ticks)
-			emit({"type": "status", "target": m.id, "status": "chill", "ticks": m.chill_ticks})
-		"poison":
-			m.poison(ticks, slot)
-			emit({"type": "status", "target": m.id, "status": "poison", "ticks": m.poison_ticks})
-		"root":
-			if m.root(ticks):
-				emit({"type": "status", "target": m.id, "status": "root", "ticks": m.root_ticks})
-		"stun":
-			var n := m.stun_length(ticks, half if half > 0 else ticks / 2)
-			if n > 0:
-				free_slot_of(m)
-				m.state = Monster.ST_STAGGER
-				m.state_ticks = 0
-				m.stagger_len = n
-				emit({"type": "status", "target": m.id, "status": "stun", "ticks": n})
+## A status on a monster from a delver, with its event (Status Effects). A stun that takes
+## hold staggers the monster for its length.
+func _monster_status(m: Monster, status: String, ticks: int, slot: int) -> void:
+	var got := m.afflict(status, ticks, slot)
+	var n := int(got[1])
+	if n <= 0:
+		return
+	if String(got[0]) == "stun":
+		free_slot_of(m)
+		m.state = Monster.ST_STAGGER
+		m.state_ticks = 0
+		m.stagger_len = n
+	emit({"type": "status", "target": m.id, "status": String(got[0]), "ticks": n})
 
 
 ## A cone strike (Shield Bash): every monster in the cone takes damage_pct of the weapon; a
@@ -1331,6 +1318,7 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	var removed := mini(amount, m.hp)
 	m.hp -= amount
 	m.threat[d.slot] += removed
+	_damage_lands(m.st, m.id)
 	var hit := {"type": "hit", "target": m.id, "by": d.slot, "amount": amount}
 	if crit:
 		hit["crit"] = true
@@ -1638,27 +1626,28 @@ func _end_unseen(d: Delver) -> void:
 		emit({"type": "seen", "slot": d.slot})
 
 
-## A monster's light poison from a delver: 2 fixed damage every 15 ticks (3 in bands IV and V).
-## Removed damage is the poisoner's threat, and a kill is theirs.
-func _poison_monsters() -> void:
+## Monsters' damage over time (Status Effects): each pulse is fixed damage; removed damage is
+## the threat of the delver who applied it, and a kill is theirs.
+func _monster_pulses() -> void:
+	var band := int(rift.get("band", 1))
 	for m in monsters:
-		if not m.alive() or m.poison_ticks == 0:
+		if not m.alive():
 			continue
-		m.poison_ticks -= 1
-		m.poison_age += 1
-		if m.poison_age % Monster.POISON_EVERY != 0:
-			continue
-		var pulse := mini(3 if int(rift.get("band", 1)) >= 4 else 2, m.hp)
-		var d := delvers[m.poison_slot]
-		m.hp -= pulse
-		m.threat[d.slot] += pulse
-		emit({"type": "hit", "target": m.id, "by": d.slot, "amount": pulse, "fixed": true})
-		if m.hp <= 0:
-			m.hp = 0
-			m.state = Monster.ST_DEAD
-			free_slot_of(m)
-			emit({"type": "death", "target": m.id, "by": d.slot})
-			_monster_fell(m, d)
+		for p in m.st.tick(Status.DOTS, band, 0):
+			var slot := int(p["slot"])
+			var pulse := mini(int(p["amount"]), m.hp)
+			m.hp -= pulse
+			if slot >= 0:
+				m.threat[slot] += pulse
+			emit({"type": "hit", "target": m.id, "by": slot, "amount": pulse, "fixed": true})
+			_damage_lands(m.st, m.id)
+			if m.hp <= 0:
+				m.hp = 0
+				m.state = Monster.ST_DEAD
+				free_slot_of(m)
+				emit({"type": "death", "target": m.id, "by": slot})
+				_monster_fell(m, delvers[slot] if slot >= 0 else null)
+				break
 
 
 ## Bloodscent (Razorhound Essence): the monsters under 50% health within 160 px that `slot`
@@ -1792,6 +1781,8 @@ func _stagger_delver(d: Delver, hit_class: String, from_x: int, from_y: int, pus
 ## Removes health and handles the fall: the delver leaves every threat table and attack slot.
 func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool) -> void:
 	d.hp -= amount
+	if amount > 0:
+		_damage_lands(d.st, d.slot)
 	var hit := {"type": "hit", "target": d.slot, "by": by_id, "amount": amount}
 	if fixed:
 		hit["fixed"] = true
@@ -1816,25 +1807,19 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool) 
 	d.heavy_attacker = -1
 
 
-## A delver's statuses count down; light poison deals 2 fixed damage every 15 ticks (3 in
-## bands IV and V), through Guard and armour.
+## A delver's statuses count down (Status Effects); each pulse of damage over time is fixed
+## damage through Guard and armour, after Adaptability.
 func _tick_statuses(d: Delver) -> void:
-	if d.numb_ticks > 0:
-		d.numb_ticks -= 1
-	if d.chill_ticks > 0:
-		d.chill_ticks -= 1
-	if d.root_ticks > 0:
-		d.root_ticks -= 1
-		if d.root_ticks == 0:
-			d.root_immune = Delver.HARD_CONTROL_IMMUNE
-	elif d.root_immune > 0:
-		d.root_immune -= 1
-	if d.poison_ticks > 0:
-		d.poison_ticks -= 1
-		d.poison_age += 1
-		if d.poison_age % Delver.POISON_EVERY == 0:
-			var pulse := 3 if int(rift.get("band", 1)) >= 4 else 2
-			_lose_hp(d, pulse, -1, d.poison_by, true)
+	for p in d.st.tick(Status.ALL, int(rift.get("band", 1)), d.stat("ADP")):
+		_lose_hp(d, int(p["amount"]), -1, String(p["kind"]), true)
+		if not d.alive():
+			return
+
+
+## Any damage landing ends the statuses it breaks (Pin), each with an event of 0 ticks.
+func _damage_lands(st: Status, target: int) -> void:
+	for id in st.on_damage():
+		emit({"type": "status", "target": target, "status": id, "ticks": 0})
 
 
 ## A monster's attack lands on a delver (Ai calls this on each active tick it hits).
@@ -1846,9 +1831,9 @@ func monster_hits(d: Delver, m: Monster, atk: Dictionary) -> void:
 
 
 func _afflict(d: Delver, status: String, base: int, by: String) -> void:
-	var ticks := d.afflict(status, base, by)
-	if ticks > 0:
-		emit({"type": "status", "target": d.slot, "status": status, "ticks": ticks})
+	var got := d.afflict(status, base, by)
+	if int(got[1]) > 0:
+		emit({"type": "status", "target": d.slot, "status": String(got[0]), "ticks": int(got[1])})
 
 
 func _shot_hits(p: Projectile, d: Delver) -> void:
@@ -1910,10 +1895,9 @@ func _step_snares(inputs: PackedByteArray) -> void:
 				if m.alive() and Geo.dist2_px(m.x, m.y, s.x, s.y) <= s.radius * s.radius:
 					s.alive = false
 					if m.boss():
-						m.numb(s.boss_numb)
-						emit({"type": "status", "target": m.id, "status": "numb", "ticks": m.numb_ticks})
-					elif m.root(s.root):
-						emit({"type": "status", "target": m.id, "status": "root", "ticks": m.root_ticks})
+						_monster_status(m, "numb", s.boss_numb, s.owner_slot)
+					else:
+						_monster_status(m, "root", s.root, s.owner_slot)
 					emit({"type": "snare_sprung", "id": s.id, "monster": m.id})
 					break
 			if s.alive and s.life_left <= 0:

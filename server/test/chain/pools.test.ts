@@ -7,9 +7,9 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import type { Keypair } from "@solana/web3.js";
 import { ChainRefusal } from "../../src/chain/characters.ts";
-import { beginDescent, onRunVerified, pools, roomPool, useChain } from "../../src/chain/hooks.ts";
-import { poolAddress } from "../../src/chain/layout.ts";
-import { character, funded, levelTwo, runId, signAndSend, withServer, world, type World } from "./helpers.ts";
+import { beginDescent, onRunVerified, onRunVoid, pools, roomPool, useChain } from "../../src/chain/hooks.ts";
+import { memberAddress, poolAddress } from "../../src/chain/layout.ts";
+import { character, funded, levelTwo, patch, runId, signAndSend, withServer, world, type World } from "./helpers.ts";
 
 afterEach(() => {
   useChain(undefined);
@@ -145,6 +145,43 @@ async function play(poolId: string, party: { owner: Keypair; asset: string }[], 
   assert.equal(sheets.length, party.length);
   return onRunVerified(run(id, poolId, party, clearTick, deaths));
 }
+
+test("the band exception credits a matching pool record and ignores voids and retries", async () => {
+  const w = world();
+  const { poolId } = await open(w, { partySize: 1 });
+  const pool = poolAddress(w.fake.programId, BigInt(poolId));
+  const [inside, outside] = await Promise.all([member(w, 0), member(w, 1)]);
+  const members = [inside, outside];
+  for (const [i, m] of members.entries()) {
+    patch(w.fake, m.asset, { level: 3, xp: 9 });
+    await stake(w, poolId, ROOMS[i], m);
+  }
+  const count = (m: typeof inside) => w.fake.read("Membership", memberAddress(w.fake.programId, pool, m.owner.publicKey))!.recorded_pool_descents;
+  const lock = (m: typeof inside, n: number, inPool = true) =>
+    beginDescent({ runId: runId(n), rift: 1, characters: [m.asset], ...(inPool ? { poolId } : {}) });
+  const grown = (m: typeof inside, n: number) => {
+    const result = run(runId(n), poolId, [m], 4_500);
+    Object.assign(result.delvers[0], { xpGained: 13, xp: 22, level: 4 });
+    return { ...result, ranks: false };
+  };
+
+  await lock(inside, 11);
+  assert.equal(count(inside), 0);
+  await assert.rejects(lock(inside, 11, false), /locked for another membership/);
+  await onRunVerified(grown(inside, 11));
+  assert.equal(count(inside), 1);
+  assert.deepEqual(await onRunVerified(grown(inside, 11)), []);
+  assert.equal(count(inside), 1);
+  await lock(inside, 12);
+
+  await lock(outside, 13);
+  await onRunVoid(run(runId(13), poolId, [outside], 4_500));
+  assert.equal(count(outside), 0);
+  await lock(outside, 14, false);
+  await onRunVerified(grown(outside, 14));
+  assert.equal(count(outside), 0);
+  await assert.rejects(lock(outside, 15), /band 1 ends at level 3/);
+});
 
 test("a pool from creation to an exact-sum close: clears, payouts in order, the rake, and a second settlement pays nobody", async () => {
   const w = world();

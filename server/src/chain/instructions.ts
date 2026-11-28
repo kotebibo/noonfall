@@ -50,7 +50,7 @@ export const INSTRUCTIONS: Record<string, InstructionDef> = {
     name: "enter_party",
     accounts: [
       acc("member", true, true), acc("authority", false, true), acc("config"), acc("pool", true),
-      acc("party", true), acc("membership", true), acc("character"), acc("system_program"),
+      acc("party", true), acc("membership", true), acc("system_program"), acc("character"),
     ],
     args: [{ name: "party_id", type: "u64" }],
   },
@@ -58,7 +58,7 @@ export const INSTRUCTIONS: Record<string, InstructionDef> = {
     name: "join_party",
     accounts: [
       acc("member", true, true), acc("authority", false, true), acc("config"), acc("pool", true),
-      acc("party", true), acc("membership", true), acc("character"), acc("system_program"),
+      acc("party", true), acc("membership", true), acc("system_program"), acc("character"),
     ],
     args: [],
   },
@@ -119,13 +119,16 @@ export const INSTRUCTIONS: Record<string, InstructionDef> = {
     name: "begin_descent",
     accounts: [
       acc("authority", false, true), acc("config"), acc("character", true),
-      acc("pool", false, false, true), acc("party", false, false, true),
+      acc("pool", false, false, true), acc("party", false, false, true), acc("membership", false, false, true),
     ],
     args: [{ name: "descent_id", type: "u64" }],
   },
   record_descent: {
     name: "record_descent",
-    accounts: [acc("authority", false, true), acc("config"), acc("character", true), acc("wallet_record", true)],
+    accounts: [
+      acc("authority", false, true), acc("config"), acc("character", true), acc("wallet_record", true),
+      acc("membership", true, false, true),
+    ],
     args: [{ name: "record", type: { defined: "DescentRecord" } }],
   },
   abandon_descent: {
@@ -203,20 +206,26 @@ export function trainIx(programId: PublicKey, owner: PublicKey, asset: PublicKey
   return buildInstruction(programId, INSTRUCTIONS.train, { owner, character: characterAddress(programId, asset) }, { spend });
 }
 
-export function beginDescentIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, descentId: bigint, pool?: PublicKey, party?: PublicKey): TransactionInstruction {
+export function beginDescentIx(
+  programId: PublicKey,
+  authority: PublicKey,
+  asset: PublicKey,
+  descentId: bigint,
+  attempt?: { pool: PublicKey; party: PublicKey; membership: PublicKey },
+): TransactionInstruction {
   return buildInstruction(
     programId,
     INSTRUCTIONS.begin_descent,
-    { authority, config: configAddress(programId), character: characterAddress(programId, asset), pool, party },
+    { authority, config: configAddress(programId), character: characterAddress(programId, asset), ...attempt },
     { descent_id: descentId },
   );
 }
 
-export function recordDescentIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, owner: PublicKey, record: Decoded): TransactionInstruction {
+export function recordDescentIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, owner: PublicKey, record: Decoded, membership?: PublicKey): TransactionInstruction {
   return buildInstruction(
     programId,
     INSTRUCTIONS.record_descent,
-    { authority, config: configAddress(programId), character: characterAddress(programId, asset), wallet_record: walletRecordAddress(programId, owner) },
+    { authority, config: configAddress(programId), character: characterAddress(programId, asset), wallet_record: walletRecordAddress(programId, owner), membership },
     { record },
   );
 }

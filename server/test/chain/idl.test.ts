@@ -2,9 +2,6 @@
 // instructions.ts) against the program's own IDL, target/idl/noonfall.json, which the chain lane
 // commits with every program change. A mismatch here is a transaction the program would refuse,
 // or an account the server would misread.
-//
-// Parts of contract C6 that the program does not have yet (instructions still being written,
-// fields T-034 adds) are skipped with the reason, not failed; once the IDL has them, they bind.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -36,34 +33,24 @@ function normal(type: unknown): BorshType {
   throw new Error(`unknown IDL type ${JSON.stringify(type)}`);
 }
 
-/** Fields the contract adds that the program has not shipped yet (T-034), by struct. */
-const PENDING_FIELDS: Record<string, string[]> = {
-  PartyEntry: ["characters"],
-  Membership: ["character"],
-  ClearParams: ["descent_id"],
-};
-
 for (const def of Object.values(INSTRUCTIONS)) {
-  const found = idl.instructions.find((i) => i.name === def.name);
-  test(`instruction ${def.name} matches the IDL`, { skip: found ? false : "not in target/idl/noonfall.json yet" }, () => {
-    assert.deepEqual([...instructionDiscriminator(def.name)], found!.discriminator, "discriminator");
-    const theirs = found!.accounts.map((a) => ({ name: a.name, writable: !!a.writable, signer: !!a.signer, optional: !!a.optional }));
-    const pendingCharacter = (def.name === "enter_party" || def.name === "join_party") && !theirs.some((a) => a.name === "character");
-    const ours = def.accounts.filter((a) => !(pendingCharacter && a.name === "character")).map((a) => ({ name: a.name, writable: a.writable, signer: a.signer, optional: !!a.optional }));
+  test(`instruction ${def.name} matches the IDL`, () => {
+    const found = idl.instructions.find((i) => i.name === def.name);
+    assert.ok(found, "instruction exists in the IDL");
+    assert.deepEqual([...instructionDiscriminator(def.name)], found.discriminator, "discriminator");
+    const theirs = found.accounts.map((a) => ({ name: a.name, writable: !!a.writable, signer: !!a.signer, optional: !!a.optional }));
+    const ours = def.accounts.map((a) => ({ name: a.name, writable: a.writable, signer: a.signer, optional: !!a.optional }));
     assert.deepEqual(ours, theirs, "accounts, in order, with their flags");
-    assert.deepEqual(def.args.map((a) => ({ name: a.name, type: a.type })), found!.args.map((a) => ({ name: a.name, type: normal(a.type) })), "arguments");
+    assert.deepEqual(def.args, found.args.map((a) => ({ name: a.name, type: normal(a.type) })), "arguments");
   });
 }
 
 for (const [name, fields] of Object.entries(TYPES)) {
-  const found = idl.types.find((t) => t.name === name);
-  test(`type ${name} matches the IDL`, { skip: found ? false : "not in target/idl/noonfall.json yet" }, (t) => {
-    assert.equal(found!.type.kind, "struct");
-    const theirs = found!.type.fields!.map((f) => ({ name: f.name, type: normal(f.type) }));
-    const missing = (PENDING_FIELDS[name] ?? []).filter((f) => !theirs.some((x) => x.name === f));
-    if (missing.length > 0) t.diagnostic(`${name}: ${missing.join(", ")} still to come from the program (T-034)`);
-    const ours = fields.filter((f) => !missing.includes(f.name));
-    assert.deepEqual(ours, theirs, "fields, in order, with their types");
+  test(`type ${name} matches the IDL`, () => {
+    const found = idl.types.find((t) => t.name === name);
+    assert.ok(found, "type exists in the IDL");
+    assert.equal(found.type.kind, "struct");
+    assert.deepEqual(fields, found.type.fields!.map((f) => ({ name: f.name, type: normal(f.type) })), "fields, in order, with their types");
   });
 }
 

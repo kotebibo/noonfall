@@ -254,7 +254,7 @@ impl World {
     pub fn params(&self, party_size: u8, min_parties: u8) -> PoolParams {
         PoolParams {
             rift_id: 1,
-            class: CLASS_SPEC,
+            class: CLASS_OPEN,
             band: 1,
             party_size,
             entry_lamports: ENTRY,
@@ -303,6 +303,7 @@ impl World {
                 party: party_pda(pool_id, party_id),
                 membership: member_pda(pool_id, member),
                 system_program: system_program::ID,
+                character: character_pda(&self.living(member)),
             }
             .to_account_metas(None),
         )
@@ -320,6 +321,7 @@ impl World {
                 party: party_pda(pool_id, party_id),
                 membership: member_pda(pool_id, member),
                 system_program: system_program::ID,
+                character: character_pda(&self.living(member)),
             }
             .to_account_metas(None),
         )
@@ -338,9 +340,25 @@ impl World {
         self.send(i, member, &[&authority])
     }
 
-    /// A party of `size` fresh wallets: the first enters, the rest join.
+    /// A wallet with a living level-2 character (rolled, revealed, given a class and brought to
+    /// level 2 by a real descent): what a band I pool admits.
+    pub fn member(&mut self) -> Keypair {
+        let k = self.wallet();
+        self.alive_at(&k, 2);
+        k
+    }
+
+    /// The wallet's living character (the asset address of index 0 when it has none).
+    pub fn living(&self, wallet: &Pubkey) -> Pubkey {
+        match self.svm.get_account(&wallet_pda(wallet)) {
+            Some(acc) if !acc.data.is_empty() => WalletRecord::try_deserialize(&mut acc.data.as_slice()).unwrap().living,
+            _ => asset_pda(wallet, 0),
+        }
+    }
+
+    /// A party of `size` fresh members: the first enters, the rest join.
     pub fn seat_party(&mut self, pool_id: u64, party_id: u64, size: usize) -> Vec<Keypair> {
-        let members: Vec<Keypair> = (0..size).map(|_| self.wallet()).collect();
+        let members: Vec<Keypair> = (0..size).map(|_| self.member()).collect();
         self.enter(pool_id, party_id, &members[0]).unwrap();
         for member in &members[1..] {
             self.join(pool_id, party_id, member).unwrap();
@@ -366,7 +384,14 @@ impl World {
     pub fn post_clear(&mut self, pool_id: u64, party_id: u64, ticks: u32, deaths: u8, attempt: u8) -> Sent {
         let authority = self.authority.insecure_clone();
         // Distinct hashes per clear, so a test can tell which clear is stored.
-        let clear = ClearParams { ticks, deaths, attempt, input_hash: [attempt; 32], state_hash: [deaths; 32] };
+        let clear = ClearParams {
+            ticks,
+            deaths,
+            attempt,
+            input_hash: [attempt; 32],
+            state_hash: [deaths; 32],
+            descent_id: 1_000 * party_id + attempt as u64,
+        };
         self.post_clear_as(&authority, pool_id, party_id, clear)
     }
 
@@ -570,8 +595,9 @@ impl World {
     // --------------------------------------------------------------------------------------------
     // Descents
 
-    /// `pool` is (pool id, party id) for a pool attempt.
+    /// `pool` is (pool id, party id) for a pool attempt; the membership is the owner's in that pool.
     pub fn begin_ix(&self, signer: &Pubkey, asset: &Pubkey, pool: Option<(u64, u64)>, descent_id: u64) -> Instruction {
+        let owner = self.character(asset).owner;
         Instruction::new_with_bytes(
             noonfall::id(),
             &ix::BeginDescent { descent_id }.data(),
@@ -581,6 +607,7 @@ impl World {
                 character: character_pda(asset),
                 pool: pool.map(|(pool_id, _)| pool_pda(pool_id)),
                 party: pool.map(|(pool_id, party_id)| party_pda(pool_id, party_id)),
+                membership: pool.map(|(pool_id, _)| member_pda(pool_id, &owner)),
             }
             .to_account_metas(None),
         )
@@ -609,7 +636,7 @@ impl World {
         self.begin_as(&authority, asset, None, descent_id)
     }
 
-    pub fn record_ix(&self, signer: &Pubkey, asset: &Pubkey, record: DescentRecord) -> Instruction {
+    pub fn record_ix(&self, signer: &Pubkey, asset: &Pubkey, record: DescentRecord, membership: Option<Pubkey>) -> Instruction {
         let owner = self.character(asset).owner;
         Instruction::new_with_bytes(
             noonfall::id(),
@@ -619,19 +646,26 @@ impl World {
                 config: self.config,
                 character: character_pda(asset),
                 wallet_record: wallet_pda(&owner),
+                membership,
             }
             .to_account_metas(None),
         )
     }
 
     pub fn record_as(&mut self, signer: &Keypair, asset: &Pubkey, record: DescentRecord) -> Sent {
-        let i = self.record_ix(&signer.pubkey(), asset, record);
+        let i = self.record_ix(&signer.pubkey(), asset, record, None);
         self.send_as(i, signer)
     }
 
     pub fn record(&mut self, asset: &Pubkey, record: DescentRecord) -> Sent {
         let authority = self.authority.insecure_clone();
         self.record_as(&authority, asset, record)
+    }
+
+    pub fn record_pool(&mut self, asset: &Pubkey, pool_id: u64, record: DescentRecord) -> Sent {
+        let membership = member_pda(pool_id, &self.character(asset).owner);
+        let i = self.record_ix(&self.authority.pubkey(), asset, record, Some(membership));
+        self.send_as_authority(i)
     }
 
     pub fn abandon_as(&mut self, signer: &Keypair, asset: &Pubkey) -> Sent {

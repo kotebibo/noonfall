@@ -17,7 +17,7 @@ pub struct Config {
 pub struct RiftPool {
     pub pool_id: u64,
     pub rift_id: u16,
-    /// 0 = SPEC, 1 = OPEN.
+    /// Always 1 (OPEN).
     pub class: u8,
     /// 1 to 5.
     pub band: u8,
@@ -156,6 +156,8 @@ pub struct PartyEntry {
     /// Each member's character (its asset), in slot order (C6). Appended after `bump` so the
     /// offsets of the fields above do not move.
     pub characters: [Pubkey; MAX_PARTY_SIZE],
+    /// The descent id (the run id) of the best clear.
+    pub best_descent_id: u64,
 }
 
 impl PartyEntry {
@@ -173,9 +175,9 @@ impl PartyEntry {
         self.members[..self.member_count as usize].iter().position(|member| member == wallet)
     }
 
-    /// Whether a character is one of the party's.
-    pub fn has_character(&self, asset: &Pubkey) -> bool {
-        self.characters[..self.member_count as usize].contains(asset)
+    /// The slot of a character in this party.
+    pub fn slot_of_character(&self, asset: &Pubkey) -> Option<usize> {
+        self.characters[..self.member_count as usize].iter().position(|character| character == asset)
     }
 
     pub fn paid_count(&self) -> u8 {
@@ -209,13 +211,14 @@ impl PartyEntry {
         })
     }
 
-    /// Seats a wallet in the next free slot and books its stake in the pool. Shared by
-    /// `enter_party` and `join_party`. Returns the member's index and whether this seat
+    /// Seats a wallet and its character in the next free slot and books its stake in the pool.
+    /// Shared by `enter_party` and `join_party`. Returns the member's index and whether this seat
     /// completed the party; a party is counted as full exactly once, on its last seat.
-    pub fn seat(&mut self, wallet: Pubkey, pool: &mut RiftPool) -> Result<(u8, bool)> {
+    pub fn seat(&mut self, wallet: Pubkey, character: Pubkey, pool: &mut RiftPool) -> Result<(u8, bool)> {
         require!(self.member_count < pool.party_size, NoonfallError::PartyFull);
         let index = self.member_count;
         self.members[index as usize] = wallet;
+        self.characters[index as usize] = character;
         self.member_count = index.checked_add(1).ok_or(NoonfallError::MathOverflow)?;
         pool.total_lamports =
             pool.total_lamports.checked_add(pool.entry_lamports).ok_or(NoonfallError::MathOverflow)?;
@@ -236,6 +239,12 @@ pub struct Membership {
     /// The wallet's index in `PartyEntry::members`.
     pub index: u8,
     pub bump: u8,
+    /// The character the wallet entered with (appended after `bump`).
+    pub character: Pubkey,
+    /// `Character::descents` when it entered.
+    pub descents_at_entry: u16,
+    /// Descents credited to this membership by a matching `record_descent` (C6, CR-007).
+    pub recorded_pool_descents: u16,
 }
 
 #[event]
@@ -259,6 +268,7 @@ pub struct PartyEntered {
     pub member: Pubkey,
     pub parties: u32,
     pub total_lamports: u64,
+    pub character: Pubkey,
 }
 
 #[event]
@@ -270,6 +280,7 @@ pub struct PartyJoined {
     /// True when this member completed the party.
     pub full: bool,
     pub total_lamports: u64,
+    pub character: Pubkey,
 }
 
 #[event]
@@ -287,6 +298,8 @@ pub struct ClearPosted {
     pub best: bool,
     /// True when this clear became the pool's best.
     pub pool_best: bool,
+    /// The run's descent id (`begin_descent`'s).
+    pub descent_id: u64,
 }
 
 #[event]
@@ -396,7 +409,8 @@ pub struct Character {
     pub death_cause: u16,
     /// 407
     pub bump: u8,
-    /// 408: zero; room for later fields without a resize.
+    /// 408: the active pool membership address (C6, CR-007), or zero without a pool lock.
+    /// Uses the reserved bytes so existing character offsets and rent stay the same.
     pub reserved: [u8; 32],
 }
 
@@ -406,6 +420,14 @@ impl Character {
         require!(self.state != STATE_DESCENT, NoonfallError::InDescent);
         require!(self.state == STATE_ALIVE, NoonfallError::NotAlive);
         Ok(())
+    }
+
+    /// The entry check of C6 for `member` entering a pool of `band`: their own character, alive
+    /// and not in a descent, inside the band.
+    pub fn require_entry(&self, member: &Pubkey, band: u8) -> Result<()> {
+        require!(self.owner == *member, NoonfallError::NotOwner);
+        self.require_alive()?;
+        self.require_in_band(band)
     }
 
     /// Checks 3 and 4 of the entry check (C6): the level inside the band, and every filled
@@ -437,9 +459,22 @@ pub fn level_for(xp: u32) -> u8 {
 }
 
 impl Character {
+    /// Binds the run id to the checked pool membership, or zero for an ordinary descent.
+    pub fn lock(&mut self, descent_id: u64, timestamp: i64, membership: Pubkey) {
+        self.state = STATE_DESCENT;
+        self.descent_id = descent_id;
+        self.descent_ts = timestamp;
+        self.reserved = membership.to_bytes();
+    }
+
+    pub fn descent_membership(&self) -> Pubkey {
+        Pubkey::new_from_array(self.reserved)
+    }
+
     /// Clears the descent lock.
     pub fn unlock(&mut self) {
         self.descent_id = 0;
+        self.reserved = [0; 32];
     }
 }
 
