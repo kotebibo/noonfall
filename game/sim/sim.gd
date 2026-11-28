@@ -4289,7 +4289,18 @@ func _step_font(d: Delver, move: int, low: int) -> void:
 	d.font_ticks = 0
 	d.fonts_drunk |= 1 << k
 	d.forsworn = maxi(0, d.forsworn - int(conf.get("remove", 5)))
-	emit({"type": "device", "kind": "font", "index": k, "slot": d.slot, "stacks": d.forsworn})
+	emit({"type": "device", "id": _device_id("font", k), "kind": "font", "state": "used", "slot": d.slot, "index": k, "stacks": d.forsworn})
+
+
+## The map id of the k-th device of a kind, in map order ("" when there is none).
+func _device_id(kind: String, k: int) -> String:
+	var n := 0
+	for dv: Dictionary in (rift.get("map", {}) as Dictionary).get("devices", []):
+		if String(dv.get("kind", "")) == kind:
+			if n == k:
+				return String(dv.get("id", ""))
+			n += 1
+	return ""
 
 
 ## The index of an undrunk font within reach, or -1. Fonts are the map's devices of kind font, in order.
@@ -4512,6 +4523,7 @@ func _step_basin(dv: Dictionary, inputs: PackedByteArray) -> void:
 		if d.basin_ticks < int(conf.get("channel", 45)):
 			continue
 		d.basin_ticks = 0
+		emit({"type": "device", "id": String(dv.get("id", "")), "kind": "basin", "state": "used", "slot": d.slot})
 		var rite := String(conf.get("rite", ""))
 		var why := _rite_refused(d, rite)
 		if not why.is_empty():
@@ -4529,8 +4541,13 @@ func _step_anvil(dv: Dictionary) -> void:
 	var conf := device("anvil")
 	var every := int(conf.get("every", 300))
 	var clock := rift_clock()
+	var warning := int(conf.get("warning", 36))
+	if clock > 0 and (clock + warning) % every == 0:
+		# P10: the drop-hammer's warning, `open` (raised) with its ticks, then its strike, `used`.
+		emit({"type": "device", "id": String(dv.get("id", "")), "kind": "anvil", "state": "open", "slot": -1, "ticks": warning})
 	if clock == 0 or clock % every != 0:
 		return
+	emit({"type": "device", "id": String(dv.get("id", "")), "kind": "anvil", "state": "used", "slot": -1})
 	var at := _device_xy(dv)
 	for d in delvers:
 		if not d.alive() or Geo.dist2_px(d.x, d.y, at[0], at[1]) > (Grid.TILE / 2) * (Grid.TILE / 2):
