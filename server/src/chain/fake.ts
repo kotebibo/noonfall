@@ -17,13 +17,15 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { Keypair, PublicKey, SystemInstruction, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
-import { ChainTxError, type ChainAdapter, type Memcmp, type ProgramAccount, type SendOptions } from "./adapter.ts";
+import { ChainTxError, type ChainAdapter, type Memcmp, type ProgramAccount, type SendOptions, type SignatureInfo, type SignatureQuery } from "./adapter.ts";
 import { catalogue, type Catalogue } from "./catalogue.ts";
 import { creationSeed, dealCharacter, dealNumbers, loadTables, type Tables } from "./deal.ts";
 import { decodeInstruction, type InstructionDef } from "./instructions.ts";
 import {
   ABANDON_SECONDS,
   BAND_BEST_GRADE,
+  BELL_REVEAL_SECONDS,
+  BELL_SECONDS,
   IDL_FEATURES,
   MIN_MAX_CLASS,
   WAY_OUT_SECONDS,
@@ -38,6 +40,7 @@ import {
   STAT_COUNT,
   TRAINING_BP_PER_LEVEL,
   assetAddress,
+  bellAddress,
   characterAddress,
   configAddress,
   decodeAccount,
@@ -126,8 +129,8 @@ export class FakeChain implements ChainAdapter {
   readonly features: ProgramFeatures;
   slot = 1_000;
   clock: number;
-  /** Every transaction processed, in order: its signature and the instruction names. */
-  readonly history: { signature: string; instructions: string[]; signers: string[] }[] = [];
+  /** Every transaction processed, in order: its signature, the instruction names, its signers and every account it named. */
+  readonly history: { signature: string; instructions: string[]; signers: string[]; accounts?: string[]; slot?: number }[] = [];
   /** When set, the next `send` or `sendRaw` throws this before touching anything (an outage). */
   failNext?: Error;
   #accounts = new Map<string, Stored>();
@@ -195,6 +198,24 @@ export class FakeChain implements ChainAdapter {
 
   async now(): Promise<number> {
     return this.clock;
+  }
+
+  async signatures(address: PublicKey, query: SignatureQuery = {}): Promise<SignatureInfo[]> {
+    const key = address.toBase58();
+    const out: SignatureInfo[] = [];
+    let started = query.before === undefined;
+    for (let i = this.history.length - 1; i >= 0; i--) {
+      const h = this.history[i];
+      if (!started) {
+        started = h.signature === query.before;
+        continue;
+      }
+      if (h.signature === query.until) break;
+      if (!h.accounts?.includes(key)) continue;
+      out.push({ signature: h.signature, slot: h.slot ?? 0, failed: false });
+      if (out.length >= (query.limit ?? 1_000)) break;
+    }
+    return out;
   }
 
   // ------------------------------------------------------------ what a wallet and a test do
@@ -274,9 +295,11 @@ export class FakeChain implements ChainAdapter {
       if (err instanceof Refusal) throw new ChainTxError("the program refused the transaction", errorCode(err.name_));
       throw new ChainTxError((err as Error).message);
     }
+    const slot = this.slot;
     this.slot += 1;
     const signature = randomBytes(64).toString("hex");
-    this.history.push({ signature, instructions: names, signers: [...signers] });
+    const accounts = [...new Set(tx.instructions.flatMap((ix) => ix.keys.map((k) => k.pubkey.toBase58())))];
+    this.history.push({ signature, instructions: names, signers: [...signers], accounts, slot });
     return signature;
   }
 
@@ -588,6 +611,27 @@ export class FakeChain implements ChainAdapter {
     require_(byAuthority || BigInt(this.clock) >= c.descent_ts + BigInt(ABANDON_SECONDS), "TooEarlyToAbandon");
     Object.assign(c, { state: 2, descent_id: 0n, reserved: Buffer.alloc(32) });
     this.#put(k.character!, "Character", c);
+  }
+
+  // ------------------------------------------------------------ the Bell (C6 M2, T-067)
+
+  h_commit_bell(k: Keys, args: Decoded): void {
+    this.#authorityOf(k.authority);
+    this.#seeds(k.bell, bellAddress(this.programId, args.bell_id), "bell");
+    // As in the program, `init` comes first: a second commit fails on the account, not the clock.
+    this.#create(k.bell!, "Bell", {
+      version: 1, bell_id: args.bell_id, commitment: args.commitment, seed: Buffer.alloc(32), committed_ts: BigInt(this.clock), revealed_ts: 0n, bump: 255,
+    }, k.authority!);
+    require_(BigInt(this.clock) < BigInt(args.bell_id) * BigInt(BELL_SECONDS), "BellStarted");
+  }
+
+  h_reveal_bell(k: Keys, args: Decoded): void {
+    const bell = this.#get("Bell", k.bell);
+    this.#seeds(k.bell, bellAddress(this.programId, bell.bell_id), "bell");
+    require_(BigInt(this.clock) >= BigInt(bell.bell_id) * BigInt(BELL_SECONDS) + BigInt(BELL_REVEAL_SECONDS), "TooEarlyToReveal");
+    require_(bell.revealed_ts === 0n, "AlreadyRevealed");
+    require_(sha256(args.seed as Buffer).equals(bell.commitment as Buffer), "BellSeedMismatch");
+    this.#put(k.bell!, "Bell", { ...bell, seed: args.seed, revealed_ts: BigInt(this.clock) });
   }
 
   h_create_pool(k: Keys, args: Decoded): void {

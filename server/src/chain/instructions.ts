@@ -9,6 +9,7 @@ import {
   CORE_PROGRAM_ID,
   IDL_FEATURES,
   assetAddress,
+  bellAddress,
   characterAddress,
   itemAddress,
   itemsCollectionAddress,
@@ -178,6 +179,22 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
       args: [{ name: "max_class", type: "u8" }],
     });
   }
+  if (f.m2) {
+    defs.push(
+      {
+        name: "commit_bell",
+        // C6 M2 (T-067): the authority creates the Bell account and pays its rent, before the ring.
+        accounts: [acc("authority", true, true), acc("config"), acc("bell", true), acc("system_program")],
+        args: [{ name: "bell_id", type: "u32" }, { name: "commitment", type: { array: ["u8", 32] } }],
+      },
+      {
+        name: "reveal_bell",
+        // Anyone, from the ring of the next Bell; the payer only pays the fee.
+        accounts: [acc("payer", false, true), acc("bell", true)],
+        args: [{ name: "seed", type: { array: ["u8", 32] } }],
+      },
+    );
+  }
   return Object.fromEntries(defs.map((d) => [d.name, d]));
 }
 
@@ -314,6 +331,23 @@ export function createItemCollectionIx(programId: PublicKey, authority: PublicKe
   return buildInstruction(programId, instructionsFor(ALL_FEATURES).create_item_collection, {
     authority, config: configAddress(programId), items: itemsCollectionAddress(programId), core_program: core, system_program: system,
   });
+}
+
+/** `commit_bell` (C6 M2, T-067): the Bell's commitment SHA-256(bell seed), before `bellId × 1,800`. */
+export function commitBellIx(programId: PublicKey, authority: PublicKey, bellId: number, commitment: Uint8Array): TransactionInstruction {
+  if (commitment.length !== 32) throw new Error("commit_bell: a commitment is 32 bytes");
+  return buildInstruction(
+    programId,
+    instructionsFor(ALL_FEATURES).commit_bell,
+    { authority, config: configAddress(programId), bell: bellAddress(programId, bellId), system_program: system },
+    { bell_id: bellId, commitment: Buffer.from(commitment) },
+  );
+}
+
+/** `reveal_bell` (C6 M2, T-067): the Bell's seed, from `bellId × 1,800 + 1,800`; `payer` pays the fee. */
+export function revealBellIx(programId: PublicKey, payer: PublicKey, bellId: number, seed: Uint8Array): TransactionInstruction {
+  if (seed.length !== 32) throw new Error("reveal_bell: a seed is 32 bytes");
+  return buildInstruction(programId, instructionsFor(ALL_FEATURES).reveal_bell, { payer, bell: bellAddress(programId, bellId) }, { seed: Buffer.from(seed) });
 }
 
 export function abandonDescentIx(programId: PublicKey, signer: PublicKey, asset: PublicKey): TransactionInstruction {

@@ -4,7 +4,7 @@
 // or an account the server would misread.
 //
 // The server declares every build at once (ProgramFeatures: the class gate of CR-003, the
-// treasury of CR-006, the Core asset of CR-008), so the build an IDL describes is read from the
+// treasury of CR-006, the Core asset of CR-008, milestone 2's Bell and Character v2), so the build an IDL describes is read from the
 // IDL itself and that build's declarations must equal it exactly. What the server declares ahead
 // of the IDL (a C6 amendment the program has not landed yet) must be appended after what the IDL
 // has, which is what lets one server read the accounts of every build. The core-asset build's IDL
@@ -44,7 +44,12 @@ function normal(type: unknown): BorshType {
 /** The build an IDL describes, from what it has. */
 function featuresOf(idl: Idl, coreAsset: boolean): ProgramFeatures {
   const config = idl.types.find((t) => t.name === "Config")?.type.fields ?? [];
-  return { classGate: idl.instructions.some((i) => i.name === "set_max_class"), treasury: config.some((f) => f.name === "treasury"), coreAsset };
+  return {
+    classGate: idl.instructions.some((i) => i.name === "set_max_class"),
+    treasury: config.some((f) => f.name === "treasury"),
+    coreAsset,
+    m2: idl.instructions.some((i) => i.name === "commit_bell"),
+  };
 }
 
 const fields = (list: { name: string; type: BorshType }[]) => list.map((f) => ({ name: f.name, type: f.type }));

@@ -122,4 +122,15 @@ pub mod noonfall {
     pub fn abandon_descent(ctx: Context<AbandonDescent>) -> Result<()> {
         instructions::abandon_descent::handle_abandon_descent(ctx)
     }
+
+    /// Posts SHA-256 of a Bell's seed before the Bell rings (C6 M2, C12). The authority's alone.
+    pub fn commit_bell(ctx: Context<CommitBell>, bell_id: u32, commitment: [u8; 32]) -> Result<()> {
+        instructions::commit_bell::handle_commit_bell(ctx, bell_id, commitment)
+    }
+
+    /// Publishes a Bell's seed from the ring of the next Bell, if it matches the commitment.
+    /// Anyone may send it.
+    pub fn reveal_bell(ctx: Context<RevealBell>, seed: [u8; 32]) -> Result<()> {
+        instructions::reveal_bell::handle_reveal_bell(ctx, seed)
+    }
 }
