@@ -29,7 +29,8 @@ const MASK_SUBSTITUTED := 0x1f
 const MASK_SALT := 0x40
 const MASK_STAMPS := 0x80
 ## The stamp kinds a TICK frame's list may carry, and their payload sizes (C13); the salt has its own field.
-const FRAME_STAMPS := {2: 6, 3: 2, 4: 6}
+## 5 lord_wake (C13 M4): lord number, writ byte, on the run's first tick.
+const FRAME_STAMPS := {2: 6, 3: 2, 4: 6, 5: 2}
 
 
 static func encode_input(tick: int, record: PackedByteArray) -> PackedByteArray:
@@ -110,6 +111,11 @@ static func over_message(tick: int, outcome: String) -> String:
 ## open rift died in this copy. `tick` is the tick it saw; the relay only logs it.
 static func claim_message(kind: String, rift: int, opening: int, tick: int) -> String:
 	return _json({"t": "claim", "kind": kind, "rift": rift, "opening": opening, "tick": tick})
+
+
+## The C4 M4 `claim` of a hidden boss (the war camp's chief) dead in this copy: it names its floor.
+static func chief_claim_message(floor: int, tick: int) -> String:
+	return _json({"t": "claim", "kind": "chief", "floor": floor, "tick": tick})
 
 
 ## A control message from the relay, or {} when the text is not a JSON object with a type.

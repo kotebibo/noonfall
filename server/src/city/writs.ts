@@ -142,8 +142,10 @@ let flushing: Promise<void> | undefined;
 /** Sends every kept first kill the chain has not confirmed; a missing hook leaves them waiting. */
 export function flushFirsts(city: City): Promise<void> {
   if (flushing) return flushing;
-  flushing = (async () => {
-    try {
+  const job = (async () => {
+    // Yield first, so `flushing` is set before the body can finish.
+    await Promise.resolve();
+    {
       const hook = cityHooks().recordLordFirst;
       if (!hook) return;
       const rows = city.db.prepare("SELECT lord, number, bell, input_hash, characters FROM lord_firsts WHERE tx IS NULL ORDER BY ts, lord").all() as { lord: string; number: number; bell: number; input_hash: string; characters: string }[];
@@ -155,9 +157,10 @@ export function flushFirsts(city: City): Promise<void> {
           city.db.prepare("UPDATE lord_firsts SET last_error = ?, attempts = attempts + 1 WHERE lord = ?").run((err as Error).message, r.lord);
         }
       }
-    } finally {
-      flushing = undefined;
     }
   })();
+  flushing = job.finally(() => {
+    flushing = undefined;
+  });
   return flushing;
 }
