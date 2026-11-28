@@ -9,5 +9,7 @@
   "stun": {"number": 8, "base": 60, "hard": 1, "stops": ["input"], "resist": {"stat": "MR", "div": 2, "cap": 100}, "stack": "none"},
   "pin": {"number": 9, "base": 150, "hard": 1, "stops": ["input"], "resist": {"stat": "MR", "div": 2, "cap": 100}, "stack": "none", "max": 150, "immune_at": {"stat": "MR", "at": 80}, "broken_by_damage": 1},
   "corroded": {"number": 10, "base": 150, "stack": "stacks", "max_stacks": 5, "pr_minus": 2},
-  "mired": {"number": 11, "base": 2, "slow": 30, "stack": "refresh"}
+  "mired": {"number": 11, "base": 2, "slow": 30, "stack": "refresh"},
+  "fallen": {"number": 12, "base": 90, "stops": ["move", "roll"], "stack": "none"},
+  "curse": {"number": 13, "persistent": 1, "limit": 30, "withered_at": 15, "body_pct": 90, "resist": {"stat": "MR", "div": 2, "cap": 100}, "fade_below": 15}
 }
