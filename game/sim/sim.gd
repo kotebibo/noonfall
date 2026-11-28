@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 34          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence)
+const SIM_VERSION := 35          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -2235,6 +2235,10 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			d.bar_cd[k] -= 1
 	_step_relics(d)
 	_step_wear(d)
+	if d.stash_ticks > 0:
+		d.stash_ticks -= 1
+		if d.stash_ticks == 0:
+			_swap_stash(d)
 	if tick > 0 and tick % Delver.SOUL_REGEN_EVERY == 0 and not d.st.stops("soul_regen"):
 		d.soul100 = mini(d.max_soul * 100, d.soul100 + d.max_soul * (100 + maxi(0, d.stat("SRG"))) / 100)
 	if d.unseen_ticks > 0:
@@ -2602,6 +2606,9 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 						emit({"type": "interrupt", "monster": m.id, "by": d.slot})
 				else:
 					_monster_status(m, String(a.get("status", "stun")), int(a.get("ticks", 60)), d.slot)
+		"stash":
+			d.stash_ticks = int(a.get("channel", 30))
+			d.stash_def = a
 		"heal":
 			var who := _heal_target(d, a, aim)
 			if who < 0:
@@ -3431,6 +3438,42 @@ func _sync_wear(it: ItemDrop) -> void:
 		it.wear = int(delvers[it.from].wears.get(it.index, it.wear))
 
 
+## Hidden Hold (Mimic Essence): the channel done, an empty Hold takes the pack's stacks in pack
+## order while they fit its 8 slots and 10 kg; a Hold with stacks returns them to the pack in the same
+## order as far as carry allows, and keeps the rest. What it holds weighs nothing.
+func _swap_stash(d: Delver) -> void:
+	var a := d.stash_def
+	var moved: Array = []
+	if d.stash.is_empty():
+		var grams := 0
+		var keep: Array[Dictionary] = []
+		var full := false
+		for it in d.pack:
+			var w := int(Content.item(String(it["id"])).get("weight", 0)) * int(it["count"])
+			if full or int(it["count"]) <= 0 or d.stash.size() >= int(a.get("slots", 8)) or grams + w > int(a.get("kg", 10)) * 1000:
+				full = full or (int(it["count"]) > 0)
+				keep.append(it)
+				continue
+			grams += w
+			d.stash.append({"id": String(it["id"]), "count": int(it["count"])})
+			moved.append(String(it["id"]))
+		d.pack = keep
+		emit({"type": "stash", "slot": d.slot, "what": "in", "items": moved})
+		return
+	var left: Array[Dictionary] = []
+	for g in d.stash:
+		var n := int(g["count"])
+		while n > 0 and _can_take(d, String(g["id"])):
+			d.add_item(String(g["id"]), 1)
+			n -= 1
+		if n < int(g["count"]):
+			moved.append(String(g["id"]))
+		if n > 0:
+			left.append({"id": String(g["id"]), "count": n})
+	d.stash = left
+	emit({"type": "stash", "slot": d.slot, "what": "out", "items": moved})
+
+
 ## A death leaves remains (Ghosts and Remains) holding the purse, every item the delver carried and
 ## its goods, where it fell, for its own party to take. A pool attempt leaves none (its goods go to
 ## the Guild, C11) and the training yard none.
@@ -3455,6 +3498,7 @@ func _leave_remains(d: Delver) -> void:
 	d.shards = 0
 	d.shard_grams = 0
 	d.pack = []
+	d.stash = []                     # the Hidden Hold spills into the remains
 	for it in items:
 		if it.holder == d.slot and not it.on_ground:
 			it.holder = -1
@@ -4378,6 +4422,9 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool, 
 		if d.take_remains >= 0:
 			d.take_remains = -1          # and a take from remains
 			d.take_ticks = 0
+		if d.stash_ticks > 0:
+			d.stash_ticks = 0            # and the Hidden Hold's channel
+			emit({"type": "stash", "slot": d.slot, "what": "broken", "items": []})
 	var hit := {"type": "hit", "target": d.slot, "by": by_id, "amount": amount}
 	if fixed:
 		hit["fixed"] = true

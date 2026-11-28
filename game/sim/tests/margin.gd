@@ -126,10 +126,11 @@ static func corners(b: Dictionary, cls: String) -> Dictionary:
 	var cap := int(b["level_cap"])
 	var training := 30 * (cap - 1)
 	var pool := legal_essences(b)
-	var health := _roll("barbarian", {"BON": 30, "PR": 4, "STR": 10, "AGI": 4, "END": 10, "VIS": 2, "PAIN": 10, "FSP": 10})
-	var floor := _roll("elf", {"BON": 10, "STR": 10, "AGI": 6, "END": 10, "VIS": 6, "SIX": 8, "MSN": 6})
-	var damage := _roll("human", {"STR": 15, "CUT": 4, "BON": 10, "AGI": 4, "END": 10, "VIS": 2, "COG": 5, "SOUL": 3})
-	var speed := _roll("beastfolk", {"AGI": 16, "BON": 10, "STR": 10, "END": 10, "VIS": 2, "FLX": 6, "SIX": 6})
+	var r := corner_rolls()
+	var health: Dictionary = r["health"]
+	var floor: Dictionary = r["floor"]
+	var damage: Dictionary = r["damage"]
+	var speed: Dictionary = r["speed"]
 	var bon_lines := pool.filter(func(id: String) -> bool: return int((Content.essence(id).get("line", {}) as Dictionary).get("BON", 0)) > 0)
 	var str_lines := pool.filter(func(id: String) -> bool: return int((Content.essence(id).get("line", {}) as Dictionary).get("STR", 0)) > 0)
 	var agi_lines := pool.filter(func(id: String) -> bool: return int((Content.essence(id).get("line", {}) as Dictionary).get("AGI", 0)) > 0)
@@ -139,6 +140,24 @@ static func corners(b: Dictionary, cls: String) -> Dictionary:
 		"damage": sheet_of(damage, cls, cap, {"STR": training / 10}, str_lines.slice(0, cap), cls + "_damage", issue_of(b)),
 		"speed": sheet_of(speed, cls, cap, {"AGI": training / 10}, agi_lines.slice(0, cap), cls + "_speed", issue_of(b)),
 	}
+
+
+## The corners' rolls (900 bp each, before training): most health, the floor, most damage, most speed.
+static func corner_rolls() -> Dictionary:
+	return {
+		"health": _roll("barbarian", {"BON": 30, "PR": 4, "STR": 10, "AGI": 4, "END": 10, "VIS": 2, "PAIN": 10, "FSP": 10}),
+		"floor": _roll("elf", {"BON": 10, "STR": 10, "AGI": 6, "END": 10, "VIS": 6, "SIX": 8, "MSN": 6}),
+		"damage": _roll("human", {"STR": 15, "CUT": 4, "BON": 10, "AGI": 4, "END": 10, "VIS": 2, "COG": 5, "SOUL": 3}),
+		"speed": _roll("beastfolk", {"AGI": 16, "BON": 10, "STR": 10, "END": 10, "VIS": 2, "FLX": 6, "SIX": 6}),
+	}
+
+
+## M1's two extreme rolls of a class (The Margin Rule): the damage and floor rolls as fresh level-1
+## characters, no training, no essences, with the band's issue.
+static func extreme_rolls(b: Dictionary, cls: String) -> Dictionary:
+	var r := corner_rolls()
+	return {"roll_high": sheet_of(r["damage"], cls, 1, {}, [], cls + "_roll_high", issue_of(b)),
+			"roll_low": sheet_of(r["floor"], cls, 1, {}, [], cls + "_roll_low", issue_of(b))}
 
 
 ## A roll of `race` with the given sub-stats and the rest of 900 bp in Mind sub-stats (inside

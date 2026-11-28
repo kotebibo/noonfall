@@ -17,6 +17,7 @@ var tint: Color = Color(0, 0, 0, 0)   # the essence colour, as a corner pip
 
 var _frame: StyleBoxTexture
 var _flash: float = 0.0
+var _deny: float = 0.0           # a press it refused: a red rim for a moment
 
 
 func _ready() -> void:
@@ -40,9 +41,18 @@ func show_state(icon: String, cost: String, left: int, total: int, is_locked: bo
 	queue_redraw()
 
 
+## A press this slot could not answer (cooling down, short of soul, nothing bound): a red rim.
+func deny() -> void:
+	_deny = 0.45
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash -= delta
+		queue_redraw()
+	if _deny > 0.0:
+		_deny -= delta
 		queue_redraw()
 
 
@@ -55,6 +65,8 @@ func _draw() -> void:
 		draw_string(f, Vector2((SIZE - kw) / 2.0 + 1, 7), key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.FONT_SMALL_SIZE, UiKit.INK)
 		draw_string(f, Vector2((SIZE - kw) / 2.0, 6), key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.FONT_SMALL_SIZE, UiKit.ICE if not locked else UiKit.STEEL)
 	draw_style_box(_frame, box)
+	if _deny > 0.0:
+		draw_rect(box.grow(-1), Color(UiKit.SIGNAL, clampf(_deny * 3.0, 0.0, 1.0)), false, 2.0)
 	if locked:
 		draw_rect(box.grow(-3), Color(UiKit.INK, 0.7))
 		# a shut slot: two bars across

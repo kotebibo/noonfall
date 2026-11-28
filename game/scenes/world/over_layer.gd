@@ -108,7 +108,7 @@ func _draw_braziers(sim: Sim) -> void:
 		elif z.lit() and z.ticks_left > 0:
 			_bar(at + Vector2(-8, -28), 16.0, float(z.ticks_left) / burn_total, Pal.FLAME)
 		elif z.state == Brazier.UNLIT and at.distance_to(me) <= 40.0:
-			WorldView.outlined_text(self, _font, "Hold F to light", at + Vector2(0, 10), Pal.LANTERN, true)
+			WorldView.outlined_text(self, _font, "Hold %s to light" % _interact(), at + Vector2(0, 10), Pal.LANTERN, true)
 
 
 ## Razorhound essence: the wounded monsters this delver can smell, marked in Ember.
@@ -146,7 +146,7 @@ func _draw_hints(sim: Sim) -> void:
 			continue
 		var at := Vector2(Fx.to_float(s.x), Fx.to_float(s.y))
 		if at.distance_to(me) <= float(Snare.BESIDE_PX) + 8.0:
-			WorldView.outlined_text(self, _font, "Hold F to disarm", at + Vector2(0, 16), Pal.LANTERN, true)
+			WorldView.outlined_text(self, _font, "Hold %s to disarm" % _interact(), at + Vector2(0, 16), Pal.LANTERN, true)
 	# A seen trap that can be disarmed (T-051): its name and the hold, within reach.
 	if sim.rift_now == 0:
 		for t in sim.traps:
@@ -158,7 +158,22 @@ func _draw_hints(sim: Sim) -> void:
 			var trap_name := String(t.def.get("name", t.kind))
 			WorldView.outlined_text(self, _font, trap_name, at + Vector2(0, 14), Pal.SIGNAL, true)
 			if int(t.def.get("disarm", 0)) > 0:
-				WorldView.outlined_text(self, _font, "Hold F to disarm", at + Vector2(0, 21), Pal.LANTERN, true)
+				WorldView.outlined_text(self, _font, "Hold %s to disarm" % _interact(), at + Vector2(0, 21), Pal.LANTERN, true)
+	# Bell floor finds within reach (T-085, T-086): a shut chest, the fallen's remains, the rift's mouth.
+	if sim.rift_now == 0 and sim.bell_descent():
+		for c: Dictionary in sim.chest_view():
+			var at := Vector2(float(int(c["x"])), float(int(c["y"])))
+			if at.distance_to(me) <= 34.0:
+				var words := "Cursed chest: hold %s" % _interact() if bool(c.get("cursed", false)) else "Hold %s to open" % _interact()
+				WorldView.outlined_text(self, _font, words, at + Vector2(0, 10), Pal.SOUL_LIGHT if bool(c.get("cursed", false)) else Pal.LANTERN, true)
+		if sim.mouth_open and not sim.opening.is_empty() and sim.rift_runs.is_empty():
+			var at := Vector2(float(sim.opening.get("x", 0)), float(sim.opening.get("y", 0)))
+			if at.distance_to(me) <= 48.0:
+				WorldView.outlined_text(self, _font, "Hold %s: the party goes in" % _interact(), at + Vector2(0, 22), Pal.SOUL_LIGHT, true)
+	for r: Dictionary in sim.remains_view():
+		var at := Vector2(float(int(r["x"])), float(int(r["y"])))
+		if int(r.get("slot", -1)) != slot and at.distance_to(me) <= 34.0:
+			WorldView.outlined_text(self, _font, "Hold %s to take" % _interact(), at + Vector2(0, 17), Pal.RIME, true)
 
 
 ## The character moments: the first kill, the level, the absorbed essence. Drawn over the
@@ -328,6 +343,11 @@ func _draw_absorbing() -> void:
 		var at := view.entity_pos(slot) + Vector2(0, -12)
 		draw_arc(at, 12.0, 0.0, TAU, 24, Color(Pal.INK, 0.6), 3.0)
 		draw_arc(at, 12.0, -PI / 2.0, -PI / 2.0 + TAU * f, 24, Pal.SOUL_LIGHT, 2.0)
+
+
+## The key that interacts, as bound now ("F" unless rebound).
+static func _interact() -> String:
+	return InputCapture.key_name("interact")
 
 
 func _bar(at: Vector2, width: float, fraction: float, colour: Color) -> void:

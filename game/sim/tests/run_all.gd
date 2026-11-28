@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "e4dd7c7b05fa91f09f58899a31f0c7e1d30fce5a0b99204025259f30e91c99df"
+const GOLDEN_HASH := "75373cf757274496f3d6076f2a6d506a321d9611b001ba61591da0c1d3edb01e"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -5777,6 +5777,52 @@ func _test_mimic_essence() -> void:
 	far.monsters.append(g2)
 	far.kill_monster(g2, 1)
 	_eq((far.shards[0] as Shard).glint, 0, "a death beyond 240 px pays no Glint")
+
+
+## Hidden Hold (Mimic Essence, gold): a 30-tick channel any hit breaks; an empty Hold takes the
+## pack's stacks in pack order up to 8 slots and 10 kg, a full one returns them as carry allows; it
+## weighs nothing, goes out with the delver and spills into its remains.
+func _test_hidden_hold() -> void:
+	var s := _packed("striker_b1", [{"id": "ration", "count": 3}, {"id": "bandage", "count": 2}, {"id": "small_draught", "count": 6}])
+	s["essences"] = [{"slot": 0, "id": "mimic", "colour": "gold", "grade": 7}]
+	s["level"] = 2
+	var sim := Sim.create(_bell_config([s, _bare("vanguard_b1")], 0))
+	sim.monsters.clear()
+	var d := sim.delvers[0]
+	_eq(String(d.bar[0]["active"]["id"]), "hidden_hold", "the gold Mimic Essence binds Hidden Hold")
+	var load := d.load_state()
+	d.soul100 = d.max_soul * 100
+	_press_bar(sim, 0)
+	_eq(d.stash_ticks, 30, "the press starts a 30-tick channel")
+	sim._lose_hp(d, 1, -1, "test", false)
+	_check(d.stash_ticks == 0 and _of(sim.events, "stash").size() == 1, "a hit breaks it")
+	d.bar_cd[0] = 0
+	d.soul100 = d.max_soul * 100
+	sim.step(SimInput.neutral_row(2))
+	_press_bar(sim, 0)
+	for _k in 30:
+		sim.step(SimInput.neutral_row(2))
+	_eq(d.stash, [{"id": "ration", "count": 3}, {"id": "bandage", "count": 2}, {"id": "small_draught", "count": 6}],
+			"the Hold takes the pack's stacks in order (3 kg + 0.2 kg + 1.8 kg, under 10 kg)")
+	_eq([d.held_count("ration"), d.load_state() <= load], [0, true], "they leave the pack and weigh nothing")
+	_eq(sim.result()["delvers"][0]["goods"], [{"id": "bandage", "count": 2}, {"id": "ration", "count": 3}, {"id": "small_draught", "count": 6}],
+			"what the Hold carries goes out with the delver")
+	d.bar_cd[0] = 0
+	d.soul100 = d.max_soul * 100
+	sim.step(SimInput.neutral_row(2))
+	_press_bar(sim, 0)
+	for _k in 30:
+		sim.step(SimInput.neutral_row(2))
+	_eq([d.stash, d.held_count("ration"), d.held_count("small_draught")], [[], 3, 6], "a second channel returns them to the pack")
+	d.bar_cd[0] = 0
+	d.soul100 = d.max_soul * 100
+	sim.step(SimInput.neutral_row(2))
+	_press_bar(sim, 0)
+	for _k in 30:
+		sim.step(SimInput.neutral_row(2))
+	sim._lose_hp(d, 9999, -1, "test", false)
+	_check(sim.remains[0].goods.any(func(g: Dictionary) -> bool: return String(g["id"]) == "small_draught" and int(g["count"]) == 6) and d.stash.is_empty(),
+			"on death the Hold spills into the remains")
 
 
 func _test_taunt() -> void:

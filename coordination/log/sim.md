@@ -42,3 +42,4 @@ Newest at the bottom. Only the sim lane writes here.
 - 2026-11-28 12:28 UTC [sim] T-087 done: essence phials (bottle within 24 px over a 30-tick still channel from the item button, open anywhere, C11 finds with essence and colour, in remains like any item). SIM_VERSION 32.
 - 2026-11-28 12:52 UTC [sim] Summons in the threat table (the deferred C1 M3 choice): a summon's damage is threat on its own entry; monsters choose it by the threat rule, ties to the delvers; its death removes its entry; wardens and lords skip summons. SIM_VERSION 33.
 - 2026-11-28 13:04 UTC [sim] The Mimic Essence (grade 7, gold, SIX +14 LCK +5 FSP -4) with Glint (30% of the holder's own share from kills within 240 px, never in a sealed rift); the Mimic drops it. Hidden Hold waits. SIM_VERSION 34.
+- 2026-11-28 17:26 UTC [sim] T-052 closed on bell_resim's coverage (lead). Hidden Hold in, by the lead's rule. SIM_VERSION 35.

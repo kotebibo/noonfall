@@ -482,7 +482,18 @@
       "skill": "mimic_glint"
     },
     "actives": {
-      "gold": []
+      "gold": [
+        {
+          "id": "hidden_hold",
+          "kind": "stash",
+          "cost": 20,
+          "cooldown": 300,
+          "channel": 30,
+          "slots": 8,
+          "kg": 10,
+          "skill": "hidden_hold"
+        }
+      ]
     },
     "mechanic": "glint"
   }
