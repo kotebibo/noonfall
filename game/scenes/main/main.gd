@@ -9,7 +9,8 @@ extends Node
 ##                                bestiary: every monster, boss and effect, which on the web
 ##                                fetches the art packs: a check of the web build's packs)
 ##   --fixture <state>            OFFLINE MOCK only: none, rolled, dealt, alive, trained, descent, dead
-##   --autopilot                  the local slot is played by a pilot too
+##   --autopilot                  the local slot is played by a pilot too (in an online run as well:
+##                                the reference pilot, Pilot.decide, for soak runs and screenshots)
 ##   --bots                       a party of three in the training yard
 ##   --fast <n>                   steps the simulation n times faster (presentation is unchanged)
 ##   --run-fixture <status>       the after-run screens read a canned run (verified, rejected, void,
@@ -241,7 +242,12 @@ func _begin_run(driver: RunDriver, online: bool = false, practice: bool = true, 
 	_run.add_child(input)
 	var world := WorldView.new()
 	_run.add_child(world)
-	world.bind(driver, input)
+	var piloted := online and OS.get_cmdline_user_args().has("--autopilot")
+	world.bind(driver, null if piloted else input)
+	if piloted:
+		var steer := func(sim: Sim) -> void: driver.set_input(Pilot.decide(sim, driver.local_slot, 0))
+		driver.started.connect(steer)
+		driver.ticked.connect(steer)
 	# The lobby hands over an online driver during its first started signal.
 	if driver.sim != null:
 		world._on_started(driver.sim)

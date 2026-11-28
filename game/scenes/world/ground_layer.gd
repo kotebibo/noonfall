@@ -48,7 +48,7 @@ func _ellipse(at: Vector2, rx: float, colour: Color) -> void:
 func _draw_telegraph(t: Dictionary) -> void:
 	var m := view.monster(int(t.get("monster", -1)))
 	var atk: Dictionary = WorldView.attack_of(m)
-	var shape := String(t.get("shape", "cone"))
+	var shape := hall_shape(String(t.get("shape", "cone")))
 	var origin := Vector2(Fx.to_float(int(t["x"])), Fx.to_float(int(t["y"])))
 	var total := float(maxi(1, int(t.get("total", 12))))
 	var fill := (float(t.get("elapsed", 0)) + view.alpha) / total
@@ -62,6 +62,11 @@ func _draw_telegraph(t: Dictionary) -> void:
 		return
 	TelegraphPainter.paint(self, shape, origin, int(t.get("aim", 0)), _dims(t, atk), fill,
 			Pal.element(String(atk.get("type", "slashing"))), hit, field_of(shape, atk), view.clock)
+
+
+## The sim names a hall-wide telegraph "all" (T-109; it was "hall", which is also a room id).
+static func hall_shape(shape: String) -> String:
+	return "hall" if shape == "all" else shape
 
 
 ## A warden's hall in world pixels (its content's hall: x, y, w, h), or the whole arena.
@@ -101,7 +106,7 @@ static func _dims(t: Dictionary, atk: Dictionary) -> Dictionary:
 ## its hit landed, and fades if it was cut off (a stagger, a Shield Bash, a death).
 func add_ghost(t: Dictionary, m: Monster, resolved: bool) -> void:
 	var atk: Dictionary = WorldView.attack_of(m)
-	var shape := String(t.get("shape", "cone"))
+	var shape := hall_shape(String(t.get("shape", "cone")))
 	ghosts.append({
 		"shape": shape,
 		"origin": Vector2(Fx.to_float(int(t["x"])), Fx.to_float(int(t["y"]))),

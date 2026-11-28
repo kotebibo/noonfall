@@ -13,6 +13,9 @@ const COLD_MAX := 1200
 ## Hoarfang's phase thresholds (Boss - Hoarfang the Tyrant: 70% and 35%), used until
 ## monsters.json carries a warden's "phases".
 const DEFAULT_PHASES := {"hoarfang": [70, 35]}
+## The status line's words where the table's id is not the word a player reads.
+const STATUS_WORDS := {"root": "rooted", "heavy_poison": "heavy poison", "paralysis": "paralysed",
+		"stun": "stunned", "pin": "pinned"}
 
 var driver: RunDriver = null
 ## How the run is played, for the after-run screens: online (a relay run with a run id),
@@ -265,16 +268,15 @@ func _show_local(sim: Sim, d: Delver) -> void:
 		var hi := Delver.XP_TABLE[lvl - 1]
 		_xp.set_value(d.xp - lo, hi - lo)
 		_xp_text.text = "LV %d  %d/%d XP" % [lvl, d.xp, hi]
-	# statuses
+	# statuses, from the sim's one table (Status, statuses.json) in its number order
 	var tags: PackedStringArray = []
-	if d.numb_ticks > 0:
-		tags.append("NUMB")
-	if d.chill_ticks > 0:
-		tags.append("CHILL")
-	if d.poison_ticks > 0:
-		tags.append("POISON")
-	if d.root_ticks > 0:
-		tags.append("ROOTED")
+	for r: Dictionary in Status.rows():
+		var id := String(r["id"])
+		if not d.st.has(id):
+			continue
+		var word := String(STATUS_WORDS.get(id, id.replace("_", " "))).to_upper()
+		var n := d.st.count(id)
+		tags.append(word + (" x%d" % n if String(r.get("stack", "")) == "stacks" and n > 1 else ""))
 	_status_text.text = "  ".join(tags)
 	_show_hotbar(d)
 	_show_cold(sim, d)

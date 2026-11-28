@@ -139,7 +139,7 @@ func animate_delver(d: Delver, moving: bool, clock: float, alpha: float, local: 
 		Delver.ST_DODGE:
 			one_shot = ""
 			var f := SpriteBank.facing(d.dodge_dir)
-			show_frame(roll, f.x, _progress(roll, d.state_ticks, alpha, Delver.DODGE_TICKS), f.y == 1)
+			show_frame(roll, f.x, _progress(roll, d.state_ticks, alpha, d.roll_ticks), f.y == 1)
 		Delver.ST_SIDESTEP:
 			one_shot = ""
 			var f := SpriteBank.facing(d.move_dir)

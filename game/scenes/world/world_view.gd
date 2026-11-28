@@ -30,8 +30,11 @@ const ACTIVE_BODY: Dictionary = {
 }
 ## A boss's mark on its target ("boss:<kind>:mark"); a boss without one uses the quarry mark.
 const MARK_FALLBACK := "fx/hael_mark"
+## The floating word for each row of the sim's status table (statuses.json).
 const STATUS_WORDS: Dictionary = {
-	"numb": "Numb", "chill": "Chilled", "poison": "Poisoned", "root": "Rooted", "stun": "Stunned",
+	"numb": "Numb", "chill": "Chilled", "poison": "Poisoned", "heavy_poison": "Heavily poisoned",
+	"root": "Rooted", "stun": "Stunned", "bleeding": "Bleeding", "paralysis": "Paralysed", "pin": "Pinned",
+	"hitstun": "Reeling",
 }
 
 static var shake_enabled: bool = true
@@ -573,6 +576,12 @@ func _event(e: Dictionary, s: Sim) -> void:
 			fx.text("disarmed", latest_pos(slot) + Vector2(0, -30), Pal.LANTERN, clock)
 		"seen":
 			fx.text("seen", latest_pos(int(e["slot"])) + Vector2(0, -30), Pal.IRON, clock)
+		"heal":
+			# What was actually restored (T-054); nothing shows for a heal into full health.
+			var amount := int(e.get("amount", 0))
+			if amount > 0:
+				var slot := int(e["slot"])
+				fx.text("+%d" % amount, latest_pos(slot) + Vector2(0, -24), Pal.VENOM, clock)
 		"spoils":
 			sound.play_cue("spoils_open")
 			moment.emit("spoils", e)
@@ -636,7 +645,9 @@ func _on_hit(e: Dictionary, s: Sim) -> void:
 		if target == local_slot():
 			shake(2.0 if large else 1.0)
 		return
-	fx.text(str(amount), at + Vector2(0, -24), Pal.VENOM if fixed else Pal.WHITE, clock, amount >= 30)
+	# A critical hit (T-046) is the big number in lantern gold.
+	var crit := bool(e.get("crit", false))
+	fx.text(str(amount), at + Vector2(0, -24), Pal.VENOM if fixed else (Pal.LANTERN if crit else Pal.WHITE), clock, amount >= 30 or crit)
 	if fixed:
 		return
 	var by_d := _delver(s, by)
@@ -804,6 +815,10 @@ func _on_status(e: Dictionary) -> void:
 	# A status renewed every few ticks (poison from Tainted Shot) is named once a second.
 	var target := int(e["target"])
 	var status := String(e.get("status", ""))
+	if e.has("ticks") and int(e["ticks"]) <= 0:
+		# Ended early (a Pin broken by damage): the overlay goes with it.
+		fx.stop("st:%d:%s" % [target, status])
+		return
 	_play_status(target, status, int(e.get("ticks", 30)))
 	var key := "%d:%s" % [target, status]
 	if clock - float(_status_shown.get(key, -10.0)) >= 1.0:
@@ -918,7 +933,7 @@ func _strike(t: Dictionary, m: Monster, key: String) -> void:
 				ctx["to"] = origin + Vector2.from_angle(aim) * length
 		"cone":
 			ctx["radius"] = float(t.get("range", 20))
-		"hall":
+		"all", "hall":
 			ctx["at"] = latest_pos(m.id)
 	if _moves.has(key) and shape == "circle":
 		# A mark landing: its shard already fell (_fall); now the burst.
@@ -1026,12 +1041,16 @@ static func _status_colour(status: String) -> Color:
 	match status:
 		"chill":
 			return Pal.FROST
-		"poison":
+		"poison", "heavy_poison", "paralysis":
 			return Pal.VENOM
-		"root":
+		"root", "pin":
 			return Pal.TAN
 		"numb":
 			return Pal.RIME
+		"bleeding":
+			return Pal.SIGNAL
+		"stun":
+			return Pal.LANTERN
 	return Pal.WHITE
 
 
