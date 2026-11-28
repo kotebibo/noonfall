@@ -801,5 +801,147 @@
       ]
     },
     "mechanic": "regen"
+  },
+  "ridge_stalker": {
+    "number": 19,
+    "name": "Ridge Stalker Essence",
+    "grade": 8,
+    "kind": "normal",
+    "colours": [
+      "red",
+      "blue",
+      "yellow"
+    ],
+    "line": {
+      "AGI": 5,
+      "FLX": 6,
+      "VIS": 6,
+      "SIX": 4,
+      "BON": -3,
+      "WGT": -4
+    },
+    "passive": {
+      "id": "ambushers_edge",
+      "kind": "edge_untargeted",
+      "damage_pct": 125,
+      "skill": "ambushers_edge"
+    },
+    "actives": {
+      "red": [
+        {
+          "id": "skewer_shot",
+          "kind": "pierce_shot",
+          "cost": 20,
+          "cooldown": 300,
+          "within": 90,
+          "range": 160,
+          "through": 3,
+          "damage_pct": 120,
+          "skill": "skewer_shot"
+        }
+      ],
+      "blue": [
+        {
+          "id": "scree_burst",
+          "kind": "scree",
+          "cost": 25,
+          "cooldown": 450,
+          "reach": 96,
+          "radius": 32,
+          "damage_pct": 100,
+          "element": "earth",
+          "status": "mired",
+          "ticks": 90,
+          "skill": "scree_burst"
+        }
+      ],
+      "yellow": [
+        {
+          "id": "weak_point",
+          "kind": "mark_weak",
+          "cost": 20,
+          "cooldown": 600,
+          "range": 160,
+          "ticks": 150,
+          "taken_pct": 110,
+          "skill": "weak_point"
+        }
+      ]
+    },
+    "mechanic": "hunt"
+  },
+  "ramhorn": {
+    "number": 20,
+    "name": "Ramhorn Essence",
+    "grade": 7,
+    "kind": "normal",
+    "colours": [
+      "grey"
+    ],
+    "line": {
+      "WGT": 10,
+      "BON": 5,
+      "END": 6,
+      "PR": 1,
+      "STR": 2,
+      "AGI": -5,
+      "FLX": -6
+    },
+    "passive": {
+      "id": "braced",
+      "kind": "block_cheap",
+      "block_cost": 8,
+      "skill": "braced"
+    },
+    "actives": {
+      "grey": [
+        {
+          "id": "rooted_stance",
+          "kind": "rooted",
+          "cost": 20,
+          "cooldown": 600,
+          "ticks": 240,
+          "skill": "rooted_stance"
+        }
+      ]
+    },
+    "mechanic": "brace"
+  },
+  "ramhorn_warden": {
+    "number": 21,
+    "name": "Ramhorn Essence (warden)",
+    "grade": 7,
+    "kind": "warden",
+    "colours": [
+      "rainbow"
+    ],
+    "line": {
+      "WGT": 15,
+      "BON": 7,
+      "END": 6,
+      "PR": 1,
+      "STR": 2,
+      "AGI": -5,
+      "FLX": -5
+    },
+    "passive": {
+      "id": "braced",
+      "kind": "block_cheap",
+      "block_cost": 8,
+      "skill": "braced"
+    },
+    "actives": {
+      "rainbow": [
+        {
+          "id": "rooted_stance",
+          "kind": "rooted",
+          "cost": 20,
+          "cooldown": 600,
+          "ticks": 240,
+          "skill": "rooted_stance"
+        }
+      ]
+    },
+    "mechanic": "brace"
   }
 }

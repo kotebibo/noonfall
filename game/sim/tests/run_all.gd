@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "d886f093ffd645ce5fb101eae98745cf374be01cc75fe50ab8c367c5563e288c"
+const GOLDEN_HASH := "aee68eaf7805bfd039fcd28fe2bcd57e7c369641cb65672f6700ea9da38767a6"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -2925,7 +2925,7 @@ func _test_margin_hits() -> void:
 	var b := Margin.band(1)
 	_eq([int(b["heavy"]), int(b["entry_level"]), int(b["level_cap"]), int(b["best_grade"])], [52, 2, 3, 7], "band I: heavy 52, levels 2 to 3, essences to grade 7")
 	_eq(Margin.legal_essences(b), ["burrow_gnome", "cairn_golem", "charnel_golem", "goblin", "goblin_slinger", "gravefiend", "hollow_mail", "mimic",
-			"orc_shaman", "ossuary_knight", "razorhound", "rimefox", "saurian_scout", "slime", "yeti"] as Array[String], "band I: every essence of grade 9 to 7; Hoarfang's rates 6: band II")
+			"orc_shaman", "ossuary_knight", "ramhorn", "razorhound", "ridge_stalker", "rimefox", "saurian_scout", "slime", "yeti"] as Array[String], "band I: every essence of grade 9 to 7; Hoarfang's rates 6: band II")
 	_eq(Margin.classes(), ["caster", "mender", "ranger", "striker", "vanguard"] as Array[String], "the test set covers all five classes")
 	for cls in Margin.classes():
 		var id := "%s_b1" % cls
@@ -6373,6 +6373,64 @@ func _test_chief_resim() -> void:
 	_eq(Seeds.chief_draws(bs, 2, "p"), [Seeds.child(bs, "chief:2:p").decode_u32(0) % 100, Seeds.child(bs, "chief:2:p").decode_u32(4) % 100,
 			Seeds.child(bs, "chief:2:p").decode_u32(8) % 100], "the chief draws are bytes 0-4, 4-8, 8-12 mod 100")
 	_eq([int(Content.item("lordstone")["floor"]), String(Content.item("lordstone")["kind"])], [1, "lordstone"], "the lordstone names its floor")
+
+
+## The Iron Barrow's beasts (Family - Beasts): the Ridge Stalker (an ambusher, Skewer Shot 160 x 8) and
+## the Ramhorn (never knocked back, pulled or Pinned); their essences' rules: Ambusher's Edge, Skewer
+## Shot through three, Weak Point, Braced, Rooted Stance (a roll ends it).
+func _test_barrow_beasts() -> void:
+	_eq([int(Content.monster("ridge_stalker")["hp"]), String(Content.monster("ridge_stalker")["opening"]["shape"]), int(Content.monster("ridge_stalker")["opening"]["length"])],
+			[110, "line", 160], "the Ridge Stalker: 110 HP, Skewer Shot a 160 px line")
+	var sim := _arena_sheets([_bare("ranger_b1")], [{"x": 100, "y": 144}], [{"kind": "ramhorn", "x": 200, "y": 144, "role": "normal"},
+			{"kind": "goblin", "x": 260, "y": 144, "role": "normal"}, {"kind": "goblin", "x": 300, "y": 144, "role": "normal"}])
+	var ram: Monster = sim.monsters[0]
+	_eq(ram.afflict("pin", 150, 0), ["", 0], "the Ramhorn is never Pinned")
+	var d := sim.delvers[0]
+	# Skewer Shot: the next arrow passes through up to three.
+	d.pierce_until = sim.tick + 90
+	d.aim = 0
+	sim._delver_strike(d)
+	var p: Projectile = sim.projectiles[sim.projectiles.size() - 1]
+	_eq([p.pierce, p.range_px], [2, 160], "Skewer Shot: through 3, 160 px")
+	for _k in 40:
+		sim._step_projectiles()
+	_check(p.pierced.size() >= 2, "it strikes more than one enemy in line (%d)" % p.pierced.size())
+	# Ambusher's Edge and Weak Point.
+	var s := _bare("striker_b1")
+	s["essences"] = [{"slot": 0, "id": "ridge_stalker", "colour": "yellow", "grade": 8}]
+	s["level"] = 2
+	var a2 := _arena_sheets([s], [{"x": 100, "y": 144}], [{"kind": "training_dummy", "x": 120, "y": 144, "role": "normal"}])
+	var hunter := a2.delvers[0]
+	hunter.stats["LCK"] = 0                # no criticals: the comparisons are exact
+	hunter.passive = {}                    # and no rear-arc bonus from where it stands
+	var dummy: Monster = a2.monsters[0]
+	dummy.target = 0
+	var plain := a2._hit_monster(hunter, dummy, 100)
+	dummy.target = -1
+	_eq(a2._hit_monster(hunter, dummy, 100), plain * 125 / 100, "Ambusher's Edge: +25% on an enemy targeting nobody")
+	dummy.target = 0
+	dummy.weak_until = a2.tick + 150
+	_eq(a2._hit_monster(hunter, dummy, 100), plain * 110 / 100, "Weak Point: +10% physical taken")
+	# Ramhorn Essence: Rooted Stance and Braced.
+	var r := _bare("vanguard_b1")
+	r["essences"] = [{"slot": 0, "id": "ramhorn", "colour": "grey", "grade": 7}]
+	r["level"] = 2
+	var a3 := _arena_sheets([r], [{"x": 100, "y": 144}], [])
+	var tank := a3.delvers[0]
+	tank.soul100 = tank.max_soul * 100
+	_press_bar(a3, 0)
+	_check(tank.rooted_ticks > 0, "Rooted Stance holds")
+	var x := tank.x
+	a3.knock_back(tank, 0, 48)
+	_eq(tank.x, x, "no knockback while rooted")
+	tank.rooted_ticks = 0
+	a3.knock_back(tank, 0, 48)
+	_check(tank.x != x, "and knockback again once it ends")
+	for id: String in ["ridge_stalker", "ramhorn"]:
+		var t := _bare("vanguard_b1")
+		t["essences"] = [{"slot": 0, "id": id, "colour": String(Content.essence(id)["colours"][0]), "grade": int(Content.essence(id)["grade"])}]
+		t["level"] = 2
+		_eq(Budget.audit(t, 1), "", id + " essence nets its grade's budget")
 
 
 func _test_taunt() -> void:

@@ -2,9 +2,9 @@
 id: T-118
 title: "The Iron Barrow: the lodestone pull, Ferrun's Anvil Verdict and Lodestar, the Quicksilver and Anvil rites, and Ridge Stalker and Ramhorn with their essences"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Andria+Claude"
+claimed: 2026-11-28 19:48 UTC
 touches: [game/sim/, game/sim/budget.gd, game/data/rifts.json, game/data/monsters.json, game/data/essences.json, game/data/rites.json]
 depends: [T-113, T-084]
 ---
@@ -21,3 +21,5 @@ Meets C7 M4, C9 M4 and C11 M4. iron_barrow (rift 5): the lodestone pull every 45
 ## Notes
 
 Milestone M4. Design: Rift - The Iron Barrow, Boss - Ferrun the Rivet Saint, Hidden Pieces (the rite cap), Ramhorn Essence (warden form), Ridge Stalker Essence. Owner: permanent rites on chain outside the stat budget (T-112).
+
+2026-11-28 (andria+claude): part 1 of 2 on main (SIM_VERSION 46): monsters.json ridge_stalker (29: ambusher, Skewer Shot line 160 x 8) and ramhorn (30: trait immovable: never knocked back or Pinned; Ram Charge line 96 x 16, knockback 48); essences.json ridge_stalker (19: Ambusher's Edge +25% on an enemy targeting nobody; red Skewer Shot through 3 at 120%, blue Scree Burst, yellow Weak Point +10% physical), ramhorn (20: Braced, block 8 stamina; grey Rooted Stance, no knockback or pull for 240 ticks, a roll ends it), ramhorn_warden (21, Ferrun's: 150 bp, rainbow). Next: Ferrun, the map, the pull, the basin and anvil, and rites.
