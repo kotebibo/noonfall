@@ -568,17 +568,16 @@ const SOFT_RAY := 4000
 const MARGIN := 3                # px of safety on every shape
 const WARM_FROM := 540           # cold stacks: go to a fire (Stiff is 600: slower strikes, more cold damage)
 const WARM_UNTIL := 60
-const RELIGHT_AT := 480          # burn left on the fight's fire when the next one is lit
+const RELIGHT_AT := 400          # burn left on the home fire when the next is lit: under half of
+                                 # the 900 spent ticks, so its partner on the same wall is ready again
 const TANK_POST := 14            # px from the warden's centre: the holder is always the nearest
 const REAR_POST := 18
-const FAR_FROM_FIRE := 60        # the holder walks the warden back when he stands this far away
+const FAR_FROM_FIRE := 80        # the holder walks a stalking warden back from this far
 const NEAR_FIRE := 120           # a fire this near the warden serves the fight
 const STANDOFF := 96
 const SPOT_EVERY := 10
 
 static var _mem: Dictionary = {}   # sim instance id -> slot -> what the pilot remembers
-static var debug_slot := -1        # DEBUG
-static var debug_why: Dictionary = {}   # DEBUG
 
 
 static func _rime(sim: Sim, slot: int, patience: int, lead: int) -> PackedByteArray:
@@ -611,19 +610,8 @@ static func _memory(sim: Sim, slot: int) -> Dictionary:
 	return runs[slot]
 
 
-static func _why(d: Delver, reason: String) -> void:   # DEBUG
-	var key := "%d %s" % [d.slot, reason]
-	debug_why[key] = int(debug_why.get(key, 0)) + 1
-
-
 static func _rime_record(sim: Sim, d: Delver, patience: int, lead: int, mem: Dictionary) -> PackedByteArray:
-	var out := _rime_record2(sim, d, patience, lead, mem)
-	return out
 
-
-static func _rime_record2(sim: Sim, d: Delver, patience: int, lead: int, mem: Dictionary) -> PackedByteArray:
-	if d.state != Delver.ST_IDLE:
-		_why(d, "busy-%d" % d.state)
 	if _busy_left(sim, d) > lead or d.st.stops("input"):
 		return SimInput.pack(0, d.aim, 0, 0)
 	var never := patience == NEVER_DODGES
@@ -637,9 +625,6 @@ static func _rime_record2(sim: Sim, d: Delver, patience: int, lead: int, mem: Di
 	elif d.cold <= WARM_UNTIL:
 		mem["warm"] = false
 	var plan := _rime_plan(sim, d, ctx, threats, mem)
-	if debug_slot == d.slot:
-		var tg: Monster = plan.get("target", null)
-		print("PLAN ", sim.tick, " slot ", d.slot, " goal (", plan["gx"], ",", plan["gy"], ") target ", tg.kind if tg != null else "-", " light ", plan.get("light", null) != null, " travel ", plan.get("travel", false), " warm ", mem["warm"])
 	var target: Monster = plan.get("target", null)
 	var aim := d.aim
 	if target != null:
@@ -647,8 +632,6 @@ static func _rime_record2(sim: Sim, d: Delver, patience: int, lead: int, mem: Di
 	# Strike when the moment is safe (or, never dodging, whenever in reach); a delver on its way
 	# to light a fire, to warm or to shelter goes there first.
 	var travelling := bool(plan.get("travel", false)) and _dist(d.x >> 16, d.y >> 16, int(plan["gx"]), int(plan["gy"])) > 10
-	if travelling and d.state == Delver.ST_IDLE:
-		_why(d, "travel-" + String(plan.get("why", "?")))
 	if not travelling:
 		var strike := _strike(sim, d, ctx, plan, threats, patience, mem)
 		if not strike.is_empty():
@@ -1305,15 +1288,6 @@ static func _step_to(sim: Sim, d: Delver, ctx: Dictionary, plan: Dictionary, thr
 	for t in threats:
 		if bool(t["seen"]):
 			seen.append(t)
-	if not bool(plan.get("travel", false)):
-		var tg: Monster = plan.get("target", null)
-		var reach := 150 if int(d.weapon.get("speed", 0)) > 0 else int(d.weapon.get("range", 24)) - 3
-		if tg == null:
-			_why(d, "no-target")
-		elif _dist(x, y, tg.x >> 16, tg.y >> 16) > reach:
-			_why(d, "out-of-reach" if gap > 4 else "at-goal-far")
-		else:
-			_why(d, "in-reach-held")
 	if seen.is_empty():
 		if gap <= 2:
 			return SimInput.pack(0, aim, 0, 0)
@@ -1703,13 +1677,15 @@ static func _hall_plan(sim: Sim, d: Delver, ctx: Dictionary, threats: Array[Dict
 			if not shelter.is_empty():
 				var trip := (_dist(x, y, shelter[0], shelter[1]) << 16) / v
 				if int(t["q0"]) <= trip * 5 / 4 + 20:
-					return {"gx": shelter[0], "gy": shelter[1], "target": boss, "travel": true, "why": "shelter"}
+					return {"gx": shelter[0], "gy": shelter[1], "target": boss, "travel": true}
 	# The next fire, lit by its lighter before the home fire goes out.
 	var lighter := _lighter(sim, tank)
-	var next := _next_fire(sim, room, home, boss.x, boss.y)
-	if next != null and (lighter == d.slot or home == null):
+	var next: Brazier = null
+	if sim.seal_tick >= 0:           # the seal lights the first one
+		next = _next_fire(sim, room, home, boss.x, boss.y)
+	if next != null and lighter == d.slot:
 		var stand := _beside(sim, next)
-		return {"gx": stand[0], "gy": stand[1], "light": next, "target": boss, "travel": true, "why": "light"}
+		return {"gx": stand[0], "gy": stand[1], "light": next, "target": boss, "travel": true}
 	# Cold: the burning fire nearest the warden (or this delver, when none is near him).
 	var warm := near
 	if warm == null or Geo.dist2_px(warm.x(), warm.y(), boss.x, boss.y) > NEAR_FIRE * NEAR_FIRE:
@@ -1725,7 +1701,7 @@ static func _hall_plan(sim: Sim, d: Delver, ctx: Dictionary, threats: Array[Dict
 			return {"gx": (boss.x >> 16) + (Geo.cos_u(hf) * post >> 16), "gy": (boss.y >> 16) + (Geo.sin_u(hf) * post >> 16), "target": boss}
 		if d.slot != tank or stalking or d.cold >= 2 * WARM_FROM:
 			var spot := _beside(sim, warm)
-			return {"gx": spot[0], "gy": spot[1], "target": boss, "travel": true, "why": "warm"}
+			return {"gx": spot[0], "gy": spot[1], "target": boss, "travel": true}
 	# The warden at his leap point, far from the home fire, with a Charge still to come: the
 	# melee wait on the home fire's near side for the Charge at the archer to bring him back.
 	if melee and home != null and _at_leap_point(boss) and Geo.dist2_px(boss.x, boss.y, home.x(), home.y()) > 120 * 120:
@@ -1737,7 +1713,7 @@ static func _hall_plan(sim: Sim, d: Delver, ctx: Dictionary, threats: Array[Dict
 			return {"gx": wx, "gy": wy, "target": boss}
 	if d.slot == tank:
 		# Walk a stalking warden back to the home fire; else hold him at his side.
-		if home != null and stalking and Geo.dist2_px(boss.x, boss.y, home.x(), home.y()) > 80 * 80:
+		if home != null and stalking and Geo.dist2_px(boss.x, boss.y, home.x(), home.y()) > FAR_FROM_FIRE * FAR_FROM_FIRE:
 			var lead_to := _beside(sim, home)
 			return {"gx": lead_to[0], "gy": lead_to[1], "target": boss}
 		return _hold_plan(sim, d, boss, near)
@@ -1758,11 +1734,11 @@ static func _hall_plan(sim: Sim, d: Delver, ctx: Dictionary, threats: Array[Dict
 			if int(t["shape"]) == SH_CHARGE:
 				charge_due = true
 		var spot := _pocket(sim, d, boss, home, tank_d, mem, charge_due)
-		# The pocket is what keeps the fight by the fire and the pillars whole: walk there
-		# before shooting again.
+		# The pocket is what keeps the fight by the fire and the pillars whole when a Charge
+		# locks: with one due, walk there before shooting again.
 		var far_off := _dist(x, y, spot[0], spot[1]) > 30
 		return {"gx": spot[0], "gy": spot[1], "target": boss if adds.is_empty() else _pick_foe(sim, d, adds),
-				"travel": far_off, "why": "pocket"}
+				"travel": far_off}
 	var rear := _rear_spot(sim, boss, tank_d)
 	return {"gx": rear[0], "gy": rear[1], "target": boss}
 
