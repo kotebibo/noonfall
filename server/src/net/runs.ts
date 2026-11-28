@@ -42,6 +42,10 @@ export interface RunRecord {
   wardenClaims?: { slot: number; rift: number; opening: number; seen: number; stamped: number }[];
   /** True for a practice run: not locked on chain, not recorded on chain. */
   practice: boolean;
+  /** The pool the party staked in (CR-004), for the pool's anti-bot checks (T-064). */
+  poolId?: string;
+  /** True when a flag holds this clear for review: it is recorded but does not rank (T-064). */
+  held?: boolean;
   seed: string;
   /** SHA-256(seed) in hex, persisted before `start`; absent on practice records (T-013). */
   seedCommit?: string;
@@ -185,6 +189,12 @@ export class RunStore {
     return record;
   }
 
+  /** Takes a pending record from a previous process back as this one's: its verification resumes (T-061). */
+  adopt(id: string): void {
+    const record = this.#read(id);
+    if (record?.status === "pending") this.#pending.set(id, record);
+  }
+
   /** The ids of every run a character took part in, oldest first (T-061, T-063). */
   runsOf(character: string): string[] {
     const rows = this.db
@@ -198,11 +208,12 @@ export class RunStore {
    * restart reason, and returns the new records. The caller hands each to the chain queue so the
    * characters are unlocked with `abandon_descent` (contract C5, T-040).
    */
-  recoverPending(): RunRecord[] {
+  recoverPending(keep: Set<string> = new Set()): RunRecord[] {
     const recovered: RunRecord[] = [];
     const rows = this.db.prepare("SELECT id, record FROM runs WHERE status = 'pending' ORDER BY started_at, id").all() as { id: string; record: string }[];
     for (const row of rows) {
-      if (this.#pending.has(row.id)) continue;
+      // A run in `keep` was closed and only waits for its re-run (T-061): it stays pending.
+      if (this.#pending.has(row.id) || keep.has(row.id)) continue;
       try {
         const record = JSON.parse(row.record) as RunRecord;
         const reason = "the server restarted during this run";

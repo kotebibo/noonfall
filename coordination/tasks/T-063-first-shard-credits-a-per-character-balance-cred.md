@@ -2,9 +2,9 @@
 id: T-063
 title: "First shard credits: a per-character balance credited only from verified descents"
 lane: net
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude (loan for Alex)"
+claimed: 2026-11-28 03:25 UTC
 touches: [server/src/city/ledger.ts, server/src/city/migrations/, server/src/index.ts, server/test/city/]
 depends: [T-060, T-055]
 ---
@@ -15,9 +15,11 @@ Meets C14 (its first part) and C5. Each verified or rejected descent that is not
 
 ## Definition of done
 
-- [ ] A retried verdict credits once; a void run credits nothing
-- [ ] test_ledger_sources is in the server suite and fails on an unknown source
+- [x] A retried verdict credits once; a void run credits nothing (server/test/city/ledger.test.ts)
+- [x] test_ledger_sources is in the server suite and fails on an unknown source
 
 ## Notes
 
 Milestone M2. Design: Sinks and Faucets, Never Sold, Noonshards.
+
+Done on net/M2-bell-alex-loan (loan for Alex): server/src/city/ledger.ts with its tables in server/src/city/migrations/0001_ledger.sql, already in C14's shape (entries with id, asset, delta, class, name, key, ref, bell, earned, ts; balances with earned and marked) so T-088 carries the drop entries over. The verifier credits each living delver's C11 `shards` of a verified or rejected run that is not practice as `drop`, key drop:<runId>:<asset>, before it stores the verdict; a void or practice run credits nothing. GET /api/characters/:asset/shards is answered by index.ts before the chain's /api/characters/*: {asset, balance, earned, marked, entries: [{id, runId, source, name, class, amount, ref, bell, ts}]} newest first, ?before=&limit=. G4 test_ledger_sources checks the names against C14's table, refuses any other, and there is no purchase. Waits on T-055 for real shards: until the sim writes `shards` nothing is credited.

@@ -18,7 +18,8 @@
 
 import { execFile, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -28,6 +29,8 @@ import type { VerifiedRun, VoidRun } from "./descent.ts";
 import { checkAttemptBound, checkLiveSpan, type DecodedLog, type LiveSpan, type RiftBound } from "./attempt.ts";
 import { closeTick } from "./bell.ts";
 import type { BellBook } from "./bells.ts";
+import type { Ledger } from "../city/ledger.ts";
+import { belowFloor, rowsOf, sharedRows, SHARED_ROWS, type Flags } from "./flags.ts";
 import { riftByNumber } from "./content.ts";
 import { decode, FLAG_BELL, FLAG_SALTED, FLAG_TETHERED, MAX_TICKS, NflError, RECORD_SIZE, type NflLog } from "./nfl.ts";
 import { floorSeed, partySeed, serverBellSeed } from "./seeds.ts";
@@ -181,6 +184,10 @@ export interface VerifyOptions {
   resim?: Resim;
   /** The Bell record a Bell descent is checked against, before and after its re-run (T-058). */
   bells?: BellBook;
+  /** The shard ledger the living delvers' carried shards are credited to (C14, T-063). */
+  ledger?: Ledger;
+  /** The anti-bot checks of staked runs and the reaction histograms (T-064). */
+  flags?: Flags;
 }
 
 /** The Bell seed of a Bell descent, from the server's secret (C12), as 64 hex; undefined for a rift run. */
@@ -285,7 +292,17 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
   }
 
   const opened = finished.bell ? openingRefusal(finished, result, options.bells) : undefined;
-  const verdict: Verdict = opened ? { kind: "void", reason: opened } : judge(finished, result);
+  let verdict: Verdict = opened ? { kind: "void", reason: opened } : judge(finished, result);
+  // The pool's anti-bot rules (T-064): an idle member or a copied log keeps a staked run from
+  // ranking (rejected); a near copy or a member under the contribution floor is flagged, which
+  // holds the clear for review and changes no character.
+  let held = false;
+  if (verdict.kind !== "void" && finished.poolId && !finished.practice) {
+    const refusal = stakedRefusal(finished, result, options.flags);
+    if (refusal && verdict.kind === "verified") verdict = { kind: "rejected", reason: refusal };
+    held = options.flags ? raiseFlags(finished, result, options.flags) : false;
+  }
+  if (verdict.kind !== "void" && !finished.practice) options.flags?.recordReactions(finished.players, result.delvers);
   const { outcome, ticks, deaths, bossHp, stateHash, clearTick, delvers, items } = result;
   const resultView = {
     outcome, ticks, deaths, bossHp, clearTick: clearTick ?? 0, delvers: delvers ?? [], items: items ?? [],
@@ -308,7 +325,7 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
     const verifiedRun: VerifiedRun = {
       runId: finished.id,
       room: finished.room,
-      ranks: status === "verified",
+      ranks: status === "verified" && !held,
       practice: finished.practice,
       poolId: finished.poolId,
       rift: finished.rift,
@@ -329,12 +346,49 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
     };
     outbox = { kind: "verified", run: verifiedRun };
   }
+  // The shards each living delver carried out are banked before the verdict is stored (C14
+  // rule 4, T-063): keyed by run and asset, so a verdict written again credits nothing more,
+  // and a failure here leaves the verify job queued, to be judged again.
+  if (!finished.practice) options.ledger?.creditDrops(finished.id, delvers);
   // The terminal verdict and its outbox are written in one atomic update: a crash before the
   // next `queue.submit` leaves the record settled WITH an outstanding job the queue picks up
   // on the next startup via `pendingChainOutbox`.
-  const record = store.update(finished.id, { status, reason, result: resultView, stateHash, verifyMs, outbox });
+  const record = store.update(finished.id, { status, reason, result: resultView, stateHash, verifyMs, outbox, ...(held ? { held: true } : {}) });
   if (outbox) options.chain?.submit(outbox);
   return record;
+}
+
+/** Why a staked run may not rank, or undefined (C5 as amended for M2, T-064 F4). */
+export function stakedRefusal(finished: FinishedRun, result: ResimResult, flags?: Flags): string | undefined {
+  if (result.idle === true) return "an idle member";
+  if (flags && finished.poolId && flags.poolRuns(finished.poolId, finished.id).some((r) => r.inputHash === finished.inputHash)) {
+    return "this input hash is already in the pool: a copied log";
+  }
+  return undefined;
+}
+
+/** Raises the flags of a staked run (T-064); true when any was raised and the clear is held. */
+function raiseFlags(finished: FinishedRun, result: ResimResult, flags: Flags): boolean {
+  let raised = false;
+  const mine = rowsOf(finished.nflPath);
+  if (mine && finished.poolId) {
+    const dir = finished.nflPath.slice(0, finished.nflPath.length - `${finished.id}.nfl`.length);
+    for (const other of flags.poolRuns(finished.poolId, finished.id)) {
+      const theirs = rowsOf(`${dir}${other.id}.nfl`);
+      if (!theirs || theirs.rowSize !== mine.rowSize) continue;
+      const share = sharedRows(mine.rows, theirs.rows, mine.rowSize);
+      if (share >= SHARED_ROWS) {
+        flags.raise(finished.id, "shared_rows", `shares ${Math.round(share * 1000) / 10}% of its rows with run ${other.id}`);
+        raised = true;
+      }
+    }
+  }
+  const low = belowFloor(result.delvers);
+  if (low.length > 0) {
+    flags.raise(finished.id, "contribution", `slots ${low.join(", ")} under ${Math.round(10000 / (4 * finished.players.length)) / 100}% of the party's contribution`);
+    raised = true;
+  }
+  return raised;
 }
 
 /**
@@ -351,6 +405,102 @@ export function openingRefusal(finished: FinishedRun, result: ResimResult, bells
     return `the re-run's opening (${String(got.rift)} at ${String(got.quakeTick)}) is not the Bell record's (${String(want.rift)} at ${String(want.quakeTick)})`;
   }
   return undefined;
+}
+
+/** Where a run's log and sheets are kept once compressed (T-061). */
+export function compressedPaths(store: RunStore, id: string): { nfl: string; sheets: string } {
+  return { nfl: `${store.nflPath(id)}.gz`, sheets: `${store.sheetsPath(id)}.gz` };
+}
+
+/**
+ * Compresses a judged run's log and sheets in place (`.gz` beside, the plain files removed): they
+ * are kept for as long as any of the run's characters exists and served at GET /api/runs/:id/log
+ * for the public re-run (C5 as amended for M2, T-061).
+ */
+export function compressLogs(store: RunStore, id: string): void {
+  const plain = { nfl: store.nflPath(id), sheets: store.sheetsPath(id) };
+  const gz = compressedPaths(store, id);
+  for (const key of ["nfl", "sheets"] as const) {
+    if (!existsSync(plain[key])) continue;
+    const tmp = `${gz[key]}.${randomBytes(4).toString("hex")}.tmp`;
+    writeFileSync(tmp, gzipSync(readFileSync(plain[key]), { level: 9 }));
+    rmSync(gz[key], { force: true });
+    writeFileSync(gz[key], readFileSync(tmp));
+    rmSync(tmp, { force: true });
+    rmSync(plain[key], { force: true });
+  }
+}
+
+/** A run's log as kept: the plain `.nfl` while it waits for its verdict, its gzip after. */
+export function keptLog(store: RunStore, id: string): { gzip: boolean; bytes: Buffer } | undefined {
+  if (existsSync(store.nflPath(id))) return { gzip: false, bytes: readFileSync(store.nflPath(id)) };
+  const gz = compressedPaths(store, id).nfl;
+  return existsSync(gz) ? { gzip: true, bytes: readFileSync(gz) } : undefined;
+}
+
+/**
+ * The durable verification queue (T-061): every run the relay closes is written to the
+ * database's verify_jobs before its re-run, so a restart resumes the verification of a finished
+ * run instead of voiding it. The re-runs themselves go through `resim` (the worker pool on the
+ * server); when one is judged, its log and sheets are compressed and the job is done.
+ */
+export class VerifyQueue {
+  #store: RunStore;
+  #options: VerifyOptions;
+  #inFlight = new Set<Promise<unknown>>();
+  #closed = false;
+
+  constructor(store: RunStore, options: VerifyOptions = {}) {
+    this.#store = store;
+    this.#options = options;
+  }
+
+  /** The runs whose verification a previous process left unfinished. */
+  stored(): string[] {
+    return (this.#store.db.prepare("SELECT run_id FROM verify_jobs ORDER BY created_at, run_id").all() as { run_id: string }[]).map((r) => r.run_id);
+  }
+
+  /** Persists the job and starts it. */
+  enqueue(finished: FinishedRun): Promise<RunRecord | undefined> {
+    this.#store.db
+      .prepare("INSERT INTO verify_jobs (run_id, finished, created_at) VALUES (?, ?, ?) ON CONFLICT (run_id) DO UPDATE SET finished = excluded.finished")
+      .run(finished.id, JSON.stringify(finished), new Date().toISOString());
+    return this.#start(finished);
+  }
+
+  /** Starts every stored job again (call after RunStore.recoverPending skipped them). */
+  resume(): void {
+    const rows = this.#store.db.prepare("SELECT run_id, finished FROM verify_jobs ORDER BY created_at, run_id").all() as { run_id: string; finished: string }[];
+    for (const row of rows) {
+      const finished = JSON.parse(row.finished) as FinishedRun;
+      this.#store.adopt(finished.id);
+      void this.#start(finished);
+    }
+  }
+
+  #start(finished: FinishedRun): Promise<RunRecord | undefined> {
+    const job = (async () => {
+      try {
+        const record = await verifyRun(finished, this.#store, this.#options);
+        if (this.#closed) return record;
+        compressLogs(this.#store, finished.id);
+        this.#store.db.prepare("DELETE FROM verify_jobs WHERE run_id = ?").run(finished.id);
+        return record;
+      } catch (err) {
+        if (!this.#closed) console.error(`run ${finished.id}: verification failed:`, err);
+        return undefined;
+      }
+    })();
+    this.#inFlight.add(job);
+    void job.finally(() => this.#inFlight.delete(job));
+    return job;
+  }
+
+  /** Lets the re-runs under way finish; nothing new is written after. */
+  async close(): Promise<void> {
+    await Promise.allSettled([...this.#inFlight]);
+    this.#closed = true;
+  }
 }
 
 function voidOutbox(finished: FinishedRun, reason: string): { kind: "void"; run: VoidRun } {

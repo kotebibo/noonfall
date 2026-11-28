@@ -54,6 +54,8 @@ export interface Room {
   bell: number | null;
   /** The entry floor of a Bell room (floors.json number); 0 for a rift room. */
   floor: number;
+  /** A solo descent (T-062): a Bell room that takes nobody else and is not on the party board. */
+  solo: boolean;
   /** True for a room whose descents do not lock the characters and do not write on chain. */
   practice: boolean;
   /** In slot order. */
@@ -124,6 +126,7 @@ interface StoredRoom {
   rift: number;
   bell: number | null;
   floor: number;
+  solo?: boolean;
   practice: boolean;
   host: number;
   made: number;
@@ -160,6 +163,7 @@ export class Rooms {
           rift: stored.rift,
           bell: stored.bell,
           floor: stored.floor,
+          solo: stored.solo ?? false,
           practice: stored.practice,
           players,
           host: players[Math.min(stored.host, players.length - 1)],
@@ -186,6 +190,7 @@ export class Rooms {
       rift: room.rift,
       bell: room.bell,
       floor: room.floor,
+      solo: room.solo,
       practice: room.practice,
       host: room.host.slot,
       made: room.made,
@@ -213,7 +218,7 @@ export class Rooms {
    * Opens a room with its creator in slot 0: a rift room, or with `bell` a party post for that
    * Bell's entry floor (whether the Bell may be posted for is the caller's check, C5).
    */
-  create(join: JoinRequest, rift: unknown = 0, practice: boolean = false, bell: { bell: number; floor: number } | null = null): { room: Room; player: Player } {
+  create(join: JoinRequest, rift: unknown = 0, practice: boolean = false, bell: { bell: number; floor: number; solo?: boolean } | null = null): { room: Room; player: Player } {
     if (bell) {
       if (practice) throw new RoomError(400, "a Bell room is never practice");
     } else if (typeof rift !== "number" || !riftNumbers().includes(rift)) throw new RoomError(400, "unknown rift");
@@ -229,6 +234,7 @@ export class Rooms {
       rift: bell ? 0 : (rift as number),
       bell: bell ? bell.bell : null,
       floor: bell ? bell.floor : 0,
+      solo: bell?.solo === true,
       practice,
       players: [player],
       host: player,
@@ -246,6 +252,7 @@ export class Rooms {
     if (!room) throw new RoomError(404, "no such room");
     if (room.state !== "lobby") throw new RoomError(409, "the run has already started");
     if (room.players.length >= MAX_SLOTS) throw new RoomError(409, "the room is full");
+    if (room.solo) throw new RoomError(409, "a solo descent takes nobody else");
     // One wallet, one slot in a room: the second slot would play the same character.
     if (join.wallet && room.players.some((p) => p.wallet === join.wallet)) throw new RoomError(409, "wallet already in the room");
     if (join.character && room.players.some((p) => p.character === join.character)) throw new RoomError(409, "character already in the room");
@@ -286,11 +293,14 @@ export class Rooms {
     this.#store(room);
   }
 
-  /** Binds a lobby to another Bell: a party that missed its gate carries over (C4 `refused` "gate"). */
+  /**
+   * Binds a lobby to another Bell: a party that missed its gate carries over (C4 `refused`
+   * "gate", T-062). It does not count as the party touching its room, so a post nobody tends
+   * still expires.
+   */
   rebind(room: Room, bell: number): void {
     if (room.state !== "lobby" || room.bell === null) return;
     room.bell = bell;
-    room.touched = this.#now();
     this.#store(room);
   }
 

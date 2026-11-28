@@ -218,6 +218,8 @@ export class Relay {
   #runs = new Map<Room, Run>();
   /** Rooms whose `start` is waiting on the chain lock: the host cannot start them again. */
   #starting = new Set<Room>();
+  /** "code:bell" of every post the gate has started once: a refused one is left to its host. */
+  #gateTried = new Set<string>();
 
   constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; wall?: WallClock; bells?: BellBook; seam?: ChainSeam | (() => ChainSeam); chain?: ChainQueue; db?: Database }) {
     this.#clock = options.clock ?? realClock;
@@ -311,6 +313,40 @@ export class Relay {
       this.#leave(room, player);
       this.#lobby(room);
     }
+  }
+
+  /**
+   * The gate's clock (C4 as amended for M2, T-062); call it every second. While a Bell's gate is
+   * open, every post bound to it whose players are all connected and ready is started, in the
+   * order the posts were made, once (a refused start is left to its host). When the gate has
+   * closed, the posts still waiting carry over to the next Bell.
+   */
+  gateTick(): void {
+    const now = this.#wall();
+    for (const room of this.rooms.all()) {
+      if (room.state !== "lobby" || room.bell === null || this.#starting.has(room)) continue;
+      if (gateClosed(now, room.bell)) {
+        this.rooms.rebind(room, nextBell(now));
+        this.#lobby(room);
+        continue;
+      }
+      const key = `${room.code}:${room.bell}`;
+      if (!gateOpen(now, room.bell) || this.#gateTried.has(key)) continue;
+      if (room.players.length === 0 || !room.players.every((p) => p.ready && this.#conns.has(p))) continue;
+      this.#gateTried.add(key);
+      void this.#start(room, room.host);
+    }
+  }
+
+  /** The party board of a Bell (C5 `GET /api/bells/:id/parties`): its open posts, oldest first. */
+  parties(bell: number): { code: string; leader: string; level: number; players: number; ready: boolean }[] {
+    return this.rooms
+      .all()
+      .filter((room) => room.state === "lobby" && room.bell === bell && !room.solo)
+      .map((room) => {
+        const players = lobbyPlayers(room);
+        return { code: room.code, leader: players[0]?.name ?? "", level: players[0]?.level ?? 0, players: players.length, ready: room.players.every((p) => p.ready) };
+      });
   }
 
   /** Forgets stale rooms and closes any socket still sitting in one. Call it now and then. */
@@ -476,6 +512,7 @@ export class Relay {
             status: "pending",
             rift: room.rift,
             ...(bell !== null ? { bell, floor: room.floor } : {}),
+            ...(poolId ? { poolId } : {}),
             practice: false,
             seed: "",
             seedCommit,
@@ -586,6 +623,7 @@ export class Relay {
           status: "pending",
           rift: room.rift,
           ...(bell !== null ? { bell, bellOffset, floor: room.floor, riftCooldown, salted: run.salted, partySeed: partySeedBytes!.toString("hex") } : {}),
+          ...(poolId ? { poolId } : {}),
           practice: room.practice,
           seed,
           seedCommit,

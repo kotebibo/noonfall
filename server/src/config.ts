@@ -50,6 +50,11 @@ export const config = {
    */
   verifyMsPerTick: Number(process.env.VERIFY_MS_PER_TICK ?? 8),
   /**
+   * Persistent headless verifiers (T-061): one per core on the production machine, each a Godot
+   * process of about 150 MB. 0 re-runs each log in a process of its own, as the slice did.
+   */
+  verifyWorkers: Number(process.env.VERIFY_WORKERS ?? 1),
+  /**
    * Shared secret the relay HMACs the attempt id with to derive every non-practice seed (T-013).
    * Non-practice `start` refuses when this is empty, in every environment: a dev machine that
    * wants descents sets it explicitly (tests inject their own). Practice rooms are free to run
@@ -69,4 +74,9 @@ export const config = {
   backupDir: process.env.BACKUP_DIR ?? "",
   backupHour: Number(process.env.BACKUP_HOUR ?? 3),
   backupCommand: process.env.BACKUP_COMMAND ?? "",
+  /**
+   * The key that signs admin requests (T-064), 64 hex: by default the public half of the
+   * authority keypair the chain lane reads; this overrides it.
+   */
+  adminPublicKey: process.env.NOONFALL_ADMIN_PUBKEY ?? "",
 };

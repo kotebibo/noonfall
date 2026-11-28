@@ -7,6 +7,8 @@ primary_region = "fra"
   PORT = "8787"
   DATA_DIR = "/data"
   RPC_URL = "https://api.devnet.solana.com"
+  # One persistent headless verifier per core (T-061); each is a Godot process of about 150 MB.
+  VERIFY_WORKERS = "2"
 
 [[mounts]]
   source = "noonfall_data"
