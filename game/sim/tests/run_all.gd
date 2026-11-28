@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "f4a23aba176f54f4c7f482fbd97de043a26ac4f7d5924a7cc767774560656a40"
+const GOLDEN_HASH := "a724c7d41e71ccbdcbbd6809541dbd78e669f27da0a07254092b69343e25a2d2"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -44,7 +44,7 @@ func _init() -> void:
 		"hoarfang_phases", "hoarfang_charge", "hoarfang_icefall", "hoarfang_howl", "hoarfang_enrage",
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
-		"bell_resim", "bell_seeds",
+		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -3182,13 +3182,9 @@ func _test_bell_streams() -> void:
 	_eq(spawns.call(a), spawns.call(b), "and the same packs in the same places")
 	_check(a.rng(Rng.STREAM_LOOT).state != b.rng(Rng.STREAM_LOOT).state, "but different loot")
 	_check(a.crit_rng(0).state != b.crit_rng(0).state and a.rng(Rng.STREAM_AI).state != b.rng(Rng.STREAM_AI).state, "and their own crit and ai")
-	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
-	var walk := Sim.create({"seed": Seeds.child(Seeds.floor_seed(bs, 1), "zone:" + String(a_sheet["zone"])), "rift": CAVES,
-			"party": [{"slot": 0, "sheet": a_sheet}]})
-	_eq(a.layout["rooms"], walk.layout["rooms"], "the zone is the slice's room walk from child(floor seed, zone:<zone>)")
 	var east := _bare("vanguard_b1")
 	east["zone"] = "east" if String(a_sheet["zone"]) != "east" else "west"
-	_check(Sim.create(_bell_config([east], 0)).layout["rooms"] != a.layout["rooms"], "a party from another zone walks that zone")
+	_eq(Sim.create(_bell_config([east], 0)).layout["rooms"], a.layout["rooms"], "a party from another zone walks the same floor")
 
 
 ## Noonfall (Noonfall and Extraction rule 4): at the start of the floor's closing tick every
@@ -3367,6 +3363,204 @@ func _test_bell_seeds() -> void:
 			_eq(Seeds.opening(_sha(["opening", str(k)]), f, 1 << int(o["number"]))["rift"], "", "with the Rimehollow's bit set nothing else opens on Floor 1")
 	_check(quakes_ok, "every quake falls on Bell ticks 2,160 to 6,480")
 	_check(int(counts.get("rimehollow", 0)) > 90 and int(counts.get("rimehollow", 0)) < 150, "about 60 in 100 Bells open a rift on Floor 1 (%d of 200)" % int(counts.get("rimehollow", 0)))
+
+
+## Floor 1 whole (T-049, Floor 1 - The Lantern Caves, Seeded Generation): the flood-fill guard on
+## 1,000 seeds over the rooms and corridors (every room, the portal and every rift anchor reached
+## from every zone's edge rooms), the shape, and no corridor through a room it does not join.
+func _test_floor_whole() -> void:
+	var f := Content.floor_by_number(1)
+	var bad_reach := 0
+	var bad_shape := 0
+	var bad_cross := 0
+	for k in 1000:
+		var built := Floorgen.build(f, _sha(["floor", str(k)]))
+		var rects: Array = []
+		for r: Dictionary in built["rooms"]:
+			rects.append([int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])])
+		var n_rooms := rects.size()
+		for c: Array in built["corridors"]:
+			rects.append(c)
+		var zones: Dictionary = built["zones"]
+		var counts_ok: bool = (built["centre"] as Array).size() == 5 and (built["ring"] as Array).size() == 8 \
+				and (built["anchors"] as Array).size() == 4 and n_rooms >= 37 and n_rooms <= 45
+		var cells := {}
+		for r: Dictionary in built["rooms"]:
+			var key := "%d,%d" % [int(r["cell"][0]), int(r["cell"][1])]
+			counts_ok = counts_ok and not cells.has(key) and int(r["cell"][0]) >= 0 and int(r["cell"][0]) < Floorgen.COLS \
+					and int(r["cell"][1]) >= 0 and int(r["cell"][1]) < Floorgen.ROWS
+			cells[key] = true
+		for z: String in Floorgen.ZONES:
+			var nz := (zones[z]["rooms"] as Array).size()
+			counts_ok = counts_ok and nz >= 6 and nz <= 8 and not (zones[z]["edge"] as Array).is_empty()
+		if not counts_ok:
+			bad_shape += 1
+		for c: Array in built["corridors"]:
+			var hits := 0
+			for q in n_rooms:
+				if _overlap(c, rects[q]):
+					hits += 1
+			if hits > 0:
+				bad_cross += 1
+		var reach := _rect_reach(rects, int((zones["north"]["edge"] as Array)[0]))
+		var ok := reach.size() == rects.size()
+		for z: String in Floorgen.ZONES:
+			for e: int in zones[z]["edge"]:
+				ok = ok and reach.has(e)
+		ok = ok and reach.has(int(built["portal"]["room"]))
+		for a: int in built["anchors"]:
+			ok = ok and reach.has(a)
+		if not ok:
+			bad_reach += 1
+			if bad_reach == 1:
+				print("      unreachable on floor seed %d" % k)
+	_eq(bad_shape, 0, "1,000 floors: four zones of 6 to 8 rooms, a centre of 5, an outer edge of 8, 37 to 45 rooms, one room a cell")
+	_eq(bad_cross, 0, "no corridor runs through a room")
+	_eq(bad_reach, 0, "every room, the portal and every rift anchor is reachable from every zone's edge rooms")
+	# The real grid, on a few seeds: a tile flood fill from a start reaches every room's centre.
+	for k in 3:
+		var sim := Sim.create(_bell_config([_bare("vanguard_b1")], 0))
+		if k > 0:
+			var cfg := _bell_config([_bare("vanguard_b1")], 0)
+			cfg["seed"] = _sha(["grid floor", str(k)])
+			sim = Sim.create(cfg)
+		var seen := _tile_flood(sim.grid, Grid.tile_of(sim.delvers[0].x), Grid.tile_of(sim.delvers[0].y))
+		var all_in := true
+		for r: Dictionary in sim.layout["rooms"]:
+			all_in = all_in and seen.has(sim.grid.key((int(r["x"]) + int(r["w"]) / 2) / Grid.TILE, (int(r["y"]) + int(r["h"]) / 2) / Grid.TILE))
+		_check(all_in, "floor %d: the grid's flood fill from the start reaches every room" % k)
+	var built := Floorgen.build(f, _sha(["floor", "0"]))
+	var lit_ok := true
+	for r: Dictionary in built["rooms"]:
+		lit_ok = lit_ok and bool(r["lit"]) == (String(r["zone"]) != "edge")
+	_check(lit_ok, "crystals light the zones and the centre; the outer edge is dark")
+	_eq(String(built["rooms"][int(built["portal"]["room"])]["role"]), "portal", "the portal is in the outer edge")
+	_eq(String(built["rooms"][int(built["portal"]["room"])]["zone"]), "edge", "beyond one zone")
+	_eq(String(built["rooms"][int(built["stele"])]["role"]), "stele", "the Stele chamber is the centre's middle")
+
+
+static func _overlap(a: Array, b: Array) -> bool:
+	return int(a[0]) < int(b[0]) + int(b[2]) and int(b[0]) < int(a[0]) + int(a[2]) \
+			and int(a[1]) < int(b[1]) + int(b[3]) and int(b[1]) < int(a[1]) + int(a[3])
+
+
+## True when two rectangles share an edge for at least one tile (or overlap).
+static func _rects_touch(a: Array, b: Array) -> bool:
+	var ax0 := int(a[0])
+	var ay0 := int(a[1])
+	var ax1 := ax0 + int(a[2])
+	var ay1 := ay0 + int(a[3])
+	var bx0 := int(b[0])
+	var by0 := int(b[1])
+	var bx1 := bx0 + int(b[2])
+	var by1 := by0 + int(b[3])
+	var x_meet := ax0 <= bx1 and bx0 <= ax1
+	var y_meet := ay0 <= by1 and by0 <= ay1
+	var x_span := mini(ax1, bx1) - maxi(ax0, bx0)
+	var y_span := mini(ay1, by1) - maxi(ay0, by0)
+	return x_meet and y_meet and (x_span > 0 or y_span > 0) and not (x_span <= 0 and y_span <= 0)
+
+
+static func _rect_reach(rects: Array, from: int) -> Dictionary:
+	var seen := {from: true}
+	var queue: Array[int] = [from]
+	while not queue.is_empty():
+		var at: int = queue.pop_front()
+		for k in rects.size():
+			if not seen.has(k) and _rects_touch(rects[at], rects[k]):
+				seen[k] = true
+				queue.append(k)
+	return seen
+
+
+static func _tile_flood(g: Grid, tx: int, ty: int) -> Dictionary:
+	var seen := {g.key(tx, ty): true}
+	var queue: Array[int] = [g.key(tx, ty)]
+	while not queue.is_empty():
+		var at: int = queue.pop_front()
+		var x := at % g.w
+		var y := at / g.w
+		for step: Array in [[0, -1], [1, 0], [0, 1], [-1, 0]]:
+			var nx: int = x + int(step[0])
+			var ny: int = y + int(step[1])
+			if not g.blocked(nx, ny) and not seen.has(g.key(nx, ny)):
+				seen[g.key(nx, ny)] = true
+				queue.append(g.key(nx, ny))
+	return seen
+
+
+## Starts (C12, Parties and Tether): a Tethered party in one edge room of slot 0's zone, within
+## 48 px; untethered, each in an edge room of its own zone; the same party draws the same room.
+func _test_floor_starts() -> void:
+	var sheets: Array = []
+	for zone: String in ["east", "west", "south"]:
+		var s := _bare("vanguard_b1")
+		s["zone"] = zone
+		s["asset"] = "leader_" + zone if sheets.is_empty() else "member_" + zone
+		sheets.append(s)
+	var sim := Sim.create(_bell_config(sheets, 0))
+	var room_of := func(sim_: Sim, d: Delver) -> Dictionary:
+		for r: Dictionary in sim_.layout["rooms"]:
+			if (d.x >> 16) >= int(r["x"]) and (d.x >> 16) < int(r["x"]) + int(r["w"]) and (d.y >> 16) >= int(r["y"]) and (d.y >> 16) < int(r["y"]) + int(r["h"]):
+				return r
+		return {}
+	var spread := 0
+	for a in sim.delvers:
+		for b in sim.delvers:
+			spread = maxi(spread, Geo.dist2_px(a.x, a.y, b.x, b.y))
+	_check(spread <= 48 * 48, "a Tethered party arrives within 48 px of each other")
+	var leader_room: Dictionary = room_of.call(sim, sim.delvers[0])
+	_eq(String(leader_room.get("zone", "")), "east", "in its leader's zone")
+	_check((sim.layout["zones"]["east"]["edge"] as Array).has(int(leader_room.get("id", -1))), "in one of its edge rooms")
+	var again := Sim.create(_bell_config(sheets, 0))
+	_eq([again.delvers[0].x, again.delvers[0].y], [sim.delvers[0].x, sim.delvers[0].y], "the same party draws the same start")
+	var cfg := _bell_config(sheets, 0)
+	cfg["tether"] = false
+	var loose := Sim.create(cfg)
+	var own := true
+	for d in loose.delvers:
+		var r: Dictionary = room_of.call(loose, d)
+		own = own and String(r.get("zone", "")) == String(sheets[d.slot]["zone"]) and (loose.layout["zones"][String(sheets[d.slot]["zone"])]["edge"] as Array).has(int(r.get("id", -1)))
+	_check(own, "without a Tether each member starts in an edge room of its own zone")
+	var no_pack := true
+	for m in sim.monsters:
+		var r: Dictionary = room_of.call(sim, sim.delvers[0])
+		no_pack = no_pack and m.pack != int(r.get("id", -2))
+	_check(no_pack, "an edge room holds no pack")
+
+
+## Packs (Monster Grades, Party Scaling): 4 or 6 points in a zone room (2 or 3 monsters solo), 6 or
+## 8 at the centre gates, none in edge rooms, the Stele chamber or the outer edge; each type scales
+## with the party; the zone's own family, the centre mixed.
+func _test_floor_packs() -> void:
+	var f := Content.floor_by_number(1)
+	var built := Floorgen.build(f, _sha(["packs"]))
+	var solo := Floorgen.packs(built, f, _sha(["packs"]), 1)
+	var trio := Floorgen.packs(built, f, _sha(["packs"]), 3)
+	var per_room := {}
+	for p: Dictionary in solo:
+		per_room[int(p["pack"])] = int(per_room.get(int(p["pack"]), 0)) + 1
+	var ok := true
+	var kinds_ok := true
+	for r: Dictionary in built["rooms"]:
+		var n := int(per_room.get(int(r["id"]), 0))
+		var z := String(r["zone"])
+		if z == "edge" or String(r["role"]) == "stele":
+			ok = ok and n == 0
+		elif z == "centre":
+			ok = ok and (n == 3 or n == 4)
+		elif (built["zones"][z]["edge"] as Array).has(int(r["id"])) or (f["zones"][z]["monsters"] as Array).is_empty():
+			ok = ok and n == 0
+		else:
+			ok = ok and (n == 2 or n == 3)
+	for p: Dictionary in solo:
+		var z := String(built["rooms"][int(p["pack"])]["zone"])
+		if z != "centre":
+			kinds_ok = kinds_ok and (f["zones"][z]["monsters"] as Array).has(String(p["kind"]))
+	_check(ok, "2 or 3 a zone room solo, 3 or 4 at a centre gate, none in edge rooms, the Stele chamber or the outer edge")
+	_check(kinds_ok, "each zone's packs are its own family")
+	_check(trio.size() > solo.size(), "a party of three meets bigger packs (%d against %d)" % [trio.size(), solo.size()])
+	_eq(Floorgen.packs(built, f, _sha(["packs"]), 1), solo, "the same floor always holds the same packs")
 
 
 func _test_taunt() -> void:

@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 14          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell)
+const SIM_VERSION := 15          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -82,6 +82,7 @@ var _rng: Array[Rng] = []        # index = stream id
 var _crit: Array[Rng] = []       # one critical-hit stream per party slot (Damage and Armour)
 var _next_id: int = FIRST_ENTITY_ID
 var _party_floor: PackedByteArray = PackedByteArray()   # child(party seed, "floor:<n>")
+var _floor_built: Dictionary = {}                      # Floorgen.build of a Bell descent's floor
 var _salt: PackedByteArray = PackedByteArray()         # this step's salt, empty when unsalted
 var _loot_salted: bool = false   # the loot stream was re-seeded in this salted step
 var _crit_salted: Array[bool] = []
@@ -112,7 +113,9 @@ static func create(config: Dictionary) -> Sim:
 	s.arena_h = int(arena.get("h", 288))
 	s.grid = Grid.from_rift(s.rift, s.arena_w, s.arena_h)
 	var starts: Array = s.rift.get("starts", [])
-	if s.rift.has("layout"):
+	if s.bell_descent():
+		starts = s._build_compass(party)
+	elif s.rift.has("layout"):
 		starts = s._build_floor(party.size())
 	elif s.rift.has("map"):
 		starts = s._build_map(party.size())
@@ -124,7 +127,9 @@ static func create(config: Dictionary) -> Sim:
 		d.y = int(start.get("y", 40)) << 16
 		s.delvers.append(d)
 	var players := s.delvers.size()
-	if s.rift.has("layout"):
+	if s.bell_descent():
+		s._fill_compass(players)
+	elif s.rift.has("layout"):
 		s._fill_rooms(players)
 	elif s.rift.has("map"):
 		s._fill_map(players)
@@ -153,11 +158,9 @@ static func create(config: Dictionary) -> Sim:
 
 
 ## A Bell descent (C1, C12). Sim tick k is Bell tick bell_offset + k, and the floor closes at
-## its close_tick. Layout and spawns come from the floor seed, so every party of the Bell walks
-## the same rooms and meets the same packs; loot, crit:<slot> and ai come from the party's own
-## child(party seed, "floor:<n>"). Until the whole floor is generated (T-049) a floor plays as
-## the zone of slot 0's sheet (a Tethered party), built as its `play` rift's room walk from
-## child(floor seed, "zone:<zone>").
+## its close_tick. Layout and spawns come from the floor seed's children (Floorgen), so every party
+## of the Bell walks the same rooms and meets the same packs; loot, crit:<slot> and ai come from
+## the party's own child(party seed, "floor:<n>").
 func _open_bell(config: Dictionary) -> void:
 	floor = config["floor"]
 	bell = config["bell"]
@@ -168,20 +171,67 @@ func _open_bell(config: Dictionary) -> void:
 	var f := Content.floor_by_number(floor)
 	close_tick = int(f["close_tick"])
 	next_close_tick = int(Content.floor_by_number(int(f.get("next", 0))).get("close_tick", 0))
-	rift = (Content.table("rifts").get(String(f.get("play", "")), {}) as Dictionary).duplicate(true)
-	rift["band"] = int(f.get("band", 1))
+	rift = {"kind": "floor", "floor": floor, "band": int(f.get("band", 1)), "number": 0}
 	rift_number = 0
 	time_limit = close_tick - bell_offset
-	var party: Array = config["party"]
-	var zone := String((party[0]["sheet"] as Dictionary).get("zone", "north"))
-	var zone_seed := Seeds.child(seed, "zone:" + zone)
-	_rng[Rng.STREAM_LAYOUT] = Rng.stream(zone_seed, Rng.STREAM_LAYOUT)
-	_rng[Rng.STREAM_SPAWNS] = Rng.stream(zone_seed, Rng.STREAM_SPAWNS)
+	for stream_id: int in [Rng.STREAM_LAYOUT, Rng.STREAM_SPAWNS]:
+		_rng[stream_id] = Rng.stream(seed, stream_id)
 	_party_floor = Seeds.party_floor_seed(party_seed, floor)
 	for stream_id: int in [Rng.STREAM_LOOT, Rng.STREAM_CRIT, Rng.STREAM_AI]:
 		_rng[stream_id] = Rng.stream(_party_floor, stream_id)
-	for slot in party.size():
+	for slot in (config["party"] as Array).size():
 		_crit.append(Rng.slot_stream(_party_floor, Rng.STREAM_CRIT, slot))
+
+
+## The whole floor (Floorgen): the grid, the read-only layout view and the party's starts.
+func _build_compass(party: Array) -> Array:
+	var f := Content.floor_by_number(floor)
+	_floor_built = Floorgen.build(f, seed)
+	var w_tiles := int(_floor_built["w"])
+	var h_tiles := int(_floor_built["h"])
+	arena_w = w_tiles * Grid.TILE
+	arena_h = h_tiles * Grid.TILE
+	var open: Array = []
+	var rooms_view: Array = []
+	for r: Dictionary in _floor_built["rooms"]:
+		open.append([int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])])
+		rooms_view.append({"id": int(r["id"]), "zone": String(r["zone"]), "cell": r["cell"], "role": String(r["role"]),
+				"lit": bool(r["lit"]), "x": int(r["x"]) * Grid.TILE, "y": int(r["y"]) * Grid.TILE,
+				"w": int(r["w"]) * Grid.TILE, "h": int(r["h"]) * Grid.TILE})
+	var corridors_view: Array = []
+	for k: Array in _floor_built["corridors"]:
+		open.append(k)
+		corridors_view.append([int(k[0]) * Grid.TILE, int(k[1]) * Grid.TILE, int(k[2]) * Grid.TILE, int(k[3]) * Grid.TILE])
+	grid = Grid.from_open(w_tiles, h_tiles, open)
+	var portal: Dictionary = _floor_built["portal"]
+	var zones_view := {}
+	for z: String in Floorgen.ZONES:
+		var info: Dictionary = _floor_built["zones"][z]
+		zones_view[z] = {"rooms": info["rooms"], "edge": info["edge"], "far": info["far"],
+				"crystal_points": 5 if z == String(portal["zone"]) else 3}
+	var anchors: Array = []
+	for id: int in _floor_built["anchors"]:
+		var at := Floorgen.room_centre(_floor_built["rooms"][id])
+		anchors.append({"room": id, "x": at[0], "y": at[1]})
+	var pat := Floorgen.room_centre(_floor_built["rooms"][int(portal["room"])])
+	var sat := Floorgen.room_centre(_floor_built["rooms"][int(_floor_built["stele"])])
+	layout = {"rooms": rooms_view, "corridors": corridors_view, "zones": zones_view, "anchors": anchors,
+			"portal": {"zone": String(portal["zone"]), "room": int(portal["room"]), "x": pat[0], "y": pat[1], "open": int(f.get("portal_open", 0)) == 1},
+			"stele": {"room": int(_floor_built["stele"]), "x": sat[0], "y": sat[1]}, "light": int(f.get("light", 160))}
+	var zones_of: Array = []
+	for member: Dictionary in party:
+		zones_of.append(String((member["sheet"] as Dictionary).get("zone", "north")))
+	var party_id := String((party[0]["sheet"] as Dictionary).get("asset", ""))
+	return Floorgen.starts(_floor_built, seed, party_id, zones_of, tether)
+
+
+## The floor's packs (Floorgen.packs), in room order.
+func _fill_compass(players: int) -> void:
+	for p: Dictionary in Floorgen.packs(_floor_built, Content.floor_by_number(floor), seed, players):
+		var m := Monster.spawn(_next_id, String(p["kind"]), int(p["x"]), int(p["y"]), players, "normal")
+		_next_id += 1
+		m.pack = int(p["pack"])
+		monsters.append(m)
 
 
 ## True for a Bell descent (C1), false for a rift run.
@@ -923,14 +973,14 @@ static func config_error(config: Dictionary) -> String:
 
 ## The Bell keys of a descent (C1, C12): a 32-byte party seed, a floor of floors.json, a bell id
 ## and a rift cooldown that fit a u32, an offset before the floor's close tick, and a Tethered
-## party (every party in M2; untethered starts arrive with the whole floor, T-049).
+## party flag (every party is Tethered in M2; an untethered party scatters to its own zones).
 static func _bell_error(config: Dictionary) -> String:
 	if not config["party_seed"] is PackedByteArray or (config["party_seed"] as PackedByteArray).size() != 32:
 		return "party_seed is not 32 bytes"
 	if not config["floor"] is int or Content.floor_by_number(config["floor"]).is_empty():
 		return "unknown floor " + str(config["floor"])
 	var f := Content.floor_by_number(config["floor"])
-	if not Content.table("rifts").has(String(f.get("play", ""))):
+	if String(f.get("generator", "")) != "compass_rose":
 		return "floor %d cannot be played yet" % int(config["floor"])
 	for key: String in ["bell", "rift_cooldown"]:
 		if not config[key] is int or int(config[key]) < 0 or int(config[key]) > 0xFFFFFFFF:
@@ -939,8 +989,6 @@ static func _bell_error(config: Dictionary) -> String:
 		return "bell_offset is not before the floor's close tick"
 	if not config["tether"] is bool:
 		return "tether is not a boolean"
-	if not bool(config["tether"]):
-		return "untethered parties are not played yet"
 	return ""
 
 
