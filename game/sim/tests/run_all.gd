@@ -5842,7 +5842,7 @@ static func _lord_run(writ: int) -> Sim:
 	Content.table("lords")["test_lord"] = {"number": 200, "monster": "test_lord", "name": "Test Lord", "floor": 1, "grade": 6, "interval": 1,
 		"phase": 0, "writ": 3000, "enrage": 600, "leash": 300, "tolls": {"slam": 15, "cap": 40},
 		"regalia": {"id": "test_regalia", "name": "Test Regalia", "slot": "trinket", "effects": [], "audit": {"offence": 0, "survival": 0}, "life": 600},
-		"lordstone": {"id": "lordstone_1", "floor": 1}}
+		"lordstone": {"id": "lordstone", "floor": 1}}
 	var sim := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1")], 0))
 	monsters["test_lord"]["place"] = {"x": (sim.delvers[0].x >> 16) + 60, "y": sim.delvers[0].y >> 16}
 	sim.monsters.clear()
@@ -5926,7 +5926,7 @@ func _test_lord_frame() -> void:
 	sim._hit_monster(sim.delvers[0], m, 100)
 	var xp := _of(sim.events, "xp").filter(func(e: Dictionary) -> bool: return String(e.get("why", "")) == "lord")
 	_eq(xp.size(), 2, "+15 to each delver within 240 px on a first kill")
-	var trophies: Array = sim.items.filter(func(it: ItemDrop) -> bool: return it.item == "test_regalia" or it.item == "lordstone_1")
+	var trophies: Array = sim.items.filter(func(it: ItemDrop) -> bool: return it.item == "test_regalia" or it.item == "lordstone")
 	_check(trophies.size() == 2 and trophies.all(func(it: ItemDrop) -> bool: return not it.seized), "a writ kill: regalia and lordstone, not seized")
 	_eq(sim.result()["lords"], [{"lord": "test_lord", "riseTick": 0, "killTick": sim.tick, "writ": true, "tolls": 40}], "the result's lords")
 	var poach := _lord_run(0)
@@ -5944,7 +5944,7 @@ func _test_lord_frame() -> void:
 ## stays the copy's own draw.
 func _test_keyed_opening() -> void:
 	var holder := _bare("vanguard_b1")
-	holder["items"].append({"id": "lordstone_1", "count": 1, "rift": "rimehollow", "asset": "StoneAsset"})
+	holder["items"].append({"id": "lordstone", "count": 1, "rift": "rimehollow", "asset": "StoneAsset"})
 	var barred := _bare("striker_b1")
 	barred["riftBells"] = {"rimehollow": EXAMPLE_BELL}
 	var sim := Sim.create(_bell_config([holder, barred], 0))
@@ -5965,7 +5965,7 @@ func _test_keyed_opening() -> void:
 	_check(keyed.size() == 1 and int(keyed[0]["opening"]) == 1 and sim.mouth_open and String(sim.opening["rift"]) == "rimehollow",
 			"30 ticks at an anchor open the lordstone's rift there, keyed opening 1")
 	_eq(sim.result()["opening"], drawn, "the result's opening stays the copy's own draw")
-	var stone: Array = (sim.result()["items"] as Array).filter(func(e: Dictionary) -> bool: return String(e["id"]) == "lordstone_1")
+	var stone: Array = (sim.result()["items"] as Array).filter(func(e: Dictionary) -> bool: return String(e["id"]) == "lordstone")
 	_check(stone.size() == 1 and int(stone[0]["holder"]) == -1 and String(stone[0]["asset"]) == "StoneAsset", "the lordstone is spent: C11 holder -1")
 	_channel(sim)
 	_eq([sim.rift_now, int(sim.rift_runs[0]["opening"]), sim.rift_runs[0]["keyed"]], [1, 1, "lordstone"], "the barred member goes in too: a keyed opening ignores riftBells")
@@ -5975,7 +5975,7 @@ func _test_keyed_opening() -> void:
 	_check(claim.size() == 1 and int(claim[0]["opening"]) == 1, "its claim names opening 1")
 	_eq(sim.result()["rifts"][0]["keyed"], "lordstone", "and rifts[] says keyed")
 	var other := _bare("vanguard_b1")
-	other["items"].append({"id": "lordstone_1", "count": 1, "rift": "training"})
+	other["items"].append({"id": "lordstone", "count": 1, "rift": "training"})
 	var s2 := Sim.create(_bell_config([other], 0))
 	s2.delvers[0].x = int(a["x"]) << 16
 	s2.delvers[0].y = int(a["y"]) << 16
@@ -6371,7 +6371,7 @@ func _test_chief_resim() -> void:
 	_check(Resim._forged_roll(bad, bs, "p").contains("warden_roll"), "a forged chief roll is refused")
 	_eq(Seeds.chief_draws(bs, 2, "p"), [Seeds.child(bs, "chief:2:p").decode_u32(0) % 100, Seeds.child(bs, "chief:2:p").decode_u32(4) % 100,
 			Seeds.child(bs, "chief:2:p").decode_u32(8) % 100], "the chief draws are bytes 0-4, 4-8, 8-12 mod 100")
-	_eq([int(Content.item("lordstone_1")["floor"]), String(Content.item("lordstone_1")["kind"])], [1, "lordstone"], "lordstone_1 names its floor")
+	_eq([int(Content.item("lordstone")["floor"]), String(Content.item("lordstone")["kind"])], [1, "lordstone"], "the lordstone names its floor")
 
 
 func _test_taunt() -> void:
