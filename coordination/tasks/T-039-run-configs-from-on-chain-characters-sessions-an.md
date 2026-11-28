@@ -2,9 +2,9 @@
 id: T-039
 title: "Run configs from on-chain characters: sessions and characters in rooms"
 lane: net
-status: blocked
-owner: "alex+codex"
-claimed: 2026-11-27 20:43 UTC
+status: in-progress
+owner: "Konstantine+claude (loan for Alex)"
+claimed: 2026-11-28 00:46 UTC
 touches: [server/src/net/rooms.ts, server/src/net/relay.ts, server/src/index.ts, server/test/net/]
 depends: [T-038, T-035]
 ---

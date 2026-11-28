@@ -2,9 +2,9 @@
 id: T-041
 title: "Headless bot client that plays a character with the reference pilot"
 lane: net
-status: blocked
-owner: "alex+claude"
-claimed: 2026-11-27 20:30 UTC
+status: in-progress
+owner: "Konstantine+claude (loan for Alex)"
+claimed: 2026-11-28 00:46 UTC
 touches: [game/net/bot_client.gd, server/src/net/bot_sign.ts, server/test/net/bot_sign.test.ts, server/test/net/bot_client.test.ts]
 depends: [T-029, T-039]
 ---
