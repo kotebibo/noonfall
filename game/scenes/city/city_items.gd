@@ -166,6 +166,9 @@ static func name_of(thing: Dictionary) -> String:
 	var id := String(thing.get("id", ""))
 	if is_piece(thing):
 		return piece_name(id, String(thing["pattern"]), int(thing["tier"]))
+	if id.is_empty() and thing.has("ref"):
+		# A piece whose row the city state does not carry (a find at the Guild, asked of net).
+		return "A good piece"
 	var kind := String(thing.get("kind", ""))
 	if kind == "relic":
 		return "№%d %s" % [int(thing.get("number", 0)), String(entry(id).get("name", id.capitalize()))]
@@ -333,3 +336,52 @@ static func bell_now() -> int:
 ## Seconds since the current Bell rang; the gate is open for its first 300.
 static func bell_seconds() -> int:
 	return int(Time.get_unix_time_from_system()) % 1800
+
+
+# ---------------------------------------------------------------- the city state's keys
+
+## The bound kit's stacks in the pack ({id: count}): never sold, listed or banked (C15 `bound`).
+## The city state does not carry `bound` (net asked to add it): until it does, the class's start
+## stacks (classes.json `start`, C7), at most what the pack holds, which is what the server keeps
+## as long as a descent has not spent them.
+static func bound_of(state: Dictionary, view: Dictionary) -> Dictionary:
+	if state.get("bound") is Dictionary:
+		return state["bound"]
+	var out := {}
+	var cls := Content.class_def(String(view.get("class", state.get("class", ""))))
+	for s: Dictionary in cls.get("start", []):
+		var id := String(s.get("id", ""))
+		var kind := String(entry(id).get("kind", ""))
+		if kind == "weapon" or kind == "armour" or id == "plain_clothes":
+			continue
+		var held := 0
+		for g: Variant in state.get("pack", []):
+			if g is Dictionary and String((g as Dictionary).get("id", "")) == id and not (g as Dictionary).has("ref"):
+				held += int((g as Dictionary).get("count", 1))
+		var n := mini(int(out.get(id, 0)) + int(s.get("count", 1)), held)
+		if n > 0:
+			out[id] = n
+	return out
+
+
+## The key a held thing goes by (C16): a good piece's `ref` ("g:<n>"), an item asset's address.
+static func key_of(g: Variant) -> String:
+	if g is String:
+		return g
+	if g is Dictionary:
+		return String((g as Dictionary).get("ref", (g as Dictionary).get("asset", "")))
+	return ""
+
+
+## A record id from a JSON answer as the path writes it: JSON numbers arrive as floats (1.0).
+static func id_text(v: Variant) -> String:
+	if v is float or v is int:
+		return str(int(v))
+	return str(v) if v != null else ""
+
+
+## A key as the held entry it names: {"ref"} for a good piece, {"asset"} for an item asset.
+static func held_of(key: String) -> Dictionary:
+	if key.is_empty():
+		return {}
+	return {"ref": key} if key.begins_with("g:") else {"asset": key}

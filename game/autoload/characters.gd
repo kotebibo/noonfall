@@ -12,6 +12,11 @@ extends Node
 ## trained and written the way C5 and C10 describe. Nothing it writes is on chain, and every
 ## screen showing its data says "OFFLINE MOCK" with mock_reason. `-- --mock` forces the mock,
 ## `-- --live` forces the live routes, and a `--fixture` (screenshots) implies the mock.
+##
+## Local play against a server on this machine (the city's live check, its screenshots):
+## `-- --wallet-key <base58> --session <token>` is live, as that wallet with a session the server
+## opened for it (game/scenes/city/tests/live_server.mts prints both). Reads need no signature, so
+## a desktop build sees that wallet's characters and city; anything to sign still needs a wallet.
 
 signal connected(public_key: String)
 signal disconnected()
@@ -58,7 +63,7 @@ func decide() -> void:
 	var live := false
 	if args.has("--mock") or args.has("--fixture"):
 		mock_reason = "asked for on the command line"
-	elif args.has("--live"):
+	elif args.has("--live") or args.has("--session"):
 		live = true
 	elif not Wallet.is_available():
 		mock_reason = "no wallet on this build" if OS.has_feature("web") else "no wallet on a desktop build"
@@ -99,6 +104,7 @@ func _set_mode(use_mock: bool, args: PackedStringArray) -> void:
 			mock.fixture(args[at + 1])
 	else:
 		mock_reason = ""
+		_local_session(args)
 		Wallet.connected.connect(func(key: String) -> void:
 			public_key = key
 			connected.emit(key))
@@ -111,6 +117,20 @@ func _set_mode(use_mock: bool, args: PackedStringArray) -> void:
 	_deciding = false
 	print("Characters: ", "OFFLINE MOCK (%s)" % mock_reason if use_mock else "live character routes")
 	mode_decided.emit(use_mock)
+
+
+## `--wallet-key <base58> --session <token>`: this wallet, signed in by a session the local server
+## opened for it. The Wallet autoload carries the session on every request (Api), so its fields are
+## set too.
+func _local_session(args: PackedStringArray) -> void:
+	var at := args.find("--session")
+	var key_at := args.find("--wallet-key")
+	if at < 0 or at + 1 >= args.size() or key_at < 0 or key_at + 1 >= args.size():
+		return
+	public_key = args[key_at + 1]
+	session = args[at + 1]
+	Wallet.public_key = public_key
+	Wallet.session = session
 
 
 ## The words every screen shows while the mock is in use.

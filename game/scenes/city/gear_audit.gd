@@ -16,6 +16,14 @@ const WORDS := {
 	"ERR_RELIC_TWICE": "one relic is worn twice",
 	"ERR_RELIC_BUDGET": "the relics' audit is over the band's allowance",
 	"ERR_TIER": "a piece is above the band's tier",
+	"ERR_TWO_IN_SLOT": "two things are worn in one slot",
+	"ERR_BUTTON": "an item button holds what cannot go on one",
+	"ERR_PATTERN": "a piece has a pattern its slot does not make",
+	"ERR_ASSET": "an asset is named on what cannot be one",
+	"ERR_BASE": "the sheet holds less than its dealt points",
+	"ERR_TRAINING": "the sheet holds more training than its level gives",
+	"ERR_ESSENCE": "an essence's line does not fit its grade",
+	"ERR_TOTAL": "the sheet's total is over its budget",
 }
 
 
@@ -88,7 +96,7 @@ static func check(worn: Dictionary, band: int, _level: int, pool: bool = false, 
 	out["code"] = code
 	var budget := sim_budget()
 	if budget != null and not sheet.is_empty():
-		out["code"] = _sim_code(budget.call("audit", sheet))
+		out["code"] = _sim_code(budget.call("audit", sheet, band))
 		out["source"] = "sim"
 	out["why"] = String(WORDS.get(String(out["code"]), String(out["code"]).to_lower().replace("_", " ")))
 	return out
