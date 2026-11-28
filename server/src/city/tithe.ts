@@ -261,11 +261,12 @@ export class Tithes {
     const paid = (this.#city.db.prepare("SELECT year, amount, bell, tx FROM tithe_years WHERE asset = ? AND deferred = 0 ORDER BY year").all(row.asset) as { year: number; amount: number; bell: number; tx: string | null }[]).map((p) => ({ year: p.year, amount: p.amount, bell: p.bell, tx: p.tx }));
     return {
       year: yearOf(row.bells),
+      owedYear: next,
       bellsEntered: row.bells,
       dueAt: TITHE_BELLS * next,
       bellsLeft: Math.max(0, TITHE_BELLS * next - row.bells),
       rate: rules.rate,
-      amount: titheFor(next, row.race) + t.deferred_amount,
+      amount: t.debt_year ? t.debt_base : titheFor(next, row.race) + t.deferred_amount,
       deferralsLeft: Math.max(0, rules.deferrals - t.deferrals),
       deferred: t.deferred_year ? { year: t.deferred_year, amount: t.deferred_amount } : null,
       deferring: t.defer_next,

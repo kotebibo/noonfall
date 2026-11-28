@@ -2,7 +2,7 @@
 id: T-093
 title: "The item registry: finds, wear and repairs, salvage and owed mints"
 lane: net
-status: review
+status: done
 owner: "Konstantine+claude (loan for Alex)"
 claimed: 2026-11-28 04:41 UTC
 touches: [server/src/city/items.ts, server/src/city/forge.ts, server/src/city/migrations/, server/test/city/]
@@ -37,3 +37,4 @@ Milestone M3. Design: Wear and Repair, Item Assets, Equipment Tiers.
 - Waits on: sim T-085 (relics.json, rifts.json relics, Sim and nfl.gd accepting kind 4), T-086 (C11 M3 items and goods);
   chain T-095/T-096 (ItemOut in record_descent, the events from the indexer, purseLamports, ownerBurnTx).
 - 2026-11-28 04:54 UTC: registry, item actions, owed mints, repairs, salvage, onItemEvent, relic_pick; server 388/388, sim passed
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #51, #52); every definition-of-done box is checked and covered by the server suite. Its 'waits on' items are other lanes' open tasks (sim's are merged; chain T-095 to T-099).

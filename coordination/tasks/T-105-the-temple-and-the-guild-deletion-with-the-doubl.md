@@ -2,7 +2,7 @@
 id: T-105
 title: "The temple and the Guild: deletion with the double ask, curse cures, the grade card, the Tether and the party board"
 lane: client
-status: review
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 04:37 UTC
 touches: [game/scenes/city/, game/scenes/lobby/]
@@ -27,3 +27,4 @@ Built on the stand-in, ready for review: `temple_panel.gd` (the essences as sock
 
 Waits on: net T-091 (temple delete and cure, `GET guild/grade`, `POST /api/rooms/:code/tether`, and `tether` in the lobby frame, which `LockstepClient` must keep as a field for the lobby to show it: asked of net); chain T-098 (`deleteEssence`, `cureCurses`).
 - 2026-11-28 04:38 UTC: On the stand-in: temple, Guild desk with the Tether and party board, grade card, lobby Tether; waits on net T-091 and chain T-098
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #53); the Tether and the temple's refusals pass live. The deletion end to end waits only on chain T-098's deleteEssence (noted there; tools/test-city-live.cmd lists it as waiting).

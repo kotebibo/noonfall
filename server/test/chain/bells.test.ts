@@ -102,6 +102,23 @@ test("both hooks are idempotent: a retry answers with the signature already on c
   await commitBell(B + 1, Buffer.alloc(32, 3));
 });
 
+test("concurrent Bell requests with different payloads receive their own results", async () => {
+  const w = world();
+  const different = Buffer.alloc(32, 1);
+  w.fake.clock = ringTs(B) - 10;
+  await Promise.all([
+    commitBell(B, COMMITMENT),
+    assert.rejects(commitBell(B, different), refusedWith(409, /another commitment/)),
+  ]);
+
+  w.fake.clock = revealTs(B);
+  await Promise.all([
+    assert.rejects(revealBell(B, different), refusedWith(400, /BellSeedMismatch/)),
+    revealBell(B, SEED),
+  ]);
+  assert.deepEqual(w.fake.history.map((entry) => entry.instructions), [["commit_bell"], ["reveal_bell"]]);
+});
+
 test("refusals: a late commit, another commitment, an early or wrong reveal, a reveal with nothing committed", async () => {
   const w = world();
   w.fake.clock = ringTs(B);

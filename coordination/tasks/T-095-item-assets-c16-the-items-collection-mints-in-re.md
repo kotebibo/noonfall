@@ -21,3 +21,4 @@ Meets C10 and C16. One Noonfall items collection with the Config PDA as update a
 ## Notes
 
 Milestone M3. Design: Item Assets, Trade Fee. Owner: who pays item rent (the notes chose the purse).
+- Review sweep (lead), left from T-037 when it closed: PR #90 now forwards the verified ring (CR-009's one mintable item) from onRunVerified; funding the holder's purse and every other asset kind of items.json are this task's. PR #89 narrowed the program test to CR-009's relic (cr009_mintable_items_match_relic_data); widen it with the kinds.

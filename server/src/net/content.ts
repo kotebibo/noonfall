@@ -41,13 +41,14 @@ export interface RiftInfo {
   number: number;
   kind: "training" | "floor" | "sealed";
   timeLimit: number;
+  band: number;
 }
 
 /** The rift by its numeric id, or undefined. A sealed rift gives the relay a spoils window to tail. */
 export function riftByNumber(number: number): RiftInfo | undefined {
   for (const rift of Object.values(table("rifts"))) {
     if (Number(rift.number) === number) {
-      return { number, kind: String(rift.kind ?? "training") as RiftInfo["kind"], timeLimit: Number(rift.time_limit) };
+      return { number, kind: String(rift.kind ?? "training") as RiftInfo["kind"], timeLimit: Number(rift.time_limit), band: Number(rift.band ?? 0) };
     }
   }
   return undefined;
@@ -62,12 +63,14 @@ export interface RiftEntry {
   floor: number;
   /** Its weight in the opening draw; 0 or absent for a rift that never opens by quake. */
   weight: number;
+  offering: boolean;
+  mapped: boolean;
 }
 
 /** Every rift of rifts.json, in ascending number. */
 export function rifts(): RiftEntry[] {
   return Object.entries(table("rifts"))
-    .map(([id, rift]) => ({ id, number: Number(rift.number), kind: String(rift.kind ?? ""), floor: Number(rift.floor ?? 0), weight: Number(rift.weight ?? 0) }))
+    .map(([id, rift]) => ({ id, number: Number(rift.number), kind: String(rift.kind ?? ""), floor: Number(rift.floor ?? 0), weight: Number(rift.weight ?? 0), offering: Number(rift.offering ?? 0) === 1, mapped: Object.hasOwn(rift, "map") }))
     .sort((a, b) => a.number - b.number);
 }
 

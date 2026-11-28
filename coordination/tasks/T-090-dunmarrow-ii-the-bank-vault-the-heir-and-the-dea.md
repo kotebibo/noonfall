@@ -2,7 +2,7 @@
 id: T-090
 title: "Dunmarrow II: the bank vault, the heir and the death duty"
 lane: net
-status: review
+status: done
 owner: "Konstantine+claude (loan for Alex)"
 claimed: 2026-11-28 04:36 UTC
 touches: [server/src/city/bank.ts, server/src/city/estate.ts, server/src/city/migrations/, server/test/city/]
@@ -36,3 +36,4 @@ Milestone M3. Design: Death and Inheritance, City Facilities. Owner: may the hei
 - Waits on: chain T-099 (the view's heir; HEIRS_ANY_WALLET is the chain's heir route), T-096 (Guild custody, releaseItem,
   burnItem), T-098 (onCharacterDied from the indexer). The finds' rows come from settleRun's item actions in T-093.
 - 2026-11-28 04:41 UTC: bank, estate, finds, duty, forfeit, onCharacterDied; server 381/381
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #51, #52); every definition-of-done box is checked and covered by the server suite. Its 'waits on' items are other lanes' open tasks (sim's are merged; chain T-095 to T-099).

@@ -30,6 +30,7 @@ test("the city state issues the class start once: the weapon and clothes worn, t
   assert.deepEqual(state.body.worn, { weapon: { id: "axe_shield" }, body: { id: "plain_clothes" } });
   assert.deepEqual(state.body.pack, [{ id: "ration", count: 2 }, { id: "torch", count: 1 }]);
   assert.deepEqual(state.body.vault, { slots: 30, goods: [] });
+  assert.deepEqual(state.body.bound, { torch: 1, ration: 2 });
   assert.equal(state.body.balance, 0);
   assert.equal(state.body.board, 400);
   assert.equal((await call(t, "GET", "/api/characters/nobody/city")).status, 404);
@@ -136,7 +137,7 @@ test("the Assay House buys a tier-1 find at half list and resells it at list; ap
   assert.equal(sold.body.paid, 180, "3 units × 120 at half list");
   assert.ok(!(sold.body.pack as { ref?: string }[]).some((h) => h.ref === find.key));
   const stock = await call(t, "GET", "/api/city/assay");
-  assert.deepEqual(stock.body, [{ ref: find.key, id: "body", count: 1, price: 360 }]);
+  assert.deepEqual(stock.body, [{ ref: find.key, id: "body", count: 1, price: 360, piece: { id: "body", pattern: "mail", tier: 1, wear: 210, durability: 300, repairs: 0, heirloom: false, appraised: true } }]);
   assert.equal((await post(t, "/api/characters/finder/sell", { id: "ration", count: 2 }, W)).body.error, "bound", "the start's rations are bound");
   const sales = t.app.ledger.entries("finder").map((e) => [e.name, e.class, e.delta]);
   assert.deepEqual(sales.slice(0, 3), [["assay", "faucet", 180], ["search", "sink", -38], ["appraisal", "sink", -3750]]);
@@ -170,8 +171,7 @@ test("smithies sell tier-1 and tier-2 pieces as goods; a piece can be worn and i
   const wrong = await call(t, "PUT", "/api/characters/smith/loadout", { worn: { head: { ref } }, pack: [{ id: "torch", count: 1 }, { id: "ration", count: 2 }] }, W);
   assert.deepEqual([wrong.status, wrong.body.error, wrong.body.code], [409, "audit", "ERR_SLOT"]);
   // A pool attempt carries the worn pieces and only its rift's issue.
-  const pool = await loadoutOf("smith", { pool: "rimehollow" });
-  assert.deepEqual(pool.items.map((i) => i.id), ["axe_shield", "body"]);
+  await assert.rejects(loadoutOf("smith", { pool: "rimehollow" }), (err: { code?: string; extra?: { code?: string } }) => err.code === "audit" && err.extra?.code === "ERR_GEAR");
 });
 
 test("GET /api/city/prices: the stalls' list prices, the services with their modifiers' base, and the announced changes", async () => {
@@ -271,9 +271,37 @@ test("the audit's structural rules of C9 M3: a slot its entry cannot fill, two i
   assert.equal(structuralAudit([{ id: "rimeseal_ring", count: 1, slot: "trinket1" }, { id: "rimeseal_ring", count: 1, slot: "trinket2" }]), "ERR_RELIC_TWICE");
 });
 
-test("the audit port matches docs/vectors/audit.json", async (ctx) => {
-  const { audit, auditVectors } = await import("../../src/city/audit.ts");
+test("the structural audit matches docs/vectors/audit.json", async () => {
+  const { structuralAudit, auditVectors } = await import("../../src/city/audit.ts");
   const vectors = auditVectors();
-  if (!vectors) return ctx.skip("docs/vectors/audit.json arrives with sim's T-084 (Budget.audit)");
-  for (const c of vectors.cases) assert.equal(audit(c.sheet.items, c.band ?? 1), c.code);
+  assert.ok(vectors);
+  for (const c of vectors.cases) assert.equal(structuralAudit(c.sheet.items), c.code);
+});
+
+
+test("a loadout over the gear score is refused by the audit", async () => {
+  const { readFileSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { config } = await import("../../src/config.ts");
+  const { clearCatalog } = await import("../../src/city/catalog.ts");
+  const path = join(config.gameDir, "data", "items.json");
+  const original = readFileSync(path, "utf8");
+  const items = JSON.parse(original);
+  items.body.patterns.mail.line = { BON: 7 };
+  writeFileSync(path, JSON.stringify(items));
+  clearCatalog();
+  try {
+    t.characters.set("over-budget", character("over-budget", W));
+    fund("over-budget", 10_000);
+    const bought = await post(t, "/api/characters/over-budget/buy", { id: "body", pattern: "mail", tier: 1 }, W);
+    assert.equal(bought.status, 200, JSON.stringify(bought.body));
+    const worn = await call(t, "PUT", "/api/characters/over-budget/loadout", {
+      worn: { body: { ref: bought.body.ref } },
+      pack: [{ id: "torch", count: 1 }, { id: "ration", count: 2 }],
+    }, W);
+    assert.deepEqual([worn.status, worn.body.error, worn.body.code], [409, "audit", "ERR_GEAR"]);
+  } finally {
+    writeFileSync(path, original);
+    clearCatalog();
+  }
 });

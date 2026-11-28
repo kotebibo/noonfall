@@ -2,7 +2,7 @@
 id: T-018
 title: "Pools on devnet from the server: create_pool, entries with character accounts, post_clear, pay_out, close_pool, settlement"
 lane: chain
-status: review
+status: done
 owner: "nutsa"
 claimed: 2026-11-28 00:39 UTC
 touches: [server/src/chain/, server/test/chain/]
@@ -28,3 +28,4 @@ Meets C5 (pool routes) and C6. The server signs with the authority keypair and d
 - 2026-11-28 00:46 UTC: PR #27 passes the local pool hooks and settlement tests. Live relay pool attribution remains gated by CR-004: main does not pass the room pool ID to beginDescent or run metadata. Net has the handoff. The devnet acceptance test is deferred.
 - 2026-11-28 00:51 UTC: After fetching 3113005, confirmed that lead/m1-local-e2e already has the net CR-004 implementation at 109d7ec. Reuse it after net review and integrate with the updated CR-007 builders. The lead local demonstration used the fake and the earlier IDL. Devnet remains deferred.
 - 2026-11-28 03:00 UTC: Konstantine+claude (integration for Nutsa): code on main with PR #27 (c13796f); server 284/284 on main. Stays in review: its DoD is a devnet run, and Nutsa's notes say devnet acceptance is deferred by the owner.
+- 2026-11-28 19:21 UTC: Review sweep (lead): code on main (PR #27); pool-lifecycle.ts --fake runs a pool to an exact-sum close and settles twice paying nobody twice. Only the devnet run is left: moved to T-011's deploy acceptance.
