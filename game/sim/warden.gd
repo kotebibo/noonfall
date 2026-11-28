@@ -17,8 +17,11 @@ static func step(sim: Sim, m: Monster) -> void:
 	if not m.w_started:
 		if sim.first_in < 0 and sim.rift.has("map"):
 			return                   # the fight clock starts when the first delver enters
+		if String(m.def.get("wakes", "")) == "seal" and sim.seal_tick < 0:
+			return                   # Grusk stands frozen in the ice until the seal
 		m.w_started = true
 		m.w_act = -1
+	_rimeblood(sim, m)
 	if m.w_roar > 0:
 		_roar_tick(sim, m)
 		return
@@ -139,6 +142,32 @@ static func _begin(sim: Sim, m: Monster, mv: Dictionary) -> void:
 			m.lock_y = m.y
 			m.state = Monster.ST_WINDUP
 			_warn(sim, m, mv, "ring")
+		"smother":
+			# On the burning brazier nearest him within `within` px; with none, on himself.
+			m.l_target = -1
+			m.lock_x = m.x
+			m.lock_y = m.y
+			var best := -1
+			for k in sim.braziers.size():
+				var z: Brazier = sim.braziers[k]
+				var d2 := Geo.dist2_px(m.x, m.y, z.x(), z.y())
+				if z.lit() and d2 <= int(mv.get("within", 96)) * int(mv.get("within", 96)) and (best < 0 or d2 < Geo.dist2_px(m.x, m.y, sim.braziers[best].x(), sim.braziers[best].y())):
+					best = k
+			if best >= 0:
+				m.l_target = best
+				m.lock_x = sim.braziers[best].x()
+				m.lock_y = sim.braziers[best].y()
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "circle")
+		"floe":
+			var t := pick(sim, m, String(mv.get("target", "farthest")))
+			m.lock_x = sim.delvers[t].x if t >= 0 else m.x
+			m.lock_y = sim.delvers[t].y if t >= 0 else m.y
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "circle")
+		"deep_cold":
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "all")
 		"oath":
 			m.lock_x = m.x
 			m.lock_y = m.y
@@ -177,8 +206,9 @@ static func _tick_move(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 		"cone":
 			if offset == telegraph:
 				for d in sim.delvers:
-					if d.alive() and Geo.in_arc(m.lock_x, m.lock_y, m.aim, d.x, d.y, int(mv.get("range", 72)), int(mv.get("arc", 32))):
-						sim.warden_hits(d, m, mv)
+					if d.alive() and Geo.in_arc(m.lock_x, m.lock_y, m.aim, d.x, d.y, int(mv.get("range", 72)), int(mv.get("arc", 32))) \
+							and (int(mv.get("shadow", 0)) == 0 or sim.grid.clear_line(m.lock_x, m.lock_y, d.x, d.y)):
+						sim.warden_hits(d, m, mv)     # a pillar shadows Rime Breath
 				m.state = Monster.ST_RECOVER
 		"charge":
 			# A tracking line (Perjury Lunge) follows its mark until `track` ticks before the dash.
@@ -203,6 +233,44 @@ static func _tick_move(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 		"howl":
 			if offset == telegraph:
 				sim.howl(m, mv)
+				m.state = Monster.ST_RECOVER
+		"smother":
+			if offset == telegraph:
+				var r := int(mv.get("radius", 40)) if m.l_target >= 0 else int(mv.get("self_radius", 48))
+				for d in sim.delvers:
+					if d.alive() and Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y) <= r * r:
+						sim.warden_hits(d, m, mv)
+				if m.l_target >= 0:
+					var z: Brazier = sim.braziers[m.l_target]
+					z.smother(int(sim.device("brazier").get("spent", 900)))
+					sim.emit({"type": "smother", "monster": m.id, "brazier": z.name})
+					var sp: Dictionary = mv.get("splash", {})
+					for d in sim.delvers:
+						var d2 := Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y)
+						if d.alive() and d2 > int(sp.get("inner", 40)) * int(sp.get("inner", 40)) and d2 <= int(sp.get("outer", 72)) * int(sp.get("outer", 72)):
+							sim.warden_hits(d, m, {"damage": int(sp.get("damage", 16)), "type": String(sp.get("type", "cold")), "hit": "light"})
+				m.state = Monster.ST_RECOVER
+		"floe":
+			if offset == telegraph:
+				var r := int(mv.get("radius", 40))
+				for d in sim.delvers:
+					if d.alive() and Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y) <= r * r:
+						sim.warden_hits(d, m, mv)
+				m.state = Monster.ST_RECOVER
+		"deep_cold":
+			if offset == telegraph:
+				# Deep Cold: +450 stacks to each delver farther than 64 px from every burning brazier.
+				var heat := int(mv.get("heat_px", 64))
+				var cold := sim.hypothermia()
+				for d in sim.delvers:
+					if not d.alive():
+						continue
+					var warm := false
+					for z in sim.braziers:
+						if z.lit() and Geo.dist2_px(d.x, d.y, z.x(), z.y()) <= heat * heat:
+							warm = true
+					if not warm:
+						d.cold = mini(int(cold.get("max", 1200)), d.cold + int(mv.get("stacks", 450)))
 				m.state = Monster.ST_RECOVER
 		"ring":
 			if offset == telegraph:
@@ -264,6 +332,25 @@ static func _oath_tick(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 			if d.alive():
 				sim._lose_hp(d, int(mv.get("damage", 16)), m.id, m.kind, true, {"dtype": String(mv.get("type", "dark")), "class": "oath"})
 				sim.forsworn_add(d, 1)
+
+
+## Rimeblood (Boss - Grusk the Unthawed): every 60 ticks he regains 1% of his maximum health unless he
+## is Thawing (his centre within 64 px of a burning brazier, or fire taken in the last 150 ticks), never
+## above the top of his phase.
+static func _rimeblood(sim: Sim, m: Monster) -> void:
+	var rb := m.trait_def("rimeblood")
+	if rb.is_empty() or not m.w_started or sim.tick % int(rb.get("every", 60)) != 0:
+		return
+	if sim.tick - m.fire_at < int(rb.get("fire_stop", 150)):
+		return
+	var heat := int(rb.get("heat_px", 64))
+	for z in sim.braziers:
+		if z.lit() and Geo.dist2_px(m.x, m.y, z.x(), z.y()) <= heat * heat:
+			return
+	var top := m.max_hp * int(_phase(m).get("from_pct", 100)) / 100
+	if m.hp < top:
+		m.hp = mini(top, m.hp + m.max_hp * int(rb.get("pct", 1)) / 100)
+		sim.emit({"type": "rimeblood", "monster": m.id, "hp": m.hp})
 
 
 ## In the Oath's break window: true, and the channel tick, when the move under way is an Oath with

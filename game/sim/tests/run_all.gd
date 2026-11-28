@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "331a58e5777775c1df2db7c4faab3042ccade0aed716c7a4da04b3329cb546ba"
+const GOLDEN_HASH := "d886f093ffd645ce5fb101eae98745cf374be01cc75fe50ab8c367c5563e288c"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -2303,7 +2303,7 @@ func _test_hoarfang_health() -> void:
 			ids.append("vanguard_b1")
 		_eq(_warden(_rime(ids, 70)).max_hp, want[players - 1], "Hoarfang for %d" % players)
 	var h := Content.monster("hoarfang")
-	_eq([int(h["radius"]), int(h["speed"]) / 30], [16, 2], "body radius 16, walks 2 px a tick")
+	_eq([int(h["radius"]), int(h["speed"]) / 30], [31, 2], "body radius 31 (the 128 px redraw, from 16), walks 2 px a tick")
 	_eq(int(h["moves"]["charge"]["speed"]), 8, "charges 8 px a tick")
 
 
@@ -2925,7 +2925,7 @@ func _test_margin_hits() -> void:
 	var b := Margin.band(1)
 	_eq([int(b["heavy"]), int(b["entry_level"]), int(b["level_cap"]), int(b["best_grade"])], [52, 2, 3, 7], "band I: heavy 52, levels 2 to 3, essences to grade 7")
 	_eq(Margin.legal_essences(b), ["burrow_gnome", "cairn_golem", "charnel_golem", "goblin", "goblin_slinger", "gravefiend", "hollow_mail", "mimic",
-			"orc_shaman", "ossuary_knight", "razorhound", "saurian_scout", "slime", "yeti"] as Array[String], "band I: every essence of grade 9 to 7; Hoarfang's rates 6: band II")
+			"orc_shaman", "ossuary_knight", "razorhound", "rimefox", "saurian_scout", "slime", "yeti"] as Array[String], "band I: every essence of grade 9 to 7; Hoarfang's rates 6: band II")
 	_eq(Margin.classes(), ["caster", "mender", "ranger", "striker", "vanguard"] as Array[String], "the test set covers all five classes")
 	for cls in Margin.classes():
 		var id := "%s_b1" % cls
@@ -6292,7 +6292,87 @@ func _test_halrec() -> void:
 	_eq(w.aim, locked, "12 ticks before the dash it locks")
 	# The Shackle Ring strikes 40 to 104 px round him (phase 2).
 	var ring: Dictionary = w.def["moves"]["shackle_ring"]
-	_eq([int(ring["inner"]), int(ring["outer"]), int(ring["telegraph"]), int(w.def["roar"]["ticks"])], [40, 104, 24, 45], "the Ring: 40 to 104 px, 24 ticks; a 45-tick kneel between phases")
+	_eq([int(ring["inner"]), int(ring["outer"]), int(ring["telegraph"]), int(w.def["roar"]["ticks"])], [43, 107, 24, 45],
+			"the Ring: 40 to 104 px from his old body, 43 to 107 from his new radius 19; 24 ticks; a 45-tick kneel between phases")
+
+
+## Grusk the Unthawed (Boss - Grusk the Unthawed): the Rimehollow's variant on a draw below 10 when it
+## opens on a Bell (never sealed); Rimeblood heals 1% every 60 ticks unless he is Thawing (within 64 px
+## of a burning brazier, or fire in the last 150 ticks), never above his phase's top; Smother leaves its
+## brazier spent; and the Rimefox and Troll essences in the audit.
+func _test_grusk() -> void:
+	var v: Dictionary = Content.table("rifts")["rimehollow"]["variant"]
+	_eq([String(v["kind"]), int(v["chance"])], ["grusk", 10], "the Rimehollow's variant is Grusk at 10 in 100")
+	v["chance"] = 100
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1")], 7000))
+	sim.step(SimInput.neutral_row(2))
+	_channel(sim)
+	v["chance"] = 10
+	var w: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	_eq([w.kind, w.max_hp, w.affinity("fire"), w.affinity("cold"), w.affinity("slashing")], ["grusk", 3300 * 180 / 100, 150, 50, 100], "drawn, Grusk holds the hall")
+	_check(not w.w_started, "frozen in the ice until the seal")
+	var pool := Sim.create({"seed": _seed(5), "rift": RIME, "party": _party(["vanguard_b1"] as Array[String])})
+	_check(pool.monsters.any(func(m: Monster) -> bool: return m.kind == "hoarfang"), "a sealed rift never draws the variant")
+	w.w_started = true
+	w.hp = w.max_hp - 500
+	for z in sim.braziers:
+		z.state = Brazier.UNLIT
+	sim.tick = 6000
+	var hp := w.hp
+	Warden._rimeblood(sim, w)
+	_eq(w.hp - hp, w.max_hp / 100, "cold, Rimeblood regains 1% of his maximum")
+	sim.tick += 60
+	w.fire_at = sim.tick - 10
+	hp = w.hp
+	Warden._rimeblood(sim, w)
+	_eq(w.hp, hp, "fire in the last 150 ticks: Thawing")
+	w.fire_at = -100000
+	var z: Brazier = sim.braziers[0]
+	z.light(1800)
+	w.x = z.x()
+	w.y = z.y()
+	sim.tick += 60
+	Warden._rimeblood(sim, w)
+	_eq(w.hp, hp, "beside a burning brazier: Thawing")
+	z.state = Brazier.UNLIT
+	w.hp = w.max_hp - 5
+	sim.tick += 60
+	Warden._rimeblood(sim, w)
+	_eq(w.hp, w.max_hp, "never above his phase's top")
+	# Smother: the burning brazier nearest him within 96 px goes out and is spent 900 ticks.
+	z.light(1800)
+	w.x = z.x() + (40 << 16)
+	var smother := Warden._move(w, "smother")
+	Warden._begin(sim, w, smother)
+	_eq(w.l_target, 0, "Smother takes the burning brazier within 96 px")
+	Warden._tick_move(sim, w, smother, int(smother["telegraph"]))
+	_eq([z.state, z.ticks_left], [Brazier.SPENT, 900], "and leaves it spent for 900 ticks")
+	# The essences.
+	_eq(String(Content.monster("rimefox")["essence"]), "rimefox", "the Rimefox drops Rimefox Essence")
+	var fox := _bare("striker_b1")
+	fox["essences"] = [{"slot": 0, "id": "rimefox", "colour": "white", "grade": 7}]
+	fox["level"] = 2
+	_eq(Budget.audit(fox, 1), "", "Rimefox Essence nets 100 bp")
+	_eq(String(Content.monster("grusk")["essence"]), "troll", "Grusk's roll gives a normal Troll Essence")
+	_check(not Margin.legal_essences(Margin.band(1)).has("troll"), "a grade-5 Troll Essence rates band II")
+
+
+## A chief's roll (C13 M4): a warden_roll with rift 32,768 + floor is checked against
+## child(bell seed, "chief:<floor>:<party>"), and its relic_pick against the same draws.
+func _test_chief_resim() -> void:
+	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
+	var d := Seeds.chief_draws(bs, 2, "p")
+	var roll := PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 0, 0, 0, d[0], d[1], d[2]])
+	roll.encode_u16(2, Seeds.CHIEF_RIFT + 2)
+	var pick := PackedByteArray([Sim.STAMP_RELIC_PICK, 6, 0, 0, 0, 0, 0, 0])
+	pick.encode_u32(2, Seeds.chief_pick(bs, 2, "p"))
+	_eq(Resim._forged_roll(roll + pick, bs, "p"), "", "a chief's roll and pick from chief:<floor>:<party> pass")
+	var bad := roll.duplicate()
+	bad[5] = (d[0] + 1) % 100
+	_check(Resim._forged_roll(bad, bs, "p").contains("warden_roll"), "a forged chief roll is refused")
+	_eq(Seeds.chief_draws(bs, 2, "p"), [Seeds.child(bs, "chief:2:p").decode_u32(0) % 100, Seeds.child(bs, "chief:2:p").decode_u32(4) % 100,
+			Seeds.child(bs, "chief:2:p").decode_u32(8) % 100], "the chief draws are bytes 0-4, 4-8, 8-12 mod 100")
+	_eq([int(Content.item("lordstone")["floor"]), String(Content.item("lordstone")["kind"])], [1, "lordstone"], "the lordstone names its floor")
 
 
 func _test_taunt() -> void:

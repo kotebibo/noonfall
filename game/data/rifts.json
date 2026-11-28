@@ -358,7 +358,13 @@
         "relic": "rimeseal_ring",
         "weight": 100
       }
-    ]
+    ],
+    "variant": {
+      "kind": "grusk",
+      "chance": 10,
+      "tell": "",
+      "band": 1
+    }
   },
   "sanguine_bastion": {
     "number": 3,

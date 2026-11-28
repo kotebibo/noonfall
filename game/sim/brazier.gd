@@ -38,6 +38,14 @@ func light(burn: int) -> void:
 	channel_ticks = 0
 
 
+## Smothered (Grusk): put out at once and spent for `spent` ticks.
+func smother(spent: int) -> void:
+	state = SPENT
+	ticks_left = spent
+	channel_slot = -1
+	channel_ticks = 0
+
+
 func write_state(w: StateWriter) -> void:
 	w.i(id)
 	w.i(state)

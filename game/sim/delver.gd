@@ -186,6 +186,11 @@ var wear_start: Dictionary = {}  # sheet index -> durability at the start (C11 w
 var _relics: Dictionary = {}     # effect -> the worn relic's entry, faded, none broken (recompute)
 var open_chest: int = -1         # the chest being opened (its entity id), or -1
 var open_ticks: int = 0          # Interact held still on it so far
+var fangs_ticks: int = 0         # Frost Fangs (Rimefox Essence): melee hits Chill while above 0
+var frenzy_ticks: int = 0        # Frenzy (Troll Essence): +15% dealt and taken, -20% recovery, no Guard
+var knit_ticks: int = 0          # Knit Flesh: healing left on its target
+var knit_target: int = -1        # the slot it heals
+var regen_stop: int = 0          # Trollblood: no regeneration (Knit Flesh included) before this tick
 var gear_log: Array[Dictionary] = []   # Rewind (Hollow Mail Essence): {wears, relic_cd} every 300 ticks, the last 4
 var leech_ticks: int = 0         # Leech Strike left
 var leech_left: int = 0          # its healing left this cast
@@ -593,7 +598,12 @@ func attack_active() -> int:
 
 
 func attack_recovery() -> int:
-	return heavy_recovery if heavy else recovery
+	var r := heavy_recovery if heavy else recovery
+	if frenzy_ticks > 0:
+		for e in bar:
+			if String((e["active"] as Dictionary).get("kind", "")) == "rage_buff":
+				r = r * int(e["active"].get("recovery_pct", 80)) / 100   # Frenzy: -20% recovery
+	return r
 
 
 func attack_range() -> int:
@@ -724,6 +734,11 @@ func write_state(w: StateWriter) -> void:
 	w.i(stele_ticks)
 	w.i(forsworn)
 	w.i(gear_log.size())
+	w.i(fangs_ticks)
+	w.i(frenzy_ticks)
+	w.i(knit_ticks)
+	w.i(knit_target)
+	w.i(regen_stop)
 	w.i(leech_ticks)
 	w.i(leech_left)
 	w.i(ward_until)

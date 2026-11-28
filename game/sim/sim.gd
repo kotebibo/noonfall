@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 42          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion)
+const SIM_VERSION := 45          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -611,7 +611,8 @@ func _step_opening(inputs: PackedByteArray) -> void:
 		if now >= quake + QUAKE_TICKS:
 			mouth_open = true
 			mouth = {"rift": String(opening["rift"]), "x": int(opening["x"]), "y": int(opening["y"])}
-			emit({"type": "mouth", "rift": String(opening["rift"]), "x": int(opening["x"]), "y": int(opening["y"])})
+			_draw_variant()
+			emit({"type": "mouth", "rift": String(opening["rift"]), "x": int(opening["x"]), "y": int(opening["y"]), "tell": _tell()})
 		return
 	var by_key := int(opening.get("opening", 0)) > 0
 	if rift_now != 0 or (_entered(String(opening["rift"])) and not by_key):
@@ -675,6 +676,8 @@ func _enter_rift() -> void:
 	_left_floor_at = [int(opening["x"]), int(opening["y"])]
 	var def: Dictionary = (Content.table("rifts")[String(opening["rift"])] as Dictionary).duplicate(true)
 	def["kind"] = "open"
+	if not String(opening.get("variant", "")).is_empty():
+		def["warden"] = {"kind": String(opening["variant"]), "x": int(def["warden"]["x"]), "y": int(def["warden"]["y"])}
 	monsters = []
 	projectiles = []
 	snares = []
@@ -1605,8 +1608,12 @@ func howl(m: Monster, mv: Dictionary) -> void:
 
 ## A warden's hit on a delver; true when it landed.
 func warden_hits(d: Delver, m: Monster, mv: Dictionary) -> bool:
-	return _hurt(d, int(mv.get("damage", 52)), m.id, m.kind, m.x, m.y, String(mv.get("type", "slashing")),
+	var landed := _hurt(d, int(mv.get("damage", 52)), m.id, m.kind, m.x, m.y, String(mv.get("type", "slashing")),
 			String(mv.get("hit", "heavy")), int(mv.get("knockback", -1)))
+	var rider: Dictionary = mv.get("rider", {})
+	if landed and d.alive() and not rider.is_empty():
+		_afflict(d, String(rider.get("status", "")), int(rider.get("ticks", 0)), m.kind)
+	return landed
 
 
 ## Knockback along a heading, less 1% per point of Weight (at most 50% less).
@@ -2297,6 +2304,16 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	_record_gear(d)
 	if d.leech_ticks > 0:
 		d.leech_ticks -= 1
+	if d.fangs_ticks > 0:
+		d.fangs_ticks -= 1
+	if d.frenzy_ticks > 0:
+		d.frenzy_ticks -= 1
+	if d.knit_ticks > 0:
+		d.knit_ticks -= 1
+		var kn := _active_of(d, "knit")
+		var who := delvers[d.knit_target]
+		if d.knit_ticks % int(kn.get("every", 30)) == 0 and who.alive() and tick >= who.regen_stop:
+			who.hp = mini(who.max_hp, who.hp + int(kn.get("hp", 8)))
 	if d.stash_ticks > 0:
 		d.stash_ticks -= 1
 		if d.stash_ticks == 0:
@@ -2342,7 +2359,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 		Delver.ST_IDLE:
 			d.aim = aim
 			var holding := int(d.weapon.get("guard", 0)) == 1 and (low & SimInput.HEAVY_GUARD) != 0 and not d.winded \
-					and not d.st.stops("raise_guard")
+					and not d.st.stops("raise_guard") and d.frenzy_ticks == 0
 			if holding and d.guard_lower == 0:
 				# Heavy attack from Guard: attack pressed while the shield is up is the heavy, and
 				# lowers the shield for its whole length (Damage and Armour, decision).
@@ -2704,6 +2721,16 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 					_hit_monster(d, m, int(a.get("damage_pct", 160)), true, true, "", true, false, Combat.TYPE_PIERCING)
 		"ward_next":
 			d.ward_until = tick + int(a.get("ticks", 150))
+		"chill_hits":
+			d.fangs_ticks = int(a.get("ticks", 180))
+		"rage_buff":
+			d.frenzy_ticks = int(a.get("ticks", 300))
+			d.guarding = false
+		"knit":
+			# Knit Flesh: the holder or one ally within 64 px nearest the aim.
+			var who := _heal_target(d, a, aim)
+			d.knit_target = who if who >= 0 else d.slot
+			d.knit_ticks = int(a.get("ticks", 240))
 		"heal":
 			var who := _heal_target(d, a, aim)
 			if who < 0:
@@ -2874,6 +2901,11 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	if ward.has("ward_pct") and amount > 0 and tick >= m.ward_ready:
 		amount = maxi(1, amount * (100 - int(ward["ward_pct"])) / 100)   # the grey order's ward
 		m.ward_ready = tick + int(ward.get("ward_every", 150))
+	if melee and element.is_empty() and m.st.has("chill"):
+		for hb in d.passives_of("chill_bonus"):
+			amount = amount * int(hb.get("damage_pct", 115)) / 100   # Hoarfrost Bite
+	if d.frenzy_ticks > 0:
+		amount = amount * int(_active_of(d, "rage_buff").get("dealt_pct", 115)) / 100
 	var dealt := forsworn_dealt(d)
 	if dealt != 100 and amount > 0:
 		amount = maxi(1, amount * dealt / 100)       # the Forsworn Curse's stage
@@ -2901,8 +2933,13 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 		Lord.on_hit(self, m, d.slot)
 	if amount > 0 and m.role == "warden" and m.hp > 0:
 		Warden.on_hit(self, m, d, skill)
+	if amount > 0 and (element == "fire" or (element.is_empty() and d.attuned == "fire" and int(d.weapon.get("type", 0)) == Combat.TYPE_MAGIC)):
+		m.fire_at = tick                          # fire taken: Rimeblood's Thawing
 	if amount > 0:
 		_after_monster_hit(d, m, amount, melee and element.is_empty())
+		if melee and d.fangs_ticks > 0 and m.alive():
+			var ff := _active_of(d, "chill_hits")
+			_monster_status(m, String(ff.get("status", "chill")), int(ff.get("status_ticks", 45)), d.slot)   # Frost Fangs
 	if amount > 0 and d.seal_window > 0:
 		# №9311 Rimeseal Ring: the next landed hit seals a normal monster or a variant; wardens,
 		# floor lords and the Named are immune, and the window is spent either way.
@@ -3825,7 +3862,7 @@ func _lord_trophies(m: Monster) -> void:
 		g.seized = not m.l_writ
 	var stone: Dictionary = meta.get("lordstone", {})
 	if not stone.is_empty():
-		var s := _drop_item(String(stone.get("id", "lordstone")), m.x, m.y, -1, "")
+		var s := _drop_item(String(stone.get("id", "")), m.x, m.y, -1, "")
 		s.seized = not m.l_writ
 		s.wear = -1
 		s.wear_start = -1
@@ -3878,8 +3915,9 @@ func _step_key(d: Delver, move: int, low: int) -> void:
 	mouth_open = true
 	mouth = {"rift": stone.rift, "x": int(a["x"]), "y": int(a["y"])}
 	channel_ticks = 0
+	_draw_variant()
 	emit({"type": "keyed", "slot": d.slot, "rift": stone.rift, "opening": keyed})
-	emit({"type": "mouth", "rift": stone.rift, "x": int(a["x"]), "y": int(a["y"])})
+	emit({"type": "mouth", "rift": stone.rift, "x": int(a["x"]), "y": int(a["y"]), "tell": _tell()})
 
 
 ## The first lordstone a delver carries that is cut to a rift of this floor (lowest entity id), or null.
@@ -4120,6 +4158,27 @@ func _in_line(d: Delver, aim: int, shape: Dictionary, x: int, y: int) -> bool:
 	return along >= 0 and along <= int(shape.get("length", 80)) and across * 2 <= int(shape.get("width", 12))
 
 
+## A rift's variant warden (C7 M4 variant): drawn when its mouth opens in a Bell copy, never in a
+## sealed rift: below(100) of child(copy seed, "variant:<rift>:<opening>") under its chance. A kind the
+## sim does not field yet is never drawn.
+func _draw_variant() -> void:
+	var sheet: Dictionary = Content.table("rifts").get(String(opening.get("rift", "")), {})
+	var v: Dictionary = sheet.get("variant", {})
+	if v.is_empty() or Content.monster(String(v.get("kind", ""))).is_empty():
+		return
+	var w := Seeds.child(seed, "variant:%d:%d" % [int(opening["number"]), int(opening.get("opening", 0))])
+	if w.decode_u32(0) % 100 < int(v.get("chance", 10)):
+		opening["variant"] = String(v["kind"])
+
+
+## The portal rim's colour (C7 M4 tell): the variant's when it holds the rift, else the sheet's.
+func _tell() -> String:
+	var sheet: Dictionary = Content.table("rifts").get(String(opening.get("rift", "")), {})
+	if not String(opening.get("variant", "")).is_empty():
+		return String((sheet.get("variant", {}) as Dictionary).get("tell", ""))
+	return String(sheet.get("tell", ""))
+
+
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
 ## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
 ## hungry, none starving; a quarter of it while any monster has the delver in its table.
@@ -4136,7 +4195,11 @@ func _step_hunger(d: Delver) -> void:
 	var reg := maxi(0, d.stat("REG"))
 	if every > 0 and reg > 0 and tick > 0 and tick % every == 0 and d.hp < d.max_hp:
 		var fighting := monsters.any(func(m: Monster) -> bool: return m.alive() and m.in_table(d.slot))
-		d.hp = mini(d.max_hp, d.hp + (reg / 4 if fighting else reg))
+		var div := 4
+		for tb in d.passives_of("troll_regen"):
+			div = int(tb.get("combat_div", 2))   # Trollblood: in-combat REG halved, not quartered
+		if tick >= d.regen_stop:
+			d.hp = mini(d.max_hp, d.hp + (reg / div if fighting else reg))
 
 
 ## A press of ITEM_1 or ITEM_2 (Consumables and Tools): the button's stack is used. A draught roots
@@ -4638,7 +4701,9 @@ func _dash_tick(d: Delver, charge: bool) -> void:
 		if not m.alive() or d.dash_hits.has(m.id) or Geo.dist2_px(d.x, d.y, m.x, m.y) > reach * reach:
 			continue
 		d.dash_hits.append(m.id)
-		_hit_monster(d, m, int(a.get("damage_pct", 100)), true)
+		_hit_monster(d, m, int(a.get("damage_pct", 100)), true, true, String(a.get("element", "")))
+		if a.has("status") and m.alive():
+			_monster_status(m, String(a["status"]), int(a.get("status_ticks", 60)), d.slot)   # Snowveil Chills
 		if not charge:
 			stopped = true
 			break
@@ -4821,6 +4886,11 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 		elif not element and taken.has(damage_type):
 			keep = keep * int(taken[damage_type]) / 100   # by physical type (Cairn Hide)
 	keep = keep * (100 - int(d.relic_def("steady").get("taken_pct", 0))) / 100   # №2907: damage taken -5%
+	if d.frenzy_ticks > 0:
+		keep = keep * int(_active_of(d, "rage_buff").get("taken_pct", 115)) / 100   # Frenzy: +15% taken
+	if damage_type == "fire":
+		for tb in d.passives_of("troll_regen"):
+			d.regen_stop = tick + int(tb.get("fire_stop", 150))   # fire suspends a troll's regeneration
 	if d.ward_until > tick:
 		var bw := _active_of(d, "ward_next")
 		keep = keep * (100 - int(bw.get("pct", 30))) / 100      # Bone Ward: this hit, then it ends
@@ -5116,6 +5186,11 @@ func _warden_telegraph(m: Monster) -> void:
 	var t := {"monster": m.id, "x": m.lock_x, "y": m.lock_y, "aim": m.aim, "hit": String(mv.get("hit", "heavy")),
 			"elapsed": m.w_clock - int(entry["at"]), "total": int(mv.get("telegraph", 0))}
 	match String(mv.get("kind", "")):
+		"smother", "floe":
+			t["shape"] = "circle"
+			t["radius"] = int(mv.get("radius", 40))
+		"deep_cold":
+			t["shape"] = "all"
 		"ring":
 			t["shape"] = "ring"
 			t["radius"] = int(mv.get("outer", 104))

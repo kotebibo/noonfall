@@ -689,5 +689,117 @@
       ]
     },
     "mechanic": "duel"
+  },
+  "rimefox": {
+    "number": 17,
+    "name": "Rimefox Essence",
+    "grade": 7,
+    "kind": "normal",
+    "colours": [
+      "blue",
+      "white"
+    ],
+    "line": {
+      "AGI": 4,
+      "SEN_COLD": 4,
+      "RES_COLD": 6,
+      "FLX": 4,
+      "CUT": 2,
+      "SIX": 2,
+      "BON": -3,
+      "WGT": -6
+    },
+    "passive": {
+      "id": "hoarfrost_bite",
+      "kind": "chill_bonus",
+      "damage_pct": 115,
+      "skill": "hoarfrost_bite"
+    },
+    "actives": {
+      "blue": [
+        {
+          "id": "frost_fangs",
+          "kind": "chill_hits",
+          "cost": 25,
+          "cooldown": 450,
+          "ticks": 180,
+          "status": "chill",
+          "status_ticks": 45,
+          "skill": "frost_fangs"
+        }
+      ],
+      "white": [
+        {
+          "id": "snowveil_skill",
+          "kind": "dash",
+          "cost": 20,
+          "cooldown": 300,
+          "distance": 80,
+          "ticks": 10,
+          "damage_pct": 100,
+          "stop": "through",
+          "knockback": 0,
+          "element": "cold",
+          "status": "chill",
+          "status_ticks": 60,
+          "skill": "snowveil_skill"
+        }
+      ]
+    },
+    "mechanic": "frost"
+  },
+  "troll": {
+    "number": 18,
+    "name": "Troll Essence",
+    "grade": 5,
+    "kind": "normal",
+    "colours": [
+      "red",
+      "green"
+    ],
+    "line": {
+      "REG": 5,
+      "STR": 6,
+      "BON": 6,
+      "WGT": 6,
+      "RES_FIRE": -20,
+      "COG": -5
+    },
+    "passive": {
+      "id": "trollblood",
+      "kind": "troll_regen",
+      "combat_div": 2,
+      "fire_stop": 150,
+      "skill": "trollblood"
+    },
+    "actives": {
+      "red": [
+        {
+          "id": "frenzy",
+          "kind": "rage_buff",
+          "cost": 25,
+          "cooldown": 900,
+          "ticks": 300,
+          "dealt_pct": 115,
+          "recovery_pct": 80,
+          "taken_pct": 115,
+          "skill": "frenzy"
+        }
+      ],
+      "green": [
+        {
+          "id": "knit_flesh",
+          "kind": "knit",
+          "cost": 35,
+          "cooldown": 1200,
+          "range": 64,
+          "hp": 8,
+          "every": 30,
+          "ticks": 240,
+          "skill": "knit_flesh"
+        }
+      ]
+    },
+    "mechanic": "regen"
   }
 }
