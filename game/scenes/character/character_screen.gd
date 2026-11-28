@@ -767,6 +767,18 @@ func _reload_view(asset: String) -> void:
 
 # ---------------------------------------------------------------- the sheet and training (T-044)
 
+## The character's Noonshards (C5 GET /api/characters/:asset/shards, T-077), when the server has
+## the route; nothing to spend until the city (M3).
+func _show_balance(parent: Control, asset: String) -> void:
+	var got: Dictionary = await Characters.shards(asset)
+	if got.is_empty() or not is_instance_valid(parent) or not parent.is_inside_tree():
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	parent.add_child(row)
+	row.add_child(UiKit.icon("icons/noonshard", 8))
+	row.add_child(UiKit.label("%s NOONSHARDS" % UiKit.num(int(got.get("balance", 0))), UiKit.LANTERN, true))
+
 func _show_sheet(can_train: bool) -> void:
 	_clear()
 	var v := _view
@@ -800,6 +812,7 @@ func _show_sheet(can_train: bool) -> void:
 	_derived = UiKit.label("", UiKit.RIME, true)
 	who.add_child(_derived)
 	who.add_child(UiKit.label(_marks_line(v), UiKit.STEEL, true))
+	_show_balance(who, String(v.get("asset", "")))
 	# the grid: Body, Mind and Spirit
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 6)

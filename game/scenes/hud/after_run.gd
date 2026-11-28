@@ -218,6 +218,14 @@ func _party_row(d: Delver, r: Dictionary) -> Control:
 		var death: Dictionary = r.get("death", {}) if r.get("death") is Dictionary else {}
 		var cause := String(Content.monster(String(death.get("cause", ""))).get("name", death.get("cause", "?")))
 		line.add_child(UiKit.label("FELL TO %s AT TICK %d" % [cause.to_upper(), int(death.get("tick", 0))], UiKit.SIGNAL, true))
+	# The haul (C11 as amended for M2, T-077): Noonshards carried out; the dead's are lost.
+	if r.has("shards"):
+		var shards := int(r.get("shards", 0))
+		if alive:
+			line.add_child(UiKit.icon("icons/noonshard", 8))
+			line.add_child(UiKit.label("%s SHARDS" % UiKit.num(shards), UiKit.LANTERN if shards > 0 else UiKit.STEEL, true))
+		else:
+			line.add_child(UiKit.label("HAUL LOST", UiKit.STEEL, true))
 	var gained := int(r.get("xpGained", 0))
 	line.add_child(UiKit.label("+%d XP" % gained, UiKit.LANTERN if gained > 0 else UiKit.STEEL, true))
 	var lvl := int(r.get("level", d.level))
@@ -226,6 +234,18 @@ func _party_row(d: Delver, r: Dictionary) -> Control:
 	if lvl > start_level:
 		lvl_text = "LV %d > %d" % [start_level, lvl]
 	line.add_child(UiKit.label(lvl_text, UiKit.LANTERN if lvl > start_level else UiKit.ICE, true))
+	var more: PackedStringArray = []
+	if int(r.get("curses", 0)) > 0:
+		more.append("CURSED %d" % int(r["curses"]))
+	for rift: Variant in r.get("rifts", []):
+		more.append("ENTERED " + String((Content.table("rifts").get(String(rift), {}) as Dictionary).get("name", rift)).to_upper())
+	if r.get("contribution") is Dictionary:
+		var c: Dictionary = r["contribution"]
+		more.append("DEALT %s  HEALED %s  BLOCKED %s" % [UiKit.num(int(c.get("damage", 0))), UiKit.num(int(c.get("healing", 0))), UiKit.num(int(c.get("blocked", 0)))])
+	if bool(r.get("idle", false)):
+		more.append("IDLE")
+	if not more.is_empty():
+		v.add_child(UiKit.label("  /  ".join(more), UiKit.STEEL, true))
 	var icons := HBoxContainer.new()
 	icons.add_theme_constant_override("separation", 1)
 	h.add_child(icons)
@@ -375,6 +395,29 @@ func _online_verdict() -> void:
 		_say(_written_box, "Nothing is written: the descent is abandoned and your character is unlocked as it was.", UiKit.ICE)
 		return
 	await _online_written(run_id, view)
+	await _show_balance()
+
+
+## After the verdict: the local character's credited Noonshards (C5, T-063), when the server
+## has the route; a verified or rejected descent credits the living's shards once.
+func _show_balance() -> void:
+	var mine: Dictionary = {}
+	for r: Variant in _result.get("delvers", []):
+		if r is Dictionary and int((r as Dictionary).get("slot", -1)) == _local:
+			mine = r
+	var asset := String(mine.get("asset", ""))
+	if asset.is_empty() or not mine.has("shards"):
+		return
+	var got: Dictionary = await Characters.shards(asset)
+	if got.is_empty() or not is_inside_tree():
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	_written_box.add_child(row)
+	row.add_child(UiKit.icon("icons/noonshard", 12))
+	row.add_child(UiKit.label("NOONSHARDS  %s" % UiKit.num(int(got.get("balance", 0))), UiKit.LANTERN, false))
+	if int(mine.get("shards", 0)) > 0:
+		row.add_child(UiKit.label("+%s FROM THIS DESCENT" % UiKit.num(int(mine["shards"])), UiKit.ICE, true))
 
 
 ## GET /api/runs/:id (C5), or {} when it cannot be read.
