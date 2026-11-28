@@ -2270,7 +2270,7 @@ static func _warnings(sim: Sim, ticks: int, keep: Callable = Callable()) -> Arra
 			start = sim.tick - 1
 		for e: Dictionary in sim.events:
 			if e["type"] == "telegraph_start" and int(e["monster"]) == w.id and String(e["attack"]) != "volley":
-				out.append([int(e["tick"]) - start, String(e["attack"])])
+				out.append([int(e["tick"]) - start, String(e.get("kind", e["attack"]))])
 	return out
 
 
@@ -2319,7 +2319,7 @@ func _test_hoarfang_rotation() -> void:
 		c.delvers[0].y = w.y
 		c.step(SimInput.neutral_row(2))
 		for e: Dictionary in c.events:
-			if e["type"] == "telegraph_start" and String(e["attack"]) == "cone":
+			if e["type"] == "telegraph_start" and String(e.get("kind", e["attack"])) == "cone":
 				aimed = w.aim
 			if e["type"] == "hit" and int(e["target"]) <= 1 and int(e["by"]) == w.id:
 				hits.append([int(e["target"]), int(e["amount"])])

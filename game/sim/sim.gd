@@ -1558,7 +1558,7 @@ func _use_active(d: Delver, move: int, aim: int) -> bool:
 	else:
 		_spend(d, cost)
 	d.active_cd = int(d.active.get("cooldown", 0))
-	emit({"type": "active", "slot": d.slot, "id": d.active_id()})
+	emit({"type": "active", "slot": d.slot, "id": d.active_id(), "aim": d.aim})
 	return true
 
 
@@ -1731,7 +1731,7 @@ func _cone_strike(d: Delver, a: Dictionary) -> void:
 ## The first active tick of a light attack: a melee weapon hits every monster in its arc, a
 ## bow looses an arrow.
 func _delver_strike(d: Delver) -> void:
-	emit({"type": "attack_strike", "slot": d.slot, "heavy": d.heavy})
+	emit({"type": "attack_strike", "slot": d.slot, "heavy": d.heavy, "aim": d.aim})
 	var pct := 200 if d.heavy else 100       # a heavy attack doubles the weapon base
 	if int(d.weapon.get("speed", 0)) > 0:
 		var p := Projectile.loose(_next_id, d, d.aim, pct, false)
@@ -1816,7 +1816,12 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 		m.last_slot = d.slot
 		m.last_hurt = tick
 	_damage_lands(m.st, m.id)
-	var hit := {"type": "hit", "target": m.id, "by": d.slot, "amount": amount}
+	var hit := {"type": "hit", "target": m.id, "by": d.slot, "amount": amount, "class": "heavy" if skill else "light"}
+	var dtype := Combat.type_name(int(d.weapon.get("type", 0))) if element.is_empty() else element
+	if not dtype.is_empty():
+		var pct := m.affinity(dtype)
+		hit["dtype"] = dtype
+		hit["eff"] = "immune" if pct == 0 else ("resist" if pct < 100 else ("weak" if pct > 100 else ""))
 	if crit:
 		hit["crit"] = true
 	emit(hit)
@@ -2187,7 +2192,7 @@ func _use_essence_active(d: Delver, place: int, aim: int) -> bool:
 		return false
 	d.soul100 -= cost * 100
 	d.bar_cd[place] = int(a.get("cooldown", 0))
-	emit({"type": "active", "slot": d.slot, "id": String(a.get("id", ""))})
+	emit({"type": "active", "slot": d.slot, "id": String(a.get("id", "")), "aim": aim})
 	return true
 
 
@@ -2398,9 +2403,9 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 		amount = maxi(1, amount / 2)
 		_spend(d, Delver.GUARD_BLOCK_COST)
 		emit({"type": "blocked", "slot": d.slot, "by": by_id})
-		_lose_hp(d, amount, by_id, by_kind, false)
+		_lose_hp(d, amount, by_id, by_kind, false, {"dtype": damage_type, "class": hit_class})
 		return true
-	_lose_hp(d, amount, by_id, by_kind, false)
+	_lose_hp(d, amount, by_id, by_kind, false, {"dtype": damage_type, "class": hit_class})
 	if d.alive():
 		_stagger_delver(d, hit_class, from_x, from_y, push)
 	return true
@@ -2426,7 +2431,7 @@ func _stagger_delver(d: Delver, hit_class: String, from_x: int, from_y: int, pus
 
 
 ## Removes health and handles the fall: the delver leaves every threat table and attack slot.
-func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool) -> void:
+func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool, extra: Dictionary = {}) -> void:
 	d.hp -= amount
 	if amount > 0:
 		_damage_lands(d.st, d.slot)
@@ -2435,6 +2440,7 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool) 
 	var hit := {"type": "hit", "target": d.slot, "by": by_id, "amount": amount}
 	if fixed:
 		hit["fixed"] = true
+	hit.merge(extra)
 	emit(hit)
 	if d.hp > 0:
 		return
