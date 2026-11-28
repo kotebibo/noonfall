@@ -11,6 +11,9 @@ const TRAP_RING := Color("e02f4f")
 const GHOST_SECONDS := 0.16
 
 var view: WorldView = null
+## True on a dark floor: the telegraphs are drawn by the DarkLayer, above the mask.
+var telegraphs_above: bool = false
+var _ci: CanvasItem = self
 ## Telegraphs that just resolved or were cut off: {shape, origin, aim, dims, colour, t0, hit}.
 var ghosts: Array[Dictionary] = []
 
@@ -23,13 +26,107 @@ func _draw() -> void:
 	_draw_zones(sim)
 	_draw_mouth(sim)
 	_draw_traps(sim)
+	_draw_bogs(sim)
+	_draw_shards(sim)
+	_draw_finds(sim)
+	_draw_wards(sim)
+	_draw_burrows(sim)
 	_draw_shadows(sim)
 	_draw_items(sim)
 	_draw_snares(sim)
-	for t: Dictionary in sim.telegraphs:
+	if not telegraphs_above:
+		draw_telegraphs(self)
+	_draw_orb_shadows(sim)
+
+
+## The Sump's bog (Floor 2, Hazards): murky water over its tiles, slow to wade and half a roll.
+func _draw_bogs(sim: Sim) -> void:
+	for b: Array in sim.layout.get("bogs", []):
+		var r := Rect2(float(int(b[0]) * Grid.TILE), float(int(b[1]) * Grid.TILE), float(int(b[2]) * Grid.TILE), float(int(b[3]) * Grid.TILE))
+		draw_rect(r, Color(Pal.PINE, 0.55))
+		draw_rect(r, Color(Pal.GOBLIN, 0.5), false, 1.0)
+		var step := 11
+		for y in range(int(r.position.y) + 5, int(r.end.y) - 2, step):
+			for x in range(int(r.position.x) + 4 + (y / step % 2) * 5, int(r.end.x) - 2, step):
+				draw_rect(Rect2(x, y, 2, 1), Color(Pal.VENOM, 0.35))
+
+
+## The haul's noonshards lying where they fell (T-055), until a delver takes them.
+func _draw_shards(sim: Sim) -> void:
+	var tex := UiKit.tex("icons/noonshard")
+	if tex == null:
+		return
+	for sh in sim.shards:
+		var at := Vector2(Fx.to_float(sh.x), Fx.to_float(sh.y))
+		var bob := floorf(sin(view.clock * 3.0 + float(sh.id)) * 1.5)
+		draw_texture_rect(tex, Rect2(at + Vector2(-5, -10 + bob), Vector2(10, 10)), false)
+
+
+## An Orc Shaman's Warding Chant (T-082): while it is active its family within the radius takes
+## less; the circle shows who stands inside it.
+func _draw_wards(sim: Sim) -> void:
+	for m in sim.monsters:
+		if not m.alive() or m.state != Monster.ST_ACTIVE:
+			continue
+		var atk := m.attack()
+		if String(atk.get("shape", "")) != "ward":
+			continue
+		var at := view.entity_pos(m.id)
+		var r := float(int(atk.get("radius", 96)))
+		var pulse := 0.5 + 0.5 * sin(view.clock * 4.0)
+		draw_circle(at, r, Color(Pal.SOUL_DARK, 0.12 + 0.05 * pulse))
+		draw_arc(at, r, 0.0, TAU, 64, Color(Pal.SOUL_LIGHT, 0.55), 1.0)
+
+
+## A burrowed Shale Wyrm (T-082): unseen and unhittable, but a delver who would spot a trap there
+## (24 + 2 x SIX px) sees the ground ripple over it.
+func _draw_burrows(sim: Sim) -> void:
+	for m in sim.monsters:
+		if not m.alive() or not m.burrowed:
+			continue
+		var near := false
+		for d in sim.delvers:
+			var sight := 24 + 2 * maxi(0, d.stat("SIX"))
+			if d.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) <= sight * sight:
+				near = true
+		if not near:
+			continue
+		var at := view.entity_pos(m.id)
+		for k in 3:
+			var t := fposmod(view.clock * 1.2 + float(k) / 3.0, 1.0)
+			_ellipse(at, 4.0 + 12.0 * t, Color(Pal.TAN, 0.45 * (1.0 - t)))
+
+
+## Items lying on the ground and the remains of the dead (C1 M3 `ground`, `remains`), once the sim
+## keeps them (T-085, T-086): read by name, so this draws nothing until then.
+func _draw_finds(sim: Sim) -> void:
+	var lying: Variant = sim.get("ground")
+	if lying is Array:
+		for g: Variant in lying:
+			if g is Dictionary:
+				var d: Dictionary = g
+				var tex := UiKit.tex(CityItems.icon_key({"id": String(d.get("item", ""))}))
+				if tex != null:
+					draw_texture_rect(tex, Rect2(Vector2(float(int(d.get("x", 0))) - 6.0, float(int(d.get("y", 0))) - 10.0), Vector2(12, 12)), false)
+	var dead: Variant = sim.get("remains")
+	if dead is Array:
+		for r: Variant in dead:
+			if r is Dictionary:
+				var at := Vector2(float(int((r as Dictionary).get("x", 0))), float(int((r as Dictionary).get("y", 0))))
+				_ellipse(at, 7.0, Color(Pal.IRON, 0.5))
+				var tex := UiKit.tex("icons/expandable_pack")
+				if tex != null:
+					draw_texture_rect(tex, Rect2(at - Vector2(6, 9), Vector2(12, 12)), false, Color(0.75, 0.75, 0.8))
+
+
+## Every telegraph and its resolve flash on a canvas item: here, or above the dark mask on a dark
+## floor (T-107: the mask never hides a danger the sim shows the player).
+func draw_telegraphs(ci: CanvasItem) -> void:
+	_ci = ci
+	for t: Dictionary in view.sim().telegraphs:
 		_draw_telegraph(t)
 	_draw_ghosts()
-	_draw_orb_shadows(sim)
+	_ci = self
 
 
 func _draw_shadows(sim: Sim) -> void:
@@ -144,9 +241,9 @@ func _draw_telegraph(t: Dictionary) -> void:
 	if shape == "hall":
 		# The whole hall (Hoarfang's Winter Howl): everywhere is struck but the lee of a pillar.
 		var colour := Pal.element(String(atk.get("type", ""))) if atk.has("type") else Pal.SOUL_LIGHT
-		TelegraphPainter.paint_hall(self, hall_rect(m), origin, shelters(view.sim()), fill, colour, hit, view.clock)
+		TelegraphPainter.paint_hall(_ci, hall_rect(m), origin, shelters(view.sim()), fill, colour, hit, view.clock)
 		return
-	TelegraphPainter.paint(self, shape, origin, int(t.get("aim", 0)), _dims(t, atk), fill,
+	TelegraphPainter.paint(_ci, shape, origin, int(t.get("aim", 0)), _dims(t, atk), fill,
 			Pal.element(String(atk.get("type", "slashing"))), hit, field_of(shape, atk), view.clock)
 
 
@@ -215,14 +312,14 @@ func _draw_ghosts() -> void:
 			if bool(g["resolved"]):
 				var sh: Array[Rect2] = []
 				sh.assign(g["shelters"])
-				TelegraphPainter.paint_hall(self, g["hall"], g["origin"], sh, 1.0, g["colour"], String(g["hit"]), view.clock, k)
+				TelegraphPainter.paint_hall(_ci, g["hall"], g["origin"], sh, 1.0, g["colour"], String(g["hit"]), view.clock, k)
 			continue
 		if bool(g["resolved"]):
-			TelegraphPainter.paint(self, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 1.0,
+			TelegraphPainter.paint(_ci, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 1.0,
 					g["colour"], String(g["hit"]), false, view.clock, k)
 		else:
 			var c: Color = g["colour"]
-			TelegraphPainter.paint(self, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 0.0,
+			TelegraphPainter.paint(_ci, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 0.0,
 					Color(c.lerp(Pal.IRON, 0.6), k), "light", false, view.clock)
 	ghosts = keep
 

@@ -221,7 +221,7 @@
    ]
   },
   "boss_morrowgrim": {
-   "bytes": 269166,
+   "bytes": 268210,
    "files": [
     "res://assets/sprites/boss/morrowgrim_death.png",
     "res://assets/sprites/boss/morrowgrim_dread_howl.png",
@@ -235,8 +235,7 @@
     "res://assets/sprites/fx/morrowgrim_dread_howl.png",
     "res://assets/sprites/fx/morrowgrim_lope.png",
     "res://assets/sprites/fx/morrowgrim_rake.png",
-    "res://assets/sprites/fx/morrowgrim_shroud.png",
-    "res://assets/sprites/fx/undead_raise.png"
+    "res://assets/sprites/fx/morrowgrim_shroud.png"
    ]
   },
   "boss_mute_sovereign": {
@@ -404,13 +403,12 @@
    ]
   },
   "fam_beasts": {
-   "bytes": 142280,
+   "bytes": 104957,
    "files": [
     "res://assets/sprites/fx/manticore_tail_spike.png",
     "res://assets/sprites/fx/melee_gore.png",
     "res://assets/sprites/fx/ridge_stalker_skewer.png",
     "res://assets/sprites/fx/rimefox_snowveil.png",
-    "res://assets/sprites/fx/shale_wyrm_ripple.png",
     "res://assets/sprites/fx/stormcoil_arc.png",
     "res://assets/sprites/monster/manticore_attack.png",
     "res://assets/sprites/monster/manticore_death.png",
@@ -436,15 +434,6 @@
     "res://assets/sprites/monster/rimefox_death.png",
     "res://assets/sprites/monster/rimefox_idle.png",
     "res://assets/sprites/monster/rimefox_move.png",
-    "res://assets/sprites/monster/sabre_cat_attack.png",
-    "res://assets/sprites/monster/sabre_cat_death.png",
-    "res://assets/sprites/monster/sabre_cat_idle.png",
-    "res://assets/sprites/monster/sabre_cat_move.png",
-    "res://assets/sprites/monster/shale_wyrm_attack.png",
-    "res://assets/sprites/monster/shale_wyrm_burrow.png",
-    "res://assets/sprites/monster/shale_wyrm_death.png",
-    "res://assets/sprites/monster/shale_wyrm_idle.png",
-    "res://assets/sprites/monster/shale_wyrm_move.png",
     "res://assets/sprites/monster/stormcoil_attack.png",
     "res://assets/sprites/monster/stormcoil_death.png",
     "res://assets/sprites/monster/stormcoil_idle.png",
@@ -452,15 +441,11 @@
     "res://assets/sprites/monster/strigbear_attack.png",
     "res://assets/sprites/monster/strigbear_death.png",
     "res://assets/sprites/monster/strigbear_idle.png",
-    "res://assets/sprites/monster/strigbear_move.png",
-    "res://assets/sprites/monster/werewolf_attack.png",
-    "res://assets/sprites/monster/werewolf_death.png",
-    "res://assets/sprites/monster/werewolf_idle.png",
-    "res://assets/sprites/monster/werewolf_move.png"
+    "res://assets/sprites/monster/strigbear_move.png"
    ]
   },
   "fam_constructs": {
-   "bytes": 91929,
+   "bytes": 70882,
    "files": [
     "res://assets/sprites/fx/blank_idol_bolt_fire.png",
     "res://assets/sprites/fx/homunculus_flask.png",
@@ -470,11 +455,6 @@
     "res://assets/sprites/monster/blank_idol_death.png",
     "res://assets/sprites/monster/blank_idol_idle.png",
     "res://assets/sprites/monster/blank_idol_move.png",
-    "res://assets/sprites/monster/cairn_golem_attack.png",
-    "res://assets/sprites/monster/cairn_golem_attack2.png",
-    "res://assets/sprites/monster/cairn_golem_death.png",
-    "res://assets/sprites/monster/cairn_golem_idle.png",
-    "res://assets/sprites/monster/cairn_golem_move.png",
     "res://assets/sprites/monster/hollow_mail_attack.png",
     "res://assets/sprites/monster/hollow_mail_attack2.png",
     "res://assets/sprites/monster/hollow_mail_death.png",
@@ -608,36 +588,11 @@
     "res://assets/sprites/monster/ruin_sentry_move.png"
    ]
   },
-  "fam_orcs": {
-   "bytes": 49538,
-   "files": [
-    "res://assets/sprites/fx/orc_hex_bolt.png",
-    "res://assets/sprites/fx/orc_javelin.png",
-    "res://assets/sprites/monster/orc_bonebreaker_attack.png",
-    "res://assets/sprites/monster/orc_bonebreaker_death.png",
-    "res://assets/sprites/monster/orc_bonebreaker_idle.png",
-    "res://assets/sprites/monster/orc_bonebreaker_move.png",
-    "res://assets/sprites/monster/orc_javelineer_attack.png",
-    "res://assets/sprites/monster/orc_javelineer_death.png",
-    "res://assets/sprites/monster/orc_javelineer_idle.png",
-    "res://assets/sprites/monster/orc_javelineer_move.png",
-    "res://assets/sprites/monster/orc_raider_attack.png",
-    "res://assets/sprites/monster/orc_raider_death.png",
-    "res://assets/sprites/monster/orc_raider_idle.png",
-    "res://assets/sprites/monster/orc_raider_move.png",
-    "res://assets/sprites/monster/orc_shaman_attack.png",
-    "res://assets/sprites/monster/orc_shaman_chant.png",
-    "res://assets/sprites/monster/orc_shaman_death.png",
-    "res://assets/sprites/monster/orc_shaman_idle.png",
-    "res://assets/sprites/monster/orc_shaman_move.png"
-   ]
-  },
   "fam_scaled": {
-   "bytes": 64922,
+   "bytes": 54126,
    "files": [
     "res://assets/sprites/fx/drake_breath.png",
     "res://assets/sprites/fx/hoardscale_breath.png",
-    "res://assets/sprites/fx/saurian_javelin.png",
     "res://assets/sprites/monster/drake_attack.png",
     "res://assets/sprites/monster/drake_death.png",
     "res://assets/sprites/monster/drake_idle.png",
@@ -647,10 +602,6 @@
     "res://assets/sprites/monster/hoardscale_death.png",
     "res://assets/sprites/monster/hoardscale_idle.png",
     "res://assets/sprites/monster/hoardscale_move.png",
-    "res://assets/sprites/monster/saurian_scout_attack.png",
-    "res://assets/sprites/monster/saurian_scout_death.png",
-    "res://assets/sprites/monster/saurian_scout_idle.png",
-    "res://assets/sprites/monster/saurian_scout_move.png",
     "res://assets/sprites/monster/slatehide_attack.png",
     "res://assets/sprites/monster/slatehide_death.png",
     "res://assets/sprites/monster/slatehide_idle.png",
@@ -697,10 +648,9 @@
    ]
   },
   "fam_undead": {
-   "bytes": 99487,
+   "bytes": 83512,
    "files": [
     "res://assets/sprites/fx/grave_knell.png",
-    "res://assets/sprites/fx/melee_sweep.png",
     "res://assets/sprites/monster/barrow_knight_attack.png",
     "res://assets/sprites/monster/barrow_knight_death.png",
     "res://assets/sprites/monster/barrow_knight_idle.png",
@@ -709,18 +659,10 @@
     "res://assets/sprites/monster/charnel_golem_death.png",
     "res://assets/sprites/monster/charnel_golem_idle.png",
     "res://assets/sprites/monster/charnel_golem_move.png",
-    "res://assets/sprites/monster/ghoul_thrall_attack.png",
-    "res://assets/sprites/monster/ghoul_thrall_death.png",
-    "res://assets/sprites/monster/ghoul_thrall_idle.png",
-    "res://assets/sprites/monster/ghoul_thrall_move.png",
     "res://assets/sprites/monster/grave_regent_attack.png",
     "res://assets/sprites/monster/grave_regent_death.png",
     "res://assets/sprites/monster/grave_regent_idle.png",
     "res://assets/sprites/monster/grave_regent_move.png",
-    "res://assets/sprites/monster/gravefiend_attack.png",
-    "res://assets/sprites/monster/gravefiend_death.png",
-    "res://assets/sprites/monster/gravefiend_idle.png",
-    "res://assets/sprites/monster/gravefiend_move.png",
     "res://assets/sprites/monster/ossuary_knight_lance_attack.png",
     "res://assets/sprites/monster/ossuary_knight_lance_death.png",
     "res://assets/sprites/monster/ossuary_knight_lance_idle.png",
@@ -1245,7 +1187,7 @@
    ]
   },
   "sfx_bosses": {
-   "bytes": 3454626,
+   "bytes": 3218796,
    "files": [
     "res://assets/audio/sfx/curator_death.ogg",
     "res://assets/audio/sfx/curator_index.ogg",
@@ -1357,14 +1299,6 @@
     "res://assets/audio/sfx/ocul_stilling.ogg",
     "res://assets/audio/sfx/ocul_stone_gaze.ogg",
     "res://assets/audio/sfx/ocul_warding.ogg",
-    "res://assets/audio/sfx/orc_warchief_cleave.ogg",
-    "res://assets/audio/sfx/orc_warchief_death.ogg",
-    "res://assets/audio/sfx/orc_warchief_loom.ogg",
-    "res://assets/audio/sfx/orc_warchief_roar.ogg",
-    "res://assets/audio/sfx/orc_warchief_shaman_ward.ogg",
-    "res://assets/audio/sfx/orc_warchief_skull_splitter.ogg",
-    "res://assets/audio/sfx/orc_warchief_war_banner.ogg",
-    "res://assets/audio/sfx/orc_warchief_war_cry.ogg",
     "res://assets/audio/sfx/vhal_censer_swing.ogg",
     "res://assets/audio/sfx/vhal_death.ogg",
     "res://assets/audio/sfx/vhal_last_rite.ogg",
@@ -1388,7 +1322,7 @@
    ]
   },
   "sfx_monsters": {
-   "bytes": 2369376,
+   "bytes": 2058561,
    "files": [
     "res://assets/audio/sfx/aegis_wisp_alert.ogg",
     "res://assets/audio/sfx/aegis_wisp_attack.ogg",
@@ -1410,10 +1344,6 @@
     "res://assets/audio/sfx/brass_titan_attack.ogg",
     "res://assets/audio/sfx/brass_titan_death.ogg",
     "res://assets/audio/sfx/brass_titan_hurt.ogg",
-    "res://assets/audio/sfx/cairn_golem_alert.ogg",
-    "res://assets/audio/sfx/cairn_golem_attack.ogg",
-    "res://assets/audio/sfx/cairn_golem_death.ogg",
-    "res://assets/audio/sfx/cairn_golem_hurt.ogg",
     "res://assets/audio/sfx/charnel_golem_alert.ogg",
     "res://assets/audio/sfx/charnel_golem_attack.ogg",
     "res://assets/audio/sfx/charnel_golem_death.ogg",
@@ -1478,14 +1408,6 @@
     "res://assets/audio/sfx/omen_crow_attack.ogg",
     "res://assets/audio/sfx/omen_crow_death.ogg",
     "res://assets/audio/sfx/omen_crow_hurt.ogg",
-    "res://assets/audio/sfx/orc_alert.ogg",
-    "res://assets/audio/sfx/orc_attack.ogg",
-    "res://assets/audio/sfx/orc_death.ogg",
-    "res://assets/audio/sfx/orc_hurt.ogg",
-    "res://assets/audio/sfx/orc_shaman_alert.ogg",
-    "res://assets/audio/sfx/orc_shaman_attack.ogg",
-    "res://assets/audio/sfx/orc_shaman_death.ogg",
-    "res://assets/audio/sfx/orc_shaman_hurt.ogg",
     "res://assets/audio/sfx/pyre_wisp_alert.ogg",
     "res://assets/audio/sfx/pyre_wisp_attack.ogg",
     "res://assets/audio/sfx/pyre_wisp_death.ogg",
@@ -1510,18 +1432,6 @@
     "res://assets/audio/sfx/ruin_sentry_attack.ogg",
     "res://assets/audio/sfx/ruin_sentry_death.ogg",
     "res://assets/audio/sfx/ruin_sentry_hurt.ogg",
-    "res://assets/audio/sfx/sabre_cat_alert.ogg",
-    "res://assets/audio/sfx/sabre_cat_attack.ogg",
-    "res://assets/audio/sfx/sabre_cat_death.ogg",
-    "res://assets/audio/sfx/sabre_cat_hurt.ogg",
-    "res://assets/audio/sfx/saurian_scout_alert.ogg",
-    "res://assets/audio/sfx/saurian_scout_attack.ogg",
-    "res://assets/audio/sfx/saurian_scout_death.ogg",
-    "res://assets/audio/sfx/saurian_scout_hurt.ogg",
-    "res://assets/audio/sfx/shale_wyrm_alert.ogg",
-    "res://assets/audio/sfx/shale_wyrm_attack.ogg",
-    "res://assets/audio/sfx/shale_wyrm_death.ogg",
-    "res://assets/audio/sfx/shale_wyrm_hurt.ogg",
     "res://assets/audio/sfx/siren_queen_alert.ogg",
     "res://assets/audio/sfx/siren_queen_attack.ogg",
     "res://assets/audio/sfx/siren_queen_death.ogg",
@@ -1566,10 +1476,6 @@
     "res://assets/audio/sfx/wailwing_attack.ogg",
     "res://assets/audio/sfx/wailwing_death.ogg",
     "res://assets/audio/sfx/wailwing_hurt.ogg",
-    "res://assets/audio/sfx/werewolf_alert.ogg",
-    "res://assets/audio/sfx/werewolf_attack.ogg",
-    "res://assets/audio/sfx/werewolf_death.ogg",
-    "res://assets/audio/sfx/werewolf_hurt.ogg",
     "res://assets/audio/sfx/wraith_alert.ogg",
     "res://assets/audio/sfx/wraith_attack.ogg",
     "res://assets/audio/sfx/wraith_death.ogg",

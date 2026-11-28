@@ -181,6 +181,33 @@ EVENTS = {
     # CR-010: absorbing takes touch plus a 20-tick Interact hold
     "absorb_start": {"sound": "essence_orb_appear", "at": "slot", "db": -10, "twin": "the hold ring round the orb"},
     "absorb_cancel": {"sound": "ui_back", "at": "slot", "db": -6, "twin": "the ring breaks, and the reason"},
+    # The haul (T-055)
+    "shard": {"sound": "payout_coins", "at": "xy", "db": -10, "twin": "the noonshard on the ground, glinting"},
+    "shard_pickup": {"sound": "essence_absorb", "at": "slot", "db": -10, "twin": "+n shards over the taker"},
+    "idle": {"sound": None, "twin": "the HUD's idle warning", "why": "a verdict for the server, not a moment in play"},
+    # Light, hunger and consumables (T-080, C1 M3)
+    "glint": {"sound": "trap_tell", "at": "xy", "db": 0, "twin": "the glint at the attack's origin, and an arrow at the screen's edge when it is off screen", "code": "placed at the attacker, so it is heard from its side"},
+    "light": {"sound": "essence_orb_appear", "at": "xy", "db": -8, "twin": "the torch's flame on its bearer, or the flare's burst", "code": "torch_lit, torch_out or flare"},
+    "hunger": {"sound": "ui_error", "at": "slot", "db": -6, "twin": "the hunger bar's word: hungry or starving"},
+    "use": {"sound": "mend", "at": "slot", "db": -8, "twin": "the item button's flash and the item's name"},
+    "use_refused": {"sound": "ui_error", "at": "slot", "db": -8, "twin": "the reason over the item button"},
+    "rummage": {"sound": "ui_click", "at": "slot", "db": -4, "twin": "the item button's new icon"},
+    # Portals and the False Sky (T-081)
+    "portal_ring": {"sound": "rift_channel", "at": "flat", "twin": "the ring's glow and the HUD's 'hold the ring'"},
+    "descend": {"sound": "rift_pass", "at": "flat", "twin": "the new floor, its name on the HUD, and +XP for a first opening"},
+    # Gear, finds, wear and remains (T-084 to T-087, C1 M3): rows ahead of the sim
+    "gear_change": {"sound": "ui_confirm", "at": "slot", "db": -6, "twin": "the HUD's gear change bar and its toast"},
+    "chest": {"sound": "spoils_open", "at": "xy", "db": -4, "twin": "the chest, or the Mimic's teeth"},
+    "drop": {"sound": "footstep_stone_1", "at": "xy", "db": -6, "twin": "the item on the ground"},
+    "remains": {"sound": None, "twin": "the remains where the delver fell", "why": "the death sounded"},
+    "take": {"sound": "essence_absorb", "at": "slot", "db": -8, "twin": "'taken' over the taker"},
+    "wear": {"sound": "hit_armour", "at": "slot", "db": -8, "twin": "the HUD's 'fading' or 'broken' toast"},
+    "phial": {"sound": "essence_orb_appear", "at": "slot", "db": -6, "twin": "the phial filling or opening"},
+    "summon": {"sound": "voice:alert", "at": "monster", "db": -4, "twin": "the summon rising"},
+    "unsummon": {"sound": None, "twin": "a puff where the summon stood", "why": "its death or end is enough"},
+    # The Shale Wyrm (T-082)
+    "surface": {"sound": "quake_rumble", "at": "monster", "db": -4, "twin": "dust where it breaks the ground, and 'surfaces!'"},
+    "dive": {"sound": "sidestep", "at": "monster", "db": -6, "twin": "dust, and the ripple while it is under"},
 }
 
 # The floor clock (T-072): a toll each second of the last `toll` ticks, amber and red thresholds.

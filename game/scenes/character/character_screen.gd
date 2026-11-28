@@ -1073,8 +1073,14 @@ func _show_epitaph() -> void:
 	var race := String(v.get("race", ""))
 	var cls := String(v.get("class", ""))
 	var death: Dictionary = v.get("death", {}) if v.get("death") is Dictionary else {}
-	var cause := String(death.get("cause", ""))
+	var cause := str(death.get("cause", ""))
 	var cause_name := String(Content.monster(cause).get("name", cause))
+	# A death in the city (C10 M3 causes): condemned for the Tithe (65,281) or surrendered (65,282).
+	var city_death := ""
+	if cause in ["tithe", "65281"]:
+		city_death = "tithe"
+	elif cause in ["surrender", "65282"]:
+		city_death = "surrender"
 	var stone := PanelContainer.new()
 	stone.theme_type_variation = "Stone"
 	stone.custom_minimum_size = Vector2(210, 292)
@@ -1096,8 +1102,8 @@ func _show_epitaph() -> void:
 		["%s %s" % [String(Content.race(race).get("name", race)).to_upper(), String(Content.class_def(cls).get("name", cls)).to_upper()], UiKit.ICE, true],
 		["LEVEL %d" % int(v.get("level", 1)), UiKit.ICE, true],
 		["", UiKit.ICE, true],
-		["TO %s" % (_article(cause_name).to_upper() if not cause.is_empty() else "THE HOLLOW"), UiKit.RIME, true],
-		["AT TICK %d" % int(death.get("tick", 0)), UiKit.ICE, true],
+		[_death_line(city_death, cause, cause_name), UiKit.RIME, true],
+		["AT THE NOON SCAFFOLD" if city_death == "tithe" else ("IN DUNMARROW" if city_death == "surrender" else "AT TICK %d" % int(death.get("tick", 0))), UiKit.ICE, true],
 		["", UiKit.ICE, true],
 		[_count(int(v.get("descents", 0)), "DESCENT") + "  /  " + _count((v.get("firstKills", []) as Array).size(), "FIRST KILL"), UiKit.STEEL, true],
 	]
@@ -1106,12 +1112,17 @@ func _show_epitaph() -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(label)
 	_text(_right, "DEAD FOR EVER", UiKit.WHITE, false)
-	_text(_right, "The verified re-run wrote the death on chain. The account is never closed: its frozen asset stays in this wallet as the epitaph.", UiKit.ICE, true, 212)
+	if city_death == "tithe":
+		_text(_right, "Condemned for the Tithe: condemn_character wrote the death on chain once both grace Bells were spent, with no run. Its estate paid the debt first; the rest went to the heir under the duty.", UiKit.ICE, true, 212)
+	elif city_death == "surrender":
+		_text(_right, "Given up by its owner: condemn_character wrote the death on chain with surrender as its cause. Its estate was settled as a condemned character's is.", UiKit.ICE, true, 212)
+	else:
+		_text(_right, "The verified re-run wrote the death on chain. The account is never closed: its frozen asset stays in this wallet as the epitaph.", UiKit.ICE, true, 212)
 	_gap(_right, 4)
 	_heading(_right, "THE RECORD")
 	_text(_right, "SLOT %d" % int(death.get("slot", 0)), UiKit.RIME)
-	_text(_right, "INPUT HASH  " + UiKit.short(String(death.get("inputHash", "")), 8), UiKit.RIME)
-	_text(_right, "TICK %d  /  %s" % [int(death.get("tick", 0)), cause_name.to_upper()], UiKit.RIME)
+	_text(_right, "INPUT HASH  " + UiKit.short(String(death.get("inputHash", "")), 8) if city_death.is_empty() else "NO RUN, SO NO INPUT HASH", UiKit.RIME)
+	_text(_right, "TICK %d  /  %s" % [int(death.get("tick", 0)), cause_name.to_upper()] if city_death.is_empty() else "CAUSE %s" % ("65,281: THE TITHE" if city_death == "tithe" else "65,282: SURRENDER"), UiKit.RIME)
 	_explorer(_right, "The epitaph on Explorer", "address", String(v.get("asset", "")))
 	_gap(_right, 4)
 	_text(_right, "What you learned is yours. This wallet holds no living character, so it may roll again.", UiKit.ICE, true, 212)
@@ -1120,6 +1131,13 @@ func _show_epitaph() -> void:
 	_right.add_child(spacer)
 	var again := _button(_right, "ROLL AGAIN", _roll)
 	again.grab_focus()
+
+
+static func _death_line(city_death: String, cause: String, cause_name: String) -> String:
+	match city_death:
+		"tithe": return "CONDEMNED FOR THE TITHE"
+		"surrender": return "GIVEN UP BY ITS OWNER"
+	return "TO %s" % (_article(cause_name).to_upper() if not cause.is_empty() else "THE HOLLOW")
 
 
 static func _count(n: int, word: String) -> String:

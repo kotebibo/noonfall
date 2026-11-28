@@ -264,7 +264,10 @@ func record_descent(asset: String, result: Dictionary, input_hash: String, floor
 
 ## Puts a fixture account in place of the wallet's history, for building the screens:
 ## none, rolled, dealt, alive (level 1), trained (level 2 with 30 bp unspent), descent, dead.
-func fixture(name: String) -> void:
+func fixture(spec: String) -> void:
+	# "trained@human": a fixture with its race set after the deal, for screenshots of race rules.
+	var name := spec.get_slice("@", 0)
+	var race_override := spec.get_slice("@", 1) if spec.contains("@") else ""
 	connect_wallet()
 	characters.clear()
 	if name == "none":
@@ -282,6 +285,8 @@ func fixture(name: String) -> void:
 	var deal := deal_from(seed)
 	for key: String in deal:
 		c[key] = deal[key]
+	if not race_override.is_empty() and not Content.race(race_override).is_empty():
+		c["race"] = race_override
 	c["roll"]["hashSlot"] = int(c["roll"]["commitSlot"]) + 2
 	c["roll"]["creationSeed"] = seed.hex_encode()
 	c["state"] = "dealt"
