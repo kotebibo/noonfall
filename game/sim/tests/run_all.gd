@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -5983,6 +5983,42 @@ func _test_keyed_opening() -> void:
 	for _k in 31:
 		s2.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
 	_eq(s2.keyed, 0, "a lordstone cut to another floor's rift opens nothing")
+
+
+## The rift sheet (Rift Rules, C7 M4): the Rimehollow is one sheet (its braziers a devices.json kind,
+## its rule arena_seal), the Floor-1 rifts 3 to 6 are drafts that never open and refuse a run, and a
+## sheet that breaks each limit is named for it.
+func _test_rift_sheet() -> void:
+	var rifts := Content.table("rifts")
+	var rime: Dictionary = rifts["rimehollow"]
+	_eq(RiftSheet.check(rime), ["2 or 3 room monster types"] as Array[String],
+			"the Rimehollow keeps every limit but one: its Rimefoxes were cut from the slice (the lead's call)")
+	_eq([int(rifts["sanguine_bastion"]["number"]), int(rifts["verdigris_shaft"]["number"]), int(rifts["iron_barrow"]["number"]),
+			int(rifts["sanguine_bastion_veyran"]["number"])], [3, 4, 5, 6], "the Floor-1 rifts keep their C7 M4 numbers")
+	_check(String(Sim.config_error({"seed": _seed(1), "rift": 4, "party": _party(["vanguard_b1"] as Array[String])})).contains("draft"),
+			"a run on a draft sheet is refused")
+	_eq(Sim.create({"seed": _seed(1), "rift": RIME, "party": _party(["vanguard_b1"] as Array[String])}).device("brazier")["burn"], 1800,
+			"the brazier's integers come from devices.json")
+	var base: Dictionary = rime.duplicate(true)
+	base["monsters"] = ["yeti", "razorhound"]
+	_eq(RiftSheet.check(base), [] as Array[String], "with two types it is a legal sheet")
+	var breaks := {
+		"weight is 0 to 10": func(s: Dictionary) -> void: s["weight"] = 11,
+		"3 to 5 rooms before the arena": func(s: Dictionary) -> void: (s["map"]["rooms"] as Array).pop_front(),
+		"a room's sides are 4 to 40 tiles": func(s: Dictionary) -> void: s["map"]["rooms"][0]["w"] = 3,
+		"the arena is 24 to 32 tiles wide and 18 to 24 deep": func(s: Dictionary) -> void: s["map"]["rooms"][3]["w"] = 40,
+		"exactly one field effect of fields.json": func(s: Dictionary) -> void: s["fields"] = ["hypothermia", "hypothermia"],
+		"at most 3 device kinds": func(s: Dictionary) -> void: s["devices"] = {"brazier": {}, "a": {}, "b": {}, "c": {}},
+		"exactly one special rule of the sim's library": func(s: Dictionary) -> void: s["rule"] = "none",
+		"room monsters from at most 2 families": func(s: Dictionary) -> void: s["monsters"] = ["yeti", "goblin", "ghoul"],
+		"room monsters' solo health over 25% of the warden's": func(s: Dictionary) -> void: s["map"]["packs"]["den"][0]["count"] = 6,
+		"one warden of the band's grade": func(s: Dictionary) -> void: s["band"] = 2,
+		"a variant's chance is 10": func(s: Dictionary) -> void: s["variant"] = {"kind": "yeti", "chance": 50, "tell": "x", "band": 2},
+	}
+	for why: String in breaks:
+		var s: Dictionary = base.duplicate(true)
+		(breaks[why] as Callable).call(s)
+		_check(RiftSheet.check(s).has(why), "refused: " + why)
 
 
 func _test_taunt() -> void:

@@ -131,6 +131,7 @@
   "rimehollow": {
     "number": 1,
     "weight": 10,
+    "offering": 1,
     "name": "The Rimehollow",
     "kind": "sealed",
     "floor": 1,
@@ -320,19 +321,7 @@
             "count": 2
           }
         ]
-      },
-      "warden": {
-        "kind": "hoarfang",
-        "x": 256,
-        "y": 176
       }
-    },
-    "braziers": {
-      "light_px": 24,
-      "channel": 24,
-      "burn": 1800,
-      "spent": 900,
-      "heat_px": 64
     },
     "seal": {
       "room": "arena",
@@ -342,6 +331,23 @@
     "fields": [
       "hypothermia"
     ],
+    "devices": {
+      "brazier": {}
+    },
+    "rule": "arena_seal",
+    "rule_args": {},
+    "monsters": [
+      "yeti"
+    ],
+    "warden": {
+      "kind": "hoarfang",
+      "x": 256,
+      "y": 176
+    },
+    "tell": "frost",
+    "rites": [],
+    "marks": [],
+    "lesson": "Fight where the heat is, and move the fight when the heat moves.",
     "collapse": {
       "first": 10,
       "step": 10,
@@ -353,5 +359,45 @@
         "weight": 100
       }
     ]
+  },
+  "sanguine_bastion": {
+    "number": 3,
+    "name": "Sanguine Bastion",
+    "kind": "sealed",
+    "floor": 1,
+    "band": 1,
+    "weight": 0,
+    "offering": 1,
+    "lesson": "Being struck costs more than health."
+  },
+  "verdigris_shaft": {
+    "number": 4,
+    "name": "The Verdigris Shaft",
+    "kind": "sealed",
+    "floor": 1,
+    "band": 1,
+    "weight": 0,
+    "offering": 1,
+    "lesson": "Carry your own light, and share it."
+  },
+  "iron_barrow": {
+    "number": 5,
+    "name": "The Iron Barrow",
+    "kind": "sealed",
+    "floor": 1,
+    "band": 1,
+    "weight": 0,
+    "offering": 1,
+    "lesson": "Know where the pull will drag you before it does."
+  },
+  "sanguine_bastion_veyran": {
+    "number": 6,
+    "name": "Sanguine Bastion (Duke Veyran)",
+    "kind": "sealed",
+    "floor": 1,
+    "band": 2,
+    "weight": 0,
+    "offering": 0,
+    "lesson": "A deeper warden in a known keep."
   }
 }

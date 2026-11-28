@@ -2,9 +2,9 @@
 id: T-113
 title: "The rift sheet: one field effect, 0 to 3 device kinds and one special rule per rift, as data every later rift reuses"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: done
+owner: "Andria+Claude"
+claimed: 2026-11-28 18:53 UTC
 touches: [game/sim/rooms.gd, game/sim/brazier.gd, game/data/rifts.json, game/data/devices.json]
 depends: [T-112, T-052]
 ---
@@ -15,9 +15,11 @@ Meets C7 M4 (the rift sheet). Generalise the Rimehollow's entry of rifts.json in
 
 ## Definition of done
 
-- [ ] The Rimehollow plays bit for bit from the general sheet (golden hash unchanged, or SIM_VERSION bumped with the vectors regenerated)
-- [ ] A sheet that breaks each limit is refused in a test
+- [x] The Rimehollow plays bit for bit from the general sheet (golden hash unchanged, or SIM_VERSION bumped with the vectors regenerated)
+- [x] A sheet that breaks each limit is refused in a test
 
 ## Notes
 
 Milestone M4. Design: Rift Rules (the rift sheet), Rift - The Rimehollow. Builds on T-008's map, T-052's open rifts and T-051's fields.json frame. Every later rift (M5 to M8) is a sheet on this.
+
+2026-11-28 (andria+claude): on main. devices.json (the brazier moved there; a sheet may override its integers), the Rimehollow as a full sheet (offering 1, devices {brazier}, rule arena_seal, monsters [yeti], warden moved out of the map, tell frost, rites, marks, lesson), game/sim/rift_sheet.gd (the library of rules, every limit named by check(); a draft has no map, never opens at weight 0 and refuses a run), drafts 3 sanguine_bastion, 4 verdigris_shaft, 5 iron_barrow, 6 sanguine_bastion_veyran (weight 0 until their tasks fill them; the contract wants 10 for 4 and 5). The Rimehollow replays bit for bit: golden hash and every vector unchanged, no SIM_VERSION bump. Its one breach, a single monster type (the Rimefoxes were cut from the slice), waits for the lead; Grusk the variant waits for its task.
