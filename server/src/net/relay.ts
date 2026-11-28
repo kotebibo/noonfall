@@ -454,14 +454,6 @@ export class Relay {
     // and could leave characters locked without a run (contract C5, T-040).
     if (this.#starting.has(room)) return;
     if (!room.players.every((p) => p.ready || !this.#conns.has(p))) return;
-    // A player who joined over HTTP but never opened a socket is not in the party.
-    for (const absent of room.players.filter((p) => !this.#conns.has(p))) this.#leave(room, absent);
-    if (room.players.length === 0) return;
-
-    if (!room.practice && !config.seedSecret) {
-      this.#send(by, { t: "refused", reason: "descent service unavailable: SEED_SECRET is not set" });
-      return;
-    }
     // A Bell room starts only while its gate is open (C4, C12). Past the gate the party carries
     // over to the next Bell; before it, it waits for its own.
     const bell = room.bell;
@@ -471,6 +463,14 @@ export class Relay {
         this.#lobby(room);
       }
       this.#send(by, { t: "refused", reason: "gate" });
+      return;
+    }
+    // A player who joined over HTTP but never opened a socket is not in the party.
+    for (const absent of room.players.filter((p) => !this.#conns.has(p))) this.#leave(room, absent);
+    if (room.players.length === 0) return;
+
+    if (!room.practice && !config.seedSecret) {
+      this.#send(by, { t: "refused", reason: "descent service unavailable: SEED_SECRET is not set" });
       return;
     }
     this.#starting.add(room);
