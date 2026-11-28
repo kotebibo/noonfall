@@ -50,11 +50,16 @@ func decide() -> void:
 	var live := false
 	if args.has("--mock") or args.has("--fixture"):
 		mock_reason = "asked for on the command line"
-	elif args.has("--live"):
+	elif args.has("--live") or args.has("--session"):
 		live = true
 	else:
 		var res: Dictionary = await Api.get_json("/api/city/prices", PROBE_TIMEOUT_S)
 		var status := int(res.get("status", 0))
+		if status == 0:
+			# The first seconds of a boot load textures on the main thread: a probe can time out
+			# with the server there. Ask once more, with longer to answer, before the mock.
+			res = await Api.get_json("/api/city/prices", PROBE_TIMEOUT_S * 2.0)
+			status = int(res.get("status", 0))
 		if status == 200 and res.get("data") is Dictionary and (res["data"] as Dictionary).has("goods"):
 			live = true
 		elif status == 0:

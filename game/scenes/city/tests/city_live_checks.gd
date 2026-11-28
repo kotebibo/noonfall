@@ -709,6 +709,11 @@ func _city_shape(st: Dictionary, what: String) -> void:
 func _screens() -> void:
 	for who: String in ["a", "c", "b"]:
 		_as(who)
+		if who == "a":
+			# The way a game boots: CityService has not asked the server yet when the screen opens.
+			_cs.set("decided", false)
+			_cs.set("offline_mock", true)
+			_cs.set("mock_reason", "checking the server")
 		var screen := (_script("city_screen") as GDScript).new() as Control
 		root.add_child(screen)
 		var waited := 0.0

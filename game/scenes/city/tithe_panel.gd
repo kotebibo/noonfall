@@ -28,8 +28,10 @@ func build() -> void:
 	if rate == 0:
 		text("A Dragonkin owes no Tithe: each year is recorded at 0, so the chain's year still follows the calendar.", null, UiKit.ICE)
 	else:
+		# `amount` and `dueAt` are the next year to settle (C18): during a debt that is the owed year,
+		# not the calendar's `year`, so the line names the year they are for.
 		var row := hbox(null, 6)
-		row.add_child(UiKit.label("YEAR %d: %s" % [int(t.get("year", 1)), CityItems.shards(int(t.get("amount", 0)))], UiKit.WHITE))
+		row.add_child(UiKit.label("YEAR %d: %s" % [maxi(1, int(t.get("dueAt", 12)) / 12), CityItems.shards(int(t.get("amount", 0)))], UiKit.WHITE))
 		row.add_child(fit(UiKit.label("%s %d%%  /  DUE AT BELL %d, %d LEFT" % [String(Content.race(race).get("name", race)).to_upper(), rate,
 			int(t.get("dueAt", 12)), int(t.get("bellsLeft", 12))], UiKit.ICE, true)))
 	_earned()

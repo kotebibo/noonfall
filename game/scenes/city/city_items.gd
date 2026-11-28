@@ -166,6 +166,9 @@ static func name_of(thing: Dictionary) -> String:
 	var id := String(thing.get("id", ""))
 	if is_piece(thing):
 		return piece_name(id, String(thing["pattern"]), int(thing["tier"]))
+	if id.is_empty() and thing.has("ref"):
+		# A piece whose row the city state does not carry (a find at the Guild, asked of net).
+		return "A good piece"
 	var kind := String(thing.get("kind", ""))
 	if kind == "relic":
 		return "№%d %s" % [int(thing.get("number", 0)), String(entry(id).get("name", id.capitalize()))]
