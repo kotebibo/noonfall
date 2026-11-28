@@ -11,6 +11,8 @@ const REPLAN_EVERY := 15
 
 ## Bell ticks after which the pilot heads for the portal (when no rift is waiting for it).
 static var portal_after: int = 9000
+## Straight to the mouth or the portal from the start: no chests, no fights on the way.
+static var direct: bool = false
 static var _plans: Dictionary = {}       # slot -> {tick, goal, path}
 
 
@@ -21,10 +23,10 @@ static func decide(sim: Sim, slot: int) -> PackedByteArray:
 	var fight := Pilot.decide(sim, slot, 0)
 	if not d.alive() or sim.rift_now != 0 or not sim.bell_descent():
 		return fight
-	if _danger(sim, d):
-		return fight
 	var goal := _goal(sim, d)
-	if goal.is_empty():
+	# On the way to the mouth or the portal nothing stops the party: it runs, and holds on arrival.
+	var urgent := not goal.is_empty() and (direct or String(goal["id"]) in ["mouth", "portal"])
+	if goal.is_empty() or (not urgent and _danger(sim, d, FIGHT_PX)):
 		return fight
 	var gx := int(goal["x"]) << 16
 	var gy := int(goal["y"]) << 16
@@ -37,11 +39,11 @@ static func decide(sim: Sim, slot: int) -> PackedByteArray:
 
 
 ## A living, unhidden monster near enough to matter, or a telegraph under way.
-static func _danger(sim: Sim, d: Delver) -> bool:
+static func _danger(sim: Sim, d: Delver, px: int) -> bool:
 	for m in sim.monsters:
 		if not m.alive() or m.hidden or m.burrowed or m.state == Monster.ST_COLLAPSED:
 			continue
-		if Geo.dist2_px(d.x, d.y, m.x, m.y) <= FIGHT_PX * FIGHT_PX:
+		if Geo.dist2_px(d.x, d.y, m.x, m.y) <= px * px:
 			return true
 	return false
 
@@ -51,7 +53,7 @@ static func _goal(sim: Sim, d: Delver) -> Dictionary:
 	if sim.mouth_open and not sim.opening.is_empty() and not entered:
 		return {"id": "mouth", "x": int(sim.opening["x"]), "y": int(sim.opening["y"]), "reach": 14, "hold": true}
 	var best: Chest = null
-	var best_d := CHEST_PX * CHEST_PX
+	var best_d := 0 if direct else CHEST_PX * CHEST_PX
 	for c in sim.chests:
 		if c.opened:
 			continue

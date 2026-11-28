@@ -1008,8 +1008,9 @@ func _show_banner(art: String, line: String, seconds: float, title: String = "")
 		_banner.queue_free()
 	_banner = VBoxContainer.new()
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_banner.position = Vector2(floorf(_root.size.x / 2.0 - 104), 96)
-	_banner.size = Vector2(208, 0)
+	# The whole width, so a long line stays centred under its title.
+	_banner.position = Vector2(0, 96)
+	_banner.size = Vector2(_root.size.x, 0)
 	_root.add_child(_banner)
 	if not art.is_empty():
 		var t := UiKit.icon(art, 32)
@@ -1034,8 +1035,8 @@ func _show_death(sim: Sim, e: Dictionary) -> void:
 		return
 	_death = VBoxContainer.new()
 	_death.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_death.position = Vector2(floorf(_root.size.x / 2.0 - 104), 110)
-	_death.size = Vector2(208, 0)
+	_death.position = Vector2(0, 110)
+	_death.size = Vector2(_root.size.x, 0)
 	_root.add_child(_death)
 	var t := UiKit.icon("ui/end_death", 32)
 	t.custom_minimum_size = Vector2(208, 32)

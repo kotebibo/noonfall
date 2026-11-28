@@ -13,6 +13,7 @@ const HOLD_S := 7.0              # how long a hint stays when its action is neve
 const LEAST_S := 2.0             # a hint stays at least this long, even when its action comes at once
 const GAP_S := 0.6               # a pause between two hints
 const NEAR_PX := 44.0
+const STALE_MS := 12000          # a hint that waited longer than this has missed its moment: it waits for the next
 
 ## Hints shown this session, for the playtest log: [{id, msec, tick}].
 static var shown_log: Array[Dictionary] = []
@@ -100,7 +101,7 @@ func offer(id: String, keys: Array, text: String, done: String = "") -> void:
 	for q in _queue:
 		if String(q["id"]) == id:
 			return
-	_queue.append({"id": id, "keys": keys, "text": text, "done": done})
+	_queue.append({"id": id, "keys": keys, "text": text, "done": done, "at": Time.get_ticks_msec()})
 
 
 ## True while this hint is on screen or waiting for its turn.
@@ -122,6 +123,8 @@ func _process(delta: float) -> void:
 	if _gap > 0.0:
 		_gap -= delta
 		return
+	while not _queue.is_empty() and Time.get_ticks_msec() - int(_queue[0]["at"]) > STALE_MS:
+		_queue.pop_front()        # not marked shown: its moment will come again
 	if not _queue.is_empty() and _enabled:
 		_show(_queue.pop_front())
 
@@ -134,6 +137,7 @@ func _show(h: Dictionary) -> void:
 	_save()
 	shown_log.append({"id": String(h["id"]), "msec": Time.get_ticks_msec(), "tick": _tick})
 	for c in _row.get_children():
+		_row.remove_child(c)
 		c.queue_free()
 	for k: Variant in h["keys"]:
 		_row.add_child(keycap(_key_word(String(k))))
@@ -142,8 +146,7 @@ func _show(h: Dictionary) -> void:
 	_row.add_child(l)
 	_box.visible = true
 	_box.modulate.a = 0.0
-	_box.reset_size()
-	_place()
+	_fit.call_deferred()
 	_box.create_tween().tween_property(_box, "modulate:a", 1.0, 0.2)
 	var d := SoundDirector.find()
 	if d != null:
@@ -157,6 +160,12 @@ func _retire() -> void:
 	tw.tween_callback(func() -> void: box.visible = false)
 	_current = {}
 	_gap = GAP_S
+
+
+## The box hugs its words once the last hint's keys have gone (they leave at the frame's end).
+func _fit() -> void:
+	_box.size = _box.get_combined_minimum_size()
+	_place()
 
 
 func _place() -> void:
@@ -198,14 +207,15 @@ func watch(sim: Sim, slot: int, world: WorldView) -> void:
 		_t_start = maxi(1, sim.tick)
 	var d := sim.delvers[slot]
 	var since := sim.tick - _t_start
+	if not d.alive():
+		_queue.clear()            # nothing to teach the fallen; what was waiting comes again next run
+		return
 	for e: Dictionary in sim.events:
 		_on_event(sim, d, e)
-	if not d.alive():
-		return
 	if since == 15:
 		offer("move", ["move_up", "move_left", "move_down", "move_right"], "MOVE.  THE MOUSE AIMS,  %s ATTACKS" % InputCapture.key_name("attack"))
 	if sim.bell_descent() and since == 120:
-		offer("goal", [], "FIND THE PORTAL AND STAND IN ITS RING BEFORE THE CLOCK (TOP RIGHT) RUNS OUT")
+		offer("goal", [], "THE CLOCK, TOP RIGHT: THE TIME LEFT BEFORE NOONFALL CLOSES THE FLOOR")
 	if since == 600:
 		offer("options", ["ESC"], "SOUND, SCREEN, CONTROLS AND HINTS.  THE RUN DOES NOT PAUSE")
 	if since == 1500 and not Input.is_action_pressed("dodge"):
