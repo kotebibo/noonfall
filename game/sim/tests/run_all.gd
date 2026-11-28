@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "2f055da62236712fd535d3efce04c2ff1971ef9ff1e020af25009fdf2b0ce73e"
+const GOLDEN_HASH := "101b4c2335dee1d28d188b2da01d06f220408e07584ff3329c7835d36faf65d9"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -3813,6 +3813,101 @@ func _test_respawn() -> void:
 		(back[0] as Monster).hp = 1
 		sim._hit_monster(d, back[0], 100)
 	_eq(d.xp, xp, "and pays no experience")
+
+
+## Skill ids (C7, Essence Rules: No Duplicates): every passive and active carries one, and an orb
+## is blocked when any id it would grant is held, whichever essence granted it.
+func _test_skill_ids() -> void:
+	var ok := true
+	for id: String in Content.table("essences"):
+		var e := Content.essence(id)
+		ok = ok and not String((e.get("passive", {}) as Dictionary).get("skill", "")).is_empty() and e.has("mechanic")
+		for colour: String in e.get("actives", {}):
+			for a: Dictionary in e["actives"][colour]:
+				ok = ok and not String(a.get("skill", "")).is_empty()
+	_check(ok, "every essence's passive and actives carry a skill id, and the essence a mechanic tag")
+	var table := Content.table("essences")
+	table["test_twin"] = {"number": 999, "name": "Twin", "grade": 9, "kind": "normal", "colours": ["grey"], "line": {},
+			"passive": {"id": "twin_passive", "skill": "tainted_shot", "kind": "on_hit", "hits": "ranged", "status": "poison", "ticks": 150},
+			"actives": {}, "mechanic": "test"}
+	var sim := _arena_sheets([_holding("ranger_b1", [["goblin_slinger", "grey"]])], [{"x": 100, "y": 100}], [_dummy(400, 250)])
+	var d := sim.delvers[0]
+	_check(not sim._can_absorb(d, Orb.drop(900, "test_twin", "grey", 0, d.x >> 16, d.y >> 16)), "an orb sharing a skill id with a held essence is blocked")
+	table.erase("test_twin")
+
+
+## Stonecloak (Burrow Gnome Essence) on the stealth code Soft Step uses: only within 32 px of a
+## wall and outside any fight; unseen for 600 ticks; moving or damage ends it; the attack that
+## ends it is critical (x150).
+func _test_stonecloak() -> void:
+	var sheet := _holding("striker_b1", [["burrow_gnome", "brown"]])
+	var open := _arena_sheets([sheet], [{"x": 240, "y": 144}], [_dummy(400, 250)])
+	_press_bar(open, 0)
+	_eq(open.delvers[0].unseen_ticks, 0, "in the open it does not cast")
+	var sim := _arena_sheets([sheet.duplicate(true)], [{"x": 12, "y": 144}], [_dummy(26, 144)])
+	var d := sim.delvers[0]
+	var soul := d.soul100
+	_press_bar(sim, 0)
+	_check(d.unseen_ticks > 590 and d.cloaked, "beside a wall it cloaks the delver for 600 ticks")
+	_eq(soul - d.soul100, 1000, "for 10 soul power")
+	_eq(sim.monsters[0].threat[0], 0, "and clears nothing: there was nothing to clear")
+	d.stats["LCK"] = 0
+	d.aim = 0
+	sim.step(SimInput.pack(0, 0, SimInput.ATTACK, 0))
+	_check(d.unseen_ticks == 0 and d.opener, "attacking ends it, and the attack is the opener")
+	var crits := []
+	for _k in 20:
+		sim.step(SimInput.neutral())
+		crits.append_array(sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "hit" and e.has("crit")))
+	_check(not crits.is_empty() and not d.opener, "its hit is a critical, and only that attack's")
+	var walk := _arena_sheets([sheet.duplicate(true)], [{"x": 12, "y": 144}], [_dummy(400, 250)])
+	_press_bar(walk, 0)
+	walk.step(SimInput.pack(1, 0, 0, 0))
+	_eq(walk.delvers[0].unseen_ticks, 0, "moving ends it")
+	var hurt := _arena_sheets([sheet.duplicate(true)], [{"x": 12, "y": 144}], [_dummy(400, 250)])
+	_press_bar(hurt, 0)
+	hurt.hurt_delver(hurt.delvers[0], 5, hurt.monsters[0])
+	_eq(hurt.delvers[0].unseen_ticks, 0, "taking damage ends it")
+	var fight := _arena_sheets([sheet.duplicate(true)], [{"x": 12, "y": 144}], [_dummy(400, 250)])
+	fight.monsters[0].table = 1
+	_press_bar(fight, 0)
+	_eq(fight.delvers[0].unseen_ticks, 0, "it cannot be cast in a fight the delver is part of")
+
+
+## The Slime Essence: Corrode (each hit, a Corroded stack on the target: -2 PR, 5 at most) and
+## Mire (a 32 px pool for 150 ticks; enemies inside move 30% slower). Tremor Sense: after 30
+## still ticks, moving monsters within 96 px are shown.
+func _test_slime_essence() -> void:
+	var sheet := _holding("vanguard_b1", [["slime", "green"]])
+	var sim := _arena_sheets([sheet], [{"x": 100, "y": 144}], [_dummy(118, 144), _dummy(300, 144)])
+	var d := sim.delvers[0]
+	var m := sim.monsters[0]
+	m.def = m.def.duplicate(true)
+	m.def["pr"] = 10
+	for _k in 6:
+		sim._hit_monster(d, m, 10)
+	_eq([m.st.count("corroded"), m.armour_pr()], [5, 0], "each hit adds a Corroded stack: five strip PR 10 to 0")
+	_press_bar(sim, 0)
+	_eq(sim.zones.size(), 1, "Mire lays a pool at the delver's feet")
+	sim.step(SimInput.neutral())
+	var near := sim.monsters[0]
+	var far := sim.monsters[1]
+	_check(near.st.has("mired") and not far.st.has("mired"), "an enemy inside is mired, one outside is not")
+	_eq(near.move_speed(), int(near.def.get("speed", 48)) * 70 / 100, "it moves 30% slower")
+	_run_events(sim, 150)
+	_check(sim.zones.is_empty() and not near.st.has("mired"), "the pool lasts 150 ticks")
+	var gnome := _holding("striker_b1", [["burrow_gnome", "brown"]])
+	var tremor := _arena_sheets([gnome], [{"x": 100, "y": 144}], [_dummy(150, 144)])
+	var td := tremor.delvers[0]
+	var tm := tremor.monsters[0]
+	tm.state = Monster.ST_ENGAGE
+	_run_events(tremor, 29)
+	_check(not tremor.tremor_sees(td, tm), "Tremor Sense waits for 30 still ticks")
+	tremor.step(SimInput.neutral())
+	tm.state = Monster.ST_ENGAGE
+	_check(tremor.tremor_sees(td, tm), "then shows a moving monster within 96 px")
+	tremor.step(SimInput.pack(1, 0, 0, 0))
+	_check(not tremor.tremor_sees(td, tm), "and ends on the tick the delver moves")
 
 
 func _test_taunt() -> void:

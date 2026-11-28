@@ -124,6 +124,10 @@ var bar: Array[Dictionary] = []  # {essence, active}: the hotbar's bound actives
 var bar_cd: Array[int] = []      # ticks of cooldown left, one per bar place
 var melee_hits: int = 0          # Numbing Edge counts every 4th melee hit, never reset
 var unseen_ticks: int = 0        # Soft Step: unseen, cannot be noticed or chosen
+var cloaked: bool = false        # the unseen time is a Stonecloak: moving or damage also ends it
+var cloak_opener: bool = false   # and the attack that ends it is a critical hit
+var opener: bool = false         # the attack under way broke a cloak: its hits are critical
+var still_ticks: int = 0         # ticks without moving (Tremor Sense)
 var dash_dir: int = 0            # Lunge and Glacier Charge
 var dash_from_x: int = 0
 var dash_from_y: int = 0
@@ -396,6 +400,10 @@ func write_state(w: StateWriter) -> void:
 		w.i(bar_cd[k])
 	w.i(melee_hits)
 	w.i(unseen_ticks)
+	w.b(cloaked)
+	w.b(cloak_opener)
+	w.b(opener)
+	w.i(still_ticks)
 	w.i(dash_dir)
 	w.i(dash_from_x)
 	w.i(dash_from_y)

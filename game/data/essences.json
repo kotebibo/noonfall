@@ -19,7 +19,8 @@
       "hits": "melee",
       "every": 4,
       "status": "numb",
-      "ticks": 45
+      "ticks": 45,
+      "skill": "numbing_edge"
     },
     "actives": {
       "green": [
@@ -32,10 +33,12 @@
           "radius": 16,
           "root": 60,
           "lasts": 900,
-          "boss_numb": 60
+          "boss_numb": 60,
+          "skill": "snare_trap"
         }
       ]
-    }
+    },
+    "mechanic": "snare"
   },
   "goblin_slinger": {
     "number": 2,
@@ -57,7 +60,8 @@
       "kind": "on_hit",
       "hits": "ranged",
       "status": "poison",
-      "ticks": 150
+      "ticks": 150,
+      "skill": "tainted_shot"
     },
     "actives": {
       "grey": [
@@ -66,10 +70,13 @@
           "kind": "stealth",
           "cost": 20,
           "cooldown": 450,
-          "ticks": 90
+          "ticks": 90,
+          "clears_threat": 1,
+          "skill": "soft_step"
         }
       ]
-    }
+    },
+    "mechanic": "stealth"
   },
   "razorhound": {
     "number": 3,
@@ -90,7 +97,8 @@
       "id": "bloodscent",
       "kind": "reveal",
       "range": 160,
-      "below_pct": 50
+      "below_pct": 50,
+      "skill": "bloodscent"
     },
     "actives": {
       "red": [
@@ -102,10 +110,12 @@
           "distance": 64,
           "ticks": 8,
           "damage_pct": 150,
-          "stop": "first"
+          "stop": "first",
+          "skill": "lunge"
         }
       ]
-    }
+    },
+    "mechanic": "dash"
   },
   "yeti": {
     "number": 4,
@@ -131,7 +141,8 @@
       },
       "field_gain": {
         "cold": 50
-      }
+      },
+      "skill": "thick_pelt"
     },
     "actives": {
       "white": [
@@ -144,10 +155,12 @@
           "damage_pct": 120,
           "element": "cold",
           "status": "chill",
-          "ticks": 60
+          "ticks": 60,
+          "skill": "frost_slam"
         }
       ]
-    }
+    },
+    "mechanic": "frost"
   },
   "hoarfang": {
     "number": 5,
@@ -170,7 +183,8 @@
       "taken": {
         "physical": 90
       },
-      "above_pct": 70
+      "above_pct": 70,
+      "skill": "tyrants_hide"
     },
     "actives": {
       "rainbow": [
@@ -181,7 +195,8 @@
           "cooldown": 900,
           "radius": 48,
           "status": "stun",
-          "ticks": 60
+          "ticks": 60,
+          "skill": "winter_howl"
         },
         {
           "id": "glacier_charge",
@@ -192,10 +207,12 @@
           "ticks": 12,
           "damage_pct": 200,
           "stop": "through",
-          "knockback": 32
+          "knockback": 32,
+          "skill": "glacier_charge"
         }
       ]
-    }
+    },
+    "mechanic": "frost"
   },
   "burrow_gnome": {
     "number": 6,
@@ -212,8 +229,31 @@
       "LCK": 1,
       "STR": -2
     },
-    "passive": {},
-    "actives": {}
+    "passive": {
+      "id": "tremor_sense",
+      "kind": "tremor",
+      "still": 30,
+      "range": 96,
+      "skill": "tremor_sense"
+    },
+    "actives": {
+      "brown": [
+        {
+          "id": "stonecloak",
+          "kind": "stealth",
+          "cost": 10,
+          "cooldown": 300,
+          "ticks": 600,
+          "near_wall": 32,
+          "untargeted": 1,
+          "breaks_on_move": 1,
+          "opener_crit": 1,
+          "clears_threat": 0,
+          "skill": "stonecloak"
+        }
+      ]
+    },
+    "mechanic": "ambush"
   },
   "slime": {
     "number": 7,
@@ -232,7 +272,28 @@
       "RES_POISON": 6,
       "FLX": 6
     },
-    "passive": {},
-    "actives": {}
+    "passive": {
+      "id": "corrode",
+      "kind": "on_hit",
+      "hits": "any",
+      "status": "corroded",
+      "ticks": 150,
+      "skill": "corrode"
+    },
+    "actives": {
+      "green": [
+        {
+          "id": "mire",
+          "kind": "ground_zone",
+          "cost": 10,
+          "cooldown": 360,
+          "radius": 32,
+          "ticks": 150,
+          "status": "mired",
+          "skill": "mire"
+        }
+      ]
+    },
+    "mechanic": "corrode"
   }
 }
