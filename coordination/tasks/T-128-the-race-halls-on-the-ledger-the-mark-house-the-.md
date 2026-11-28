@@ -2,9 +2,9 @@
 id: T-128
 title: "The race halls on the ledger: the mark-house, the pact-ring and the brood-house checking level and Bells, the Last Gift desk, and the temple's lift"
 lane: net
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "alex+codex"
+claimed: 2026-11-28 19:46 UTC
 touches: [server/src/city/, server/test/city/]
 depends: [T-112, T-088, T-091]
 ---
