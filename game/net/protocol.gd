@@ -196,9 +196,20 @@ static func sim_config(start: Dictionary) -> Dictionary:
 		var v: Variant = start.get(key)
 		if not (v is float or v is int) or float(v) < 0.0:
 			return {}
+	var next_hex: Variant = start.get("nextSeeds")
+	if not next_hex is Array:
+		return {}
+	var next_seeds: Array = []
+	for h: Variant in next_hex:
+		if not h is String or (h as String).length() != 64:
+			return {}
+		var s := (h as String).hex_decode()
+		if s.size() != 32:
+			return {}
+		next_seeds.append(s)
 	return {"seed": seed, "party_seed": party_seed, "floor": int(start["floor"]), "bell": int(start["bell"]),
 			"bell_offset": int(start["bellOffset"]), "tether": bool(start["tether"]),
-			"rift_cooldown": int(start["riftCooldown"]), "party": party}
+			"rift_cooldown": int(start["riftCooldown"]), "next_seeds": next_seeds, "party": party}
 
 
 ## Keys in the order contract C4 writes them; Godot sorts them unless told not to.

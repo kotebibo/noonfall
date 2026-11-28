@@ -95,3 +95,19 @@ export function floors(): FloorInfo[] {
 export function floorByNumber(number: number): FloorInfo | undefined {
   return floors().find((f) => f.number === number);
 }
+
+/**
+ * The floors below `n` a party can reach in one Bell (C12 as amended for M3): floors.json `next`
+ * while each floor's portal is open. The same walk as the sim's `Sim.floors_below`.
+ */
+export function floorsBelow(n: number): number[] {
+  const out: number[] = [];
+  let f = floorByNumber(n);
+  while (f && f.portalOpen && f.next > 0) {
+    const next = floorByNumber(f.next);
+    if (!next || out.includes(next.number)) break;
+    out.push(next.number);
+    f = next;
+  }
+  return out;
+}

@@ -217,6 +217,8 @@ export interface BellStart {
   /** The entry floor's seed, child(bell seed, "floor:<n>"), 64 hex. */
   seed: string;
   partySeed: string;
+  /** The seeds of the floors below, child(bell seed, "floor:<n>"), 64 hex each in floor order; [] when the portal is shut (C12 M3). */
+  nextSeeds: string[];
   floor: number;
   bell: number;
   bellOffset: number;

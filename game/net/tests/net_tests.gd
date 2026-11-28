@@ -138,12 +138,13 @@ func _test_start_config() -> void:
 
 ## The Bell vector's floor and party seeds (docs/vectors/bell.json, Bell 987654).
 const BELL_FLOOR1 := "f1488778c6dd180be2c021047c9141d60399d81cfc93becba2b3e4d1ed1caabf"
+const BELL_FLOOR2 := "9bca595a5099788f0b46a48cfd1c0b9935686e2882ce40b387e7e50bbf703172"   # child(bell seed, "floor:2")
 const BELL_PARTY := "34c3c816dadf7a6eb94a73f089b143348577fddc462e4f05db6f1e3eec4141f4"
 
 
 static func _bell_start(members: Array) -> Dictionary:
 	return {"t": "start", "runId": "00000000000000bb", "simVersion": Sim.SIM_VERSION, "seed": BELL_FLOOR1,
-			"partySeed": BELL_PARTY, "floor": 1, "bell": 987654, "bellOffset": 7200, "tether": true,
+			"partySeed": BELL_PARTY, "nextSeeds": [BELL_FLOOR2], "floor": 1, "bell": 987654, "bellOffset": 7200, "tether": true,
 			"riftCooldown": 0, "salted": false, "party": members, "lead": 3}
 
 
@@ -167,7 +168,9 @@ func _test_bell_start_config() -> void:
 	var start := NetProtocol.parse_message(JSON.stringify(_bell_start([_member(0, "vanguard"), _member(1, "ranger")])))
 	_check(NetProtocol.is_bell_start(start), "a start with a floor and no rift is a Bell start")
 	var config := NetProtocol.sim_config(start)
-	_eq(config.keys().size(), 8, "the Bell config holds seed, party and the six Bell keys")
+	_eq(config.keys().size(), 9, "the Bell config holds seed, party and the seven Bell keys")
+	_eq(config["next_seeds"].size(), 1, "floor 1 carries Floor 2's seed")
+	_eq((config["next_seeds"][0] as PackedByteArray).hex_encode(), BELL_FLOOR2, "Floor 2's seed")
 	_check(not config.has("rift"), "a Bell config has no rift")
 	_eq((config["seed"] as PackedByteArray).hex_encode(), BELL_FLOOR1, "floor seed")
 	_eq((config["party_seed"] as PackedByteArray).hex_encode(), BELL_PARTY, "party seed")
@@ -183,6 +186,12 @@ func _test_bell_start_config() -> void:
 	bad = start.duplicate(true)
 	bad.erase("tether")
 	_check(NetProtocol.sim_config(bad).is_empty(), "no tether")
+	bad = start.duplicate(true)
+	bad.erase("nextSeeds")
+	_check(NetProtocol.sim_config(bad).is_empty(), "no next seeds")
+	bad = start.duplicate(true)
+	bad["nextSeeds"] = ["ab"]
+	_check(NetProtocol.sim_config(bad).is_empty(), "a short next seed")
 	bad = start.duplicate(true)
 	bad["bellOffset"] = -1
 	_check(NetProtocol.sim_config(bad).is_empty(), "a negative offset")
@@ -274,7 +283,9 @@ func _test_bell_floors_rebuild_the_sim_floor() -> void:
 	_check(not out.has("error"), "rebuild: %s" % str(out.get("error", "")))
 	_eq(out.get("commitmentOk"), true, "the seed matches its commitment")
 	var floors: Array = out.get("floors", [])
-	_eq(floors.size(), 1, "floor 1 is the only floor the sim builds in M2")
+	_eq(floors.size(), 2, "floors 1 and 2: the floors the sim builds since T-081")
+	_eq((floors[1] as Dictionary)["floor"], 2, "Floor 2 second")
+	_eq((floors[1] as Dictionary)["seed"], BELL_FLOOR2, "Floor 2's seed, as the start's nextSeeds carries it")
 	var f1: Dictionary = floors[0]
 	_eq(f1["seed"], BELL_FLOOR1, "floor 1's seed")
 	_eq((f1["opening"] as Dictionary)["rift"], "rimehollow", "the vector's opening")
