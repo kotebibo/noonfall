@@ -11,6 +11,8 @@
 //   --treasury <base58>    the key that receives the rake (a build with T-022's treasury, CR-006; it signs nothing)
 //   --max-class <n>        then open classes 1 to n (3 to 5) with set_max_class (CR-003); needs the
 //                          authority's keypair as --keypair
+//   --core-asset           the binary is the core-asset build: create the items collection (CR-009)
+//                          once, signed by the authority (--keypair)
 //   --program <path>       the built program (default target/deploy/noonfall.so; build with `anchor build`)
 //   --program-keypair <p>  the program's address keypair (default target/deploy/noonfall-keypair.json)
 //   --skip-deploy          only create the Config of a program already deployed
@@ -29,8 +31,8 @@ import { parseArgs } from "node:util";
 import { Connection, LAMPORTS_PER_SOL, PublicKey, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { clusterOf } from "../src/chain/adapter.ts";
 import { readKeypair } from "../src/chain/env.ts";
-import { initializeIx, setMaxClassIx } from "../src/chain/instructions.ts";
-import { IDL_FEATURES, MAX_CLASS, MIN_MAX_CLASS, configAddress, decodeAccount, featuresOfConfig } from "../src/chain/layout.ts";
+import { createItemCollectionIx, initializeIx, setMaxClassIx } from "../src/chain/instructions.ts";
+import { IDL_FEATURES, MAX_CLASS, MIN_MAX_CLASS, configAddress, decodeAccount, featuresOfConfig, itemsCollectionAddress } from "../src/chain/layout.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 
@@ -46,6 +48,7 @@ const { values } = parseArgs({
     authority: { type: "string" },
     treasury: { type: "string" },
     "max-class": { type: "string" },
+    "core-asset": { type: "boolean", default: false },
     program: { type: "string", default: join(ROOT, "target", "deploy", "noonfall.so") },
     "program-keypair": { type: "string", default: join(ROOT, "target", "deploy", "noonfall-keypair.json") },
     "skip-deploy": { type: "boolean", default: false },
@@ -103,6 +106,14 @@ if (existing) {
 
 const configNow = Buffer.from((await connection.getAccountInfo(config, "confirmed"))!.data);
 if (featuresOfConfig(configNow).classGate) console.log(`classes   1 to ${decodeAccount("Config", configNow).max_class} may be chosen`);
+if (values["core-asset"]) {
+  const items = itemsCollectionAddress(programId);
+  if (await connection.getAccountInfo(items, "confirmed")) console.log(`items     collection ${items.toBase58()} exists`);
+  else {
+    const signature = await sendAndConfirmTransaction(connection, new Transaction().add(createItemCollectionIx(programId, deployer.publicKey)), [deployer], { commitment: "confirmed" });
+    console.log(`items     collection ${items.toBase58()} created in ${signature}; run the server with NOONFALL_CORE_ASSET=1`);
+  }
+}
 if (values["max-class"]) {
   const n = Number(values["max-class"]);
   if (!Number.isInteger(n) || n < MIN_MAX_CLASS || n > MAX_CLASS) fail(`--max-class is ${MIN_MAX_CLASS} to ${MAX_CLASS}`);
