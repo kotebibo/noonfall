@@ -168,7 +168,8 @@ static func create(config: Dictionary) -> Sim:
 		s._fill_rooms(players)
 	elif s.rift.has("map"):
 		s._fill_map(players)
-	var spawns: Array = s.rift.get("monsters", [])
+	# A test arena lists its spawns as monsters; a rift sheet's monsters are ids (C7 M4) and its map spawns.
+	var spawns: Array = s.rift.get("monsters", []) if not s.rift.has("map") else []
 	for index in spawns.size():
 		var spawn: Dictionary = spawns[index]
 		var role := String(spawn.get("role", "normal"))
@@ -1341,7 +1342,7 @@ func _fill_map(players: int) -> void:
 				m.def = m.def.duplicate()
 				m.def["room"] = room
 				monsters.append(m)
-	var warden: Dictionary = map["warden"]
+	var warden: Dictionary = rift.get("warden", map.get("warden", {}))
 	var boss := Monster.spawn(_next_id, String(warden["kind"]), int(warden["x"]), int(warden["y"]), players, "warden")
 	_next_id += 1
 	boss.pack = 0
@@ -1374,7 +1375,7 @@ func _room_clear(room_id: String) -> bool:
 
 ## The Rimehollow each tick: braziers (channels, burning, rest), the cold, the doors, the seal.
 func _step_rift(inputs: PackedByteArray) -> void:
-	var conf: Dictionary = rift.get("braziers", {})
+	var conf := device("brazier")
 	var reach := int(conf.get("light_px", 24))
 	for z in braziers:
 		if z.state == Brazier.LIT:
@@ -1933,6 +1934,13 @@ func _rift_id() -> String:
 	return ""
 
 
+## A device kind's integers (devices.json), with the rift sheet's own overrides (C7 M4 devices).
+func device(kind: String) -> Dictionary:
+	var out: Dictionary = (Content.table("devices").get(kind, {}) as Dictionary).duplicate()
+	out.merge((rift.get("devices", {}) as Dictionary).get(kind, {}), true)
+	return out
+
+
 ## True when the rift is sealed (C7 kind "sealed").
 func sealed() -> bool:
 	return String(rift.get("kind", "")) == "sealed"
@@ -1989,6 +1997,9 @@ static func config_error(config: Dictionary) -> String:
 		var audit := Budget.audit(Content.ints(member["sheet"]), _config_band(config))
 		if not audit.is_empty():
 			return "slot %d: %s" % [index, audit]
+		if not bell_run and String(Content.rift_by_number(int(config["rift"])).get("kind", "")) == "sealed" \
+				and not RiftSheet.complete(Content.rift_by_number(int(config["rift"]))):
+			return "the rift's sheet is a draft"
 		if not bell_run and String(Content.rift_by_number(int(config["rift"])).get("kind", "")) == "sealed":
 			var staked := _staked_error(Content.ints(member["sheet"]), Content.rift_by_number(int(config["rift"])))
 			if not staked.is_empty():
