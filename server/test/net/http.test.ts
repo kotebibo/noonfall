@@ -36,6 +36,12 @@ before(async () => {
   writeFileSync(join(webDir, "index.html"), "<!doctype html><title>Noonfall</title>");
   writeFileSync(join(webDir, "index.wasm"), WASM);
   writeFileSync(join(webDir, "index.wasm.gz"), gzipSync(WASM));
+  // The art packs and streams of tools/art/web_packs.py live in subfolders, each .gz beside its file.
+  mkdirSync(join(webDir, "packs"));
+  mkdirSync(join(webDir, "stream"));
+  writeFileSync(join(webDir, "packs", "fam_beasts.pck"), WASM);
+  writeFileSync(join(webDir, "packs", "fam_beasts.pck.gz"), gzipSync(WASM));
+  writeFileSync(join(webDir, "stream", "caves.ogg"), "OggS pretend music");
   base = await serve({ webDir, roomsPerMinute: 0 });
 });
 
@@ -180,6 +186,22 @@ test("the web build is served from its directory, gzipped when the browser accep
   assert.equal(await rawGet(base, "/missing.js"), 404);
 });
 
+test("a pack in a subfolder is served gzipped from the .gz beside it, and a stream as audio/ogg", async () => {
+  const pack = await new Promise<{ encoding?: string; length: number }>((done, fail) => {
+    request(`${base}/packs/fam_beasts.pck`, { headers: { "accept-encoding": "gzip" } }, (res) => {
+      let length = 0;
+      res.on("data", (chunk: Buffer) => (length += chunk.length));
+      res.on("end", () => done({ encoding: res.headers["content-encoding"], length }));
+    })
+      .on("error", fail)
+      .end();
+  });
+  assert.deepEqual(pack, { encoding: "gzip", length: gzipSync(WASM).length });
+  const music = await fetch(`${base}/stream/caves.ogg`);
+  assert.equal(music.status, 200);
+  assert.equal(music.headers.get("content-type"), "audio/ogg");
+});
+
 function frames(ws: WebSocket) {
   const seen: { text?: Record<string, unknown>; binary?: Buffer }[] = [];
   const waiters: (() => void)[] = [];
@@ -244,6 +266,48 @@ test("the relay socket refuses a bad token, and a solo practice run starts, tick
   }
   assert.match(String(run.body.inputHash), /^[0-9a-f]{64}$/);
   assert.equal((await call(`/api/rooms/${made.body.code}`)).body.state, "ended");
+});
+
+test("CR-004: joining a pool room checks the character against the pool's band", async () => {
+  const bands: (number | undefined)[] = [];
+  const pool = { code: "", band: 1 };
+  try {
+    installTestSeam({
+      async checkCharacter(wallet, asset, band) {
+        bands.push(band);
+        if (band !== undefined && band !== 1) throw Object.assign(new Error("outside the pool's band"), { status: 409 });
+        return { owner: wallet, asset, state: "alive", level: 1, sheet: testSheet(asset) };
+      },
+      roomPool: (code) => (code === pool.code ? { poolId: "4", band: pool.band, partyId: "2" } : undefined),
+    });
+    const made = await post("/api/rooms", { character: "vanguard_b1", rift: 0 });
+    assert.equal(made.status, 201);
+    pool.code = String(made.body.code);
+    assert.deepEqual(bands.splice(0), [undefined], "a room has no pool when it is created");
+    const joined = await post(`/api/rooms/${pool.code.toLowerCase()}/join`, { character: "striker_b1" }, { authorization: "Bearer wallet-band" });
+    assert.equal(joined.status, 200);
+    assert.deepEqual(bands.splice(0), [1], "the join is checked against the pool's band");
+    pool.band = 2;
+    const refused = await post(`/api/rooms/${pool.code}/join`, { character: "ranger_b1" }, { authorization: "Bearer wallet-band2" });
+    assert.equal(refused.status, 409);
+    assert.deepEqual(bands.splice(0), [2]);
+    installTestSeam({
+      roomPool() {
+        throw new Error("pool index unavailable");
+      },
+    });
+    const unreadable = await post(`/api/rooms/${pool.code}/join`, { character: "ranger_b1" }, { authorization: "Bearer wallet-band3" });
+    assert.equal(unreadable.status, 503, "a pool that cannot be read refuses the join, never seats it unchecked");
+    assert.match(String(unreadable.body.error), /pool index unavailable/);
+  } finally {
+    installTestSeam();
+  }
+});
+
+test("/api/guest goes to the chain's character routes; /api/dev is 404 without the local chain", async () => {
+  // Before T-035 merges the character module is missing (503); after, the chain answers. Never net's 404.
+  assert.notEqual((await post("/api/guest/fund", { wallet: "not-a-wallet" })).status, 404);
+  assert.equal((await call("/api/dev/rpc", { method: "POST", body: "{}" })).status, 404);
 });
 
 test("room admission verifies the returned owner and life state in practice too", async () => {

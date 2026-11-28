@@ -31,7 +31,7 @@ TODO
 ## Acknowledged by (tick your lane when your side is ready)
 
 - [x] sim (no sim code consumes C5 chain routes)
-- [ ] net
+- [x] net (on loan for Alex, PR #29: index.ts hands /api/guest/* to the chain's handleCharacterRequest through descent.ts; a 503 until chain/T-035-server-hooks merges)
 - [ ] chain
 - [x] client
 

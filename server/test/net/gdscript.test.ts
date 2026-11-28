@@ -20,7 +20,7 @@ function ensureClassCache(): void {
   } catch {
     // no cache yet
   }
-  if (cache.includes('"LockstepClient"') && cache.includes('"NetProtocol"')) return;
+  if (cache.includes('"LockstepClient"') && cache.includes('"NetProtocol"') && cache.includes('"InputLag"')) return;
   spawnSync(config.godotBin, ["--headless", "--path", config.gameDir, "--import"], { stdio: "ignore", timeout: 120_000 });
 }
 

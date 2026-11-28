@@ -18,7 +18,7 @@ TODO
 ## Acknowledged by (tick your lane when your side is ready)
 
 - [x] sim: Sheet.check accepts the optional bar (filled slots, at most 6, each once) and Delver binds it, then the unlisted essences in slot order. A rainbow slot binds all its actives to the next places (Hoarfang takes two). No sim version change: sheets without a bar behave as before.
-- [ ] net
+- [x] net (on loan for Alex: no net change. The server treats a sheet as opaque canonical JSON: sheetHash, the `start` party and the sheets file carry an optional `bar` array of integers unchanged)
 - [ ] chain
 
 When every consuming lane has ticked, the requester changes docs/CONTRACTS.md and the code in one pull request and sets status: closed.

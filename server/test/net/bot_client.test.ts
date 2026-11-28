@@ -20,8 +20,11 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { Keypair } from "@solana/web3.js";
 import { config } from "../../src/config.ts";
+import { createApp, type App } from "../../src/index.ts";
 import { verifySignature } from "../../src/net/bot_sign.ts";
+import { ChainError } from "../../src/net/descent.ts";
 import { godotAvailable } from "../../src/net/verify.ts";
+import { installTestSeam, resetTestSeam, tempDir } from "./helpers.ts";
 
 const BOT = "res://net/bot_client.gd";
 const godotSkip = godotAvailable() ? false : `Godot cannot be started at ${config.godotBin}; set GODOT_BIN to run the bot client tests`;
@@ -34,7 +37,7 @@ function ensureClassCache(): void {
   } catch {
     // no cache yet
   }
-  if (cache.includes('"LockstepClient"') && cache.includes('"Pilot"')) return;
+  if (cache.includes('"LockstepClient"') && cache.includes('"Pilot"') && cache.includes('"InputLag"')) return;
   spawnSync(config.godotBin, ["--headless", "--path", config.gameDir, "--import"], { stdio: "ignore", timeout: 120_000 });
 }
 
@@ -198,5 +201,87 @@ test("join refusal is reported without leaking the session", { skip: godotSkip }
     assert.equal((join!.body as { character: string }).character, state.characterAsset);
   } finally {
     await new Promise<void>((done) => server.close(() => done()));
+  }
+});
+
+test("--code and --create, --party and --lookahead are validated", { skip: godotSkip }, () => {
+  const { path } = freshKey();
+  const base = ["--url", "http://127.0.0.1:1", "--wallet", path, "--patience", "0"];
+  const cases: [string[], RegExp][] = [
+    [[...base], /--code to join a room or --create/],
+    [[...base, "--code", "ABCD", "--create", "0"], /--code to join a room or --create/],
+    [[...base, "--create", "caves"], /--create is a rift number/],
+    [[...base, "--create", "0", "--party", "9"], /--party is 1 to 5/],
+    [[...base, "--code", "ABCD", "--lookahead", "soon"], /--lookahead is 'auto' or 0 to 30/],
+    [[...base, "--code", "ABCD", "--lookahead", "31"], /--lookahead is 'auto' or 0 to 30/],
+  ];
+  for (const [args, error] of cases) {
+    const run = runBotSync(args, 15_000);
+    assert.equal(run.status, 1, `${args.join(" ")}: ${run.stderr}`);
+    assert.match(run.stderr, error);
+  }
+});
+
+/**
+ * The real server (rooms, the relay's socket, the lock) behind a front that answers the two chain
+ * routes the bot needs before it joins: /api/session (a session the test seam reads as the
+ * wallet, "wallet-<base58>") and /api/wallets/:w (a living Baseline character). Everything else,
+ * the WebSocket upgrade too, goes to the app as if it were listening itself.
+ */
+async function serverWithSessions(): Promise<{ app: App; base: string; close(): Promise<void> }> {
+  const app = createApp({ dataDir: tempDir(), roomsPerMinute: 0 });
+  const front = createServer(async (req, res) => {
+    if (req.method === "POST" && req.url === "/api/session") {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      const { wallet, message, signature } = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, string>;
+      const ok = verifySignature(wallet, message, signature);
+      res.writeHead(ok ? 200 : 401, { "content-type": "application/json" });
+      return res.end(JSON.stringify(ok ? { session: `wallet-${wallet}`, expires: Math.floor(Date.now() / 1000) + 3600 } : { error: "bad signature" }));
+    }
+    if (req.method === "GET" && req.url?.startsWith("/api/wallets/")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ wallet: req.url.slice(13), living: "vanguard_b1", characters: ["vanguard_b1"], deaths: 0 }));
+    }
+    app.server.emit("request", req, res);
+  });
+  front.on("upgrade", (req, socket, head) => app.server.emit("upgrade", req, socket, head));
+  await new Promise<void>((listening) => front.listen(0, "127.0.0.1", listening));
+  return {
+    app,
+    base: `http://127.0.0.1:${(front.address() as AddressInfo).port}`,
+    async close() {
+      await new Promise<void>((done) => front.close(() => done()));
+      await app.close();
+    },
+  };
+}
+
+test("T-041: a bot whose start is refused leaves the room and exits 3 with the relay's reason", { skip: godotSkip }, async () => {
+  const locks: string[][] = [];
+  installTestSeam({
+    async beginDescent(lock) {
+      locks.push(lock.characters);
+      throw new ChainError(409, "vanguard_b1 is already in a descent");
+    },
+  });
+  const served = await serverWithSessions();
+  try {
+    const { path } = freshKey();
+    const started = Date.now();
+    const run = await runBotAsync(["--url", served.base, "--create", "0", "--party", "1", "--wallet", path, "--patience", "0"], 60_000);
+    assert.equal(run.status, 3, run.stdout + run.stderr);
+    assert.match(run.stderr, /start refused: vanguard_b1 is already in a descent/);
+    assert.ok(Date.now() - started < 50_000, "it did not wait for a timeout");
+    assert.equal(locks.length, 1, "start was sent once: the bot never retries a refused start by itself");
+    const room = (JSON.parse(run.stdout.split(/\r?\n/).find((l) => l.startsWith('{"room"')) ?? "{}") as { room?: string }).room;
+    assert.match(String(room), /^[A-Z]{4}$/, "a --create bot prints its room first");
+    // It left: the lobby emptied and was forgotten, so nobody waits in it.
+    for (let tries = 0; tries < 50 && served.app.relay.rooms.get(String(room)); tries++) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(served.app.relay.rooms.get(String(room)), undefined);
+    assert.doesNotMatch(run.stderr + run.stdout, /wallet-[1-9A-HJ-NP-Za-km-z]{32,}/, "the session never appears");
+  } finally {
+    await served.close();
+    resetTestSeam();
   }
 });

@@ -2,7 +2,7 @@
 id: T-012
 title: "Reconnect and catch-up, absent and dropped slots, background tabs"
 lane: net
-status: review
+status: done
 owner: "alex+claude"
 claimed: 2026-11-27 20:32 UTC
 touches: [server/src/net/relay.ts, game/net/lockstep_client.gd]
@@ -15,7 +15,7 @@ The rules in the design note Desync and Disconnect Rules: absent after 90 silent
 
 ## Definition of done
 
-- [ ] Killing and restarting a client mid-run ends in a verified run with that character's result written
+- [x] Killing and restarting a client mid-run ends in a verified run with that character's result written (to the local chain adapter, 2026-11-28; on devnet once T-035 merges)
 
 ## Notes
 
@@ -31,3 +31,4 @@ The rules in the design note Desync and Disconnect Rules: absent after 90 silent
 - Browser entry point persistence (sessionStorage {code, token}) belongs to T-014 (the inbox/client message from 2026-11-27 states the helper contract: `open(code, token, server)` as already defined). No lobby UI changed in this task.
 - Follow-ups: T-040 will plumb the descent lock through the reconnect path (nothing to change in net); T-013 will swap the run seed.
 - 2026-11-27 21:09 UTC: Three real Godot clients completed 5,400 ticks after slot 1 was killed at tick 61 and relaunched with the same room token. All final hashes matched the independent headless verifier. A real devnet record requires T-033/T-035.
+- 2026-11-28 01:08 UTC: Checked against main on loan (Konstantine+claude for Alex): reconnect.test.ts and net_tests client_reconnect_replays_from_start pass; node server/src/net/e2e.ts --players 3 --restart-client --descent on net/T-039-alex-loan: slot 1 killed after tick 61 and restarted, VERIFIED at tick 5400, every bot's state hash equals the re-run's, three character results delivered to the local chain adapter (chainStatus written). The devnet write itself arrives with T-035.

@@ -20,7 +20,10 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY server/package.json server/
 RUN npm install -g pnpm@11.15.1 && pnpm install --prod --frozen-lockfile
 COPY game game
-COPY tools/build-web.sh tools/gzip_web.py tools/
+# The whole tools folder: build-web.sh and gzip_web.py, and the client lane's tools/art/web_packs.py
+# with the manifests it reads once that is merged (build-web.sh skips the packs without it).
+# Only this build stage sees it; the image keeps build/web.
+COPY tools tools
 ARG REVISION
 RUN echo "$REVISION" | grep -Eq '^[0-9a-f]{40}$' \
     && sed -i "/^\[application\]/a config/version=\"$REVISION\"" game/project.godot \

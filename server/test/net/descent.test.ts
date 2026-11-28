@@ -203,6 +203,82 @@ test("a seam returning the wrong number of sheets refuses and abandons", async (
 });
 
 // ---------------------------------------------------------------------------
+// Relay: a pool room's lock names its pool (CR-004)
+// ---------------------------------------------------------------------------
+
+test("CR-004: a pool room's lock and its finished run carry roomPool(code).poolId", async () => {
+  const asked: string[] = [];
+  const seam = fakeSeam({
+    roomPool(code) {
+      asked.push(code);
+      return { poolId: "7", band: 1, partyId: "3" };
+    },
+  });
+  const s = relayWith(seam);
+  s.send(0, { t: "start" });
+  await flush();
+  assert.deepEqual(asked, [s.room.code], "read once, before the lock");
+  assert.equal(seam.beginCalls[0].poolId, "7");
+  s.toTick(5);
+  for (const client of s.clients) s.relay.closed(client);
+  assert.equal(s.finished[0].poolId, "7", "the verifier hands the pool on to VerifiedRun and VoidRun");
+});
+
+test("CR-004: a room outside a pool, a seam without roomPool and a practice room lock with no pool", async () => {
+  const none = fakeSeam({ roomPool: () => undefined });
+  const a = relayWith(none);
+  a.send(0, { t: "start" });
+  await flush();
+  assert.equal(none.beginCalls[0].poolId, undefined);
+
+  const old = fakeSeam();
+  const b = relayWith(old);
+  b.send(0, { t: "start" });
+  await flush();
+  assert.equal(old.beginCalls[0].poolId, undefined);
+  assert.ok(b.clients[0].last("start"));
+
+  let asked = 0;
+  const practice = fakeSeam({ roomPool: () => (asked++, { poolId: "7", band: 1, partyId: "3" }) });
+  const c = relayWith(practice, { practice: true, players: 1 });
+  c.send(0, { t: "start" });
+  await flush();
+  assert.equal(asked, 0, "a practice room never asks for a pool");
+});
+
+test("CR-004: a seam whose roomPool throws refuses the start and locks nothing", async () => {
+  const seam = fakeSeam({
+    roomPool() {
+      throw new Error("pool index unavailable");
+    },
+  });
+  const s = relayWith(seam);
+  s.send(0, { t: "start" });
+  await flush();
+  assert.match(String(s.clients[0].last("refused")?.reason), /pool index unavailable/);
+  assert.equal(seam.beginCalls.length, 0);
+  assert.equal(s.room.state, "lobby");
+  // The host may try again: the room is not stuck in its starting state.
+  (seam as { roomPool?: unknown }).roomPool = () => undefined;
+  s.send(0, { t: "start" });
+  await flush();
+  assert.equal(seam.beginCalls.length, 1);
+});
+
+test("CR-004: a failed pool lock abandons with the pool named", async () => {
+  const seam = fakeSeam({
+    roomPool: () => ({ poolId: "9", band: 1, partyId: "1" }),
+    async beginDescent() {
+      throw new Error("not staked");
+    },
+  });
+  const s = relayWith(seam);
+  s.send(0, { t: "start" });
+  await flush();
+  assert.equal(seam.voidCalls[0].poolId, "9");
+});
+
+// ---------------------------------------------------------------------------
 // Relay: total disconnect reserves slots and never discards a descent (T-012 + T-040)
 // ---------------------------------------------------------------------------
 
@@ -352,6 +428,25 @@ test("verifyRun: a verified re-run submits a VerifiedRun with ranks=true", async
   assert.equal(record?.chainStatus, "written");
   assert.equal(seam.verifiedCalls.length, 1);
   assert.equal(seam.verifiedCalls[0].ranks, true);
+});
+
+test("CR-004: verifyRun hands the run's poolId to onRunVerified and onRunVoid", async () => {
+  for (const resim of [async () => resimResult(), async () => { throw new Error("godot timed out"); }]) {
+    const seam = fakeSeam();
+    const store = new RunStore(tempDir());
+    const clock = { setTimer: (fn: () => void) => { fn(); return 0; }, clearTimer: () => {} };
+    const queue = new ChainQueue({ dir: tempDir(), seam, store, clock });
+    const f = finishedRun({ poolId: "12" });
+    store.save({
+      id: f.id, room: f.room, status: "pending", rift: f.rift, practice: false, seed: f.seed,
+      players: f.players, sheets: f.sheets, startedAt: new Date().toISOString(),
+    });
+    await verifyRun(f, store, { chain: queue, resim });
+    await Promise.resolve();
+    const sent = [...seam.verifiedCalls, ...seam.voidCalls];
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].poolId, "12");
+  }
 });
 
 test("verifyRun: a practice run does not call the seam at all", async () => {
