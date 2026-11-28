@@ -139,7 +139,7 @@ func _finish() -> void:
 	for w in _waiting:
 		print("NOT YET AVAILABLE: ", w)
 	for g in _gaps:
-		print("ASKED OF NET: ", g)
+		print("ASKED OF ANOTHER LANE: ", g)
 	if _failures.is_empty():
 		print("ALL CITY LIVE CHECKS PASSED (%d checks, %d routes not yet available)" % [_checks, _waiting.size()])
 		quit(0)
@@ -436,7 +436,7 @@ func _flows() -> void:
 					row = s
 		if _ok(not row.is_empty(), "the sold piece is on the Assay House's shelf"):
 			if not row.get("piece") is Dictionary:
-				_gaps.append("the Assay House stock row of a piece has no `piece` (pattern, tier, wear): the shelf shows only its kind")
+				_gaps.append("net: the Assay House stock row of a piece has no `piece` (pattern, tier, wear): the shelf shows only its kind")
 			res = await _act(a, "buy", {"from": "assay", "ref": mail, "count": 1, "to": "pack"})
 			if _done(res, "buying it back from the house's stock"):
 				_ok(_balance(res) == b - int(row["price"]), "the stock sells at its listed price")
@@ -555,7 +555,7 @@ func _flows() -> void:
 		_wait("temple/delete", await _act(a, "temple/delete", {"slot": int(e["slot"]), "name": ename, "again": false}), "deleting an essence")
 		_ok(int((await _state(a)).get("balance", 0)) == before, "a deletion the chain cannot write leaves the balance as it was")
 	if not view.has("curses"):
-		_gaps.append("curses are not in the character view yet (chain T-066, Character v2): the temple shows no stacks to cure")
+		_gaps.append("chain T-066: curses are not in the character view yet (Character v2): the temple shows no stacks to cure")
 	_refused(await _act(a, "temple/cure", {"stacks": 1}), "not_sold", 409, "a cure with no curse")
 
 	# ---- the Guild hall
@@ -684,9 +684,9 @@ func _flows() -> void:
 		_waiting.append("the wallet's items, owed finds and purse: waits on %s" % WAITS["wallet items"])
 
 	# ---- the audit's budget: what the server's port passes, the sim refuses
-	_gaps.append("audit.ts budgetAudit still passes every sheet: Budget.audit and docs/vectors/audit.json are on main (sim T-084)")
-	_gaps.append("the city state has no `bound`: the screens take the class start's stacks, clipped to the pack")
-	_gaps.append("a find names its dead by asset only (`from`): a `name` would let the bank say whose remains")
+	_gaps.append("net: audit.ts budgetAudit still passes every sheet; Budget.audit and docs/vectors/audit.json are on main (sim T-084)")
+	_gaps.append("net: the city state has no `bound`: the screens take the class start's stacks, clipped to the pack")
+	_gaps.append("net: a find names its dead by asset only (`from`) and its piece has no row in `pieces`: the bank shows A GOOD PIECE from an address")
 
 
 func _city_shape(st: Dictionary, what: String) -> void:
