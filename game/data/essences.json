@@ -496,5 +496,198 @@
       ]
     },
     "mechanic": "glint"
+  },
+  "hollow_mail": {
+    "number": 13,
+    "name": "Hollow Mail Essence",
+    "grade": 8,
+    "kind": "normal",
+    "colours": [
+      "blue"
+    ],
+    "line": {
+      "PR": 2,
+      "BON": 3,
+      "WGT": 6,
+      "END": 4,
+      "FLX": -8,
+      "COG": -2
+    },
+    "passive": {
+      "id": "bloodless",
+      "kind": "half_dots",
+      "pct": 50,
+      "skill": "bloodless"
+    },
+    "actives": {
+      "blue": [
+        {
+          "id": "rewind",
+          "kind": "rewind_gear",
+          "cost": 25,
+          "cooldown": 600,
+          "every": 300,
+          "keep": 4,
+          "skill": "rewind"
+        }
+      ]
+    },
+    "mechanic": "rewind"
+  },
+  "charnel_golem": {
+    "number": 14,
+    "name": "Charnel Golem Essence",
+    "grade": 7,
+    "kind": "normal",
+    "colours": [
+      "red"
+    ],
+    "line": {
+      "BON": 5,
+      "PAIN": 6,
+      "STR": 1,
+      "WGT": 2,
+      "RES_POISON": 2,
+      "COG": -1
+    },
+    "passive": {
+      "id": "acid_blood",
+      "kind": "acid_reflect",
+      "damage": 3,
+      "every": 30,
+      "skill": "acid_blood"
+    },
+    "actives": {
+      "red": [
+        {
+          "id": "flesh_burst",
+          "kind": "burst_self",
+          "cost": 20,
+          "cooldown": 450,
+          "hp_pct": 10,
+          "radius": 48,
+          "damage_pct": 150,
+          "threat_mult": 2,
+          "skill": "flesh_burst"
+        }
+      ]
+    },
+    "mechanic": "burst"
+  },
+  "ossuary_knight": {
+    "number": 15,
+    "name": "Ossuary Knight Essence",
+    "grade": 7,
+    "kind": "normal",
+    "colours": [
+      "red",
+      "white",
+      "grey"
+    ],
+    "line": {
+      "AGI": 5,
+      "CUT": 4,
+      "END": 4,
+      "FLX": -2
+    },
+    "passive": {
+      "id": "bloodless",
+      "kind": "half_dots",
+      "pct": 50,
+      "skill": "bloodless"
+    },
+    "actives": {
+      "red": [
+        {
+          "id": "leech_strike",
+          "kind": "leech",
+          "cost": 30,
+          "cooldown": 600,
+          "ticks": 240,
+          "pct": 10,
+          "cap": 20,
+          "skill": "leech_strike"
+        }
+      ],
+      "white": [
+        {
+          "id": "marrow_lance",
+          "kind": "lance",
+          "cost": 20,
+          "cooldown": 300,
+          "length": 80,
+          "width": 12,
+          "damage_pct": 160,
+          "skill": "marrow_lance"
+        }
+      ],
+      "grey": [
+        {
+          "id": "bone_ward",
+          "kind": "ward_next",
+          "cost": 20,
+          "cooldown": 450,
+          "ticks": 150,
+          "pct": 30,
+          "skill": "bone_ward"
+        }
+      ]
+    },
+    "mechanic": "duel"
+  },
+  "ossuary_knight_warden": {
+    "number": 16,
+    "name": "Ossuary Knight Essence (warden)",
+    "grade": 7,
+    "kind": "warden",
+    "colours": [
+      "rainbow"
+    ],
+    "line": {
+      "AGI": 7,
+      "CUT": 6,
+      "END": 6,
+      "FLX": -2
+    },
+    "passive": {
+      "id": "bloodless",
+      "kind": "half_dots",
+      "pct": 50,
+      "skill": "bloodless"
+    },
+    "actives": {
+      "rainbow": [
+        {
+          "id": "leech_strike",
+          "kind": "leech",
+          "cost": 30,
+          "cooldown": 600,
+          "ticks": 240,
+          "pct": 10,
+          "cap": 20,
+          "skill": "leech_strike"
+        },
+        {
+          "id": "marrow_lance",
+          "kind": "lance",
+          "cost": 20,
+          "cooldown": 300,
+          "length": 80,
+          "width": 12,
+          "damage_pct": 160,
+          "skill": "marrow_lance"
+        },
+        {
+          "id": "bone_ward",
+          "kind": "ward_next",
+          "cost": 20,
+          "cooldown": 450,
+          "ticks": 150,
+          "pct": 30,
+          "skill": "bone_ward"
+        }
+      ]
+    },
+    "mechanic": "duel"
   }
 }

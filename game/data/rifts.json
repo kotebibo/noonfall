@@ -362,12 +362,231 @@
   },
   "sanguine_bastion": {
     "number": 3,
+    "weight": 0,
+    "offering": 1,
     "name": "Sanguine Bastion",
     "kind": "sealed",
     "floor": 1,
     "band": 1,
-    "weight": 0,
-    "offering": 1,
+    "time_limit": 14400,
+    "room_budget": 3600,
+    "enrage": 10800,
+    "map": {
+      "w": 32,
+      "h": 72,
+      "rooms": [
+        {
+          "id": "gatehouse",
+          "x": 7,
+          "y": 59,
+          "w": 18,
+          "h": 12
+        },
+        {
+          "id": "bailey",
+          "x": 3,
+          "y": 39,
+          "w": 26,
+          "h": 18
+        },
+        {
+          "id": "chapel",
+          "x": 6,
+          "y": 23,
+          "w": 20,
+          "h": 14
+        },
+        {
+          "id": "great_hall",
+          "x": 2,
+          "y": 1,
+          "w": 28,
+          "h": 20
+        }
+      ],
+      "doors": [
+        {
+          "id": "gatehouse_bailey",
+          "x": 15,
+          "y": 57,
+          "w": 2,
+          "h": 2,
+          "opens": {
+            "clear": "gatehouse"
+          }
+        },
+        {
+          "id": "bailey_chapel",
+          "x": 15,
+          "y": 37,
+          "w": 2,
+          "h": 2,
+          "opens": {
+            "clear": "bailey"
+          }
+        },
+        {
+          "id": "chapel_hall",
+          "x": 15,
+          "y": 21,
+          "w": 2,
+          "h": 2,
+          "opens": {
+            "clear": "chapel"
+          }
+        }
+      ],
+      "braziers": [],
+      "pillars": [],
+      "spawn_row": 69,
+      "points": {
+        "gatehouse": [
+          [
+            10,
+            61
+          ],
+          [
+            21,
+            61
+          ],
+          [
+            10,
+            66
+          ],
+          [
+            21,
+            66
+          ]
+        ],
+        "bailey": [
+          [
+            8,
+            44
+          ],
+          [
+            23,
+            44
+          ],
+          [
+            8,
+            52
+          ],
+          [
+            23,
+            52
+          ],
+          [
+            12,
+            48
+          ],
+          [
+            19,
+            48
+          ]
+        ],
+        "chapel": [
+          [
+            16,
+            26
+          ],
+          [
+            10,
+            30
+          ],
+          [
+            21,
+            30
+          ],
+          [
+            16,
+            33
+          ]
+        ]
+      },
+      "packs": {
+        "gatehouse": [
+          {
+            "kind": "hollow_mail",
+            "count": 2
+          }
+        ],
+        "bailey": [
+          {
+            "kind": "ossuary_knight",
+            "count": 2
+          }
+        ],
+        "chapel": [
+          {
+            "kind": "charnel_golem",
+            "count": 1
+          },
+          {
+            "kind": "hollow_mail",
+            "count": 1
+          }
+        ]
+      },
+      "devices": [
+        {
+          "id": "well",
+          "kind": "font",
+          "x": 16,
+          "y": 47
+        },
+        {
+          "id": "chapel_font",
+          "kind": "font",
+          "x": 16,
+          "y": 25
+        }
+      ]
+    },
+    "seal": {
+      "room": "great_hall",
+      "after": 90,
+      "shuts": "chapel_hall"
+    },
+    "fields": [
+      "forsworn"
+    ],
+    "devices": {
+      "font": {}
+    },
+    "rule": "arena_seal",
+    "rule_args": {},
+    "monsters": [
+      "hollow_mail",
+      "charnel_golem",
+      "ossuary_knight"
+    ],
+    "warden": {
+      "kind": "ser_halrec",
+      "x": 256,
+      "y": 96
+    },
+    "tell": "iron_grey",
+    "variant": {
+      "kind": "duke_veyran",
+      "chance": 10,
+      "tell": "crimson",
+      "band": 2
+    },
+    "rites": [],
+    "marks": [
+      "forsworn"
+    ],
+    "collapse": {
+      "first": 10,
+      "step": 10,
+      "every": 30
+    },
+    "relics": [
+      {
+        "relic": "gravecheat",
+        "weight": 100
+      }
+    ],
     "lesson": "Being struck costs more than health."
   },
   "verdigris_shaft": {
