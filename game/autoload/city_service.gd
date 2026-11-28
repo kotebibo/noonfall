@@ -232,7 +232,7 @@ static func words(res: Dictionary) -> String:
 		"unknown": return "That is not there any more."
 		"dead": return "The character is dead."
 		"in_descent": return "The character is in the Hollow: the city waits for Noonfall."
-		"short": return "Short by %s shards." % CityItems.shards(int(r.get("need", 0)))
+		"short": return "Short by %s shards." % CityItems.shards(int(r.get("need", maxi(0, int(r.get("price", 0)) - int(r.get("balance", 0))))))
 		"carry":
 			var what := String(r.get("id", ""))
 			return "Over the carry limit of %d%s." % [int(r.get("limit", 0)), "" if what.is_empty() else " " + (what + "s" if what == "draught" else CityItems.name_of({"id": what}).to_lower())]
@@ -254,4 +254,9 @@ static func words(res: Dictionary) -> String:
 		"stack": return "A listing holds at most 20 of one good."
 		"heir_wallet": return "Another player's wallet cannot be named heir yet (the owner's decision)."
 		"tithe": return "Barred from the Bells until the Tithe is paid."
+		"not_ready": return "The character has not chosen its class yet."
+		"bad_request": return "The request was malformed: %s." % String(r.get("message", "a field is missing"))
+	# The server's own words for a code this screen does not know (net sends a human `message`).
+	if r.get("message") is String and not String(r["message"]).is_empty():
+		return String(r["message"]).capitalize() + "."
 	return "Refused (%s)." % code
