@@ -2,9 +2,9 @@
 id: T-115
 title: "Sanguine Bastion: the Forsworn Curse and fonts, the Forsworn Mark, Ser Halrec's Oath of Ruin and its break window; Ossuary Knight, Charnel Golem and Hollow Mail with their essences"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Andria+Claude"
+claimed: 2026-11-28 19:06 UTC
 touches: [game/sim/, game/data/rifts.json, game/data/monsters.json, game/data/essences.json, game/data/fields.json, game/data/marks.json]
 depends: [T-112, T-113, T-051]
 ---
@@ -21,3 +21,5 @@ Meets C7 M4, C9 M4 and C11 M4. The sheet of sanguine_bastion (rift 3; weight 0, 
 ## Notes
 
 Milestone M4. Design: Rift - Sanguine Bastion, Boss - Ser Halrec the Forsworn, Ossuary Knight Essence (warden form written in T-112), Charnel Golem Essence, Hollow Mail Essence. Interrupt and break windows are the roadmap's M4 primitive, reused by the Last Vigil and the Mute Sovereign.
+
+2026-11-28 (andria+claude): part 1 of 4 on main (SIM_VERSION 40): fields.json forsworn (a stack per monster hit, blocked too, to 15; 90/80/70% dealt), the font device (30-tick channel, 5 off, once per delver per font; the map lists device places), marks.json forsworn (number 1, STR -3, BON -3, lift 2,000), the sheet key marks (C9 M4) with its packet, C11 marks (and rites [] and rawServed 0 for the shape), events curse_stage, device, lasting_mark. Next: the three monsters and essences, then Ser Halrec and the map, then the pilot.

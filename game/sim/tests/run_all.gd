@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "08eeb4e586e6151eba7278fa71e5b8d85c79c9cf904efdd695a428d73a85d72b"
+const GOLDEN_HASH := "05ca8bcc63577eec42eb094c65b489cf09921239d86dc94556062a0a3566a612"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -487,7 +487,7 @@ func _test_descent_results() -> void:
 	var res := sim.result()
 	_eq(String(res["outcome"]), "running", "a new run is running")
 	_eq(res["items"], [], "no mintable items in the slice yet")
-	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death", "curses", "rifts", "shards", "portals", "contribution", "idle", "goods"]
+	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death", "curses", "rifts", "shards", "portals", "contribution", "idle", "goods", "marks", "rites", "rawServed"]
 	keys.sort()
 	var entries: Array = res["delvers"]
 	_eq(entries.size(), 3, "one entry per delver")
@@ -6080,6 +6080,59 @@ func _test_stele() -> void:
 	cool.monsters.clear()
 	var cr := _of(_at_stele(cool, 30), "stele_refused")
 	_check(cr.size() == 1 and String(cr[0]["why"]) == "cooldown", "with the favoured rift's bit set it is refused")
+
+
+## The Forsworn Curse (Rift - Sanguine Bastion): a stack per monster hit taken, blocked too, to 15;
+## 90, 80, 70% damage dealt at 5, 10, 15; a font removes 5, once per delver; leaving with 15 keeps
+## the Forsworn Mark (STR -3, BON -3), reported in C11 marks; a sheet's marks apply their packet.
+func _test_forsworn() -> void:
+	var rifts := Content.table("rifts")
+	rifts["test_forsworn"] = {"number": 903, "name": "Test", "kind": "sealed", "floor": 1, "band": 1, "time_limit": 100000,
+		"arena": {"w": 480, "h": 288}, "starts": [{"x": 100, "y": 144}], "fields": ["forsworn"],
+		"monsters": [{"kind": "training_dummy", "x": 400, "y": 144, "role": "warden"}, {"kind": "goblin", "x": 200, "y": 144, "role": "normal"}]}
+	var sim := Sim.create({"seed": _seed(40), "rift": 903, "party": _party(["vanguard_b1"] as Array[String])})
+	rifts.erase("test_forsworn")
+	sim.rift = sim.rift.duplicate(true)
+	sim.rift["map"] = {"devices": [{"id": "well", "kind": "font", "x": 6, "y": 9}]}
+	var d := sim.delvers[0]
+	var gob: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "goblin")[0]
+	var dummy: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	var clean := sim._hit_monster(d, dummy, 100)
+	for _k in 4:
+		sim.hurt_delver(d, 1, gob, "slashing", "light")
+		d.hp = d.max_hp
+	_eq([d.forsworn, sim.curse_stage(d)], [4, 0], "four hits: 4 stacks, still clean")
+	d.guarding = true
+	d.aim = Geo.heading(d.x, d.y, gob.x, gob.y)
+	sim.hurt_delver(d, 1, gob, "slashing", "light")
+	d.guarding = false
+	_eq([d.forsworn, sim.curse_stage(d)], [5, 1], "a blocked hit counts too: Marked at 5")
+	_eq(sim._hit_monster(d, dummy, 100), clean * 90 / 100, "Marked: 90% of the damage dealt")
+	sim._lose_hp(d, 3, -1, "poison", true)
+	_eq(d.forsworn, 5, "damage over time adds none")
+	d.x = (6 * Grid.TILE + 8) << 16
+	d.y = (9 * Grid.TILE + 8) << 16
+	sim.monsters.clear()
+	for _k in 30:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(d.forsworn, 0, "30 ticks at the font: 5 stacks off")
+	d.forsworn = 3
+	for _k in 31:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(d.forsworn, 3, "each font serves each delver once")
+	var str_before := d.stat("STR")
+	var bon_before := d.stat("BON")
+	d.forsworn = 15
+	sim._forsworn_leave(d)
+	_eq([d.marks_run, d.stat("STR"), d.stat("BON"), d.forsworn], [["forsworn"], str_before - 3, bon_before - 3, 0],
+			"leaving with 15 keeps the Forsworn Mark: STR -3, BON -3")
+	_eq(sim.result()["delvers"][0]["marks"], ["forsworn"], "C11 marks names it")
+	var marked := _bare("vanguard_b1")
+	marked["marks"] = ["forsworn"]
+	_eq(Sheet.check(marked), "", "a sheet may hold marks")
+	_eq(Delver.from_sheet(0, marked).stat("STR"), Delver.from_sheet(0, _bare("vanguard_b1")).stat("STR") - 3, "and plays with the packet")
+	marked["marks"] = ["nonsense"]
+	_check(not Sheet.check(marked).is_empty(), "an unknown mark is refused")
 
 
 func _test_taunt() -> void:

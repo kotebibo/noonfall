@@ -186,6 +186,10 @@ var wear_start: Dictionary = {}  # sheet index -> durability at the start (C11 w
 var _relics: Dictionary = {}     # effect -> the worn relic's entry, faded, none broken (recompute)
 var open_chest: int = -1         # the chest being opened (its entity id), or -1
 var open_ticks: int = 0          # Interact held still on it so far
+var forsworn: int = 0            # the Forsworn Curse's stacks (Rift - Sanguine Bastion), 0 to 15
+var fonts_drunk: int = 0         # bit k: the rift's k-th font served this delver
+var font_ticks: int = 0          # Interact held still at a font
+var marks_run: Array[String] = []    # lasting marks earned in this run (C11 M4 marks)
 var stele_ticks: int = 0        # Interact held still at the Stele with an offering (30 lay it)
 var key_ticks: int = 0          # Interact held still at a rift anchor with a lordstone (30 open it)
 var found_grams: int = 0         # the weight of the pieces and filled phials carried as items
@@ -295,6 +299,15 @@ func recompute() -> void:
 		var line: Dictionary = Content.essence(String(e["id"])).get("line", {})
 		for code: String in line:
 			stats[code] = int(stats.get(code, 0)) + int(line[code])
+	# Lasting marks (C9 M4): each held mark's packet applies, the sheet's and this run's.
+	var marks: Array = (sheet.get("marks", []) as Array).duplicate()
+	for mk in marks_run:
+		if not marks.has(mk):
+			marks.append(mk)
+	for mk: Variant in marks:
+		var packet: Dictionary = Content.table("marks").get(String(mk), {}).get("stats", {})
+		for code: String in packet:
+			stats[code] = int(stats.get(code, 0)) + int(packet[code])
 	# Worn gear (Equipment Tiers): each piece's pattern line at its tier; below 30% of its durability
 	# each positive counts at its fade (never below 1), and a broken piece has no line (Wear and Repair).
 	_relics = {}
@@ -705,6 +718,12 @@ func write_state(w: StateWriter) -> void:
 	w.i(found_grams)
 	w.i(key_ticks)
 	w.i(stele_ticks)
+	w.i(forsworn)
+	w.i(fonts_drunk)
+	w.i(font_ticks)
+	w.i(marks_run.size())
+	for mk in marks_run:
+		w.i(int(Content.table("marks").get(mk, {}).get("number", 0)))
 	w.i(use_orb)
 	w.i(stash_ticks)
 	w.i(stash.size())
@@ -796,6 +815,9 @@ func descent_result() -> Dictionary:
 		"contribution": {"damage": dealt, "healing": healed_given, "blocked": blocked_hp},
 		"idle": idle,
 		"goods": goods() if alive() else [],
+		"marks": marks_run.duplicate(),
+		"rites": [],
+		"rawServed": 0,
 	}
 
 
