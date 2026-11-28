@@ -9,6 +9,11 @@ const KIND_DELVER := 0
 const KIND_MONSTER := 1
 const KIND_BOSS := 2
 const KIND_DUMMY := 3
+const KIND_PLACEHOLDER := 4                 # a monster with no sheet yet: a labelled box (T-074)
+## Events that name a monster and play its strip of the same name once, when the art has one
+## ("monster/<id>_<event>"): a family's extras (the Slime's split, the undead core's collapse and
+## rise, an ambusher's reveal) are art, not code.
+const EXTRA_EVENTS: Array[String] = ["split", "collapse", "rise", "reveal", "hide", "burrow", "emerge", "summon", "enrage"]
 const FLASH_SECONDS := 2.0 / 30.0           # a two-frame flash at 30 ticks per second
 const CORPSE_SECONDS := 3.0                 # a fallen monster lies this long, then fades
 const CORPSE_FADE := 1.0
@@ -32,6 +37,10 @@ var frame_shown: int = -1
 var footstep: bool = false                  # set on the frame a walking foot lands
 var fade: float = 1.0
 var outline: Color = Color(1, 1, 1, 0)
+var monster_kind: String = ""
+
+## Monster ids already logged as missing their sheet (once each).
+static var _missing_logged: Dictionary = {}
 
 
 func setup_delver(slot: int, race: String, class_id: String, look_index: int, gear_tier: int = 1) -> void:
@@ -45,18 +54,36 @@ func setup_delver(slot: int, race: String, class_id: String, look_index: int, ge
 	_common(SpriteBank.material(look))
 
 
-func setup_monster(id: int, monster_kind: String) -> void:
+## Any monster from the manifest (C8): "monster/<id>_*" or, for wardens and lords, "boss/<id>_*".
+## A monster with no sheet draws as a labelled placeholder and is logged once; the training
+## dummy (which has no sheet by design) is drawn by code.
+func setup_monster(id: int, kind_id: String) -> void:
 	entity = id
-	if SpriteBank.has("monster/%s_idle" % monster_kind):
+	monster_kind = kind_id
+	if SpriteBank.has("monster/%s_idle" % kind_id):
 		kind = KIND_MONSTER
-		prefix = "monster/" + monster_kind
-	elif SpriteBank.has("boss/%s_idle" % monster_kind):
+		prefix = "monster/" + kind_id
+	elif SpriteBank.has("boss/%s_idle" % kind_id):
 		kind = KIND_BOSS
-		prefix = "boss/" + monster_kind
-	else:
+		prefix = "boss/" + kind_id
+	elif String(Content.monster(kind_id).get("behaviour", "")) == "none":
 		kind = KIND_DUMMY
 		prefix = ""
+	else:
+		kind = KIND_PLACEHOLDER
+		prefix = ""
+		if not _missing_logged.has(kind_id):
+			_missing_logged[kind_id] = true
+			push_warning("ActorSprite: no sheet for monster '%s' in the sprite manifest; drawn as a labelled placeholder" % kind_id)
 	_common(SpriteBank.material(-1))
+
+
+## A family's extra strip for an event that names this monster, when the art has one.
+func play_extra(event_type: String, clock: float) -> bool:
+	if prefix.is_empty() or not SpriteBank.has("%s_%s" % [prefix, event_type]):
+		return false
+	play_once(event_type, clock)
+	return true
 
 
 func _common(material_in: ShaderMaterial) -> void:
@@ -193,11 +220,18 @@ func animate_monster(m: Monster, moving: bool, clock: float, _alpha: float) -> v
 	var t := clock + phase
 	outline = Color(1, 1, 1, 0)
 	offset_wobble(0.0)
-	if kind == KIND_DUMMY:
+	if kind == KIND_DUMMY or kind == KIND_PLACEHOLDER:
 		fade = _corpse_fade(m, clock)
 		queue_redraw()
 		apply_material(clock)
 		return
+	if not one_shot.is_empty() and m.alive():
+		# A family's extra (split, collapse, rise, reveal) plays through once over its state.
+		if clock - one_shot_t0 < SpriteBank.length(one_shot):
+			show_frame(one_shot, face.x, SpriteBank.once_frame(one_shot, clock - one_shot_t0), face.y == 1)
+			apply_material(clock)
+			return
+		one_shot = ""
 	if not m.alive():
 		if died_at < 0.0:
 			died_at = clock
@@ -268,6 +302,18 @@ func _attack_key(m: Monster) -> String:
 
 ## The training dummy has no sheet: a post, a crossbar and a straw target, in the palette.
 func _draw() -> void:
+	if kind == KIND_PLACEHOLDER:
+		# A box the monster's size with its id: plainly missing art, never an invisible threat.
+		var r := maxf(6.0, float(int(Content.monster(monster_kind).get("radius", 8))))
+		var box := Rect2(-r, -2.0 * r - 4.0, 2.0 * r, 2.0 * r + 4.0)
+		draw_rect(box, Color(Pal.INK, 0.8))
+		draw_rect(box, Pal.SIGNAL, false, 1.0)
+		var font := WorldView.small_font()
+		var px := WorldView.font_px(font)
+		draw_string(font, Vector2(-r + 2.0, box.position.y + px + 1.0), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, px, Pal.SIGNAL)
+		var w := font.get_string_size(monster_kind, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		draw_string(font, Vector2(-floorf(w / 2.0), box.position.y - 2.0), monster_kind, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Pal.RIME)
+		return
 	if kind != KIND_DUMMY:
 		return
 	draw_rect(Rect2(-1, -18, 3, 18), Pal.LEATHER)

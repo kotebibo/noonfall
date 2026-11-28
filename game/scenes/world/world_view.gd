@@ -615,6 +615,11 @@ func _event(e: Dictionary, s: Sim) -> void:
 			_on_over(e)
 		"noonfall", "quake", "mouth", "rift_enter", "rift_leave", "collapse", "channel_refused", "warden_roll":
 			_on_bell_event(type, e, s)
+	# A family's extra strip for an event that names a monster (T-074): art, not code.
+	if e.has("monster") and type in ActorSprite.EXTRA_EVENTS:
+		var a := actor(int(e["monster"]))
+		if a != null:
+			a.play_extra(type, clock)
 
 
 func _delver(s: Sim, slot: int) -> Delver:

@@ -89,6 +89,31 @@ func _monsters() -> void:
 			_check(SpriteBank.has(prefix + "_move") and SpriteBank.has(prefix + "_attack"), kind + " moves and attacks")
 		else:
 			_check(SpriteBank.has(prefix + "_walk") and SpriteBank.has(prefix + "_cleave"), kind + " walks and cleaves")
+	# T-074: every monster the art draws renders from the manifest alone (no per-monster code).
+	var fam: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/families.json"))
+	if fam is Dictionary:
+		var families: Dictionary = (fam as Dictionary).get("families", {})
+		for f: String in families:
+			for id: String in families[f]:
+				for anim: String in ["idle", "move", "attack", "death"]:
+					_check(SpriteBank.has("monster/%s_%s" % [id, anim]), "%s (%s) has its %s strip" % [id, f, anim])
+				var a := ActorSprite.new()
+				a.setup_monster(100, id)
+				_check(a.kind == ActorSprite.KIND_MONSTER, "%s draws as a monster from its sheet" % id)
+				a.free()
+		var groups: Dictionary = (fam as Dictionary).get("bosses", {})
+		for g: String in groups:
+			for id: String in groups[g]:
+				_check(SpriteBank.has("boss/%s_idle" % id) and SpriteBank.has("boss/%s_death" % id), "boss %s has idle and death" % id)
+	# A monster the art has not drawn yet is a labelled placeholder, not the training dummy (one warning is expected).
+	var p := ActorSprite.new()
+	p.setup_monster(101, "check_no_such_monster")
+	_check(p.kind == ActorSprite.KIND_PLACEHOLDER, "a monster with no sheet draws as a labelled placeholder")
+	p.free()
+	var dummy := ActorSprite.new()
+	dummy.setup_monster(102, "training_dummy")
+	_check(dummy.kind == ActorSprite.KIND_DUMMY, "the training dummy is drawn by code")
+	dummy.free()
 
 
 func _sounds() -> void:

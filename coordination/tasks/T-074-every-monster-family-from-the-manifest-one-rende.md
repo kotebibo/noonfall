@@ -2,9 +2,9 @@
 id: T-074
 title: "Every monster family from the manifest: one renderer for every sheet the art pipeline writes"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 02:44 UTC
 touches: [game/scenes/world/]
 depends: [T-015, T-050]
 ---
