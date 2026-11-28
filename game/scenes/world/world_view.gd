@@ -3,9 +3,13 @@ extends Node2D
 ## Draws a run. It reads the Sim through a RunDriver and never writes to it, interpolates
 ## between ticks so 30 simulation ticks look smooth at any frame rate, and turns Sim.events
 ## into effects, sound and the character moments (C1). Layers, bottom to top:
-##   tiles (TileLayer: floor, walls, doors), ground (shadows, snares, telegraphs, items),
-##   actors (y-sorted ActorSprites and the props: braziers, pillars), fx (FxLayer: every
-##   effect strip, projectiles, orbs, floating words), over (bars, marks, toasts).
+##   tiles (TileLayer: floor, walls, doors), decals (the bog, the bodies' shadows), the dark's pass
+##   (DarkLayer.mask, T-149: the floor's mood and the rule's dark, with the lights), wall lights
+##   (WallLights: torches and braziers), ground (snares, telegraphs, items, finds), actors (y-sorted
+##   ActorSprites, each shaded by the dark at its feet, and the props: braziers, pillars), dark (what
+##   the dark never hides: telegraphs on a dark floor, glints, flares), fx (FxLayer: every effect
+##   strip, projectiles, orbs, floating words), over (bars, marks, toasts). The HUD is a CanvasLayer of
+##   its own: nothing here dims it.
 ## Effects are played by key from the art's effect maps (FxBook), so any monster, boss,
 ## skill or status the sim names draws without code here knowing it.
 ## Built in code, so main.gd can make one with WorldView.new() and bind() it.
@@ -57,7 +61,8 @@ var tiles: TileLayer = null
 var ground: GroundLayer = null
 var actors: Node2D = null
 var fx: FxLayer = null
-var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107)
+var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107, T-149)
+var walls: WallLights = null            # the wall torches and braziers of a lit room (T-149)
 var over: OverLayer = null
 var sound: SoundBoard = null
 
@@ -89,6 +94,7 @@ var seen_rooms: Dictionary = {}
 ## Delvers holding INTERACT on an orb (CR-010): slot -> {t0, orb}; FxLayer draws the hold ring.
 var absorbing: Dictionary = {}
 var seen_corridors: Dictionary = {}
+var _on_screen: Rect2 = Rect2()        # this frame's view, grown: the bodies the dark shades
 
 
 func _ready() -> void:
@@ -102,12 +108,17 @@ func _build() -> void:
 	add_child(tiles)
 	ground = GroundLayer.new()
 	ground.view = self
+	add_child(ground.decals)
+	dark = DarkLayer.new()
+	dark.view = self
+	add_child(dark.mask)
+	walls = WallLights.new()
+	walls.view = self
+	add_child(walls)
 	add_child(ground)
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
 	add_child(actors)
-	dark = DarkLayer.new()
-	dark.view = self
 	add_child(dark)
 	fx = FxLayer.new()
 	fx.view = self
@@ -249,6 +260,7 @@ func _on_started(started_sim: Sim) -> void:
 	tiles.configure(started_sim.arena_w, started_sim.arena_h, wall_tiles(started_sim), atlas)
 	tiles.set_doors(started_sim.doors)
 	tiles.set_floor(floor_look(started_sim, atlas))
+	walls.build(started_sim, tiles)
 	seen_rooms.clear()
 	seen_corridors.clear()
 	_see(started_sim)
@@ -491,9 +503,11 @@ func _add_prop(key: String, at: Vector2, kind: String, index: int, scale_by: flo
 
 
 func _animate_props(s: Sim) -> void:
+	var shaded := dark.active()
 	for p in _props:
 		var node: Sprite2D = p["node"]
 		var key := String(p["key"])
+		node.modulate = DarkLayer.as_modulate(dark.body_shade(node.position)) if shaded else Color.WHITE
 		var info := SpriteBank.info(key)
 		var frame := 0
 		if node.texture == null:
@@ -521,11 +535,16 @@ func _process(delta: float) -> void:
 	_since_tick += delta
 	alpha = clampf(_since_tick / TICK_SECONDS, 0.0, 1.0)
 	_sync_actors(_sim)
+	_place_view(_sim)
+	dark.prepare(_sim)
+	var shaded := dark.active()
+	_on_screen = Rect2(-position, get_viewport_rect().size).grow(64.0)
 	var slot := local_slot()
 	for d in _sim.delvers:
 		var a := actor(d.slot)
 		var at := entity_pos(d.slot)
 		a.position = at.round()
+		_shade(a, at, shaded)
 		a.animate_delver(d, _moved(d.slot), clock, alpha, d.slot == slot)
 		if d.slot == slot and a.footstep:
 			sound.footstep(_surface, at)
@@ -533,6 +552,7 @@ func _process(delta: float) -> void:
 	for m in _sim.monsters:
 		var a := actor(m.id)
 		a.position = entity_pos(m.id).round()
+		_shade(a, entity_pos(m.id), shaded)
 		# A Shale Wyrm underground is unseen (T-082): the ground layer draws its ripple instead.
 		a.visible = not m.burrowed
 		a.animate_monster(m, _moved(m.id), clock, alpha, m.hidden and _sees_hidden(_sim, me, m))
@@ -542,8 +562,24 @@ func _process(delta: float) -> void:
 		input.aim_origin = global_position - _shake() + entity_pos(slot)
 		driver.set_input(input.take_record())
 	ground.queue_redraw()
+	ground.decals.queue_redraw()
 	fx.queue_redraw()
 	over.queue_redraw()
+
+
+## A body takes the dark at its feet: a share of the mood with a faint cold rim, all of the rule's
+## dark (DarkLayer.body_shade, T-149). Out of the dark, nothing.
+func _shade(a: ActorSprite, at: Vector2, shaded: bool) -> void:
+	if not shaded:
+		a.shade = Color(0, 0, 0, 0)
+		a.rim = Color(1, 1, 1, 0)
+		return
+	if not _on_screen.has_point(at):
+		return                       # off screen: it is shaded again when it comes into view
+	var t0 := Time.get_ticks_usec()
+	a.shade = dark.body_shade(at)
+	a.rim = dark.rim_at(at, a.shade)
+	DarkLayer.prepare_usec += Time.get_ticks_usec() - t0
 
 
 ## A hidden ambusher shows as an outline inside a living party delver's trap detection
@@ -1512,6 +1548,7 @@ func _rebuild_arena(s: Sim) -> void:
 	tiles.configure(s.arena_w, s.arena_h, wall_tiles(s), atlas)
 	tiles.set_doors(s.doors)
 	tiles.set_floor(floor_look(s, atlas) if s.rift_now == 0 else {})
+	walls.build(s, tiles)
 	_make_props(s, atlas)
 	_sync_actors(s)
 	_snapshot(s)

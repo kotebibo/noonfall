@@ -40,6 +40,9 @@ var footstep: bool = false                  # set on the frame a walking foot la
 var fade: float = 1.0
 var outline: Color = Color(1, 1, 1, 0)
 var monster_kind: String = ""
+## The floor's dark at the feet (DarkLayer.body_shade) and the cold rim it calls for (T-149).
+var shade: Color = Color(0, 0, 0, 0)
+var rim: Color = Color(1, 1, 1, 0)
 
 ## Monster ids already logged as missing their sheet (once each).
 static var _missing_logged: Dictionary = {}
@@ -148,6 +151,8 @@ func apply_material(clock: float) -> void:
 	mat.set_shader_parameter("flash", 1.0 if clock < flash_until else 0.0)
 	mat.set_shader_parameter("outline_color", outline)
 	mat.set_shader_parameter("fade", fade)
+	mat.set_shader_parameter("shade", shade)
+	mat.set_shader_parameter("rim", rim)
 
 
 # ------------------------------------------------------------------ delvers
