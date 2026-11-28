@@ -196,6 +196,29 @@ export class PoolService {
     return entry ? { poolId: entry.poolId, band: entry.band, partyId: entry.partyId } : undefined;
   }
 
+  /**
+   * Forgets which room played which party for every pool that is closed (or gone), and returns
+   * how many rooms it forgot. Room codes are four letters and come round again: a new room must
+   * not be taken for a party of a settled pool (the demo reset of T-021 calls this).
+   */
+  async forgetClosedRooms(): Promise<number> {
+    const poolIds = [...new Set(Object.values(this.#state.rooms).map((e) => e.poolId))];
+    const closed = new Set<string>();
+    for (const id of poolIds) {
+      const pool = await this.pool(BigInt(id));
+      if (!pool || pool.closed) closed.add(id);
+    }
+    let forgotten = 0;
+    for (const [room, entry] of Object.entries(this.#state.rooms)) {
+      if (closed.has(entry.poolId)) {
+        delete this.#state.rooms[room];
+        forgotten++;
+      }
+    }
+    if (forgotten > 0) this.#save();
+    return forgotten;
+  }
+
   #roomOf(poolId: bigint, partyId: bigint): string | null {
     for (const [room, entry] of Object.entries(this.#state.rooms)) if (entry.poolId === String(poolId) && entry.partyId === String(partyId)) return room;
     return null;

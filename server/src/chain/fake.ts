@@ -87,6 +87,14 @@ function sha256(...parts: (Buffer | Uint8Array | string)[]): Buffer {
   return h.digest();
 }
 
+export interface FakeState {
+  slot: number;
+  clock: number;
+  authority: number[];
+  accounts: { address: string; lamports: string; owner: string; data: string }[];
+  signatures: string[];
+}
+
 export interface FakeChainOptions {
   programId?: PublicKey;
   authority?: Keypair;
@@ -190,6 +198,26 @@ export class FakeChain implements ChainAdapter {
 
   advanceClock(seconds: number): void {
     this.clock += seconds;
+  }
+
+  /** Everything the fake holds, so a local chain outlives its process (the demo scripts of T-021). */
+  exportState(): FakeState {
+    return {
+      slot: this.slot,
+      clock: this.clock,
+      authority: Array.from(this.authorityKeypair.secretKey),
+      accounts: [...this.#accounts].map(([address, a]) => ({ address, lamports: String(a.lamports), owner: a.owner.toBase58(), data: a.data.toString("base64") })),
+      signatures: this.history.slice(-2_000).map((h) => h.signature),
+    };
+  }
+
+  /** A fake holding what `exportState` returned. */
+  static fromState(state: FakeState, options: FakeChainOptions = {}): FakeChain {
+    const fake = new FakeChain({ ...options, authority: Keypair.fromSecretKey(Uint8Array.from(state.authority)), now: state.clock, initialize: false });
+    fake.slot = state.slot;
+    fake.#accounts = new Map(state.accounts.map((a) => [a.address, { lamports: BigInt(a.lamports), owner: new PublicKey(a.owner), data: Buffer.from(a.data, "base64") }]));
+    for (const signature of state.signatures) fake.history.push({ signature, instructions: [], signers: [] });
+    return fake;
   }
 
   /** Decodes one of the program's accounts (tests). */
