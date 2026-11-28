@@ -249,7 +249,7 @@ func _estates() -> void:
 		for r: Dictionary in e.get("returned", []):
 			# C19: a returned piece is {"id", "item": its key, "fee"}, redeemed by its id.
 			var it := CityItems.held_of(CityItems.key_of(r.get("item")))
-			var rid: Variant = r.get("id", CityItems.key_of(r.get("item")))
+			var rid: Variant = int(r["id"]) if r.get("id") is float or r.get("id") is int else CityItems.key_of(r.get("item"))
 			var row := item_row(list, thing(it), "RETURNED BY A FINDER: REDEEM FOR %s" % CityItems.shards(int(r.get("fee", 0))))
 			small_button("REDEEM", func() -> void: act("inheritance/redeem", {"item": rid}, "Redeemed into your vault."), row)
 	gap(4, list)
@@ -266,7 +266,7 @@ func _estates() -> void:
 		var bounty := int(f.get("bounty", maxi(1, value * 2 / 100)))
 		var from := String(f.get("name", "")) if f.get("name") is String else UiKit.short(String(f.get("from", "")))
 		var row := item_row(list, t, "FROM %s'S REMAINS  /  ASSAY %s" % [from.to_upper(), CityItems.shards(value)])
-		var id := str(f.get("id", ""))
+		var id := CityItems.id_text(f.get("id"))
 		var keep := small_button("KEEP -%s" % CityItems.shards(duty), func() -> void: act("finds/" + id, {"keep": true}, "Kept: it is yours."), row, not bool(f.get("heirloom", false)))
 		keep.tooltip_text = "Pay 10% of assay (salvage duty) and keep it"
 		var ret := small_button("RETURN +%s" % CityItems.shards(bounty), func() -> void: act("finds/" + id, {"keep": false}, "Returned to the Guild for the heir."), row)

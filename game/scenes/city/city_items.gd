@@ -370,6 +370,13 @@ static func key_of(g: Variant) -> String:
 	return ""
 
 
+## A record id from a JSON answer as the path writes it: JSON numbers arrive as floats (1.0).
+static func id_text(v: Variant) -> String:
+	if v is float or v is int:
+		return str(int(v))
+	return str(v) if v != null else ""
+
+
 ## A key as the held entry it names: {"ref"} for a good piece, {"asset"} for an item asset.
 static func held_of(key: String) -> Dictionary:
 	if key.is_empty():

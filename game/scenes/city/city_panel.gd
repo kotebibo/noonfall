@@ -85,15 +85,20 @@ func loadout() -> Dictionary:
 		"buttons": (state().get("buttons", {}) as Dictionary).duplicate()}
 
 
-## PUT loadout. An empty button is left out: the server reads a button's id as carried (C15).
 func put_loadout(l: Dictionary, done: String) -> Dictionary:
+	return await act("loadout", loadout_body(l), done, "PUT")
+
+
+## The body of PUT loadout from a draft. An empty button is left out: the server reads every
+## button's id as a good the pack carries (C15), so "" is refused as unknown.
+static func loadout_body(l: Dictionary) -> Dictionary:
 	var body := l.duplicate(true)
 	var buttons: Dictionary = body.get("buttons", {}) if body.get("buttons") is Dictionary else {}
 	for b: Variant in buttons.keys():
 		if String(buttons[b]).is_empty():
 			buttons.erase(b)
 	body["buttons"] = buttons
-	return await act("loadout", body, done, "PUT")
+	return body
 
 
 ## The bound kit's stacks in the pack (CityItems.bound_of).
