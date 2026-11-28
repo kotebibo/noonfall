@@ -794,6 +794,8 @@ func _event(e: Dictionary, s: Sim) -> void:
 			fx.text(String(e.get("why", "")).replace("_", " "), latest_pos(slot) + Vector2(0, -30), Pal.IRON, clock)
 		"glint", "light", "hunger", "use", "use_refused", "rummage", "portal_ring", "descend", "shard", "shard_pickup":
 			_on_false_sky(type, e, s)
+		"chest", "drop", "remains", "take", "phial", "summon", "unsummon":
+			_on_find(type, e)
 	# A family's extra strip for an event that names a monster (T-074): art, not code.
 	if e.has("monster") and type in ActorSprite.EXTRA_EVENTS:
 		var a := actor(int(e["monster"]))
@@ -857,6 +859,27 @@ func _on_false_sky(type: String, e: Dictionary, s: Sim) -> void:
 			if slot >= 0:
 				_play_row(type, latest_pos(slot))
 				fx.text("+%d" % int(e.get("share", e.get("value", 0))), latest_pos(slot) + Vector2(0, -30), Pal.LANTERN, clock)
+
+
+## Finds, remains, phials and summons (C1 M3, T-085 to T-087, T-082): their sound and words,
+## ready for the sim's events (the ground layer draws `ground` and `remains` when the sim has them).
+func _on_find(type: String, e: Dictionary) -> void:
+	var at := Vector2(float(int(e.get("x", 0))), float(int(e.get("y", 0))))
+	if e.has("slot") and not e.has("x"):
+		at = latest_pos(int(e["slot"]))
+	elif e.has("id") and not e.has("x"):
+		at = latest_pos(int(e["id"]))
+	_play_row(type, at)
+	match type:
+		"chest":
+			fx.play("fx/landing_dust", {"at": at})
+			fx.text("mimic!" if bool(e.get("mimic", false)) else "chest", at + Vector2(0, -20), Pal.SIGNAL if bool(e.get("mimic", false)) else Pal.LANTERN, clock, bool(e.get("mimic", false)))
+		"take":
+			fx.text("taken", at + Vector2(0, -30), Pal.RIME, clock)
+		"phial":
+			fx.text("phial %s" % ("filled" if String(e.get("what", "")) == "fill" else "opened"), at + Vector2(0, -30), Pal.SOUL_LIGHT, clock)
+		"unsummon":
+			fx.play("fx/death_puff", {"at": at + Vector2(0, -4), "scale": 0.6})
 
 
 func _delver(s: Sim, slot: int) -> Delver:

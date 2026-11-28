@@ -28,6 +28,7 @@ func _draw() -> void:
 	_draw_traps(sim)
 	_draw_bogs(sim)
 	_draw_shards(sim)
+	_draw_finds(sim)
 	_draw_shadows(sim)
 	_draw_items(sim)
 	_draw_snares(sim)
@@ -57,6 +58,28 @@ func _draw_shards(sim: Sim) -> void:
 		var at := Vector2(Fx.to_float(sh.x), Fx.to_float(sh.y))
 		var bob := floorf(sin(view.clock * 3.0 + float(sh.id)) * 1.5)
 		draw_texture_rect(tex, Rect2(at + Vector2(-5, -10 + bob), Vector2(10, 10)), false)
+
+
+## Items lying on the ground and the remains of the dead (C1 M3 `ground`, `remains`), once the sim
+## keeps them (T-085, T-086): read by name, so this draws nothing until then.
+func _draw_finds(sim: Sim) -> void:
+	var lying: Variant = sim.get("ground")
+	if lying is Array:
+		for g: Variant in lying:
+			if g is Dictionary:
+				var d: Dictionary = g
+				var tex := UiKit.tex(CityItems.icon_key({"id": String(d.get("item", ""))}))
+				if tex != null:
+					draw_texture_rect(tex, Rect2(Vector2(float(int(d.get("x", 0))) - 6.0, float(int(d.get("y", 0))) - 10.0), Vector2(12, 12)), false)
+	var dead: Variant = sim.get("remains")
+	if dead is Array:
+		for r: Variant in dead:
+			if r is Dictionary:
+				var at := Vector2(float(int((r as Dictionary).get("x", 0))), float(int((r as Dictionary).get("y", 0))))
+				_ellipse(at, 7.0, Color(Pal.IRON, 0.5))
+				var tex := UiKit.tex("icons/expandable_pack")
+				if tex != null:
+					draw_texture_rect(tex, Rect2(at - Vector2(6, 9), Vector2(12, 12)), false, Color(0.75, 0.75, 0.8))
 
 
 ## Every telegraph and its resolve flash on a canvas item: here, or above the dark mask on a dark
