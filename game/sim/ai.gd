@@ -212,7 +212,7 @@ static func on_damaged(sim: Sim, m: Monster, slot: int) -> void:
 		m.state = Monster.ST_STAGGER
 		m.state_ticks = 0
 		m.stagger_len = int(m.def.get("struck_stagger", STAGGER_SKILL))
-		sim.emit({"type": "revealed", "monster": m.id, "slot": slot, "struck": true})
+		sim.emit({"type": "reveal", "monster": m.id, "slot": slot, "struck": true})
 		return
 	if m.state == Monster.ST_IDLE:
 		alert(sim, m, slot)
@@ -291,7 +291,7 @@ static func _ambush(sim: Sim, m: Monster, slot: int) -> void:
 	_add_to_table(m, slot)
 	m.target = slot
 	_face_target(sim, m)
-	sim.emit({"type": "revealed", "monster": m.id, "slot": slot, "struck": false})
+	sim.emit({"type": "reveal", "monster": m.id, "slot": slot, "struck": false})
 	if m.opening:
 		m.opening = false
 		m.attack_index = Monster.ATTACK_OPENING
@@ -320,7 +320,7 @@ static func _try_rehide(sim: Sim, m: Monster) -> void:
 	m.state_ticks = 0
 	m.target = -1
 	m.table = 0
-	sim.emit({"type": "hidden", "monster": m.id})
+	sim.emit({"type": "hide", "monster": m.id})
 
 
 ## Where an ambusher can hide (monsters.json hide_in): beside rock (the Burrow Gnome: a wall within
@@ -447,7 +447,7 @@ static func _engage_burrower(sim: Sim, m: Monster, d: Delver, d2: int, think: bo
 		m.burrowed = false
 		m.hidden = false
 		m.pattern = 0
-		sim.emit({"type": "surface", "monster": m.id})
+		sim.emit({"type": "emerge", "monster": m.id})
 		_face_target(sim, m)
 		_begin_intent(sim, m, 0)
 		return
@@ -457,7 +457,7 @@ static func _engage_burrower(sim: Sim, m: Monster, d: Delver, d2: int, think: bo
 		m.hidden = true
 		m.burrow_ticks = int((m.def.get("burrow", {}) as Dictionary).get("ticks", 60))
 		sim.free_slot_of(m)
-		sim.emit({"type": "dive", "monster": m.id})
+		sim.emit({"type": "burrow", "monster": m.id})
 		return
 	_engage_chaser(sim, m, d, d2, think)
 

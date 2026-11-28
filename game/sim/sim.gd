@@ -68,6 +68,8 @@ var shard_rest: int = 0               # the party remainder of the split (Loot R
 var opening: Dictionary = {}          # the floor's scheduled opening: {rift, number, quake (Bell tick), x, y}, or {}
 var mouth_open: bool = false          # the mouth stands at the anchor, until the floor closes
 var channel_ticks: int = 0            # the leader's channel at the mouth: 90 ticks take the party in
+var mouth: Dictionary = {}            # {rift, x, y} while a mouth stands on this floor (a view)
+var collapse_next: int = 0            # the tick of the next collapse pulse inside an open rift, 0 when none (a view)
 var rift_runs: Array[Dictionary] = []    # {rift, number, opening, enterTick, clearTick, rolls, wx, wy}
 var _saved: Dictionary = {}           # the floor's place while the party is inside a rift
 var _left_floor_at: Array[int] = []   # [x, y] of the mouth, where the party comes back
@@ -520,6 +522,7 @@ func _descend(f: Dictionary) -> void:
 	items = items.filter(func(it: ItemDrop) -> bool: return not it.on_ground)
 	opening = {}
 	mouth_open = false
+	mouth = {}
 	channel_ticks = 0
 	for stream_id: int in [Rng.STREAM_LAYOUT, Rng.STREAM_SPAWNS]:
 		_rng[stream_id] = Rng.stream(seed, stream_id)
@@ -583,6 +586,7 @@ func _step_opening(inputs: PackedByteArray) -> void:
 			emit({"type": "quake", "rift": String(opening["rift"]), "ticks": QUAKE_TICKS})
 		if now >= quake + QUAKE_TICKS:
 			mouth_open = true
+			mouth = {"rift": String(opening["rift"]), "x": int(opening["x"]), "y": int(opening["y"])}
 			emit({"type": "mouth", "rift": String(opening["rift"]), "x": int(opening["x"]), "y": int(opening["y"])})
 		return
 	if rift_now != 0 or _entered(String(opening["rift"])):
@@ -609,6 +613,12 @@ func _step_opening(inputs: PackedByteArray) -> void:
 		if not barred.is_empty():
 			emit({"type": "channel_refused", "rift": String(opening["rift"]), "slots": barred})
 			return
+	if channel_ticks == 0:
+		var going: Array[int] = []
+		for m in delvers:
+			if m.alive():
+				going.append(m.slot)
+		emit({"type": "channel", "rift": String(opening["rift"]), "slots": going, "ticks": CHANNEL_TICKS})
 	channel_ticks += 1
 	if channel_ticks >= CHANNEL_TICKS:
 		channel_ticks = 0
@@ -700,6 +710,7 @@ func _step_open_rift() -> void:
 					run["wy"] = m.y
 		if had and not alive:
 			run["clearTick"] = tick
+			collapse_next = 0
 			emit({"type": "claim", "kind": "warden", "rift": rift_now, "opening": 0})
 			return
 		var start := int(run["enterTick"]) + int(rift.get("room_budget", 3600))
@@ -708,6 +719,7 @@ func _step_open_rift() -> void:
 		var at := start + int(rift.get("enrage", 10800))
 		var c: Dictionary = rift.get("collapse", {})
 		var every := int(c.get("every", 30))
+		collapse_next = at if tick < at else tick + (every - (tick - at) % every) % every
 		if tick >= at and (tick - at) % every == 0:
 			run["pulse"] = int(run["pulse"]) + 1
 			var amount := int(c.get("first", 10)) + int(c.get("step", 10)) * (int(run["pulse"]) - 1)
@@ -729,6 +741,7 @@ func _leave_rift() -> void:
 	_rng[Rng.STREAM_SPAWNS] = _saved["_spawns_rng"]
 	_saved = {}
 	rift_now = 0
+	collapse_next = 0
 	var k := 0
 	for d in delvers:
 		if not d.alive():
@@ -2022,6 +2035,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 		else:
 			_start_use(d, b, move, aim)
 	_step_torch(d, move, low)
+	d.mend_target = _heal_target(d, d.active, aim) if String(d.active.get("kind", "")) == "heal" else -1
 	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row.
 	d.neutral_ticks = d.neutral_ticks + 1 if move == 0 and low == 0 and high == 0 else 0
 	if d.neutral_ticks >= Delver.IDLE_AFTER and not d.idle:
@@ -2408,7 +2422,7 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 			var who := _heal_target(d, a, aim)
 			if who < 0:
 				return false
-			heal(delvers[who], int(a.get("heal", 0)), d)
+			heal(delvers[who], int(a.get("heal", 0)), d, String(a.get("id", "")))
 		_:
 			return false              # a kind not built yet (the Caster's bolt: T-054)
 	return true
@@ -2434,7 +2448,7 @@ func _heal_target(d: Delver, a: Dictionary, aim: int) -> int:
 ## healing_given passives (Lampbearer +20%), then by the receiver's RST (+1% a point, at most
 ## +50%), up to the receiver's maximum. Healing another delver adds healed / 2 / engaged threat
 ## for the healer on every engaged monster (one whose table holds anyone), in that order.
-func heal(target: Delver, amount: int, healer: Delver) -> int:
+func heal(target: Delver, amount: int, healer: Delver, skill: String = "") -> int:
 	if not target.alive():
 		return 0
 	for p in healer.passives_of("healing_given"):
@@ -2445,7 +2459,7 @@ func heal(target: Delver, amount: int, healer: Delver) -> int:
 	target.hp += healed
 	if healer != target:
 		healer.healed_given += healed
-	emit({"type": "heal", "slot": target.slot, "by": healer.slot, "amount": healed})
+	emit({"type": "heal", "slot": target.slot, "by": healer.slot, "amount": healed, "skill": skill})
 	if healer != target and healed > 0:
 		var engaged: Array[Monster] = []
 		for m in monsters:
@@ -2712,6 +2726,7 @@ func kill_monster(m: Monster, slot: int) -> void:
 ## delvers it was fighting; they do not split or drop.
 func _split(m: Monster, split: Dictionary) -> void:
 	var players := delvers.size()
+	var copies: Array[int] = []
 	for k in int(split.get("count", 2)):
 		var side := -6 if k == 0 else 6
 		var px := (m.x >> 16) + side
@@ -2729,7 +2744,8 @@ func _split(m: Monster, split: Dictionary) -> void:
 		c.target = _nearest_delver(c)
 		c.state = Monster.ST_ENGAGE if c.target >= 0 else Monster.ST_IDLE
 		monsters.append(c)
-		emit({"type": "split", "monster": m.id, "copy": c.id})
+		copies.append(c.id)
+	emit({"type": "split", "monster": m.id, "into": copies})
 
 
 ## Glimmer (Family - Fey): a fey that can move blinks 48 px away from the attacker's centre on
@@ -2776,7 +2792,7 @@ func rise(m: Monster) -> void:
 	m.hp = life
 	m.state = Monster.ST_IDLE
 	m.state_ticks = 0
-	emit({"type": "rose", "monster": m.id, "hp": life})
+	emit({"type": "rise", "monster": m.id, "hp": life})
 
 
 ## A kill's experience (Levelling and Experience). Every living delver within 240 px of the

@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -3614,7 +3614,7 @@ func _test_undead_core() -> void:
 	_eq(sim._affine(g, 10, "fire"), 15, "fire on a core is x150")
 	_run_events(sim, 89)
 	_eq(g.state, Monster.ST_COLLAPSED, "it lies still for 90 ticks")
-	var rose := _of(_run_events(sim, 1), "rose")
+	var rose := _of(_run_events(sim, 1), "rise")
 	_eq([rose.size(), g.hp, g.life_hp], [1, 35, 35], "then rises with half the health it last had")
 	g.hp = 1
 	sim._hit_monster(d, g, 100)
@@ -3647,7 +3647,7 @@ func _test_burrow_gnome() -> void:
 	_check(g.hidden and g.state == Monster.ST_IDLE, "a delver 188 px away does not reveal it")
 	d.x = 44 << 16
 	var events := _run_events(sim, 16)
-	var shown := _of(events, "revealed")
+	var shown := _of(events, "reveal")
 	var tg := _of(events, "telegraph_start")
 	_check(not shown.is_empty() and not bool(shown[0]["struck"]), "within 40 px it reveals itself")
 	_check(not tg.is_empty() and String(tg[0]["attack"]) == "ambush_stab" and int(tg[0]["ticks"]) == 15, "straight into the Opening Strike: 15 ticks, no intent")
@@ -4756,7 +4756,7 @@ func _test_floor_two_roster_two() -> void:
 	_eq(wy._hit_monster(wy.delvers[0], w, 100), 0, "and cannot be struck")
 	var seen := _run_events(wy, 90)
 	var line := _of(seen, "telegraph_start").filter(func(e: Dictionary) -> bool: return int(e.get("monster", -1)) == w.id)
-	_check(not _of(seen, "surface").is_empty() and not line.is_empty() and String(line[0]["attack"]) == "burrow_line" and int(line[0]["ticks"]) == 24,
+	_check(not _of(seen, "emerge").is_empty() and not line.is_empty() and String(line[0]["attack"]) == "burrow_line" and int(line[0]["ticks"]) == 24,
 			"60 ticks after noticing it surfaces into a 24-tick Burrow Line")
 	var camp := _arena(["vanguard_b1"] as Array[String], [{"x": 40, "y": 40}],
 			[{"kind": "orc_shaman", "x": 300, "y": 144, "role": "normal"}, {"kind": "orc_raider", "x": 340, "y": 144, "role": "normal"}])
@@ -4848,6 +4848,33 @@ func _test_floor_two_essences() -> void:
 	_check(sight.heat_seen(sight.monsters[0]) and not sight.heat_seen(sight.monsters[1]), "then a warm hound 160 px away shows; a cold ghoul never does")
 	_run_events(sight, 181)
 	_check(not sight.heat_seen(sight.monsters[0]), "for 180 ticks")
+
+
+## Views and event names the client draws from (T-074, T-075, T-076): split {monster, into}, rise,
+## reveal, hide, burrow and emerge; the channel event and Sim.mouth; the Mend target and the heal's
+## skill. No result depends on them.
+func _test_client_views() -> void:
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1")], 7000))
+	sim.step(SimInput.neutral())
+	_eq(sim.mouth, {"rift": "rimehollow", "x": int(sim.opening["x"]), "y": int(sim.opening["y"])}, "Sim.mouth while the mouth stands")
+	var d := sim.delvers[0]
+	d.x = int(sim.opening["x"]) << 16
+	d.y = int(sim.opening["y"]) << 16
+	sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	var ch := _of(sim.events, "channel")
+	_check(ch.size() == 1 and int(ch[0]["ticks"]) == 90 and (ch[0]["slots"] as Array) == [0], "a channel event on its first tick")
+	var slime := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [{"kind": "slime", "x": 300, "y": 100, "role": "normal"}])
+	slime.monsters[0].hp = 1
+	slime._hit_monster(slime.delvers[0], slime.monsters[0], 100)
+	var sp := _of(slime.events, "split")
+	_check(sp.size() == 1 and (sp[0]["into"] as Array).size() == 2, "one split event names both copies")
+	var party := _arena(["mender_b1", "vanguard_b1"] as Array[String], [{"x": 100, "y": 100}, {"x": 140, "y": 100}], [])
+	party.step(SimInput.pack(0, 0, 0, 0) + SimInput.neutral())
+	_eq(party.delvers[0].mend_target, 1, "the Mend target the sim would take this tick")
+	party.delvers[1].hp -= 40
+	party.step(SimInput.pack(0, 0, Delver.ACTIVE_KEY, 0) + SimInput.neutral())
+	var heal := _of(party.events, "heal")
+	_check(not heal.is_empty() and String(heal[0]["skill"]) == "mend" and int(heal[0]["by"]) == 0, "the heal names its healer and skill")
 
 
 func _test_taunt() -> void:
