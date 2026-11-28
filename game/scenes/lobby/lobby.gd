@@ -817,7 +817,7 @@ static func member_card(p: Dictionary, is_me: bool, is_leader: bool) -> Control:
 		what = "%s %s  /  LV %d" % [String(Content.race(String(p["race"])).get("name", String(p["race"]))).to_upper(),
 				String(Content.class_def(String(p["class"])).get("name", String(p["class"]))).to_upper(), int(p.get("level", 1))]
 	col.add_child(UiKit.label(what, UiKit.STEEL, true))
-	var ready := p.get("ready") == true
+	var ready: bool = p.get("ready") == true
 	var mark := UiKit.label("READY" if ready else "WAITING", UiKit.VENOM if ready else UiKit.STEEL, true)
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(mark)

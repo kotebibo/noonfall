@@ -76,7 +76,7 @@ func _label(lobby: Node, field: String) -> String:
 	return (l as Label).text if l is Label else ""
 
 
-func _wait(cond: Callable, seconds: float) -> bool:
+func _until(cond: Callable, seconds: float) -> bool:
 	var waited := 0.0
 	while waited < seconds:
 		if cond.call():
@@ -147,7 +147,7 @@ func _two_play() -> void:
 		var ca := _client(host)
 		var cb := _client(guest)
 		return ca != null and cb != null and (ca.get("lobby") as Array).size() == 2 and (cb.get("lobby") as Array).size() == 2
-	if not _ok(await _wait(both, 15.0), "both lobbies see two members"):
+	if not _ok(await _until(both, 15.0), "both lobbies see two members"):
 		return
 	await create_timer(0.5).timeout
 	var cards := _texts(host.get("_cards_box") as Node)
@@ -175,7 +175,7 @@ func _two_play() -> void:
 			if p.get("ready") != true:
 				return false
 		return true
-	_ok(await _wait(ready, 10.0), "both members show READY")
+	_ok(await _until(ready, 10.0), "both members show READY")
 	await create_timer(0.4).timeout
 	_ok(_texts(host.get("_cards_box") as Node).count("READY") >= 2, "both cards read READY")
 	_ok((host.get("_start_button") as Button).visible, "the leader of a rift room has the start button")
@@ -184,7 +184,7 @@ func _two_play() -> void:
 	await _shot("lobby_party_ready")
 	(host.get("_start_button") as Button).pressed.emit()
 	var played := func() -> bool: return _hashes.size() == 2
-	if _ok(await _wait(played, 30.0), "both clients reach tick %d of the same run (%d of 2)" % [SYNC_TICK, _hashes.size()]):
+	if _ok(await _until(played, 30.0), "both clients reach tick %d of the same run (%d of 2)" % [SYNC_TICK, _hashes.size()]):
 		_ok(String(_hashes["Lobby_a"]) == String(_hashes["Lobby_b"]), "the two clients agree on the state hash at tick %d" % SYNC_TICK)
 	for c in _clients:
 		var sim: Variant = c.get("sim")
@@ -235,7 +235,7 @@ func _board() -> void:
 	var listed := func() -> bool: return _texts(board.get("_board_box") as Node).contains(String(room["code"]))
 	await create_timer(1.0).timeout
 	board.call("_load_board")
-	_ok(await _wait(listed, 8.0), "the party board lists the Bell's open post %s: %s" % [room["code"], _texts(board.get("_board_box") as Node)])
+	_ok(await _until(listed, 8.0), "the party board lists the Bell's open post %s: %s" % [room["code"], _texts(board.get("_board_box") as Node)])
 	_ok(int(board.get("_board_bell")) == bell, "the board reads the post's Bell %d (%d)" % [bell, int(board.get("_board_bell"))])
 	_ok(_texts(board.get("_board_box") as Node).contains("BRANNOC"), "the post names its leader")
 	_only(board)
@@ -258,7 +258,7 @@ func _writs() -> void:
 	if not _ok(not code.is_empty(), "Ysolde II's solo descent is posted (%s)" % _label(solo, "_status_label")):
 		return
 	var viewed := func() -> bool: return (solo.get("_room_view") as Dictionary).has("writs")
-	_ok(await _wait(viewed, 10.0), "the lobby reads the room's writs (C4 M4)")
+	_ok(await _until(viewed, 10.0), "the lobby reads the room's writs (C4 M4)")
 	var lords := _texts(solo.get("_lords_box") as Node)
 	_ok(lords.contains("MORROWGRIM") and lords.contains("WAKES ON THIS BELL"), "the lords panel says Morrowgrim wakes on this Bell: %s" % lords)
 	_ok(lords.contains("OLD HOLLOWMAW") and lords.contains("SLEEPS"), "and that Old Hollowmaw sleeps: %s" % lords)
@@ -267,7 +267,7 @@ func _writs() -> void:
 	await _shot("lobby_writ_before")
 	await solo.call("_file_writ", "morrowgrim")
 	var filed := func() -> bool: return ((solo.get("_room_view") as Dictionary).get("writs", []) as Array).has("morrowgrim")
-	if _ok(await _wait(filed, 8.0), "the room's writs hold Morrowgrim: %s / %s" % [_label(solo, "_status_label"), _label(solo, "_refusal_label")]):
+	if _ok(await _until(filed, 8.0), "the room's writs hold Morrowgrim: %s / %s" % [_label(solo, "_status_label"), _label(solo, "_refusal_label")]):
 		_ok(_texts(solo.get("_lords_box") as Node).contains("WRIT FILED"), "the panel says the writ is filed")
 		var after := await _state(_asset("c2"))
 		var price := 3000
