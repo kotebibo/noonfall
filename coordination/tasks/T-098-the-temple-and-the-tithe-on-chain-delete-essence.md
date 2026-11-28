@@ -21,3 +21,4 @@ Meets C6, C10 and C18. delete_essence(slot) (the authority, the character alive 
 ## Notes
 
 Milestone M3. Design: The Tithe, Essence Deletion and Exchange, Never Sold (G5).
+- Review sweep (lead), acceptance left from client T-105 and T-108: a temple deletion works end to end (tools/test-city-live.cmd stops listing temple/delete as waiting), and a character's Tithe can be followed to condemnation on chain.

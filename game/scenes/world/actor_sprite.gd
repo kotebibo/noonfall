@@ -59,10 +59,15 @@ func setup_delver(slot: int, race: String, class_id: String, look_index: int, ge
 ## Any monster from the manifest (C8): "monster/<id>_*" or, for wardens and lords, "boss/<id>_*".
 ## A monster with no sheet draws as a labelled placeholder and is logged once; the training
 ## dummy (which has no sheet by design) is drawn by code.
-func setup_monster(id: int, kind_id: String) -> void:
+## `variant`: a kind drawn in more than one look picks "monster/<id>_<variant>_*" when the art has
+## it (the Ossuary Knight's order, Monster.order: ossuary_knight_white, ossuary_knight_grey).
+func setup_monster(id: int, kind_id: String, variant: String = "") -> void:
 	entity = id
 	monster_kind = kind_id
-	if SpriteBank.has("monster/%s_idle" % kind_id):
+	if not variant.is_empty() and SpriteBank.has("monster/%s_%s_idle" % [kind_id, variant]):
+		kind = KIND_MONSTER
+		prefix = "monster/%s_%s" % [kind_id, variant]
+	elif SpriteBank.has("monster/%s_idle" % kind_id):
 		kind = KIND_MONSTER
 		prefix = "monster/" + kind_id
 	elif SpriteBank.has("boss/%s_idle" % kind_id):

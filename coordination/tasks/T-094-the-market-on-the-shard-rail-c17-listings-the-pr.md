@@ -2,7 +2,7 @@
 id: T-094
 title: "The market on the shard rail (C17): listings, the program holding the asset, the 5% destroyed fee and the trade gate"
 lane: net
-status: review
+status: done
 owner: "Konstantine+claude (loan for Alex)"
 claimed: 2026-11-28 05:05 UTC
 touches: [server/src/city/market.ts, server/src/city/migrations/, server/test/city/]
@@ -38,3 +38,4 @@ Milestone M3. Design: Market and Fees, Trade Fee. Owner: the wallet rail and its
   indexer's ItemListed, ItemSold, ItemDelisted into onItemEvent) and T-100 (rolledTs in the view for the gate; until then
   the gate uses the city's first sight of the wallet's characters, or its accounts row).
 - 2026-11-28 05:09 UTC: board, listings, fee, gate, goods and asset sales, recovery, expiry; devnet trade waits on chain T-097
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #52); trading against the C5 M3 hooks and the crash recovery are tested. The devnet trade needs chain T-097 and the deploy: moved to T-011.

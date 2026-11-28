@@ -34,7 +34,7 @@ import type { Ledger } from "../city/ledger.ts";
 import { belowFloor, rowsOf, sharedRows, SHARED_ROWS, type Flags } from "./flags.ts";
 import { riftByNumber } from "./content.ts";
 import { decode, FLAG_BELL, FLAG_SALTED, FLAG_TETHERED, MAX_TICKS, NflError, RECORD_SIZE, type NflLog } from "./nfl.ts";
-import { floorSeed, partySeed, serverBellSeed } from "./seeds.ts";
+import { floorSeed, offeringOpening, partySeed, serverBellSeed } from "./seeds.ts";
 import { HASH_EVERY } from "./protocol.ts";
 import { SPOILS_TICKS, type FinishedRun } from "./relay.ts";
 import type { RunRecord, RunStore } from "./runs.ts";
@@ -415,9 +415,17 @@ function raiseFlags(finished: FinishedRun, result: ResimResult, flags: Flags): b
  */
 export function openingRefusal(finished: FinishedRun, result: ResimResult, bells?: BellBook): string | undefined {
   if (!bells || result.opening === undefined || result.opening === null) return undefined;
-  const want = bells.opening(finished.bell ?? 0, finished.floor ?? 0);
+  let want = bells.opening(finished.bell ?? 0, finished.floor ?? 0);
   const got = result.opening as { rift?: unknown; quakeTick?: unknown };
   if (!want) return `the server holds no opening for floor ${finished.floor} of Bell ${finished.bell}`;
+  if (result.stele !== undefined && result.stele !== null) {
+    const stele = result.stele as { favours?: unknown };
+    if (typeof stele.favours !== "string") return "the re-run's Stele offering is invalid";
+    const record = bells.record(finished.bell ?? 0);
+    if (!record) return "the server holds no Bell record for the Stele offering";
+    const redraw = offeringOpening(floorSeed(serverBellSeed(record.bell), finished.floor ?? 0), finished.floor ?? 0, record.riftCooldown, stele.favours);
+    if (redraw) want = { floor: want.floor, rift: redraw.rift, number: redraw.number, quakeTick: redraw.quakeTick };
+  }
   if (got.rift !== want.rift || got.quakeTick !== want.quakeTick) {
     return `the re-run's opening (${String(got.rift)} at ${String(got.quakeTick)}) is not the Bell record's (${String(want.rift)} at ${String(want.quakeTick)})`;
   }

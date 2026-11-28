@@ -2,7 +2,7 @@
 id: T-029
 title: "Reference pilots for the caves and the rift (worked by Alex on loan)"
 lane: sim
-status: review
+status: done
 owner: "Konstantine+claude (loan for Alex)"
 claimed: 2026-11-28 00:43 UTC
 touches: [game/sim/pilot.gd, game/sim/pilot_run.gd, game/sim/tests/]
@@ -86,3 +86,4 @@ Not yet landed, needs upstream work:
   - Patience 6 and 12: patience 6 clears 9 of 10 and patience 12 clears 7 of 10, but the three are 300 ticks apart on only 1 seed (seed 2: 10,463 / 11,276 / 11,742). A fight changes path chaotically with any timing change (about ±500 ticks), and a steady per-strike delay pushed most runs into the enrage. Solo Baselines (seed 1) do not clear yet: Vanguard and Striker reach the enrage at 990 and 249 HP, the Ranger dies.
 - Definition of done: the caves part and the never-dodges part are met, and so is the Rimehollow clear at patience 0. The patience spacing (300 ticks apart on every seed) is not met, so the box stays unchecked; options are in the PR.
 - 2026-11-28 03:36 UTC: PR for Andria: Rimehollow clears 10/10 at patience 0, caves 10/10, never-dodges fails 10/10; patience 6/12 spacing met on 1/10 seeds (box unchecked)
+- 2026-11-28 19:21 UTC: Review sweep (lead): code on main (PR #46). Met: caves 10/10 with all three first kills, Rimehollow cleared 10/10 at patience 0, never-dodges fails 10/10, every log replayed. Not met: patience 0, 6 and 12 300 ticks apart on every seed (1/10); cut into T-142 (sim).

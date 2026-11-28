@@ -237,6 +237,7 @@ The two rules agents break most often: floats or engine randomness inside `game/
 | The server cannot find Godot | Set `GODOT_BIN` (section 2) or `.env` |
 | Git shows every file as changed on Windows | Line endings: the repository forces LF. Run `git config core.autocrlf false` and re-clone, or `git add --renormalize .` |
 | `.godot/` or `node_modules/` shows up in `git status` | They are ignored; you are probably inside a nested clone. Do not commit them |
+| The server's data is lost or a machine is replaced | Restore the last backup on the new machine: `node server/src/db/backup.ts restore --from <backup folder> --data <empty data dir>`, then start the server on that data directory. The full drill (nightly backups with `BACKUP_DIR`, `BACKUP_HOUR` and `BACKUP_COMMAND`, and the checks after a restore) is in [deploy/README.md](../deploy/README.md), section "The database and backups" |
 
 ## 7. Where things are
 

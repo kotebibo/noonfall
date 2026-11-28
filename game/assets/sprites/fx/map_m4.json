@@ -1,0 +1,498 @@
+{
+ "_doc": {
+  "anchors": "caster = the entity the event names (its slot, monster or lord); target = a second entity when there is one; ground = the event's point (x, y), or the device, lodestone, cloud or Stele it names. status:* and skill:* keys keep the status and skill conventions of map_combat and map_skills.",
+  "frames": "Status overlays are 32x40 with the pivot at the feet (16, 39); a strip whose pivot lies in its lowest quarter sits at the feet of what it follows, any other is lifted to the body's middle.",
+  "keys": "event:<type>[:<sub>] keys follow the sim's events (Sim.events). The client plays event:<type>:<sub> when the map has it, else event:<type>. <sub> is the event's own detail: device kind (event:device:font), lamp \"what\" (event:lamp:lit, :out, :shut, :open, :filled), rite (event:rite:quicksilver_draught, event:rite:anvil_rite), boss state (event:boss_state:exposed, :hallowed), the cloud's landing (event:cloud:land), the hum's slide (event:hum:slide), a drum broken (event:drum:broken) and the pact beast (event:beast:call, :death, :empower, :sense).",
+  "reserved": "No SIGNAL red anywhere. FROST only on cold (Grusk's Rimeblood, the Rimeseal). LANTERN only on a lit lamp.",
+  "stages": "status:forsworn works as status:hypothermia: \"stages\" names the overlay of each curse stage, \"thresholds\" the stacks at which marked, bound and forsworn begin."
+ },
+ "event:anvil": {
+  "anchor": "ground",
+  "impact": "fx/m4_anvil",
+  "note": "the drop-hammer lands on the anvil (every 300 ticks): sparks and a 32 px dust ring at the anvil",
+  "radius_px": 32,
+  "rotate": false,
+  "tint": null
+ },
+ "event:beast:call": {
+  "anchor": "caster",
+  "impact": "fx/m4_beast_call",
+  "note": "the pact beast is called",
+  "rotate": false,
+  "tint": null
+ },
+ "event:beast:death": {
+  "anchor": "caster",
+  "cast": "fx/m4_beast_death",
+  "note": "the pact beast falls",
+  "rotate": false,
+  "tint": null
+ },
+ "event:beast:empower": {
+  "anchor": "caster",
+  "impact": "fx/m4_beast_empower",
+  "note": "the beast merges into its owner (300 ticks of speed and quicker recovery)",
+  "rotate": false,
+  "tint": null
+ },
+ "event:beast:sense": {
+  "anchor": "caster",
+  "cast": "fx/m4_beast_sense",
+  "note": "the beast's sharpened sense",
+  "rotate": false,
+  "tint": null
+ },
+ "event:boss_state:exposed": {
+  "anchor": "caster",
+  "anchors": {
+   "overlay": "caster"
+  },
+  "loop": true,
+  "note": "Ferrun Exposed (150% from every type): rivets glow, plates lift, sparks; loop for the event's ticks",
+  "overlay": "fx/m4_ferrun_exposed",
+  "rotate": false,
+  "tint": null
+ },
+ "event:boss_state:hallowed": {
+  "anchor": "caster",
+  "anchors": {
+   "overlay": "caster"
+  },
+  "loop": true,
+  "note": "Ferrun Hallowed (50% from every type): a holy white sheen; loop for the ticks",
+  "overlay": "fx/m4_ferrun_hallowed",
+  "rotate": false,
+  "tint": null
+ },
+ "event:break": {
+  "anchor": "caster",
+  "impact": "fx/m4_break",
+  "note": "Ser Halrec's Oath of Ruin broken: the brand on his back bursts (boss scale, centred on his body)",
+  "rotate": false,
+  "tint": null
+ },
+ "event:cloud": {
+  "anchor": "ground",
+  "impact": "fx/m4_cloud_land",
+  "loop": true,
+  "note": "Blackdamp: the landing puff, then the cloud loops for its ticks (the event's 'ticks'); lamps inside go out",
+  "radius_px": 32,
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/m4_cloud"
+ },
+ "event:cloud:land": {
+  "anchor": "ground",
+  "impact": "fx/m4_cloud_land",
+  "radius_px": 20,
+  "rotate": false,
+  "tint": null
+ },
+ "event:curse_stage": {
+  "anchor": "caster",
+  "cast": "fx/m4_curse_stage",
+  "note": "the delver (slot) passed a curse stage; plays once over the head, then the stage overlay loops",
+  "rotate": false,
+  "tint": null
+ },
+ "event:device:font": {
+  "anchor": "caster",
+  "cast": "fx/m4_font",
+  "note": "a holy font drunk (slot): a ripple at the feet and white motes rising; also removes 5 curse stacks",
+  "rotate": false,
+  "tint": null
+ },
+ "event:drum": {
+  "anchor": "ground",
+  "impact": "fx/m4_drum",
+  "note": "a war-drum's beat",
+  "radius_px": 24,
+  "rotate": false,
+  "tint": null
+ },
+ "event:drum:broken": {
+  "anchor": "ground",
+  "impact": "fx/m4_drum_broken",
+  "note": "a drum falls: splinters and hide",
+  "rotate": false,
+  "tint": null
+ },
+ "event:firedamp": {
+  "anchor": "ground",
+  "cast": "fx/m4_firedamp_ring",
+  "impact": "fx/m4_firedamp",
+  "impact_large": "fx/m4_firedamp",
+  "note": "the gas ignites: play on every cloud's point (Sim's clouds); the hall lights for 60 ticks",
+  "radius_px": 44,
+  "rotate": false,
+  "tint": null
+ },
+ "event:health_rewind": {
+  "anchor": "caster",
+  "cast": "fx/m4_health_rewind",
+  "note": "the Hollow Mail rewinds its health: a pale counter-clockwise spiral and rising glints",
+  "rotate": false,
+  "tint": null
+ },
+ "event:hum": {
+  "anchor": "ground",
+  "cast": "fx/m4_hum",
+  "note": "the lodestone hums for 30 ticks before the drag: at the event's (x, y), 8 frames at 8 fps = 1 s",
+  "rotate": false,
+  "tint": null
+ },
+ "event:hum:slide": {
+  "anchor": "caster",
+  "cast": "fx/m4_hum_slide",
+  "note": "the drag (6 ticks): rides with the delver; aim = the slide's direction, towards the lodestone",
+  "rotate": true,
+  "tint": null
+ },
+ "event:keyed": {
+  "anchor": "ground",
+  "cast": "fx/m4_keyed_cast",
+  "impact": "fx/m4_keyed",
+  "note": "a lordstone spent at a rift anchor: dark shards and a white core light opening",
+  "radius_px": 28,
+  "rotate": false,
+  "tint": null
+ },
+ "event:lamp:filled": {
+  "anchor": "caster",
+  "cast": "fx/m4_lamp_filled",
+  "note": "oil drawn from a keg into the lamp",
+  "rotate": false,
+  "tint": null
+ },
+ "event:lamp:lit": {
+  "anchor": "caster",
+  "cast": "fx/m4_lamp_lit",
+  "note": "the lamp's flame catches, at the hand",
+  "rotate": false,
+  "tint": null
+ },
+ "event:lamp:open": {
+  "anchor": "caster",
+  "cast": "fx/m4_lamp_shutter",
+  "note": "the tin shutter opens: a glint",
+  "rotate": false,
+  "tint": null
+ },
+ "event:lamp:out": {
+  "anchor": "caster",
+  "cast": "fx/m4_lamp_out",
+  "note": "the lamp gutters out: a smoke wisp",
+  "rotate": false,
+  "tint": null
+ },
+ "event:lamp:shut": {
+  "anchor": "caster",
+  "cast": "fx/m4_lamp_shutter",
+  "note": "the tin shutter closes: a glint",
+  "rotate": false,
+  "tint": null
+ },
+ "event:lasting_mark": {
+  "anchor": "caster",
+  "cast": "fx/m4_lasting_mark",
+  "note": "the Forsworn Mark brands the delver on leaving with 15 stacks",
+  "rotate": false,
+  "tint": null
+ },
+ "event:lord_leave": {
+  "anchor": "caster",
+  "impact": "fx/m4_lord_leave",
+  "note": "a lord sinks away: a smoke column falling back into the ground",
+  "rotate": false,
+  "tint": null
+ },
+ "event:lord_rise": {
+  "anchor": "caster",
+  "impact": "fx/m4_lord_rise",
+  "note": "a lord rises: dark motes converge into a ring (a lord with boss:<id>:rise plays that instead)",
+  "radius_px": 56,
+  "rotate": false,
+  "tint": null
+ },
+ "event:monster_sealed": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "overlay": "caster"
+  },
+  "cast": "fx/m4_monster_sealed",
+  "note": "the Rimeseal Ring seals a normal monster: the clamp plays once, the hold loops for the event's ticks (seconds = ticks / 30)",
+  "overlay": "fx/m4_monster_sealed_hold",
+  "rotate": false,
+  "tint": null
+ },
+ "event:raw_mark": {
+  "anchor": "caster",
+  "cast": "fx/m4_raw_mark",
+  "note": "a Barbarian's raw mark flares; with left 0 it has set",
+  "rotate": false,
+  "tint": null
+ },
+ "event:rimeblood": {
+  "anchor": "caster",
+  "cast": "fx/m4_rimeblood",
+  "note": "Grusk's Rimeblood heals him (every 60 ticks while cold): frost motes drawn in, stitches knit",
+  "rotate": false,
+  "tint": null
+ },
+ "event:rite:anvil_rite": {
+  "anchor": "caster",
+  "cast": "fx/m4_anvil_rite",
+  "note": "the Anvil Rite taken (+3 Physical resistance): an anvil-ring burst and sparks on the delver",
+  "rotate": false,
+  "tint": null
+ },
+ "event:rite:quicksilver_draught": {
+  "anchor": "caster",
+  "cast": "fx/m4_quicksilver_draught",
+  "note": "the Quicksilver Draught taken (+3 Mana resistance): mercury rises, a rune sets above the head",
+  "rotate": false,
+  "tint": null
+ },
+ "event:rite_refused": {
+  "anchor": "caster",
+  "cast": "fx/m4_rite_refused",
+  "note": "a rite refused (taken before, sealed rift, one per visit): a small grey puff",
+  "rotate": false,
+  "tint": null
+ },
+ "event:smother": {
+  "anchor": "ground",
+  "cast": "fx/m4_smother",
+  "note": "Grusk smothers a brazier: steam and slush at the brazier (the event's brazier); pivot at its base",
+  "rotate": false,
+  "tint": null
+ },
+ "event:stele": {
+  "anchor": "ground",
+  "impact": "fx/m4_stele",
+  "note": "an offering laid: the shard dissolves upward into the Stele's rune ring",
+  "rotate": false,
+  "tint": null
+ },
+ "event:stele_refused": {
+  "anchor": "caster",
+  "cast": "fx/m4_stele_refused",
+  "note": "refused: a dull grey puff",
+  "rotate": false,
+  "tint": null
+ },
+ "event:toll": {
+  "anchor": "caster",
+  "cast": "fx/m4_toll_crack",
+  "impact": "fx/m4_toll",
+  "note": "a toll paid: fixed damage on the lord; a bronze shock ring with crack lines",
+  "radius_px": 60,
+  "rotate": false,
+  "tint": null
+ },
+ "event:upgrade": {
+  "anchor": "caster",
+  "impact": "fx/m4_upgrade",
+  "note": "a rainbow orb upgrades the essence it matches: the warden orb's rainbow ring",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:deep_nose": {
+  "anchor": "caster",
+  "cast": "fx/m4_deep_nose",
+  "note": "Deep Nose: scent drawn in; rations, torches and noonshards within 240 px marked",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:dread_howl": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "cast": "fx/m4_dread_howl_cast",
+  "impact": "fx/m4_dread_howl",
+  "note": "Dread Howl: normal monsters within 128 px Feared (scale to 128)",
+  "radius_px": 64,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:dread_presence": {
+  "anchor": "caster",
+  "anchors": {
+   "overlay": "caster"
+  },
+  "loop": true,
+  "note": "Dread Presence: always on, 64 px; draw faintly, local delver only",
+  "overlay": "fx/m4_dread_presence",
+  "radius_px": 64,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:inhale": {
+  "anchor": "caster",
+  "cast": "fx/m4_inhale",
+  "note": "Inhale: normal monsters within 128 px drawn 120 px in over 60 ticks",
+  "radius_px": 60,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:lantern_heart": {
+  "anchor": "caster",
+  "anchors": {
+   "overlay": "caster"
+  },
+  "loop": true,
+  "note": "Lantern Heart: a 48 px pale light that never burns out",
+  "overlay": "fx/m4_lantern_heart",
+  "radius_px": 24,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:long_ears": {
+  "anchor": "caster",
+  "cast": "fx/m4_long_ears",
+  "note": "Long Ears: sound rings; monsters within 160 px show through walls",
+  "radius_px": 40,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:night_eyes": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "marker": "caster"
+  },
+  "cast": "fx/m4_night_eyes_cast",
+  "marker": "fx/m4_night_eyes",
+  "note": "Night Eyes: light and view +32 px for 150 ticks",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:snowveil_skill": {
+  "note": "the sim's id for the Rimefox's Snowveil",
+  "reuse": "skill:snowveil"
+ },
+ "skill:trail": {
+  "anchor": "caster",
+  "anchors": {
+   "marker": "caster"
+  },
+  "marker": "fx/m4_trail",
+  "note": "Trail: an arrow towards the nearest portal within 640 px (rotate to it)",
+  "rotate": true,
+  "tint": null
+ },
+ "skill:undying_heart": {
+  "anchor": "caster",
+  "anchors": {
+   "cast": "caster",
+   "impact": "caster"
+  },
+  "cast": "fx/m4_undying_heart_cast",
+  "impact": "fx/m4_undying_heart",
+  "note": "Undying Heart: the reprieve, 1 HP for 30 ticks",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:word_burn": {
+  "anchor": "line",
+  "anchors": {
+   "cast": "caster",
+   "travel": "line"
+  },
+  "cast": "fx/m4_word_burn_cast",
+  "length_px": 96,
+  "note": "Burn: a 96 px line of fire",
+  "rotate": true,
+  "tint": null,
+  "travel": "fx/m4_word_burn"
+ },
+ "skill:word_fall": {
+  "anchor": "caster",
+  "anchors": {
+   "impact": "caster"
+  },
+  "impact": "fx/m4_word_fall",
+  "note": "Fall: monsters within 48 px knocked down and pushed 16 px",
+  "radius_px": 48,
+  "rotate": false,
+  "tint": null
+ },
+ "skill:word_mend": {
+  "anchor": "target",
+  "anchors": {
+   "impact": "target"
+  },
+  "impact": "fx/m4_word_mend",
+  "note": "Mend: one ally within 96 px loses a status and heals 10% (healing is safety: lantern light)",
+  "rotate": false,
+  "tint": null
+ },
+ "skill:word_stay": {
+  "anchor": "target",
+  "anchors": {
+   "marker": "target",
+   "zone": "target"
+  },
+  "marker": "fx/m4_word_stay_chain",
+  "note": "Stay: a binding glyph under one monster within 96 px for 90 ticks",
+  "rotate": false,
+  "tint": null,
+  "zone": "fx/m4_word_stay"
+ },
+ "status:forsworn": {
+  "note": "curse stacks: 5 to 9 marked, 10 to 14 bound, 15 forsworn; under 5 shows nothing",
+  "stages": {
+   "bound": "status:forsworn_bound",
+   "forsworn": "status:forsworn_forsworn",
+   "marked": "status:forsworn_marked"
+  },
+  "thresholds": [
+   5,
+   10,
+   15
+  ]
+ },
+ "status:forsworn_bound": {
+  "anchor": "target",
+  "cast": "fx/m4_forsworn_bound",
+  "loop": true,
+  "note": "Forsworn Curse, stage 2 (bound): the broken-oath sigil above the head, a chain of 2 link(s) circling the feet",
+  "rotate": false,
+  "tint": null
+ },
+ "status:forsworn_forsworn": {
+  "anchor": "target",
+  "cast": "fx/m4_forsworn_forsworn",
+  "loop": true,
+  "note": "Forsworn Curse, stage 3 (forsworn): the broken-oath sigil above the head, a chain of 3 link(s) circling the feet",
+  "rotate": false,
+  "tint": null
+ },
+ "status:forsworn_marked": {
+  "anchor": "target",
+  "cast": "fx/m4_forsworn_marked",
+  "loop": true,
+  "note": "Forsworn Curse, stage 1 (marked): the broken-oath sigil above the head, a chain of 1 link(s) circling the feet",
+  "rotate": false,
+  "tint": null
+ },
+ "status:raw_mark": {
+  "anchor": "target",
+  "cast": "fx/m4_raw_mark_glow",
+  "loop": true,
+  "note": "Raw Mark while its ticks are served: a faint ember glow",
+  "rotate": false,
+  "tint": null
+ },
+ "status:reeling": {
+  "anchor": "target",
+  "cast": "fx/m4_reeling",
+  "loop": true,
+  "note": "a lord Reeling (no action, 150% damage taken) for the event's ticks: loops above its head",
+  "rotate": false,
+  "tint": null
+ }
+}

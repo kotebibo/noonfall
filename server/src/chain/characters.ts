@@ -61,6 +61,9 @@ export class ChainRefusal extends Error {
 /** The largest transaction the cluster takes, in bytes. */
 export const PACKET_BYTES = 1232;
 
+// The mint supported by CR-009. T-095 extends the programme to the other asset kinds.
+const RIMESEAL_RING = { id: "rimeseal_ring", number: 9311 };
+
 /** What the relay asks for before `start` (net's DescentLock). */
 export interface DescentLock {
   runId: string;
@@ -546,6 +549,9 @@ export class CharacterService {
     });
     const delvers = new Map<number, DelverResult>();
     for (const d of (run.delvers ?? []) as DelverResult[]) if (d && typeof d === "object" && Number.isInteger(d.slot)) delvers.set(d.slot, d);
+    const finds = run.ranks && run.outcome === "clear" && this.cat.rifts.get(run.rift)?.id === "rimehollow"
+      ? run.items ?? []
+      : [];
     const steps: TransactionInstruction[] = [];
     let partner: TransactionInstruction | undefined;
     for (const [i, player] of players.entries()) {
@@ -558,10 +564,17 @@ export class CharacterService {
         step = abandonDescentIx(this.programId, this.adapter.authority, account.asset);
       } else {
         const { record, dropped } = buildDescentRecord(run.runId, run.inputHash, run.rift, delver, account, this.cat);
+        const features = await this.features();
+        if (features.coreAsset && delver.alive && finds.some((entry) => {
+          const item = entry as { id?: unknown; asset?: unknown; holder?: unknown } | null;
+          return item?.id === RIMESEAL_RING.id && item.asset === null && item.holder === player.slot;
+        })) {
+          record.items = [{ id: RIMESEAL_RING.number, asset: null }];
+        }
         for (const why of dropped) this.#log(`run ${run.runId} slot ${player.slot}: ${why}`);
         const membership = new PublicKey(account.reserved);
         step = recordDescentIx(this.programId, this.adapter.authority, account.asset, account.owner, record,
-          membership.equals(PublicKey.default) ? undefined : membership, await this.features(), account.descents);
+          membership.equals(PublicKey.default) ? undefined : membership, features, account.descents);
       }
       if (i === 0) partner = step;
       steps.push(step);
