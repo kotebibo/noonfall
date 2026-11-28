@@ -66,6 +66,14 @@ const SOUL_REGEN_EVERY := 60     # every 60 ticks: max x (100 + SRG) / 100 hundr
 const VIS_CAP := 48
 const RST_CAP := 50              # Restoration: +1% healing received a point, at most +50%
 const RADIUS := 6                # collision radius in pixels
+const CARRY_BASE_KG := 30        # carry capacity: 30 kg + 1 kg per STR
+const LIGHT_PCT := 60            # up to 60% of capacity: no effect
+const LIGHT := 0
+const LADEN := 1                 # speed x 90 / 100, roll recovery 6 ticks
+const OVERLOADED := 2            # exhausted: no roll, no sprint
+const LADEN_SPEED_PCT := 90
+const LADEN_ROLL_RECOVERY := 6
+const IDLE_AFTER := 900          # neutral records in a row that make a slot idle
 
 # identity (fixed at creation, pinned by the sheet hash)
 var slot: int = 0
@@ -138,6 +146,13 @@ var snare_id: int = -1           # this delver's Snare Trap, if one is out
 var cold: int = 0                # hypothermia stacks, 0 to 1,200 (the Rimehollow only)
 var curses: int = 0              # curse stacks, 0 to 30; Withered from 15 (Hazards, C9, C11)
 var rifts_entered: Array[String] = []   # open rifts entered in this run, in order (C11 rifts)
+var shards: int = 0              # noonshards carried (C11 shards: banked only if alive at the end)
+var shard_grams: int = 0         # their weight
+var dealt: int = 0               # C11 contribution: HP of damage dealt,
+var healed_given: int = 0        # of healing given,
+var blocked_hp: int = 0          # and of damage blocked under Guard
+var neutral_ticks: int = 0       # consecutive neutral records while alive
+var idle: bool = false           # 900 of them in a row (Anti-bot and Anti-collusion)
 var frozen_ticks: int = 0        # ticks spent Frozen: 3 fixed damage every 30
 var hit_tick: int = -1           # the last tick a hit landed on it (breaks a brazier channel)
 var heavy: bool = false          # the attack under way is a heavy attack
@@ -308,7 +323,23 @@ func stamina() -> int:
 
 ## The roll's length: 10 immune ticks and 4 recovery ticks, less 1 per 10 FLX (at most 4).
 func roll_length() -> int:
-	return DODGE_IMMUNE_UNTIL + ROLL_RECOVERY_PX.size() - mini(maxi(0, stat("FLX")) / 10, ROLL_RECOVERY_PX.size())
+	var recovery := LADEN_ROLL_RECOVERY if load_state() >= LADEN else ROLL_RECOVERY_PX.size()
+	return DODGE_IMMUNE_UNTIL + recovery - mini(maxi(0, stat("FLX")) / 10, ROLL_RECOVERY_PX.size())
+
+
+## Load (Equipment Tiers, Noonshards): everything carried, in grams rounded down to kilograms,
+## against 30 kg + 1 kg per STR. LIGHT up to 60%, LADEN to 100%, OVERLOADED beyond.
+func load_state() -> int:
+	var grams := shard_grams
+	for it: Dictionary in sheet.get("items", []):
+		grams += int(Content.item(String(it.get("id", ""))).get("weight", 0)) * int(it.get("count", 1))
+	var cap := CARRY_BASE_KG + maxi(0, stat("STR"))
+	var kg := grams / 1000
+	if kg * 100 > cap * 100:
+		return OVERLOADED
+	if kg * 100 > cap * LIGHT_PCT:
+		return LADEN
+	return LIGHT
 
 
 ## Pixels the roll covers on its tick k of n: 5 on each immune tick; the 6 px of the recovery
@@ -425,6 +456,13 @@ func write_state(w: StateWriter) -> void:
 	w.i(snare_id)
 	w.i(cold)
 	w.i(curses)
+	w.i(shards)
+	w.i(shard_grams)
+	w.i(dealt)
+	w.i(healed_given)
+	w.i(blocked_hp)
+	w.i(neutral_ticks)
+	w.b(idle)
 	w.i(rifts_entered.size())
 	for id in rifts_entered:
 		w.i(int(Content.table("rifts").get(id, {}).get("number", 0)))
@@ -483,6 +521,10 @@ func descent_result() -> Dictionary:
 		"alive": alive(), "death": null if alive() else {"tick": death_tick, "cause": death_cause},
 		"curses": persistent_curses(),
 		"rifts": rifts_entered.duplicate(),
+		"shards": shards if alive() else 0,
+		"portals": [],
+		"contribution": {"damage": dealt, "healing": healed_given, "blocked": blocked_hp},
+		"idle": idle,
 	}
 
 

@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 20          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts)
+const SIM_VERSION := 21          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -35,6 +35,8 @@ const SPOILS_OFFSET_PX := 16     # held orbs appear this far east of their owner
 const PACK_K := 50               # pack size: base x (100 + 50 x (players - 1)) / 100 (Party Scaling)
 const PACK_RING_PX := 20         # extra pack members stand on a ring of 8 this far from the spawn point
 const SLIME_SLOW_PCT := 20       # a slime tile: -20% move speed while on it (Hazards)
+const SHARD_K := 60              # shard row: 100 + 60 x (players - 1) percent (Party Scaling)
+const SHARD_MULT := {"variant": 150, "named": 300, "warden": 3000, "lord": 10000}   # percent of the grade value
 
 # read-only views for presentation
 var tick: int = 0
@@ -58,6 +60,8 @@ var roams: Array[Dictionary] = []     # a Bell floor's roaming packs, one a zone
 var room_packs: Array[Dictionary] = []   # a Bell floor's room packs, for respawn (Monster Drops)
 var zones: Array[Dictionary] = []     # ground zones: {id, x, y, radius, until, status, slot} (Mire)
 var traps: Array[Trap] = []           # a Bell floor's traps (Hazards, traps.json)
+var shards: Array[Shard] = []         # noonshards on the ground
+var shard_rest: int = 0               # the party remainder of the split (Loot Rules)
 # open rifts in a Bell descent (Rift Rules, C1, C12, C13)
 var opening: Dictionary = {}          # the floor's scheduled opening: {rift, number, quake (Bell tick), x, y}, or {}
 var mouth_open: bool = false          # the mouth stands at the anchor, until the floor closes
@@ -1386,6 +1390,7 @@ func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) 
 		_step_open_rift()
 	_step_marks()
 	_step_orbs()
+	_step_shards()
 	_step_items()
 	_step_snares(inputs)
 	if not traps.is_empty():
@@ -1497,7 +1502,7 @@ func result() -> Dictionary:
 		"outcome": OUTCOME_NAMES[outcome], "ticks": tick, "clearTick": clear_tick, "deaths": deaths,
 		"bossHp": boss_hp, "delvers": per_delver, "items": _item_results(),
 		"bell": bell, "floor": floor, "opening": null if opening.is_empty() else {"rift": String(opening["rift"]), "quakeTick": int(opening["quake"])},
-		"rifts": _rift_results(), "idle": false, "ignoredStamps": ignored_stamps,
+		"rifts": _rift_results(), "idle": delvers.any(func(d: Delver) -> bool: return d.idle), "ignoredStamps": ignored_stamps,
 	}
 
 
@@ -1654,6 +1659,7 @@ func state_hash() -> PackedByteArray:
 		w.i(int(mk["y"]))
 		w.i(int(mk["land"]))
 		w.i(int(mk["by"]))
+	w.i(shard_rest)
 	w.b(mouth_open)
 	w.i(channel_ticks)
 	w.i(rift_now)
@@ -1679,8 +1685,8 @@ func state_hash() -> PackedByteArray:
 	for d in delvers:
 		d.write_state(w)
 	# every other entity in id order: each list is in id order, so merge them
-	var lists: Array = [monsters, projectiles, orbs, snares, braziers, items]
-	var at: Array[int] = [0, 0, 0, 0, 0, 0]
+	var lists: Array = [monsters, projectiles, orbs, snares, braziers, items, shards]
+	var at: Array[int] = [0, 0, 0, 0, 0, 0, 0]
 	while true:
 		var pick := -1
 		for k in lists.size():
@@ -1708,6 +1714,11 @@ func orbs_for(slot: int) -> Array[Orb]:
 func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	if not d.alive():
 		return
+	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row.
+	d.neutral_ticks = d.neutral_ticks + 1 if move == 0 and low == 0 and high == 0 else 0
+	if d.neutral_ticks >= Delver.IDLE_AFTER and not d.idle:
+		d.idle = true
+		emit({"type": "idle", "slot": d.slot})
 	var pressed_low := low & ~d.prev_low
 	d.prev_low = low
 	d.prev_high = high
@@ -1878,6 +1889,9 @@ func hunger_pct(_d: Delver) -> int:
 
 ## Exhausted under 10% of max stamina, and stays so until back to 25% (Stamina and Soul Power).
 func _update_winded(d: Delver) -> void:
+	if d.load_state() == Delver.OVERLOADED:
+		d.winded = true            # Overloaded: exhausted (Equipment Tiers)
+		return
 	var full := d.max_stamina * 100
 	if d.winded and d.stamina100 * 100 >= full * Delver.WINDED_UNTIL_PCT:
 		d.winded = false
@@ -1902,6 +1916,8 @@ func _walk(d: Delver, move: int, pct: int, speed_px_s: int = -1) -> void:
 	# Rimehollow rule 5: hypothermia's slow and other slows do not add; the larger applies.
 	var ground := SLIME_SLOW_PCT if int(trails.get(grid.key(Grid.tile_of(d.x), Grid.tile_of(d.y)), 0)) > tick else 0
 	var speed := mini(d.slowed(base, ground), base * int(cold_stage(d).get("speed", 100)) / 100)
+	if d.load_state() == Delver.LADEN:
+		speed = speed * Delver.LADEN_SPEED_PCT / 100
 	if d.winded:
 		speed /= 2
 	_move(d, SimInput.move_units(move), speed)
@@ -2086,6 +2102,8 @@ func heal(target: Delver, amount: int, healer: Delver) -> int:
 	amount = amount * target.st.healing_pct() / 100     # heavy poison: healing received -50%
 	var healed := mini(amount, target.max_hp - target.hp)
 	target.hp += healed
+	if healer != target:
+		healer.healed_given += healed
 	emit({"type": "heal", "slot": target.slot, "by": healer.slot, "amount": healed})
 	if healer != target and healed > 0:
 		var engaged: Array[Monster] = []
@@ -2207,6 +2225,7 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 				_monster_status(m, String(edge.get("status", "")), int(edge.get("ticks", 0)), d.slot)
 	var removed := mini(amount, m.hp)
 	var core := m.state == Monster.ST_COLLAPSED
+	d.dealt += maxi(0, removed)
 	m.hp -= amount
 	if not core:
 		m.threat[d.slot] += removed
@@ -2376,6 +2395,7 @@ func _monster_fell(m: Monster, killer: Delver) -> void:
 			_gain_xp(d, 10 - int(m.def.get("grade", 9)), "first_kill")
 			if int(m.def.get("grade", 9)) == FIRST_LESSON_GRADE:
 				_drop_orb(m, d.slot)
+	_drop_shard(m)
 	if not m.boss():
 		_essence_roll(m, killer)
 	else:
@@ -2387,6 +2407,69 @@ func _monster_fell(m: Monster, killer: Delver) -> void:
 				emit({"type": "death", "target": add.id, "by": -1})
 		if m.def.has("loot") and rift_now == 0:
 			_warden_loot(m, killer)
+
+
+## The kill's noonshard (Monster Drops, Noonshards): its grade's value by the party's shard row;
+## a monster that multiplies with the pack pays value x shards% / pack%, the pack's remainder on its
+## last kill of that kind; a variant, Named, warden or lord pays its multiple x shards% / 100.
+func _drop_shard(m: Monster) -> void:
+	var players := delvers.size()
+	var grade := clampi(int(m.def.get("grade", 9)), 1, 9)
+	var base := Shard.VALUE[grade]
+	var shard_pct := 100 + SHARD_K * (players - 1)
+	var worth := 0
+	if SHARD_MULT.has(m.role):
+		worth = base * int(SHARD_MULT[m.role]) / 100 * shard_pct / 100
+	else:
+		var pack_pct := 100 + PACK_K * (players - 1)
+		worth = base * shard_pct / pack_pct
+		var same := 0
+		var dead := 0
+		for o in monsters:
+			if o.pack == m.pack and o.kind == m.kind and not o.minion and o.respawned == m.respawned and not SHARD_MULT.has(o.role):
+				same += 1
+				if not o.alive():
+					dead += 1
+		if dead == same:
+			worth += same * base * shard_pct / pack_pct - same * worth
+	if worth <= 0:
+		return
+	shards.append(Shard.drop(_next_id, grade, worth, m.x, m.y, rift_now))
+	emit({"type": "shard", "id": _next_id, "grade": grade, "value": worth, "x": m.x >> 16, "y": m.y >> 16})
+	_next_id += 1
+
+
+## Noonshards on the ground (Loot Rules, Noonshards): one an eligible member touches within 24 px
+## pays every eligible member (alive, not absent) at once: (V + R) / m each, the rest the new R. Each
+## share weighs its grade's grams. A shard lies 1,800 ticks.
+func _step_shards() -> void:
+	var kept: Array[Shard] = []
+	for sh in shards:
+		sh.ticks_left -= 1
+		if sh.ticks_left <= 0:
+			continue
+		if sh.place != rift_now:
+			kept.append(sh)
+			continue
+		var taker := -1
+		for d in delvers:
+			if d.alive() and not d.absent and Geo.dist2_px(d.x, d.y, sh.x, sh.y) <= Shard.PICKUP_PX * Shard.PICKUP_PX:
+				taker = d.slot
+				break
+		if taker < 0:
+			kept.append(sh)
+			continue
+		var eligible: Array[Delver] = []
+		for d in delvers:
+			if d.alive() and not d.absent:
+				eligible.append(d)
+		var share := (sh.value + shard_rest) / eligible.size()
+		shard_rest = (sh.value + shard_rest) - share * eligible.size()
+		for d in eligible:
+			d.shards += share
+			d.shard_grams += Shard.grams_of(sh.grade, share)
+		emit({"type": "shard_pickup", "id": sh.id, "slot": taker, "value": sh.value, "share": share, "members": eligible.size()})
+	shards = kept
 
 
 ## Every kill of a monster with an essence makes one roll on the loot stream: 0.5% for grades 9
@@ -2799,6 +2882,7 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 		amount = maxi(amount, (d.max_hp + 4) / 5)
 	if d.guarding and Geo.angle_diff(d.aim, Geo.heading(d.x, d.y, from_x, from_y)) <= Delver.GUARD_FRONT \
 			and d.stamina100 >= Delver.GUARD_BLOCK_COST * 100:
+		d.blocked_hp += amount - maxi(1, amount / 2)
 		amount = maxi(1, amount / 2)
 		_spend(d, Delver.GUARD_BLOCK_COST)
 		emit({"type": "blocked", "slot": d.slot, "by": by_id})
