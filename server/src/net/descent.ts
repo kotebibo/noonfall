@@ -18,7 +18,12 @@ export interface VoidRun {
   room: string;
   practice: boolean;
   poolId?: string;
+  /** The rift of a rift run; 0 for a Bell descent. */
   rift: number;
+  /** The Bell of a Bell descent (C5 as amended for M2); 0 or absent for a rift run. */
+  bell?: number;
+  /** The entry floor of a Bell descent; absent for a rift run. */
+  floor?: number;
   players: { slot: number; character: string; wallet: string }[];
   reason: string;
 }
@@ -31,7 +36,14 @@ export interface VerifiedRun {
   ranks: boolean;
   practice: boolean;
   poolId?: string;
+  /** The rift of a rift run; 0 for a Bell descent. */
   rift: number;
+  /** The Bell entered (C5 as amended for M2): 0 for a rift run. */
+  bell: number;
+  /** The Bell tick at which the relay sent `start`; 0 for a rift run. */
+  bellOffset: number;
+  /** The deepest floor reached (the result's `floor`), or 0 for a rift run. */
+  floor: number;
   players: { slot: number; name: string; character: string; wallet: string }[];
   sheets: Sheet[];
   outcome: string;
@@ -61,7 +73,10 @@ export interface CharacterView {
 /** The lock the relay places on every character before it sends `start` (contract C5). */
 export interface DescentLock {
   runId: string;
-  rift: number;
+  /** A rift run's rift; absent for a Bell descent, which passes `bell` and `floor` (C5 as amended for M2). */
+  rift?: number;
+  bell?: number;
+  floor?: number;
   poolId?: string;
   practice: boolean;
   characters: string[];
@@ -93,6 +108,10 @@ export interface ChainSeam {
   onRunVoid(run: VoidRun): Promise<string[]>;
   /** The pool a room's party staked in, or undefined outside a pool (CR-004). Optional for test seams. */
   roomPool?(code: string): { poolId: string; band: number; partyId: string } | undefined;
+  /** commit_bell for a Bell's commitment (32 bytes), no later than the ring of the Bell before (C5 as amended for M2, T-067). */
+  commitBell?(bellId: number, commitment: Uint8Array): Promise<string>;
+  /** reveal_bell with the Bell's seed (32 bytes), at its reveal time (T-067). */
+  revealBell?(bellId: number, seed: Uint8Array): Promise<string>;
 }
 
 // These exports arrive with T-035. Keep admission closed while the chain module
@@ -135,6 +154,11 @@ export const defaultSeam: ChainSeam = {
   onRunVoid: (run) => requireHook("onRunVoid")(run),
   roomPool: (code) => hooks.roomPool?.(code),
 };
+
+// The Bell hooks (T-067) light up when chain/hooks.ts exports them; until then the scheduler
+// publishes commitments and seeds over HTTP only.
+if (hooks.commitBell) defaultSeam.commitBell = (bellId, commitment) => hooks.commitBell!(bellId, commitment);
+if (hooks.revealBell) defaultSeam.revealBell = (bellId, seed) => hooks.revealBell!(bellId, seed);
 
 let current: ChainSeam = defaultSeam;
 
