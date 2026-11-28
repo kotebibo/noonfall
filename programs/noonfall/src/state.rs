@@ -273,6 +273,39 @@ pub struct Membership {
     pub recorded_pool_descents: u16,
 }
 
+/// One Bell's commitment and, after its last rebuilt floor has closed, its seed (C6 M2, C12).
+/// 94 bytes with the discriminator; the authority pays the rent; never closed in M2.
+#[account]
+#[derive(InitSpace)]
+pub struct Bell {
+    /// 8: BELL_VERSION.
+    pub version: u8,
+    /// 9: floor(unix seconds ÷ 1,800) of its ring.
+    pub bell_id: u32,
+    /// 13: SHA-256 of the bell seed, posted before the ring.
+    pub commitment: [u8; 32],
+    /// 45: the bell seed, all zero until revealed.
+    pub seed: [u8; 32],
+    /// 77
+    pub committed_ts: i64,
+    /// 85: 0 until revealed (a reveal is never earlier than 1,800 s, so 0 means not yet).
+    pub revealed_ts: i64,
+    /// 93
+    pub bump: u8,
+}
+
+#[event]
+pub struct BellCommitted {
+    pub bell_id: u32,
+    pub commitment: [u8; 32],
+}
+
+#[event]
+pub struct BellRevealed {
+    pub bell_id: u32,
+    pub seed: [u8; 32],
+}
+
 #[event]
 pub struct PoolCreated {
     pub pool_id: u64,

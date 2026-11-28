@@ -16,7 +16,7 @@ pub use {
         constants::*,
         error::NoonfallError,
         instruction as ix,
-        state::{level_for, Character, Config, EssenceSlot, Membership, PartyEntry, RiftPool, TrainPoint, WalletRecord},
+        state::{level_for, Bell, Character, Config, EssenceSlot, Membership, PartyEntry, RiftPool, TrainPoint, WalletRecord},
         ClearParams, DeathIn, DescentRecord, EssenceIn, ItemOut, PoolParams,
     },
     solana_keypair::Keypair,
@@ -32,7 +32,7 @@ pub const SEED: [u8; 32] = [7; 32];
 pub const RESULTS: [u8; 32] = [9; 32];
 pub const OPEN_FOR: i64 = 3_600;
 /// The simulation version the test pools are judged by.
-pub const SIM_VERSION: u16 = 13;
+pub const SIM_VERSION: u16 = 20;
 /// Anchor's own error for an account that does not exist (a refunded pool, once closed).
 pub const ACCOUNT_NOT_INITIALIZED: u32 = 3012;
 /// Anchor's own error for an account that should have signed and did not.
@@ -86,6 +86,9 @@ pub fn character_pda(asset: &Pubkey) -> Pubkey {
 /// An item asset: the finder's character asset, its descent number (from 1), the item's place.
 pub fn item_pda(asset: &Pubkey, descent: u16, place: u8) -> Pubkey {
     pda(&[ITEM_SEED, asset.as_ref(), &descent.to_le_bytes(), &[place]])
+}
+pub fn bell_pda(bell_id: u32) -> Pubkey {
+    pda(&[BELL_SEED, &bell_id.to_le_bytes()])
 }
 pub fn purse_pda(wallet: &Pubkey) -> Pubkey {
     pda(&[PURSE_SEED, wallet.as_ref()])
@@ -220,6 +223,13 @@ impl World {
 
     pub fn now(&self) -> i64 {
         self.svm.get_sysvar::<Clock>().unix_timestamp
+    }
+
+    /// Sets the clock to a unix time (a Bell's ring, say).
+    pub fn set_now(&mut self, unix_timestamp: i64) {
+        let mut clock = self.svm.get_sysvar::<Clock>();
+        clock.unix_timestamp = unix_timestamp;
+        self.svm.set_sysvar::<Clock>(&clock);
     }
 
     pub fn advance(&mut self, seconds: i64) {
@@ -537,6 +547,48 @@ impl World {
         assert_eq!(self.authority_lamports() - authority, back, "the authority gains only a refunded pool's rent");
         assert_eq!(self.exists(&pool_pda(pool_id)), !refund, "a refunded pool's account is closed, a paid one stays");
         self.treasury_lamports() - treasury
+    }
+
+    // --------------------------------------------------------------------------------------------
+    // Bells (C6 M2)
+
+    pub fn commit_bell_ix(&self, signer: &Pubkey, bell_id: u32, commitment: [u8; 32]) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::CommitBell { bell_id, commitment }.data(),
+            noonfall::accounts::CommitBell {
+                authority: *signer,
+                config: self.config,
+                bell: bell_pda(bell_id),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    pub fn commit_bell_as(&mut self, signer: &Keypair, bell_id: u32, commitment: [u8; 32]) -> Sent {
+        let i = self.commit_bell_ix(&signer.pubkey(), bell_id, commitment);
+        self.send_as(i, signer)
+    }
+
+    /// The authority posts a Bell's commitment (it pays the rent, `fees` the fee).
+    pub fn commit_bell(&mut self, bell_id: u32, commitment: [u8; 32]) -> Sent {
+        let authority = self.authority.insecure_clone();
+        self.commit_bell_as(&authority, bell_id, commitment)
+    }
+
+    /// Anyone reveals: `payer` signs and pays the fee.
+    pub fn reveal_bell_as(&mut self, payer: &Keypair, bell_id: u32, seed: [u8; 32]) -> Sent {
+        let i = Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::RevealBell { seed }.data(),
+            noonfall::accounts::RevealBell { payer: payer.pubkey(), bell: bell_pda(bell_id) }.to_account_metas(None),
+        );
+        self.send(i, payer, &[])
+    }
+
+    pub fn bell(&self, bell_id: u32) -> Bell {
+        self.account(&bell_pda(bell_id))
     }
 
     // --------------------------------------------------------------------------------------------
