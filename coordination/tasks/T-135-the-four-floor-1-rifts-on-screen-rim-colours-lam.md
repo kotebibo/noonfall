@@ -21,4 +21,4 @@ From Sim.events and the read-only views (C1 M4): the portal's rim (iron grey for
 ## Notes
 
 Milestone M4. Design: the four rift notes and their wardens, Telegraphs and Fairness.
-- Review sweep (lead): cues.json has placeholder rows (marked "placeholder": "T-135", borrowed sounds) for stele, stele_refused, curse_stage, device (font) and lasting_mark so the world checks pass; give them their own sounds and effects (tools/audio/write_cues.py).
+- Review sweep (lead): cues.json has placeholder rows (marked "placeholder": "T-135", borrowed sounds) for stele, stele_refused, curse_stage, device (font), lasting_mark, break and health_rewind so the world checks pass; give them their own sounds and effects (tools/audio/write_cues.py).
