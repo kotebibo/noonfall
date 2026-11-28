@@ -237,19 +237,38 @@ static func counted_threat(sim: Sim, m: Monster, slot: int) -> int:
 static func _retarget(sim: Sim, m: Monster) -> void:
 	if m.target < 0 or m.table == 0 or m.pinned_ticks > 0:
 		return
-	var current := counted_threat(sim, m, m.target)
+	if m.target_summon >= 0 and sim.summon_by_id(m.target_summon).is_empty():
+		m.target_summon = -1
+	var on_summon := m.target_summon >= 0
+	var current := int(m.summon_threat.get(m.target_summon, 0)) if on_summon else counted_threat(sim, m, m.target)
 	var pick := m.target
+	var pick_summon := m.target_summon
 	var pick_threat := current
 	for d in sim.delvers:
-		if not d.alive() or d.slot == m.target or not m.in_table(d.slot) or d.unseen_ticks > 0:
+		if not d.alive() or (d.slot == m.target and not on_summon) or not m.in_table(d.slot) or d.unseen_ticks > 0:
 			continue
 		var near := Geo.dist2_px(m.x, m.y, d.x, d.y) <= NEAR_PX * NEAR_PX
 		var needed := current * (SWITCH_NEAR_PCT if near else SWITCH_FAR_PCT)
 		var counted := counted_threat(sim, m, d.slot)
 		if counted * 100 >= needed and counted > pick_threat:
 			pick = d.slot
+			pick_summon = -1
 			pick_threat = counted
+	# C1 M3: each living summon is its own entry, after the delvers (ties go to the delvers, then to
+	# summons by id); wardens and floor lords skip summons.
+	if not m.boss():
+		for z: Dictionary in sim.summons:
+			var id := int(z["id"])
+			if int(z["hp"]) <= 0 or id == m.target_summon or not m.summon_threat.has(id):
+				continue
+			var near := Geo.dist2_px(m.x, m.y, int(z["x"]), int(z["y"])) <= NEAR_PX * NEAR_PX
+			var needed := current * (SWITCH_NEAR_PCT if near else SWITCH_FAR_PCT)
+			var counted := int(m.summon_threat[id])
+			if counted * 100 >= needed and counted > pick_threat:
+				pick_summon = id
+				pick_threat = counted
 	m.target = pick
+	m.target_summon = pick_summon
 
 
 ## Threat rule 7, a taunt: the taunter's stored threat rises to the highest stored on the monster,
@@ -282,6 +301,14 @@ static func rechoose(sim: Sim, m: Monster) -> int:
 			best = d.slot
 			best_threat = counted
 			best_d2 = d2
+	# A summon with more threat than every delver is chosen (ties to the delvers; C1 M3).
+	m.target_summon = -1
+	if best >= 0 and not m.boss():
+		for z: Dictionary in sim.summons:
+			var id := int(z["id"])
+			if int(z["hp"]) > 0 and int(m.summon_threat.get(id, 0)) > best_threat:
+				m.target_summon = id
+				best_threat = int(m.summon_threat[id])
 	return best
 
 
@@ -412,6 +439,12 @@ static func _engage(sim: Sim, m: Monster, think: bool) -> void:
 		if Geo.dist2_px(m.home_x, m.home_y, m.x, m.y) > leash * leash:
 			_return(sim, m)
 			return
+	if m.target_summon >= 0:
+		var z := sim.summon_by_id(m.target_summon)
+		if not z.is_empty():
+			_engage_summon(sim, m, z, think)
+			return
+		m.target_summon = -1
 	var d := sim.delvers[m.target]
 	_face_target(sim, m)
 	var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
@@ -435,6 +468,19 @@ static func _engage(sim: Sim, m: Monster, think: bool) -> void:
 			_engage_lunger(sim, m, d, d2, think)
 		_:
 			_engage_chaser(sim, m, d, d2, think)
+
+
+## A monster fighting a delver's summon (C1 M3) closes on it like a chaser and starts its next
+## attack in reach; the attack strikes every summon in its shape (Sim.monster_hits_summons).
+static func _engage_summon(sim: Sim, m: Monster, z: Dictionary, think: bool) -> void:
+	m.aim = Geo.heading(m.x, m.y, int(z["x"]), int(z["y"]))
+	var atk := m.next_attack()
+	var start := int(atk.get("starts_within", m.def.get("hold", 20)))
+	if not atk.is_empty() and Geo.dist2_px(m.x, m.y, int(z["x"]), int(z["y"])) <= start * start:
+		_begin_intent(sim, m, m.next_index())
+		return
+	if not m.rooted():
+		_walk_to(sim, m, int(z["x"]), int(z["y"]), m.move_speed(), think)
 
 
 ## The Shale Wyrm (Family - Beasts): burrowed it is unseen and undamageable, and travels at the
