@@ -30,7 +30,8 @@
       "what": "Everything the player sees and hears: scenes, HUD, lobby, effects, art, audio",
       "paths": [
         "game/scenes/", "game/assets/", "game/autoload/", "game/project.godot",
-        "game/export_presets.cfg", "game/icon.png", "tools/art/", "tools/audio/"
+        "game/export_presets.cfg", "game/icon.png", "tools/art/", "tools/audio/",
+        "tools/test-city-live.cmd", "tools/test-city-live.sh", "tools/playtest/"
       ]
     },
     "lead": {
