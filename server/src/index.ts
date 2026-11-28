@@ -14,6 +14,7 @@ import { Ledger } from "./city/ledger.ts";
 import { installBank } from "./city/bank.ts";
 import { installItems } from "./city/forge.ts";
 import { installShops } from "./city/shops.ts";
+import { installTithe } from "./city/tithe.ts";
 import { backup, ship } from "./db/backup.ts";
 import { openDatabase, type Database } from "./db/db.ts";
 import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
@@ -191,6 +192,7 @@ export function createApp(options: AppOptions = {}): App {
   // Each installs its settlement step; their order is C15's: drop and board, goods, items, then deaths.
   installShops(city);
   installItems(city);
+  installTithe(city);
   installBank(city);
   setCity(city);
   // The pools' anti-bot checks and flags (T-064).
@@ -206,6 +208,8 @@ export function createApp(options: AppOptions = {}): App {
   let bellSweeping: Promise<void> = Promise.resolve();
   const sweepBells = () => {
     if (config.seedSecret) bellSweeping = bells.sweep().catch((err) => console.error("bells: the seed scheduler failed:", err));
+    // The city's chain work (record_tithe, condemnations, forfeit burns) is retried on the same beat.
+    void city.sweep().catch((err) => console.error("city: the sweep failed:", err));
   };
   sweepBells();
   const relay = new Relay({
@@ -232,6 +236,8 @@ export function createApp(options: AppOptions = {}): App {
       throw new HttpError(400, "character is required");
     }
     if (!wallet) throw new HttpError(401, "sign in to join a room");
+    // C18: a character at the end of grace is barred from Bells until it pays (TITHE_CONDEMN off).
+    if (city.tithes?.barred(character)) throw new HttpError(409, "tithe");
     const nowIso = new Date(wall()).toISOString();
     seenWallet.run(wallet, nowIso, nowIso);
     // Joining a room whose party staked in a pool: the character must be in its band (CR-004).

@@ -87,6 +87,11 @@ export interface Write {
    * the wallet rail on, a faucet may carry one; 0 otherwise.
    */
   marked?: number;
+  /**
+   * A Tithe taken from a dead character's estate (C19 step 2): earned shards first, then
+   * marked. Every other Tithe is paid from earned shards only.
+   */
+  estate?: boolean;
 }
 
 export interface LedgerOptions {
@@ -154,6 +159,9 @@ export class Ledger {
       let earned: number;
       if (delta > 0) {
         earned = delta - marked;
+      } else if (w.name === "tithe" && w.estate) {
+        if (balance.balance + delta < 0) throw new LedgerError(409, "short", `${-delta} shards are needed and ${balance.balance} are banked`, { need: -delta, balance: balance.balance });
+        earned = -Math.min(balance.earned, -delta);
       } else if (w.name === "tithe") {
         // Only earned shards pay the Tithe (C14, C18, G7).
         if (balance.earned + delta < 0) throw new LedgerError(409, "short", `the Tithe takes earned shards only: ${-delta} are needed and ${balance.earned} are earned`, { need: -delta, balance: balance.earned });

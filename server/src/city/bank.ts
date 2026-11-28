@@ -123,6 +123,7 @@ export function installBank(city: City): Bank {
   const bank = new Bank(city);
   city.bank = bank;
   city.store.onNew.push((row) => bank.estates.claim(row));
+  if (city.tithes) bank.estates.collectTithe = (row, goods) => city.tithes!.collect(row, goods);
   city.part((row) => ({ finds: bank.findsOf(row.asset), inheritance: bank.estates.view(row) }));
   city.settler((run, delvers) => bank.settleUnchosen(run, delvers));
   city.settler((run, delvers) => {

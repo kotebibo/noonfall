@@ -17,6 +17,7 @@ import { Registry, rowView } from "./registry.ts";
 import { CityStore, keyOf, type CityRow } from "./state.ts";
 import type { Bank } from "./bank.ts";
 import type { Items } from "./items.ts";
+import type { Tithes } from "./tithe.ts";
 
 export interface CityOptions {
   db: Database;
@@ -84,6 +85,8 @@ export class City {
   bank?: Bank;
   /** The registry's service (T-093), once installed. */
   items?: Items;
+  /** The Tithe desk (T-092), once installed. */
+  tithes?: Tithes;
   /** The market's share of the chain's item events (C17), once installed. */
   onItemEvent?: (e: { kind: string; asset: string; [k: string]: unknown }) => void;
   #after: (() => Promise<void>)[] = [];
@@ -129,6 +132,13 @@ export class City {
   #runAfter(): void {
     const jobs = this.#after.splice(0);
     for (const job of jobs) void job().catch((err) => console.error("city: after-settlement work failed:", err));
+  }
+
+  /** The city's chain work that waits for the chain (record_tithe, condemnations, forfeit burns), retried on each sweep. */
+  async sweep(): Promise<void> {
+    await this.tithes?.flush();
+    await this.tithes?.condemnDue();
+    await this.bank?.burnForfeits();
   }
 
   /** Adds a part to the city state. */
