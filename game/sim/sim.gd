@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 45          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses)
+const SIM_VERSION := 46          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -1618,6 +1618,8 @@ func warden_hits(d: Delver, m: Monster, mv: Dictionary) -> bool:
 
 ## Knockback along a heading, less 1% per point of Weight (at most 50% less).
 func knock_back(d: Delver, heading: int, px: int) -> void:
+	if d.rooted_ticks > 0:
+		return                       # Rooted Stance: no knockback
 	var left := px * (100 - clampi(d.stat("WGT"), 0, 50)) / 100
 	while left > 0 and d.alive():
 		var step := mini(4, left)
@@ -2306,6 +2308,8 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 		d.leech_ticks -= 1
 	if d.fangs_ticks > 0:
 		d.fangs_ticks -= 1
+	if d.rooted_ticks > 0:
+		d.rooted_ticks -= 1
 	if d.frenzy_ticks > 0:
 		d.frenzy_ticks -= 1
 	if d.knit_ticks > 0:
@@ -2385,6 +2389,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			elif (pressed_low & SimInput.DODGE) != 0 and not d.winded and not d.st.stops("roll") and d.brace_ticks == 0 and tick >= d.roll_ready \
 					and d.stamina100 >= dodge_cost(d) * 100:
 				_spend(d, dodge_cost(d))
+				d.rooted_ticks = 0               # a roll lifts the feet: Rooted Stance ends
 				d.state = Delver.ST_DODGE
 				d.state_ticks = 0
 				d.roll_ticks = d.roll_length()
@@ -2723,6 +2728,40 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 			d.ward_until = tick + int(a.get("ticks", 150))
 		"chill_hits":
 			d.fangs_ticks = int(a.get("ticks", 180))
+		"pierce_shot":
+			if int(d.weapon.get("speed", 0)) == 0:
+				return false             # it needs a ranged weapon
+			d.pierce_until = tick + int(a.get("within", 90))
+		"scree":
+			# Scree Burst: a 32 px burst at the aim point within 96 px, 100% as earth, and rubble that
+			# slows enemies by 30% for 90 ticks.
+			var reach := int(a.get("reach", 96))
+			var px := (d.x >> 16) + (Fx.mul(Geo.cos_u(aim), reach << 16) >> 16)
+			var py := (d.y >> 16) + (Fx.mul(Geo.sin_u(aim), reach << 16) >> 16)
+			var r := int(a.get("radius", 32))
+			for m in monsters:
+				if m.alive() and Geo.dist2_px(px << 16, py << 16, m.x, m.y) <= r * r:
+					_hit_monster(d, m, int(a.get("damage_pct", 100)), true, true, String(a.get("element", "earth")), false)
+			zones.append({"id": _next_id, "x": px, "y": py, "radius": r, "until": tick + int(a.get("ticks", 90)), "status": String(a.get("status", "mired")), "slot": d.slot})
+			emit({"type": "zone", "id": _next_id, "slot": d.slot, "x": px, "y": py, "radius": r, "ticks": int(a.get("ticks", 90)), "skill": String(a.get("id", ""))})
+			_next_id += 1
+		"mark_weak":
+			var best: Monster = null
+			var best_diff := 0
+			var rr := int(a.get("range", 160))
+			for m in monsters:
+				if not m.alive() or Geo.dist2_px(d.x, d.y, m.x, m.y) > rr * rr:
+					continue
+				var diff := Geo.angle_diff(aim, Geo.heading(d.x, d.y, m.x, m.y))
+				if best == null or diff < best_diff:
+					best = m
+					best_diff = diff
+			if best == null:
+				return false
+			best.weak_until = tick + int(a.get("ticks", 150))
+			emit({"type": "status", "target": best.id, "status": String(a.get("id", "")), "ticks": int(a.get("ticks", 150))})
+		"rooted":
+			d.rooted_ticks = int(a.get("ticks", 240))
 		"rage_buff":
 			d.frenzy_ticks = int(a.get("ticks", 300))
 			d.guarding = false
@@ -2820,6 +2859,13 @@ func _delver_strike(d: Delver) -> void:
 	if int(d.weapon.get("speed", 0)) > 0:
 		var p := Projectile.loose(_next_id, d, d.aim, pct, false)
 		p.heavy = d.heavy
+		if d.pierce_until > tick:
+			# Skewer Shot: 160 px through up to 3 enemies at 120% weapon damage each.
+			var sk := _active_of(d, "pierce_shot")
+			d.pierce_until = 0
+			p.pierce = int(sk.get("through", 3)) - 1
+			p.range_px = int(sk.get("range", 160))
+			p.skill_pct = p.skill_pct * int(sk.get("damage_pct", 120)) / 100
 		p.opener = d.opener
 		d.opener = false
 		projectiles.append(p)
@@ -2906,6 +2952,11 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 			amount = amount * int(hb.get("damage_pct", 115)) / 100   # Hoarfrost Bite
 	if d.frenzy_ticks > 0:
 		amount = amount * int(_active_of(d, "rage_buff").get("dealt_pct", 115)) / 100
+	if m.target < 0 and not m.boss():
+		for ae in d.passives_of("edge_untargeted"):
+			amount = amount * int(ae.get("damage_pct", 125)) / 100   # Ambusher's Edge
+	if element.is_empty() and m.weak_until > tick:
+		amount = amount * WEAK_TAKEN_PCT / 100                       # Weak Point
 	var dealt := forsworn_dealt(d)
 	if dealt != 100 and amount > 0:
 		amount = maxi(1, amount * dealt / 100)       # the Forsworn Curse's stage
@@ -3316,6 +3367,7 @@ func cooldown_cut(d: Delver) -> int:
 
 
 const COOLDOWN_CUT_CAP := 30
+const WEAK_TAKEN_PCT := 110
 
 
 ## The reprieve (Reckoned Relics rule 7, Death and Inheritance): the hit that would kill leaves the
@@ -3475,6 +3527,8 @@ func _spill_chest(c: Chest, x: int, y: int, opener: Delver) -> void:
 ## A tongue's pull (Family - Constructs, the Mimic): the struck delver is drawn up to `px` toward the
 ## monster, stopping at its reach.
 func _pull(d: Delver, m: Monster, px: int) -> void:
+	if d.rooted_ticks > 0:
+		return
 	var heading := Geo.heading(d.x, d.y, m.x, m.y)
 	var stop := (m.radius + Delver.RADIUS) * (m.radius + Delver.RADIUS)
 	var left := px
@@ -4707,7 +4761,7 @@ func _dash_tick(d: Delver, charge: bool) -> void:
 		if not charge:
 			stopped = true
 			break
-		if m.alive() and not m.boss():
+		if m.alive() and not m.boss() and m.trait_def("immovable").is_empty():
 			var push := int(a.get("knockback", 32)) * maxi(0, 100 - int(m.def.get("wgt", 0))) / 100
 			var px := m.x + Fx.mul(Geo.cos_u(d.dash_dir), push << 16)
 			var py := m.y + Fx.mul(Geo.sin_u(d.dash_dir), push << 16)
@@ -4819,7 +4873,7 @@ func _step_projectiles() -> void:
 			p.travelled += step
 			if p.monster < 0:
 				for m in monsters:
-					if m.alive() and Geo.dist2_px(p.x, p.y, m.x, m.y) <= m.radius * m.radius:
+					if m.alive() and not p.pierced.has(m.id) and Geo.dist2_px(p.x, p.y, m.x, m.y) <= m.radius * m.radius:
 						_arrow_hits(p, m)
 						break
 			else:
@@ -4841,7 +4895,11 @@ func _step_projectiles() -> void:
 
 
 func _arrow_hits(p: Projectile, m: Monster) -> void:
-	p.alive = false
+	p.pierced.append(m.id)
+	if p.pierce > 0:
+		p.pierce -= 1                # it flies on through
+	else:
+		p.alive = false
 	var d := delvers[p.slot]
 	_hit_monster(d, m, p.skill_pct, p.pin, true, p.element, false, p.opener)
 	for on_hit in d.passives_of("on_hit"):
@@ -4911,7 +4969,10 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 			and d.stamina100 >= Delver.GUARD_BLOCK_COST * 100:
 		d.blocked_hp += amount - maxi(1, amount / 2)
 		amount = maxi(1, amount / 2)
-		_spend(d, Delver.GUARD_BLOCK_COST)
+		var cost := Delver.GUARD_BLOCK_COST
+		for bc in d.passives_of("block_cheap"):
+			cost = int(bc.get("block_cost", 8))     # Braced (Ramhorn Essence)
+		_spend(d, cost)
 		_wear_slots(d, ["offhand"])            # a shield loses 1 per blocked hit
 		emit({"type": "blocked", "slot": d.slot, "by": by_id})
 		_lose_hp(d, amount, by_id, by_kind, false, {"dtype": damage_type, "class": hit_class})

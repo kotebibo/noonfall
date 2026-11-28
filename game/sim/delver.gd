@@ -186,6 +186,8 @@ var wear_start: Dictionary = {}  # sheet index -> durability at the start (C11 w
 var _relics: Dictionary = {}     # effect -> the worn relic's entry, faded, none broken (recompute)
 var open_chest: int = -1         # the chest being opened (its entity id), or -1
 var open_ticks: int = 0          # Interact held still on it so far
+var pierce_until: int = 0        # Skewer Shot: the next ranged shot before this tick pierces
+var rooted_ticks: int = 0        # Rooted Stance: no knockback, pull or throw while above 0
 var fangs_ticks: int = 0         # Frost Fangs (Rimefox Essence): melee hits Chill while above 0
 var frenzy_ticks: int = 0        # Frenzy (Troll Essence): +15% dealt and taken, -20% recovery, no Guard
 var knit_ticks: int = 0          # Knit Flesh: healing left on its target
@@ -735,6 +737,8 @@ func write_state(w: StateWriter) -> void:
 	w.i(forsworn)
 	w.i(gear_log.size())
 	w.i(fangs_ticks)
+	w.i(pierce_until)
+	w.i(rooted_ticks)
 	w.i(frenzy_ticks)
 	w.i(knit_ticks)
 	w.i(knit_target)

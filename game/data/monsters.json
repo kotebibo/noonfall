@@ -2455,5 +2455,142 @@
     "traits": [
       "rimeblood"
     ]
+  },
+  "ridge_stalker": {
+    "number": 29,
+    "name": "Ridge Stalker",
+    "grade": 8,
+    "family": "beasts",
+    "essence": "ridge_stalker",
+    "behaviour": "ambusher",
+    "archetype": "ambusher",
+    "hp": 110,
+    "pr": 0,
+    "mr": 0,
+    "speed": 72,
+    "aggro": 40,
+    "leash": 192,
+    "hold": 20,
+    "hide_in": "always",
+    "hide_after": 0,
+    "struck_stagger": 10,
+    "radius": 6,
+    "opening": {
+      "id": "skewer_open",
+      "hit": "heavy",
+      "intent": 0,
+      "windup": 18,
+      "active": 3,
+      "recovery": 30,
+      "shape": "line",
+      "length": 160,
+      "width": 8,
+      "damage": 52,
+      "type": "piercing"
+    },
+    "attacks": [
+      {
+        "id": "rake",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 16,
+        "type": "slashing"
+      },
+      {
+        "id": "rake",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 16,
+        "type": "slashing"
+      },
+      {
+        "id": "skewer",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 18,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 160,
+        "width": 8,
+        "damage": 52,
+        "type": "piercing"
+      }
+    ],
+    "traits": []
+  },
+  "ramhorn": {
+    "number": 30,
+    "name": "Ramhorn",
+    "grade": 7,
+    "family": "beasts",
+    "essence": "ramhorn",
+    "behaviour": "chaser",
+    "archetype": "skirmisher",
+    "hp": 160,
+    "pr": 0,
+    "mr": 0,
+    "speed": 64,
+    "aggro": 112,
+    "leash": 320,
+    "hold": 20,
+    "radius": 7,
+    "attacks": [
+      {
+        "id": "horn",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "blunt"
+      },
+      {
+        "id": "horn",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "blunt"
+      },
+      {
+        "id": "ram_charge",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 24,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 96,
+        "width": 16,
+        "knockback": 48,
+        "damage": 60,
+        "type": "blunt"
+      }
+    ],
+    "traits": [
+      "immovable"
+    ]
   }
 }
