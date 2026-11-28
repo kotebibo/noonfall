@@ -44,6 +44,10 @@ static func step(sim: Sim, m: Monster) -> void:
 
 
 static func _step(sim: Sim, m: Monster, think: bool) -> void:
+	var mend: Dictionary = m.def.get("mending", {})
+	if not mend.is_empty() and sim.tick % int(mend.get("every", 30)) == 0 and sim.tick >= m.mend_stop and m.hp < m.max_hp \
+			and m.state != Monster.ST_COLLAPSED:
+		m.hp = mini(m.max_hp, m.hp + int(mend.get("hp", 2)))   # Grave Mending
 	if m.state == Monster.ST_COLLAPSED:
 		# A core (Family - Undead): it lies still for 90 ticks, then rises or stays down.
 		m.state_ticks += 1
@@ -72,7 +76,12 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 			elif think and m.quiet_ticks == 0:
 				var seen := _detect(sim, m)
 				if seen >= 0:
-					if m.hidden:
+					if m.burrowed:
+						_add_to_table(m, seen)
+						m.target = seen
+						m.burrow_ticks = int((m.def.get("burrow", {}) as Dictionary).get("ticks", 60))
+						m.state = Monster.ST_ENGAGE
+					elif m.hidden:
 						_ambush(sim, m, seen)
 					else:
 						alert(sim, m, seen)
@@ -413,12 +422,42 @@ static func _engage(sim: Sim, m: Monster, think: bool) -> void:
 		sim.emit({"type": "telegraph_start", "monster": m.id, "shape": "snare", "ticks": int(snare.get("windup", 30))})
 		return
 	match String(m.def.get("behaviour", "chaser")):
+		"burrower":
+			_engage_burrower(sim, m, d, d2, think)
 		"kiter":
 			_engage_kiter(sim, m, d, d2, think)
 		"lunger":
 			_engage_lunger(sim, m, d, d2, think)
 		_:
 			_engage_chaser(sim, m, d, d2, think)
+
+
+## The Shale Wyrm (Family - Beasts): burrowed it is unseen and undamageable, and travels at the
+## target underground; after 60 ticks it surfaces into its Burrow Line (24-tick warning, 128 x 16 px),
+## Bites twice, and dives again for 60.
+static func _engage_burrower(sim: Sim, m: Monster, d: Delver, d2: int, think: bool) -> void:
+	if m.burrowed:
+		if m.burrow_ticks > 0:
+			m.burrow_ticks -= 1
+			if d2 > 32 * 32:
+				_step_dir(sim, m, Geo.heading(m.x, m.y, d.x, d.y), m.move_speed())
+			return
+		m.burrowed = false
+		m.hidden = false
+		m.pattern = 0
+		sim.emit({"type": "surface", "monster": m.id})
+		_face_target(sim, m)
+		_begin_intent(sim, m, 0)
+		return
+	if m.pattern == 0 and m.attack_index >= 0:
+		# The pattern has come round: it dives.
+		m.burrowed = true
+		m.hidden = true
+		m.burrow_ticks = int((m.def.get("burrow", {}) as Dictionary).get("ticks", 60))
+		sim.free_slot_of(m)
+		sim.emit({"type": "dive", "monster": m.id})
+		return
+	_engage_chaser(sim, m, d, d2, think)
 
 
 ## Closes to its hold distance (the attack's own start distance where it has one) and attacks
@@ -547,6 +586,13 @@ static func _begin_windup(sim: Sim, m: Monster) -> void:
 	m.lock_x = m.x
 	m.lock_y = m.y
 	var atk := m.attack()
+	# A caster's spell (Monster Behaviours): a circle on the target's position at the lock.
+	var reach := int(atk.get("on_target", 0))
+	if reach > 0 and m.target >= 0 and sim.delvers[m.target].alive():
+		var t := sim.delvers[m.target]
+		if Geo.dist2_px(m.x, m.y, t.x, t.y) <= reach * reach:
+			m.lock_x = t.x
+			m.lock_y = t.y
 	# The dark rule (Light and Hunger): an attack whose origin lies outside every light when its
 	# wind-up begins warns for at least 24 ticks, and its origin glints.
 	var windup := int(atk.get("windup", 12))
@@ -566,7 +612,12 @@ static func _active_tick(sim: Sim, m: Monster) -> void:
 	if m.state_ticks == 1:
 		sim.emit({"type": "strike", "monster": m.id, "attack": String(atk.get("id", "")), "x": m.lock_x >> 16, "y": m.lock_y >> 16, "aim": m.aim})
 	var shape := String(atk.get("shape", "cone"))
-	if shape == "projectile":
+	if shape == "summon":
+		if m.state_ticks == 1:
+			sim.summon(m, atk.get("minions", {}))
+	elif shape == "ward":
+		pass                       # the Warding Chant: its channel is the active ticks (Sim.warded)
+	elif shape == "projectile":
 		if m.state_ticks == 1:
 			sim.loose_monster_shot(m, atk)
 	else:
@@ -615,7 +666,8 @@ static func in_shape(m: Monster, atk: Dictionary, px: int, py: int) -> bool:
 static func stagger(sim: Sim, m: Monster, from_skill: bool) -> bool:
 	if not m.alive() or m.boss():
 		return false
-	if m.state != Monster.ST_INTENT and m.state != Monster.ST_WINDUP:
+	var channel := m.state == Monster.ST_ACTIVE and String(m.attack().get("shape", "")) == "ward"
+	if m.state != Monster.ST_INTENT and m.state != Monster.ST_WINDUP and not channel:
 		return false
 	var ticks := 0
 	if from_skill:

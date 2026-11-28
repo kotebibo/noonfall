@@ -173,9 +173,11 @@
         "family": "constructs",
         "monsters": [
           "cairn_golem",
+          "shale_wyrm",
           "orc_raider",
           "orc_bonebreaker",
-          "orc_javelineer"
+          "orc_javelineer",
+          "orc_shaman"
         ],
         "traps": []
       },
@@ -183,6 +185,7 @@
         "region": "barrowfields",
         "family": "undead",
         "monsters": [
+          "gravefiend",
           "ghoul"
         ],
         "traps": [

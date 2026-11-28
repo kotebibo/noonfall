@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 24          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters)
+const SIM_VERSION := 25          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -2388,6 +2388,8 @@ func _line_probe(d: Delver) -> Monster:
 ## the caller (Shield Bash has its own rule).
 func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, staggers: bool = true,
 		element: String = "", melee: bool = true, force_crit: bool = false) -> int:
+	if m.burrowed:
+		return 0                   # a burrowed Shale Wyrm cannot be struck
 	# Damage and Armour, a delver hits a monster: base x skill%; the stat step; the class passive;
 	# a critical (one draw from the slot's own stream for every hit, LCK / 4 percent); armour.
 	var base := int(d.weapon.get("base", 10)) * skill_pct / 100
@@ -2423,6 +2425,8 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 			d.melee_hits += 1
 			if d.melee_hits % maxi(1, int(edge.get("every", 1))) == 0 and amount < m.hp:
 				_monster_status(m, String(edge.get("status", "")), int(edge.get("ticks", 0)), d.slot)
+	if element == "holy" and m.def.has("mending"):
+		m.mend_stop = tick + int((m.def["mending"] as Dictionary).get("holy_stop", 150))
 	var removed := mini(amount, m.hp)
 	var core := m.state == Monster.ST_COLLAPSED
 	d.dealt += maxi(0, removed)
@@ -2471,6 +2475,7 @@ func _affine(m: Monster, amount: int, damage_type: String) -> int:
 		return 0
 	amount = maxi(Combat.MIN_DAMAGE, amount * pct / 100)
 	# Blood-up (Family - Orcs): 10% less at or below half health, 20% less at or below a fifth.
+	amount = warded(m, amount)
 	var keep := 100
 	for step: Array in m.trait_def("blood_up").get("steps", []):
 		if m.hp * 100 <= m.max_hp * int(step[0]):
@@ -2478,6 +2483,50 @@ func _affine(m: Monster, amount: int, damage_type: String) -> int:
 	if keep < 100:
 		amount = maxi(Combat.MIN_DAMAGE, amount * keep / 100)
 	return amount
+
+
+## The Warding Chant (Family - Orcs): while an Orc Shaman channels it, every other orc within its
+## 96 px takes 30% less damage; a stun, a stagger or her death ends it. It multiplies with Blood-up.
+func warded(m: Monster, amount: int) -> int:
+	if String(m.def.get("family", "")) == "":
+		return amount
+	for o in monsters:
+		if o == m or not o.alive() or o.state != Monster.ST_ACTIVE or String(o.def.get("family", "")) != String(m.def.get("family", "")):
+			continue
+		var atk := o.attack()
+		if String(atk.get("shape", "")) == "ward":
+			var r := int(atk.get("radius", 96))
+			if Geo.dist2_px(o.x, o.y, m.x, m.y) <= r * r:
+				return maxi(Combat.MIN_DAMAGE, amount * int(atk.get("taken_pct", 70)) / 100)
+	return amount
+
+
+## A summoner calls its minions (Monster Behaviours, Family - Undead): `count` by the pack row,
+## beside it, engaged on its own targets; it keeps at most `calls_kept` calls' worth; they die with it
+## and give no drops, shards or XP (C1 M3).
+func summon(m: Monster, spec: Dictionary) -> void:
+	var players := delvers.size()
+	var per := pack_size(int(spec.get("count", 2)), players)
+	var cap := per * int(spec.get("calls_kept", 2))
+	var living := monsters.filter(func(o: Monster) -> bool: return o.alive() and o.owner == m.id).size()
+	var n := mini(per, cap - living)
+	for k in n:
+		var units := (k % 8) * 32
+		var px := (m.x >> 16) + (Fx.mul(Geo.cos_u(units), PACK_RING_PX << 16) >> 16)
+		var py := (m.y >> 16) + (Fx.mul(Geo.sin_u(units), PACK_RING_PX << 16) >> 16)
+		if not body_fits(px << 16, py << 16, Monster.RADIUS):
+			px = m.x >> 16
+			py = m.y >> 16
+		var c := Monster.spawn(_next_id, String(spec.get("kind", "")), px, py, players, "normal")
+		_next_id += 1
+		c.minion = true
+		c.owner = m.id
+		c.pack = m.pack
+		c.table = m.table
+		c.target = m.target
+		c.state = Monster.ST_ENGAGE if c.target >= 0 else Monster.ST_IDLE
+		monsters.append(c)
+		emit({"type": "summon", "id": c.id, "owner": m.id, "kind": c.kind})
 
 
 ## A monster's health reached 0 (Family - Undead). An undead collapses into its core unless the
@@ -2508,6 +2557,13 @@ func kill_monster(m: Monster, slot: int) -> void:
 	var split := m.trait_def("split")
 	if not split.is_empty() and not m.minion:
 		_split(m, split)
+	# A summoner's minions die with it.
+	for o in monsters:
+		if o.alive() and o.owner == m.id:
+			o.hp = 0
+			o.state = Monster.ST_DEAD
+			free_slot_of(o)
+			emit({"type": "unsummon", "id": o.id, "owner": m.id, "kind": o.kind})
 
 
 ## Split (Family - Aberrations): two copies with 25% of its maximum health, engaged on the
