@@ -77,5 +77,11 @@
     "every": 60,
     "heat_px": 64,
     "fire_stop": 150
+  },
+  "immovable": {
+    "immune": [
+      "pin"
+    ],
+    "no_knockback": 1
   }
 }

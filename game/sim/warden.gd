@@ -21,6 +21,14 @@ static func step(sim: Sim, m: Monster) -> void:
 			return                   # Grusk stands frozen in the ice until the seal
 		m.w_started = true
 		m.w_act = -1
+		if String(m.def.get("clock", "")) == "pull":
+			# He joins his cycle where the lodestones stand: a pattern begun before the seal is skipped.
+			var cyc := int(_phase(m).get("cycle", 450))
+			m.w_clock = sim.rift_clock() % cyc
+			var rot: Array = _phase(m).get("rotation", [])
+			for k in rot.size():
+				if int(rot[k]["at"]) <= m.w_clock:
+					m.w_act = k
 	_rimeblood(sim, m)
 	if m.w_roar > 0:
 		_roar_tick(sim, m)
@@ -31,10 +39,22 @@ static func step(sim: Sim, m: Monster) -> void:
 		return
 	var phase := _phase(m)
 	var rotation: Array = phase.get("rotation", [])
+	if String(m.def.get("clock", "")) == "pull":
+		m.w_clock = sim.rift_clock() % int(phase.get("cycle", 450))   # Ferrun: his clock is the lodestones'
 	var a := 0
 	for k in rotation.size():
 		if int(rotation[k]["at"]) <= m.w_clock:
 			a = k
+	var once: Dictionary = phase.get("once", {})
+	if not once.is_empty() and not m.once_done and m.w_act == -1:
+		# A phase's once-only move takes its first slot (the Foreman's Shift Change).
+		m.once_done = true
+		m.w_act = a
+		var omv := _move(m, String(once["do"]))
+		_begin(sim, m, omv)
+		_tick_move(sim, m, omv, 0)
+		m.w_clock += 1
+		return
 	if a != m.w_act:
 		if m.w_act >= 0 and _next_phase_due(m):
 			_begin_roar(sim, m)
@@ -43,9 +63,10 @@ static func step(sim: Sim, m: Monster) -> void:
 		_begin(sim, m, _move(m, String(rotation[a]["do"])))
 	var offset := m.w_clock - int(rotation[a]["at"])
 	_tick_move(sim, m, _move(m, String(rotation[a]["do"])), offset)
-	m.w_clock += 1
-	if m.w_clock >= int(phase.get("cycle", 300)):
-		m.w_clock = 0
+	if String(m.def.get("clock", "")) != "pull":
+		m.w_clock += 1
+		if m.w_clock >= int(phase.get("cycle", 300)):
+			m.w_clock = 0
 
 
 ## Cancels the move a warden is telegraphing; it goes on to the next step of its order. Never
@@ -168,6 +189,37 @@ static func _begin(sim: Sim, m: Monster, mv: Dictionary) -> void:
 		"deep_cold":
 			m.state = Monster.ST_WINDUP
 			_warn(sim, m, mv, "all")
+		"blackdamp":
+			var t := pick(sim, m, String(mv.get("target", "threat")))
+			m.l_target = t
+			m.lock_x = sim.delvers[t].x if t >= 0 else m.x
+			m.lock_y = sim.delvers[t].y if t >= 0 else m.y
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "circle")
+		"adds":
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "all")
+		"firedamp":
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "all")
+		"verdict":
+			var hall := sim.hall_origin(m)
+			var at: Array = mv.get("at", [0, 0])
+			m.lock_x = (hall[0] + int(at[0])) << 16
+			m.lock_y = (hall[1] + int(at[1])) << 16
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "circle")
+		"volley_line":
+			var t := pick(sim, m, String(mv.get("target", "farthest")))
+			if t >= 0:
+				m.aim = Geo.heading(m.x, m.y, sim.delvers[t].x, sim.delvers[t].y)
+			m.lock_x = m.x
+			m.lock_y = m.y
+			var end := sim.charge_end(m)
+			m.w_end_x = end[0]
+			m.w_end_y = end[1]
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "line")
 		"oath":
 			m.lock_x = m.x
 			m.lock_y = m.y
@@ -257,6 +309,82 @@ static func _tick_move(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 					if d.alive() and Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y) <= r * r:
 						sim.warden_hits(d, m, mv)
 				m.state = Monster.ST_RECOVER
+		"blackdamp":
+			# The mark follows its delver until `track` ticks before it lands, then a cloud stays.
+			if offset < telegraph - int(mv.get("track", 12)) and m.l_target >= 0 and sim.delvers[m.l_target].alive():
+				m.lock_x = sim.delvers[m.l_target].x
+				m.lock_y = sim.delvers[m.l_target].y
+			if offset == telegraph:
+				var r := int(mv.get("radius", 32))
+				for d in sim.delvers:
+					if d.alive() and Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y) <= r * r:
+						sim.warden_hits(d, m, mv)
+				sim.blackdamp_cloud(m.lock_x, m.lock_y, mv)
+				m.state = Monster.ST_RECOVER
+		"adds":
+			if offset == telegraph:
+				# Shift Change: gnomes from the hall's points, pack-scaled, blending where they land.
+				var hall := sim.hall_origin(m)
+				var pts: Array = mv.get("points", [])
+				var n := mini(pts.size(), sim.pack_size(2, sim.delvers.size()))
+				for k in n:
+					var g := Monster.spawn(sim._next_id, String(mv.get("monster", "")), hall[0] + int(pts[k][0]), hall[1] + int(pts[k][1]), sim.delvers.size(), "normal")
+					sim._next_id += 1
+					g.def = g.def.duplicate()
+					g.def["hide_in"] = "dark"
+					g.pack = -m.id
+					g.never_leash = true
+					sim.monsters.append(g)
+					sim.emit({"type": "add", "monster": g.id, "kind": g.kind, "by": m.id, "x": g.x, "y": g.y})
+				m.state = Monster.ST_RECOVER
+		"firedamp":
+			if offset == telegraph:
+				# Firedamp: every cloud and 16 px round it burns, the clouds are consumed and the hall is lit.
+				var margin := int(mv.get("margin", 16))
+				for d in sim.delvers:
+					if not d.alive():
+						continue
+					for c in sim.clouds:
+						var r := int(c["radius"]) + margin
+						if Geo.dist2_px(d.x, d.y, int(c["x"]) << 16, int(c["y"]) << 16) <= r * r:
+							sim.warden_hits(d, m, mv)
+							break
+				sim.clouds.clear()
+				sim.lit_until = sim.tick + int(mv.get("lit", 60))
+				sim.emit({"type": "firedamp", "monster": m.id})
+				m.state = Monster.ST_RECOVER
+		"verdict":
+			if offset == telegraph:
+				# The Anvil Verdict: 52 blunt to every centre inside, which Guard halves; any inside and
+				# he is Exposed (150% from every type) for 150 ticks, none and he is Hallowed (50%).
+				var r := int(mv.get("radius", 56))
+				var any := false
+				for d in sim.delvers:
+					if d.alive() and Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y) <= r * r:
+						any = true
+						sim.warden_hits(d, m, mv)
+				m.verdict_until = sim.tick + int(mv.get("ticks", 150))
+				m.verdict_pct = int(mv.get("exposed", 150)) if any else int(mv.get("hallowed", 50))
+				sim.emit({"type": "boss_state", "monster": m.id, "state": "exposed" if any else "hallowed", "ticks": int(mv.get("ticks", 150))})
+				m.state = Monster.ST_RECOVER
+		"volley_line":
+			var every := int(mv.get("every", 20))
+			if offset >= telegraph and (offset - telegraph) % every == 0 and (offset - telegraph) / every < int(mv.get("rivets", 4)):
+				var half := int(mv.get("width", 16)) / 2
+				var length := Fx.isqrt(Geo.dist2_px(m.lock_x, m.lock_y, m.w_end_x, m.w_end_y))
+				for d in sim.delvers:
+					if not d.alive():
+						continue
+					var dx := (d.x - m.lock_x) >> 8
+					var dy := (d.y - m.lock_y) >> 8
+					var c := Geo.cos_u(m.aim) >> 8
+					var s := Geo.sin_u(m.aim) >> 8
+					var along := (dx * c + dy * s) >> 16
+					var across := absi(dy * c - dx * s) >> 16
+					if along >= 0 and along <= length and across <= half:
+						sim.warden_hits(d, m, mv)
+				if (offset - telegraph) / every == int(mv.get("rivets", 4)) - 1:
+					m.state = Monster.ST_RECOVER
 		"deep_cold":
 			if offset == telegraph:
 				# Deep Cold: +450 stacks to each delver farther than 64 px from every burning brazier.

@@ -89,6 +89,7 @@ var dark_extra: int = 0          # ticks the dark rule added to the wind-up unde
 var owner: int = -1              # a summoned monster's summoner (its entity id), or -1
 var burrowed: bool = false       # a Shale Wyrm underground: unseen and undamageable
 var burrow_ticks: int = 0
+var weak_until: int = 0          # Weak Point (Ridge Stalker Essence): +10% physical taken before this tick
 var order: String = ""           # an Ossuary Knight's order (monsters.json orders), drawn at its spawn
 var hp_log: Array[int] = []      # health_rewind: its health every `every` ticks, newest last
 var rewound: bool = false        # health_rewind spent (once per life)
@@ -104,6 +105,9 @@ var w_phase: int = 0
 var w_clock: int = 0             # tick inside the phase's cycle
 var w_act: int = -1              # the rotation entry under way
 # a floor lord's fight (lord.gd, Floor Lords)
+var once_done: bool = false      # a phase's once-only move (the Foreman's Shift Change) has run
+var verdict_until: int = 0       # Ferrun's Verdict: every type at verdict_pct until this tick
+var verdict_pct: int = 100
 var fire_at: int = -100000      # the last tick fire damage landed on it (Rimeblood's Thawing)
 var w_points: int = 0            # an Oath's break points this channel (Ser Halrec)
 var w_broken: bool = false       # the Oath under way is broken
@@ -263,6 +267,8 @@ func length_of(r: Dictionary, base: int) -> int:
 	var element := String(r.get("element", ""))
 	if (hard and boss()) or (not element.is_empty() and affinity(element) == 0):
 		return 0
+	if (trait_def("immovable").get("immune", []) as Array).has(String(r.get("id", ""))):
+		return 0                     # the Ramhorn: never Pinned
 	var at: Dictionary = r.get("immune_at", {})
 	if not at.is_empty() and status_stat(String(at["stat"])) >= int(at["at"]):
 		return 0
@@ -348,6 +354,9 @@ func write_state(w: StateWriter) -> void:
 	w.i(w_clock)
 	w.i(w_act)
 	w.i(fire_at)
+	w.i(verdict_until)
+	w.b(once_done)
+	w.i(verdict_pct)
 	w.i(w_points)
 	w.b(w_broken)
 	w.b(l_writ)
@@ -383,6 +392,7 @@ func write_state(w: StateWriter) -> void:
 	w.b(burrowed)
 	w.i(burrow_ticks)
 	w.i(chest)
+	w.i(weak_until)
 	w.i(["", "red", "white", "grey"].find(order))
 	w.i(hp_log.size())
 	for v in hp_log:
