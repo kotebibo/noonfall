@@ -92,8 +92,11 @@ func _later(name: String, seconds: float) -> void:
 
 
 func _save(name: String) -> void:
-	await RenderingServer.frame_post_draw
+	# A headless run draws nothing (and never posts a drawn frame): there is nothing to save.
 	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree():
 		return
 	var image := get_viewport().get_texture().get_image()
 	if image != null and not image.is_empty():
