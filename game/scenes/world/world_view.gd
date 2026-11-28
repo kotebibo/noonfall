@@ -200,6 +200,8 @@ func latest_pos(id: int) -> Vector2:
 
 ## The move a warden has under way (the rotation entry's "do"), or "".
 static func warden_move(m: Monster) -> String:
+	if m != null and String(m.def.get("behaviour", "")) == "lord":
+		return m.l_move          # a floor lord's pattern under way (lord.gd), "" between patterns
 	if m == null or String(m.def.get("behaviour", "")) != "warden":
 		return ""
 	var phases: Array = m.def.get("phases", [])
@@ -219,7 +221,9 @@ static func attack_of(m: Monster) -> Dictionary:
 	if not move.is_empty():
 		var mv: Dictionary = (m.def.get("moves", {}) as Dictionary).get(move, {}).duplicate()
 		mv["id"] = move
-		mv["shape"] = String(mv.get("kind", ""))
+		mv["shape"] = String(mv.get("kind", mv.get("shape", "")))
+		if String(mv.get("hit", "")) == "ruin":
+			mv["hit"] = "lethal"     # a lord's ruin kills from full health: the lethal cue and edge flash
 		return mv
 	return m.attack()
 
