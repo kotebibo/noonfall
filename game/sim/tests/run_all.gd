@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "4fee57aba0abfbbfb43276802ba6250cfb75a359f1cf5e99431374cf244d8d09"
+const GOLDEN_HASH := "210a73dac6747dc176bf2027eab0c1c58aa5b85a36010c49866693183a8aba20"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -4638,6 +4638,86 @@ func _test_two_floor_resim() -> void:
 	_check(not res.has("error"), "the two-floor log replays: %s" % str(res.get("error", "")))
 	_eq(String(res.get("stateHash", "")), live.state_hash().hex_encode(), "to the live run's state hash, Floor 2 and all")
 	_eq(int(res.get("floor", 0)), 2, "and reports the deepest floor reached")
+
+
+## A Bell sim taken down to Floor 2 (the party stood in Floor 1's portal ring for 90 ticks).
+static func _on_floor_two(sheets: Array) -> Sim:
+	var sim := Sim.create(_bell_config(sheets, 0))
+	var px := int(sim.layout["portal"]["x"]) << 16
+	var py := int(sim.layout["portal"]["y"]) << 16
+	for _k in 91:
+		for d in sim.delvers:
+			d.x = px
+			d.y = py
+		sim.step(SimInput.neutral_row(sheets.size()))
+	return sim
+
+
+## Floor 2's roster, part one (Families - Beasts, Constructs, Orcs, Scaled): the Sabre Cat hides in
+## the dark and opens with Pounce; the Werewolf's Howl wakes beasts within 320 px; the Cairn Golem
+## stands as a cairn, opens with Cairn Fall and Pins before its Crush; Saurian Scouts see the unseen
+## (Heat Sight); orcs take 10% less at half health and 20% less at a fifth (Blood-up).
+func _test_floor_two_roster() -> void:
+	var two := _on_floor_two([_bare("vanguard_b1")])
+	var cats := two.monsters.filter(func(m: Monster) -> bool: return m.kind == "sabre_cat" and m.roam < 0)
+	_check(not cats.is_empty() and cats.all(func(m: Monster) -> bool: return m.hidden), "on dark Floor 2 every Sabre Cat in a glade lies hidden (a roaming one walks in sight)")
+	var lit := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [{"kind": "sabre_cat", "x": 300, "y": 100, "role": "normal"}])
+	_check(not Ai.can_hide(lit, lit.monsters[0]), "in a lit place a cat cannot hide")
+	var cat := _arena(["vanguard_b1"] as Array[String], [{"x": 300, "y": 100}], [{"kind": "sabre_cat", "x": 330, "y": 100, "role": "normal"}])
+	var pounce := _of(_run_events(cat, 16), "telegraph_start")
+	_check(not pounce.is_empty() and String(pounce[0]["attack"]) == "pounce" and int(pounce[0]["ticks"]) == 15, "a revealed cat opens with Pounce, 15 ticks")
+	var wolf := _arena(["vanguard_b1"] as Array[String], [{"x": 40, "y": 40}],
+			[{"kind": "werewolf", "x": 100, "y": 144, "role": "normal", "pack": 1}, {"kind": "werewolf", "x": 390, "y": 144, "role": "normal", "pack": 2},
+			{"kind": "goblin", "x": 390, "y": 160, "role": "normal", "pack": 3}])
+	Ai.alert(wolf, wolf.monsters[0], 0)
+	_eq([wolf.monsters[1].alert_from, wolf.monsters[2].alert_from], [0, -1], "the Howl wakes a beast of another pack 290 px away, not a goblin")
+	var golem := Monster.spawn(90, "cairn_golem", 0, 0, 1, "normal")
+	_check(golem.hidden and String(golem.def["opening"]["id"]) == "cairn_fall", "the Cairn Golem stands as a cairn and opens with Cairn Fall")
+	var g := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 100}], [{"kind": "cairn_golem", "x": 300, "y": 100, "role": "normal"}])
+	var gm := g.monsters[0]
+	var d := g.delvers[0]
+	d.stats["MR"] = 0
+	g.monster_hits(d, gm, gm.attacks()[2])
+	_eq([String(gm.attacks()[2]["id"]), int(gm.attacks()[2]["windup"]), d.st.left("pin")], ["pin", 36, 150], "its Pin warns for 36 ticks and holds 150")
+	d.hitstun_ticks = 0
+	d.steady_ticks = 0
+	g.monster_hits(d, gm, gm.attacks()[3])
+	_check(not d.st.has("pin"), "the Crush's damage ends the Pin")
+	var scout := Monster.spawn(91, "saurian_scout", 140, 100, 1, "normal")
+	var gob := Monster.spawn(92, "goblin", 140, 100, 1, "normal")
+	g.monsters.append(scout)
+	g.monsters.append(gob)
+	d.unseen_ticks = 100
+	_eq([Ai._detect(g, scout), Ai._detect(g, gob)], [0, -1], "a Saurian Scout notices an unseen delver; a goblin does not")
+	var raider := Monster.spawn(93, "orc_raider", 0, 0, 1, "normal")
+	_eq(g._affine(raider, 100, "slashing"), 100, "an orc above half health takes it all")
+	raider.hp = raider.max_hp / 2
+	_eq(g._affine(raider, 100, "slashing"), 90, "at half, 10% less (Blood-up)")
+	raider.hp = raider.max_hp / 5
+	_eq(g._affine(raider, 100, "slashing"), 80, "at a fifth, 20% less")
+	_eq([int(Content.monster("orc_bonebreaker")["hp"]), int(Content.monster("orc_javelineer")["attacks"][2]["range"])], [165, 208],
+			"the Bonebreaker is a 165 HP brute; the Javelineer throws to 208 px")
+
+
+## Floor 2's packs: 6 to 10 points a glade (3 to 5 solo), of its region's families, up to 15 for five.
+func _test_floor_two_packs() -> void:
+	var f := Content.floor_by_number(2)
+	var built := Floorgen.build(f, _sha(["packs two"]))
+	var solo := Floorgen.packs(built, f, _sha(["packs two"]), 1)
+	var five := Floorgen.packs(built, f, _sha(["packs two"]), 5)
+	var by := {}
+	for p: Dictionary in solo:
+		by[int(p["pack"])] = int(by.get(int(p["pack"]), 0)) + 1
+	_check(not by.is_empty() and by.values().all(func(n: int) -> bool: return n >= 3 and n <= 5), "a glade's pack is 3 to 5 solo")
+	var by5 := {}
+	for p: Dictionary in five:
+		by5[int(p["pack"])] = int(by5.get(int(p["pack"]), 0)) + 1
+	_check(by5.values().all(func(n: int) -> bool: return n <= 15), "and at most 15 for five")
+	var kinds_ok := true
+	for p: Dictionary in solo:
+		var z := String(built["rooms"][int(p["pack"])]["zone"])
+		kinds_ok = kinds_ok and (f["zones"][z]["monsters"] as Array).has(String(p["kind"]))
+	_check(kinds_ok, "each region's packs are its own (cats and wolves east, scouts and slimes north, golems and orcs south, ghouls west)")
 
 
 func _test_taunt() -> void:

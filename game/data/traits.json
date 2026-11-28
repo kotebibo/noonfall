@@ -44,5 +44,22 @@
     "into": "slime_copy",
     "count": 2,
     "hp_pct": 25
+  },
+  "blood_up": {
+    "name": "Blood-up",
+    "steps": [
+      [
+        50,
+        90
+      ],
+      [
+        20,
+        80
+      ]
+    ]
+  },
+  "heat_sight": {
+    "name": "Heat Sight",
+    "sees_unseen": 1
   }
 }
