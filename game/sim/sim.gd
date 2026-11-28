@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 40          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks)
+const SIM_VERSION := 41          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -1344,6 +1344,14 @@ func _fill_map(players: int) -> void:
 				m.pack = k + 1
 				m.def = m.def.duplicate()
 				m.def["room"] = room
+				var orders: Dictionary = m.def.get("orders", {})
+				if not orders.is_empty():
+					var names := orders.keys()
+					names.sort()
+					m.order = String(names[spawns.below(names.size())])   # an Ossuary Knight's order, seeded
+					var o: Dictionary = orders[m.order]
+					if o.has("attacks"):
+						m.def["attacks"] = o["attacks"]
 				monsters.append(m)
 	var warden: Dictionary = rift.get("warden", map.get("warden", {}))
 	var boss := Monster.spawn(_next_id, String(warden["kind"]), int(warden["x"]), int(warden["y"]), players, "warden")
@@ -2285,6 +2293,9 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			d.bar_cd[k] -= 1
 	_step_relics(d)
 	_step_wear(d)
+	_record_gear(d)
+	if d.leech_ticks > 0:
+		d.leech_ticks -= 1
 	if d.stash_ticks > 0:
 		d.stash_ticks -= 1
 		if d.stash_ticks == 0:
@@ -2659,6 +2670,39 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 		"stash":
 			d.stash_ticks = int(a.get("channel", 30))
 			d.stash_def = a
+		"rewind_gear":
+			if d.gear_log.is_empty():
+				return false
+			var rec: Dictionary = d.gear_log[0]
+			for k: int in rec["wears"]:
+				d.wears[k] = int(rec["wears"][k])
+			d.relic_cd = (rec["relic_cd"] as Array[int]).duplicate()
+			var hp := d.hp
+			d.recompute()
+			d.hp = mini(hp, d.max_hp)
+		"burst_self":
+			# Flesh Burst: 10% of max HP spent (never at or below it), 150% weapon damage as blunt to
+			# every enemy within 48 px, threat twice the damage.
+			var cost := d.max_hp * int(a.get("hp_pct", 10)) / 100
+			if d.hp <= cost:
+				return false
+			d.hp -= cost
+			var r := int(a.get("radius", 48))
+			for m in monsters:
+				if m.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) <= r * r:
+					var dealt := _hit_monster(d, m, int(a.get("damage_pct", 150)), true, true, "", false, false, Combat.TYPE_BLUNT)
+					if m.alive():
+						m.threat[d.slot] += dealt * (int(a.get("threat_mult", 2)) - 1)
+		"leech":
+			d.leech_ticks = int(a.get("ticks", 240))
+			d.leech_left = int(a.get("cap", 20))
+		"lance":
+			var lance := {"shape": "line", "length": int(a.get("length", 80)), "width": int(a.get("width", 12))}
+			for m in monsters:
+				if m.alive() and _in_line(d, aim, lance, m.x, m.y):
+					_hit_monster(d, m, int(a.get("damage_pct", 160)), true, true, "", true, false, Combat.TYPE_PIERCING)
+		"ward_next":
+			d.ward_until = tick + int(a.get("ticks", 150))
 		"heal":
 			var who := _heal_target(d, a, aim)
 			if who < 0:
@@ -2783,7 +2827,7 @@ func _line_probe(d: Delver) -> Monster:
 ## `skill` marks a skill's hit (it staggers for 10 ticks); `staggers` false leaves staggering to
 ## the caller (Shield Bash has its own rule).
 func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, staggers: bool = true,
-		element: String = "", melee: bool = true, force_crit: bool = false) -> int:
+		element: String = "", melee: bool = true, force_crit: bool = false, phys_type: int = -1) -> int:
 	if m.burrowed:
 		return 0                   # a burrowed Shale Wyrm cannot be struck
 	# Damage and Armour, a delver hits a monster: base x skill%; the stat step; the class passive;
@@ -2792,7 +2836,7 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	var crit := crit_rng(d.slot).below(100) < d.crit_chance() or force_crit
 	var amount := 0
 	if element.is_empty():
-		var weapon_type: int = int(d.weapon.get("type", Combat.TYPE_SLASHING))
+		var weapon_type: int = int(d.weapon.get("type", Combat.TYPE_SLASHING)) if phys_type < 0 else phys_type
 		amount = base * (100 + d.stat("STR") + Combat.type_bonus(weapon_type, d.stats)) / 100
 		amount = amount * _passive_pct(d, m) / 100
 		if crit:
@@ -2825,6 +2869,10 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 		m.mend_stop = tick + int((m.def["mending"] as Dictionary).get("holy_stop", 150))
 	if m.l_reeling > 0:
 		amount = amount * Lord.REELING_TAKEN_PCT / 100   # Reeling: 150% damage taken
+	var ward: Dictionary = (m.def.get("orders", {}) as Dictionary).get(m.order, {})
+	if ward.has("ward_pct") and amount > 0 and tick >= m.ward_ready:
+		amount = maxi(1, amount * (100 - int(ward["ward_pct"])) / 100)   # the grey order's ward
+		m.ward_ready = tick + int(ward.get("ward_every", 150))
 	var dealt := forsworn_dealt(d)
 	if dealt != 100 and amount > 0:
 		amount = maxi(1, amount * dealt / 100)       # the Forsworn Curse's stage
@@ -2850,6 +2898,8 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	emit(hit)
 	if amount > 0 and m.role == "lord" and m.hp > 0:
 		Lord.on_hit(self, m, d.slot)
+	if amount > 0:
+		_after_monster_hit(d, m, amount, melee and element.is_empty())
 	if amount > 0 and d.seal_window > 0:
 		# №9311 Rimeseal Ring: the next landed hit seals a normal monster or a variant; wardens,
 		# floor lords and the Named are immune, and the window is spent either way.
@@ -3992,6 +4042,81 @@ func _font_beside(d: Delver) -> int:
 	return -1
 
 
+## After a delver's hit lands on a monster: the Hollow Mail's Rewind (once a life, on first falling
+## under 30%, back to its health of 300 ticks before, gaining at most a quarter of its maximum), the
+## Charnel Golem's acid on a melee attacker (3 fixed, once per 60 ticks; a hit under the Forsworn
+## Curse), and Leech Strike's healing.
+func _after_monster_hit(d: Delver, m: Monster, amount: int, melee: bool) -> void:
+	var rw := m.trait_def("health_rewind")
+	if not rw.is_empty() and not m.rewound and m.hp > 0 and m.hp * 100 < m.max_hp * int(rw.get("below_pct", 30)) and not m.hp_log.is_empty():
+		m.rewound = true
+		var gain := mini(int(m.hp_log[0]) - m.hp, m.max_hp * int(rw.get("gain_pct", 25)) / 100)
+		if gain > 0:
+			m.hp += gain
+			emit({"type": "health_rewind", "monster": m.id, "hp": m.hp})
+	var acid := m.trait_def("acid_splash")
+	if melee and not acid.is_empty() and tick >= m.acid_ready and d.alive():
+		m.acid_ready = tick + int(acid.get("every", 60))
+		_lose_hp(d, int(acid.get("damage", 3)), m.id, m.kind, true)
+		forsworn_add(d, 1)
+	if melee and d.leech_ticks > 0 and d.leech_left > 0:
+		var lc := _active_of(d, "leech")
+		var heal := mini(d.leech_left, maxi(1, amount * int(lc.get("pct", 10)) / 100))
+		d.leech_left -= heal
+		d.hp = mini(d.max_hp, d.hp + heal)
+
+
+## After a monster's attack hurt a delver: the red order heals 10% of the damage, and Acid Blood
+## (Charnel Golem Essence) gives a melee attacker 3 fixed back, once per attacker every 30 ticks.
+func _after_delver_hit(d: Delver, m: Monster, dealt: int) -> void:
+	var o: Dictionary = (m.def.get("orders", {}) as Dictionary).get(m.order, {})
+	if dealt > 0 and o.has("leech_pct") and m.alive():
+		m.hp = mini(m.max_hp, m.hp + maxi(1, dealt * int(o["leech_pct"]) / 100))
+	if dealt <= 0 or not m.alive() or String(m.attack().get("shape", "cone")) == "projectile":
+		return
+	for p in d.passives_of("acid_reflect"):
+		if m.acid_from.size() < delvers.size():
+			m.acid_from.resize(delvers.size())
+		if tick < m.acid_from[d.slot]:
+			return
+		m.acid_from[d.slot] = tick + int(p.get("every", 30))
+		m.hp -= int(p.get("damage", 3))
+		emit({"type": "hit", "target": m.id, "by": d.slot, "amount": int(p.get("damage", 3)), "fixed": true})
+		if m.hp <= 0:
+			_monster_downed(m, d.slot, "")
+		return
+
+
+## The first held essence active of a kind, or {}.
+func _active_of(d: Delver, kind: String) -> Dictionary:
+	for e in d.bar:
+		if String((e["active"] as Dictionary).get("kind", "")) == kind:
+			return e["active"]
+	return {}
+
+
+## Rewind (Hollow Mail Essence): every 300 ticks the equipment state is recorded (durability, relic
+## charges, relic cooldowns), the last 4 kept; the record restored is the oldest, 900 to 1,199 ticks old.
+func _record_gear(d: Delver) -> void:
+	var a := _active_of(d, "rewind_gear")
+	if a.is_empty() or tick % int(a.get("every", 300)) != 0:
+		return
+	d.gear_log.append({"wears": d.wears.duplicate(), "relic_cd": d.relic_cd.duplicate()})
+	if d.gear_log.size() > int(a.get("keep", 4)):
+		d.gear_log.pop_front()
+
+
+## True when 16.16 point x, y lies on a line shape from the delver along `aim`.
+func _in_line(d: Delver, aim: int, shape: Dictionary, x: int, y: int) -> bool:
+	var dx := (x - d.x) >> 8
+	var dy := (y - d.y) >> 8
+	var c := Geo.cos_u(aim) >> 8
+	var s := Geo.sin_u(aim) >> 8
+	var along := (dx * c + dy * s) >> 16
+	var across := absi(dy * c - dx * s) >> 16
+	return along >= 0 and along <= int(shape.get("length", 80)) and across * 2 <= int(shape.get("width", 12))
+
+
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
 ## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
 ## hungry, none starving; a quarter of it while any monster has the delver in its table.
@@ -4693,6 +4818,10 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 		elif not element and taken.has(damage_type):
 			keep = keep * int(taken[damage_type]) / 100   # by physical type (Cairn Hide)
 	keep = keep * (100 - int(d.relic_def("steady").get("taken_pct", 0))) / 100   # №2907: damage taken -5%
+	if d.ward_until > tick:
+		var bw := _active_of(d, "ward_next")
+		keep = keep * (100 - int(bw.get("pct", 30))) / 100      # Bone Ward: this hit, then it ends
+		d.ward_until = 0
 	if keep != 100:
 		# Owned reductions never pass x0.5; a penalty (Cairn Hide's blunt +15%) applies as it stands.
 		amount = maxi(Combat.MIN_DAMAGE, amount * maxi(keep, 50) / 100)
@@ -4803,7 +4932,11 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool, 
 ## damage through Guard and armour, after Adaptability.
 func _tick_statuses(d: Delver) -> void:
 	for p in d.st.tick(Status.ALL, int(rift.get("band", 1)), d.stat("ADP")):
-		_lose_hp(d, int(p["amount"]), -1, String(p["kind"]), true)
+		var amount := int(p["amount"])
+		if ["poison", "heavy_poison", "bleeding"].has(String(p["status"])):
+			for h in d.passives_of("half_dots"):
+				amount = maxi(1, amount * int(h.get("pct", 50)) / 100)   # Bloodless
+		_lose_hp(d, amount, -1, String(p["kind"]), true)
 		if not d.alive():
 			return
 
@@ -4816,10 +4949,12 @@ func _damage_lands(st: Status, target: int) -> void:
 
 ## A monster's attack lands on a delver (Ai calls this on each active tick it hits).
 func monster_hits(d: Delver, m: Monster, atk: Dictionary) -> void:
+	var hp_before := d.hp
 	# A pull (the Mimic's Tongue) draws the delver in instead of pushing it away.
 	if hurt_delver(d, int(atk.get("damage", 10)), m, String(atk.get("type", "slashing")), String(atk.get("hit", "light")), 0 if atk.has("pull") else -1) and d.alive():
 		if atk.has("pull"):
 			_pull(d, m, int(atk["pull"]))
+		_after_delver_hit(d, m, hp_before - d.hp)
 		var rider: Dictionary = atk.get("rider", {})
 		if not rider.is_empty():
 			_afflict(d, String(rider.get("status", "")), int(rider.get("ticks", 0)), m.kind)
