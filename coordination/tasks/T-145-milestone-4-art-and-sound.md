@@ -2,7 +2,7 @@
 id: T-145
 title: "Milestone 4 art and sound"
 lane: client
-status: in-progress
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 21:42 UTC
 touches: [tools/art/, tools/audio/, game/assets/, game/scenes/world/]
@@ -18,4 +18,4 @@ Milestone 4 never waits on assets: a gap list of every M4 thing a player sees or
 - [ ] Contact sheets beside a delver for every new sheet; world checks and test-sim pass; an --autostart smoke run clears
 
 ## Notes
-
+- 2026-11-28 22:17 UTC: Merged with the PR below: sim-id boss and knight art, 60 M4 sounds and every cue row, map_m4.json (64 strips, 58 keys), devices and set pieces with devices.json, 79 icons and the race halls, the Orc Overlord and four pact beasts; world checks 7,516 and sim 2,341 passed, smoke cleared.
