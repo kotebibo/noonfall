@@ -117,7 +117,7 @@ test("a persistent worker re-runs log after log exactly as the one-shot re-run",
     const oneShot = await resim(join(VECTORS_DIR, trio.file), sheetsPath);
     assert.equal(oneShot.stateHash, one.stateHash);
     await assert.rejects(pool.resim(join(dir, "missing.nfl"), sheetsPath), /cannot read/);
-    await assert.rejects(pool.resim(join(VECTORS_DIR, bell.file), bellSheets, { timeoutMs: 1 }), /longer than 1 ms/, "an overrun is killed");
+    await assert.rejects(pool.resim(join(VECTORS_DIR, bell.file), bellSheets, { bellSeed: bell.bellSeed, timeoutMs: 1 }), /longer than 1 ms/, "an overrun is killed");
     const after = await pool.resim(join(VECTORS_DIR, trio.file), sheetsPath, { timeoutMs: 120_000 });
     assert.equal(after.stateHash, trio.result.stateHash, "a fresh worker replaces the killed one");
   } finally {
