@@ -31,8 +31,82 @@ static func race(id: String) -> Dictionary:
 	return table("races").get(id, {})
 
 
+## An items.json or relics.json entry: ids are unique across the two (C7 M3), and a relic's entry
+## reads kind "relic".
 static func item(id: String) -> Dictionary:
-	return table("items").get(id, {})
+	var e: Dictionary = table("items").get(id, {})
+	if not e.is_empty():
+		return e
+	var r: Dictionary = table("relics").get(id, {})
+	if not r.is_empty() and not r.has("kind"):
+		r["kind"] = "relic"
+	if r.is_empty():
+		# A lord's regalia (lords.json, C16 M4): worn in a trinket slot as one relic, by its life.
+		var lords := table("lords")
+		for key: String in lords:
+			var g: Dictionary = (lords[key] as Dictionary).get("regalia", {})
+			if String(g.get("id", "")) == id:
+				if not g.has("kind"):
+					g["kind"] = "regalia"
+				return g
+	return r
+
+
+## A relics.json entry, or {}.
+static func relic(id: String) -> Dictionary:
+	return item(id) if table("relics").has(id) else {}
+
+
+## The number an id writes into the state: an item's `number`, a relic's catalogue № plus RELIC_CODE
+## (relics are kind 2 on chain, so №1 to №9 never meet items 1 to 9, C7 M3).
+const RELIC_CODE := 100000
+
+
+static func code(id: String) -> int:
+	if id.is_empty():
+		return 0
+	var n := int(item(id).get("number", 0))
+	return n + RELIC_CODE if table("relics").has(id) else n
+
+
+## A lords.json entry by id, or by its number (1 to 255; the lord_wake stamp's lord), or {}.
+static func lord(id: String) -> Dictionary:
+	return table("lords").get(id, {})
+
+
+static func lord_by_number(number: int) -> Dictionary:
+	var lords := table("lords")
+	var keys := lords.keys()
+	keys.sort()
+	for key: String in keys:
+		if int(lords[key].get("number", -1)) == number:
+			return lords[key]
+	return {}
+
+
+## The id of the lords.json entry whose monster is `kind`, or "".
+static func lord_of_monster(kind: String) -> String:
+	var lords := table("lords")
+	var keys := lords.keys()
+	keys.sort()
+	for key: String in keys:
+		if String(lords[key].get("monster", "")) == kind:
+			return key
+	return ""
+
+
+## A lord's pattern as a number for the state hash: its place in the sorted moves, plus 1 (0 none).
+static func lord_move_code(def: Dictionary, move: String) -> int:
+	if move.is_empty():
+		return 0
+	var keys: Array = (def.get("moves", {}) as Dictionary).keys()
+	keys.sort()
+	return keys.find(move) + 1
+
+
+## A grade's row of grades.json (C7 M3): shard, shard_weight, posted.
+static func grade(g: int) -> Dictionary:
+	return table("grades").get(str(clampi(g, 1, 9)), {})
 
 
 static func essence(id: String) -> Dictionary:

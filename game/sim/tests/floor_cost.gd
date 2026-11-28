@@ -11,7 +11,7 @@ func _init() -> void:
 		sh["asset"] = "perf_%d" % slot
 		party.append({"slot": slot, "sheet": sh})
 	var sim := Sim.create({"seed": Seeds.floor_seed(bs, 1), "party_seed": Seeds.party_seed(bs, "perf_0"), "floor": 1, "bell": 987654,
-			"bell_offset": 0, "tether": true, "rift_cooldown": 0, "party": party})
+			"bell_offset": 0, "tether": true, "rift_cooldown": 0, "next_seeds": [Seeds.floor_seed(bs, 2)], "party": party})
 	print("monsters at start: ", sim.monsters.size())
 	var t0 := Time.get_ticks_usec()
 	var worst := 0

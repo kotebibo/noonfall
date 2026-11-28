@@ -69,7 +69,8 @@ test("start reaches every client with the party, the seed and the lead", async (
     assert.equal((start.party[slot].sheet as { asset?: string }).asset, TRIO[slot]);
   }
   assert.equal(start.simVersion, config.simVersion);
-  assert.equal(start.rift, 0);
+  assert.equal("rift" in start && start.rift, 0);
+  assert.ok(!("bell" in start), "a rift run's start has none of the Bell keys");
   assert.equal(start.lead, INPUT_LEAD);
   assert.ok(starts.every((s) => JSON.stringify(s) === JSON.stringify(start)));
   assert.deepEqual(clients.map((c) => c.last("hello")?.slot), [0, 1, 2]);

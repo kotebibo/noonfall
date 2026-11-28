@@ -25,7 +25,7 @@ T-037 (the slice's second stretch goal): a verified Rimeseal Ring carried out of
 
 ## Acknowledged by (tick your lane when your side is ready)
 
-- [ ] sim
+- [x] sim
 - [ ] net
 - [ ] client
 

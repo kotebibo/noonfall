@@ -1,5 +1,5 @@
 {
-  "about": "Bell vectors (contract C12), written by game/sim/tests/make_vectors.gd from game/sim/seeds.gd. child(p, label) = SHA-256(p + ASCII label). bellSeed = HMAC-SHA256(secret, 'bell:' + bell); commitment = SHA-256(bellSeed); floor1 = child(bellSeed, 'floor:1'); partySeed = child(bellSeed, 'party:' + partyId); partyFloor1 = child(partySeed, 'floor:1'); saltKey = child(bellSeed, 'salt:' + partyId); salt(n) = HMAC-SHA256(saltKey, u32le(n))[0..4]; the opening from child(floor1, 'rifts') (C12 steps 1 to 3; anchorDraw is u(3), taken mod the floor's anchor count once floors.json lists them, T-049); warden draws from child(bellSeed, 'warden:<rift>:<opening>:<partyId>'), bytes 0-4, 4-8, 8-12 as u32 LE mod 100 (C13).",
+  "about": "Bell vectors (contract C12), written by game/sim/tests/make_vectors.gd from game/sim/seeds.gd. child(p, label) = SHA-256(p + ASCII label). bellSeed = HMAC-SHA256(secret, 'bell:' + bell); commitment = SHA-256(bellSeed); floor1 = child(bellSeed, 'floor:1'); partySeed = child(bellSeed, 'party:' + partyId); partyFloor1 = child(partySeed, 'floor:1'); saltKey = child(bellSeed, 'salt:' + partyId); salt(n) = HMAC-SHA256(saltKey, u32le(n))[0..4]; the opening from child(floor1, 'rifts') (C12 steps 1 to 3; anchorDraw is u(3), taken mod the floor's anchor count once floors.json lists them, T-049); warden draws from child(bellSeed, 'warden:<rift>:<opening>:<partyId>'), bytes 0-4, 4-8, 8-12 as u32 LE mod 100 (C13); relicPick is bytes 12-16 as u32 LE, the relic_pick stamp's pick (C13 M3).",
   "bell": 987654,
   "bellSeed": "7dea55d21d293b97e57535c67f6776d33b6c6cf66584d0787e0db3d59de5bc45",
   "commitment": "4d8893792cb2b658c04fbd69b3b775bf2dee5cef243bcacabf1e2d95310f877a",
@@ -48,6 +48,7 @@
     "essence": 80,
     "opening": 0,
     "relic": 47,
+    "relicPick": 3612937000,
     "rift": 1,
     "riftkey": 26
   }

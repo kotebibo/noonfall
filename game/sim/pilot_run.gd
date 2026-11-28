@@ -9,6 +9,8 @@ extends SceneTree
 ## --fresh plays level-one characters with no prior kills, XP or essences.
 ## --never-dodges picks the Pilot.NEVER_DODGES variant (ignores telegraphs). The input
 ## is the same shape every tick (contract C2) so the output replays bit-for-bit under resim.
+## --lead N plays as an online client with N ticks of input delay: each record is decided
+## with Pilot.decide's look-ahead (lead_ticks = N) and applied N ticks later.
 
 const DEFAULT_MAX_TICKS := 30 * 60 * 30
 
@@ -23,13 +25,14 @@ func _init() -> void:
 	var max_ticks := DEFAULT_MAX_TICKS
 	var never_dodges := false
 	var fresh := false
+	var lead := 0
 	var i := 0
 	while i < args.size():
 		if args[i] not in ["--never-dodges", "--fresh"] and (i + 1 >= args.size() or args[i + 1].begins_with("--")):
 			printerr("pilot_run: missing value for " + args[i])
 			quit(1)
 			return
-		if args[i] in ["--rift", "--seed", "--patience", "--max-ticks"] and not args[i + 1].is_valid_int():
+		if args[i] in ["--rift", "--seed", "--patience", "--max-ticks", "--lead"] and not args[i + 1].is_valid_int():
 			printerr("pilot_run: expected an integer for " + args[i])
 			quit(1)
 			return
@@ -52,6 +55,9 @@ func _init() -> void:
 			"--max-ticks":
 				max_ticks = int(args[i + 1])
 				i += 2
+			"--lead":
+				lead = maxi(0, int(args[i + 1]))
+				i += 2
 			"--fresh":
 				fresh = true
 				i += 1
@@ -72,7 +78,7 @@ func _init() -> void:
 		quit(1)
 		return
 	var pilot_patience := Pilot.NEVER_DODGES if never_dodges else patience
-	var summary := play(ids, rift, seed_tag, pilot_patience, out_base, max_ticks, fresh)
+	var summary := play(ids, rift, seed_tag, pilot_patience, out_base, max_ticks, fresh, lead)
 	if summary.has("error"):
 		printerr("pilot_run: " + String(summary["error"]))
 		quit(1)
@@ -86,7 +92,7 @@ func _init() -> void:
 ## Plays `ids` on `rift` from `seed_tag` and writes `<out_base>.nfl` + `<out_base>.sheets.json`.
 ## Returns the end summary, or {"error": "..."} on a write failure or bad config.
 static func play(ids: Array[String], rift: int, seed_tag: int, patience: int,
-		out_base: String, max_ticks: int, fresh: bool = false) -> Dictionary:
+		out_base: String, max_ticks: int, fresh: bool = false, lead: int = 0) -> Dictionary:
 	var sheets: Array = []
 	for id in ids:
 		var sheet := Content.baseline(id)
@@ -114,8 +120,12 @@ static func play(ids: Array[String], rift: int, seed_tag: int, patience: int,
 	log.seed = seed
 	log.rift = rift
 	log.sheet_hashes = sim.sheet_hashes()
+	var queue: Array[PackedByteArray] = []
+	for _k in lead:
+		queue.append(SimInput.neutral_row(ids.size()))
 	while not sim.is_over() and sim.tick < max_ticks:
-		var row := decide_row(sim, patience)
+		queue.append(decide_row(sim, patience, lead))
+		var row: PackedByteArray = queue.pop_front()
 		log.add_row(row)
 		sim.step(row)
 	var nfl_path := out_base + ".nfl"
@@ -140,11 +150,11 @@ static func play(ids: Array[String], rift: int, seed_tag: int, patience: int,
 	}
 
 
-## One row from Pilot.decide for every slot, at the given patience.
-static func decide_row(sim: Sim, patience: int) -> PackedByteArray:
+## One row from Pilot.decide for every slot, at the given patience and look-ahead.
+static func decide_row(sim: Sim, patience: int, lead: int = 0) -> PackedByteArray:
 	var out := PackedByteArray()
 	for d in sim.delvers:
-		out.append_array(Pilot.decide(sim, d.slot, patience))
+		out.append_array(Pilot.decide(sim, d.slot, patience, lead))
 	return out
 
 

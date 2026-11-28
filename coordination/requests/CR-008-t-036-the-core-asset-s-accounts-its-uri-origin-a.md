@@ -27,7 +27,7 @@ See the task notes of T-036.
 
 Lead decision (main `95bcf4d`, 2026-11-28 01:00 UTC): accepted. Rebuilt on chain/m1-program-finish on top of Nutsa's CR-007 work (merge `8067de8`): Config is now 82 bytes with the class gate of CR-003 after these fields (authority 8, bump 40, treasury 41, last_pool_id 73, max_class 81).
 
-- [ ] sim
+- [x] sim
 - [ ] net
 - [ ] client
 

@@ -10,4 +10,4 @@ if [ -n "${AUTHORITY_KEYPAIR_JSON:-}" ]; then
     chown node:node "$AUTHORITY_KEYPAIR"
     unset AUTHORITY_KEYPAIR_JSON
 fi
-exec gosu node node server/src/index.ts
+exec gosu node node --disable-warning=ExperimentalWarning server/src/index.ts

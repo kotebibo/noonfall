@@ -1631,6 +1631,7 @@ MONSTER_ATTACKS = {
     "siren_queen": ("fx/howl_ring", "fx/howl_ring"),
     "slatehide": ("slam", None),
     "slime": ("slam:goblin", None),
+    "slime_copy": ("bite:goblin", None),
     "sprite": ("stab", None),
     "squallmaw": ("bite", "fx/brinefather_maelstrom"),
     "stormcoil": ("fx/stormcoil_arc", None),

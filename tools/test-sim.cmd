@@ -11,5 +11,11 @@ if "%GODOT_BIN%"=="" (
 )
 cd /d "%~dp0..\game"
 if not exist ".godot\global_script_class_cache.cfg" "%GODOT_BIN%" --headless --path . --import >nul 2>&1
-"%GODOT_BIN%" --headless --path . -s res://sim/tests/run_all.gd
-exit /b %ERRORLEVEL%
+rem A printed SCRIPT ERROR fails the run even when the checks passed (lead, 2026-11-28).
+set "LOG=%TEMP%\noonfall-test-sim-%RANDOM%.log"
+"%GODOT_BIN%" --headless --path . -s res://sim/tests/run_all.gd > "%LOG%" 2>&1
+set "CODE=%ERRORLEVEL%"
+type "%LOG%"
+findstr /c:"SCRIPT ERROR" "%LOG%" >nul && (del "%LOG%" & echo FAILED: a SCRIPT ERROR was printed, see above & exit /b 1)
+del "%LOG%"
+exit /b %CODE%
