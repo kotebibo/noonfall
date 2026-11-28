@@ -3,7 +3,7 @@ use anchor_lang::prelude::*;
 use crate::{
     constants::*,
     error::NoonfallError,
-    state::{Character, Config, DescentBegun, Membership, PartyEntry, RiftPool},
+    state::{Character, CharacterV2, Config, DescentBegun, Membership, PartyEntry, RiftPool},
 };
 
 #[derive(Accounts)]
@@ -26,6 +26,8 @@ pub struct BeginDescent<'info> {
 /// (amended C6, canon section 11): growing inside the pool keeps a place in it, while levelling
 /// anywhere else since entering is caught here.
 pub fn handle_begin_descent(ctx: Context<BeginDescent>, descent_id: u64) -> Result<()> {
+    // A descent is recorded as v2 (C6 M2): a v1 account is migrated first.
+    CharacterV2::load(&ctx.accounts.character.to_account_info())?;
     let character = &mut ctx.accounts.character;
     character.require_alive()?;
 

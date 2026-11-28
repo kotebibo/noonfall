@@ -9,14 +9,14 @@ pub use {
             instruction::{AccountMeta, Instruction},
             system_program,
         },
-        AccountDeserialize, AccountSerialize, InstructionData, Space, ToAccountMetas,
+        AccountDeserialize, AccountSerialize, AnchorDeserialize, AnchorSerialize, InstructionData, Space, ToAccountMetas,
     },
     litesvm::LiteSVM,
     noonfall::{
         constants::*,
         error::NoonfallError,
         instruction as ix,
-        state::{level_for, Bell, Character, Config, EssenceSlot, Membership, PartyEntry, RiftPool, TrainPoint, WalletRecord},
+        state::{level_for, Bell, Character, CharacterV2, Config, EssenceSlot, Membership, PartyEntry, RiftPool, TrainPoint, WalletRecord},
         ClearParams, DeathIn, DescentRecord, EssenceIn, ItemOut, PoolParams,
     },
     solana_keypair::Keypair,
@@ -752,9 +752,64 @@ impl World {
         change(&mut c);
         let mut data = Vec::new();
         c.try_serialize(&mut data).unwrap();
-        assert_eq!(data.len(), account.data.len());
-        account.data = data;
+        assert_eq!(data.len(), CHARACTER_V1_SIZE);
+        // The v1 fields; a v2 account keeps its last 160 bytes.
+        account.data[..CHARACTER_V1_SIZE].copy_from_slice(&data);
         self.svm.set_account(key, account).unwrap();
+    }
+
+    /// The v2 part of a character account (C10 M2), bytes 440 to 599.
+    pub fn character_v2(&self, asset: &Pubkey) -> CharacterV2 {
+        let data = self.raw(&character_pda(asset));
+        assert_eq!(data.len(), CHARACTER_V2_SIZE, "a v2 account");
+        CharacterV2::deserialize(&mut &data[CHARACTER_V1_SIZE..]).unwrap()
+    }
+
+    /// Rewrites the v2 part in place (a fixture, as `forge`).
+    pub fn forge_v2(&mut self, asset: &Pubkey, change: impl FnOnce(&mut CharacterV2)) {
+        let key = character_pda(asset);
+        let mut account = self.svm.get_account(&key).unwrap();
+        let mut v2 = CharacterV2::deserialize(&mut &account.data[CHARACTER_V1_SIZE..]).unwrap();
+        change(&mut v2);
+        let mut tail = Vec::new();
+        v2.serialize(&mut tail).unwrap();
+        account.data[CHARACTER_V1_SIZE..].copy_from_slice(&tail);
+        self.svm.set_account(key, account).unwrap();
+    }
+
+    /// Turns a character account back into the v1 account milestone 1 wrote: its first 440
+    /// bytes, holding the rent of 440 bytes (what a live account looks like before T-066).
+    pub fn downgrade(&mut self, asset: &Pubkey) {
+        let key = character_pda(asset);
+        let mut account = self.svm.get_account(&key).unwrap();
+        account.data.truncate(CHARACTER_V1_SIZE);
+        account.lamports = self.svm.minimum_balance_for_rent_exemption(CHARACTER_V1_SIZE);
+        self.svm.set_account(key, account).unwrap();
+    }
+
+    pub fn migrate_ix(&self, signer: &Pubkey, asset: &Pubkey) -> Instruction {
+        Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::MigrateCharacter {}.data(),
+            noonfall::accounts::MigrateCharacter {
+                authority: *signer,
+                config: self.config,
+                character: character_pda(asset),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    pub fn migrate_as(&mut self, signer: &Keypair, asset: &Pubkey) -> Sent {
+        let i = self.migrate_ix(&signer.pubkey(), asset);
+        self.send_as(i, signer)
+    }
+
+    /// The authority migrates a v1 character (it pays the rent, `fees` the fee).
+    pub fn migrate(&mut self, asset: &Pubkey) -> Sent {
+        let authority = self.authority.insecure_clone();
+        self.migrate_as(&authority, asset)
     }
 
     /// The same for a party, e.g. to seat a character in it before entries take characters.
@@ -892,7 +947,8 @@ impl World {
     }
 }
 
-/// A record of a descent with nothing in it but XP: no kills, essences, Bell, death or items.
+/// A record of a descent with nothing in it but XP: no kills, essences, Bell, portal, curse,
+/// rift, death or items (DescentRecord v2).
 pub fn descent(descent_id: u64, xp_gained: u32, level: u8) -> DescentRecord {
     DescentRecord {
         descent_id,
@@ -901,8 +957,11 @@ pub fn descent(descent_id: u64, xp_gained: u32, level: u8) -> DescentRecord {
         level,
         first_kills: vec![],
         essences: vec![],
-        bells: 0,
+        bell_id: 0,
         floor: 0,
+        portals: 0,
+        curses: 0,
+        rifts: vec![],
         death: None,
         items: vec![],
     }

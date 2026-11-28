@@ -155,7 +155,7 @@ fn first_kills_and_essences_are_written_once() {
     let rimehollow = DescentRecord {
         first_kills: vec![5, 6],
         essences: vec![essence(1, 3), hoarfang],
-        bells: 1,
+        bell_id: 1,
         floor: 1,
         ..descent(2, 6, 3)
     };
@@ -186,10 +186,10 @@ fn bells_floors_and_items() {
     }
     let carried = ItemOut { id: 9311, asset: Some(Pubkey::new_unique()) };
     refused(w.record(&asset, DescentRecord { items: vec![carried], ..descent(1, 0, 1) }), NoonfallError::ItemsNotEnabled);
-    w.record(&asset, DescentRecord { bells: 1, floor: 2, ..descent(1, 0, 1) }).unwrap();
+    w.record(&asset, DescentRecord { bell_id: 987_654, floor: 2, ..descent(1, 0, 1) }).unwrap();
     w.begin(&asset, 2).unwrap();
     // A shallower floor or a training rift leaves the deepest floor where it was.
-    w.record(&asset, DescentRecord { bells: 0, floor: 1, ..descent(2, 0, 1) }).unwrap();
+    w.record(&asset, DescentRecord { floor: 1, ..descent(2, 0, 1) }).unwrap();
     let c = w.character(&asset);
     assert_eq!((c.bells_entered, c.deepest_floor, c.descents), (1, 2, 2));
     let data = w.raw(&character_pda(&asset));
@@ -213,7 +213,7 @@ fn death_is_for_ever_and_frees_the_wallet() {
         input_hash: [0xab; 32],
         first_kills: vec![5],
         essences: vec![EssenceIn { slot: 2, id: 5, grade: 8, rated: 6, colour: 13 }],
-        bells: 1,
+        bell_id: 1,
         floor: 1,
         death: Some(DeathIn { tick: 4_512, cause: 6 }),
         ..descent(0xfeed, 6, 3)

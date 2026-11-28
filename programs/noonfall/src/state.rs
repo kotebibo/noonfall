@@ -399,7 +399,11 @@ pub struct EssenceSlot {
     pub colour: u8,
 }
 
-/// A character: 440 bytes with the discriminator. Never closed: a dead account is its epitaph.
+/// A character's first 440 bytes with the discriminator: the whole of a v1 account (milestone
+/// 1), and offsets 0 to 439 of a v2 account (600 bytes, C10 M2), whose remaining 160 bytes are
+/// `CharacterV2`. Every instruction reads this part from either; `begin_descent` and
+/// `record_descent` also read and write the v2 part and refuse a v1 account (`NeedsMigration`).
+/// Never closed: a dead account is its epitaph.
 #[account]
 #[derive(InitSpace, Debug)]
 pub struct Character {
@@ -538,6 +542,52 @@ impl Character {
     }
 }
 
+/// The v2 part of a `Character` (C10 M2): bytes 440 to 599, after the v1 fields, written by
+/// `roll_character` and `migrate_character`. Read and written by offset rather than through the
+/// `Character` account type, so a v1 account (440 bytes) still loads in every instruction that
+/// does not need these fields.
+#[derive(AnchorSerialize, AnchorDeserialize, InitSpace, Clone, Copy, PartialEq, Eq, Debug)]
+pub struct CharacterV2 {
+    /// 440: CHARACTER_VERSION.
+    pub version: u8,
+    /// 441: bit n - 1 set: floor n's portal opened (floors 1 to 10; bit 10 is the Undercroft's door).
+    pub first_portals: u16,
+    /// 443: persistent curse stacks, 0 or 15 to 30.
+    pub curse_stacks: u8,
+    /// 444: the last Bell recorded, so `bells_entered` counts each Bell once.
+    pub last_bell: u32,
+    /// 448: by open-rift number 1 to 31 (0 unused): the Bell of the last entry, 0 for never.
+    pub rift_bells: [u32; RIFT_SLOTS],
+    /// 576: zero (the M3 fields of C10 live here).
+    pub reserved_v2: [u8; 24],
+}
+
+impl Default for CharacterV2 {
+    fn default() -> Self {
+        Self { version: 0, first_portals: 0, curse_stacks: 0, last_bell: 0, rift_bells: [0; RIFT_SLOTS], reserved_v2: [0; 24] }
+    }
+}
+
+impl CharacterV2 {
+    /// The v2 part of a character account, or `NeedsMigration` for a v1 account.
+    pub fn load(info: &AccountInfo) -> Result<Self> {
+        let data = info.try_borrow_data()?;
+        require!(data.len() >= CHARACTER_V2_SIZE, NoonfallError::NeedsMigration);
+        let v2 = Self::deserialize(&mut &data[CHARACTER_V1_SIZE..CHARACTER_V2_SIZE])?;
+        require!(v2.version >= CHARACTER_VERSION, NoonfallError::NeedsMigration);
+        Ok(v2)
+    }
+
+    /// Writes the v2 part back at offset 440.
+    pub fn store(&self, info: &AccountInfo) -> Result<()> {
+        let mut data = info.try_borrow_mut_data()?;
+        require!(data.len() >= CHARACTER_V2_SIZE, NoonfallError::NeedsMigration);
+        let mut dst: &mut [u8] = &mut data[CHARACTER_V1_SIZE..CHARACTER_V2_SIZE];
+        self.serialize(&mut dst)?;
+        Ok(())
+    }
+}
+
 /// One per wallet, from its first roll; never closed. 81 bytes with the discriminator.
 #[account]
 #[derive(InitSpace, Debug)]
@@ -622,6 +672,15 @@ pub struct DescentRecorded {
     pub xp: u32,
     pub level: u8,
     pub died: bool,
+    /// The Bell entered (C6 M2), 0 for a rift run.
+    pub bell_id: u32,
+}
+
+/// A v1 character grown to v2 by `migrate_character` (C10 M2), in whatever state it was.
+#[event]
+pub struct CharacterMigrated {
+    pub asset: Pubkey,
+    pub state: u8,
 }
 
 #[event]

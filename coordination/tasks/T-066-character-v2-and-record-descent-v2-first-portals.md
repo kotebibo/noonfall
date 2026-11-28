@@ -2,9 +2,9 @@
 id: T-066
 title: "Character v2 and record_descent v2: first portals, curses, the Bell entered and rift re-entry, with a migration"
 lane: chain
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude (loan for Nutsa)"
+claimed: 2026-11-28 03:32 UTC
 touches: [programs/noonfall/src/, server/src/chain/, server/test/chain/]
 depends: [T-033, T-047]
 ---

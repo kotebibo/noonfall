@@ -13,6 +13,7 @@ import {
   abandonDescentIx,
   beginDescentIx,
   chooseClassIx,
+  migrateCharacterIx,
   postClearIx,
   recommitCharacterIx,
   recordDescentIx,
@@ -25,7 +26,9 @@ import {
   BAND_BEST_GRADE,
   BAND_ENTRY_LEVEL,
   BAND_LEVEL_CAP,
-  CHARACTER_SIZE,
+  CHARACTER_V1_SIZE,
+  CHARACTER_V2_SIZE,
+  CHARACTER_VERSION,
   CHARACTER_STATE_OFFSET,
   MAX_CLASS,
   MIN_MAX_CLASS,
@@ -64,7 +67,10 @@ export const PACKET_BYTES = 1232;
 /** What the relay asks for before `start` (net's DescentLock). */
 export interface DescentLock {
   runId: string;
-  rift: number;
+  /** A rift run's rift; absent (or 0) for a Bell descent, which passes `bell` and `floor` (C5 M2). */
+  rift?: number;
+  bell?: number;
+  floor?: number;
   poolId?: string;
   practice?: boolean;
   characters: string[];
@@ -77,7 +83,13 @@ export interface RunForChain {
   ranks: boolean;
   practice: boolean;
   poolId?: string;
+  /** The rift of a rift run; 0 for a Bell descent. */
   rift: number;
+  /** The Bell entered (C5 M2): 0 or absent for a rift run. */
+  bell?: number;
+  bellOffset?: number;
+  /** The deepest floor reached; 0 or absent for a rift run. */
+  floor?: number;
   players: { slot: number; character: string; wallet: string; name?: string }[];
   sheets?: Sheet[];
   outcome: string;
@@ -194,7 +206,7 @@ export class CharacterService {
 
   async account(asset: PublicKey): Promise<CharacterAccount | null> {
     const data = await this.adapter.getAccount(characterAddress(this.programId, asset));
-    if (!data || data.length !== CHARACTER_SIZE) return null;
+    if (!data || !isCharacterSize(data.length)) return null;
     const account = decodeCharacter(data);
     return account.asset.equals(asset) ? account : null;
   }
@@ -202,7 +214,7 @@ export class CharacterService {
   async accounts(assets: PublicKey[]): Promise<(CharacterAccount | null)[]> {
     const data = await this.adapter.getAccounts(assets.map((a) => characterAddress(this.programId, a)));
     return data.map((d, i) => {
-      if (!d || d.length !== CHARACTER_SIZE) return null;
+      if (!d || !isCharacterSize(d.length)) return null;
       const account = decodeCharacter(d);
       return account.asset.equals(assets[i]) ? account : null;
     });
@@ -371,7 +383,8 @@ export class CharacterService {
     if (this.#sweeping) return done;
     this.#sweeping = true;
     try {
-      const rolled = await this.adapter.programAccounts(CHARACTER_SIZE, [
+      // v1 (440 bytes) and v2 (600) alike: the discriminator and the state byte are the filter.
+      const rolled = await this.adapter.programAccounts(undefined, [
         { offset: 0, bytes: accountDiscriminator("Character") },
         { offset: CHARACTER_STATE_OFFSET, bytes: Buffer.from([STATE.rolled]) },
       ]);
@@ -477,7 +490,7 @@ export class CharacterService {
     if (lock.poolId !== undefined) {
       const poolId = BigInt(lock.poolId);
       const { pool, party, poolAccount, partyEntry, membership: firstMember } = await this.#partyOf(poolId, before[0].owner);
-      if (poolAccount.rift_id !== lock.rift) throw new ChainRefusal(409, `pool ${poolId} is for rift ${poolAccount.rift_id}, not ${lock.rift}`);
+      if (poolAccount.rift_id !== lock.rift) throw new ChainRefusal(409, `pool ${poolId} is for rift ${poolAccount.rift_id}, not ${lock.rift ?? "a Bell descent"}`);
       const membershipKeys = before.map((account) => memberAddress(this.programId, pool, account.owner));
       const otherMembers = before.length > 1 ? await this.adapter.getAccounts(membershipKeys.slice(1)) : [];
       for (const [slot, account] of before.entries()) {
@@ -511,6 +524,9 @@ export class CharacterService {
       instructions.push(beginDescentIx(this.programId, this.adapter.authority, account.asset, descentId, attempts[slot]));
     }
     if (instructions.length > 0) {
+      // C5 M2: a v1 character is migrated first (it changes nothing the rules read), then the
+      // whole party is locked in one transaction as before.
+      await this.#migrate(before.filter((account) => !(account.state === STATE.descent && account.descent_id === descentId)), "locking the party");
       await this.adapter.send(instructions).catch((err) => {
         throw refusalOf(err, "locking the party");
       });
@@ -523,6 +539,34 @@ export class CharacterService {
       }
       return sheetOf(account, this.cat);
     });
+  }
+
+  /** True when the program needs this account migrated before a descent (the M2 build and a v1 account). */
+  async needsMigration(account: CharacterAccount): Promise<boolean> {
+    return (await this.features()).m2 && account.version < CHARACTER_VERSION;
+  }
+
+  /** `migrate_character` for each v1 account (C10 M2), as few transactions as fit; the authority pays. */
+  async #migrate(accounts: CharacterAccount[], what: string): Promise<string[]> {
+    const v1: CharacterAccount[] = [];
+    for (const account of accounts) if (await this.needsMigration(account)) v1.push(account);
+    const signatures: string[] = [];
+    for (const batch of this.pack(v1.map((account) => migrateCharacterIx(this.programId, this.adapter.authority, account.asset)))) {
+      signatures.push(
+        await this.adapter.send(batch).catch((err) => {
+          // A migration sent before (by a retry) has landed: the account is v2 now.
+          if (isProgramError(err, "AlreadyMigrated")) return "";
+          throw refusalOf(err, `${what}: migrating v1 characters`);
+        }),
+      );
+    }
+    for (const account of v1) this.#log(`migrated ${account.asset.toBase58()} to Character v2`);
+    return signatures.filter((sig) => sig !== "");
+  }
+
+  /** Migrates one character to v2 if it is v1 (the authority pays). Returns the signatures. */
+  async migrate(assetText: string): Promise<string[]> {
+    return this.#migrate([await this.mustAccount(key(assetText, "the character"))], "migrate_character");
   }
 
   /**
@@ -546,6 +590,12 @@ export class CharacterService {
     });
     const delvers = new Map<number, DelverResult>();
     for (const d of (run.delvers ?? []) as DelverResult[]) if (d && typeof d === "object" && Number.isInteger(d.slot)) delvers.set(d.slot, d);
+    // C10 M2: a character locked before the upgrade is still v1; record_descent needs v2.
+    const signatures: string[] = await this.#migrate(
+      accounts.filter((a, i): a is CharacterAccount => !!a && a.state === STATE.descent && a.descent_id === descentId && i < players.length),
+      `run ${run.runId}`,
+    );
+    const place = { rift: run.rift, bell: run.bell ?? 0, floor: run.floor ?? 0 };
     const steps: TransactionInstruction[] = [];
     let partner: TransactionInstruction | undefined;
     for (const [i, player] of players.entries()) {
@@ -557,7 +607,7 @@ export class CharacterService {
         this.#log(`run ${run.runId}: no result for slot ${player.slot}; abandoning its descent so nothing changes`);
         step = abandonDescentIx(this.programId, this.adapter.authority, account.asset);
       } else {
-        const { record, dropped } = buildDescentRecord(run.runId, run.inputHash, run.rift, delver, account, this.cat);
+        const { record, dropped } = buildDescentRecord(run.runId, run.inputHash, place, delver, account, this.cat);
         for (const why of dropped) this.#log(`run ${run.runId} slot ${player.slot}: ${why}`);
         const membership = new PublicKey(account.reserved);
         step = recordDescentIx(this.programId, this.adapter.authority, account.asset, account.owner, record,
@@ -566,7 +616,6 @@ export class CharacterService {
       if (i === 0) partner = step;
       steps.push(step);
     }
-    const signatures: string[] = [];
     let rest = steps;
     const clearIx = partner && clear ? await clear() : undefined;
     if (partner && clearIx) {
@@ -640,6 +689,11 @@ export class CharacterService {
     if (current.length > 0) batches.push(current);
     return batches;
   }
+}
+
+/** A Character account is 440 bytes (v1) or 600 (v2, C10 M2). */
+function isCharacterSize(length: number): boolean {
+  return length === CHARACTER_V1_SIZE || length === CHARACTER_V2_SIZE;
 }
 
 /** The serialized size of a transaction the authority alone signs. */

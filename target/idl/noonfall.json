@@ -202,6 +202,7 @@
           "docs": [
             "With `core-asset` it also pays the rent of the asset's longer name, so it is writable."
           ],
+          "writable": true,
           "signer": true
         },
         {
@@ -252,6 +253,24 @@
               }
             ]
           }
+        },
+        {
+          "name": "asset",
+          "docs": [
+            "are the two below)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "core_program",
+          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+        },
+        {
+          "name": "system_program",
+          "docs": [
+            "Core's update takes the system program (for the rent of a longer name)."
+          ],
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -466,6 +485,80 @@
           }
         }
       ]
+    },
+    {
+      "name": "create_item_collection",
+      "docs": [
+        "Creates the Noonfall items collection, once (feature `core-asset`). The authority's alone."
+      ],
+      "discriminator": [
+        141,
+        97,
+        132,
+        176,
+        177,
+        183,
+        204,
+        216
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "Signs and pays the collection's rent."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "items",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  116,
+                  101,
+                  109,
+                  115
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "core_program",
+          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
     },
     {
       "name": "create_pool",
@@ -950,6 +1043,89 @@
       "args": []
     },
     {
+      "name": "migrate_character",
+      "docs": [
+        "Grows a v1 character account (440 bytes) to v2 (600 bytes), in any state, the dead",
+        "included (C10 M2). The authority's alone, and it pays the rent."
+      ],
+      "discriminator": [
+        31,
+        7,
+        216,
+        187,
+        126,
+        42,
+        209,
+        126
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "The server key; it pays the 160 bytes' rent (1,113,600 lamports at today's rent)."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "docs": [
+            "Any state, the dead included: the epitaph is kept byte for byte."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "pay_out",
       "docs": [
         "Pays one member (a share of a prize, or a stake back) after entries have stopped. Anyone",
@@ -1342,6 +1518,65 @@
           ],
           "writable": true,
           "optional": true
+        },
+        {
+          "name": "owner",
+          "docs": [
+            "The holder's wallet, the owner of any item minted (feature `core-asset`, as are the four",
+            "below; the item assets themselves follow as remaining accounts, one per item in order)."
+          ]
+        },
+        {
+          "name": "purse",
+          "docs": [
+            "The owner's purse, which pays each mint (C10)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  117,
+                  114,
+                  115,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.owner",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "items",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  116,
+                  101,
+                  109,
+                  115
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "core_program",
+          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -1547,6 +1782,7 @@
             "`core-asset` feature nothing is created here (C10's fallback); a later instruction can mint",
             "the asset at this address. With it, Core creates the asset here, signed by this PDA."
           ],
+          "writable": true,
           "pda": {
             "seeds": [
               {
@@ -1573,6 +1809,9 @@
         },
         {
           "name": "character",
+          "docs": [
+            "A v2 account of 600 bytes (C10 M2): the `Character` fields, then `CharacterV2`."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -1596,6 +1835,13 @@
               }
             ]
           }
+        },
+        {
+          "name": "core_program",
+          "docs": [
+            "Metaplex Core (feature `core-asset` only; C6 puts it before the system program)."
+          ],
+          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
         },
         {
           "name": "system_program",
@@ -1864,6 +2110,19 @@
       ]
     },
     {
+      "name": "CharacterMigrated",
+      "discriminator": [
+        35,
+        187,
+        154,
+        223,
+        37,
+        131,
+        229,
+        213
+      ]
+    },
+    {
       "name": "CharacterRecommitted",
       "discriminator": [
         59,
@@ -1952,6 +2211,32 @@
         224,
         174,
         145
+      ]
+    },
+    {
+      "name": "ItemMinted",
+      "discriminator": [
+        198,
+        99,
+        150,
+        97,
+        91,
+        34,
+        179,
+        246
+      ]
+    },
+    {
+      "name": "ItemOwed",
+      "discriminator": [
+        104,
+        76,
+        11,
+        153,
+        190,
+        224,
+        214,
+        55
       ]
     },
     {
@@ -2492,7 +2777,11 @@
     {
       "name": "Character",
       "docs": [
-        "A character: 440 bytes with the discriminator. Never closed: a dead account is its epitaph."
+        "A character's first 440 bytes with the discriminator: the whole of a v1 account (milestone",
+        "1), and offsets 0 to 439 of a v2 account (600 bytes, C10 M2), whose remaining 160 bytes are",
+        "`CharacterV2`. Every instruction reads this part from either; `begin_descent` and",
+        "`record_descent` also read and write the v2 part and refuse a v1 account (`NeedsMigration`).",
+        "Never closed: a dead account is its epitaph."
       ],
       "type": {
         "kind": "struct",
@@ -2857,6 +3146,25 @@
       }
     },
     {
+      "name": "CharacterMigrated",
+      "docs": [
+        "A v1 character grown to v2 by `migrate_character` (C10 M2), in whatever state it was."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "state",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "CharacterRecommitted",
       "type": {
         "kind": "struct",
@@ -3122,7 +3430,7 @@
           {
             "name": "cause",
             "docs": [
-              "A monster number; 32,768 + n for hazard n; 0 unknown."
+              "A monster number 1 to 511; 32,768 + n for trap n; 49,152 + n for field effect n; 0 unknown (C10 M2)."
             ],
             "type": "u16"
           }
@@ -3179,7 +3487,7 @@
     {
       "name": "DescentRecord",
       "docs": [
-        "What a verified (or rejected) run gives one character (C11)."
+        "What a verified (or rejected) run gives one character: DescentRecord v2 (C11 as amended for M2)."
       ],
       "type": {
         "kind": "struct",
@@ -3205,6 +3513,9 @@
           },
           {
             "name": "xp_gained",
+            "docs": [
+              "Includes +2 for each first portal."
+            ],
             "type": "u32"
           },
           {
@@ -3234,18 +3545,39 @@
             }
           },
           {
-            "name": "bells",
+            "name": "bell_id",
             "docs": [
-              "1 when the rift's kind is \"floor\", else 0."
+              "The Bell entered; 0 for a rift run. Replaces v1's `bells`."
             ],
-            "type": "u8"
+            "type": "u32"
           },
           {
             "name": "floor",
             "docs": [
-              "The rift's floor; kept as `deepest_floor` when larger."
+              "The deepest floor reached; kept as `deepest_floor` when larger."
             ],
             "type": "u8"
+          },
+          {
+            "name": "portals",
+            "docs": [
+              "Bit n - 1: floor n's portal first opened in this run."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "curses",
+            "docs": [
+              "Persistent curse stacks after the run: 0, or 15 to 30 (for the dead, the stacks at death)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "rifts",
+            "docs": [
+              "Open-rift numbers entered, at most 8; empty when `bell_id` is 0."
+            ],
+            "type": "bytes"
           },
           {
             "name": "death",
@@ -3303,6 +3635,13 @@
           {
             "name": "died",
             "type": "bool"
+          },
+          {
+            "name": "bell_id",
+            "docs": [
+              "The Bell entered (C6 M2), 0 for a rift run."
+            ],
+            "type": "u32"
           }
         ]
       }
@@ -3375,6 +3714,53 @@
       }
     },
     {
+      "name": "ItemMinted",
+      "docs": [
+        "An item asset minted by `record_descent` (T-037, feature `core-asset`)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "item",
+            "docs": [
+              "The item asset's address."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "character",
+            "docs": [
+              "The finder's character, its descent number and the item's place in the record."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "descent",
+            "type": "u16"
+          },
+          {
+            "name": "place",
+            "type": "u8"
+          },
+          {
+            "name": "number",
+            "docs": [
+              "The `items.json` number."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "owner",
+            "docs": [
+              "The holder's wallet."
+            ],
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
       "name": "ItemOut",
       "docs": [
         "A mintable item carried out by this delver (C11): `id` its `items.json` number, `asset` set",
@@ -3393,6 +3779,56 @@
             "type": {
               "option": "pubkey"
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ItemOwed",
+      "docs": [
+        "A mintable item carried out while the holder's purse could not pay its mint: nothing is",
+        "minted, and the item is owed off chain until the purse is funded (C10)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "item",
+            "type": "pubkey"
+          },
+          {
+            "name": "character",
+            "type": "pubkey"
+          },
+          {
+            "name": "descent",
+            "type": "u16"
+          },
+          {
+            "name": "place",
+            "type": "u8"
+          },
+          {
+            "name": "number",
+            "type": "u16"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "needed",
+            "docs": [
+              "What the purse must hold to pay one mint."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "purse",
+            "docs": [
+              "What it held."
+            ],
+            "type": "u64"
           }
         ]
       }

@@ -58,7 +58,22 @@ export const BELL_SECONDS = 1_800;
 export const BELL_REVEAL_SECONDS = 1_800;
 export const BELL_SIZE = 94;
 
+/** A v1 `Character` (milestone 1), and the v2 one `roll_character` writes and `migrate_character` grows to (C10 M2). */
 export const CHARACTER_SIZE = 440;
+export const CHARACTER_V1_SIZE = 440;
+export const CHARACTER_V2_SIZE = 600;
+/** `Character.version` at offset 440 of a v2 account. */
+export const CHARACTER_VERSION = 2;
+/** Open rifts are numbered 1 to 31 (`rifts.json` number); a rift entered at Bell b reopens to the character from b + 4. */
+export const MAX_OPEN_RIFT = 31;
+export const RIFT_REOPEN_BELLS = 4;
+/** At most this many open rifts in one record (C11 M2). */
+export const MAX_RIFTS_OUT = 8;
+/** Persistent curse stacks are 0, or CURSE_PERSIST to CURSE_LIMIT (C10 M2). */
+export const CURSE_PERSIST = 15;
+export const CURSE_LIMIT = 30;
+/** `first_portals` bits: n − 1 for floor n, floors 1 to 10; bit 10 is the Undercroft's door. */
+export const PORTAL_FLOORS = 10;
 export const WALLET_RECORD_SIZE = 81;
 /** The offset of `Character.state`, which the reveal sweep filters on (C5, C10). */
 export const CHARACTER_STATE_OFFSET = 76;
@@ -72,6 +87,11 @@ export const ZONES = ["north", "east", "south", "west"] as const;
 export const COLOURS = ["empty", "red", "orange", "gold", "yellow", "green", "blue", "navy", "violet", "white", "grey", "brown", "black", "rainbow"] as const;
 /** Hazard death causes are 32,768 + n (C10); 0 is an unknown cause. */
 export const HAZARD_BASE = 32_768;
+/** C10 M2: 32,768 + n is trap n (`traps.json`), 49,152 + n is field effect n (`fields.json`). */
+export const TRAP_BASE = 32_768;
+export const FIELD_BASE = 49_152;
+/** C10 M3: 65,280 and up are deaths in the city. */
+export const CITY_BASE = 65_280;
 
 /** The level the program computes from cumulative XP (`XP_FOR_LEVEL`). */
 export function levelForXp(xp: number): number {
@@ -120,6 +140,8 @@ export function errorName(code: number): string | undefined {
  */
 export type BorshType =
   | "u8" | "u16" | "u32" | "u64" | "i64" | "bool" | "pubkey"
+  // `Vec<u8>`, as the IDL spells it: a u32 length, then the bytes (read as a Buffer).
+  | "bytes"
   | { array: [BorshType, number] }
   | { vec: BorshType }
   | { option: BorshType }
@@ -209,8 +231,13 @@ export const ALL_TYPES: Record<string, Field[]> = {
     { name: "level", type: "u8" },
     { name: "first_kills", type: { vec: "u16" } },
     { name: "essences", type: { vec: { defined: "EssenceIn" } } },
-    { name: "bells", type: "u8" },
+    // DescentRecord v2 (C11 M2) replaces v1's `bells` with `bell_id` and adds portals, curses and rifts.
+    { name: "bells", type: "u8", until: "m2" },
+    { name: "bell_id", type: "u32", feature: "m2" },
     { name: "floor", type: "u8" },
+    { name: "portals", type: "u16", feature: "m2" },
+    { name: "curses", type: "u8", feature: "m2" },
+    { name: "rifts", type: "bytes", feature: "m2" },
     { name: "death", type: { option: { defined: "DeathIn" } } },
     { name: "items", type: { vec: { defined: "ItemOut" } } },
   ],
@@ -279,6 +306,17 @@ export const ALL_TYPES: Record<string, Field[]> = {
     { name: "death_cause", type: "u16" },
     { name: "bump", type: "u8" },
     { name: "reserved", type: { array: ["u8", 32] } },
+  ],
+  // C10 M2: bytes 440 to 599 of a v2 Character. The program reads them by offset, not as part of
+  // its `Character` type, so the IDL does not carry them (SERVER_ONLY_TYPES); decodeAccount and
+  // encodeAccount add them to a Character of 600 bytes.
+  CharacterV2: [
+    { name: "version", type: "u8" },
+    { name: "first_portals", type: "u16" },
+    { name: "curse_stacks", type: "u8" },
+    { name: "last_bell", type: "u32" },
+    { name: "rift_bells", type: { array: ["u32", 32] } },
+    { name: "reserved_v2", type: { array: ["u8", 24] } },
   ],
   WalletRecord: [
     { name: "wallet", type: "pubkey" },
@@ -357,6 +395,9 @@ export const ALL_TYPES: Record<string, Field[]> = {
   ],
 };
 
+/** Types the server declares that the IDL does not: layouts the program reads by offset. */
+export const SERVER_ONLY_TYPES = new Set(["CharacterV2"]);
+
 /** The structs of one build: the fields of the features it lacks left out. */
 export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
   return Object.fromEntries(
@@ -414,6 +455,7 @@ function read(r: Reader, type: BorshType, types: Record<string, Field[]>): unkno
       case "i64": return r.take(8).readBigInt64LE(0);
       case "bool": return r.take(1)[0] !== 0;
       case "pubkey": return new PublicKey(Buffer.from(r.take(32)));
+      case "bytes": return Buffer.from(r.take(r.take(4).readUInt32LE(0)));
     }
   }
   if ("array" in type) {
@@ -464,6 +506,10 @@ function fail(message: string): never {
 }
 
 function write(parts: Buffer[], type: BorshType, value: unknown, types: Record<string, Field[]>): void {
+  if (type === "bytes") {
+    write(parts, { vec: "u8" }, value, types);
+    return;
+  }
   if (typeof type === "string") {
     const b = Buffer.alloc(type === "u8" || type === "bool" ? 1 : type === "u16" ? 2 : type === "u32" ? 4 : type === "pubkey" ? 32 : 8);
     switch (type) {
@@ -539,18 +585,39 @@ export function decodeFields(fields: Field[], data: Buffer, at = 0, types: Recor
  */
 export function decodeAccount(name: AccountName, data: Buffer): Decoded {
   if (!data.subarray(0, 8).equals(accountDiscriminator(name))) throw new Error(`not a ${name} account`);
-  return readStruct(new Reader(data, 8), ALL_TYPES[name], ALL_TYPES, true);
+  const value = readStruct(new Reader(data, 8), ALL_TYPES[name], ALL_TYPES, true);
+  if (name === "Character") {
+    // A v2 account (600 bytes) carries CharacterV2 at 440; a v1 account reads as version 0, all zero.
+    const v2 = data.length >= CHARACTER_V2_SIZE
+      ? readStruct(new Reader(data, CHARACTER_V1_SIZE), ALL_TYPES.CharacterV2, ALL_TYPES)
+      : (zeroValue({ defined: "CharacterV2" }) as Decoded);
+    Object.assign(value, v2);
+  }
+  return value;
 }
 
-/** Encodes an account with its discriminator, as the given build lays it out (the fake chain writes accounts this way). */
+/**
+ * Encodes an account with its discriminator, as the given build lays it out (the fake chain
+ * writes accounts this way). A Character of `version` 2 or more in an M2 build is written whole,
+ * 600 bytes; any other Character is the v1 account of 440 bytes.
+ */
 export function encodeAccount(name: AccountName, value: Decoded, features: ProgramFeatures = IDL_FEATURES): Buffer {
   const types = typesFor(features);
-  return Buffer.concat([accountDiscriminator(name), encodeFields(types[name], value, types)]);
+  const parts = [accountDiscriminator(name), encodeFields(types[name], value, types)];
+  if (name === "Character" && features.m2 && Number(value.version ?? 0) >= CHARACTER_VERSION) {
+    parts.push(encodeFields(ALL_TYPES.CharacterV2, { ...(zeroValue({ defined: "CharacterV2" }) as Decoded), ...pick(value, ALL_TYPES.CharacterV2) }, types));
+  }
+  return Buffer.concat(parts);
+}
+
+function pick(value: Decoded, fields: Field[]): Decoded {
+  return Object.fromEntries(fields.filter((f) => f.name in value).map((f) => [f.name, value[f.name]]));
 }
 
 /** A zeroed value of a struct, for building accounts in the fake chain and in tests. */
 export function zeroValue(type: BorshType): unknown {
   if (typeof type === "string") {
+    if (type === "bytes") return Buffer.alloc(0);
     if (type === "u64" || type === "i64") return 0n;
     if (type === "bool") return false;
     if (type === "pubkey") return PublicKey.default;

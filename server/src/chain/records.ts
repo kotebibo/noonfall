@@ -1,14 +1,32 @@
 // From a delver's descent result (C11, what the re-run reports) to the `DescentRecord` that
-// `record_descent` takes (C6). The chain hook adds what the simulation does not know: monster and
-// essence numbers, the rated grades, and from the rift its floor and whether a Bell was entered.
+// `record_descent` takes (C6): DescentRecord v2 in the milestone 2 build (C11 M2), with v1's
+// `bells` kept for PR #26's build. The chain hook adds what the simulation does not know:
+// monster, essence, trap, field and rift numbers, the rated grades, and the Bell and floor.
 //
 // A record the program refuses is refused for ever, and the character would stay locked until
 // anyone may abandon it (7,200 s), so the builder never sends what the program is known to
 // refuse: a first kill already on the account, an essence for a taken or closed slot, an id the
-// content data does not know. Each one it drops is reported in `dropped` and logged by the caller.
+// content data does not know, a Bell not after the account's last one, a portal already opened,
+// curses outside 0 or 15 to 30, a rift entered fewer than 4 Bells ago. Each one it drops is
+// reported in `dropped` and logged by the caller.
 
 import { catalogue, ratedGrade, type Catalogue } from "./catalogue.ts";
-import { COLOURS, ESSENCE_SLOTS, HAZARD_BASE, descentIdOf, levelForXp, type Decoded } from "./layout.ts";
+import {
+  COLOURS,
+  CURSE_LIMIT,
+  CURSE_PERSIST,
+  ESSENCE_SLOTS,
+  FIELD_BASE,
+  HAZARD_BASE,
+  MAX_OPEN_RIFT,
+  MAX_RIFTS_OUT,
+  PORTAL_FLOORS,
+  RIFT_REOPEN_BELLS,
+  TRAP_BASE,
+  descentIdOf,
+  levelForXp,
+  type Decoded,
+} from "./layout.ts";
 import type { CharacterAccount } from "./sheet.ts";
 
 /** One delver of C11 `delvers`. */
@@ -22,6 +40,23 @@ export interface DelverResult {
   essences: { slot: number; id: string; colour: string; grade: number }[];
   alive: boolean;
   death: { tick: number; cause: string } | null;
+  // C11 M2
+  /** Floors whose portal it first opened in this run, ascending. */
+  portals?: number[];
+  /** Persistent stacks after the run: 0, or 15 to 30; for the dead, the stacks at death. */
+  curses?: number;
+  /** Open rifts entered, by rift id, in order of entry. */
+  rifts?: string[];
+}
+
+/** Where the run was: the Bell and the deepest floor for a Bell descent, else the rift (C11 M2). */
+export interface RunPlace {
+  /** `rifts.json` number of a rift run; 0 for a Bell descent. */
+  rift: number;
+  /** The Bell entered, 0 for a rift run. */
+  bell?: number;
+  /** The deepest floor reached (the result's `floor`); a rift run's comes from rifts.json. */
+  floor?: number;
 }
 
 export interface BuiltRecord {
@@ -30,10 +65,17 @@ export interface BuiltRecord {
   dropped: string[];
 }
 
-/** A death cause's number (C10): a monster `number`, 32,768 + n for hazard n, 0 when unknown. */
+/**
+ * A death cause's number (C10 M2): a monster `number`; 32,768 + n for trap n (`traps.json`, the
+ * cause is its id); 49,152 + n for field effect n (`fields.json`); 0 when unknown.
+ */
 export function causeNumber(cause: string, cat: Catalogue = catalogue()): number {
   const monster = cat.monsterById.get(cause);
   if (monster) return monster.number;
+  const trap = cat.trapById.get(cause);
+  if (trap) return TRAP_BASE + trap.number;
+  const field = cat.fieldById.get(cause);
+  if (field) return FIELD_BASE + field.number;
   const hazard = /^hazard_(\d+)$/.exec(cause);
   if (hazard) return HAZARD_BASE + Number(hazard[1]);
   return 0;
@@ -42,14 +84,16 @@ export function causeNumber(cause: string, cat: Catalogue = catalogue()): number
 export function buildDescentRecord(
   runId: string,
   inputHash: string,
-  riftNumber: number,
+  place: number | RunPlace,
   delver: DelverResult,
   account: CharacterAccount,
   cat: Catalogue = catalogue(),
 ): BuiltRecord {
   const dropped: string[] = [];
-  const rift = cat.rifts.get(riftNumber);
-  if (!rift) dropped.push(`rift ${riftNumber} is not in rifts.json: no floor, no Bell`);
+  const where: RunPlace = typeof place === "number" ? { rift: place } : place;
+  const bellRun = (where.bell ?? 0) > 0;
+  const rift = bellRun ? undefined : cat.rifts.get(where.rift);
+  if (!bellRun && !rift) dropped.push(`rift ${where.rift} is not in rifts.json: no floor, no Bell`);
   const xpGained = Math.max(0, Math.trunc(Number(delver.xpGained) || 0));
   const xp = account.xp + xpGained;
   // The program checks the level against its own table; the table is the rule.
@@ -90,7 +134,7 @@ export function buildDescentRecord(
       dropped.push(`essence ${e.id} has grade ${e.grade}`);
       continue;
     }
-    essences.push({ slot: e.slot, id: essence.number, grade, rated: ratedGrade(essence.kind, grade), colour });
+    essences.push({ slot: e.slot, id: essence.number, grade, rated: ratedGrade(essence.kind, grade, essence.rated), colour });
   }
   essences.sort((a, b) => a.slot - b.slot);
 
@@ -101,6 +145,55 @@ export function buildDescentRecord(
     death = { tick: Math.max(0, Math.trunc(Number(delver.death?.tick ?? 0))), cause };
   }
 
+  // C11 M2: the Bell (each once, never an older one), first portals, curses and open rifts.
+  let bellId = bellRun ? Math.trunc(where.bell!) : 0;
+  if (bellRun && !(bellId <= 0xffff_ffff && bellId > (account.last_bell ?? 0))) {
+    dropped.push(`Bell ${bellId} is not after the last Bell on the account (${account.last_bell}): written as a descent outside a Bell`);
+    bellId = 0;
+  }
+  const floor = bellRun ? Math.max(0, Math.min(255, Math.trunc(Number(where.floor ?? 0) || 0))) : (rift?.floor ?? 0);
+
+  let portals = 0;
+  for (const n of delver.portals ?? []) {
+    if (!(Number.isInteger(n) && n >= 1 && n <= PORTAL_FLOORS)) {
+      dropped.push(`portal of floor ${n} is not a floor 1 to ${PORTAL_FLOORS}`);
+      continue;
+    }
+    const bit = 1 << (n - 1);
+    if ((account.first_portals ?? 0) & bit) dropped.push(`the first portal of floor ${n} is already on the account`);
+    else portals |= bit;
+  }
+
+  let curses = Math.trunc(Number(delver.curses ?? 0) || 0);
+  if (curses !== 0 && !(curses >= CURSE_PERSIST && curses <= CURSE_LIMIT)) {
+    const written = curses > CURSE_LIMIT ? CURSE_LIMIT : 0;
+    dropped.push(`curses ${delver.curses} are not 0 or ${CURSE_PERSIST} to ${CURSE_LIMIT}: written as ${written}`);
+    curses = written;
+  }
+
+  const rifts: number[] = [];
+  for (const id of delver.rifts ?? []) {
+    const entered = cat.riftById.get(id);
+    if (bellId === 0) {
+      dropped.push(`open rift ${id} outside a Bell`);
+      continue;
+    }
+    if (!entered || !(entered.number >= 1 && entered.number <= MAX_OPEN_RIFT)) {
+      dropped.push(`open rift ${id} has no rift number 1 to ${MAX_OPEN_RIFT}`);
+      continue;
+    }
+    const last = rifts.includes(entered.number) ? bellId : (account.rift_bells?.[entered.number] ?? 0);
+    if (last !== 0 && bellId < last + RIFT_REOPEN_BELLS) {
+      dropped.push(`open rift ${id} was entered at Bell ${last}, fewer than ${RIFT_REOPEN_BELLS} Bells ago`);
+      continue;
+    }
+    if (rifts.length >= MAX_RIFTS_OUT) {
+      dropped.push(`open rift ${id}: more than ${MAX_RIFTS_OUT} in one record`);
+      continue;
+    }
+    rifts.push(entered.number);
+  }
+
   return {
     record: {
       descent_id: descentIdOf(runId),
@@ -109,8 +202,13 @@ export function buildDescentRecord(
       level,
       first_kills: firstKills,
       essences,
+      // v1 (PR #26's build): 1 when the rift's kind is "floor". The M2 build sends bell_id instead.
       bells: rift?.kind === "floor" ? 1 : 0,
-      floor: rift?.floor ?? 0,
+      bell_id: bellId,
+      floor,
+      portals,
+      curses,
+      rifts,
       death,
       // Item assets do not ship in the slice; record_descent refuses any (ItemsNotEnabled).
       items: [],

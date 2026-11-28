@@ -15,6 +15,7 @@ import { useChain, sessionWallet, checkCharacter, beginDescent, onRunVerified, o
 import {
   CHARACTER_SIZE,
   CHARACTER_STATE_OFFSET,
+  CHARACTER_V2_SIZE,
   WALLET_RECORD_SIZE,
   assetAddress,
   characterAddress,
@@ -447,7 +448,8 @@ test("onRunVerified writes every delver's result, a death for ever, and a retry 
   assert.ok(signatures.length >= 1);
   const [a, b, c] = await Promise.all(assets.map((asset) => w.svc.view(asset)));
   assert.equal(a.state, "alive");
-  assert.deepEqual([a.level, a.xp, a.trainingUnspent, a.descents, a.deepestFloor, a.bellsEntered], [2, 3, 30, 1, 1, 1]);
+  // A rift run enters no Bell (DescentRecord v2, C6 M2: only a bell_id counts towards the age).
+  assert.deepEqual([a.level, a.xp, a.trainingUnspent, a.descents, a.deepestFloor, a.bellsEntered], [2, 3, 30, 1, 1, 0]);
   assert.deepEqual(a.firstKills, ["goblin", "goblin_slinger", "razorhound"]);
   assert.deepEqual(a.essences, [{ slot: 0, id: "goblin", colour: "green", grade: 9, rated: 9 }]);
   assert.equal(a.descent, null);
@@ -455,8 +457,9 @@ test("onRunVerified writes every delver's result, a death for ever, and a retry 
   assert.deepEqual({ ...b.death, slot: 0 }, { slot: 0, inputHash: "ab".repeat(32), tick: 4512, cause: "razorhound" });
   assert.equal(b.level, 1, "everything gained before a death is written with it");
   assert.deepEqual(b.firstKills, ["goblin"]);
-  assert.equal(c.death.cause, "unknown", "a hazard without a number is written as 0");
-  assert.ok(w.logs.some((l) => /hypothermia/.test(l)));
+  // C10 M2: field effect n of fields.json is 49,152 + n (hypothermia is 1).
+  assert.equal(c.death.cause, "hypothermia");
+  assert.equal((await w.svc.account(new PublicKey(assets[2])))!.death_cause, 49_152 + 1);
   assert.deepEqual(await w.svc.walletView(owners[1].publicKey.toBase58()), { wallet: owners[1].publicKey.toBase58(), living: null, characters: [assets[1]], deaths: 1 });
 
   // The durable queue retries after a crash: nothing is sent, nothing changes.
@@ -547,7 +550,8 @@ test("the routes the sweep and the view read are where the program puts them", a
   const owner = funded(w.fake);
   const asset = await character(w, owner, "rolled");
   const raw = (await w.fake.getAccount(characterAddress(w.fake.programId, new PublicKey(asset))))!;
-  assert.equal(raw.length, CHARACTER_SIZE);
+  assert.equal(raw.length, CHARACTER_V2_SIZE, "a roll writes Character v2 (C10 M2)");
+  assert.equal(raw[440], 2, "version at 440");
   assert.equal(raw[CHARACTER_STATE_OFFSET], 0);
   assert.ok(await w.fake.getAccount(walletRecordAddress(w.fake.programId, owner.publicKey)));
 });

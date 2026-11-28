@@ -188,6 +188,12 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
         args: [{ name: "bell_id", type: "u32" }, { name: "commitment", type: { array: ["u8", 32] } }],
       },
       {
+        name: "migrate_character",
+        // C6 M2 (T-066): the authority grows a v1 Character to 600 bytes and pays the rent.
+        accounts: [acc("authority", true, true), acc("config"), acc("character", true), acc("system_program")],
+        args: [],
+      },
+      {
         name: "reveal_bell",
         // Anyone, from the ring of the next Bell; the payer only pays the fee.
         accounts: [acc("payer", false, true), acc("bell", true)],
@@ -330,6 +336,13 @@ export function recordDescentIx(
 export function createItemCollectionIx(programId: PublicKey, authority: PublicKey): TransactionInstruction {
   return buildInstruction(programId, instructionsFor(ALL_FEATURES).create_item_collection, {
     authority, config: configAddress(programId), items: itemsCollectionAddress(programId), core_program: core, system_program: system,
+  });
+}
+
+/** `migrate_character` (C6 M2, T-066): a v1 Character (440 bytes) to v2 (600), any state; the authority pays 1,113,600 lamports. */
+export function migrateCharacterIx(programId: PublicKey, authority: PublicKey, asset: PublicKey): TransactionInstruction {
+  return buildInstruction(programId, instructionsFor(ALL_FEATURES).migrate_character, {
+    authority, config: configAddress(programId), character: characterAddress(programId, asset), system_program: system,
   });
 }
 

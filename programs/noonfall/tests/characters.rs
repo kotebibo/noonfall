@@ -112,6 +112,26 @@ fn account_layouts() {
     assert_eq!(&data[408..440], &[0; 32]);
     assert!(c.has_killed(1) && c.has_killed(2) && c.has_killed(511) && !c.has_killed(0) && !c.has_killed(3));
 
+    // Character v2 (C10 M2): 160 more bytes from 440, so 600 in all.
+    assert_eq!(CharacterV2::INIT_SPACE, 160);
+    assert_eq!((CHARACTER_V1_SIZE, CHARACTER_V2_SIZE), (440, 600));
+    let mut rift_bells = [0u32; RIFT_SLOTS];
+    rift_bells[1] = 0x8182_8384;
+    rift_bells[31] = 0x9192_9394;
+    let v2 = CharacterV2 { version: 2, first_portals: 0x0201, curse_stacks: 30, last_bell: 0xa1a2_a3a4, rift_bells, reserved_v2: [0; 24] };
+    let mut tail = Vec::new();
+    v2.serialize(&mut tail).unwrap();
+    assert_eq!(tail.len(), 160);
+    let at = |offset: usize| offset - CHARACTER_V1_SIZE;
+    assert_eq!(tail[at(440)], 2, "version at 440");
+    assert_eq!(u16_at(&tail, at(441)), 0x0201, "first_portals at 441");
+    assert_eq!(tail[at(443)], 30, "curse_stacks at 443");
+    assert_eq!(u32_at(&tail, at(444)), 0xa1a2_a3a4, "last_bell at 444");
+    assert_eq!(u32_at(&tail, at(448)), 0, "rift_bells at 448: rift 0 is unused");
+    assert_eq!(u32_at(&tail, at(448 + 4)), 0x8182_8384, "rift 1");
+    assert_eq!(u32_at(&tail, at(448 + 4 * 31)), 0x9192_9394, "rift 31");
+    assert_eq!(&tail[at(576)..], &[0; 24], "reserved_v2 at 576");
+
     let record = WalletRecord {
         wallet: Pubkey::new_from_array([3; 32]),
         living: Pubkey::new_from_array([4; 32]),
@@ -141,15 +161,18 @@ fn a_roll_creates_both_accounts_at_the_c10_offsets() {
     let logs = w.send(i, &fees, &[&owner]).unwrap();
     assert_eq!(events(&logs), 1, "CharacterRolled");
     let first_roll = before - w.lamports(&owner.pubkey());
-    assert_eq!(rent(440), 3_953_280);
+    // A v2 Character (C10 M2): (128 + 600) × 6,960.
+    assert_eq!(rent(600), 5_066_880);
     assert_eq!(rent(81), 1_454_640);
     // With core-asset the wallet also pays the Core asset's rent (core_asset.rs checks it).
     let asset_rent = w.lamports(&asset_pda(&owner.pubkey(), 0));
-    assert_eq!(first_roll, 5_407_920 + asset_rent, "a first roll costs the rent of both accounts and nothing else");
+    assert_eq!(first_roll, 6_521_520 + asset_rent, "a first roll costs the rent of both accounts and nothing else");
 
     let asset = asset_pda(&owner.pubkey(), 0);
     let data = w.raw(&character_pda(&asset));
-    assert_eq!(data.len(), 440);
+    assert_eq!(data.len(), 600, "a roll writes a v2 account");
+    assert_eq!(data[440], CHARACTER_VERSION, "version 2 at 440");
+    assert_eq!(&data[441..600], &[0; 159], "no portal, curse, Bell or rift yet");
     assert_eq!(&data[8..40], asset.as_ref());
     assert_eq!(&data[40..72], owner.pubkey().as_ref());
     assert_eq!(u32_at(&data, 72), 0, "index");

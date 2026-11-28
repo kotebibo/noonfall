@@ -3,7 +3,7 @@ use anchor_lang::prelude::*;
 use crate::{
     constants::*,
     error::NoonfallError,
-    state::{level_for, Character, CharacterDied, Config, DescentRecorded, EssenceSlot, Membership, WalletRecord},
+    state::{level_for, Character, CharacterDied, CharacterV2, Config, DescentRecorded, EssenceSlot, Membership, WalletRecord},
 };
 
 /// An essence absorbed in the run (C11), with the rated grade the authority read from essences.json.
@@ -20,7 +20,7 @@ pub struct EssenceIn {
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DeathIn {
     pub tick: u32,
-    /// A monster number; 32,768 + n for hazard n; 0 unknown.
+    /// A monster number 1 to 511; 32,768 + n for trap n; 49,152 + n for field effect n; 0 unknown (C10 M2).
     pub cause: u16,
 }
 
@@ -33,23 +33,30 @@ pub struct ItemOut {
     pub asset: Option<Pubkey>,
 }
 
-/// What a verified (or rejected) run gives one character (C11).
+/// What a verified (or rejected) run gives one character: DescentRecord v2 (C11 as amended for M2).
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, PartialEq, Eq, Debug)]
 pub struct DescentRecord {
     /// The run id's 8 bytes, little-endian (`begin_descent`'s).
     pub descent_id: u64,
     /// The input hash of the run's merged log (C3).
     pub input_hash: [u8; 32],
+    /// Includes +2 for each first portal.
     pub xp_gained: u32,
     /// The level at the end; the program checks it against its own XP table.
     pub level: u8,
     /// Monster numbers first killed in this run.
     pub first_kills: Vec<u16>,
     pub essences: Vec<EssenceIn>,
-    /// 1 when the rift's kind is "floor", else 0.
-    pub bells: u8,
-    /// The rift's floor; kept as `deepest_floor` when larger.
+    /// The Bell entered; 0 for a rift run. Replaces v1's `bells`.
+    pub bell_id: u32,
+    /// The deepest floor reached; kept as `deepest_floor` when larger.
     pub floor: u8,
+    /// Bit n - 1: floor n's portal first opened in this run.
+    pub portals: u16,
+    /// Persistent curse stacks after the run: 0, or 15 to 30 (for the dead, the stacks at death).
+    pub curses: u8,
+    /// Open-rift numbers entered, at most 8; empty when `bell_id` is 0.
+    pub rifts: Vec<u8>,
     pub death: Option<DeathIn>,
     pub items: Vec<ItemOut>,
 }
@@ -95,6 +102,9 @@ pub fn handle_record_descent<'info>(
     ctx: Context<'info, RecordDescent<'info>>,
     record: DescentRecord,
 ) -> Result<()> {
+    // DescentRecord v2 writes the v2 part (C6 M2): a v1 account is migrated first.
+    let info = ctx.accounts.character.to_account_info();
+    let mut v2 = CharacterV2::load(&info)?;
     let character = &mut ctx.accounts.character;
     require!(character.state == STATE_DESCENT, NoonfallError::NotInDescent);
     require!(character.descent_id == record.descent_id, NoonfallError::WrongDescent);
@@ -139,7 +149,6 @@ pub fn handle_record_descent<'info>(
         *slot = EssenceSlot { id: e.id, grade: e.grade, rated: e.rated, colour: e.colour };
     }
 
-    character.bells_entered = character.bells_entered.checked_add(record.bells as u16).ok_or(NoonfallError::MathOverflow)?;
     character.descents = character.descents.checked_add(1).ok_or(NoonfallError::MathOverflow)?;
     character.deepest_floor = character.deepest_floor.max(record.floor);
     // Items: refused without item assets. With them, only new finds of mintable items, carried
@@ -152,6 +161,35 @@ pub fn handle_record_descent<'info>(
         require!(item.asset.is_none(), NoonfallError::ItemsNotEnabled);
         require!(mintable_item(item.id).is_some(), NoonfallError::InvalidItem);
     }
+    // Milestone 2 (C6 as amended), in this order: the Bell, first portals, curses, open rifts.
+    if record.bell_id != 0 {
+        // Each Bell counts once towards the character's age, and never an older one.
+        require!(record.bell_id > v2.last_bell, NoonfallError::StaleBell);
+        character.bells_entered = character.bells_entered.checked_add(1).ok_or(NoonfallError::MathOverflow)?;
+        v2.last_bell = record.bell_id;
+    }
+    require!(record.portals & v2.first_portals == 0, NoonfallError::PortalTwice);
+    v2.first_portals |= record.portals;
+    require!(
+        record.curses == 0 || (CURSE_PERSIST..=CURSE_LIMIT).contains(&record.curses),
+        NoonfallError::InvalidCurses
+    );
+    v2.curse_stacks = record.curses;
+    require!(
+        record.rifts.len() <= MAX_RIFTS_OUT && (record.bell_id != 0 || record.rifts.is_empty()),
+        NoonfallError::InvalidRift
+    );
+    for &rift in &record.rifts {
+        require!((1..=MAX_OPEN_RIFT).contains(&rift), NoonfallError::InvalidRift);
+        // Entered at Bell b, a rift opens to the character again from Bell b + 4; the same rift
+        // twice in one record is entered at the same Bell, so the second is too soon.
+        let last = v2.rift_bells[rift as usize];
+        let reopens = last.checked_add(RIFT_REOPEN_BELLS).ok_or(NoonfallError::MathOverflow)?;
+        require!(last == 0 || record.bell_id >= reopens, NoonfallError::RiftTooSoon);
+        v2.rift_bells[rift as usize] = record.bell_id;
+    }
+    v2.store(&info)?;
+
     if let Some(membership) = &mut ctx.accounts.membership {
         membership.recorded_pool_descents = membership
             .recorded_pool_descents
@@ -193,6 +231,7 @@ pub fn handle_record_descent<'info>(
         xp: character.xp,
         level,
         died: record.death.is_some(),
+        bell_id: record.bell_id,
     });
 
     #[cfg(feature = "core-asset")]
