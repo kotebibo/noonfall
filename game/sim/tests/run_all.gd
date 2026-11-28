@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "6af92822b4c86deeaa2908b72a4e900d4ad000e180a1587978273dbdb04cc1f5"
+const GOLDEN_HASH := "8e8f80292d23696a1ac444554b63e2421b8b2c370cb77a545bab2298d89145bb"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -4336,6 +4336,174 @@ func _test_caves_haul() -> void:
 		carried += int(d.get("shards", -1))
 	_check(not out.has("error") and (out["delvers"] as Array).all(func(d: Dictionary) -> bool: return d.has("shards")), "each delver's shards are in result.json")
 	_eq(carried, sim.delvers.reduce(func(a: int, d: Delver) -> int: return a + (d.shards if d.alive() else 0), 0), "and match the live run's haul")
+
+
+## A Baseline whose pack is `items` ([{id, count, button?}] after its weapon and clothes).
+static func _packed(id: String, items: Array) -> Dictionary:
+	var s := _bare(id)
+	var kit: Array = [s["items"][0], {"id": "plain_clothes", "count": 1}]
+	kit.append_array(items)
+	s["items"] = kit
+	return s
+
+
+## Hunger (Light and Hunger): 1,000 at every start, 1 a 30 ticks; Hungry at 250 (stamina 15 a
+## second, natural regeneration every 600), Starving at 0 (10 a second, 1 fixed a 90 ticks, never
+## below 1 HP).
+func _test_hunger() -> void:
+	var sim := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 100}], [])
+	var d := sim.delvers[0]
+	_eq(d.satiety, 1000, "every run starts at 1,000 satiety")
+	_run_events(sim, 31)
+	_eq(d.satiety, 999, "and loses 1 every 30 ticks")
+	d.satiety = 251
+	sim.tick = 30 * 1000
+	var ev := _of(_run_events(sim, 1), "hunger")
+	_check(ev.size() == 1 and String(ev[0]["state"]) == "hungry" and d.hunger == 1, "at 250 the delver is Hungry")
+	_eq(sim.hunger_pct(d), 75, "stamina comes back at 15 a second instead of 20")
+	d.satiety = 0
+	d.hp = 2
+	sim.tick = 90 * 400
+	_run_events(sim, 1)
+	_eq([d.hunger, d.hp, sim.hunger_pct(d)], [2, 1, 50], "Starving: 1 fixed damage a 90 ticks, 10 a second")
+	sim.tick = 90 * 401
+	_run_events(sim, 1)
+	_eq(d.hp, 1, "but never below 1 HP")
+	var regen := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 100}], [])
+	var rd := regen.delvers[0]
+	rd.stats["REG"] = 4
+	rd.hp = rd.max_hp - 10
+	regen.tick = 300
+	_run_events(regen, 1)
+	_eq(rd.hp, rd.max_hp - 6, "fed, REG HP comes back every 300 ticks out of a fight")
+
+
+## Light (Light and Hunger): 32 px unlit, 96 with a lit torch, VIS to +48; Interact held still for
+## 30 ticks lights the torch from the belt, spending one; a lit torch is noticed 32 px sooner.
+func _test_light() -> void:
+	var sim := _arena_sheets([_packed("striker_b1", [{"id": "torch", "count": 2}])], [{"x": 100, "y": 100}], [])
+	var d := sim.delvers[0]
+	d.stats["VIS"] = 20
+	_eq(d.light_px(), 52, "unlit with Vision 20: 32 + 20")
+	for _k in 29:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_check(not d.torch_lit, "29 ticks are not enough")
+	sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_check(d.torch_lit and d.held_count("torch") == 1, "30 ticks of Interact light a torch, spending one")
+	_eq(d.light_px(), 116, "lit with Vision 20: 96 + 20")
+	d.stats["VIS"] = 90
+	_eq(d.light_px(), 96 + 48, "Vision adds 48 at most")
+	var g := Monster.spawn(90, "goblin", 100 + 130, 100, 1, "normal")
+	sim.monsters.append(g)
+	_check(Ai._detect(sim, g) == 0, "a goblin notices the lit torch at 112 + 32 px")
+	d.torch_lit = false
+	_check(Ai._detect(sim, g) == -1, "and not the unlit delver at 130 px")
+
+
+## Flares: thrown 160 px along the aim, land after 15 ticks, light 240 px for 600 ticks and lure
+## every idle monster within 320 px.
+func _test_flare() -> void:
+	var sim := _arena_sheets([_packed("striker_b1", [{"id": "flare", "count": 3, "button": 1}])], [{"x": 60, "y": 144}],
+			[_dummy(380, 144)])
+	var gob := Monster.spawn(sim._next_id, "goblin", 300, 200, 1, "normal")
+	sim._next_id += 1
+	sim.monsters.append(gob)
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_1))
+	_eq([sim.flares.size(), int(sim.flares[0]["x"]), sim.delvers[0].held_count("flare")], [1, 220, 2], "the flare flies 160 px along the aim")
+	_run_events(sim, 14)
+	_check(not sim.lights().any(func(l: Dictionary) -> bool: return int(l["radius"]) == 240), "and has not landed after 14 ticks")
+	var landed := _of(_run_events(sim, 1), "light")
+	_check(landed.size() == 1 and String(landed[0]["what"]) == "flare", "it lands on the 15th")
+	_check(sim.lights().any(func(l: Dictionary) -> bool: return int(l["radius"]) == 240), "lighting 240 px")
+	_eq([gob.state, gob.last_x >> 16], [Monster.ST_SEARCH, 220], "an idle goblin 103 px away walks to it")
+	_run_events(sim, 600)
+	_eq(sim.flares.size(), 0, "600 ticks later it is out")
+
+
+## Consumables (Consumables and Tools): the ration's 60-tick still meal, the draughts' stagger and
+## 900-tick refusal, the antidote, the bandage and the soul draught; the two buttons and a rummage.
+func _test_consumables() -> void:
+	var items: Array = [{"id": "small_draught", "count": 2, "button": 1}, {"id": "ration", "count": 2, "button": 2},
+			{"id": "antidote", "count": 1}, {"id": "bandage", "count": 1}, {"id": "soul_draught", "count": 1}]
+	var sim := _arena_sheets([_packed("vanguard_b1", items)], [{"x": 100, "y": 100}], [])
+	var d := sim.delvers[0]
+	d.stats["RST"] = 0
+	d.hp = d.max_hp - 100
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_1))
+	_eq(d.use_ticks, 30 - 10 / 10, "a small draught staggers 30 - PAIN / 10 = 29 ticks")
+	var x0 := d.x
+	for _k in 28:
+		sim.step(SimInput.pack(1, 0, 0, 0))
+	_eq([d.x, d.hp], [x0, d.max_hp - 100], "rooted, and nothing until the last tick")
+	sim.step(SimInput.neutral())
+	_eq(d.hp, d.max_hp - 55, "then, on the 29th, +45 HP")
+	sim.step(SimInput.neutral())
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_1))
+	var refused := _of(sim.events, "use_refused")
+	_check(not refused.is_empty() and String(refused[0]["why"]) == "draught_wait", "a second draught within 900 ticks is refused")
+	d.satiety = 700
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_2))
+	sim.hurt_delver(d, 3, Monster.spawn(91, "goblin", 0, 0, 1, "normal"))
+	_check(d.using == "" and d.satiety == 700, "damage breaks a meal")
+	d.hitstun_ticks = 0
+	d.steady_ticks = 0
+	sim.step(SimInput.neutral())
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_2))
+	_run_events(sim, 60)
+	_eq([d.satiety, d.held_count("ration")], [1000, 1], "a ration: 60 still ticks, +400 to at most 1,000")
+	# The rummage puts the next stack in pack order on the button: antidote after the ration.
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_2 | SimInput.SKILL_PAGE))
+	_run_events(sim, 60)
+	_eq(d.buttons[1], "antidote", "a 60-tick rummage moves the antidote onto button 2")
+	d.afflict("heavy_poison", 300, "x")
+	d.afflict("numb", 45, "x")
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_2))
+	_run_events(sim, 30)
+	_check(not d.st.has("numb") and not d.st.has("heavy_poison") and d.st.has("poison"), "the antidote ends Numb and turns heavy poison light")
+	d.st.clear("poison")             # its pulses would break the next rummage, as damage does
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_2 | SimInput.SKILL_PAGE))
+	_run_events(sim, 60)
+	_eq(d.buttons[1], "bandage", "the next rummage brings the bandage")
+	d.afflict("bleeding", 180, "x")
+	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_2))
+	_run_events(sim, 45)
+	_check(not d.st.has("bleeding"), "the bandage ends all bleeding")
+	var empty := _arena_sheets([_bare("striker_b1")], [{"x": 100, "y": 100}], [])
+	empty.step(SimInput.pack(0, 0, 0, SimInput.ITEM_1))
+	_eq(String(_of(empty.events, "use_refused")[0]["why"]), "none_left", "an empty button refuses")
+	var bad := _packed("striker_b1", [{"id": "torch", "count": 1, "button": 1}])
+	_check(not Sheet.check(bad).is_empty(), "a torch cannot sit on a button")
+
+
+## The dark rule (Light and Hunger): an attack from outside every light warns for at least 24 ticks
+## and glints; inside a lit room it warns as usual.
+func _test_dark_rule() -> void:
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1")], 0))
+	var edge: Dictionary = (sim.layout["rooms"] as Array).filter(func(r: Dictionary) -> bool: return String(r["zone"]) == "edge")[0]
+	var lit: Dictionary = (sim.layout["rooms"] as Array).filter(func(r: Dictionary) -> bool: return bool(r["lit"]))[0]
+	var d := sim.delvers[0]
+	d.x = (int(edge["x"]) + int(edge["w"]) / 2) << 16
+	d.y = (int(edge["y"]) + int(edge["h"]) / 2) << 16
+	var g := Monster.spawn(sim._next_id, "goblin", (d.x >> 16) + 60, d.y >> 16, 1, "normal")
+	sim._next_id += 1
+	sim.monsters.append(g)
+	sim.events.clear()
+	g.attack_index = 0
+	Ai._begin_windup(sim, g)
+	var glint := _of(sim.events, "glint")
+	_check(glint.size() == 1 and int(glint[0]["ticks"]) == 24, "in the dark outer edge a 12-tick jab glints and warns for 24")
+	_eq(int(_of(sim.events, "telegraph_start")[0]["ticks"]), 24, "its telegraph says 24")
+	var h := Monster.spawn(sim._next_id, "goblin", int(lit["x"]) + int(lit["w"]) / 2, int(lit["y"]) + int(lit["h"]) / 2, 1, "normal")
+	sim._next_id += 1
+	sim.monsters.append(h)
+	sim.events.clear()
+	h.attack_index = 0
+	Ai._begin_windup(sim, h)
+	_check(_of(sim.events, "glint").is_empty() and h.dark_extra == 0, "in a crystal-lit room it warns as usual")
+	d.torch_lit = true
+	sim.events.clear()
+	Ai._begin_windup(sim, g)
+	_check(_of(sim.events, "glint").is_empty(), "inside the delver's own torchlight there is no glint")
 
 
 func _test_taunt() -> void:
