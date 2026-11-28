@@ -2144,5 +2144,316 @@
     },
     "archetype": "warden",
     "traits": []
+  },
+  "rimefox": {
+    "number": 27,
+    "name": "Rimefox",
+    "grade": 7,
+    "family": "beasts",
+    "essence": "rimefox",
+    "behaviour": "ambusher",
+    "archetype": "ambusher",
+    "hp": 160,
+    "pr": 0,
+    "mr": 0,
+    "speed": 72,
+    "aggro": 40,
+    "leash": 192,
+    "hold": 20,
+    "hide_in": "always",
+    "hide_after": 0,
+    "struck_stagger": 10,
+    "radius": 6,
+    "opening": {
+      "id": "snowveil",
+      "hit": "heavy",
+      "intent": 0,
+      "windup": 18,
+      "active": 3,
+      "recovery": 30,
+      "shape": "line",
+      "length": 88,
+      "width": 12,
+      "damage": 60,
+      "type": "cold",
+      "rider": {
+        "status": "chill",
+        "ticks": 60
+      }
+    },
+    "attacks": [
+      {
+        "id": "fang",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "slashing",
+        "rider": {
+          "status": "chill",
+          "ticks": 45
+        }
+      },
+      {
+        "id": "fang",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "slashing",
+        "rider": {
+          "status": "chill",
+          "ticks": 45
+        }
+      },
+      {
+        "id": "snowveil_dash",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 18,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 88,
+        "width": 12,
+        "damage": 60,
+        "type": "cold",
+        "rider": {
+          "status": "chill",
+          "ticks": 60
+        }
+      }
+    ],
+    "traits": [
+      "rime"
+    ]
+  },
+  "grusk": {
+    "number": 28,
+    "name": "Grusk the Unthawed",
+    "grade": 8,
+    "family": "giants",
+    "essence": "troll",
+    "behaviour": "warden",
+    "wakes": "seal",
+    "hp": 3300,
+    "pr": 0,
+    "mr": 0,
+    "speed": 60,
+    "radius": 16,
+    "affinity": {
+      "slashing": 100,
+      "cold": 50,
+      "fire": 150
+    },
+    "hall": {
+      "x": 32,
+      "y": 16,
+      "w": 448,
+      "h": 320,
+      "centre": [
+        224,
+        160
+      ]
+    },
+    "phases": [
+      {
+        "from_pct": 100,
+        "cycle": 360,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 40,
+            "do": "club_sweep"
+          },
+          {
+            "at": 110,
+            "do": "rime_breath"
+          },
+          {
+            "at": 170,
+            "do": "smother"
+          },
+          {
+            "at": 270,
+            "do": "club_sweep"
+          },
+          {
+            "at": 310,
+            "do": "stalk"
+          }
+        ]
+      },
+      {
+        "from_pct": 60,
+        "cycle": 420,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 30,
+            "do": "club_sweep"
+          },
+          {
+            "at": 90,
+            "do": "floe_far"
+          },
+          {
+            "at": 160,
+            "do": "rime_breath"
+          },
+          {
+            "at": 230,
+            "do": "smother"
+          },
+          {
+            "at": 300,
+            "do": "floe_marked"
+          },
+          {
+            "at": 370,
+            "do": "club_sweep"
+          }
+        ]
+      },
+      {
+        "from_pct": 25,
+        "cycle": 480,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "deep_cold"
+          },
+          {
+            "at": 80,
+            "do": "club_sweep"
+          },
+          {
+            "at": 140,
+            "do": "smother"
+          },
+          {
+            "at": 220,
+            "do": "rime_breath"
+          },
+          {
+            "at": 290,
+            "do": "floe_marked"
+          },
+          {
+            "at": 370,
+            "do": "club_sweep"
+          },
+          {
+            "at": 420,
+            "do": "stalk"
+          }
+        ]
+      }
+    ],
+    "roar": {
+      "ticks": 60
+    },
+    "moves": {
+      "club_sweep": {
+        "kind": "cone",
+        "hit": "heavy",
+        "telegraph": 20,
+        "recovery": 20,
+        "range": 64,
+        "arc": 43,
+        "damage": 52,
+        "type": "blunt",
+        "knockback": 24,
+        "target": "nearest"
+      },
+      "rime_breath": {
+        "kind": "cone",
+        "hit": "heavy",
+        "telegraph": 30,
+        "recovery": 20,
+        "range": 112,
+        "arc": 21,
+        "damage": 52,
+        "type": "cold",
+        "target": "farthest",
+        "shadow": 1,
+        "rider": {
+          "status": "chill",
+          "ticks": 60
+        }
+      },
+      "smother": {
+        "kind": "smother",
+        "hit": "heavy",
+        "telegraph": 36,
+        "radius": 40,
+        "self_radius": 48,
+        "within": 96,
+        "damage": 52,
+        "type": "cold",
+        "splash": {
+          "inner": 40,
+          "outer": 72,
+          "damage": 16,
+          "type": "cold"
+        }
+      },
+      "floe_far": {
+        "kind": "floe",
+        "hit": "heavy",
+        "telegraph": 36,
+        "radius": 40,
+        "damage": 52,
+        "type": "blunt",
+        "target": "farthest"
+      },
+      "floe_marked": {
+        "kind": "floe",
+        "hit": "heavy",
+        "telegraph": 36,
+        "radius": 40,
+        "damage": 52,
+        "type": "blunt",
+        "target": "threat"
+      },
+      "deep_cold": {
+        "kind": "deep_cold",
+        "hit": "heavy",
+        "telegraph": 48,
+        "stacks": 450,
+        "heat_px": 64
+      },
+      "stalk": {
+        "kind": "stalk",
+        "target": "nearest"
+      }
+    },
+    "loot": {
+      "essence": 33,
+      "relic": {
+        "chance": 33
+      },
+      "riftkey": 66
+    },
+    "archetype": "warden",
+    "traits": [
+      "rimeblood"
+    ]
   }
 }
