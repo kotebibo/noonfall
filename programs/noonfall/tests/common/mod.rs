@@ -535,13 +535,33 @@ impl World {
         Instruction::new_with_bytes(
             noonfall::id(),
             &ix::ChooseClass { class, name, look }.data(),
-            noonfall::accounts::ChooseClass { owner: *owner, character: character_pda(asset) }.to_account_metas(None),
+            noonfall::accounts::ChooseClass { owner: *owner, character: character_pda(asset), config: self.config }
+                .to_account_metas(None),
         )
     }
 
     pub fn choose(&mut self, signer: &Keypair, asset: &Pubkey, class: u8, name: [u8; NAME_LEN], look: u8) -> Sent {
         let i = self.choose_ix(&signer.pubkey(), asset, class, name, look);
         self.send_as(i, signer)
+    }
+
+    pub fn set_max_class_as(&mut self, signer: &Keypair, max_class: u8) -> Sent {
+        let i = Instruction::new_with_bytes(
+            noonfall::id(),
+            &ix::SetMaxClass { max_class }.data(),
+            noonfall::accounts::SetMaxClass { authority: signer.pubkey(), config: self.config }.to_account_metas(None),
+        );
+        self.send_as(i, signer)
+    }
+
+    /// The authority moves the class gate (C6, CR-003).
+    pub fn set_max_class(&mut self, max_class: u8) -> Sent {
+        let authority = self.authority.insecure_clone();
+        self.set_max_class_as(&authority, max_class)
+    }
+
+    pub fn config_account(&self) -> Config {
+        self.account(&self.config)
     }
 
     pub fn train_ix(&self, owner: &Pubkey, asset: &Pubkey, spend: Vec<TrainPoint>) -> Instruction {

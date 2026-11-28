@@ -12,6 +12,7 @@ pub mod recommit_character;
 pub mod record_descent;
 pub mod reveal_character;
 pub mod roll_character;
+pub mod set_max_class;
 pub mod train;
 
 pub use abandon_descent::*;
@@ -28,4 +29,5 @@ pub use recommit_character::*;
 pub use record_descent::*;
 pub use reveal_character::*;
 pub use roll_character::*;
+pub use set_max_class::*;
 pub use train::*;

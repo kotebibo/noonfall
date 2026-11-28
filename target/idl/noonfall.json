@@ -183,7 +183,8 @@
     {
       "name": "choose_class",
       "docs": [
-        "The owner chooses the class (once), the name and the look of a dealt character."
+        "The owner chooses the class (once, 1 to `Config::max_class`), the name and the look of a",
+        "dealt character."
       ],
       "discriminator": [
         163,
@@ -223,6 +224,27 @@
                 "kind": "account",
                 "path": "character.asset",
                 "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "docs": [
+            "Holds the class gate, `max_class` (C6, CR-003)."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
               }
             ]
           }
@@ -1407,6 +1429,57 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "set_max_class",
+      "docs": [
+        "Sets the class gate: `choose_class` accepts 1 to `max_class` (3 to `MAX_CLASS`). The",
+        "authority's alone; milestone 1 plays 3 classes, milestone 2 raises it to 5."
+      ],
+      "discriminator": [
+        38,
+        79,
+        8,
+        252,
+        13,
+        214,
+        39,
+        137
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "max_class",
+          "type": "u8"
+        }
+      ]
     },
     {
       "name": "train",
@@ -2606,6 +2679,14 @@
           },
           {
             "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "max_class",
+            "docs": [
+              "The highest class `choose_class` accepts (C6, CR-003): 3 from `initialize`, raised to",
+              "`MAX_CLASS` by `set_max_class`. Appended after `bump` so the offsets above stay."
+            ],
             "type": "u8"
           }
         ]

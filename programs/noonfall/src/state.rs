@@ -8,6 +8,9 @@ use crate::{constants::*, error::NoonfallError};
 pub struct Config {
     pub authority: Pubkey,
     pub bump: u8,
+    /// The highest class `choose_class` accepts (C6, CR-003): 3 from `initialize`, raised to
+    /// `MAX_CLASS` by `set_max_class`. Appended after `bump` so the offsets above stay.
+    pub max_class: u8,
 }
 
 /// The prize pool of one sealed rift. Every member of every party stakes
