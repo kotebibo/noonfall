@@ -2,9 +2,9 @@
 id: T-129
 title: "The Stele's offerings in the city and the Bell record, and the free ladder and practice seeds for every band I rift"
 lane: net
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "alex+codex"
+claimed: 2026-11-28 19:24 UTC
 touches: [server/src/city/, server/src/net/, server/test/city/, server/test/net/]
 depends: [T-112, T-058, T-089]
 ---
