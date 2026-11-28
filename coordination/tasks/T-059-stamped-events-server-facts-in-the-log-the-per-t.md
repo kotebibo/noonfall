@@ -2,7 +2,7 @@
 id: T-059
 title: "Stamped events: server facts in the log, the per-tick salt and the warden-roll claim"
 lane: net
-status: in-progress
+status: review
 owner: "Konstantine+claude (loan for Alex)"
 claimed: 2026-11-28 02:58 UTC
 touches: [server/src/net/relay.ts, server/src/net/stamps.ts, server/src/net/nfl.ts, server/src/net/protocol.ts, game/net/lockstep_client.gd, game/net/protocol.gd, server/test/net/]
@@ -38,3 +38,4 @@ Done on net/M2-bell-alex-loan (loan for Alex): server/src/net/stamps.ts; the rel
 | Stamps | 3 B + payload each: 9 B a warden_roll, 5 B an absent mark |
 
 The salt adds 4 B to every frame (13 %) and nothing to the log. Real pilot logs sit between the held-3 and held-10 rows (the duo vector is 4 B a tick); gzip of real logs is still to be measured on T-061's retention.
+- 2026-11-28 03:06 UTC: PR from net/M2-bell-alex-loan (loan for Alex); Alex to review
