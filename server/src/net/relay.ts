@@ -30,11 +30,11 @@ import { bellTick, closeTick, gateClosed, gateOpen, nextBell } from "./bell.ts";
 import type { BellBook } from "./bells.ts";
 import type { Database } from "../db/db.ts";
 import type { ChainQueue } from "./chainQueue.ts";
-import { floorsBelow, riftByNumber } from "./content.ts";
+import { floorsBelow, riftByNumber, riftRelics } from "./content.ts";
 import { config } from "../config.ts";
 import { seam as currentSeam, type ChainSeam, type VoidRun } from "./descent.ts";
 import { encode, FLAG_BELL, FLAG_SALTED, FLAG_TETHERED, inputHash, MAX_TICKS, RECORD_SIZE, TICK_RATE, type NflLog } from "./nfl.ts";
-import { absentStamp, wardenRollStamp } from "./stamps.ts";
+import { absentStamp, relicPickStamp, wardenRollStamp } from "./stamps.ts";
 import { decodeClientFrame, encodeMessage, encodeTick, HASH_EVERY, parseClientMessage, ProtocolError } from "./protocol.ts";
 import type { ClientMessage, Outcome, ServerMessage, StartMessage, StartParty } from "./protocol.ts";
 import { lobbyBell, lobbyPlayers, Rooms, type Player, type Room } from "./rooms.ts";
@@ -211,6 +211,8 @@ export class Relay {
   #clock: Clock;
   #wall: WallClock;
   #bells?: BellBook;
+  /** The registry's mask of a rift's capped relics for relic_pick (C13 M3); 0 without a registry. */
+  #relicMask: (rift: number) => number;
   #store: RunStore;
   #onEnd: (run: FinishedRun) => void;
   #seam: () => ChainSeam;
@@ -223,10 +225,11 @@ export class Relay {
   /** "code:bell" of every post the gate has started once: a refused one is left to its host. */
   #gateTried = new Set<string>();
 
-  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; wall?: WallClock; bells?: BellBook; seam?: ChainSeam | (() => ChainSeam); chain?: ChainQueue; db?: Database }) {
+  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; wall?: WallClock; bells?: BellBook; seam?: ChainSeam | (() => ChainSeam); chain?: ChainQueue; db?: Database; relicMask?: (rift: number) => number }) {
     this.#clock = options.clock ?? realClock;
     this.#wall = options.wall ?? Date.now;
     this.#bells = options.bells;
+    this.#relicMask = options.relicMask ?? (() => 0);
     this.#store = options.store;
     this.#onEnd = options.onEnd;
     this.#chain = options.chain;
@@ -412,6 +415,11 @@ export class Relay {
         if (run.claimed.has(key)) break;
         run.claimed.add(key);
         run.pendingStamps.push(wardenRollStamp(run.bellSeed, message.rift, message.opening, run.slots[0].player.character));
+        // C13 M3: a relic that drops is picked right after, once the rift lists its relics (T-085).
+        if (riftRelics(message.rift)) {
+          const pick = relicPickStamp(run.bellSeed, message.rift, message.opening, run.slots[0].player.character, this.#relicMask(message.rift));
+          if (pick) run.pendingStamps.push(pick);
+        }
         run.wardenClaims.push({ slot: player.slot, rift: message.rift, opening: message.opening, seen: message.tick, stamped: run.tick + 1 });
         break;
       }

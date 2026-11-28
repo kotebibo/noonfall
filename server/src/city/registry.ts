@@ -135,6 +135,20 @@ export class Registry {
     return this.get(key)!;
   }
 
+  /** A new find's provisional key replaced by its asset address once the chain names it (ItemMinted, ItemOwed). */
+  rekey(from: string, to: string): void {
+    if (this.get(to)) return;
+    this.#db.prepare("UPDATE registry SET key = ? WHERE key = ?").run(to, from);
+    this.#db.prepare("UPDATE registry_history SET key = ? WHERE key = ?").run(to, from);
+  }
+
+  /** Adds fields to a row's origin (the record that found it: descent and place, C10). */
+  setOrigin(key: string, fields: Record<string, unknown>): void {
+    const row = this.get(key);
+    if (!row) return;
+    this.#db.prepare("UPDATE registry SET origin = ? WHERE key = ?").run(JSON.stringify({ ...row.origin, ...fields }), key);
+  }
+
   #history(key: string, change: string, wear: number, repairs: number, state: string, ref: string): void {
     this.#db.prepare("INSERT INTO registry_history (key, change, wear, repairs, state, ref, ts) VALUES (?, ?, ?, ?, ?, ?, ?)").run(key, change, wear, repairs, state, ref, this.#now());
   }

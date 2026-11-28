@@ -12,6 +12,7 @@ import { City, setCity, unsetCity } from "./city/city.ts";
 import { isCityPath } from "./city/http.ts";
 import { Ledger } from "./city/ledger.ts";
 import { installBank } from "./city/bank.ts";
+import { installItems } from "./city/forge.ts";
 import { installShops } from "./city/shops.ts";
 import { backup, ship } from "./db/backup.ts";
 import { openDatabase, type Database } from "./db/db.ts";
@@ -187,7 +188,9 @@ export function createApp(options: AppOptions = {}): App {
   const ledger = new Ledger(db, wall);
   // The city's services, writing through the ledger (C14, C15 to C19).
   const city = new City({ db, ledger, wall, readBody });
+  // Each installs its settlement step; their order is C15's: drop and board, goods, items, then deaths.
   installShops(city);
+  installItems(city);
   installBank(city);
   setCity(city);
   // The pools' anti-bot checks and flags (T-064).
@@ -211,6 +214,7 @@ export function createApp(options: AppOptions = {}): App {
     chain: chainQueue,
     wall,
     bells: config.seedSecret ? bells : undefined,
+    relicMask: (rift) => city.items?.relicMask(rift) ?? 0,
     onEnd: (run) => void verifier.enqueue(run),
   });
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);

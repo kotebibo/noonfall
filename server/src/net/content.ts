@@ -111,3 +111,11 @@ export function floorsBelow(n: number): number[] {
   }
   return out;
 }
+
+/** True when a rift lists its relics (rifts.json `relics`, C7 M3, T-085): its warden's relic is picked by stamp. */
+export function riftRelics(number: number): boolean {
+  for (const rift of Object.values(table("rifts"))) {
+    if (Number(rift.number) === number) return Array.isArray(rift.relics) && rift.relics.length > 0;
+  }
+  return false;
+}

@@ -39,7 +39,7 @@ function bank(asset: string, goods: Held[]) {
 
 let runs = 0;
 /** A Bell descent of one delver, settled; `alive` false kills it. */
-function descend(asset: string, alive: boolean, extra: Record<string, unknown> = {}): SettleRun {
+async function descend(asset: string, alive: boolean, extra: Record<string, unknown> = {}): Promise<SettleRun> {
   const run: SettleRun = {
     runId: `run-${++runs}`,
     status: "verified",
@@ -49,7 +49,7 @@ function descend(asset: string, alive: boolean, extra: Record<string, unknown> =
     sheets: [{ asset, name: asset.toUpperCase(), race: t.characters.get(asset)!.race, class: "vanguard" }] as never,
     delvers: [{ slot: 0, asset, alive, shards: 0, goods: [], death: alive ? null : { tick: 4512, cause: "hoarfang" }, ...extra }],
   };
-  t.app.city.settleRun(run);
+  await t.app.city.settleRun(run);
   if (!alive) t.characters.set(asset, character(asset, t.characters.get(asset)!.owner, { state: "dead" }));
   return run;
 }
@@ -102,7 +102,7 @@ test("C19's sealed vault: 5,000 shards and goods at 95,000 owe 30,000; the heir'
   // Goods at 95,000 at assay: a grand draught (60,000), two great (15,000 each) and two medium (2,500 each).
   const goods: Held[] = [{ id: "grand_draught", count: 1 }, { id: "great_draught", count: 2 }, { id: "medium_draught", count: 2 }];
   bank("brannoc", goods);
-  descend("brannoc", false);
+  await descend("brannoc", false);
   const estate = t.app.city.bank!.estates.get("brannoc")!;
   assert.deepEqual([estate.state, estate.assayed, estate.duty, estate.owed, estate.heir], ["sealed", 100_000, 30_000, 25_000, null]);
   assert.equal(t.app.ledger.balance("brannoc").balance, 0, "every shard went to the duty");
@@ -128,7 +128,7 @@ test("C19's open vault: 40,000 shards and goods at 60,000 pay 30,000 and pass 10
   await seen("rich", "w-rich", { heir: "w-other" });
   fund("rich", 40_000);
   bank("rich", [{ id: "grand_draught", count: 1 }]);
-  descend("rich", false);
+  await descend("rich", false);
   const estate = t.app.city.bank!.estates.get("rich")!;
   assert.deepEqual([estate.state, estate.duty, estate.heir], ["open", 30_000, "heir-living"]);
   assert.equal(t.app.ledger.balance("rich").balance, 0);
@@ -141,7 +141,7 @@ test("C19's open vault: 40,000 shards and goods at 60,000 pay 30,000 and pass 10
 test("C19's shards alone: 4,321 pay 1,297 and 3,024 wait for the heir's next character", async () => {
   await seen("small", "w-small");
   fund("small", 4321);
-  descend("small", false);
+  await descend("small", false);
   assert.equal(t.app.city.bank!.estates.get("small")!.state, "waiting");
   assert.equal(t.app.ledger.balance("small").balance, 3024, "kept for the heir");
   await seen("small-ii", "w-small");
@@ -154,15 +154,15 @@ test("a sealed vault still sealed at the heir's character's 12th entered Bell is
   await seen("doomed", "w-forfeit");
   const piece = t.app.city.registry.add({ asset: false, kind: "equipment", id: "head", pattern: "mail", tier: 1, number: 41, wear: 300, durability: 300, state: "vault", character: "doomed", wallet: "w-forfeit", extra: {}, origin: {} }, "test");
   bank("doomed", [{ ref: piece.key }, { id: "grand_draught", count: 1 }]);
-  descend("doomed", false);
+  await descend("doomed", false);
   assert.equal(t.app.city.bank!.estates.get("doomed")!.state, "sealed");
   await seen("doomed-ii", "w-forfeit");
   const heir = t.app.city.store.get("doomed-ii")!;
   heir.bells = 10;
   t.app.city.store.save(heir);
-  descend("doomed-ii", true);
+  await descend("doomed-ii", true);
   assert.equal(t.app.city.bank!.estates.get("doomed")!.state, "sealed", "11 Bells: still waiting");
-  descend("doomed-ii", true);
+  await descend("doomed-ii", true);
   assert.equal(t.app.city.store.get("doomed-ii")!.bells, 12);
   assert.equal(t.app.city.bank!.estates.get("doomed")!.state, "forfeit");
   assert.equal(t.app.city.registry.get(piece.key)!.state, "lost");
@@ -173,7 +173,7 @@ test("the Guild's finds: Keep pays 10% of assay, Return earns 2% and waits for t
   await seen("fallen", "w-fallen");
   await seen("mate", "w-mate");
   fund("mate", 1000);
-  descend("fallen", false);
+  await descend("fallen", false);
   const make = () => t.app.city.registry.add({ asset: false, kind: "equipment", id: "body", pattern: "mail", tier: 2, number: 40, wear: 200, durability: 400, state: "pack", character: "fallen", wallet: "w-fallen", extra: {}, origin: {} }, "test");
   const bank = t.app.city.bank!;
   // Assay of a tier-2 mail body: 3 × 600 ÷ 2 = 900; Keep 90, bounty 18.
@@ -193,7 +193,7 @@ test("the Guild's finds: Keep pays 10% of assay, Return earns 2% and waits for t
   assert.equal((await post(t, `/api/characters/mate/finds/${heirloom}`, { keep: true }, "w-mate")).body.error, "held");
   assert.equal((await post(t, `/api/characters/mate/finds/${kept}`, { keep: false }, "w-mate")).body.error, "unknown", "chosen once");
   // The finder's next descent returns what it did not choose.
-  descend("mate", true);
+  await descend("mate", true);
   assert.equal(bank.find(heirloom)!.state, "returned");
   assert.equal(bank.find(unchosen)!.state, "returned");
   // The dead one's heir redeems a returned good at 10% of its assay.
@@ -211,7 +211,7 @@ test("Keep of an item asset: the duty, then release_item; a failed release rever
   await seen("ghost", "w-ghost");
   await seen("taker", "w-taker");
   fund("taker", 50_000);
-  descend("ghost", false);
+  await descend("ghost", false);
   const ring = t.app.city.registry.add({ key: "RingAsset111", asset: true, kind: "relic", id: "rimeseal_ring", pattern: null, tier: 4, number: 9311, wear: 60, durability: 80, state: "guild", character: null, wallet: "w-ghost", extra: {}, origin: {} }, "test");
   const id = t.app.city.bank!.hold({ dead: "ghost", finder: "taker", finderWallet: "w-taker", item: ring.key, isAsset: true, runId: "r-g" });
   release = async () => {

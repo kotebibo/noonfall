@@ -194,7 +194,7 @@ export interface VerifyOptions {
    * pack, the registry, the Tithe and the deaths. It returns the item actions onRunVerified
    * writes. Without it only the drop is credited (T-063).
    */
-  settle?: (run: SettleRun) => ItemActions;
+  settle?: (run: SettleRun) => ItemActions | Promise<ItemActions>;
 }
 
 /** The Bell seed of a Bell descent, from the server's secret (C12), as 64 hex; undefined for a rift run. */
@@ -359,7 +359,7 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
   // to be judged again. Its item actions ride on the outbox to onRunVerified (C16).
   if (!finished.practice) {
     if (options.settle) {
-      const actions = options.settle({ runId: finished.id, status, bell: finished.bell ?? 0, rift: finished.rift, poolId: finished.poolId, players: finished.players, sheets: finished.sheets, delvers, items });
+      const actions = await options.settle({ runId: finished.id, status, bell: finished.bell ?? 0, rift: finished.rift, poolId: finished.poolId, players: finished.players, sheets: finished.sheets, delvers, items });
       if (outbox && Object.keys(actions).length) outbox.run.actions = actions;
     } else options.ledger?.creditDrops(finished.id, delvers);
   }

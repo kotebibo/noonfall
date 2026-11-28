@@ -24,6 +24,11 @@ function table(name: string): Table {
   return loaded;
 }
 
+/** A content file by name, as the city reads it ({} when absent). */
+export function data(name: string): Table {
+  return table(name);
+}
+
 /** Forgets the files read, so a test can point config.gameDir somewhere else. */
 export function clearCatalog(): void {
   cache.clear();

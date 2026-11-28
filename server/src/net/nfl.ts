@@ -41,8 +41,10 @@ const FLAGS_KNOWN = FLAG_BELL | FLAG_TETHERED | FLAG_SALTED;
 export const STAMP_SALT = 1;
 export const STAMP_WARDEN_ROLL = 2;
 export const STAMP_ABSENT = 3;
+/** C13 M3: the relic pick, stamped right after a warden_roll whose relic draw is below 33. */
+export const STAMP_RELIC_PICK = 4;
 /** The kinds that may be written into a log's body or carried in a TICK frame's list, and their payload sizes. */
-export const WRITTEN_STAMPS: Readonly<Record<number, number>> = { [STAMP_WARDEN_ROLL]: 6, [STAMP_ABSENT]: 2 };
+export const WRITTEN_STAMPS: Readonly<Record<number, number>> = { [STAMP_WARDEN_ROLL]: 6, [STAMP_ABSENT]: 2, [STAMP_RELIC_PICK]: 6 };
 const U32_MAX = 0xffffffff;
 
 export interface NflLog {

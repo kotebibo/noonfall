@@ -211,8 +211,8 @@ test("at the verdict: drop, then board for the Bell (Barbarians 125%, Dragonkin 
     { slot: 2, asset: `d2-${id}`, alive: true, shards: 300, goods: [{ id: "torch", count: 1 }] },
     { slot: 3, asset: `d3-${id}`, alive: false, shards: 0, goods: [] },
   ];
-  run(id, delvers, ["dwarf", "barbarian", "dragonkin", "human"]);
-  run(id, delvers, ["dwarf", "barbarian", "dragonkin", "human"]);
+  await run(id, delvers, ["dwarf", "barbarian", "dragonkin", "human"]);
+  await run(id, delvers, ["dwarf", "barbarian", "dragonkin", "human"]);
   assert.equal(t.app.ledger.balance(`d0-${id}`).balance, 3810);
   assert.equal(t.app.ledger.balance(`d1-${id}`).balance, 3710);
   assert.equal(t.app.ledger.balance(`d2-${id}`).balance, 0, "board takes what is there and forgives the rest");

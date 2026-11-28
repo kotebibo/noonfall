@@ -7,8 +7,11 @@
 //
 // The relay stamps facts, never outcomes: a draw from the committed seed or its own observation.
 
-import { STAMP_ABSENT, STAMP_SALT, STAMP_WARDEN_ROLL, stampRecord } from "./nfl.ts";
-import { wardenDraws } from "./seeds.ts";
+import { STAMP_ABSENT, STAMP_RELIC_PICK, STAMP_SALT, STAMP_WARDEN_ROLL, stampRecord } from "./nfl.ts";
+import { relicPick, wardenDraws } from "./seeds.ts";
+
+/** A warden's relic drops below this draw (C13). */
+export const RELIC_BELOW = 33;
 
 /** The `salt` record of a tick (kind 1): what Sim.step receives first in a salted tick. */
 export function saltStamp(salt: Uint8Array): Buffer {
@@ -28,6 +31,20 @@ export function wardenRollStamp(bellSeed: Uint8Array, rift: number, opening: num
   payload[4] = relic;
   payload[5] = riftkey;
   return stampRecord(STAMP_WARDEN_ROLL, payload);
+}
+
+/**
+ * The `relic_pick` of a warden_roll whose relic draw is below 33 (C13 M3): the pick from the
+ * same warden draws, then the mask of the rift's capped relics (the registry's weekly counts;
+ * 0 in M3, since every list holds only four-digit relics). Undefined when the relic does not drop.
+ */
+export function relicPickStamp(bellSeed: Uint8Array, rift: number, opening: number, partyId: string, mask: number): Buffer | undefined {
+  const [, relic] = wardenDraws(bellSeed, rift, opening, partyId);
+  if (relic >= RELIC_BELOW) return undefined;
+  const payload = Buffer.alloc(6);
+  payload.writeUInt32LE(relicPick(bellSeed, rift, opening, partyId), 0);
+  payload.writeUInt16LE(mask & 0xffff, 4);
+  return stampRecord(STAMP_RELIC_PICK, payload);
 }
 
 /** The `absent` mark of a slot (C13): 1 when it crosses 90 silent ticks, 0 when it sends again. */

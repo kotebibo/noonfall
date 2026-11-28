@@ -16,6 +16,7 @@ import { LEVER_ORDER, LEVERS_PULLED, modified, priceAt } from "./prices.ts";
 import { Registry, rowView } from "./registry.ts";
 import { CityStore, keyOf, type CityRow } from "./state.ts";
 import type { Bank } from "./bank.ts";
+import type { Items } from "./items.ts";
 
 export interface CityOptions {
   db: Database;
@@ -81,6 +82,10 @@ export class City {
   #parts: StatePart[] = [];
   /** The bank (T-090), once installed. */
   bank?: Bank;
+  /** The registry's service (T-093), once installed. */
+  items?: Items;
+  /** The market's share of the chain's item events (C17), once installed. */
+  onItemEvent?: (e: { kind: string; asset: string; [k: string]: unknown }) => void;
   #after: (() => Promise<void>)[] = [];
   /** A kind's last 20 sales and the board's lowest asks, for the Assay House's search (C15, C17); the market sets it. */
   searchOf: (id: string) => { sales: unknown[]; asks: unknown[] } = () => ({ sales: [], asks: [] });
@@ -272,7 +277,10 @@ export class City {
    * onRunVerified: the ledger's drop, each living delver's board and goods, then each later step.
    * Once per run: a verdict judged again settles nothing more and returns the same actions.
    */
-  settleRun(run: SettleRun): ItemActions {
+  async settleRun(run: SettleRun): Promise<ItemActions> {
+    // The purses of the holders' wallets are read first (an async chain read); the settlement
+    // itself is one transaction.
+    if (this.items && !this.db.prepare("SELECT 1 FROM city_settled WHERE run_id = ?").get(run.runId)) await this.items.readPurses(run);
     const actions = this.#settle(run);
     this.#runAfter();
     return actions;
@@ -378,6 +386,13 @@ export async function onCharacterDied(asset: string, cause: string, signature: s
   }
   const view = await cityHooks().character(asset).catch(() => null);
   c.bank.estates.death(asset, cause, { inCity: true, signature, row, name: view?.name });
+}
+
+/** C5 M3 seam, called by the indexer (T-095, T-097): ItemMinted, ItemOwed, ItemListed, ItemSold, ItemDelisted, ItemReleased and ItemBurnt. */
+export function onItemEvent(event: { kind: string; asset: string; [k: string]: unknown }): void {
+  const c = city();
+  if (!c.items) throw new CityError(503, "unavailable", "the registry is not running");
+  c.items.event(event);
 }
 
 /** Forgets the city if it is this one (an app that closes). */
