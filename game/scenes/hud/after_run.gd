@@ -235,6 +235,11 @@ func _party_row(d: Delver, r: Dictionary) -> Control:
 		var death: Dictionary = r.get("death", {}) if r.get("death") is Dictionary else {}
 		var cause := String(Content.monster(String(death.get("cause", ""))).get("name", death.get("cause", "?")))
 		line.add_child(UiKit.label("FELL TO %s AT TICK %d" % [cause.to_upper(), int(death.get("tick", 0))], UiKit.SIGNAL, true))
+		if d.slot == _local and not _last_hit.is_empty() and _driver != null and _driver.sim != null:
+			# The fair-death line (Death and Inheritance): the last hit, from what health, with what warning.
+			var why := Hud.death_lines(_driver.sim, death, _last_hit, _telegraph_at)
+			var said := UiKit.label("  /  ".join(why), UiKit.RIME, true)
+			v.add_child(said)
 	# The haul (C11 as amended for M2, T-077): Noonshards carried out; the dead's are lost.
 	if r.has("shards"):
 		var shards := int(r.get("shards", 0))
