@@ -96,7 +96,7 @@ static func _bell_run(out_dir: String) -> Dictionary:
 	var party_id := String(sheets[0]["asset"])
 	var offset := 21600 - 900
 	var cfg := {"seed": Seeds.floor_seed(bs, 1), "party_seed": Seeds.party_seed(bs, party_id), "floor": 1, "bell": EXAMPLE_BELL,
-			"bell_offset": offset, "tether": true, "rift_cooldown": 0, "party": party}
+			"bell_offset": offset, "tether": true, "rift_cooldown": 0, "next_seeds": [Seeds.floor_seed(bs, 2)], "party": party}
 	var sim := Sim.create(cfg)
 	var log := Nfl.new()
 	log.version = 2

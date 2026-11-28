@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "8e8f80292d23696a1ac444554b63e2421b8b2c370cb77a545bab2298d89145bb"
+const GOLDEN_HASH := "4fee57aba0abfbbfb43276802ba6250cfb75a359f1cf5e99431374cf244d8d09"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -3143,7 +3143,8 @@ static func _bell_config(sheets: Array, offset: int, cooldown: int = 0) -> Dicti
 	for slot in sheets.size():
 		party.append({"slot": slot, "sheet": sheets[slot]})
 	return {"seed": Seeds.floor_seed(bs, 1), "party_seed": Seeds.party_seed(bs, String(sheets[0]["asset"])), "floor": 1,
-			"bell": EXAMPLE_BELL, "bell_offset": offset, "tether": true, "rift_cooldown": cooldown, "party": party}
+			"bell": EXAMPLE_BELL, "bell_offset": offset, "tether": true, "rift_cooldown": cooldown,
+			"next_seeds": [Seeds.floor_seed(bs, 2)], "party": party}
 
 
 ## C1's Bell config: exactly one of rift and floor, all six Bell keys, an offset before the close.
@@ -3390,8 +3391,8 @@ func _test_floor_whole() -> void:
 		var cells := {}
 		for r: Dictionary in built["rooms"]:
 			var key := "%d,%d" % [int(r["cell"][0]), int(r["cell"][1])]
-			counts_ok = counts_ok and not cells.has(key) and int(r["cell"][0]) >= 0 and int(r["cell"][0]) < Floorgen.COLS \
-					and int(r["cell"][1]) >= 0 and int(r["cell"][1]) < Floorgen.ROWS
+			counts_ok = counts_ok and not cells.has(key) and int(r["cell"][0]) >= 0 and int(r["cell"][0]) < int(built["cols"]) \
+					and int(r["cell"][1]) >= 0 and int(r["cell"][1]) < int(built["rows"])
 			cells[key] = true
 		for z: String in Floorgen.ZONES:
 			var nz := (zones[z]["rooms"] as Array).size()
@@ -4504,6 +4505,139 @@ func _test_dark_rule() -> void:
 	sim.events.clear()
 	Ai._begin_windup(sim, g)
 	_check(_of(sim.events, "glint").is_empty(), "inside the delver's own torchlight there is no glint")
+
+
+## A move record that walks `d` one path step towards (gx, gy) (16.16), for scripted walks.
+static func _walk_dir(sim: Sim, d: Delver, gx: int, gy: int) -> int:
+	var path := sim.grid.find_path(Grid.tile_of(d.x), Grid.tile_of(d.y), Grid.tile_of(gx), Grid.tile_of(gy))
+	var tx := gx
+	var ty := gy
+	if not path.is_empty():
+		var c := sim.grid.centre(path[mini(1, path.size() - 1)])
+		tx = c[0]
+		ty = c[1]
+	return ((Geo.heading(d.x, d.y, tx, ty) + 8) / 16) % 16 + 1
+
+
+## Portals (Noonfall and Extraction, C12 M3): Floor 1's portal opens when every living member stands
+## in its 48 px ring for 90 ticks without a break; the party descends whole to Floor 2, the next close
+## tick holds, and the first opening pays +2 XP once per character.
+func _test_descent() -> void:
+	var opened := _bare("striker_b1")
+	opened["asset"] = "has_opened_it"
+	opened["portals"] = [1]
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1"), opened], 0))
+	var px := int(sim.layout["portal"]["x"]) << 16
+	var py := int(sim.layout["portal"]["y"]) << 16
+	for d in sim.delvers:
+		d.x = px
+		d.y = py
+	_run_events(sim, 45)
+	sim.delvers[1].x = px + (80 << 16)
+	_run_events(sim, 1)
+	_eq(sim.ring_ticks, 0, "one member stepping out breaks the ring")
+	sim.delvers[1].x = px
+	var xp0 := sim.delvers[0].xp
+	var xp1 := sim.delvers[1].xp
+	var events := _run_events(sim, 90)
+	var ring := _of(events, "portal_ring")
+	var down := _of(events, "descend")
+	_check(ring.size() == 1 and int(ring[0]["ticks"]) == 90, "the ring holds for 90 ticks")
+	_check(down.size() == 1 and int(down[0]["floor"]) == 2 and int(down[0]["close_tick"]) == 28800, "then the party descends to Floor 2, which closes at 28,800")
+	_eq([sim.floor, sim.close_tick, sim.next_close_tick], [2, 28800, 0], "the views follow the new floor")
+	_eq([sim.delvers[0].xp - xp0, sim.delvers[1].xp - xp1], [2, 0], "+2 XP for a first opening; none for a character who opened it before")
+	_eq(sim.result()["delvers"][0]["portals"], [1], "and C11 portals reports it")
+	_eq((sim.layout["rooms"] as Array).size(), 21, "Floor 2: four regions of 5 glades and the crossroads")
+	_check((sim.layout["rooms"] as Array).all(func(r: Dictionary) -> bool: return not bool(r["lit"])), "and no light")
+	var spread := 0
+	for a in sim.delvers:
+		for b in sim.delvers:
+			spread = maxi(spread, Geo.dist2_px(a.x, a.y, b.x, b.y))
+	_check(spread <= 48 * 48, "the party arrives together")
+	var arrival := -1
+	for r: Dictionary in sim.layout["rooms"]:
+		if (sim.delvers[0].x >> 16) >= int(r["x"]) and (sim.delvers[0].x >> 16) < int(r["x"]) + int(r["w"]) and (sim.delvers[0].y >> 16) >= int(r["y"]) and (sim.delvers[0].y >> 16) < int(r["y"]) + int(r["h"]):
+			arrival = int(r["id"])
+	_check(arrival >= 0 and String(sim.layout["rooms"][arrival]["zone"]) != String(sim.layout["portal"]["zone"]), "in the outer glade of a region that does not hold the next portal")
+	_check((sim.layout["rooms"] as Array).all(func(r: Dictionary) -> bool: return int(r["star"]) >= 0 and int(r["star"]) < 8), "every glade's star pool faces the portal")
+	_eq(_of(_run_events(sim, 10), "descend").size(), 0, "Floor 2's own portal is shut")
+
+
+## Floor 2's rose (Floor 2 - The False Sky): the flood-fill guard on 1,000 seeds, 5-tile passes, and
+## the Sump's bog (-30% speed, a dodge roll covers half its distance).
+func _test_floor_two() -> void:
+	var f := Content.floor_by_number(2)
+	var bad := 0
+	var cross := 0
+	for k in 1000:
+		var built := Floorgen.build(f, _sha(["false sky", str(k)]))
+		var rects: Array = []
+		for r: Dictionary in built["rooms"]:
+			rects.append([int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])])
+		var n := rects.size()
+		for c: Array in built["corridors"]:
+			rects.append(c)
+			for q in n:
+				if _overlap(c, rects[q]):
+					cross += 1
+		var reach := _rect_reach(rects, 0)
+		var sizes_ok: bool = n == 21 and (built["rooms"] as Array).all(func(r: Dictionary) -> bool:
+			return int(r["w"]) >= 28 and int(r["w"]) <= 40 and int(r["h"]) >= 16 and int(r["h"]) <= 24)
+		if reach.size() != rects.size() or not sizes_ok:
+			bad += 1
+	_eq([bad, cross], [0, 0], "1,000 Floor 2s: 21 glades of 28 to 40 by 16 to 24, all reachable, no pass through a glade")
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1")], 0))
+	var px := int(sim.layout["portal"]["x"]) << 16
+	var py := int(sim.layout["portal"]["y"]) << 16
+	sim.delvers[0].x = px
+	sim.delvers[0].y = py
+	_run_events(sim, 91)
+	_eq(sim.floor, 2, "on Floor 2")
+	var bogs: Array = sim.layout["bogs"]
+	_eq(bogs.size(), 5, "each of the Sump's five glades has a bog")
+	var d := sim.delvers[0]
+	var b: Array = bogs[0]
+	d.x = ((int(b[0]) + 1) * 16 + 8) << 16
+	d.y = ((int(b[1]) + 1) * 16 + 8) << 16
+	var y0 := d.y
+	sim.step(SimInput.pack(5, 64, 0, 0))
+	_eq(d.y - y0, ((d.speed * 70 / 100) << 16) / Fx.TICKS, "on a bog a delver walks at 70%")
+
+
+## The re-run of a two-floor log matches: a walker crosses Floor 1 to its portal and descends.
+func _test_two_floor_resim() -> void:
+	var sheets: Array = [_bare("vanguard_b1")]
+	var cfg := _bell_config(sheets, 0)
+	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
+	var live := Sim.create(cfg)
+	var log := Nfl.new()
+	log.version = 2
+	log.sim_version = Sim.SIM_VERSION
+	log.players = 1
+	log.seed = cfg["seed"]
+	log.rift = 1
+	log.flags = Nfl.FLAG_BELL | Nfl.FLAG_TETHERED
+	log.bell = EXAMPLE_BELL
+	log.party_seed = cfg["party_seed"]
+	log.sheet_hashes = live.sheet_hashes()
+	var gx := int(live.layout["portal"]["x"]) << 16
+	var gy := int(live.layout["portal"]["y"]) << 16
+	var d := live.delvers[0]
+	var down := -1
+	for t in 1200:
+		var mv := 0
+		if live.floor == 1 and Geo.dist2_px(d.x, d.y, gx, gy) > 20 * 20:
+			mv = _walk_dir(live, d, gx, gy)
+		var row := SimInput.pack(mv, 0, 0, 0)
+		log.add_row(row)
+		live.step(row)
+		if down < 0 and live.floor == 2:
+			down = t
+	_check(down > 0 and d.alive(), "the walker reaches the portal and descends (tick %d)" % down)
+	var res := Resim.replay(Nfl.from_bytes(log.to_bytes()), sheets, bs)
+	_check(not res.has("error"), "the two-floor log replays: %s" % str(res.get("error", "")))
+	_eq(String(res.get("stateHash", "")), live.state_hash().hex_encode(), "to the live run's state hash, Floor 2 and all")
+	_eq(int(res.get("floor", 0)), 2, "and reports the deepest floor reached")
 
 
 func _test_taunt() -> void:
