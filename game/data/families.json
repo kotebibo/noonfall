@@ -78,7 +78,7 @@
       "poison": 50
     },
     "traits": [
-      "heat_sight"
+      "sees_heat"
     ]
   },
   "giants": {

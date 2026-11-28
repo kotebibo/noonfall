@@ -146,6 +146,8 @@ var cloaked: bool = false        # the unseen time is a Stonecloak: moving or da
 var cloak_opener: bool = false   # and the attack that ends it is a critical hit
 var opener: bool = false         # the attack under way broke a cloak: its hits are critical
 var still_ticks: int = 0         # ticks without moving (Tremor Sense)
+var heat_until: int = 0          # Heat Sight shows warm creatures until this tick
+var last_target: int = -1        # the monster this delver last damaged (a summon's target)
 var dash_dir: int = 0            # Lunge and Glacier Charge
 var dash_from_x: int = 0
 var dash_from_y: int = 0
@@ -501,6 +503,8 @@ func write_state(w: StateWriter) -> void:
 	w.b(cloak_opener)
 	w.b(opener)
 	w.i(still_ticks)
+	w.i(heat_until)
+	w.i(last_target)
 	w.i(dash_dir)
 	w.i(dash_from_x)
 	w.i(dash_from_y)
@@ -581,7 +585,12 @@ func slowed(speed_px_s: int, extra: int = 0) -> int:
 
 ## Armour after Corroded stacks (Family - Aberrations): PR minus 2 a stack, never below 0.
 func armour_pr() -> int:
-	return maxi(0, stat("PR") - st.count("corroded") * int(Status.row("corroded").get("pr_minus", 2)))
+	var pr := maxi(0, stat("PR") - st.count("corroded") * int(Status.row("corroded").get("pr_minus", 2)))
+	if st.has("warded"):
+		# The Orc Shaman Essence's Warding Chant: PR x 3, at least +15, never above 100.
+		var w := Status.row("warded")
+		pr = mini(int(w.get("pr_cap", 100)), maxi(pr * int(w.get("pr_mult", 3)), pr + int(w.get("pr_min_gain", 15))))
+	return pr
 
 
 ## This delver's C11 descent result at the end of the run.

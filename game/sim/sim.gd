@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 25          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards)
+const SIM_VERSION := 26          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -62,6 +62,7 @@ var zones: Array[Dictionary] = []     # ground zones: {id, x, y, radius, until, 
 var traps: Array[Trap] = []           # a Bell floor's traps (Hazards, traps.json)
 var shards: Array[Shard] = []         # noonshards on the ground
 var flares: Array[Dictionary] = []    # thrown flares: {id, slot, x, y, lands, until}
+var summons: Array[Dictionary] = []   # delvers' summons: {id, owner, kind, x, y, hp, until, next, speed, damage, every, reach}
 var shard_rest: int = 0               # the party remainder of the split (Loot Rules)
 # open rifts in a Bell descent (Rift Rules, C1, C12, C13)
 var opening: Dictionary = {}          # the floor's scheduled opening: {rift, number, quake (Bell tick), x, y}, or {}
@@ -901,6 +902,111 @@ func _fire_trap(t: Trap, band: int) -> void:
 					add_curse(d, int(t.def.get("curse", 3)))
 
 
+## Spirit Drum (Orc Shaman Essence): stamina comes back 10% faster for a holder and allies within
+## 96 px of one; two drums do not stack.
+func drum_pct(d: Delver) -> int:
+	for o in delvers:
+		if not o.alive():
+			continue
+		for p in o.passives_of("drum"):
+			var r := int(p.get("range", 96))
+			if o == d or Geo.dist2_px(o.x, o.y, d.x, d.y) <= r * r:
+				return int(p.get("stamina_pct", 110))
+	return 100
+
+
+## Grave Mending (Gravefiend Essence): +1 HP every 240 ticks, in or out of a fight; RST does not scale it.
+func _step_mending(d: Delver) -> void:
+	for p in d.passives_of("mending"):
+		if tick > 0 and tick % int(p.get("every", 240)) == 0 and d.hp < d.max_hp:
+			d.hp = mini(d.max_hp, d.hp + int(p.get("hp", 1)))
+
+
+## Raise Ghouls (Gravefiend Essence): two ghouls beside the caster for 300 ticks, 40 HP each, walking at
+## 72 px a second; each hits the caster's current target for 4 physical every 30 ticks, as the caster's
+## own damage (threat, kills and orbs are the owner's, C1 M3). A new cast replaces the old pair.
+## Monsters do not choose summons as targets yet; their attacks still strike one standing in them.
+func _raise(d: Delver, a: Dictionary) -> void:
+	for z in summons:
+		if int(z["owner"]) == d.slot:
+			emit({"type": "unsummon", "id": int(z["id"]), "owner": d.slot, "kind": String(z["kind"])})
+	summons = summons.filter(func(z: Dictionary) -> bool: return int(z["owner"]) != d.slot)
+	for k in int(a.get("count", 2)):
+		var side := -12 if k == 0 else 12
+		summons.append({"id": _next_id, "owner": d.slot, "kind": String(a.get("kind_id", "raised_ghoul")), "x": d.x + (side << 16), "y": d.y,
+				"hp": int(a.get("hp", 40)), "until": tick + int(a.get("ticks", 300)), "next": tick + int(a.get("every", 30)),
+				"speed": int(a.get("speed", 72)), "damage": int(a.get("damage", 4)), "every": int(a.get("every", 30)), "reach": int(a.get("reach", 160))})
+		emit({"type": "summon", "id": _next_id, "owner": d.slot, "kind": String(a.get("kind_id", "raised_ghoul"))})
+		_next_id += 1
+
+
+func _step_summons() -> void:
+	var kept: Array[Dictionary] = []
+	for z in summons:
+		var owner := delvers[int(z["owner"])]
+		if tick >= int(z["until"]) or int(z["hp"]) <= 0 or not owner.alive():
+			emit({"type": "unsummon", "id": int(z["id"]), "owner": int(z["owner"]), "kind": String(z["kind"])})
+			continue
+		kept.append(z)
+		var target: Monster = null
+		for m in monsters:
+			if m.alive() and m.id == owner.last_target:
+				target = m
+		if target == null:
+			var best_d2 := 0
+			for m in monsters:
+				var d2 := Geo.dist2_px(int(z["x"]), int(z["y"]), m.x, m.y)
+				if m.alive() and m.in_table(owner.slot) and d2 <= int(z["reach"]) * int(z["reach"]) and (target == null or d2 < best_d2):
+					target = m
+					best_d2 = d2
+		if target == null:
+			continue
+		var d2t := Geo.dist2_px(int(z["x"]), int(z["y"]), target.x, target.y)
+		if d2t > 20 * 20:
+			var h := Geo.heading(int(z["x"]), int(z["y"]), target.x, target.y)
+			var step := (int(z["speed"]) << 16) / Fx.TICKS
+			var nx := int(z["x"]) + Fx.mul(Geo.cos_u(h), step)
+			var ny := int(z["y"]) + Fx.mul(Geo.sin_u(h), step)
+			if body_fits(nx, ny, Monster.RADIUS):
+				z["x"] = nx
+				z["y"] = ny
+		if tick >= int(z["next"]):
+			z["next"] = tick + int(z["every"])
+			if d2t <= 24 * 24:
+				var amount := _affine(target, Combat.armoured(int(z["damage"]), target.armour_pr()), "slashing")
+				var removed := mini(amount, target.hp)
+				target.hp -= amount
+				target.threat[owner.slot] += removed
+				owner.dealt += removed
+				target.last_slot = owner.slot
+				target.last_hurt = tick
+				_damage_lands(target.st, target.id)
+				emit({"type": "hit", "target": target.id, "by": owner.slot, "amount": amount, "summon": int(z["id"])})
+				if target.hp <= 0:
+					_monster_downed(target, owner.slot, "slashing")
+				else:
+					Ai.on_damaged(self, target, owner.slot)
+	summons = kept
+
+
+## A monster's attack also strikes any summon standing in its shape.
+func monster_hits_summons(m: Monster, atk: Dictionary) -> void:
+	for z in summons:
+		if int(z["hp"]) > 0 and Ai.in_shape(m, atk, int(z["x"]), int(z["y"])):
+			z["hp"] = int(z["hp"]) - int(atk.get("damage", 10))
+
+
+## Heat Sight (Saurian Scout Essence): true while a delver's sight shows `m` as an outline: within
+## 192 px, a clear line (not through walls), and warm (undead and constructs never show).
+func heat_seen(m: Monster) -> bool:
+	if not m.alive() or ["undead", "constructs"].has(String(m.def.get("family", ""))):
+		return false
+	for d in delvers:
+		if d.alive() and tick < d.heat_until and Geo.dist2_px(d.x, d.y, m.x, m.y) <= 192 * 192 and grid.clear_line(d.x, d.y, m.x, m.y):
+			return true
+	return false
+
+
 ## Ground zones (Slime Essence's Mire): each tick, every enemy inside takes the zone's status
 ## for 2 ticks, so it lasts exactly while it stands inside; the zone ends at its tick.
 func _step_zones() -> void:
@@ -1526,6 +1632,8 @@ func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) 
 	if spoils_end == 0:
 		for m in monsters:
 			Ai.step(self, m)
+	if not summons.is_empty():
+		_step_summons()
 	_step_trails()
 	if bell_descent() and rift_now == 0:
 		_step_roams()
@@ -1831,6 +1939,10 @@ func state_hash() -> PackedByteArray:
 		w.i(int(mk["land"]))
 		w.i(int(mk["by"]))
 	w.i(shard_rest)
+	w.i(summons.size())
+	for z in summons:
+		for key: String in ["id", "owner", "x", "y", "hp", "until", "next"]:
+			w.i(int(z[key]))
 	w.i(flares.size())
 	for f in flares:
 		w.i(int(f["id"]))
@@ -1893,6 +2005,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	if not d.alive():
 		return
 	_step_hunger(d)
+	_step_mending(d)
 	if not d.alive():
 		return
 	if d.using != "" or d.rummage_ticks > 0:
@@ -1958,7 +2071,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	d.sprinting = false
 	var past := d.idle_ticks - Delver.STAMINA_IDLE_TICKS
 	if past > 0 and past % Delver.STAMINA_PULSE_EVERY == 0:
-		var pulse := Delver.STAMINA_PULSE * (100 + maxi(0, d.stat("END"))) / 100 * hunger_pct(d) / 100
+		var pulse := Delver.STAMINA_PULSE * (100 + maxi(0, d.stat("END"))) / 100 * hunger_pct(d) / 100 * drum_pct(d) / 100
 		d.stamina100 = mini(d.max_stamina * 100, d.stamina100 + pulse)
 	_update_winded(d)
 	var was_raised := d.guarding
@@ -2115,6 +2228,8 @@ func _walk(d: Delver, move: int, pct: int, speed_px_s: int = -1) -> void:
 	var ground := SLIME_SLOW_PCT if int(trails.get(grid.key(Grid.tile_of(d.x), Grid.tile_of(d.y)), 0)) > tick else 0
 	if not layout.get("bogs", []).is_empty() and on_bog(d.x, d.y):
 		ground += int((Content.floor_by_number(floor).get("bog", {}) as Dictionary).get("slow", 30))
+	for t in d.passives_of("terrain"):
+		ground = ground * int(t.get("slow_pct", 50)) / 100    # Marshfoot: terrain slows halved
 	var speed := mini(d.slowed(base, ground), base * int(cold_stage(d).get("speed", 100)) / 100)
 	if d.load_state() == Delver.LADEN:
 		speed = speed * Delver.LADEN_SPEED_PCT / 100
@@ -2235,6 +2350,32 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 		"stealth":
 			if not _stealth(d, a):
 				return false
+		"hold":
+			# Pin (Cairn Golem Essence): the nearest enemy along the aim within 96 px takes its status.
+			var best: Monster = null
+			var best_d2 := 0
+			for m in monsters:
+				if m.alive() and Geo.in_arc(d.x, d.y, aim, m.x, m.y, int(a.get("range", 96)), int(a.get("arc", 21))):
+					var d2 := Geo.dist2_px(d.x, d.y, m.x, m.y)
+					if best == null or d2 < best_d2:
+						best = m
+						best_d2 = d2
+			if best == null:
+				return false
+			_monster_status(best, String(a.get("status", "")), int(a.get("ticks", 150)), d.slot)
+		"ward":
+			# Warding Chant (Orc Shaman Essence): the ally nearest the aim within 128 px, else oneself.
+			var target := d
+			var r := int(a.get("range", 128))
+			for o in delvers:
+				if o != d and o.alive() and Geo.in_arc(d.x, d.y, aim, o.x, o.y, r, 32):
+					target = o
+					break
+			_afflict(target, String(a.get("status", "warded")), int(a.get("ticks", 150)), "")
+		"sense":
+			d.heat_until = tick + int(a.get("ticks", 180))
+		"summon":
+			_raise(d, a)
 		"ground_zone":
 			zones.append({"id": _next_id, "x": d.x >> 16, "y": d.y >> 16, "radius": int(a.get("radius", 32)),
 					"until": tick + int(a.get("ticks", 150)), "status": String(a.get("status", "")), "slot": d.slot})
@@ -2436,6 +2577,7 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	if amount > 0:
 		m.last_slot = d.slot
 		m.last_hurt = tick
+		d.last_target = m.id
 	_damage_lands(m.st, m.id)
 	var hit := {"type": "hit", "target": m.id, "by": d.slot, "amount": amount, "class": "heavy" if skill else "light"}
 	var dtype := Combat.type_name(int(d.weapon.get("type", 0))) if element.is_empty() else element
@@ -3335,9 +3477,14 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 	var key := damage_type if element else "physical"
 	for p in d.passives_of("resist"):
 		var taken: Dictionary = p.get("taken", {})
-		if taken.has(key) and d.hp * 100 > d.max_hp * int(p.get("above_pct", 0)):
+		if d.hp * 100 <= d.max_hp * int(p.get("above_pct", 0)):
+			continue
+		if taken.has(key):
 			keep = keep * int(taken[key]) / 100
-	if keep < 100:
+		elif not element and taken.has(damage_type):
+			keep = keep * int(taken[damage_type]) / 100   # by physical type (Cairn Hide)
+	if keep != 100:
+		# Owned reductions never pass x0.5; a penalty (Cairn Hide's blunt +15%) applies as it stands.
 		amount = maxi(Combat.MIN_DAMAGE, amount * maxi(keep, 50) / 100)
 	# The fifth-hit floor, sealed rifts only: a heavy-class hit removes at least max HP / 5.
 	if sealed() and hit_class != "light":
