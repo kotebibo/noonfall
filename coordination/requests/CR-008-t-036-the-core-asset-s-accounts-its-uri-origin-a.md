@@ -3,7 +3,7 @@ id: CR-008
 title: "T-036: the Core asset's accounts, its uri origin at build time, and Core's creation fee"
 from: chain
 contract: C10
-status: open
+status: accepted
 opened: 2026-11-28 00:21 UTC
 ---
 
@@ -21,9 +21,11 @@ Consumers: chain server code only (the T-035 roll and class transaction builders
 
 ## Why
 
-TODO
+See the task notes of T-036.
 
 ## Acknowledged by (tick your lane when your side is ready)
+
+Lead decision (main `95bcf4d`, 2026-11-28 01:00 UTC): accepted. Rebuilt on chain/m1-program-finish on top of Nutsa's CR-007 work (merge `8067de8`): Config is now 82 bytes with the class gate of CR-003 after these fields (authority 8, bump 40, treasury 41, last_pool_id 73, max_class 81).
 
 - [ ] sim
 - [ ] net

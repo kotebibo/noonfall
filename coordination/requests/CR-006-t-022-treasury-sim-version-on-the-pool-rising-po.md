@@ -3,7 +3,7 @@ id: CR-006
 title: "T-022: treasury, sim version on the pool, rising pool ids, the way out, refunded pools closed"
 from: chain
 contract: C6
-status: open
+status: accepted
 opened: 2026-11-28 00:09 UTC
 ---
 
@@ -22,9 +22,11 @@ Consumers: chain server code only (T-018/T-035 builders and deploy script). No s
 
 ## Why
 
-TODO
+See the task notes (T-022 for CR-006, T-036 for CR-008).
 
 ## Acknowledged by (tick your lane when your side is ready)
+
+Lead decision (main `95bcf4d`, 2026-11-28 01:00 UTC): accepted. Rebuilt on chain/m1-program-finish on top of Nutsa's CR-007 work (merge `8067de8`): Config is now 82 bytes with the class gate of CR-003 after these fields (authority 8, bump 40, treasury 41, last_pool_id 73, max_class 81).
 
 - [ ] sim
 - [ ] net
