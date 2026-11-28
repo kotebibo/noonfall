@@ -14,4 +14,12 @@ if [ ! -f build/web/index.wasm ]; then
   exit 1
 fi
 PYTHON="$(command -v python3 || command -v python)"
+# The art packs and the music and ambience streams the Web preset leaves out (client lane's
+# tools/art/web_packs.py: build/web/packs/ and build/web/stream/). Until that script is on this
+# branch every asset stays in index.pck, so the build still runs.
+if [ -f tools/art/web_packs.py ]; then
+  GODOT_BIN="$GODOT_BIN" "$PYTHON" tools/art/web_packs.py --export
+else
+  echo "build-web: no tools/art/web_packs.py here; every asset stays in index.pck"
+fi
 "$PYTHON" tools/gzip_web.py

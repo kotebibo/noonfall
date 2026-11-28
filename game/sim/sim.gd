@@ -3,9 +3,16 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 13          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table)
+const SIM_VERSION := 15          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
-const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]
+const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
+## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
+const BELL_KEYS: Array[String] = ["bell", "bell_offset", "floor", "party_seed", "rift_cooldown", "tether"]
+## Stamp kinds (C13) and their payload sizes.
+const STAMP_SALT := 1
+const STAMP_WARDEN_ROLL := 2
+const STAMP_ABSENT := 3
+const STAMP_SIZES := {1: 4, 2: 6, 3: 2}
 const MEMBER_KEYS: Array[String] = ["sheet", "slot"]
 const MAX_PARTY := 5
 
@@ -59,10 +66,26 @@ var deaths: int = 0
 var arena_w: int = 0             # pixels
 var arena_h: int = 0
 var time_limit: int = 0          # ticks
+# a Bell descent (C1, C12); zeros in a rift run
+var bell: int = 0                # bell_id
+var bell_offset: int = 0         # the Bell tick of sim tick 0
+var floor: int = 0               # the floor's number (floors.json); 0 in a rift run
+var close_tick: int = 0          # the Bell tick at which the floor closes: Noonfall
+var next_close_tick: int = 0     # that of the floor its portal leads to, 0 if none
+var rift_now: int = 0            # the open rift the party is inside, 0 on the floor (T-052)
+var tether: bool = false
+var rift_cooldown: int = 0       # bit r set: rift r may not open this Bell
+var party_seed: PackedByteArray = PackedByteArray()
+var ignored_stamps: int = 0
 
 var _rng: Array[Rng] = []        # index = stream id
 var _crit: Array[Rng] = []       # one critical-hit stream per party slot (Damage and Armour)
 var _next_id: int = FIRST_ENTITY_ID
+var _party_floor: PackedByteArray = PackedByteArray()   # child(party seed, "floor:<n>")
+var _floor_built: Dictionary = {}                      # Floorgen.build of a Bell descent's floor
+var _salt: PackedByteArray = PackedByteArray()         # this step's salt, empty when unsalted
+var _loot_salted: bool = false   # the loot stream was re-seeded in this salted step
+var _crit_salted: Array[bool] = []
 
 
 ## The run of `config` (contract C1), or null when config_error() finds anything wrong with it.
@@ -71,21 +94,28 @@ static func create(config: Dictionary) -> Sim:
 		return null
 	var s := Sim.new()
 	s.seed = config["seed"]
-	s.rift_number = config["rift"]
-	s.rift = Content.rift_by_number(s.rift_number)
+	var party: Array = config.get("party", [])
+	s._rng.resize(Rng.STREAM_NAMES.size())
+	if config.has("floor"):
+		s._open_bell(config)
+	else:
+		s.rift_number = config["rift"]
+		s.rift = Content.rift_by_number(s.rift_number)
+		s.time_limit = int(s.rift.get("time_limit", 10800))
+		for stream_id in range(1, Rng.STREAM_NAMES.size()):
+			s._rng[stream_id] = Rng.stream(s.seed, stream_id)
+		for slot in party.size():
+			s._crit.append(Rng.slot_stream(s.seed, Rng.STREAM_CRIT, slot))
+	s._crit_salted.resize(party.size())
+	s._crit_salted.fill(false)
 	var arena: Dictionary = s.rift.get("arena", {})
 	s.arena_w = int(arena.get("w", 480))
 	s.arena_h = int(arena.get("h", 288))
-	s.time_limit = int(s.rift.get("time_limit", 10800))
 	s.grid = Grid.from_rift(s.rift, s.arena_w, s.arena_h)
-	s._rng.resize(Rng.STREAM_NAMES.size())
-	for stream_id in range(1, Rng.STREAM_NAMES.size()):
-		s._rng[stream_id] = Rng.stream(s.seed, stream_id)
-	for slot in (config["party"] as Array).size():
-		s._crit.append(Rng.slot_stream(s.seed, Rng.STREAM_CRIT, slot))
-	var party: Array = config.get("party", [])
 	var starts: Array = s.rift.get("starts", [])
-	if s.rift.has("layout"):
+	if s.bell_descent():
+		starts = s._build_compass(party)
+	elif s.rift.has("layout"):
 		starts = s._build_floor(party.size())
 	elif s.rift.has("map"):
 		starts = s._build_map(party.size())
@@ -97,7 +127,9 @@ static func create(config: Dictionary) -> Sim:
 		d.y = int(start.get("y", 40)) << 16
 		s.delvers.append(d)
 	var players := s.delvers.size()
-	if s.rift.has("layout"):
+	if s.bell_descent():
+		s._fill_compass(players)
+	elif s.rift.has("layout"):
 		s._fill_rooms(players)
 	elif s.rift.has("map"):
 		s._fill_map(players)
@@ -123,6 +155,88 @@ static func create(config: Dictionary) -> Sim:
 				m.target = s._nearest_delver(m)
 				m.state = Monster.ST_ENGAGE
 	return s
+
+
+## A Bell descent (C1, C12). Sim tick k is Bell tick bell_offset + k, and the floor closes at
+## its close_tick. Layout and spawns come from the floor seed's children (Floorgen), so every party
+## of the Bell walks the same rooms and meets the same packs; loot, crit:<slot> and ai come from
+## the party's own child(party seed, "floor:<n>").
+func _open_bell(config: Dictionary) -> void:
+	floor = config["floor"]
+	bell = config["bell"]
+	bell_offset = config["bell_offset"]
+	tether = config["tether"]
+	rift_cooldown = config["rift_cooldown"]
+	party_seed = config["party_seed"]
+	var f := Content.floor_by_number(floor)
+	close_tick = int(f["close_tick"])
+	next_close_tick = int(Content.floor_by_number(int(f.get("next", 0))).get("close_tick", 0))
+	rift = {"kind": "floor", "floor": floor, "band": int(f.get("band", 1)), "number": 0}
+	rift_number = 0
+	time_limit = close_tick - bell_offset
+	for stream_id: int in [Rng.STREAM_LAYOUT, Rng.STREAM_SPAWNS]:
+		_rng[stream_id] = Rng.stream(seed, stream_id)
+	_party_floor = Seeds.party_floor_seed(party_seed, floor)
+	for stream_id: int in [Rng.STREAM_LOOT, Rng.STREAM_CRIT, Rng.STREAM_AI]:
+		_rng[stream_id] = Rng.stream(_party_floor, stream_id)
+	for slot in (config["party"] as Array).size():
+		_crit.append(Rng.slot_stream(_party_floor, Rng.STREAM_CRIT, slot))
+
+
+## The whole floor (Floorgen): the grid, the read-only layout view and the party's starts.
+func _build_compass(party: Array) -> Array:
+	var f := Content.floor_by_number(floor)
+	_floor_built = Floorgen.build(f, seed)
+	var w_tiles := int(_floor_built["w"])
+	var h_tiles := int(_floor_built["h"])
+	arena_w = w_tiles * Grid.TILE
+	arena_h = h_tiles * Grid.TILE
+	var open: Array = []
+	var rooms_view: Array = []
+	for r: Dictionary in _floor_built["rooms"]:
+		open.append([int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])])
+		rooms_view.append({"id": int(r["id"]), "zone": String(r["zone"]), "cell": r["cell"], "role": String(r["role"]),
+				"lit": bool(r["lit"]), "x": int(r["x"]) * Grid.TILE, "y": int(r["y"]) * Grid.TILE,
+				"w": int(r["w"]) * Grid.TILE, "h": int(r["h"]) * Grid.TILE})
+	var corridors_view: Array = []
+	for k: Array in _floor_built["corridors"]:
+		open.append(k)
+		corridors_view.append([int(k[0]) * Grid.TILE, int(k[1]) * Grid.TILE, int(k[2]) * Grid.TILE, int(k[3]) * Grid.TILE])
+	grid = Grid.from_open(w_tiles, h_tiles, open)
+	var portal: Dictionary = _floor_built["portal"]
+	var zones_view := {}
+	for z: String in Floorgen.ZONES:
+		var info: Dictionary = _floor_built["zones"][z]
+		zones_view[z] = {"rooms": info["rooms"], "edge": info["edge"], "far": info["far"],
+				"crystal_points": 5 if z == String(portal["zone"]) else 3}
+	var anchors: Array = []
+	for id: int in _floor_built["anchors"]:
+		var at := Floorgen.room_centre(_floor_built["rooms"][id])
+		anchors.append({"room": id, "x": at[0], "y": at[1]})
+	var pat := Floorgen.room_centre(_floor_built["rooms"][int(portal["room"])])
+	var sat := Floorgen.room_centre(_floor_built["rooms"][int(_floor_built["stele"])])
+	layout = {"rooms": rooms_view, "corridors": corridors_view, "zones": zones_view, "anchors": anchors,
+			"portal": {"zone": String(portal["zone"]), "room": int(portal["room"]), "x": pat[0], "y": pat[1], "open": int(f.get("portal_open", 0)) == 1},
+			"stele": {"room": int(_floor_built["stele"]), "x": sat[0], "y": sat[1]}, "light": int(f.get("light", 160))}
+	var zones_of: Array = []
+	for member: Dictionary in party:
+		zones_of.append(String((member["sheet"] as Dictionary).get("zone", "north")))
+	var party_id := String((party[0]["sheet"] as Dictionary).get("asset", ""))
+	return Floorgen.starts(_floor_built, seed, party_id, zones_of, tether)
+
+
+## The floor's packs (Floorgen.packs), in room order.
+func _fill_compass(players: int) -> void:
+	for p: Dictionary in Floorgen.packs(_floor_built, Content.floor_by_number(floor), seed, players):
+		var m := Monster.spawn(_next_id, String(p["kind"]), int(p["x"]), int(p["y"]), players, "normal")
+		_next_id += 1
+		m.pack = int(p["pack"])
+		monsters.append(m)
+
+
+## True for a Bell descent (C1), false for a rift run.
+func bell_descent() -> bool:
+	return floor > 0
 
 
 ## A floor built by the room walk (Seeded Generation) on the layout stream: the arena is the
@@ -667,9 +781,16 @@ func _nearest_delver(m: Monster) -> int:
 
 
 ## Advances exactly one tick. `inputs` holds 4 bytes per party member in slot order.
-func step(inputs: PackedByteArray) -> void:
+## One tick. `stamps` holds this tick's stamp records (C13), the salt first; without them a step
+## is the step of M1. Stamps act at the start of the step, before anything moves. In a Bell
+## descent the step of the floor's closing tick is Noonfall and nothing else.
+func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) -> void:
 	events.clear()
 	if over:
+		return
+	_apply_stamps(stamps)
+	if bell_descent() and bell_offset + tick + 1 >= close_tick:
+		_noonfall()
 		return
 	for d in delvers:
 		var at := d.slot * SimInput.SIZE
@@ -690,11 +811,82 @@ func step(inputs: PackedByteArray) -> void:
 		_step_rift(inputs)
 	_build_telegraphs()
 	tick += 1
+	_salt = PackedByteArray()
 	_check_outcome()
 
 
+## The stamp records of this tick (C13): [kind u8][len u8][payload]. The salt re-seeds loot and
+## crit on their first draw; `absent` marks a slot; a warden's rolls wait for open rifts
+## (T-052). A stamp the state does not allow changes nothing but ignored_stamps.
+func _apply_stamps(stamps: PackedByteArray) -> void:
+	_salt = PackedByteArray()
+	_loot_salted = false
+	_crit_salted.fill(false)
+	var at := 0
+	while at < stamps.size():
+		if at + 2 > stamps.size():
+			_ignore_stamp(-1)
+			return
+		var kind := stamps[at]
+		var size := stamps[at + 1]
+		if at + 2 + size > stamps.size():
+			_ignore_stamp(kind)
+			return
+		var payload := stamps.slice(at + 2, at + 2 + size)
+		at += 2 + size
+		if int(STAMP_SIZES.get(kind, -1)) != size:
+			_ignore_stamp(kind)
+			continue
+		match kind:
+			STAMP_SALT:
+				if bell_descent():
+					_salt = payload
+				else:
+					_ignore_stamp(kind)
+			STAMP_ABSENT:
+				var slot := payload[0]
+				if slot < delvers.size() and payload[1] <= 1:
+					delvers[slot].absent = payload[1] == 1
+				else:
+					_ignore_stamp(kind)
+			_:
+				_ignore_stamp(kind)
+
+
+func _ignore_stamp(kind: int) -> void:
+	ignored_stamps += 1
+	emit({"type": "stamp_ignored", "kind": kind})
+
+
+## Noonfall (Noonfall and Extraction rule 4): at the start of the floor's closing tick, before
+## movement and damage, every delver with 1 HP or more returns alive with what it carries. No hit
+## due on this tick lands. The outcome is "timeout".
+func _noonfall() -> void:
+	var living: Array[int] = []
+	for d in delvers:
+		if d.alive():
+			living.append(d.slot)
+	emit({"type": "noonfall", "slots": living})
+	tick += 1
+	_salt = PackedByteArray()
+	outcome = OUT_TIMEOUT
+	_end()
+
+
+## A stream. In a salted tick the loot stream is re-seeded on its first draw (C12).
 func rng(stream_id: int) -> Rng:
+	if stream_id == Rng.STREAM_LOOT and not _salt.is_empty() and not _loot_salted:
+		_loot_salted = true
+		_rng[stream_id] = Seeds.salted(_party_floor, "loot", tick + 1, _salt, stream_id)
 	return _rng[stream_id]
+
+
+## A slot's critical-hit stream, re-seeded on its first draw in a salted tick (C12).
+func crit_rng(slot: int) -> Rng:
+	if not _salt.is_empty() and not _crit_salted[slot]:
+		_crit_salted[slot] = true
+		_crit[slot] = Seeds.salted(_party_floor, "crit:%d" % slot, tick + 1, _salt, Rng.STREAM_CRIT)
+	return _crit[slot]
 
 
 func emit(event: Dictionary) -> void:
@@ -719,6 +911,7 @@ func result() -> Dictionary:
 	return {
 		"outcome": OUTCOME_NAMES[outcome], "ticks": tick, "clearTick": clear_tick, "deaths": deaths,
 		"bossHp": boss_hp, "delvers": per_delver, "items": _item_results(),
+		"bell": bell, "floor": floor, "opening": null, "rifts": [], "idle": false, "ignoredStamps": ignored_stamps,
 	}
 
 
@@ -736,15 +929,25 @@ static func _is_boss(m: Monster) -> bool:
 ## member exactly slot and sheet, the sheet in C9 form (Sheet.check). Whole-number floats from
 ## parsed JSON are accepted in a sheet; anything else of the wrong type is refused.
 static func config_error(config: Dictionary) -> String:
+	var bell_run := config.has("floor")
 	for key: Variant in config:
-		if not key is String or not CONFIG_KEYS.has(key):
+		if not key is String or not (CONFIG_KEYS.has(key) or BELL_KEYS.has(key)):
 			return "config has an unknown key " + str(key)
+	if config.has("rift") == bell_run:
+		return "config has exactly one of rift and floor"
 	for key in CONFIG_KEYS:
-		if not config.has(key):
+		if key != "rift" and not config.has(key):
 			return "config has no " + key
+	for key in BELL_KEYS:
+		if config.has(key) != bell_run:
+			return ("config has no " + key) if bell_run else ("a rift run has no " + key)
 	if not config["seed"] is PackedByteArray or (config["seed"] as PackedByteArray).size() != 32:
 		return "seed is not 32 bytes"
-	if not config["rift"] is int or Content.rift_by_number(config["rift"]).is_empty():
+	if bell_run:
+		var why := _bell_error(config)
+		if not why.is_empty():
+			return why
+	elif not config["rift"] is int or Content.rift_by_number(config["rift"]).is_empty():
 		return "unknown rift " + str(config["rift"])
 	if not config["party"] is Array:
 		return "party is not an array"
@@ -768,6 +971,27 @@ static func config_error(config: Dictionary) -> String:
 	return ""
 
 
+## The Bell keys of a descent (C1, C12): a 32-byte party seed, a floor of floors.json, a bell id
+## and a rift cooldown that fit a u32, an offset before the floor's close tick, and a Tethered
+## party flag (every party is Tethered in M2; an untethered party scatters to its own zones).
+static func _bell_error(config: Dictionary) -> String:
+	if not config["party_seed"] is PackedByteArray or (config["party_seed"] as PackedByteArray).size() != 32:
+		return "party_seed is not 32 bytes"
+	if not config["floor"] is int or Content.floor_by_number(config["floor"]).is_empty():
+		return "unknown floor " + str(config["floor"])
+	var f := Content.floor_by_number(config["floor"])
+	if String(f.get("generator", "")) != "compass_rose":
+		return "floor %d cannot be played yet" % int(config["floor"])
+	for key: String in ["bell", "rift_cooldown"]:
+		if not config[key] is int or int(config[key]) < 0 or int(config[key]) > 0xFFFFFFFF:
+			return key + " is not a u32"
+	if not config["bell_offset"] is int or int(config["bell_offset"]) < 0 or int(config["bell_offset"]) >= int(f["close_tick"]):
+		return "bell_offset is not before the floor's close tick"
+	if not config["tether"] is bool:
+		return "tether is not a boolean"
+	return ""
+
+
 ## One sheet hash per slot (contract C9), for the log header.
 func sheet_hashes() -> Array[PackedByteArray]:
 	var out: Array[PackedByteArray] = []
@@ -782,6 +1006,12 @@ func state_hash() -> PackedByteArray:
 	var w := StateWriter.new()
 	w.i(SIM_VERSION)
 	w.i(tick)
+	w.i(bell)
+	w.i(bell_offset)
+	w.i(floor)
+	w.b(tether)
+	w.i(rift_cooldown)
+	w.i(ignored_stamps)
 	for stream_id in range(1, _rng.size()):
 		w.i(_rng[stream_id].state)
 		w.i(_rng[stream_id].inc)
@@ -1283,7 +1513,7 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	# Damage and Armour, a delver hits a monster: base x skill%; the stat step; the class passive;
 	# a critical (one draw from the slot's own stream for every hit, LCK / 4 percent); armour.
 	var base := int(d.weapon.get("base", 10)) * skill_pct / 100
-	var crit := _crit[d.slot].below(100) < d.crit_chance()
+	var crit := crit_rng(d.slot).below(100) < d.crit_chance()
 	var amount := 0
 	if element.is_empty():
 		var weapon_type: int = int(d.weapon.get("type", Combat.TYPE_SLASHING))
@@ -1513,7 +1743,7 @@ func _release_spoils() -> void:
 ## XP lands at once; a threshold crossed opens a slot and its soul power on this tick.
 ## Health is not refilled. Soul power rises by what the level adds, to the new maximum.
 func _gain_xp(d: Delver, amount: int, why: String) -> void:
-	if amount <= 0:
+	if amount <= 0 or d.absent:        # an absent slot earns no XP (C13, Parties and Tether rule 11)
 		return
 	d.xp += amount
 	emit({"type": "xp", "slot": d.slot, "amount": amount, "why": why})
@@ -2033,7 +2263,7 @@ func _check_outcome() -> void:
 		spoils_end = tick + SPOILS_TICKS
 		emit({"type": "spoils", "ticks": SPOILS_TICKS})
 		_release_spoils()
-	elif tick >= (enrage_tick() if sealed() else time_limit):
+	elif not bell_descent() and tick >= (enrage_tick() if sealed() else time_limit):
 		outcome = OUT_ENRAGE if sealed() else OUT_TIMEOUT
 		_end()
 

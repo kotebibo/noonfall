@@ -20,5 +20,14 @@ if not exist "build\web\index.wasm" (
   echo build-web: the export wrote no index.wasm 1>&2
   exit /b 1
 )
+rem The art packs and the music and ambience streams the Web preset leaves out (client lane's
+rem tools\art\web_packs.py: build\web\packs\ and build\web\stream\). Until that script is on
+rem this branch every asset stays in index.pck, so the build still runs.
+if exist "%~dp0art\web_packs.py" (
+  python "%~dp0art\web_packs.py" --export
+  if errorlevel 1 exit /b 1
+) else (
+  echo build-web: no tools\art\web_packs.py here; every asset stays in index.pck
+)
 python "%~dp0gzip_web.py"
 exit /b %ERRORLEVEL%

@@ -1,0 +1,54 @@
+{
+  "about": "Bell vectors (contract C12), written by game/sim/tests/make_vectors.gd from game/sim/seeds.gd. child(p, label) = SHA-256(p + ASCII label). bellSeed = HMAC-SHA256(secret, 'bell:' + bell); commitment = SHA-256(bellSeed); floor1 = child(bellSeed, 'floor:1'); partySeed = child(bellSeed, 'party:' + partyId); partyFloor1 = child(partySeed, 'floor:1'); saltKey = child(bellSeed, 'salt:' + partyId); salt(n) = HMAC-SHA256(saltKey, u32le(n))[0..4]; the opening from child(floor1, 'rifts') (C12 steps 1 to 3; anchorDraw is u(3), taken mod the floor's anchor count once floors.json lists them, T-049); warden draws from child(bellSeed, 'warden:<rift>:<opening>:<partyId>'), bytes 0-4, 4-8, 8-12 as u32 LE mod 100 (C13).",
+  "bell": 987654,
+  "bellSeed": "7dea55d21d293b97e57535c67f6776d33b6c6cf66584d0787e0db3d59de5bc45",
+  "commitment": "4d8893792cb2b658c04fbd69b3b775bf2dee5cef243bcacabf1e2d95310f877a",
+  "floor1": "f1488778c6dd180be2c021047c9141d60399d81cfc93becba2b3e4d1ed1caabf",
+  "floor1Opening": [
+    {
+      "anchorDraw": 1844424152,
+      "number": 1,
+      "quakeTick": 6366,
+      "rift": "rimehollow",
+      "riftCooldown": 0
+    },
+    {
+      "anchorDraw": 1844424152,
+      "number": 0,
+      "quakeTick": null,
+      "rift": null,
+      "riftCooldown": 2
+    }
+  ],
+  "partyFloor1": "8ec4f2984c0629f7247e98e93f7ad2edc8ee90172a61f44a59646d801262dc63",
+  "partyId": "9eX1gFbjZhY6qtf9qQemTfTrRYyNrnq5QZS95nujZX8V",
+  "partySeed": "34c3c816dadf7a6eb94a73f089b143348577fddc462e4f05db6f1e3eec4141f4",
+  "saltKey": "ea94b4050dc81f300d05bc1ad257a09794cb44ec285f9baa74285fa148038bf6",
+  "salts": [
+    {
+      "salt": "fff141ad",
+      "tick": 1
+    },
+    {
+      "salt": "66ad682a",
+      "tick": 2
+    },
+    {
+      "salt": "493be36c",
+      "tick": 3
+    }
+  ],
+  "secret": "noonfall example secret",
+  "warden": {
+    "drops": {
+      "essence": false,
+      "relic": false,
+      "riftkey": true
+    },
+    "essence": 80,
+    "opening": 0,
+    "relic": 47,
+    "rift": 1,
+    "riftkey": 26
+  }
+}
