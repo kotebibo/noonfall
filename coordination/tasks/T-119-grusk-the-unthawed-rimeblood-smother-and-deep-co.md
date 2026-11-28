@@ -2,9 +2,9 @@
 id: T-119
 title: "Grusk the Unthawed: Rimeblood, Smother and Deep Cold; the Rimefox and its essence; the Troll orb"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Andria+Claude"
+claimed: 2026-11-28 19:27 UTC
 touches: [game/sim/, game/data/rifts.json, game/data/monsters.json, game/data/essences.json]
 depends: [T-113, T-052]
 ---
@@ -16,8 +16,10 @@ Meets C7 M4. Grusk as the Rimehollow's variant (a draw mod 100 below 10 when it 
 ## Definition of done
 
 - [ ] Rimeblood and Thawing tested; Smother leaves its brazier spent; the Rimefox spawns follow the table
-- [ ] SIM_VERSION bumped
+- [x] SIM_VERSION bumped
 
 ## Notes
 
 Milestone M4. Design: Boss - Grusk the Unthawed, Rift - The Rimehollow, Rimefox Essence, Troll Essence.
+
+2026-11-28 (andria+claude): on main (SIM_VERSION 43): Grusk (monsters 28, warden.gd: wakes at the seal; Club Sweep, Rime Breath shadowed by pillars with Chill, Smother on the nearest burning brazier within 96 px leaving it spent 900 with its 40-72 px splash, Floe Toss farthest then by threat, Deep Cold +450 stacks away from heat; trait rimeblood: 1% each 60 ticks unless Thawing, capped at the phase top; cold 50, fire 150), the variant draw for every sheet (child(copy seed, "variant:<rift>:<opening>") below 10, Bell copies only, the mouth event carrying the tell), the Rimefox (monsters 27) and Rimefox Essence (17: Hoarfrost Bite, Frost Fangs, Snowveil), Troll Essence (18: Trollblood, Frenzy, Knit Flesh). Not yet: the Rimefox spawns in the Rimehollow. The rift note's table (tunnel 2, den 1, beside 3 Yetis) makes 960 solo health against the sheet's 825, and it moves the slice's tested balance (the reference pilot takes a heavy on the way); asked the lead.
