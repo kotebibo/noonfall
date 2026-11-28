@@ -10,7 +10,7 @@ const KEYS: Array[String] = [
 ## Optional keys (CR-002, C9 as amended for M2): absent means the default; present, they are
 ## part of the canonical sheet and so of its hash. A value that would be 0 or empty is omitted,
 ## so each character has one canonical sheet.
-const OPTIONAL_KEYS: Array[String] = ["bar", "curses", "portals", "riftBells"]
+const OPTIONAL_KEYS: Array[String] = ["bar", "curses", "portals", "riftBells", "marks"]   # C9 M3, M4
 const CURSES_MIN := 15            # persistent curse stacks: 15 to 30
 const CURSES_MAX := 30
 const FLOORS := 10
@@ -32,6 +32,18 @@ const ESSENCE_SLOTS := 11
 ## "" when the sheet is in C9 form and every id is in the content data, else the reason.
 static func check(sheet: Dictionary) -> String:
 	var why := _exact_keys(sheet, KEYS, "sheet", OPTIONAL_KEYS)
+	if not why.is_empty():
+		return why
+	# C9 M4 marks: lasting marks of marks.json, ascending number, each once.
+	if sheet.has("marks"):
+		if not sheet["marks"] is Array:
+			return "marks is an array"
+		var last := 0
+		for id: Variant in sheet["marks"]:
+			var mk: Dictionary = Content.table("marks").get(String(id), {})
+			if not id is String or mk.is_empty() or int(mk["number"]) <= last:
+				return "an unknown mark, or marks out of order"
+			last = int(mk["number"])
 	if not why.is_empty():
 		return why
 	for key: String in ["asset", "name", "race", "class", "attuned", "warded", "zone"]:

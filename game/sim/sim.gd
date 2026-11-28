@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 39          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele)
+const SIM_VERSION := 40          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -762,6 +762,8 @@ func _step_open_rift() -> void:
 ## Back through the mouth: the floor's place as the party left it, everyone living at the anchor.
 func _leave_rift() -> void:
 	var left := String(rift_runs[rift_runs.size() - 1]["rift"])
+	for d in delvers:
+		_forsworn_leave(d)
 	for it in items:
 		if it.on_ground and not it.held and it.place == rift_now:
 			it.on_ground = false             # what is left in the rift is gone (Rift Loot Rolls)
@@ -2261,6 +2263,7 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	_step_take(d, move, low)
 	_step_key(d, move, low)
 	_step_stele(d, move, low)
+	_step_font(d, move, low)
 	_step_torch(d, move, low)
 	d.mend_target = _heal_target(d, d.active, aim) if String(d.active.get("kind", "")) == "heal" else -1
 	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row.
@@ -2822,6 +2825,9 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 		m.mend_stop = tick + int((m.def["mending"] as Dictionary).get("holy_stop", 150))
 	if m.l_reeling > 0:
 		amount = amount * Lord.REELING_TAKEN_PCT / 100   # Reeling: 150% damage taken
+	var dealt := forsworn_dealt(d)
+	if dealt != 100 and amount > 0:
+		amount = maxi(1, amount * dealt / 100)       # the Forsworn Curse's stage
 	var removed := mini(amount, m.hp)
 	var core := m.state == Monster.ST_COLLAPSED
 	d.dealt += maxi(0, removed)
@@ -3901,6 +3907,91 @@ func _stele_beside(d: Delver) -> bool:
 	return Geo.dist2_px(d.x, d.y, int(s["x"]) << 16, int(s["y"]) << 16) <= MOUTH_PX * MOUTH_PX
 
 
+## The Forsworn Curse (Rift - Sanguine Bastion, fields.json forsworn): every damaging hit taken from
+## a monster or the warden adds a stack, blocked hits too (damage over time and the collapse do not),
+## to 15; at 5, 10 and 15 the delver deals 90, 80 and 70%. Leaving with 15 keeps the Forsworn Mark;
+## fewer clear. Two fonts remove 5 each, once per delver.
+func forsworn() -> Dictionary:
+	return Content.table("fields").get("forsworn", {}) if (rift.get("fields", []) as Array).has("forsworn") else {}
+
+
+func forsworn_add(d: Delver, n: int) -> void:
+	var f := forsworn()
+	if f.is_empty() or n <= 0 or not d.alive():
+		return
+	var before := curse_stage(d)
+	d.forsworn = mini(int(f.get("max", 15)), d.forsworn + n)
+	if curse_stage(d) != before:
+		emit({"type": "curse_stage", "slot": d.slot, "stage": curse_stage(d), "stacks": d.forsworn})
+
+
+## The Forsworn stage, 0 (clean) to 3 (forsworn) (C1 M4 view curse_stage).
+func curse_stage(d: Delver) -> int:
+	var f := forsworn()
+	var stage := 0
+	var stages: Array = f.get("stages", [])
+	for k in stages.size():
+		if d.forsworn >= int(stages[k].get("from", 0)):
+			stage = k
+	return stage
+
+
+func forsworn_dealt(d: Delver) -> int:
+	var f := forsworn()
+	if f.is_empty():
+		return 100
+	return int((f["stages"] as Array)[curse_stage(d)].get("dealt", 100))
+
+
+func _forsworn_leave(d: Delver) -> void:
+	var f := forsworn()
+	if f.is_empty():
+		return
+	if d.alive() and d.forsworn >= int(f.get("mark_at", 15)):
+		var mk := String(f.get("mark", ""))
+		if not d.marks_run.has(mk) and not (d.sheet.get("marks", []) as Array).has(mk):
+			d.marks_run.append(mk)
+			var hp := d.hp
+			d.recompute()
+			d.hp = mini(hp, d.max_hp)
+			emit({"type": "lasting_mark", "slot": d.slot, "mark": mk})
+	d.forsworn = 0
+
+
+## The rift's fonts (devices.json font): Interact held still 30 ticks within 24 px drinks, 5 stacks off,
+## once per delver per font.
+func _step_font(d: Delver, move: int, low: int) -> void:
+	var k := _font_beside(d)
+	if (low & SimInput.INTERACT) == 0 or move != 0 or k < 0:
+		d.font_ticks = 0
+		return
+	var conf := device("font")
+	d.font_ticks += 1
+	if d.font_ticks < int(conf.get("channel", 30)):
+		return
+	d.font_ticks = 0
+	d.fonts_drunk |= 1 << k
+	d.forsworn = maxi(0, d.forsworn - int(conf.get("remove", 5)))
+	emit({"type": "device", "kind": "font", "index": k, "slot": d.slot, "stacks": d.forsworn})
+
+
+## The index of an undrunk font within reach, or -1. Fonts are the map's devices of kind font, in order.
+func _font_beside(d: Delver) -> int:
+	if forsworn().is_empty():
+		return -1
+	var reach := int(device("font").get("reach", 24))
+	var k := 0
+	for dv: Dictionary in (rift.get("map", {}) as Dictionary).get("devices", []):
+		if String(dv.get("kind", "")) != "font":
+			continue
+		var px := (int(dv["x"]) * Grid.TILE + Grid.TILE / 2) << 16
+		var py := (int(dv["y"]) * Grid.TILE + Grid.TILE / 2) << 16
+		if (d.fonts_drunk >> k) & 1 == 0 and Geo.dist2_px(d.x, d.y, px, py) <= reach * reach:
+			return k
+		k += 1
+	return -1
+
+
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
 ## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
 ## hungry, none starving; a quarter of it while any monster has the delver in its table.
@@ -4051,7 +4142,7 @@ func _beside_interactable(d: Delver) -> bool:
 			return true
 	if mouth_open and rift_now == 0 and Geo.dist2_px(d.x, d.y, int(opening["x"]) << 16, int(opening["y"]) << 16) <= MOUTH_PX * MOUTH_PX:
 		return true
-	return _chest_beside(d) != null or _remains_beside(d) != null or (_offering_of(d) != "" and _stele_beside(d)) or (_lordstone_of(d) != null and _anchor_beside(d) >= 0)
+	return _chest_beside(d) != null or _remains_beside(d) != null or _font_beside(d) >= 0 or (_offering_of(d) != "" and _stele_beside(d)) or (_lordstone_of(d) != null and _anchor_beside(d) >= 0)
 
 
 ## Flares (Light and Hunger): one lands 15 ticks after the throw and lights 240 px for 600 ticks;
@@ -4612,6 +4703,8 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 	# a quarter of max HP, rounded up.
 	if d.reprieve_ready() and hit_class != "light":
 		amount = maxi(amount, (d.max_hp + 3) / 4)
+	if not Content.monster(by_kind).is_empty():
+		forsworn_add(d, 1)                     # the Forsworn Curse: one stack a hit, blocked or not
 	if d.guarding and Geo.angle_diff(d.aim, Geo.heading(d.x, d.y, from_x, from_y)) <= Delver.GUARD_FRONT \
 			and d.stamina100 >= Delver.GUARD_BLOCK_COST * 100:
 		d.blocked_hp += amount - maxi(1, amount / 2)
@@ -4944,5 +5037,8 @@ func _check_outcome() -> void:
 
 
 func _end() -> void:
+	if sealed():
+		for d in delvers:
+			_forsworn_leave(d)       # a pool attempt's end is its leaving
 	over = true
 	emit({"type": "over", "outcome": OUTCOME_NAMES[outcome]})
