@@ -311,7 +311,7 @@ func _sync_actors(s: Sim) -> void:
 	for m in s.monsters:
 		if not _actors.has(m.id):
 			var a := ActorSprite.new()
-			a.setup_monster(m.id, m.kind)
+			a.setup_monster(m.id, m.kind, m.order)
 			actors.add_child(a)
 			_actors[m.id] = a
 	if _actors.size() > s.delvers.size() + s.monsters.size():
@@ -824,11 +824,68 @@ func _event(e: Dictionary, s: Sim) -> void:
 			_play_row(type, at)
 			fx.play("fx/landing_dust", {"at": at})
 			fx.text("surfaces!" if type == "surface" else "dives", at + Vector2(0, -24), Pal.SIGNAL if type == "surface" else Pal.IRON, clock, type == "surface")
+		_:
+			_on_m4_event(type, e, s)
 	# A family's extra strip for an event that names a monster (T-074): art, not code.
 	if e.has("monster") and type in ActorSprite.EXTRA_EVENTS:
 		var a := actor(int(e["monster"]))
 		if a != null:
 			a.play_extra(type, clock)
+
+
+# ------------------------------------------------------------------ M4 events (C1 M4)
+
+## The sub-kind keys of the M4 events: a device's kind, a lamp's or a beast's what, a boss state,
+## a rite, a Word; the cue row's table of the same name gives each its sound.
+const M4_SUBS: Dictionary = {"kind": "kinds", "what": "whats", "state": "states", "word": "words", "rite": "rites"}
+
+
+## An event with no drawing of its own yet (the rifts, lords and bloods of M4 until T-135 to T-137
+## give them their screens): its sound from its cues.json row (by sub-kind where the row has a
+## table), placed where the event happened, and its effect from map_m4.json (event:<type>:<sub>,
+## else event:<type>). Unknown types stay silent.
+func _on_m4_event(type: String, e: Dictionary, s: Sim) -> void:
+	var row := Cues.event(type)
+	if row.is_empty():
+		return
+	var sub := ""
+	var snd: Variant = row.get("sound")
+	for k: String in M4_SUBS:
+		if e.has(k):
+			sub = String(e[k])
+			var table: Dictionary = row.get(M4_SUBS[k], {})
+			if table.has(sub):
+				snd = table[sub]
+			break
+	var id := int(e.get("monster", e.get("id", -1)))
+	if id < 0 and e.has("lord"):
+		for m: Monster in s.monsters:
+			if Content.lord_of_monster(m.kind) == String(e["lord"]):
+				id = m.id
+				break
+	var at := Vector2.ZERO
+	if e.has("slot") and int(e["slot"]) >= 0:
+		at = latest_pos(int(e["slot"]))
+	elif e.has("x") and e.has("y"):
+		at = Vector2(float(int(e["x"])), float(int(e["y"])))
+	elif id >= 0:
+		at = latest_pos(id)
+	var plain := snd is String and not String(snd).is_empty() and not String(snd).contains("<") and not String(snd).contains(":")
+	if plain and not String(snd) in ["swing", "skill", "telegraph", "outcome"]:
+		var db := float(row.get("db", 0.0))
+		if String(row.get("at", "")) == "flat":
+			sound.play_cue(String(snd), db)
+		else:
+			sound.play_at(String(snd), at, db)
+	var key := FxBook.event_key(type, sub)
+	if not key.is_empty():
+		# A ground effect lands on the event's own point (the lodestone a hum drags towards, a
+		# cloud); a body effect on the delver it names, else the monster or lord.
+		var ground := Vector2(float(int(e["x"])), float(int(e["y"]))) if e.has("x") and e.has("y") else at
+		var who := int(e["slot"]) if e.has("slot") and int(e["slot"]) >= 0 else id
+		fx.play(key, {"at": ground, "caster": who, "target": who, "large": who == id and id >= 0})
+		if type == "hum" and who >= 0 and FxBook.has("event:hum:slide"):
+			fx.play("event:hum:slide", {"caster": who, "aim": (ground - at).angle()})
 
 
 # ------------------------------------------------------------------ light, hunger and the False Sky (T-107)

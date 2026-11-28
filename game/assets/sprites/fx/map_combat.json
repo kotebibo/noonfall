@@ -1116,6 +1116,9 @@
   "travel": "fx/arrow",
   "impact": "fx/pin_root"
  },
+ "boss:ossuary_knight:marrow_thrust": {
+  "reuse": "monster:ossuary_knight_white:attack"
+ },
  "monster:aegis_wisp:attack": {
   "reuse": "fx/aegis_wisp_lance"
  },
@@ -1178,11 +1181,7 @@
   "tint_hint": "ice"
  },
  "monster:brinefather:attack2": {
-  "cast": "fx/brinefather_brine_breath",
-  "anchor": "caster",
-  "rotate": true,
-  "directional": false,
-  "tint": null
+  "reuse": "fx/grusk_breath"
  },
  "monster:burrow_gnome:attack": {
   "cast": "fx/melee_stab",
@@ -1284,11 +1283,7 @@
   }
  },
  "monster:goblin_hornblower:attack": {
-  "cast": "fx/goblin_hornblower_horn",
-  "anchor": "caster",
-  "rotate": false,
-  "directional": false,
-  "tint": null
+  "reuse": "fx/howl_ring"
  },
  "monster:goblin_runt:attack": {
   "cast": "fx/melee_bite",
@@ -1308,12 +1303,7 @@
   "reuse": "fx/sling_stone"
  },
  "monster:gorgon:attack": {
-  "cast": "fx/gorgon_stone_gaze",
-  "impact": "fx/gorgon_stone_crust",
-  "anchor": "caster",
-  "rotate": true,
-  "directional": false,
-  "tint": null
+  "reuse": "fx/hag_gaze_bolt"
  },
  "monster:gorgon:attack2": {
   "reuse": "fx/gorgon_viper_spit"
@@ -1362,12 +1352,7 @@
   "reuse": "fx/ifrit_forked_arc"
  },
  "monster:jinx_sovereign:attack": {
-  "cast": "fx/jinx_sovereign_evil_eye",
-  "impact": "fx/jinx_sovereign_ill_fortune",
-  "anchor": "caster",
-  "rotate": false,
-  "directional": false,
-  "tint": null
+  "reuse": "fx/blank_idol_bolt_dark"
  },
  "monster:jinx_sovereign:attack2": {
   "reuse": "fx/hag_gaze_bolt"
@@ -1376,11 +1361,7 @@
   "reuse": "fx/manticore_tail_spike"
  },
  "monster:marionettist:attack": {
-  "cast": "fx/marionettist_puppets",
-  "anchor": "ground",
-  "rotate": false,
-  "directional": false,
-  "tint": null
+  "reuse": "fx/undead_raise"
  },
  "monster:mimic:attack": {
   "cast": "fx/melee_bite",
@@ -1480,18 +1461,7 @@
  "monster:orc_shaman:attack": {
   "reuse": "fx/orc_hex_bolt"
  },
- "monster:ossuary_knight_lance:attack": {
-  "cast": "fx/melee_stab",
-  "anchor": "caster",
-  "rotate": false,
-  "directional": true,
-  "tint": null,
-  "timing": {
-   "attacker_anim_frame": 2,
-   "note": "start on the attacker's strike frame"
-  }
- },
- "monster:ossuary_knight_leech:attack": {
+ "monster:ossuary_knight:attack": {
   "cast": "fx/melee_sweep",
   "anchor": "caster",
   "rotate": false,
@@ -1503,7 +1473,29 @@
   },
   "tint_hint": "brick"
  },
- "monster:ossuary_knight_ward:attack": {
+ "monster:ossuary_knight:attack2": {
+  "cast": "fx/melee_stab",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:ossuary_knight_white:attack": {
+  "cast": "fx/melee_stab",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  }
+ },
+ "monster:ossuary_knight_grey:attack": {
   "cast": "fx/melee_sweep",
   "anchor": "caster",
   "rotate": false,
@@ -1513,6 +1505,18 @@
    "attacker_anim_frame": 2,
    "note": "start on the attacker's strike frame"
   }
+ },
+ "monster:blood_thrall:attack": {
+  "cast": "fx/melee_sweep",
+  "anchor": "caster",
+  "rotate": false,
+  "directional": true,
+  "tint": null,
+  "timing": {
+   "attacker_anim_frame": 2,
+   "note": "start on the attacker's strike frame"
+  },
+  "tint_hint": "brick"
  },
  "monster:puppet:attack": {
   "cast": "fx/melee_bite",
@@ -1603,11 +1607,7 @@
   "reuse": "fx/shale_wyrm_ripple"
  },
  "monster:siren_queen:attack": {
-  "cast": "fx/siren_queen_song",
-  "anchor": "caster",
-  "rotate": false,
-  "directional": false,
-  "tint": null
+  "reuse": "fx/howl_ring"
  },
  "monster:siren_queen:attack2": {
   "reuse": "fx/howl_ring"

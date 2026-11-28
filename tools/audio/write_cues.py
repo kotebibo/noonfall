@@ -32,6 +32,11 @@ LOOK_ALIKES = {
     "ghoul_thrall": ("ghoul", 1.1),
     "puppet": ("marionettist", 1.22),
     "slime_copy": ("slime", 1.22),         # the Slime's Split (T-050)
+    "blood_thrall": ("bone_knight", 0.9),  # a knight bled for Duke Veyran's Feast (M4)
+    "pact_ember_lynx": ("sabre_cat", 1.3),  # the Beastfolk's pact beasts (T-124): smaller than the wild kinds
+    "pact_tar_bear": ("strigbear", 1.12),
+    "pact_snow_hare": ("razorhound", 1.45),
+    "pact_slate_wolf": ("werewolf", 1.2),
 }
 
 # A monster id the art and the voices do not know yet still speaks: its family's set.
@@ -42,12 +47,19 @@ FAMILY_SETS = {
     "seaborn": ("tide_broker", 1.0), "undead": ("ghoul", 1.0),
 }
 
-# Boss ids of the art -> the prefix of their sounds (voices_full.ATTACKS keys; Hoarfang's are in sfx.py).
-BOSS_PREFIX = {"veyran": "duke_veyran", "ser_halrec": "halrec", "the_foreman": "foreman"}  # sim ids that speak with the art's shorter names
+# Boss ids (the simulation's, tools/art/simids.py) -> the prefix of their sounds (voices_full.ATTACKS keys;
+# Hoarfang's are in sfx.py).
+BOSS_PREFIX = {"ser_halrec": "halrec", "the_foreman": "foreman", "old_hollowmaw": "hollowmaw",
+               "orc_overlord": "orc_warchief"}       # the Overlord speaks with the Warchief's voice
 # Moves a boss borrows from other sounds, and sim move ids whose sound has a longer name.
 BOSS_MOVES = {
     "hoarfang": {"howl": "hoarfang_winter_howl"},
     "curator": {"snare_trap": "snare_trap_arm", "lunge": "lunge", "frost_slam": "frost_slam", "winter_howl": "winter_howl"},
+    # M4: one sound for a move the rotation names in more than one way
+    "ser_halrec": {"oath_1": "halrec_oath_of_ruin", "oath_2": "halrec_oath_of_ruin", "oath_3": "halrec_oath_of_ruin",
+                   "break": "oath_break"},
+    "grusk": {"floe_far": "grusk_floe_toss", "floe_marked": "grusk_floe_toss", "rimeblood": "rimeblood"},
+    "ferrun": {"to_anvil": "ferrun_roar"},
 }
 
 FLOOR_PLACES = {
@@ -71,9 +83,9 @@ RIFT_PLACES = {
     "rimehollow": {"music": "", "ambience": "rimehollow_wind", "fight": {"tracks": ["music_rimehollow"], "bpm": 140}, "surface": "snow"},
     "lantern_caves": {"music": "music_caves", "ambience": "cave_ambience", "surface": "stone"},
     "training": {"music": "music_caves", "ambience": "cave_ambience", "surface": "stone"},
-    # rifts.json's draft 6, the Duke Veyran variant of the Sanguine Bastion (T-113): its rift's place until
-    # T-116 and T-135 give it its own (placeholder, lead review sweep 2026-11-28)
-    "sanguine_bastion_veyran": {"music": "music_rift_sanguine_bastion", "ambience": "ambience_rift_sanguine_bastion", "surface": "stone"},
+    # Duke Veyran's sealed form (rift 6) is the Sanguine Bastion's keep with a deeper warden
+    "sanguine_bastion_veyran": {"music": "music_rift_sanguine_bastion", "ambience": "ambience_rift_sanguine_bastion",
+                                "surface": "stone"},
 }
 NAMED_RIFTS = ["bastion_of_echoes", "burning_court", "gilded_ruin", "iron_barrow", "pale_sanctum",
                "sanguine_bastion", "verdigris_shaft", "winter_court"]
@@ -103,13 +115,12 @@ ACTIVES = {"snare_trap": "snare_trap_arm",
            "pin": "pinning_shot", "raise_ghouls": "ghoul_alert", "warding_chant": "mend", "heat_sight": "essence_orb_appear",
            # the Mimic Essence's Hidden Hold (sim SIM_VERSION 35): the pack's stacks drawn in or let out
            "hidden_hold": "essence_absorb",
-           # Sanguine Bastion's essence actives (sim SIM_VERSION 41), placeholders for T-135 (lead review sweep)
-           "rewind": "mend", "flesh_burst": "frost_slam", "leech_strike": "hit_flesh", "marrow_lance": "lunge",
-           "bone_ward": "guard_block",
-           # T-119's essence actives (SIM_VERSION 43): the Rimefox, the Troll and Grusk, placeholders for T-135
-           "frenzy": "enrage", "frost_fangs": "hit_flesh", "knit_flesh": "mend", "snowveil_skill": "essence_orb_appear",
-           # T-117 and T-118's essence actives (the Shaft and the Barrow), placeholders for T-135
-           "rooted_stance": "guard_block", "scree_burst": "frost_slam", "skewer_shot": "pinning_shot", "weak_point": "hit_armour"}
+           # M4: the floor lords' and the Warchief's essences use their owners' moves (T-120, T-122), the clan
+           # senses share one sound, and the Old Tongue's Words sound as their word (T-124, T-125)
+           "war_cry": "orc_warchief_war_cry", "war_banner": "orc_warchief_war_banner", "loom": "orc_warchief_loom",
+           "dread_howl": "morrowgrim_dread_howl", "inhale": "hollowmaw_inhale",
+           "night_eyes": "clan_sense", "deep_nose": "clan_sense", "long_ears": "clan_sense", "trail": "clan_sense",
+           "stay": "word_stay", "fall": "word_fall", "burn": "word_burn"}
 
 # Every event the simulation emits (C1 and its amendments): the sound it plays, where (`at`: the slot
 # or monster named by `by`, the event's own x and y, or flat on the Cues bus), and its visual twin
@@ -233,33 +244,72 @@ EVENTS = {
     "reprieve": {"sound": "level_up", "at": "slot", "db": -4, "twin": "'reprieve!' over the delver"},
     "shards_lost": {"sound": "ui_error", "at": "slot", "db": -6, "twin": "-n shards over the delver"},
     "dive": {"sound": "sidestep", "at": "monster", "db": -6, "twin": "dust, and the ripple while it is under"},
-    # Placeholders (lead review sweep, 2026-11-28): M4 events the sim emits that had no row (T-114,
-    # T-115, T-121). Each borrows the nearest sound already in the first load; T-136 gives the
-    # floor-lord rows their own sounds and effects, T-135 the Stele, curse, font and mark rows.
-    "lord_wake": {"sound": "quake_rumble", "at": "flat", "db": -4, "twin": "the HUD's toast: the floor lord wakes, and whether a writ holds it", "placeholder": "T-136"},
-    "lord_rise": {"sound": "enrage", "at": "xy", "db": -2, "twin": "the lord rising where it stands, and its name", "placeholder": "T-136"},
-    "lord_leave": {"sound": "rift_pass", "at": "flat", "db": -4, "twin": "the lord gone from sight, and 'leashed' or 'Noonfall'", "placeholder": "T-136"},
-    "toll": {"sound": "bell_toll", "at": "flat", "db": -4, "twin": "-n% on the lord's health bar, and the fight's tolls so far", "placeholder": "T-136"},
-    "reeling": {"sound": "hoarfang_stagger", "at": "flat", "db": -4, "twin": "'reeling' on the lord's bar for its ticks", "placeholder": "T-136"},
-    "keyed": {"sound": "rift_channel", "at": "slot", "db": -4, "twin": "the lordstone's glow at the anchor, and 'keyed'", "placeholder": "T-136"},
-    "monster_sealed": {"sound": "guard_block", "at": "monster", "db": -4, "twin": "the Rimeseal Ring's seal over the monster for its ticks", "placeholder": "T-136"},
-    "stele": {"sound": "essence_orb_appear", "at": "slot", "db": -4, "twin": "the Stele lit, and the favoured rift's name", "placeholder": "T-135"},
-    "stele_refused": {"sound": "ui_error", "at": "slot", "db": -6, "twin": "the reason over the Stele", "placeholder": "T-135"},
-    "curse_stage": {"sound": "ui_error", "at": "slot", "db": -2, "twin": "the curse meter's new stage on the delver's frame", "placeholder": "T-135"},
-    "device": {"sound": "mend", "at": "slot", "db": -6, "twin": "the font's glow and the stacks it took off", "code": "kind font (T-115)", "placeholder": "T-135"},
-    "lasting_mark": {"sound": "enrage", "at": "slot", "db": -6, "twin": "the mark's sigil over the delver, and its line on the character card", "placeholder": "T-135"},
-    "break": {"sound": "hoarfang_stagger", "at": "monster", "db": -2, "twin": "Ser Halrec's Oath brand shatters, and 'broken!'", "placeholder": "T-135"},
-    "health_rewind": {"sound": "mend", "at": "monster", "db": -6, "twin": "the monster's health bar winding back to its hp", "placeholder": "T-135"},
-    "smother": {"sound": "frost_slam", "at": "monster", "db": -4, "twin": "the brazier snuffed under frost, and 'smothered'", "placeholder": "T-135"},
-    "rimeblood": {"sound": "mend", "at": "monster", "db": -6, "twin": "frost knitting over Grusk as his bar rises", "placeholder": "T-135"},
-    # The Verdigris Shaft and the Iron Barrow (T-117, T-118), placeholders for T-135
-    "lamp": {"sound": "essence_orb_appear", "at": "slot", "db": -8, "twin": "the lamp's flame on its bearer, and its oil on the HUD", "code": "what: lit, out, open, shut or filled", "placeholder": "T-135"},
-    "cloud": {"sound": "quake_rumble", "at": "xy", "db": -8, "twin": "the damp cloud's edge for its ticks", "placeholder": "T-135"},
-    "firedamp": {"sound": "foreman_firedamp", "at": "monster", "db": -2, "twin": "the Foreman's firedamp burst", "placeholder": "T-135"},
-    "boss_state": {"sound": "enrage", "at": "monster", "db": -6, "twin": "'exposed' or 'hallowed' over the warden for its ticks", "placeholder": "T-135"},
-    "hum": {"sound": "rift_channel", "at": "xy", "db": -8, "twin": "the lodestone's ripple toward its pull", "placeholder": "T-135"},
-    "rite": {"sound": "level_up", "at": "slot", "db": -4, "twin": "the rite's sigil over the delver", "placeholder": "T-135"},
-    "rite_refused": {"sound": "ui_error", "at": "slot", "db": -6, "twin": "the reason over the rite's altar", "placeholder": "T-135"},
+    # M4 (C1 M4): the four Floor-1 rifts, the Stele, the floor lords, the war camp and the bloods. Effects are
+    # map_m4.json's event:<type>[:<sub>] keys; a row's sub-table names the sound of each sub-kind.
+    "device": {"sound": "font_drink", "at": "slot", "db": -4, "kinds": {"font": "font_drink", "basin": "basin_drink",
+               "anvil": "anvil_hammer", "oil_keg": "lamp_fill", "war_drum": "war_drum"},
+               "twin": "event:device:<kind> at the device (a font's ripple and the motes off the drinker) and the curse meter falling",
+               "code": "by kind"},
+    "curse_stage": {"sound": "curse_stage", "at": "slot", "db": -4,
+                    "twin": "the sigil flares (event:curse_stage), the overlay steps (status:forsworn) and the meter shows the stage"},
+    "lasting_mark": {"sound": "lasting_mark", "at": "slot", "db": -2,
+                     "twin": "the brand flares onto the delver (event:lasting_mark) and 'the Forsworn Mark' joins its card"},
+    "break": {"sound": "oath_break", "at": "monster",
+              "twin": "the brand on his back bursts white with iron shards (event:break), 'broken!', and he staggers"},
+    "boss_state": {"sound": "boss_exposed", "at": "monster", "db": -4, "states": {"exposed": "boss_exposed", "hallowed": "boss_hallowed"},
+                   "twin": "event:boss_state:<state> on the warden for its ticks (rivets glowing: Exposed, takes more; "
+                           "a holy sheen: Hallowed, takes less) and the word",
+                   "code": "by state"},
+    "health_rewind": {"sound": "health_rewind", "at": "monster", "db": -4,
+                      "twin": "the rewind spiral (event:health_rewind) and its health bar climbing back"},
+    "rimeblood": {"sound": "rimeblood", "at": "monster", "db": -8, "twin": "frost motes drawn into Grusk (event:rimeblood) and his bar climbing"},
+    "smother": {"sound": "smother_hiss", "at": "xy", "db": -2, "twin": "steam at the brazier (event:smother) as it goes out",
+                "code": "at the brazier its 'brazier' names (Sim.braziers)"},
+    "monster_sealed": {"sound": "monster_sealed", "at": "monster", "db": -4,
+                       "twin": "the ice seal on the monster (event:monster_sealed) while it lasts"},
+    "hum": {"sound": "lodestone_hum", "at": "xy", "db": -2,
+            "twin": "rings from the stone (event:hum) and dust behind each dragged delver (event:hum:slide)",
+            "code": "once per stone per tick: the sim sends one per delver dragged"},
+    "rite": {"sound": "rite_taken", "at": "slot", "twin": "event:rite:<rite> on the delver and the rite's name and gain"},
+    "rite_refused": {"sound": "rite_refused", "at": "slot", "db": -6,
+                     "twin": "the reason over the delver (event:rite_refused): held, this visit's rite taken, or past the cap"},
+    "lamp": {"sound": "lamp_lit", "at": "slot", "db": -6, "whats": {"lit": "lamp_lit", "out": "lamp_out", "shut": "lamp_shutter",
+             "open": "lamp_shutter", "filled": "lamp_fill"},
+             "twin": "event:lamp:<what> at the lamp hand, the lamp's light, and its oil on the HUD", "code": "by what"},
+    "cloud": {"sound": "blackdamp_cloud", "at": "xy", "db": -2,
+              "twin": "the Blackdamp cloud for its ticks (event:cloud, event:cloud:land); lamps inside go out"},
+    "firedamp": {"sound": "firedamp", "at": "flat",
+                 "twin": "every cloud bursts into flame (event:firedamp), the hall lights for 60 ticks, a shake"},
+    "stele": {"sound": "stele_offering", "at": "flat",
+              "twin": "the shard rising into the Stele's ring (event:stele) and 'the Stele favours <rift>'"},
+    "stele_refused": {"sound": "stele_refused", "at": "slot", "db": -4,
+                      "twin": "the reason over the delver (event:stele_refused): too late, already offered, or that rift sleeps"},
+    "keyed": {"sound": "lordstone_keyed", "at": "flat", "twin": "the lordstone's burst at the anchor (event:keyed) and the rift's mouth"},
+    "lord_wake": {"sound": "lord_wake", "at": "flat", "db": -8,
+                  "twin": "the HUD's 'something stirs on this floor', and 'writ held' or 'no writ'"},
+    "lord_rise": {"sound": "lord_rise", "at": "flat", "twin": "the rise (boss:<lord>:rise, else event:lord_rise), its name and health bar"},
+    "lord_leave": {"sound": "lord_leave", "at": "flat",
+                   "twin": "the sinking smoke (event:lord_leave) and why: the leash, the scatter or Noonfall"},
+    "toll": {"sound": "lord_toll", "at": "flat",
+             "twin": "the toll ring on the lord (event:toll), its fixed damage and the fight's tolls against the 40% cap"},
+    "reeling": {"sound": "lord_reeling", "at": "flat", "twin": "status:reeling over the lord for its ticks and 'reeling' (it takes 150%)"},
+    "drum": {"sound": "war_drum", "at": "xy", "lefts": {"0": "war_drum_break"},
+             "twin": "the drum's shockwave (event:drum, event:drum:broken), the drums left and the 2,700-tick window on the HUD",
+             "code": "ahead of the sim (T-120): war_drum_break as a drum falls"},
+    "raw_mark": {"sound": "raw_mark", "at": "slot", "db": -4,
+                 "twin": "the ember mark flares (event:raw_mark), status:raw_mark while ticks are left, 'the mark has set' at 0",
+                 "code": "ahead of the sim (T-123)"},
+    "word": {"sound": "word_stay", "at": "slot", "words": {"stay": "word_stay", "fall": "word_fall", "burn": "word_burn",
+             "mend": "word_mend"},
+             "twin": "skill:word_<word> from the speaker", "code": "ahead of the sim (T-125): by word"},
+    "beast": {"sound": "beast_empower", "at": "slot", "whats": {"call": "beast_call_<clan>", "empower": "beast_empower",
+              "sense": "beast_sense"},
+              "clans": {"ember_lynx": "beast_call_ember_lynx", "tar_bear": "beast_call_tar_bear",
+                        "snow_hare": "beast_call_snow_hare", "slate_wolf": "beast_call_slate_wolf"},
+              "twin": "event:beast:<what>; the beast's own voice at its death",
+              "code": "ahead of the sim (T-124): by what, a call by the owner's clan"},
+    "upgrade": {"sound": "upgrade", "at": "flat", "twin": "the rainbow burst (event:upgrade) and the slot's icon turning rainbow",
+                "code": "ahead of the sim (T-117's upgrade)"},
 }
 
 # The floor clock (T-072): a toll each second of the last `toll` ticks, amber and red thresholds.
@@ -395,6 +445,8 @@ def _named(doc: dict) -> set[str]:
         s = row.get("sound")
         if s and ":" not in s and s not in ("swing", "skill", "telegraph", "outcome"):
             out.add(s)
+        for sub in ("kinds", "states", "whats", "words", "clans", "lefts"):
+            out |= {v for v in row.get(sub, {}).values() if "<" not in v}
     return out
 
 

@@ -1,0 +1,143 @@
+{
+ "boss/orc_overlord_cleave": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   64,
+   115
+  ],
+  "rows": 3
+ },
+ "boss/orc_overlord_death": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   64,
+   115
+  ],
+  "rows": 1
+ },
+ "boss/orc_overlord_idle": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   64,
+   115
+  ],
+  "rows": 3
+ },
+ "boss/orc_overlord_loom": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   64,
+   115
+  ],
+  "rows": 1
+ },
+ "boss/orc_overlord_skull_splitter": {
+  "fps": 10,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   64,
+   115
+  ],
+  "rows": 3
+ },
+ "boss/orc_overlord_stagger": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   64,
+   115
+  ],
+  "rows": 1
+ },
+ "boss/orc_overlord_walk": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   64,
+   115
+  ],
+  "rows": 3
+ },
+ "boss/orc_overlord_war_banner": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   64,
+   115
+  ],
+  "rows": 1
+ },
+ "boss/orc_overlord_war_cry": {
+  "fps": 8,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   64,
+   115
+  ],
+  "rows": 1
+ },
+ "fx/orc_overlord_war_banner": {
+  "body_scale": 2.0,
+  "fps": 6,
+  "frame": [
+   64,
+   96
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   32,
+   90
+  ],
+  "rows": 1
+ }
+}

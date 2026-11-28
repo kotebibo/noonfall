@@ -6,9 +6,12 @@ Barrow Knight and Grave Regent. The Vampire and the Thrice-Risen are wardens and
 One hand: cold grey flesh and yellowed bone, Soul-light eyes (never Frost, never Signal), rags, rusted iron and
 Soul-dark cloth. Ghoul, thrall, Gravefiend, golem, knights and Regent use monkit's biped; the Wraith is a floating
 cloak with its own small rig. Death is the collapse into a heap (the core rises again), so the last frame is a
-heap of bones or cloth. The Ossuary Knight's three orders are three ids (their plume is the tell and is seeded, not a
-palette swap): ossuary_knight_leech (red plume, sword), ossuary_knight_lance (white plume, long lance),
-ossuary_knight_ward (grey plume, shield). Also fx/undead_raise, fx/grave_knell, fx/charnel_burst, fx/undead_core.
+heap of bones or cloth. The Ossuary Knight's three orders (monsters.json "orders", drawn at its spawn as
+Monster.order) are three sheets, their plume the tell: ossuary_knight (the red order, Leech: red plume, sword;
+also the knight with no order), ossuary_knight_white (the Lance: white plume, long lance) and ossuary_knight_grey
+(the Ward: grey plume, shield); the client draws monster/<kind>_<order> when it exists. blood_thrall is a
+knight bled for Duke Veyran's Feast (the Sanguine Bastion's alcoves): bone stained maroon, a torn black plume,
+a blood-dark sword. Also fx/undead_raise, fx/grave_knell, fx/charnel_burst, fx/undead_core.
 """
 
 from __future__ import annotations
@@ -42,6 +45,9 @@ mat("k_bone_d", [STEEL, IRON, ICE, RIME], 1, lit=0.8, mid=-0.1)
 mat("k_red", [MAROON, BRICK, EMBER, FLAME], 2, lit=0.6, mid=0.0)
 mat("k_white", [STEEL, ICE, RIME, WHITE], 2, lit=0.6, mid=0.0)
 mat("k_grey", [SLATE, STEEL, IRON, ICE], 2, lit=0.6, mid=0.0)
+mat("k_bled", [DEEP, MAROON, BRICK, BARK], 2, lit=0.6, mid=0.0)
+mat("k_bled_bone", [MAROON, BRICK, ICE, RIME], 2, lit=0.6, mid=0.05)
+mat("k_bled_bone_d", [DEEP, MAROON, BRICK, ICE], 1, lit=0.8, mid=-0.1)
 
 
 def sockets(r, c, spread=1.9, dy=-0.2, size=1, soul=True):
@@ -140,17 +146,18 @@ def knight_skull(r, c):
     s, H, S, P = c.s, c.H, c.S, c.P
     z = c.zh
     plume = S["plume"]
+    bone = S.get("bone", "k_bone")
     if c.side:
-        r.ellipse("k_bone", *H, 3.6 * s, 3.4 * s, z)
-        r.capsule("k_bone", H[0] + 1.2 * s, H[1] + 1.6 * s, H[0] + 3.2 * s, H[1] + 1.6 * s, 1.5 * s, 1.3 * s, z + 0.1)
+        r.ellipse(bone, *H, 3.6 * s, 3.4 * s, z)
+        r.capsule(bone, H[0] + 1.2 * s, H[1] + 1.6 * s, H[0] + 3.2 * s, H[1] + 1.6 * s, 1.5 * s, 1.3 * s, z + 0.1)
         r.shaggy("u_iron", H[0] - 0.2 * s, H[1] - 1.9 * s, 3.8 * s, 2.1 * s, z + 0.4, tufts=1, depth=0.0, a0=3.3, a1=6.1)
         r.poly("u_iron", [(H[0] - 3.4 * s, H[1] - 1.0 * s), (H[0] - 2.2 * s, H[1] + 2.4 * s), (H[0] - 0.4 * s, H[1] + 0.8 * s)], z + 0.5, mode="edge")
         for k in range(4):
             r.tri(plume, (H[0] - 2.2 * s + k * 1.0 * s, H[1] - 3.2 * s), (H[0] - 1.2 * s + k * 1.0 * s, H[1] - 3.4 * s), (H[0] - 4.8 * s + k * 0.2 * s, H[1] - 6.8 * s + k * 0.8 * s), z + 0.6)
     else:
-        r.ellipse("k_bone", *H, 4.0 * s, 3.7 * s, z)
+        r.ellipse(bone, *H, 4.0 * s, 3.7 * s, z)
         if c.front:
-            r.ellipse("k_bone", H[0], H[1] + 2.2 * s, 2.8 * s, 2.0 * s, z + 0.1)
+            r.ellipse(bone, H[0], H[1] + 2.2 * s, 2.8 * s, 2.0 * s, z + 0.1)
         r.shaggy("u_iron", H[0], H[1] - 1.9 * s, 4.2 * s, 2.1 * s, z + 0.4, tufts=1, depth=0.0, a0=3.3, a1=6.1)
         if c.front:
             r.line("u_iron" and DEEP, H[0], H[1] - 3.0 * s, H[0], H[1] + 0.2 * s, z + 0.5)  # nasal bar shadow
@@ -166,14 +173,15 @@ def knight_skull(r, c):
 def knight_torso(r, c):
     s, T, S = c.s, c.T, c.S
     a = -0.5 if c.side else 0.0
-    r.ellipse("k_bone", *T, S["trx"] * s * (0.92 if c.side else 1.0) * 0.9, S["try_"] * s, c.zt, a=a)
+    bled = "bone" in S                    # a Blood Thrall: the bone stained, the spine running red
+    r.ellipse(S.get("bone", "k_bone"), *T, S["trx"] * s * (0.92 if c.side else 1.0) * 0.9, S["try_"] * s, c.zt, a=a)
     # the ribcage, open below a short breastplate: dark gaps between the ribs, a spine behind
     if c.front:
         for k in range(4):
             y = T[1] - 0.4 * s + k * 1.5 * s
             r.line(INK, T[0] - 3.2 * s, y, T[0] - 0.8 * s, y, c.zt + 0.05)
             r.line(INK, T[0] + 0.8 * s, y, T[0] + 3.2 * s, y, c.zt + 0.05)
-        r.line(WHITE, T[0], T[1] - 0.6 * s, T[0], T[1] + 5.0 * s, c.zt + 0.06)
+        r.line(BRICK if bled else WHITE, T[0], T[1] - 0.6 * s, T[0], T[1] + 5.0 * s, c.zt + 0.06)
     elif c.side:
         for k in range(4):
             y = T[1] - 0.4 * s + k * 1.5 * s
@@ -184,9 +192,9 @@ def knight_torso(r, c):
             r.line(INK, T[0] - 3.0 * s, y, T[0] - 0.8 * s, y + 0.6, c.zt + 0.05)
             r.line(INK, T[0] + 0.8 * s, y + 0.6, T[0] + 3.0 * s, y, c.zt + 0.05)
         for k in range(6):
-            r.dot(WHITE if k % 2 == 0 else ICE, T[0], T[1] - 3.4 * s + k * 1.5 * s, c.zt + 0.1)
+            r.dot((BRICK if k % 2 == 0 else MAROON) if bled else (WHITE if k % 2 == 0 else ICE), T[0], T[1] - 3.4 * s + k * 1.5 * s, c.zt + 0.1)
     lo = T[1] + 3.4 * s  # a pelvis of bone, then a short tattered tabard
-    r.ellipse("k_bone_d", T[0], lo + 0.6 * s, 3.0 * s, 1.5 * s, c.zt + 0.02)
+    r.ellipse(S.get("dark", "k_bone_d") if bled else "k_bone_d", T[0], lo + 0.6 * s, 3.0 * s, 1.5 * s, c.zt + 0.02)
     # a rusted gorget and breastplate over the upper chest only
     if c.side:
         r.ellipse("u_iron", T[0] + 0.4 * s, T[1] - 2.0 * s, 3.2 * s, 2.4 * s, 3.0, a=-0.4)
@@ -648,14 +656,16 @@ def build_all():
     leech = knight_spec("k_red", BRICK, sword_w)
     lance = knight_spec("k_white", RIME, lance_w)
     ward = knight_spec("k_grey", STEEL, ward_w)
+    bled = {**knight_spec("k_bled", MAROON, sword_w), "skin": "k_bled_bone", "dark": "k_bled_bone_d", "bone": "k_bled_bone"}
     return [undead_creature("ghoul", GHOUL, ghoul_attack),
             undead_creature("ghoul_thrall", THRALL, ghoul_attack),
             wraith_creature(),
             undead_creature("gravefiend", GRAVEFIEND, caster_attack),
             undead_creature("charnel_golem", GOLEM, golem_attack),
-            undead_creature("ossuary_knight_leech", leech, knight_attack("sword")),
-            undead_creature("ossuary_knight_lance", lance, knight_attack("lance")),
-            undead_creature("ossuary_knight_ward", ward, knight_attack("sword")),
+            undead_creature("ossuary_knight", leech, knight_attack("sword")),
+            undead_creature("ossuary_knight_white", lance, knight_attack("lance")),
+            undead_creature("ossuary_knight_grey", ward, knight_attack("sword")),
+            undead_creature("blood_thrall", bled, knight_attack("sword")),
             undead_creature("barrow_knight", BARROW, knight_attack("sword")),
             undead_creature("grave_regent", REGENT, caster_attack)]
 

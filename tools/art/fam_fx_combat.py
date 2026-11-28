@@ -1613,9 +1613,10 @@ MONSTER_ATTACKS = {
     "orc_javelineer": ("fx/orc_javelin", None),
     "orc_raider": ("sweep", None),
     "orc_shaman": ("fx/orc_hex_bolt", None),
-    "ossuary_knight_lance": ("stab", None),
-    "ossuary_knight_leech": ("sweep:brick", None),
-    "ossuary_knight_ward": ("sweep", None),
+    "ossuary_knight": ("sweep:brick", "stab"),           # the red order and the knight's own Lunge (attack2)
+    "ossuary_knight_white": ("stab", None),
+    "ossuary_knight_grey": ("sweep", None),
+    "blood_thrall": ("sweep:brick", None),
     "puppet": ("bite", None),
     "pyre_wisp": ("claw:ember", None),
     "ramhorn": ("gore", None),
@@ -1712,6 +1713,9 @@ def make_map(strips) -> dict:
                         "note": "glint loops while the block is held; block_spark on each blocked hit"}
     m["skill:shield_bash"] = {"reuse": "fx/shield_bash"}
     m["skill:pinning_shot"] = {"travel": "fx/arrow", "impact": "fx/pin_root"}
+    # An attack id of its own: the Ossuary Knight's white order swaps its Lunge for the Marrow Thrust
+    # (monsters.json orders.white), a lance's thrust (FxBook.monster_attack_key looks up boss:<kind>:<id> first).
+    m["boss:ossuary_knight:marrow_thrust"] = {"reuse": "monster:ossuary_knight_white:attack"}
     for mid, (a1, a2) in MONSTER_ATTACKS.items():
         m[f"monster:{mid}:attack"] = _monster_entry(a1)
         if a2:

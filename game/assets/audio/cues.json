@@ -1,25 +1,24 @@
 {
  "about": "What the client plays (python tools/audio/write_cues.py; read by scenes/world/cues.gd). voices: monster id -> creature set and pitch_scale (+-3% per instance on top); families: the set a monster with no row speaks with; bosses: sound prefix, fight theme and move -> sound; places: music and ambience by floor number, rift id and screen; fights: intensity 1 and 2 of each theme (one bar grid, crossfaded by playhead); events: every Sim.events type with its sound and visual twin.",
  "actives": {
-  "bone_ward": "guard_block",
-  "flesh_burst": "frost_slam",
-  "frenzy": "enrage",
-  "frost_fangs": "hit_flesh",
+  "burn": "word_burn",
+  "deep_nose": "clan_sense",
+  "dread_howl": "morrowgrim_dread_howl",
+  "fall": "word_fall",
   "heat_sight": "essence_orb_appear",
   "hidden_hold": "essence_absorb",
-  "knit_flesh": "mend",
-  "leech_strike": "hit_flesh",
-  "marrow_lance": "lunge",
+  "inhale": "hollowmaw_inhale",
+  "long_ears": "clan_sense",
+  "loom": "orc_warchief_loom",
+  "night_eyes": "clan_sense",
   "pin": "pinning_shot",
   "raise_ghouls": "ghoul_alert",
-  "rewind": "mend",
-  "rooted_stance": "guard_block",
-  "scree_burst": "frost_slam",
-  "skewer_shot": "pinning_shot",
   "snare_trap": "snare_trap_arm",
-  "snowveil_skill": "essence_orb_appear",
-  "warding_chant": "mend",
-  "weak_point": "hit_armour"
+  "stay": "word_stay",
+  "trail": "clan_sense",
+  "war_banner": "orc_warchief_war_banner",
+  "war_cry": "orc_warchief_war_cry",
+  "warding_chant": "mend"
  },
  "bosses": {
   "curator": {
@@ -49,6 +48,18 @@
    },
    "prefix": "dawnkeeper"
   },
+  "duke_veyran": {
+   "fight": "warden",
+   "moves": {
+    "crimson_arc": "duke_veyran_crimson_arc",
+    "death": "duke_veyran_death",
+    "feast": "duke_veyran_feast",
+    "mist_step": "duke_veyran_mist_step",
+    "rapier_thrusts": "duke_veyran_rapier_thrusts",
+    "roar": "duke_veyran_roar"
+   },
+   "prefix": "duke_veyran"
+  },
   "ferrun": {
    "fight": "warden",
    "moves": {
@@ -58,22 +69,10 @@
     "lodestar_hammer": "ferrun_lodestar_hammer",
     "rivet_hammer": "ferrun_rivet_hammer",
     "rivet_volley": "ferrun_rivet_volley",
-    "roar": "ferrun_roar"
+    "roar": "ferrun_roar",
+    "to_anvil": "ferrun_roar"
    },
    "prefix": "ferrun"
-  },
-  "foreman": {
-   "fight": "warden",
-   "moves": {
-    "blackdamp": "foreman_blackdamp",
-    "cave_in": "foreman_cave_in",
-    "death": "foreman_death",
-    "firedamp": "foreman_firedamp",
-    "pick_swing": "foreman_pick_swing",
-    "roar": "foreman_roar",
-    "shift_change": "foreman_shift_change"
-   },
-   "prefix": "foreman"
   },
   "grusk": {
    "fight": "warden",
@@ -81,8 +80,11 @@
     "club_sweep": "grusk_club_sweep",
     "death": "grusk_death",
     "deep_cold": "grusk_deep_cold",
+    "floe_far": "grusk_floe_toss",
+    "floe_marked": "grusk_floe_toss",
     "floe_toss": "grusk_floe_toss",
     "rime_breath": "grusk_rime_breath",
+    "rimeblood": "rimeblood",
     "roar": "grusk_roar",
     "smother": "grusk_smother"
    },
@@ -101,18 +103,6 @@
    },
    "prefix": "hael"
   },
-  "halrec": {
-   "fight": "warden",
-   "moves": {
-    "death": "halrec_death",
-    "oath_of_ruin": "halrec_oath_of_ruin",
-    "oathblade_cut": "halrec_oathblade_cut",
-    "perjury_lunge": "halrec_perjury_lunge",
-    "roar": "halrec_roar",
-    "shackle_ring": "halrec_shackle_ring"
-   },
-   "prefix": "halrec"
-  },
   "hoarfang": {
    "fight": "warden",
    "moves": {
@@ -126,19 +116,6 @@
     "winter_howl": "hoarfang_winter_howl"
    },
    "prefix": "hoarfang"
-  },
-  "hollowmaw": {
-   "fight": "lord",
-   "moves": {
-    "death": "hollowmaw_death",
-    "disgorge": "hollowmaw_disgorge",
-    "inhale": "hollowmaw_inhale",
-    "rim_snap": "hollowmaw_rim_snap",
-    "roar": "hollowmaw_roar",
-    "shelf_break": "hollowmaw_shelf_break",
-    "tongue_lash": "hollowmaw_tongue_lash"
-   },
-   "prefix": "hollowmaw"
   },
   "last_vigil": {
    "fight": "warden",
@@ -234,6 +211,33 @@
    },
    "prefix": "ocul"
   },
+  "old_hollowmaw": {
+   "fight": "lord",
+   "moves": {
+    "death": "hollowmaw_death",
+    "disgorge": "hollowmaw_disgorge",
+    "inhale": "hollowmaw_inhale",
+    "rim_snap": "hollowmaw_rim_snap",
+    "roar": "hollowmaw_roar",
+    "shelf_break": "hollowmaw_shelf_break",
+    "tongue_lash": "hollowmaw_tongue_lash"
+   },
+   "prefix": "hollowmaw"
+  },
+  "orc_overlord": {
+   "fight": "warden",
+   "moves": {
+    "cleave": "orc_warchief_cleave",
+    "death": "orc_warchief_death",
+    "loom": "orc_warchief_loom",
+    "roar": "orc_warchief_roar",
+    "shaman_ward": "orc_warchief_shaman_ward",
+    "skull_splitter": "orc_warchief_skull_splitter",
+    "war_banner": "orc_warchief_war_banner",
+    "war_cry": "orc_warchief_war_cry"
+   },
+   "prefix": "orc_warchief"
+  },
   "orc_warchief": {
    "fight": "warden",
    "moves": {
@@ -251,7 +255,11 @@
   "ser_halrec": {
    "fight": "warden",
    "moves": {
+    "break": "oath_break",
     "death": "halrec_death",
+    "oath_1": "halrec_oath_of_ruin",
+    "oath_2": "halrec_oath_of_ruin",
+    "oath_3": "halrec_oath_of_ruin",
     "oath_of_ruin": "halrec_oath_of_ruin",
     "oathblade_cut": "halrec_oathblade_cut",
     "perjury_lunge": "halrec_perjury_lunge",
@@ -272,18 +280,6 @@
     "shift_change": "foreman_shift_change"
    },
    "prefix": "foreman"
-  },
-  "veyran": {
-   "fight": "warden",
-   "moves": {
-    "crimson_arc": "duke_veyran_crimson_arc",
-    "death": "duke_veyran_death",
-    "feast": "duke_veyran_feast",
-    "mist_step": "duke_veyran_mist_step",
-    "rapier_thrusts": "duke_veyran_rapier_thrusts",
-    "roar": "duke_veyran_roar"
-   },
-   "prefix": "duke_veyran"
   },
   "vhal": {
    "fight": "lord",
@@ -377,6 +373,23 @@
    "sound": "swing",
    "twin": "the weapon trail"
   },
+  "beast": {
+   "at": "slot",
+   "clans": {
+    "ember_lynx": "beast_call_ember_lynx",
+    "slate_wolf": "beast_call_slate_wolf",
+    "snow_hare": "beast_call_snow_hare",
+    "tar_bear": "beast_call_tar_bear"
+   },
+   "code": "ahead of the sim (T-124): by what, a call by the owner's clan",
+   "sound": "beast_empower",
+   "twin": "event:beast:<what>; the beast's own voice at its death",
+   "whats": {
+    "call": "beast_call_<clan>",
+    "empower": "beast_empower",
+    "sense": "beast_sense"
+   }
+  },
   "blink": {
    "at": "monster",
    "db": -4,
@@ -390,10 +403,14 @@
   },
   "boss_state": {
    "at": "monster",
-   "db": -6,
-   "placeholder": "T-135",
-   "sound": "enrage",
-   "twin": "'exposed' or 'hallowed' over the warden for its ticks"
+   "code": "by state",
+   "db": -4,
+   "sound": "boss_exposed",
+   "states": {
+    "exposed": "boss_exposed",
+    "hallowed": "boss_hallowed"
+   },
+   "twin": "event:boss_state:<state> on the warden for its ticks (rivets glowing: Exposed, takes more; a holy sheen: Hallowed, takes less) and the word"
   },
   "brazier_lit": {
    "at": "xy",
@@ -408,10 +425,8 @@
   },
   "break": {
    "at": "monster",
-   "db": -2,
-   "placeholder": "T-135",
-   "sound": "hoarfang_stagger",
-   "twin": "Ser Halrec's Oath brand shatters, and 'broken!'"
+   "sound": "oath_break",
+   "twin": "the brand on his back bursts white with iron shards (event:break), 'broken!', and he staggers"
   },
   "burrow": {
    "at": "monster",
@@ -443,10 +458,9 @@
   },
   "cloud": {
    "at": "xy",
-   "db": -8,
-   "placeholder": "T-135",
-   "sound": "quake_rumble",
-   "twin": "the damp cloud's edge for its ticks"
+   "db": -2,
+   "sound": "blackdamp_cloud",
+   "twin": "the Blackdamp cloud for its ticks (event:cloud, event:cloud:land); lamps inside go out"
   },
   "cold": {
    "sound": null,
@@ -472,10 +486,9 @@
   },
   "curse_stage": {
    "at": "slot",
-   "db": -2,
-   "placeholder": "T-135",
-   "sound": "ui_error",
-   "twin": "the curse meter's new stage on the delver's frame"
+   "db": -4,
+   "sound": "curse_stage",
+   "twin": "the sigil flares (event:curse_stage), the overlay steps (status:forsworn) and the meter shows the stage"
   },
   "dazed": {
    "at": "monster",
@@ -496,11 +509,17 @@
   },
   "device": {
    "at": "slot",
-   "code": "kind font (T-115)",
-   "db": -6,
-   "placeholder": "T-135",
-   "sound": "mend",
-   "twin": "the font's glow and the stacks it took off"
+   "code": "by kind",
+   "db": -4,
+   "kinds": {
+    "anvil": "anvil_hammer",
+    "basin": "basin_drink",
+    "font": "font_drink",
+    "oil_keg": "lamp_fill",
+    "war_drum": "war_drum"
+   },
+   "sound": "font_drink",
+   "twin": "event:device:<kind> at the device (a font's ripple and the motes off the drinker) and the curse meter falling"
   },
   "dive": {
    "at": "monster",
@@ -529,6 +548,15 @@
    "sound": "footstep_stone_1",
    "twin": "the item on the ground"
   },
+  "drum": {
+   "at": "xy",
+   "code": "ahead of the sim (T-120): war_drum_break as a drum falls",
+   "lefts": {
+    "0": "war_drum_break"
+   },
+   "sound": "war_drum",
+   "twin": "the drum's shockwave (event:drum, event:drum:broken), the drums left and the 2,700-tick window on the HUD"
+  },
   "emerge": {
    "at": "monster",
    "db": -6,
@@ -536,11 +564,9 @@
    "twin": "dust where it comes up, and '!'"
   },
   "firedamp": {
-   "at": "monster",
-   "db": -2,
-   "placeholder": "T-135",
-   "sound": "foreman_firedamp",
-   "twin": "the Foreman's firedamp burst"
+   "at": "flat",
+   "sound": "firedamp",
+   "twin": "every cloud bursts into flame (event:firedamp), the hall lights for 60 ticks, a shake"
   },
   "first_kill": {
    "at": "flat",
@@ -577,10 +603,9 @@
   },
   "health_rewind": {
    "at": "monster",
-   "db": -6,
-   "placeholder": "T-135",
-   "sound": "mend",
-   "twin": "the monster's health bar winding back to its hp"
+   "db": -4,
+   "sound": "health_rewind",
+   "twin": "the rewind spiral (event:health_rewind) and its health bar climbing back"
   },
   "hidden": {
    "sound": null,
@@ -606,10 +631,10 @@
   },
   "hum": {
    "at": "xy",
-   "db": -8,
-   "placeholder": "T-135",
-   "sound": "rift_channel",
-   "twin": "the lodestone's ripple toward its pull"
+   "code": "once per stone per tick: the sim sends one per delver dragged",
+   "db": -2,
+   "sound": "lodestone_hum",
+   "twin": "rings from the stone (event:hum) and dust behind each dragged delver (event:hum:slide)"
   },
   "hunger": {
    "at": "slot",
@@ -635,26 +660,29 @@
    "twin": "the chest effect"
   },
   "keyed": {
-   "at": "slot",
-   "db": -4,
-   "placeholder": "T-136",
-   "sound": "rift_channel",
-   "twin": "the lordstone's glow at the anchor, and 'keyed'"
+   "at": "flat",
+   "sound": "lordstone_keyed",
+   "twin": "the lordstone's burst at the anchor (event:keyed) and the rift's mouth"
   },
   "lamp": {
    "at": "slot",
-   "code": "what: lit, out, open, shut or filled",
-   "db": -8,
-   "placeholder": "T-135",
-   "sound": "essence_orb_appear",
-   "twin": "the lamp's flame on its bearer, and its oil on the HUD"
+   "code": "by what",
+   "db": -6,
+   "sound": "lamp_lit",
+   "twin": "event:lamp:<what> at the lamp hand, the lamp's light, and its oil on the HUD",
+   "whats": {
+    "filled": "lamp_fill",
+    "lit": "lamp_lit",
+    "open": "lamp_shutter",
+    "out": "lamp_out",
+    "shut": "lamp_shutter"
+   }
   },
   "lasting_mark": {
    "at": "slot",
-   "db": -6,
-   "placeholder": "T-135",
-   "sound": "enrage",
-   "twin": "the mark's sigil over the delver, and its line on the character card"
+   "db": -2,
+   "sound": "lasting_mark",
+   "twin": "the brand flares onto the delver (event:lasting_mark) and 'the Forsworn Mark' joins its card"
   },
   "level": {
    "at": "flat",
@@ -675,24 +703,19 @@
   },
   "lord_leave": {
    "at": "flat",
-   "db": -4,
-   "placeholder": "T-136",
-   "sound": "rift_pass",
-   "twin": "the lord gone from sight, and 'leashed' or 'Noonfall'"
+   "sound": "lord_leave",
+   "twin": "the sinking smoke (event:lord_leave) and why: the leash, the scatter or Noonfall"
   },
   "lord_rise": {
-   "at": "xy",
-   "db": -2,
-   "placeholder": "T-136",
-   "sound": "enrage",
-   "twin": "the lord rising where it stands, and its name"
+   "at": "flat",
+   "sound": "lord_rise",
+   "twin": "the rise (boss:<lord>:rise, else event:lord_rise), its name and health bar"
   },
   "lord_wake": {
    "at": "flat",
-   "db": -4,
-   "placeholder": "T-136",
-   "sound": "quake_rumble",
-   "twin": "the HUD's toast: the floor lord wakes, and whether a writ holds it"
+   "db": -8,
+   "sound": "lord_wake",
+   "twin": "the HUD's 'something stirs on this floor', and 'writ held' or 'no writ'"
   },
   "mark": {
    "sound": null,
@@ -702,9 +725,8 @@
   "monster_sealed": {
    "at": "monster",
    "db": -4,
-   "placeholder": "T-136",
-   "sound": "guard_block",
-   "twin": "the Rimeseal Ring's seal over the monster for its ticks"
+   "sound": "monster_sealed",
+   "twin": "the ice seal on the monster (event:monster_sealed) while it lasts"
   },
   "mouth": {
    "at": "xy",
@@ -759,12 +781,17 @@
    "sound": "quake_rumble",
    "twin": "a shake (if allowed) and 'the ground shakes'"
   },
+  "raw_mark": {
+   "at": "slot",
+   "code": "ahead of the sim (T-123)",
+   "db": -4,
+   "sound": "raw_mark",
+   "twin": "the ember mark flares (event:raw_mark), status:raw_mark while ticks are left, 'the mark has set' at 0"
+  },
   "reeling": {
    "at": "flat",
-   "db": -4,
-   "placeholder": "T-136",
-   "sound": "hoarfang_stagger",
-   "twin": "'reeling' on the lord's bar for its ticks"
+   "sound": "lord_reeling",
+   "twin": "status:reeling over the lord for its ticks and 'reeling' (it takes 150%)"
   },
   "remains": {
    "sound": null,
@@ -806,10 +833,9 @@
   },
   "rimeblood": {
    "at": "monster",
-   "db": -6,
-   "placeholder": "T-135",
-   "sound": "mend",
-   "twin": "frost knitting over Grusk as his bar rises"
+   "db": -8,
+   "sound": "rimeblood",
+   "twin": "frost motes drawn into Grusk (event:rimeblood) and his bar climbing"
   },
   "rise": {
    "at": "monster",
@@ -818,17 +844,14 @@
   },
   "rite": {
    "at": "slot",
-   "db": -4,
-   "placeholder": "T-135",
-   "sound": "level_up",
-   "twin": "the rite's sigil over the delver"
+   "sound": "rite_taken",
+   "twin": "event:rite:<rite> on the delver and the rite's name and gain"
   },
   "rite_refused": {
    "at": "slot",
    "db": -6,
-   "placeholder": "T-135",
-   "sound": "ui_error",
-   "twin": "the reason over the rite's altar"
+   "sound": "rite_refused",
+   "twin": "the reason over the delver (event:rite_refused): held, this visit's rite taken, or past the cap"
   },
   "roam_join": {
    "sound": null,
@@ -881,11 +904,11 @@
    "twin": "-n shards over the delver"
   },
   "smother": {
-   "at": "monster",
-   "db": -4,
-   "placeholder": "T-135",
-   "sound": "frost_slam",
-   "twin": "the brazier snuffed under frost, and 'smothered'"
+   "at": "xy",
+   "code": "at the brazier its 'brazier' names (Sim.braziers)",
+   "db": -2,
+   "sound": "smother_hiss",
+   "twin": "steam at the brazier (event:smother) as it goes out"
   },
   "snare": {
    "at": "xy",
@@ -940,18 +963,15 @@
    "why": "the hit that brought it sounded"
   },
   "stele": {
-   "at": "slot",
-   "db": -4,
-   "placeholder": "T-135",
-   "sound": "essence_orb_appear",
-   "twin": "the Stele lit, and the favoured rift's name"
+   "at": "flat",
+   "sound": "stele_offering",
+   "twin": "the shard rising into the Stele's ring (event:stele) and 'the Stele favours <rift>'"
   },
   "stele_refused": {
    "at": "slot",
-   "db": -6,
-   "placeholder": "T-135",
-   "sound": "ui_error",
-   "twin": "the reason over the Stele"
+   "db": -4,
+   "sound": "stele_refused",
+   "twin": "the reason over the delver (event:stele_refused): too late, already offered, or that rift sleeps"
   },
   "strike": {
    "sound": null,
@@ -990,10 +1010,8 @@
   },
   "toll": {
    "at": "flat",
-   "db": -4,
-   "placeholder": "T-136",
-   "sound": "bell_toll",
-   "twin": "-n% on the lord's health bar, and the fight's tolls so far"
+   "sound": "lord_toll",
+   "twin": "the toll ring on the lord (event:toll), its fixed damage and the fight's tolls against the 40% cap"
   },
   "trap_disarmed": {
    "at": "slot",
@@ -1015,6 +1033,12 @@
    "sound": null,
    "twin": "a puff where the summon stood",
    "why": "its death or end is enough"
+  },
+  "upgrade": {
+   "at": "flat",
+   "code": "ahead of the sim (T-117's upgrade)",
+   "sound": "upgrade",
+   "twin": "the rainbow burst (event:upgrade) and the slot's icon turning rainbow"
   },
   "use": {
    "at": "slot",
@@ -1043,6 +1067,18 @@
    "db": -8,
    "sound": "hit_armour",
    "twin": "the HUD's 'fading' or 'broken' toast"
+  },
+  "word": {
+   "at": "slot",
+   "code": "ahead of the sim (T-125): by word",
+   "sound": "word_stay",
+   "twin": "skill:word_<word> from the speaker",
+   "words": {
+    "burn": "word_burn",
+    "fall": "word_fall",
+    "mend": "word_mend",
+    "stay": "word_stay"
+   }
   },
   "xp": {
    "sound": null,
@@ -1304,6 +1340,10 @@
    "pitch": 1.0,
    "set": "blank_idol"
   },
+  "blood_thrall": {
+   "pitch": 0.9,
+   "set": "bone_knight"
+  },
   "boiler_crawler": {
    "pitch": 1.0,
    "set": "boiler_crawler"
@@ -1442,10 +1482,6 @@
    "pitch": 1.12,
    "set": "orc"
   },
-  "orc_overlord": {
-   "pitch": 0.72,
-   "set": "orc"
-  },
   "orc_raider": {
    "pitch": 1.0,
    "set": "orc"
@@ -1458,17 +1494,29 @@
    "pitch": 1.0,
    "set": "bone_knight"
   },
-  "ossuary_knight_lance": {
+  "ossuary_knight_grey": {
    "pitch": 1.0,
    "set": "bone_knight"
   },
-  "ossuary_knight_leech": {
+  "ossuary_knight_white": {
    "pitch": 1.0,
    "set": "bone_knight"
   },
-  "ossuary_knight_ward": {
-   "pitch": 1.0,
-   "set": "bone_knight"
+  "pact_ember_lynx": {
+   "pitch": 1.3,
+   "set": "sabre_cat"
+  },
+  "pact_slate_wolf": {
+   "pitch": 1.2,
+   "set": "werewolf"
+  },
+  "pact_snow_hare": {
+   "pitch": 1.45,
+   "set": "razorhound"
+  },
+  "pact_tar_bear": {
+   "pitch": 1.12,
+   "set": "strigbear"
   },
   "puppet": {
    "pitch": 1.22,
