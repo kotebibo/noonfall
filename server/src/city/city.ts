@@ -18,6 +18,7 @@ import { CityStore, keyOf, type CityRow } from "./state.ts";
 import type { Bank } from "./bank.ts";
 import type { Items } from "./items.ts";
 import type { Tithes } from "./tithe.ts";
+import type { Market } from "./market.ts";
 
 export interface CityOptions {
   db: Database;
@@ -87,6 +88,8 @@ export class City {
   items?: Items;
   /** The Tithe desk (T-092), once installed. */
   tithes?: Tithes;
+  /** The market (T-094), once installed. */
+  market?: Market;
   /** The market's share of the chain's item events (C17), once installed. */
   onItemEvent?: (e: { kind: string; asset: string; [k: string]: unknown }) => void;
   #after: (() => Promise<void>)[] = [];
@@ -139,6 +142,7 @@ export class City {
     await this.tithes?.flush();
     await this.tithes?.condemnDue();
     await this.bank?.burnForfeits();
+    await this.market?.sweep();
   }
 
   /** Adds a part to the city state. */

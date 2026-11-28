@@ -46,6 +46,10 @@ export function fixtureGame(): string {
   writeFileSync(join(data, "grades.json"), JSON.stringify(grades));
   const relics = { rimeseal_ring: { number: 9311, name: "Rimeseal Ring", tier: 4, slot: "trinket", assay: 20_000, life: 80, cooldown: 1800, secret: 0 }, nine: { number: 9, name: "The Ninth", tier: 1, slot: "trinket", assay: 0, life: 80, secret: 1 } };
   writeFileSync(join(data, "relics.json"), JSON.stringify(relics));
+  const essences = JSON.parse(readFileSync(join(data, "essences.json"), "utf8"));
+  essences.test_warden ??= { number: 90, name: "Vigil Essence", grade: 5, kind: "warden", colours: ["white"], line: {} };
+  essences.test_lord ??= { number: 91, name: "Lantern Lord Essence", grade: 2, kind: "lord", colours: ["gold"], line: {} };
+  writeFileSync(join(data, "essences.json"), JSON.stringify(essences));
   return dir;
 }
 

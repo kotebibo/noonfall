@@ -224,7 +224,7 @@ function bellRefusal(finished: FinishedRun, log: NflLog, decoded: DecodedLog, be
     if (!record) return `the server holds no record of Bell ${bell}`;
     if (record.riftCooldown !== (finished.riftCooldown ?? 0)) return `the run's rift cooldown is not Bell ${bell}'s record (${record.riftCooldown})`;
   }
-  if (!(flags & FLAG_TETHERED)) return "the log's party is not Tethered";
+  if (Boolean(flags & FLAG_TETHERED) !== (finished.tether ?? true)) return `the log's Tethered flag is not the run's (${finished.tether ?? true})`;
   if (Boolean(flags & FLAG_SALTED) !== (finished.salted ?? false)) return "the log's salted flag is not the run's";
   const seed = serverBellSeed(bell);
   if (!floorSeed(seed, floor).equals(Buffer.from(log.seed))) return `the log's seed is not floor ${floor} of Bell ${bell}`;
