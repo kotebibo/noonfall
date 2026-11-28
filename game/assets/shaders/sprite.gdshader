@@ -15,6 +15,9 @@
 // Flash: the renderer's two-frame white hit flash (Art Requirements rule 11).
 // Outline: a one-pixel rim outside the sprite (the local delver's outline, the roll's
 // immune ticks). Fade: Soft Step's faded delver and the corpse that fades away.
+// Shade (T-142): the dark of the floor at the body's feet (DarkLayer.body_shade): rgb the light's
+// colour it adds, a how dark it is (Ink over the sprite's own pixels, never over its outline or rim).
+// Rim: a faint cold one-pixel rim outside the sprite in the mood's dark, when it has no outline.
 shader_type canvas_item;
 
 uniform bool use_look = false;
@@ -32,6 +35,8 @@ uniform vec3 palette[24];
 uniform float flash : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 outline_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float fade : hint_range(0.0, 1.0) = 1.0;
+uniform vec4 shade = vec4(0.0);
+uniform vec4 rim = vec4(0.0);
 
 const vec3 LEATHER = vec3(125.0, 82.0, 56.0) / 255.0;
 const vec3 TAN = vec3(185.0, 134.0, 89.0) / 255.0;
@@ -106,7 +111,9 @@ void fragment() {
 		}
 		c.a = 1.0;
 	}
-	if (c.a < 0.5 && outline_color.a > 0.0) {
+	vec4 edge_colour = outline_color.a > 0.0 ? outline_color : rim;
+	bool edge = false;
+	if (c.a < 0.5 && edge_colour.a > 0.0) {
 		vec2 px = TEXTURE_PIXEL_SIZE;
 		vec2 e = UV + vec2(px.x, 0.0);
 		vec2 w = UV - vec2(px.x, 0.0);
@@ -119,8 +126,12 @@ void fragment() {
 					+ texture(gear_overlay, s).a * inside(s) + texture(gear_overlay, n).a * inside(n);
 		}
 		if (near > 0.5) {
-			c = outline_color;
+			c = edge_colour;
+			edge = true;
 		}
+	}
+	if (!edge && shade.a > 0.0) {
+		c.rgb = c.rgb * (1.0 - shade.a) + vec3(0.071, 0.071, 0.110) * shade.a + shade.rgb;
 	}
 	c = c * tint;
 	c.rgb = mix(c.rgb, vec3(1.0), flash * step(0.01, c.a));

@@ -1,0 +1,925 @@
+{
+ "about": "The light each effect strip gives while it plays (tools/art/fam_lights.py, T-142): colour is a palette name, radius in world pixels, power 0 to 1. Presentation only.",
+ "lights": {
+  "fx/blank_idol_bolt_cold": {
+   "colour": "frost",
+   "power": 0.44,
+   "radius": 40
+  },
+  "fx/blank_idol_bolt_dark": {
+   "colour": "soul_light",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/blank_idol_bolt_fire": {
+   "colour": "flame",
+   "power": 0.42,
+   "radius": 36
+  },
+  "fx/blank_idol_bolt_holy": {
+   "colour": "lantern",
+   "power": 0.36,
+   "radius": 28
+  },
+  "fx/brazier_flame": {
+   "colour": "flame",
+   "power": 0.56,
+   "radius": 52
+  },
+  "fx/chill": {
+   "colour": "frost",
+   "power": 0.38,
+   "radius": 32
+  },
+  "fx/dawnkeeper_gloria": {
+   "colour": "lantern",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/dawnkeeper_lance_impact": {
+   "colour": "lantern",
+   "power": 0.84,
+   "radius": 76
+  },
+  "fx/dawnkeeper_lance_of_morning": {
+   "colour": "lantern",
+   "power": 0.49,
+   "radius": 44
+  },
+  "fx/dawnkeeper_mercy": {
+   "colour": "lantern",
+   "power": 0.59,
+   "radius": 56
+  },
+  "fx/dawnkeeper_noonfall": {
+   "colour": "lantern",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/drake_breath": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/ferrun_forge_brand": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/fiend_death_flare": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/foreman_firedamp": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/frost_burst": {
+   "colour": "frost",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/frost_slam": {
+   "colour": "frost",
+   "power": 0.87,
+   "radius": 80
+  },
+  "fx/glacier_charge": {
+   "colour": "frost",
+   "power": 0.45,
+   "radius": 40
+  },
+  "fx/goblin_hornblower_horn": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/goblin_sapper_blast": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/gorgon_stone_crust": {
+   "colour": "venom",
+   "power": 0.36,
+   "radius": 28
+  },
+  "fx/gorgon_stone_gaze": {
+   "colour": "venom",
+   "power": 0.9,
+   "radius": 80
+  },
+  "fx/grave_knell": {
+   "colour": "soul_light",
+   "power": 0.62,
+   "radius": 60
+  },
+  "fx/grusk_breath": {
+   "colour": "frost",
+   "power": 0.46,
+   "radius": 40
+  },
+  "fx/grusk_deep_cold": {
+   "colour": "frost",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/hael_lance": {
+   "colour": "soul_light",
+   "power": 0.56,
+   "radius": 52
+  },
+  "fx/hael_sentinel_bolt": {
+   "colour": "soul_light",
+   "power": 0.52,
+   "radius": 48
+  },
+  "fx/hael_toll": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/hag_gaze_bolt": {
+   "colour": "soul_light",
+   "power": 0.41,
+   "radius": 36
+  },
+  "fx/halrec_oath_of_ruin": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/halrec_oath_strike": {
+   "colour": "soul_light",
+   "power": 0.37,
+   "radius": 28
+  },
+  "fx/hazard_lava_splash": {
+   "colour": "flame",
+   "power": 0.87,
+   "radius": 80
+  },
+  "fx/hit_heavy": {
+   "colour": "flame",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/hoardscale_breath": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/hoarfang_cleave": {
+   "colour": "frost",
+   "power": 0.42,
+   "radius": 36
+  },
+  "fx/hoarfang_pillar_shatter": {
+   "colour": "frost",
+   "power": 0.9,
+   "radius": 84
+  },
+  "fx/homunculus_fire_field": {
+   "colour": "flame",
+   "power": 0.47,
+   "radius": 44
+  },
+  "fx/howl_ring": {
+   "colour": "frost",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/icefall_impact": {
+   "colour": "frost",
+   "power": 0.61,
+   "radius": 60
+  },
+  "fx/icefall_shard": {
+   "colour": "frost",
+   "power": 0.4,
+   "radius": 32
+  },
+  "fx/ifrit_cinderbolt": {
+   "colour": "flame",
+   "power": 0.41,
+   "radius": 36
+  },
+  "fx/impact_cold_l": {
+   "colour": "frost",
+   "power": 0.41,
+   "radius": 32
+  },
+  "fx/impact_cold_s": {
+   "colour": "frost",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/impact_fire_l": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 84
+  },
+  "fx/impact_fire_s": {
+   "colour": "flame",
+   "power": 0.44,
+   "radius": 40
+  },
+  "fx/impact_lightning_l": {
+   "colour": "soul_light",
+   "power": 0.38,
+   "radius": 28
+  },
+  "fx/impact_poison_l": {
+   "colour": "venom",
+   "power": 0.79,
+   "radius": 72
+  },
+  "fx/impact_poison_s": {
+   "colour": "venom",
+   "power": 0.38,
+   "radius": 28
+  },
+  "fx/impact_weak": {
+   "colour": "flame",
+   "power": 0.42,
+   "radius": 36
+  },
+  "fx/jinx_sovereign_evil_eye": {
+   "colour": "soul_light",
+   "power": 0.48,
+   "radius": 44
+  },
+  "fx/jinx_sovereign_ill_fortune": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 80
+  },
+  "fx/last_vigil_candle": {
+   "colour": "lantern",
+   "power": 0.43,
+   "radius": 36
+  },
+  "fx/last_vigil_lance": {
+   "colour": "soul_light",
+   "power": 0.45,
+   "radius": 40
+  },
+  "fx/last_vigil_toll": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/level_up": {
+   "colour": "soul_light",
+   "power": 0.58,
+   "radius": 56
+  },
+  "fx/lunge_trail": {
+   "colour": "flame",
+   "power": 0.43,
+   "radius": 36
+  },
+  "fx/mimic_tongue": {
+   "colour": "flame",
+   "power": 0.55,
+   "radius": 52
+  },
+  "fx/morrowgrim_doubt": {
+   "colour": "soul_light",
+   "power": 0.4,
+   "radius": 32
+  },
+  "fx/morrowgrim_lantern": {
+   "colour": "soul_light",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/mute_sovereign_court_burst": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 92
+  },
+  "fx/mute_sovereign_decree": {
+   "colour": "flame",
+   "power": 0.64,
+   "radius": 60
+  },
+  "fx/nightfather_discord_swap": {
+   "colour": "soul_light",
+   "power": 0.53,
+   "radius": 52
+  },
+  "fx/nightfather_discord_thread": {
+   "colour": "soul_light",
+   "power": 0.41,
+   "radius": 32
+  },
+  "fx/ocul_brow_shut": {
+   "colour": "soul_light",
+   "power": 0.4,
+   "radius": 32
+  },
+  "fx/ocul_draining": {
+   "colour": "soul_light",
+   "power": 0.5,
+   "radius": 44
+  },
+  "fx/ocul_eyes": {
+   "colour": "flame",
+   "power": 0.44,
+   "radius": 40
+  },
+  "fx/ocul_lash": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/ocul_mirror": {
+   "colour": "venom",
+   "power": 0.9,
+   "radius": 84
+  },
+  "fx/ocul_searing_beam": {
+   "colour": "flame",
+   "power": 0.47,
+   "radius": 44
+  },
+  "fx/ocul_searing_impact": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 92
+  },
+  "fx/orc_hex_bolt": {
+   "colour": "venom",
+   "power": 0.39,
+   "radius": 32
+  },
+  "fx/orc_warchief_banner_aura": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/orc_warchief_war_cry": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/orc_ward": {
+   "colour": "venom",
+   "power": 0.51,
+   "radius": 48
+  },
+  "fx/siren_queen_song": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/skill_abyss_lantern_cast": {
+   "colour": "lantern",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/skill_abyss_lantern_zone": {
+   "colour": "lantern",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/skill_aegis_dome_impact": {
+   "colour": "lantern",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/skill_aegis_dome_zone": {
+   "colour": "lantern",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/skill_arc_release_impact": {
+   "colour": "soul_light",
+   "power": 0.73,
+   "radius": 68
+  },
+  "fx/skill_arc_release_travel": {
+   "colour": "soul_light",
+   "power": 0.56,
+   "radius": 52
+  },
+  "fx/skill_barrow_cleave_impact": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 84
+  },
+  "fx/skill_black_cat_impact": {
+   "colour": "soul_light",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/skill_call_the_debt_overlay": {
+   "colour": "soul_light",
+   "power": 0.42,
+   "radius": 36
+  },
+  "fx/skill_carrion_flock_impact": {
+   "colour": "soul_light",
+   "power": 0.71,
+   "radius": 68
+  },
+  "fx/skill_cauterise_cast": {
+   "colour": "flame",
+   "power": 0.43,
+   "radius": 36
+  },
+  "fx/skill_draining_eye_cast": {
+   "colour": "soul_light",
+   "power": 0.4,
+   "radius": 32
+  },
+  "fx/skill_draining_eye_impact": {
+   "colour": "soul_light",
+   "power": 0.44,
+   "radius": 40
+  },
+  "fx/skill_draining_eye_travel": {
+   "colour": "soul_light",
+   "power": 0.61,
+   "radius": 60
+  },
+  "fx/skill_drake_breath_cast": {
+   "colour": "flame",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/skill_drake_breath_impact": {
+   "colour": "flame",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/skill_drake_breath_travel": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/skill_echo_sentry_zone": {
+   "colour": "soul_light",
+   "power": 0.47,
+   "radius": 44
+  },
+  "fx/skill_evil_eye_cast": {
+   "colour": "soul_light",
+   "power": 0.4,
+   "radius": 32
+  },
+  "fx/skill_frenzy_cast": {
+   "colour": "flame",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/skill_frenzy_overlay": {
+   "colour": "flame",
+   "power": 0.62,
+   "radius": 60
+  },
+  "fx/skill_frost_fangs_impact": {
+   "colour": "frost",
+   "power": 0.51,
+   "radius": 48
+  },
+  "fx/skill_frost_fangs_overlay": {
+   "colour": "frost",
+   "power": 0.48,
+   "radius": 44
+  },
+  "fx/skill_grave_pall_cast": {
+   "colour": "soul_light",
+   "power": 0.42,
+   "radius": 36
+  },
+  "fx/skill_grave_pall_zone": {
+   "colour": "soul_light",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/skill_heat_sight_cast": {
+   "colour": "flame",
+   "power": 0.42,
+   "radius": 36
+  },
+  "fx/skill_hoard_pearl_cast": {
+   "colour": "frost",
+   "power": 0.38,
+   "radius": 28
+  },
+  "fx/skill_hoard_pearl_zone": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/skill_keep_faith_impact": {
+   "colour": "lantern",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/skill_keep_faith_overlay": {
+   "colour": "lantern",
+   "power": 0.47,
+   "radius": 44
+  },
+  "fx/skill_knit_flesh_overlay": {
+   "colour": "venom",
+   "power": 0.42,
+   "radius": 36
+  },
+  "fx/skill_lend_voice_cast": {
+   "colour": "frost",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/skill_lend_voice_travel": {
+   "colour": "soul_light",
+   "power": 0.37,
+   "radius": 28
+  },
+  "fx/skill_lend_ward_overlay": {
+   "colour": "lantern",
+   "power": 0.45,
+   "radius": 40
+  },
+  "fx/skill_mend_heal": {
+   "colour": "lantern",
+   "power": 0.39,
+   "radius": 32
+  },
+  "fx/skill_mire_impact": {
+   "colour": "venom",
+   "power": 0.45,
+   "radius": 40
+  },
+  "fx/skill_mire_zone": {
+   "colour": "venom",
+   "power": 0.88,
+   "radius": 80
+  },
+  "fx/skill_mirror_eye_impact": {
+   "colour": "soul_light",
+   "power": 0.46,
+   "radius": 40
+  },
+  "fx/skill_misrule_zone": {
+   "colour": "soul_light",
+   "power": 0.46,
+   "radius": 40
+  },
+  "fx/skill_mote_lance_cast": {
+   "colour": "lantern",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/skill_mote_lance_impact": {
+   "colour": "lantern",
+   "power": 0.37,
+   "radius": 28
+  },
+  "fx/skill_mote_lance_travel": {
+   "colour": "lantern",
+   "power": 0.9,
+   "radius": 84
+  },
+  "fx/skill_oathbrand_impact": {
+   "colour": "lantern",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/skill_raise_ghouls_impact": {
+   "colour": "soul_light",
+   "power": 0.67,
+   "radius": 64
+  },
+  "fx/skill_reaping_arc_impact": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/skill_return_light_cast": {
+   "colour": "lantern",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/skill_return_light_impact": {
+   "colour": "lantern",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/skill_return_light_overlay": {
+   "colour": "lantern",
+   "power": 0.41,
+   "radius": 36
+  },
+  "fx/skill_rewind_overlay": {
+   "colour": "soul_light",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/skill_risen_altar_impact": {
+   "colour": "soul_light",
+   "power": 0.46,
+   "radius": 40
+  },
+  "fx/skill_risen_altar_zone": {
+   "colour": "soul_light",
+   "power": 0.61,
+   "radius": 56
+  },
+  "fx/skill_rot_wake_zone": {
+   "colour": "venom",
+   "power": 0.83,
+   "radius": 76
+  },
+  "fx/skill_scurvy_gulls_impact": {
+   "colour": "venom",
+   "power": 0.45,
+   "radius": 40
+  },
+  "fx/skill_searing_eye_impact": {
+   "colour": "flame",
+   "power": 0.65,
+   "radius": 60
+  },
+  "fx/skill_searing_eye_travel": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/skill_smear_impact": {
+   "colour": "soul_light",
+   "power": 0.53,
+   "radius": 48
+  },
+  "fx/skill_smear_zone": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/skill_snake_eyes_impact": {
+   "colour": "lantern",
+   "power": 0.37,
+   "radius": 28
+  },
+  "fx/skill_snowveil_cast": {
+   "colour": "frost",
+   "power": 0.36,
+   "radius": 28
+  },
+  "fx/skill_snowveil_impact": {
+   "colour": "frost",
+   "power": 0.7,
+   "radius": 64
+  },
+  "fx/skill_snowveil_travel": {
+   "colour": "frost",
+   "power": 0.65,
+   "radius": 60
+  },
+  "fx/skill_spark_bolt_cold": {
+   "colour": "frost",
+   "power": 0.4,
+   "radius": 32
+  },
+  "fx/skill_spark_bolt_dark": {
+   "colour": "soul_light",
+   "power": 0.39,
+   "radius": 32
+  },
+  "fx/skill_spark_bolt_fire": {
+   "colour": "flame",
+   "power": 0.46,
+   "radius": 40
+  },
+  "fx/skill_spark_bolt_holy": {
+   "colour": "lantern",
+   "power": 0.4,
+   "radius": 32
+  },
+  "fx/skill_spark_bolt_poison": {
+   "colour": "venom",
+   "power": 0.36,
+   "radius": 28
+  },
+  "fx/skill_spark_cast_cold": {
+   "colour": "frost",
+   "power": 0.36,
+   "radius": 28
+  },
+  "fx/skill_spark_cast_fire": {
+   "colour": "flame",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/skill_stay_of_death_cast": {
+   "colour": "lantern",
+   "power": 0.41,
+   "radius": 36
+  },
+  "fx/skill_stay_of_death_overlay": {
+   "colour": "lantern",
+   "power": 0.48,
+   "radius": 44
+  },
+  "fx/skill_thunderclap_impact": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/skill_unfair_terms_travel": {
+   "colour": "soul_light",
+   "power": 0.37,
+   "radius": 28
+  },
+  "fx/skill_unravel_travel": {
+   "colour": "soul_light",
+   "power": 0.37,
+   "radius": 28
+  },
+  "fx/skill_viper_brood_cast": {
+   "colour": "venom",
+   "power": 0.39,
+   "radius": 32
+  },
+  "fx/skill_viper_brood_impact": {
+   "colour": "venom",
+   "power": 0.54,
+   "radius": 52
+  },
+  "fx/skill_war_banner_cast": {
+   "colour": "flame",
+   "power": 0.37,
+   "radius": 28
+  },
+  "fx/skill_war_banner_zone": {
+   "colour": "flame",
+   "power": 0.46,
+   "radius": 40
+  },
+  "fx/skill_war_cry_cast": {
+   "colour": "flame",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/skill_war_cry_impact": {
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/skill_war_cry_overlay": {
+   "colour": "flame",
+   "power": 0.6,
+   "radius": 56
+  },
+  "fx/skill_warding_eye_overlay": {
+   "colour": "soul_light",
+   "power": 0.45,
+   "radius": 40
+  },
+  "fx/skill_wasting_wail_cast": {
+   "colour": "soul_light",
+   "power": 0.4,
+   "radius": 32
+  },
+  "fx/skill_winter_pall_cast": {
+   "colour": "frost",
+   "power": 0.39,
+   "radius": 32
+  },
+  "fx/skill_winter_pall_zone": {
+   "colour": "frost",
+   "power": 0.43,
+   "radius": 40
+  },
+  "fx/skill_wisp_step_cast": {
+   "colour": "lantern",
+   "power": 0.38,
+   "radius": 28
+  },
+  "fx/skill_wisp_step_impact": {
+   "colour": "lantern",
+   "power": 0.38,
+   "radius": 28
+  },
+  "fx/skill_wisp_step_travel": {
+   "colour": "lantern",
+   "power": 0.48,
+   "radius": 44
+  },
+  "fx/status_burning": {
+   "colour": "flame",
+   "power": 0.46,
+   "radius": 40
+  },
+  "fx/status_charm": {
+   "colour": "soul_light",
+   "power": 0.5,
+   "radius": 48
+  },
+  "fx/status_chill": {
+   "colour": "frost",
+   "power": 0.37,
+   "radius": 28
+  },
+  "fx/status_frostbitten": {
+   "colour": "frost",
+   "power": 0.48,
+   "radius": 44
+  },
+  "fx/status_frozen": {
+   "colour": "frost",
+   "power": 0.59,
+   "radius": 56
+  },
+  "fx/status_heavy_poison": {
+   "colour": "venom",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/status_paralysis": {
+   "colour": "venom",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/status_stun": {
+   "colour": "flame",
+   "power": 0.35,
+   "radius": 24
+  },
+  "fx/undead_core": {
+   "colour": "soul_light",
+   "power": 0.37,
+   "radius": 28
+  },
+  "fx/undead_raise": {
+   "colour": "soul_light",
+   "power": 0.36,
+   "radius": 24
+  },
+  "fx/vhal_blight_pool": {
+   "colour": "venom",
+   "power": 0.46,
+   "radius": 40
+  },
+  "fx/vhal_censer_swing": {
+   "colour": "venom",
+   "power": 0.74,
+   "radius": 68
+  },
+  "fx/vhal_last_rite": {
+   "colour": "venom",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/vhal_litany": {
+   "colour": "venom",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/vhal_procession_trail": {
+   "colour": "venom",
+   "power": 0.73,
+   "radius": 68
+  },
+  "fx/vhal_staff_impact": {
+   "colour": "venom",
+   "power": 0.88,
+   "radius": 80
+  },
+  "fx/wailwing_wail": {
+   "colour": "soul_light",
+   "power": 0.48,
+   "radius": 44
+  },
+  "fx/world_noonfall_close": {
+   "colour": "lantern",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/world_portal_loop": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 96
+  },
+  "fx/world_portal_open": {
+   "colour": "soul_light",
+   "power": 0.9,
+   "radius": 92
+  },
+  "fx/world_rift_quake": {
+   "colour": "soul_light",
+   "power": 0.51,
+   "radius": 48
+  },
+  "fx/world_torch_flame": {
+   "colour": "flame",
+   "power": 0.42,
+   "radius": 36
+  }
+ }
+}

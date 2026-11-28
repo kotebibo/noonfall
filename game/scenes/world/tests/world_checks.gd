@@ -11,6 +11,11 @@ extends SceneTree
 ##  - the Bell's clock (T-072, C12): the next Bell and its gate from the clock, a Bell descent's
 ##    floor clock from the sim's views (the worked example: through the gate at 4:00, the HUD starts
 ##    at 8:00), amber and red, and exactly ten tolls in the last 300 ticks
+##  - the dark and its lights (T-142): the pass's rule test agrees with Sim.is_lit on Floor 1's floor,
+##    the walls it lights round a lit room hold no walkable floor outside the rooms, the wall torches
+##    and braziers stand on wall faces of lit rooms only, the same each time from the floor's seed, and
+##    their light and every effect's never counts for the rule; a body takes far less of the mood than
+##    the ground, all of the rule's dark, and the Darkness setting never lightens the rule's dark
 ##  - the marker is the hitbox: each telegraph outline agrees with the sim's own shape test
 ##    (Ai.in_shape) at every whole pixel more than EDGE_PX from the drawn edge. The sim floors
 ##    to whole pixels, so a line reaches up to 1 px past its listed width and length.
@@ -46,6 +51,7 @@ func _init() -> void:
 	_packs()
 	_hitboxes()
 	_controls()
+	_lighting()
 	if _failures.is_empty():
 		print("ALL WORLD CHECKS PASSED (%d checks)" % _checks)
 		quit(0)
@@ -255,15 +261,18 @@ func _cues() -> void:
 	a.volumes["voices"] = 0.0
 	a.muted = true
 	a.shake = false
+	a.darkness = 0.35
 	a.save_settings()
 	var b := SoundDirector.new()
 	b.settings_path = path
 	b.load_settings()
 	_check(is_equal_approx(float(b.volumes["music"]), 0.4) and float(b.volumes["voices"]) == 0.0 and b.muted and not b.shake,
 			"volume settings persist")
+	_check(is_equal_approx(b.darkness, 0.35) and is_equal_approx(DarkLayer.darkness_setting, 0.35), "the Darkness setting persists")
 	a.free()
 	b.free()
 	WorldView.shake_enabled = true
+	DarkLayer.darkness_setting = 1.0
 	AudioServer.set_bus_mute(0, false)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
@@ -461,6 +470,118 @@ func _controls() -> void:
 	d.winded = false
 	_check(Feedback.why_nothing(sim, d, "skill_4", false) == "THIS SLOT OPENS AT LEVEL 3", "a shut essence place says when it opens")
 	_check(Feedback.why_nothing(sim, d, "dodge", false).is_empty(), "a roll that should go says nothing")
+
+
+## T-142: the dark is presentation, and never lighter than the rule.
+func _lighting() -> void:
+	var seed := PackedByteArray()
+	for k in 32:
+		seed.append((k * 37 + 11 + 3 * 7) & 0xFF)
+	var s := Sim.create(SheetDriver.bell_config(seed, [{"slot": 0, "sheet": Content.baseline("vanguard_b1")}], 0))
+	_check(is_equal_approx(DarkLayer.mood_of(s), 0.8) and DarkLayer.dark_here(s), "Floor 1 is 80% dark by its mood")
+	var rift := Sim.create({"seed": seed, "rift": 1, "party": [{"slot": 0, "sheet": Content.baseline("vanguard_b1")}]})
+	_check(DarkLayer.mood_of(rift) == 0.0 and not DarkLayer.dark_here(rift), "a rift keeps its own look")
+	# The rule's test against the sim's, at every 24th pixel of the floor's open ground.
+	var lights: Array[Dictionary] = []
+	for l in s.lights():
+		lights.append({"at": Vector2(float(int(l["x"])), float(int(l["y"]))), "rule": float(int(l["radius"]))})
+	var agree := 0
+	var wrong: Array[String] = []
+	for y in range(8, s.arena_h, 24):
+		for x in range(8, s.arena_w, 24):
+			if s.grid.blocked(x / Grid.TILE, y / Grid.TILE):
+				continue
+			var p := Vector2(x, y)
+			var rooms: Array[Rect2] = []
+			rooms.assign(DarkLayer.regions(s, Rect2(p - Vector2(8, 8), Vector2(16, 16)))["rooms"])
+			var seen := DarkLayer.rule_seen(p, rooms, lights)
+			var lit := s.is_lit(x << 16, y << 16)
+			var edge := 99.0
+			for l in lights:
+				edge = minf(edge, absf((l["at"] as Vector2).distance_to(p + Vector2(0.5, 0.5)) - float(l["rule"])))
+			if lit and seen < 1.0 or not lit and seen >= 1.0 and edge > 2.0:
+				wrong.append("%d,%d" % [x, y])
+			else:
+				agree += 1
+	_check(wrong.is_empty() and agree > 1000, "the pass's rule agrees with Sim.is_lit at %d points (wrong at %s)" % [agree, ", ".join(wrong.slice(0, 5))])
+	# The walls round a lit room hold no walkable floor that is not a lit room, a corridor or an unlit room.
+	var leaks: Array[String] = []
+	for r: Dictionary in s.layout.get("rooms", []):
+		if not bool(r.get("lit", false)):
+			continue
+		var view := Rect2(float(r["x"]), float(r["y"]), float(r["w"]), float(r["h"])).grow(64.0)
+		var reg := DarkLayer.regions(s, view)
+		for sh: Rect2 in reg["shells"]:
+			for ty in range(int(sh.position.y) / Grid.TILE, int(sh.end.y) / Grid.TILE):
+				for tx in range(int(sh.position.x) / Grid.TILE, int(sh.end.x) / Grid.TILE):
+					if s.grid.blocked(tx, ty):
+						continue
+					var c := Vector2(tx * Grid.TILE + 8, ty * Grid.TILE + 8)
+					var covered := false
+					for rect: Rect2 in reg["rooms"] + reg["floors"]:
+						if rect.has_point(c):
+							covered = true
+					if not covered:
+						leaks.append("%d,%d" % [tx, ty])
+	_check(leaks.is_empty(), "the walls lit round a lit room hold no unlit floor (%s)" % ", ".join(leaks.slice(0, 5)))
+	# The wall torches and braziers: on wall faces of lit rooms only, from the seed, the same each time.
+	var tiles := TileLayer.new()
+	tiles.configure(s.arena_w, s.arena_h, WorldView.wall_tiles(s), WorldView.atlas_of(s))
+	var walls := WallLights.new()
+	walls.build(s, tiles)
+	var first := walls.pieces.duplicate(true)
+	walls.build(s, tiles)
+	_check(first == walls.pieces, "the wall lights are placed the same each time from the floor's seed")
+	_check(walls.pieces.size() >= 30, "Floor 1's lit rooms have their wall lights (%d)" % walls.pieces.size())
+	var bad: Array[String] = []
+	var spots := {}
+	var braziers := 0
+	for p: Dictionary in walls.pieces:
+		var foot: Vector2 = p["foot"]
+		var tx := int(foot.x) / Grid.TILE
+		var fy := int(foot.y) / Grid.TILE
+		if not (s.grid.blocked(tx, fy) and s.grid.blocked(tx, fy - 1) and not s.grid.blocked(tx, fy + 1)) or spots.has(Vector2i(tx, fy)):
+			bad.append("%d,%d" % [tx, fy])
+		spots[Vector2i(tx, fy)] = true
+		if not s.is_lit(int(foot.x) << 16, (int(foot.y) + 8) << 16):
+			bad.append("unlit %d,%d" % [tx, fy])
+		if String(p["key"]) == WallLights.BRAZIER:
+			braziers += 1
+	_check(bad.is_empty(), "every wall light hangs on a lit room's wall face, never on floor (%s)" % ", ".join(bad.slice(0, 5)))
+	_check(braziers > 0 and braziers < walls.pieces.size(), "rooms take both torches and braziers (%d braziers)" % braziers)
+	var eye := walls.lights(0.0, Rect2(0, 0, s.arena_w, s.arena_h))
+	_check(eye.size() == walls.pieces.size() and eye.all(func(l: Dictionary) -> bool: return float(l["rule"]) == 0.0),
+			"a wall light lifts the mood only, never the rule")
+	for key: String in [WallLights.TORCH, WallLights.BRAZIER]:
+		_check(SpriteBank.has(key) and SpriteBank.info(key).has("light") and SpriteBank.frames(key) >= 4, key + " is drawn, animated, with its light")
+	var map := FxLayer.light_map()
+	var missing := map.keys().filter(func(k: String) -> bool: return not SpriteBank.has(k))
+	_check(map.size() > 50 and missing.is_empty(), "every effect light names a strip (%d lights; missing %s)" % [map.size(), str(missing.slice(0, 3))])
+	for k: String in ["fx/frost_burst", "fx/status_burning", "fx/brazier_flame"]:
+		_check(map.has(k), k + " gives light")
+	_check(String((map.get("fx/frost_burst", {}) as Dictionary).get("colour", "")) == "frost", "frost gives a cold light")
+	walls.free()
+	tiles.free()
+	# A body in the mood's dark keeps far more light than the ground; the rule's dark is all or nothing
+	# for it, and the Darkness setting lightens the mood only.
+	var layer := DarkLayer.new()
+	layer._active = true
+	layer._rule = true
+	layer._mood = 0.8
+	var room := Rect2(0, 0, 200, 200)
+	layer._rooms.assign([room])
+	var ground := layer.ground_shade(Vector2(100, 100))
+	var body := layer.body_shade(Vector2(100, 100))
+	_check(is_equal_approx(ground.a, 0.8) and body.a < 0.35, "a body in the mood's dark keeps its light (ground %.2f, body %.2f)" % [ground.a, body.a])
+	_check(layer.rim_at(Vector2(100, 100), body).a > 0.2, "a body in the mood's dark has its cold rim")
+	var outside := layer.body_shade(Vector2(400, 400))
+	_check(is_equal_approx(outside.a, DarkLayer.RULE_ALPHA) and layer.rim_at(Vector2(400, 400), outside).a == 0.0,
+			"a body the rule hides is as dark as the ground, with no rim")
+	layer._mood = 0.0
+	_check(is_equal_approx(layer.body_shade(Vector2(400, 400)).a, DarkLayer.RULE_ALPHA) and layer.body_shade(Vector2(100, 100)).a == 0.0,
+			"the Darkness setting lightens the mood, never the rule's dark")
+	layer.mask.free()
+	layer.free()
 
 
 func _hitboxes() -> void:

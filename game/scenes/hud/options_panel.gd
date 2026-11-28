@@ -2,7 +2,9 @@ class_name OptionsPanel
 extends Control
 ## Sound, screen and controls, on two pages. SOUND AND SCREEN: the five volumes of the mixer (master,
 ## music, effects, voices, interface), mute, screen shake (Controls and Feel: at most 2 px, and it can
-## be turned off) and the first-time hints (on or off, or every hint shown again). CONTROLS: every
+## be turned off), the floors' Darkness (T-142: from the floor's own mood at 100% down to none, for
+## eyes that need more light; the rule's dark of an unlit place never changes) and the first-time
+## hints (on or off, or every hint shown again). CONTROLS: every
 ## keyboard and mouse binding, rebound by clicking it and pressing the new key or button (Esc keeps
 ## the old one), and a reset to the defaults; pads keep their buttons. Every change is kept at once:
 ## sound in user://settings.cfg by the Sound autoload, keys in user://controls.cfg by InputCapture,
@@ -17,6 +19,7 @@ var _sliders: Dictionary = {}     # group -> HSlider
 var _values: Dictionary = {}      # group -> its percent label
 var _mute: CheckBox
 var _shake: CheckBox
+var _darkness: HSlider
 var _hints: CheckBox
 var _sound_page: VBoxContainer
 var _keys_page: VBoxContainer
@@ -144,6 +147,7 @@ func _build_sound() -> VBoxContainer:
 		else:
 			WorldView.shake_enabled = on)
 	page.add_child(_shake)
+	page.add_child(_build_darkness(d))
 	var hint_row := HBoxContainer.new()
 	hint_row.add_theme_constant_override("separation", 6)
 	page.add_child(hint_row)
@@ -165,6 +169,36 @@ func _build_sound() -> VBoxContainer:
 		PlaytestLog.remark("hints_reset"))
 	hint_row.add_child(again)
 	return page
+
+
+## The Darkness row: 100% is the floor's own mood (the default), lower is lighter.
+func _build_darkness(d: SoundDirector) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_child(UiKit.label("DARKNESS", UiKit.ICE, true))
+	_darkness = HSlider.new()
+	_darkness.min_value = 0
+	_darkness.max_value = 100
+	_darkness.step = 5
+	_darkness.custom_minimum_size = Vector2(190, 10)
+	_darkness.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_darkness.value = roundf((d.darkness if d != null else DarkLayer.darkness_setting) * 100.0)
+	_darkness.tooltip_text = "How dark the floors' lit places are. Lower is lighter; unlit places stay dark."
+	grid.add_child(_darkness)
+	var v := UiKit.label("%d%%" % int(_darkness.value), UiKit.WHITE, true)
+	v.custom_minimum_size = Vector2(26, 0)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	grid.add_child(v)
+	_darkness.value_changed.connect(func(value: float) -> void:
+		v.text = "%d%%" % int(value)
+		var dd := SoundDirector.find()
+		if dd != null:
+			dd.set_darkness(value / 100.0)
+		else:
+			DarkLayer.darkness_setting = value / 100.0
+		PlaytestLog.remark("darkness", {"value": int(value)}))
+	return grid
 
 
 func _build_keys() -> VBoxContainer:

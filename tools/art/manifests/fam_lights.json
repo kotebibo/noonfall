@@ -1,0 +1,50 @@
+{
+ "tiles/wall_brazier": {
+  "fps": 8,
+  "frame": [
+   16,
+   24
+  ],
+  "frames": 6,
+  "light": {
+   "at": [
+    8,
+    5
+   ],
+   "colour": "flame",
+   "power": 0.9,
+   "radius": 104
+  },
+  "loop": true,
+  "note": "wall decoration of a lit room: pivot is the foot of the wall face; loops while shown; lights 80 px (torch) and 104 px (brazier)",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1
+ },
+ "tiles/wall_torch": {
+  "fps": 8,
+  "frame": [
+   16,
+   24
+  ],
+  "frames": 6,
+  "light": {
+   "at": [
+    8,
+    4
+   ],
+   "colour": "flame",
+   "power": 0.8,
+   "radius": 80
+  },
+  "loop": true,
+  "note": "wall decoration of a lit room: pivot is the foot of the wall face; loops while shown; lights 80 px (torch) and 104 px (brazier)",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1
+ }
+}

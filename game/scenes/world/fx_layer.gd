@@ -437,20 +437,9 @@ func _draw_set(ci: CanvasItem, mat_key: String) -> void:
 		if age < 0.0:
 			continue
 		var strip := String(f["strip"])
-		var at: Vector2 = f["at"]
-		var angle := float(f["angle"])
-		if f.has("travel"):
-			var tr: Dictionary = f["travel"]
-			var to: Vector2 = tr["to"]
-			if int(tr["to_id"]) >= 0 and knows(int(tr["to_id"])):
-				to = where(int(tr["to_id"])) - Vector2(0, body_lift(int(tr["to_id"])))
-			var span := maxf(0.001, float(tr["t1"]) - float(f["t0"]))
-			var from: Vector2 = tr["from"]
-			at = from.lerp(to, clampf(age / span, 0.0, 1.0))
-			if bool(f.get("turns", false)):
-				angle = (to - from).angle()
-		elif int(f["follow"]) >= 0:
-			at = where(int(f["follow"])) + (f["offset"] as Vector2)
+		var pose := _pose(f, age)
+		var at: Vector2 = pose[0]
+		var angle := float(pose[1])
 		var row := int(f["row"])
 		var flip := bool(f["flip"])
 		if f.has("face_of"):
@@ -459,6 +448,73 @@ func _draw_set(ci: CanvasItem, mat_key: String) -> void:
 			flip = facing.y == 1
 		var frame := SpriteBank.loop_frame(strip, age) if bool(f["loop"]) else SpriteBank.once_frame(strip, age)
 		paint_strip(ci, strip, row, frame, at, angle, flip, f["scale"], f["tint"])
+
+
+## Where an instance is drawn `age` seconds in, and its angle: [at, angle].
+func _pose(f: Dictionary, age: float) -> Array:
+	var at: Vector2 = f["at"]
+	var angle := float(f["angle"])
+	if f.has("travel"):
+		var tr: Dictionary = f["travel"]
+		var to: Vector2 = tr["to"]
+		if int(tr["to_id"]) >= 0 and knows(int(tr["to_id"])):
+			to = where(int(tr["to_id"])) - Vector2(0, body_lift(int(tr["to_id"])))
+		var span := maxf(0.001, float(tr["t1"]) - float(f["t0"]))
+		var from: Vector2 = tr["from"]
+		at = from.lerp(to, clampf(age / span, 0.0, 1.0))
+		if bool(f.get("turns", false)):
+			angle = (to - from).angle()
+	elif int(f["follow"]) >= 0:
+		at = where(int(f["follow"])) + (f["offset"] as Vector2)
+	return [at, angle]
+
+
+## The light of the effects playing now (T-142), for the dark's pass: each instance whose strip
+## glows in the art's light map (fx/lights.json: fire and sparks warm, frost cold) lights round where
+## it is drawn, rising fast as it starts and fading as it ends; a loop (a status, a zone) glows
+## steadily. The effects come from Sim.events, so their light does too. Presentation only.
+func lights(rect: Rect2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var map := light_map()
+	if map.is_empty():
+		return out
+	var clock := now()
+	for f in _fx:
+		var strip := String(f["strip"])
+		var li: Dictionary = map.get(strip, {})
+		if li.is_empty():
+			continue
+		var age := clock - float(f["t0"])
+		if age < 0.0:
+			continue
+		var k := 0.85
+		if not bool(f["loop"]):
+			var u := clampf(age / maxf(0.05, SpriteBank.length(strip)), 0.0, 1.0)
+			k = minf(1.0, u * 6.0) * (1.0 - u * u)
+		if k <= 0.02:
+			continue
+		var at: Vector2 = _pose(f, age)[0]
+		var sc: Vector2 = f["scale"]
+		var glow := float(li.get("radius", 48)) * clampf(maxf(absf(sc.x), absf(sc.y)), 0.5, 2.0)
+		if not rect.grow(glow).has_point(at):
+			continue
+		out.append({"at": at, "glow": glow, "power": float(li.get("power", 0.5)) * k,
+				"colour": Pal.named(String(li.get("colour", "flame"))), "rule": 0.0})
+	return out
+
+
+static var _light_map: Dictionary = {}
+static var _light_map_loaded: bool = false
+
+
+## The art's light map of effect strips (tools/art/fam_lights.py), read once.
+static func light_map() -> Dictionary:
+	if not _light_map_loaded:
+		_light_map_loaded = true
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/fx/lights.json"))
+		if parsed is Dictionary:
+			_light_map = (parsed as Dictionary).get("lights", {})
+	return _light_map
 
 
 ## One frame of a strip at `at` (its pivot), turned, mirrored and scaled.

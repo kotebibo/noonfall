@@ -31,6 +31,9 @@ extends Node
 ##   --shot <file.png> [--shot-delay <s>] [--shot-tick <n>]   saves a screenshot after s seconds, or
 ##                                once the run reaches tick n, and quits (needs a window: headless
 ##                                draws nothing, so it only quits)
+##   --perf <seconds> [--perf-from <tick>]   frame times of the run, uncapped (vsync off), with the dark's
+##                                pass (T-142) and without it, alternating every 30 frames so both see the
+##                                same fight; prints PERF lines and quits (needs a window)
 ##   --tour [--tour-portal <tick>] [--tour-direct]  every slot of a Bell descent is played by the tour pilot (TourPilot):
 ##                                it fights, opens chests, channels into the rift and heads for the portal
 ##   --shots <dir> [--shot-every <ticks>] [--press <action>:<tick>,...]   screenshots of the whole run
@@ -107,6 +110,7 @@ func _ready() -> void:
 			if start >= 0 and start + 1 < args.size():
 				_on_title_chosen(args[start + 1])
 	_shot_later(args)
+	_perf_later(args)
 
 
 func _shot_later(args: PackedStringArray) -> void:
@@ -131,6 +135,65 @@ func _shot_later(args: PackedStringArray) -> void:
 		image.save_png(args[shot + 1])
 	else:
 		print("--shot: nothing drawn to save (headless); run with a window for a screenshot")
+	_quit(0)
+
+
+## --perf: frame times with the dark's pass and without, alternating every 30 frames from the tick
+## --perf-from (300 by default: the first fight of a Bell with bots), for `seconds` in all.
+func _perf_later(args: PackedStringArray) -> void:
+	var at := args.find("--perf")
+	if at < 0 or at + 1 >= args.size():
+		return
+	var seconds := float(args[at + 1])
+	var from_at := args.find("--perf-from")
+	var from := int(args[from_at + 1]) if from_at >= 0 and from_at + 1 < args.size() else 300
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	while _run_tick() < from:
+		await get_tree().process_frame
+	var times := {true: PackedFloat64Array(), false: PackedFloat64Array()}
+	var prepare := {true: 0, false: 0}
+	var fx_peak := 0
+	var lights_peak := 0
+	var began := Time.get_ticks_usec()
+	var last := began
+	var frame := 0
+	while float(Time.get_ticks_usec() - began) / 1000000.0 < seconds:
+		var lit := (frame / 30) % 2 == 0
+		DarkLayer.disabled = not lit
+		var before := DarkLayer.prepare_usec
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		if frame % 30 != 0:             # the first frame after a switch carries the switch
+			(times[lit] as PackedFloat64Array).append(float(now - last) / 1000.0)
+			prepare[lit] = int(prepare[lit]) + DarkLayer.prepare_usec - before
+		last = now
+		frame += 1
+		lights_peak = maxi(lights_peak, DarkLayer.last_light_count)
+		for child in (_run.get_children() if _run != null else []):
+			if child is WorldView:
+				fx_peak = maxi(fx_peak, (child as WorldView).fx.count())
+	DarkLayer.disabled = false
+	var size := get_viewport().get_visible_rect().size
+	var window := DisplayServer.window_get_size()
+	for lit: bool in [true, false]:
+		var t: PackedFloat64Array = times[lit]
+		var sorted := t.duplicate()
+		sorted.sort()
+		var total := 0.0
+		for v in t:
+			total += v
+		var n := maxi(1, t.size())
+		print("PERF %s window=%dx%d view=%dx%d frames=%d mean_ms=%.2f p50_ms=%.2f p95_ms=%.2f max_ms=%.2f fps=%.0f prepare_ms=%.3f" % [
+			"lit" if lit else "unlit", window.x, window.y, int(size.x), int(size.y), t.size(), total / n,
+			sorted[n / 2] if t.size() > 0 else 0.0, sorted[mini(t.size() - 1, n * 95 / 100)] if t.size() > 0 else 0.0,
+			sorted[t.size() - 1] if t.size() > 0 else 0.0, 1000.0 / maxf(0.001, total / n), float(int(prepare[lit])) / 1000.0 / n])
+	var s: Sim = null
+	for child in (_run.get_children() if _run != null else []):
+		if child is RunDriver:
+			s = (child as RunDriver).sim
+	print("PERF scene delvers=%d monsters=%d effects_peak=%d lights_peak=%d tick=%d" % [
+		s.delvers.size() if s != null else 0, s.monsters.size() if s != null else 0, fx_peak, lights_peak, _run_tick()])
 	_quit(0)
 
 
