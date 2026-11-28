@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 21          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul)
+const SIM_VERSION := 22          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -61,6 +61,7 @@ var room_packs: Array[Dictionary] = []   # a Bell floor's room packs, for respaw
 var zones: Array[Dictionary] = []     # ground zones: {id, x, y, radius, until, status, slot} (Mire)
 var traps: Array[Trap] = []           # a Bell floor's traps (Hazards, traps.json)
 var shards: Array[Shard] = []         # noonshards on the ground
+var flares: Array[Dictionary] = []    # thrown flares: {id, slot, x, y, lands, until}
 var shard_rest: int = 0               # the party remainder of the split (Loot Rules)
 # open rifts in a Bell descent (Rift Rules, C1, C12, C13)
 var opening: Dictionary = {}          # the floor's scheduled opening: {rift, number, quake (Bell tick), x, y}, or {}
@@ -1391,6 +1392,7 @@ func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) 
 	_step_marks()
 	_step_orbs()
 	_step_shards()
+	_step_flares()
 	_step_items()
 	_step_snares(inputs)
 	if not traps.is_empty():
@@ -1660,6 +1662,13 @@ func state_hash() -> PackedByteArray:
 		w.i(int(mk["land"]))
 		w.i(int(mk["by"]))
 	w.i(shard_rest)
+	w.i(flares.size())
+	for f in flares:
+		w.i(int(f["id"]))
+		w.i(int(f["x"]))
+		w.i(int(f["y"]))
+		w.i(int(f["lands"]))
+		w.i(int(f["until"]))
 	w.b(mouth_open)
 	w.i(channel_ticks)
 	w.i(rift_now)
@@ -1714,6 +1723,23 @@ func orbs_for(slot: int) -> Array[Orb]:
 func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	if not d.alive():
 		return
+	_step_hunger(d)
+	if not d.alive():
+		return
+	if d.using != "" or d.rummage_ticks > 0:
+		if _step_use(d, move):
+			move = 0                 # a draught's stagger: no action, no roll, no walking
+			low = 0
+			high = high & SimInput.SKILL_PAGE
+	var pressed_high := high & ~d.prev_high
+	if (pressed_high & (SimInput.ITEM_1 | SimInput.ITEM_2)) != 0 and d.using == "" and d.rummage_ticks == 0:
+		var b := 1 if (pressed_high & SimInput.ITEM_1) != 0 else 2
+		if (high & SimInput.SKILL_PAGE) != 0:
+			d.rummage_button = b
+			d.rummage_ticks = Delver.RUMMAGE_TICKS
+		else:
+			_start_use(d, b, move, aim)
+	_step_torch(d, move, low)
 	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row.
 	d.neutral_ticks = d.neutral_ticks + 1 if move == 0 and low == 0 and high == 0 else 0
 	if d.neutral_ticks >= Delver.IDLE_AFTER and not d.idle:
@@ -1883,8 +1909,9 @@ func _start_attack(d: Delver, heavy: bool) -> bool:
 
 ## The hunger percentage H of stamina regeneration: 100 until hunger exists (Light and Hunger),
 ## and always 100 in a sealed rift.
-func hunger_pct(_d: Delver) -> int:
-	return 100
+func hunger_pct(d: Delver) -> int:
+	var pct: int = [100, 75, 50][d.hunger]   # 20, 15 and 10 a second (Light and Hunger)
+	return pct
 
 
 ## Exhausted under 10% of max stamina, and stays so until back to 25% (Stamina and Soul Power).
@@ -2409,6 +2436,204 @@ func _monster_fell(m: Monster, killer: Delver) -> void:
 			_warden_loot(m, killer)
 
 
+## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
+## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
+## hungry, none starving; a quarter of it while any monster has the delver in its table.
+func _step_hunger(d: Delver) -> void:
+	if tick > 0 and tick % Delver.SATIETY_EVERY == 0:
+		d.satiety = maxi(0, d.satiety - 1)
+	var state := 2 if d.satiety == 0 else (1 if d.satiety <= Delver.HUNGRY_AT else 0)
+	if state != d.hunger:
+		d.hunger = state
+		emit({"type": "hunger", "slot": d.slot, "state": ["fed", "hungry", "starving"][state]})
+	if d.hunger == 2 and tick > 0 and tick % Delver.STARVING_EVERY == 0 and d.hp > 1:
+		_lose_hp(d, 1, -1, "starvation", true)
+	var every: int = [300, 600, 0][d.hunger]
+	var reg := maxi(0, d.stat("REG"))
+	if every > 0 and reg > 0 and tick > 0 and tick % every == 0 and d.hp < d.max_hp:
+		var fighting := monsters.any(func(m: Monster) -> bool: return m.alive() and m.in_table(d.slot))
+		d.hp = mini(d.max_hp, d.hp + (reg / 4 if fighting else reg))
+
+
+## A press of ITEM_1 or ITEM_2 (Consumables and Tools): the button's stack is used. A draught roots
+## its drinker for its stagger (less 1 tick a 10 PAIN, to its floor) and is refused for 900 ticks
+## after another; a ration, an antidote or a bandage is a still channel; a flare is thrown at once.
+func _start_use(d: Delver, b: int, move: int, aim: int) -> void:
+	var id := d.buttons[b - 1]
+	var def := Content.item(id)
+	if id.is_empty() or d.held_count(id) == 0:
+		emit({"type": "use_refused", "slot": d.slot, "item": id, "why": "none_left"})
+		return
+	var kind := String(def.get("kind", ""))
+	if kind == "draught" and tick < d.draught_ready:
+		emit({"type": "use_refused", "slot": d.slot, "item": id, "why": "draught_wait"})
+		return
+	if int(def.get("still", 0)) == 1 and move != 0:
+		emit({"type": "use_refused", "slot": d.slot, "item": id, "why": "moving"})
+		return
+	if def.has("throw"):
+		d.spend_item(id)
+		var reach := int(def.get("throw", 160))
+		var fx := clampi((d.x >> 16) + (Fx.mul(Geo.cos_u(aim), reach << 16) >> 16), 0, arena_w)
+		var fy := clampi((d.y >> 16) + (Fx.mul(Geo.sin_u(aim), reach << 16) >> 16), 0, arena_h)
+		flares.append({"id": _next_id, "slot": d.slot, "x": fx, "y": fy, "lands": tick + int(def.get("land", 15)),
+				"until": tick + int(def.get("land", 15)) + int(def.get("lasts", 600)), "def": id})
+		_next_id += 1
+		emit({"type": "use", "slot": d.slot, "item": id, "button": b})
+		return
+	d.using = id
+	d.use_button = b
+	if kind == "draught":
+		d.use_ticks = maxi(int(def.get("stagger_floor", 0)), int(def.get("stagger", 30)) - maxi(0, d.stat("PAIN")) / 10)
+		d.draught_ready = tick + d.use_ticks + Delver.DRAUGHT_WAIT
+	else:
+		d.use_ticks = int(def.get("use_ticks", 30))
+
+
+## One tick of a use or a rummage. A still channel breaks if the delver moves; damage breaks either
+## (in _lose_hp). True while a draught's stagger holds the delver.
+func _step_use(d: Delver, move: int) -> bool:
+	if d.rummage_ticks > 0:
+		if move != 0:
+			d.rummage_ticks = 0
+			d.rummage_button = 0
+			return false
+		d.rummage_ticks -= 1
+		if d.rummage_ticks == 0:
+			_finish_rummage(d)
+		return false
+	var def := Content.item(d.using)
+	var draught := String(def.get("kind", "")) == "draught"
+	if not draught and move != 0:
+		emit({"type": "use_refused", "slot": d.slot, "item": d.using, "why": "moving"})
+		d.using = ""
+		d.use_ticks = 0
+		return false
+	d.use_ticks -= 1
+	if d.use_ticks <= 0:
+		var id := d.using
+		d.using = ""
+		d.spend_item(id)
+		if def.has("heal"):
+			var amount := int(def["heal"]) * (100 + clampi(d.stat("RST"), 0, Delver.RST_CAP)) / 100
+			d.hp = mini(d.max_hp, d.hp + amount * d.st.healing_pct() / 100)
+		if def.has("soul"):
+			d.soul100 = mini(d.max_soul * 100, d.soul100 + int(def["soul"]) * 100)
+		if def.has("satiety"):
+			d.satiety = mini(Delver.SATIETY_MAX, d.satiety + int(def["satiety"]))
+		for cure: String in def.get("cures", []):
+			d.st.clear(cure)
+		var lighten := String(def.get("lighten", ""))
+		if not lighten.is_empty() and d.st.has(lighten):
+			d.st.clear(lighten)
+			d.afflict("poison", int(Status.row("poison").get("base", 150)), "")
+		emit({"type": "use", "slot": d.slot, "item": id, "button": d.use_button})
+	return draught
+
+
+## A rummage ends: the next stack in pack order not on the other button moves onto this one.
+func _finish_rummage(d: Delver) -> void:
+	var b := d.rummage_button
+	d.rummage_button = 0
+	var other := d.buttons[2 - b]
+	var start := -1
+	for k in d.pack.size():
+		if String(d.pack[k]["id"]) == d.buttons[b - 1]:
+			start = k
+	for step in range(1, d.pack.size() + 1):
+		var it: Dictionary = d.pack[(start + step) % d.pack.size()] if start >= 0 else d.pack[(step - 1) % d.pack.size()]
+		var kind := String(Content.item(String(it["id"])).get("kind", ""))
+		if String(it["id"]) != other and int(it["count"]) > 0 and ["consumable", "draught"].has(kind):
+			d.buttons[b - 1] = String(it["id"])
+			emit({"type": "rummage", "slot": d.slot, "button": b, "item": String(it["id"])})
+			return
+
+
+## The torch from the belt (Light and Hunger): Interact held still for 30 ticks, away from anything
+## else to interact with, lights it (the first lighting spends one torch, which burns for the Bell)
+## or puts it out.
+func _step_torch(d: Delver, move: int, low: int) -> void:
+	var holding := (low & SimInput.INTERACT) != 0 and move == 0
+	if holding and (d.torch_burning or d.held_count("torch") > 0) and not _beside_interactable(d):
+		d.torch_hold += 1
+		if d.torch_hold >= Delver.TORCH_TICKS:
+			d.torch_hold = 0
+			if not d.torch_lit and not d.torch_burning:
+				d.spend_item("torch")
+				d.torch_burning = true
+			d.torch_lit = not d.torch_lit
+			emit({"type": "light", "slot": d.slot, "what": "torch_lit" if d.torch_lit else "torch_out", "x": d.x >> 16, "y": d.y >> 16})
+	else:
+		d.torch_hold = 0
+
+
+## True when a trap, the mouth or an orb lies within 24 px: Interact means them first.
+func _beside_interactable(d: Delver) -> bool:
+	var r := Trap.BESIDE_PX * Trap.BESIDE_PX
+	for t in traps:
+		if t.seen and t.state == Trap.ARMED and Geo.dist2_px(d.x, d.y, t.x(), t.y()) <= r:
+			return true
+	if mouth_open and rift_now == 0 and Geo.dist2_px(d.x, d.y, int(opening["x"]) << 16, int(opening["y"]) << 16) <= MOUTH_PX * MOUTH_PX:
+		return true
+	return false
+
+
+## Flares (Light and Hunger): one lands 15 ticks after the throw and lights 240 px for 600 ticks;
+## on landing every monster within 320 px that is not in a fight walks to it.
+func _step_flares() -> void:
+	var kept: Array[Dictionary] = []
+	for f in flares:
+		if tick >= int(f["until"]):
+			continue
+		kept.append(f)
+		if tick == int(f["lands"]):
+			var def := Content.item(String(f["def"]))
+			emit({"type": "light", "slot": int(f["slot"]), "what": "flare", "x": int(f["x"]), "y": int(f["y"])})
+			var lure := int(def.get("lure", 320))
+			for m in monsters:
+				if m.alive() and m.state == Monster.ST_IDLE and not m.hidden and Geo.dist2_px(m.x, m.y, int(f["x"]) << 16, int(f["y"]) << 16) <= lure * lure:
+					m.last_x = int(f["x"]) << 16
+					m.last_y = int(f["y"]) << 16
+					m.state = Monster.ST_SEARCH
+					m.state_ticks = 0
+	flares = kept
+
+
+## Every light source (C1 lights): each delver's own light, landed flares, lit braziers, and the
+## crystals of a lit floor's rooms (a lit place is lit throughout).
+func lights() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for d in delvers:
+		if d.alive():
+			out.append({"x": d.x >> 16, "y": d.y >> 16, "radius": d.light_px()})
+	for f in flares:
+		if tick > int(f["lands"]):
+			out.append({"x": int(f["x"]), "y": int(f["y"]), "radius": int(Content.item(String(f["def"])).get("light", 240))})
+	for z in braziers:
+		if z.lit():
+			out.append({"x": z.x() >> 16, "y": z.y() >> 16, "radius": BRAZIER_LIGHT_PX})
+	return out
+
+
+const BRAZIER_LIGHT_PX := 96
+
+
+## True when a point (16.16) is lit (Light and Hunger, distance only): every rift and practice space
+## is lit; on a Bell floor, inside a lit room or within any light source's radius.
+func is_lit(x: int, y: int) -> bool:
+	if not bell_descent() or rift_now != 0:
+		return true
+	var px := x >> 16
+	var py := y >> 16
+	for r: Dictionary in layout.get("rooms", []):
+		if bool(r.get("lit", false)) and px >= int(r["x"]) and px < int(r["x"]) + int(r["w"]) and py >= int(r["y"]) and py < int(r["y"]) + int(r["h"]):
+			return true
+	for l in lights():
+		if Geo.dist2_px(x, y, int(l["x"]) << 16, int(l["y"]) << 16) <= int(l["radius"]) * int(l["radius"]):
+			return true
+	return false
+
+
 ## The kill's noonshard (Monster Drops, Noonshards): its grade's value by the party's shard row;
 ## a monster that multiplies with the pack pays value x shards% / pack%, the pack's remainder on its
 ## last kill of that kind; a variant, Named, warden or lord pays its multiple x shards% / 100.
@@ -2920,6 +3145,14 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool, 
 		_damage_lands(d.st, d.slot)
 		if d.cloaked:
 			_end_unseen(d)
+		if d.rummage_ticks > 0:
+			d.rummage_ticks = 0
+			d.rummage_button = 0
+		if d.using != "" and int(Content.item(d.using).get("breaks_on_damage", 0)) == 1:
+			emit({"type": "use_refused", "slot": d.slot, "item": d.using, "why": "damage"})
+			d.using = ""
+			d.use_ticks = 0
+		d.torch_hold = 0
 	var hit := {"type": "hit", "target": d.slot, "by": by_id, "amount": amount}
 	if fixed:
 		hit["fixed"] = true

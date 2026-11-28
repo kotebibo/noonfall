@@ -74,6 +74,15 @@ const OVERLOADED := 2            # exhausted: no roll, no sprint
 const LADEN_SPEED_PCT := 90
 const LADEN_ROLL_RECOVERY := 6
 const IDLE_AFTER := 900          # neutral records in a row that make a slot idle
+const TORCH_PX := 96
+const UNLIT_PX := 32
+const SATIETY_MAX := 1000
+const SATIETY_EVERY := 30        # 1 satiety a 30 ticks
+const HUNGRY_AT := 250
+const STARVING_EVERY := 90       # Starving: 1 fixed damage a 90 ticks, never below 1 HP
+const DRAUGHT_WAIT := 900        # a second draught is refused for 900 ticks
+const RUMMAGE_TICKS := 60
+const TORCH_TICKS := 30
 
 # identity (fixed at creation, pinned by the sheet hash)
 var slot: int = 0
@@ -151,6 +160,19 @@ var shard_grams: int = 0         # their weight
 var dealt: int = 0               # C11 contribution: HP of damage dealt,
 var healed_given: int = 0        # of healing given,
 var blocked_hp: int = 0          # and of damage blocked under Guard
+var satiety: int = 1000          # Light and Hunger: 1,000 at every start, 1 less every 30 ticks
+var hunger: int = 0              # 0 fed, 1 hungry (250 or less), 2 starving (0)
+var pack: Array[Dictionary] = [] # carried stacks {id, count}, in the sheet's order
+var buttons: Array[String] = ["", ""]   # the stacks on ITEM_1 and ITEM_2 (C9 button)
+var torch_lit: bool = false
+var torch_burning: bool = false  # a torch has been lit this run (it burns for the Bell)
+var torch_hold: int = 0          # ticks of Interact held towards lighting or dousing it
+var using: String = ""           # the item being used, or ""
+var use_ticks: int = 0           # its channel or stagger left
+var use_button: int = 0
+var draught_ready: int = 0       # no draught before this tick (900 after the last)
+var rummage_button: int = 0      # the button a rummage fills, or 0
+var rummage_ticks: int = 0
 var neutral_ticks: int = 0       # consecutive neutral records while alive
 var idle: bool = false           # 900 of them in a row (Anti-bot and Anti-collusion)
 var frozen_ticks: int = 0        # ticks spent Frozen: 3 fixed damage every 30
@@ -184,6 +206,15 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	d.xp = int(s["xp"])
 	d.start_xp = d.xp
 	d.curses = int(s.get("curses", 0))   # C9: persistent stacks, 15 to 30, or absent
+	# The pack: every sheet entry but the worn kit (the class weapon and the plain clothes), and
+	# the two buttons as the sheet sets them (C9 M3).
+	for it: Dictionary in s.get("items", []):
+		var id := String(it["id"])
+		if id == String(cls.get("weapon", "")) or id == "plain_clothes":
+			continue
+		d.pack.append({"id": id, "count": int(it["count"])})
+		if it.has("button"):
+			d.buttons[int(it["button"]) - 1] = id
 	d.recompute()
 	d.hp = d.max_hp
 	d.stamina100 = d.max_stamina * 100
@@ -327,12 +358,34 @@ func roll_length() -> int:
 	return DODGE_IMMUNE_UNTIL + recovery - mini(maxi(0, stat("FLX")) / 10, ROLL_RECOVERY_PX.size())
 
 
+## How many of `id` the pack holds.
+func held_count(id: String) -> int:
+	for it in pack:
+		if String(it["id"]) == id:
+			return int(it["count"])
+	return 0
+
+
+## Spends one of `id` from the pack; an emptied stack leaves its button empty-handed but named.
+func spend_item(id: String) -> void:
+	for it in pack:
+		if String(it["id"]) == id:
+			it["count"] = maxi(0, int(it["count"]) - 1)
+			return
+
+
+## The radius this delver sees by (Light and Hunger): 96 px with a lit torch, 32 without, plus VIS
+## to +48.
+func light_px() -> int:
+	return (TORCH_PX if torch_lit else UNLIT_PX) + clampi(stat("VIS"), 0, VIS_CAP)
+
+
 ## Load (Equipment Tiers, Noonshards): everything carried, in grams rounded down to kilograms,
 ## against 30 kg + 1 kg per STR. LIGHT up to 60%, LADEN to 100%, OVERLOADED beyond.
 func load_state() -> int:
-	var grams := shard_grams
-	for it: Dictionary in sheet.get("items", []):
-		grams += int(Content.item(String(it.get("id", ""))).get("weight", 0)) * int(it.get("count", 1))
+	var grams := shard_grams + int(weapon.get("weight", 0))
+	for it in pack:
+		grams += int(Content.item(String(it["id"])).get("weight", 0)) * int(it["count"])
 	var cap := CARRY_BASE_KG + maxi(0, stat("STR"))
 	var kg := grams / 1000
 	if kg * 100 > cap * 100:
@@ -462,6 +515,23 @@ func write_state(w: StateWriter) -> void:
 	w.i(healed_given)
 	w.i(blocked_hp)
 	w.i(neutral_ticks)
+	w.i(satiety)
+	w.i(hunger)
+	w.i(pack.size())
+	for it in pack:
+		w.i(int(Content.item(String(it["id"])).get("number", 0)))
+		w.i(int(it["count"]))
+	for b in buttons:
+		w.i(int(Content.item(b).get("number", 0)) if not b.is_empty() else 0)
+	w.b(torch_lit)
+	w.b(torch_burning)
+	w.i(torch_hold)
+	w.i(int(Content.item(using).get("number", 0)) if not using.is_empty() else 0)
+	w.i(use_ticks)
+	w.i(use_button)
+	w.i(draught_ready)
+	w.i(rummage_button)
+	w.i(rummage_ticks)
 	w.b(idle)
 	w.i(rifts_entered.size())
 	for id in rifts_entered:

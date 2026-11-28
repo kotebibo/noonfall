@@ -22,6 +22,8 @@ const AT_PLACE_PX := 4
 const STAGGER_SKILL := 10        # from a delver's heavy attack or skill
 const STAGGER_SKILL_HALF := 5    # on variants and the Named
 const STAGGER_LIGHT := 4         # from a light hit on grade 9, against a light wind-up only
+const DARK_WINDUP := 24          # the dark rule's least warning
+const TORCH_NOTICE_PX := 32
 
 
 static func thinks(sim: Sim, m: Monster) -> bool:
@@ -92,7 +94,7 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 				_begin_windup(sim, m)
 		Monster.ST_WINDUP:
 			m.state_ticks += 1
-			if m.state_ticks >= int(m.attack().get("windup", 12)):
+			if m.state_ticks >= int(m.attack().get("windup", 12)) + m.dark_extra:
 				m.state = Monster.ST_ACTIVE
 				m.state_ticks = 0
 				m.hit_mask = 0
@@ -149,6 +151,8 @@ static func _detect(sim: Sim, m: Monster) -> int:
 		var aggro := int(m.def.get("aggro", 112))
 		if d.hp * 2 < d.max_hp and m.def.has("aggro_wounded"):
 			aggro = int(m.def["aggro_wounded"])
+		if d.torch_lit:
+			aggro += TORCH_NOTICE_PX        # a lit torch is noticed 32 px sooner
 		var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
 		var near := d2 <= CLOSE_NOTICE_PX * CLOSE_NOTICE_PX
 		if not near and (d2 > aggro * aggro or not sim.grid.clear_line(m.x, m.y, d.x, d.y)):
@@ -525,8 +529,15 @@ static func _begin_windup(sim: Sim, m: Monster) -> void:
 	m.lock_x = m.x
 	m.lock_y = m.y
 	var atk := m.attack()
+	# The dark rule (Light and Hunger): an attack whose origin lies outside every light when its
+	# wind-up begins warns for at least 24 ticks, and its origin glints.
+	var windup := int(atk.get("windup", 12))
+	m.dark_extra = 0
+	if not sim.is_lit(m.x, m.y):
+		m.dark_extra = maxi(0, DARK_WINDUP - windup)
+		sim.emit({"type": "glint", "monster": m.id, "x": m.x >> 16, "y": m.y >> 16, "ticks": windup + m.dark_extra})
 	sim.emit({"type": "telegraph_start", "monster": m.id, "shape": String(atk.get("shape", "cone")),
-			"ticks": int(atk.get("windup", 12)), "attack": String(atk.get("id", ""))})
+			"ticks": windup + m.dark_extra, "attack": String(atk.get("id", ""))})
 
 
 ## One active tick: a projectile leaves on the first; a lunge travels; the shape hits every

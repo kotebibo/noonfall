@@ -25,7 +25,7 @@ A start counter includes void attempts. A completed count tied to the matching r
 
 Lead decision (main `362e8c9`, 2026-11-28): C6 now credits matching recorded descents. PR #26 implements the programme side and publishes the regenerated IDL. PR #27 implements and tests the matching T-035 builders.
 
-- [ ] sim
+- [x] sim
 - [ ] net
 - [ ] client
 
