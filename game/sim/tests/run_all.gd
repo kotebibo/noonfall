@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "f430f196abc780ef4854741c5f79c232dc1665c8d24ed4f911fd216e1a51f3cd"
+const GOLDEN_HASH := "6af92822b4c86deeaa2908b72a4e900d4ad000e180a1587978273dbdb04cc1f5"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -483,7 +483,7 @@ func _test_descent_results() -> void:
 	var res := sim.result()
 	_eq(String(res["outcome"]), "running", "a new run is running")
 	_eq(res["items"], [], "no mintable items in the slice yet")
-	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death", "curses", "rifts"]
+	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death", "curses", "rifts", "shards", "portals", "contribution", "idle"]
 	keys.sort()
 	var entries: Array = res["delvers"]
 	_eq(entries.size(), 3, "one entry per delver")
@@ -4217,6 +4217,122 @@ func _test_open_rift_endings() -> void:
 		refused.append_array(_of(barred.events, "channel_refused"))
 	_check(not refused.is_empty() and (refused[0]["slots"] as Array) == [1], "a member who entered 2 Bells ago bars the channel and is named")
 	_eq(barred.rift_now, 0, "and nobody goes in")
+
+
+## Noonshards (Monster Drops, Noonshards, Party Scaling): a kill drops value x shards% / pack%, the
+## pack's remainder on its last kill of that kind; picked up within 24 px and split at once,
+## (V + R) / m each, the rest carried forward; the living carry their haul out, the dead lose it.
+func _test_noonshards() -> void:
+	var trio := _arena(["vanguard_b1", "striker_b1", "ranger_b1"] as Array[String], [{"x": 40, "y": 40}, {"x": 40, "y": 60}, {"x": 40, "y": 80}],
+			[{"kind": "goblin", "x": 400, "y": 200, "count": 4, "pack": 1}])
+	var values: Array = []
+	for m in trio.monsters.duplicate():
+		trio.kill_monster(m, 0)
+		values.append_array(_of(trio.events, "shard").map(func(e: Dictionary) -> int: return int(e["value"])))
+		trio.events.clear()
+	_eq(values, [22, 22, 22, 22, 22, 22, 22, 22], "4 goblins for three: 8 kills of 20 x 220 / 200 = 22, 176 in all")
+	var duo := _arena(["vanguard_b1", "striker_b1"] as Array[String], [{"x": 40, "y": 40}, {"x": 40, "y": 60}],
+			[{"kind": "goblin", "x": 400, "y": 200, "count": 4, "pack": 1}])
+	var dv: Array = []
+	for m in duo.monsters.duplicate():
+		duo.kill_monster(m, 0)
+		dv.append_array(_of(duo.events, "shard").map(func(e: Dictionary) -> int: return int(e["value"])))
+		duo.events.clear()
+	_eq(dv, [21, 21, 21, 21, 21, 23], "for two: 6 kills of 21, the remainder 2 on the last (128 in all)")
+	var w := Monster.spawn(99, "hoarfang", 0, 0, 5, "warden")
+	var five := _arena(["vanguard_b1", "vanguard_b1", "vanguard_b1", "vanguard_b1", "vanguard_b1"] as Array[String], [{"x": 40, "y": 40}], [])
+	five.monsters.append(w)
+	five._drop_shard(w)
+	_eq(int(_of(five.events, "shard")[0]["value"]), 100 * 30 * 340 / 100, "a warden's shard is 30 times its grade's, by the shard row: 10,200 for five")
+	# The split: worked example 4 of Loot Rules.
+	var split := _arena(["vanguard_b1", "striker_b1", "ranger_b1"] as Array[String], [{"x": 100, "y": 100}, {"x": 100, "y": 120}, {"x": 100, "y": 140}], [])
+	split.shards.append(Shard.drop(900, 9, 56, 100 << 16, 100 << 16, 0))
+	split.step(SimInput.neutral_row(3))
+	_eq([split.delvers[0].shards, split.delvers[1].shards, split.delvers[2].shards, split.shard_rest], [18, 18, 18, 2], "56 among three: 18 each, 2 carried forward")
+	split.shards.append(Shard.drop(901, 9, 40, 100 << 16, 100 << 16, 0))
+	split.step(SimInput.neutral_row(3))
+	_eq([split.delvers[0].shards, split.shard_rest], [32, 0], "then 40: (40 + 2) / 3 = 14 each, nothing left")
+	split.delvers[2].absent = true
+	split.shards.append(Shard.drop(902, 9, 20, 100 << 16, 100 << 16, 0))
+	split.step(SimInput.neutral_row(3))
+	_eq([split.delvers[0].shards, split.delvers[2].shards], [42, 32], "an absent member takes no share")
+	split.delvers[1].hp = 0
+	split.delvers[1].state = Delver.ST_DEAD
+	var res: Array = split.result()["delvers"]
+	_eq([int(res[0]["shards"]), int(res[1]["shards"])], [42, 0], "the living carry their haul out; the dead lose theirs")
+	_eq([Shard.grams_of(9, 4000), Shard.grams_of(8, 1000)], [4000, 500], "200 grade-9 shards weigh 4,000 g, 10 grade-8 500 g")
+
+
+## Carrying (Equipment Tiers): 30 kg + 1 kg per STR; Laden above 60% (speed x 90 / 100, roll
+## recovery 6 ticks); Overloaded beyond 100% is exhausted.
+func _test_carry_weight() -> void:
+	var sim := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 144}], [])
+	var d := sim.delvers[0]
+	_eq(d.load_state(), Delver.LIGHT, "a Baseline's kit is light")
+	var cap := 30 + d.stat("STR")
+	var roll := d.roll_length()
+	d.shard_grams = (cap * 70 / 100) * 1000
+	_eq(d.load_state(), Delver.LADEN, "70% of capacity is laden")
+	_eq(d.roll_length(), roll + 2, "the roll's recovery is 6 ticks instead of 4")
+	var y0 := d.y
+	sim.step(SimInput.pack(13, 192, 0, 0))
+	_eq(y0 - d.y, ((d.speed * 90 / 100) << 16) / Fx.TICKS, "and walks at 90%")
+	d.shard_grams = (cap + 1) * 1000
+	sim.step(SimInput.neutral())
+	_check(d.load_state() == Delver.OVERLOADED and d.winded, "over capacity it is overloaded and exhausted")
+
+
+## C11 contribution and the idle rule: damage dealt, healing given and damage blocked under Guard
+## are counted; 900 neutral records in a row on a living slot set idle.
+func _test_contribution_and_idle() -> void:
+	var sim := _arena(["vanguard_b1", "mender_b1"] as Array[String], [{"x": 100, "y": 144}, {"x": 120, "y": 144}], [_dummy(118, 144)])
+	var v := sim.delvers[0]
+	var mend := sim.delvers[1]
+	var m := sim.monsters[0]
+	var hp := m.hp
+	sim._hit_monster(v, m, 100)
+	_eq(v.dealt, hp - m.hp, "damage dealt is the HP removed")
+	v.hp = v.max_hp - 50
+	sim.heal(v, 30, mend)
+	_check(mend.healed_given > 0, "healing given is counted on the healer")
+	var res: Dictionary = sim.result()["delvers"][1]
+	_eq(res["contribution"], {"damage": 0, "healing": mend.healed_given, "blocked": 0}, "and reported in C11")
+	var idle := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 144}], [])
+	_run_events(idle, 899)
+	_check(not idle.delvers[0].idle, "899 neutral ticks are not idle")
+	idle.step(SimInput.neutral())
+	_check(idle.delvers[0].idle and bool(idle.result()["idle"]), "the 900th makes the slot idle, and the run's result says so")
+	var busy := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 144}], [])
+	for k in 1200:
+		busy.step(SimInput.pack(1 if k % 600 == 0 else 0, 0, 0, 0))
+	_check(not busy.delvers[0].idle, "one input every 600 ticks keeps a slot from idling")
+
+
+## A Lantern Caves run reports each delver's shards in result.json (the re-run's output).
+func _test_caves_haul() -> void:
+	var ids: Array[String] = ["vanguard_b1", "striker_b1"]
+	var party: Array = []
+	for slot in ids.size():
+		party.append({"slot": slot, "sheet": Content.baseline(ids[slot])})
+	var sim := Sim.create({"seed": _seed(5), "rift": CAVES, "party": party})
+	var log := Nfl.new()
+	log.sim_version = Sim.SIM_VERSION
+	log.players = 2
+	log.seed = _seed(5)
+	log.rift = CAVES
+	log.sheet_hashes = sim.sheet_hashes()
+	for _k in 3000:
+		if sim.is_over():
+			break
+		var row := Pilot.row(sim)
+		log.add_row(row)
+		sim.step(row)
+	var out := Resim.replay(Nfl.from_bytes(log.to_bytes()), _sheets(ids))
+	var carried := 0
+	for d: Dictionary in out.get("delvers", []):
+		carried += int(d.get("shards", -1))
+	_check(not out.has("error") and (out["delvers"] as Array).all(func(d: Dictionary) -> bool: return d.has("shards")), "each delver's shards are in result.json")
+	_eq(carried, sim.delvers.reduce(func(a: int, d: Delver) -> int: return a + (d.shards if d.alive() else 0), 0), "and match the live run's haul")
 
 
 func _test_taunt() -> void:

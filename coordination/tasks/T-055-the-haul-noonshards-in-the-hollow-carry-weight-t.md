@@ -2,9 +2,9 @@
 id: T-055
 title: "The haul: noonshards in the Hollow, carry weight, the pickup split, and the contribution and idle counters"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: done
+owner: "andria+claude"
+claimed: 2026-11-28 03:03 UTC
 touches: [game/sim/sim.gd, game/sim/delver.gd, game/sim/shard.gd, game/sim/resim.gd, game/data/monsters.json]
 depends: [T-048, T-025]
 ---
@@ -15,9 +15,18 @@ Meets C11 as amended (each delver gains shards carried out, contribution counter
 
 ## Definition of done
 
-- [ ] A Lantern Caves run reports each delver's shards in result.json; the split and its remainder are tested
-- [ ] The counters and the idle flag are in the state hash and in C11; SIM_VERSION bumped
+- [x] A Lantern Caves run reports each delver's shards in result.json; the split and its remainder are tested
+- [x] The counters and the idle flag are in the state hash and in C11; SIM_VERSION bumped
 
 ## Notes
 
 Milestone M2. Design: Noonshards, Loot Rules, Party Scaling, Anti-bot and Anti-collusion. Shards are plain counts in the sim; earned and marked exist only on the server (C14).
+
+2026-11-28 (andria+claude): landed. Shard (shard.gd) drops on every kill after first-kill XP and
+before the essence roll: value x shards% / pack% (the pack's remainder on its last kill of that kind),
+or the multiple (variant 150%, Named 300%, warden x30, lord x100) x shards% / 100; minions drop none.
+Pickup within 24 px by an eligible member pays every eligible member (V + R) / m at once, the rest
+carried forward. Shares weigh their grade's grams; load against 30 kg + STR: Laden over 60% (x90%
+speed, roll recovery 6), Overloaded over 100% (exhausted). C11 shards (the living only), portals (empty
+in M2), contribution {damage, healing, blocked} and idle (900 neutral records in a row; result idle
+if any delver).
