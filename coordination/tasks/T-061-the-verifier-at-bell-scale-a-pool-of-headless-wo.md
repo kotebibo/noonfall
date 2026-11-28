@@ -35,3 +35,4 @@ Done on net/M2-bell-alex-loan (loan for Alex): server/src/net/workers.ts keeps V
 | 5 | 3.95 ms (57 ms) | 0.42 ms (5.0 ms) |
 
 A five-player 21,600-tick Floor 1 is about 85 s of one core. 48 of them in a Bell is about 68 core-minutes against 30 minutes: at least three dedicated cores, so the shared-cpu-2x machine of fly.toml cannot keep up with a full Bell (sent to the lead with the proposal of a performance-cpu-4x machine and VERIFY_WORKERS=4, or verifier machines beside the relay).
+- 2026-11-28 03:38 UTC: pool, durable jobs, log route and cost done on net/M2-bell-alex-loan; the 48-log Bell check waits on the production machine (T-011) and a bigger machine (see the lead note)
