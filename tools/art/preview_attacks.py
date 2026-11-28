@@ -36,6 +36,8 @@ ROOT = HERE.parents[1]
 SPR = ROOT / "game" / "assets" / "sprites"
 OUT = HERE / "previews"
 sys.path.insert(0, str(HERE))
+
+import simids  # noqa: E402
 import style  # noqa: E402  (palette)
 
 W, H = 336, 240
@@ -233,6 +235,8 @@ BOSS_ATLAS = {
     "last_vigil": "pale_sanctum", "mute_sovereign": "ashfall_range", "likeness": "gilded_ruin",
     "hollowmaw": "sump",
 }
+BOSS_NAMES = {simids.sim_id(k): v for k, v in BOSS_NAMES.items()}
+BOSS_ATLAS = {simids.sim_id(k): v for k, v in BOSS_ATLAS.items()}
 DELVERS = ["dwarf_vanguard", "elf_ranger", "human_striker"]
 
 # attacks flagged hits=False deal no damage, so nobody flashes
@@ -240,6 +244,8 @@ ATTACKS: list[dict] = []
 
 
 def atk(boss, strip, name, warn, shape, dl, survive, **kw):
+    # the strips and map keys carry the simulation's ids and move names (simids.py)
+    boss, strip = simids.sim_id(boss), simids.first(boss, strip)
     d = dict(boss=boss, strip=strip, name=name, warn=warn, shape=shape, dl=dl, survive=survive)
     d.update(kw)
     ATTACKS.append(d)

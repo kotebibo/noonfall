@@ -31,6 +31,7 @@ from contextlib import contextmanager
 import numpy as np
 
 import pixel
+import simids
 import style
 from pixel import outline, rng, shift
 from sheet import Sheet, BG_SNOW
@@ -1868,7 +1869,13 @@ def build(only: list[str] | None = None) -> None:
         fam.sheet(strip, "fx", name, d["frame"], n, fps=fps, loop=d["loop"], pivot=d["pivot"], extra=d["meta"] or None)
         total += n
     fam.write()
-    (OUT / "map_bosses.json").write_text(json.dumps(MAP, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    # Keys by the simulation's boss ids and move names (simids.py), and moves drawn with another's effect.
+    MAP.setdefault("boss:morrowgrim:doubts", {"anchor": "ground", "reuse": "fx/morrowgrim_doubt",
+                                              "note": "three false shapes on the wedge borders"})
+    MAP.setdefault("boss:orc_warchief:shaman_ward", {"anchor": "target", "reuse": "fx/orc_ward",
+                                                    "note": "on the channelling shaman for its 300 ticks"})
+    (OUT / "map_bosses.json").write_text(json.dumps(simids.rename_map_keys(MAP), indent=1, sort_keys=True) + "\n",
+                                         encoding="utf-8")
     print(f"fam_fx_bosses: {len(STRIPS)} strips, {total} frames, {len(MAP)} map keys")
     sheets()
 

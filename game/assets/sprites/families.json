@@ -4,25 +4,25 @@
   "lords": [
    "curator",
    "dawnkeeper",
-   "hollowmaw",
    "leagueswallow",
    "morrowgrim",
    "mute_sovereign",
    "nightfather",
+   "old_hollowmaw",
    "vhal"
   ],
   "wardens": [
+   "duke_veyran",
    "ferrun",
-   "foreman",
    "grusk",
    "hael",
-   "halrec",
    "hoarfang",
    "last_vigil",
    "likeness",
    "ocul",
    "orc_warchief",
-   "veyran"
+   "ser_halrec",
+   "the_foreman"
   ]
  },
  "families": {

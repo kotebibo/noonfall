@@ -35,9 +35,9 @@ import pixel  # noqa: E402
 import style  # noqa: E402
 from sheet import Sheet  # noqa: E402
 
-WARDENS = ["hoarfang", "grusk", "halrec", "veyran", "foreman", "ferrun", "orc_warchief", "hael", "ocul", "likeness",
+WARDENS = ["hoarfang", "grusk", "ser_halrec", "duke_veyran", "the_foreman", "ferrun", "orc_warchief", "hael", "ocul", "likeness",
            "last_vigil"]
-LORDS = ["morrowgrim", "hollowmaw", "vhal", "curator", "mute_sovereign", "leagueswallow", "nightfather", "dawnkeeper"]
+LORDS = ["morrowgrim", "old_hollowmaw", "vhal", "curator", "mute_sovereign", "leagueswallow", "nightfather", "dawnkeeper"]
 REFS = ["delver/human_vanguard_idle", "monster/goblin_idle", "monster/yeti_idle"]
 RADIUS_K = 0.69
 

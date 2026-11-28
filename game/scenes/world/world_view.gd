@@ -311,7 +311,7 @@ func _sync_actors(s: Sim) -> void:
 	for m in s.monsters:
 		if not _actors.has(m.id):
 			var a := ActorSprite.new()
-			a.setup_monster(m.id, m.kind)
+			a.setup_monster(m.id, m.kind, m.order)
 			actors.add_child(a)
 			_actors[m.id] = a
 	if _actors.size() > s.delvers.size() + s.monsters.size():

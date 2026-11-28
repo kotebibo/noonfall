@@ -56,83 +56,92 @@
   "note": "40 deg wedge, loops while it turns",
   "rotate": true
  },
+ "boss:duke_veyran:crimson_arc": {
+  "anchor": "caster",
+  "cast": "fx/veyran_crimson_arc",
+  "rotate": true
+ },
+ "boss:duke_veyran:feast": {
+  "anchor": "line",
+  "impact": "fx/veyran_feast_heal",
+  "note": "a line from every Thrall to the Duke; the heal pulse lands on him",
+  "travel": "fx/veyran_feast_line"
+ },
+ "boss:duke_veyran:heart": {
+  "anchor": "caster",
+  "reuse": "fx/veyran_heart"
+ },
+ "boss:duke_veyran:mist_step": {
+  "anchor": "ground",
+  "cast": "fx/veyran_mist",
+  "impact": "fx/veyran_mist_burst",
+  "note": "circle 40 px on the mark"
+ },
+ "boss:duke_veyran:rapier_thrusts": {
+  "anchor": "caster",
+  "cast": "fx/veyran_thrust",
+  "note": "three, 20 ticks apart, 48 px",
+  "rotate": true
+ },
+ "boss:ferrun:anvil_verdict": {
+  "anchor": "ground",
+  "impact": "fx/ferrun_verdict",
+  "note": "circle 56 px round the anvil"
+ },
  "boss:ferrun:forge_brand": {
   "anchor": "caster",
   "cast": "fx/ferrun_forge_brand",
   "note": "ring 48 to 112 px"
  },
- "boss:ferrun:hammer": {
-  "anchor": "caster",
-  "cast": "fx/ferrun_hammer",
-  "rotate": true
- },
- "boss:ferrun:leap": {
-  "anchor": "ground",
-  "impact": "fx/landing_dust"
- },
- "boss:ferrun:lodestar": {
+ "boss:ferrun:lodestar_hammer": {
   "anchor": "caster",
   "cast": "fx/ferrun_lodestar",
   "note": "the pull towards him, 42 ticks"
  },
- "boss:ferrun:verdict": {
-  "anchor": "ground",
-  "impact": "fx/ferrun_verdict",
-  "note": "circle 56 px round the anvil"
+ "boss:ferrun:rivet_hammer": {
+  "anchor": "caster",
+  "cast": "fx/ferrun_hammer",
+  "rotate": true
  },
- "boss:ferrun:volley": {
+ "boss:ferrun:rivet_volley": {
   "anchor": "line",
   "impact": "fx/ferrun_rivet_impact",
   "travel": "fx/ferrun_rivet"
  },
- "boss:foreman:blackdamp": {
+ "boss:ferrun:to_anvil": {
   "anchor": "ground",
-  "reuse": "fx/foreman_blackdamp"
+  "impact": "fx/landing_dust"
  },
- "boss:foreman:cave_in": {
-  "anchor": "ground",
-  "impact": "fx/foreman_cave_in",
-  "travel": "fx/foreman_rubble"
- },
- "boss:foreman:firedamp": {
-  "anchor": "ground",
-  "impact": "fx/foreman_firedamp",
-  "note": "at every cloud, 16 px beyond its edge"
- },
- "boss:foreman:pick_swing": {
+ "boss:grusk:club_sweep": {
   "anchor": "caster",
-  "cast": "fx/foreman_pick_swing",
+  "cast": "fx/grusk_sweep",
   "rotate": true
- },
- "boss:foreman:shift_change": {
-  "anchor": "ground",
-  "reuse": "fx/burrow_gnome_dust"
- },
- "boss:grusk:breath": {
-  "anchor": "caster",
-  "reuse": "fx/grusk_breath",
-  "rotate": true,
-  "travel": "fx/grusk_breath"
  },
  "boss:grusk:deep_cold": {
   "anchor": "caster",
   "cast": "fx/grusk_deep_cold",
   "note": "whole hall: game scales this to the hall (448 px)"
  },
- "boss:grusk:floe_toss": {
+ "boss:grusk:floe_far": {
   "anchor": "ground",
   "impact": "fx/grusk_floe_impact",
   "travel": "fx/grusk_floe"
+ },
+ "boss:grusk:floe_marked": {
+  "anchor": "ground",
+  "impact": "fx/grusk_floe_impact",
+  "travel": "fx/grusk_floe"
+ },
+ "boss:grusk:rime_breath": {
+  "anchor": "caster",
+  "reuse": "fx/grusk_breath",
+  "rotate": true,
+  "travel": "fx/grusk_breath"
  },
  "boss:grusk:smother": {
   "anchor": "ground",
   "impact": "fx/grusk_smother",
   "note": "40 px blast then 40 to 72 px splash ring"
- },
- "boss:grusk:sweep": {
-  "anchor": "caster",
-  "cast": "fx/grusk_sweep",
-  "rotate": true
  },
  "boss:hael:lance": {
   "anchor": "line",
@@ -161,28 +170,6 @@
   "anchor": "caster",
   "cast": "fx/hael_toll",
   "note": "whole court; game scales to the court"
- },
- "boss:halrec:cut": {
-  "anchor": "caster",
-  "cast": "fx/halrec_cut",
-  "rotate": true
- },
- "boss:halrec:lunge": {
-  "anchor": "caster",
-  "note": "160 px dash, 32 px wide",
-  "rotate": true,
-  "travel": "fx/halrec_lunge"
- },
- "boss:halrec:oath": {
-  "anchor": "caster",
-  "cast": "fx/halrec_oath_strike",
-  "impact": "fx/halrec_oath_of_ruin",
-  "note": "whole hall: three sigils; the existing oath_strike lands on each delver"
- },
- "boss:halrec:shackle_ring": {
-  "anchor": "caster",
-  "cast": "fx/halrec_shackle_ring",
-  "note": "ring 40 to 104 px"
  },
  "boss:hoarfang:charge": {
   "anchor": "caster",
@@ -213,31 +200,6 @@
  "boss:hoarfang:stagger": {
   "anchor": "caster",
   "reuse": "fx/hit_heavy"
- },
- "boss:hollowmaw:disgorge": {
-  "anchor": "ground",
-  "impact": "fx/hollowmaw_disgorge_impact",
-  "travel": "fx/hollowmaw_tooth"
- },
- "boss:hollowmaw:inhale": {
-  "anchor": "caster",
-  "cast": "fx/hollowmaw_inhale",
-  "note": "whole shelf; streaks run inward, loops for 120 ticks"
- },
- "boss:hollowmaw:rim_snap": {
-  "anchor": "ground",
-  "impact": "fx/hollowmaw_rim_snap",
-  "note": "one 40 px section of the 24 px ring; repeat round the rim"
- },
- "boss:hollowmaw:shelf_break": {
-  "anchor": "ground",
-  "impact": "fx/hollowmaw_shelf_break",
-  "note": "a 32 px section of the cracking ring; repeat round it"
- },
- "boss:hollowmaw:tongue_lash": {
-  "anchor": "line",
-  "reuse": "fx/hollowmaw_tongue",
-  "travel": "fx/hollowmaw_tongue"
  },
  "boss:last_vigil:cut": {
   "anchor": "caster",
@@ -314,6 +276,11 @@
   "impact": "fx/likeness_shatterglass",
   "note": "ring 40 to 120 px"
  },
+ "boss:morrowgrim:doubts": {
+  "anchor": "ground",
+  "note": "three false shapes on the wedge borders",
+  "reuse": "fx/morrowgrim_doubt"
+ },
  "boss:morrowgrim:dread_howl": {
   "anchor": "caster",
   "cast": "fx/morrowgrim_dread_howl",
@@ -333,7 +300,7 @@
   "anchor": "caster",
   "reuse": "fx/undead_raise"
  },
- "boss:morrowgrim:shroud": {
+ "boss:morrowgrim:shroud_of_doubt": {
   "anchor": "target",
   "cast": "fx/morrowgrim_shroud",
   "note": "loops on every delver for the 300 ticks"
@@ -447,6 +414,31 @@
   "note": "looping while the 300 ticks last",
   "rotate": true
  },
+ "boss:old_hollowmaw:disgorge": {
+  "anchor": "ground",
+  "impact": "fx/hollowmaw_disgorge_impact",
+  "travel": "fx/hollowmaw_tooth"
+ },
+ "boss:old_hollowmaw:inhale": {
+  "anchor": "caster",
+  "cast": "fx/hollowmaw_inhale",
+  "note": "whole shelf; streaks run inward, loops for 120 ticks"
+ },
+ "boss:old_hollowmaw:rim_snap": {
+  "anchor": "ground",
+  "impact": "fx/hollowmaw_rim_snap",
+  "note": "one 40 px section of the 24 px ring; repeat round the rim"
+ },
+ "boss:old_hollowmaw:shelf_break": {
+  "anchor": "ground",
+  "impact": "fx/hollowmaw_shelf_break",
+  "note": "a 32 px section of the cracking ring; repeat round it"
+ },
+ "boss:old_hollowmaw:tongue_lash": {
+  "anchor": "line",
+  "reuse": "fx/hollowmaw_tongue",
+  "travel": "fx/hollowmaw_tongue"
+ },
  "boss:orc_warchief:cleave": {
   "anchor": "caster",
   "cast": "fx/orc_warchief_cleave",
@@ -455,6 +447,11 @@
  "boss:orc_warchief:loom": {
   "anchor": "caster",
   "cast": "fx/orc_warchief_loom"
+ },
+ "boss:orc_warchief:shaman_ward": {
+  "anchor": "target",
+  "note": "on the channelling shaman for its 300 ticks",
+  "reuse": "fx/orc_ward"
  },
  "boss:orc_warchief:skull_splitter": {
   "anchor": "ground",
@@ -472,32 +469,62 @@
   "cast": "fx/orc_warchief_war_cry",
   "note": "circle 104 px"
  },
- "boss:veyran:crimson_arc": {
+ "boss:ser_halrec:oath_1": {
   "anchor": "caster",
-  "cast": "fx/veyran_crimson_arc",
+  "cast": "fx/halrec_oath_strike",
+  "impact": "fx/halrec_oath_of_ruin",
+  "note": "whole hall: three sigils; the existing oath_strike lands on each delver"
+ },
+ "boss:ser_halrec:oath_2": {
+  "anchor": "caster",
+  "cast": "fx/halrec_oath_strike",
+  "impact": "fx/halrec_oath_of_ruin",
+  "note": "whole hall: three sigils; the existing oath_strike lands on each delver"
+ },
+ "boss:ser_halrec:oath_3": {
+  "anchor": "caster",
+  "cast": "fx/halrec_oath_strike",
+  "impact": "fx/halrec_oath_of_ruin",
+  "note": "whole hall: three sigils; the existing oath_strike lands on each delver"
+ },
+ "boss:ser_halrec:oathblade_cut": {
+  "anchor": "caster",
+  "cast": "fx/halrec_cut",
   "rotate": true
  },
- "boss:veyran:feast": {
-  "anchor": "line",
-  "impact": "fx/veyran_feast_heal",
-  "note": "a line from every Thrall to the Duke; the heal pulse lands on him",
-  "travel": "fx/veyran_feast_line"
- },
- "boss:veyran:heart": {
+ "boss:ser_halrec:perjury_lunge": {
   "anchor": "caster",
-  "reuse": "fx/veyran_heart"
+  "note": "160 px dash, 32 px wide",
+  "rotate": true,
+  "travel": "fx/halrec_lunge"
  },
- "boss:veyran:mist_step": {
+ "boss:ser_halrec:shackle_ring": {
+  "anchor": "caster",
+  "cast": "fx/halrec_shackle_ring",
+  "note": "ring 40 to 104 px"
+ },
+ "boss:the_foreman:blackdamp": {
   "anchor": "ground",
-  "cast": "fx/veyran_mist",
-  "impact": "fx/veyran_mist_burst",
-  "note": "circle 40 px on the mark"
+  "reuse": "fx/foreman_blackdamp"
  },
- "boss:veyran:thrusts": {
+ "boss:the_foreman:cave_in": {
+  "anchor": "ground",
+  "impact": "fx/foreman_cave_in",
+  "travel": "fx/foreman_rubble"
+ },
+ "boss:the_foreman:firedamp": {
+  "anchor": "ground",
+  "impact": "fx/foreman_firedamp",
+  "note": "at every cloud, 16 px beyond its edge"
+ },
+ "boss:the_foreman:pick_swing": {
   "anchor": "caster",
-  "cast": "fx/veyran_thrust",
-  "note": "three, 20 ticks apart, 48 px",
+  "cast": "fx/foreman_pick_swing",
   "rotate": true
+ },
+ "boss:the_foreman:shift_change": {
+  "anchor": "ground",
+  "reuse": "fx/burrow_gnome_dust"
  },
  "boss:vhal:censer_swing": {
   "anchor": "caster",
