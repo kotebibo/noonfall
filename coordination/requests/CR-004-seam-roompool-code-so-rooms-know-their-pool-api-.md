@@ -36,7 +36,7 @@ TODO
 ## Acknowledged by (tick your lane when your side is ready)
 
 - [ ] sim
-- [ ] net
+- [x] net (on loan by the lead, branch lead/m1-local-e2e 109d7ec: relay passes roomPool(code).poolId to beginDescent and on VerifiedRun/VoidRun, a pool room's join checks the band, index.ts routes /api/guest/*; Alex to review)
 - [x] chain (implemented on chain/T-035-server-hooks with T-018)
 - [ ] client
 
