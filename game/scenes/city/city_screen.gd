@@ -114,6 +114,7 @@ func reload() -> void:
 		return
 	view = v
 	CityService.attach(view)
+	await _mock_bells()
 	state = {}
 	if not view.is_empty() and String(view.get("state", "")) != "rolled" and view.get("class") != null:
 		var res: Dictionary = await CityService.city(String(view.get("asset", "")))
@@ -137,6 +138,29 @@ func reload() -> void:
 	_show_top()
 	_show_card()
 	_go(page)
+
+
+## Screenshot harness (OFFLINE MOCK only): `--mock-bells n [--mock-haul s]` plays n Bells for the
+## character before the first page, each banking s shards (default 0), to show the Tithe's grace;
+## `--mock-condemn` turns TITHE_CONDEMN on first.
+var _bells_played: bool = false
+
+
+func _mock_bells() -> void:
+	if _bells_played or not CityService.is_mock() or view.is_empty():
+		return
+	_bells_played = true
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--mock-bells")
+	if at < 0 or at + 1 >= args.size():
+		return
+	if args.has("--mock-condemn"):
+		CityService.mock_condemn_switch(true)
+	var haul := args.find("--mock-haul")
+	var shards := int(args[haul + 1]) if haul >= 0 and haul + 1 < args.size() else 0
+	for i in int(args[at + 1]):
+		await CityService.mock_bell(String(view.get("asset", "")), shards)
+	view = await Characters.latest_character()
 
 
 func living() -> bool:
