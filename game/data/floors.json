@@ -150,14 +150,20 @@
       "north": {
         "region": "sump",
         "family": "",
-        "monsters": [],
+        "monsters": [
+          "saurian_scout",
+          "slime"
+        ],
         "traps": [],
         "bog": 1
       },
       "east": {
         "region": "kennel_wilds",
         "family": "beasts",
-        "monsters": [],
+        "monsters": [
+          "sabre_cat",
+          "werewolf"
+        ],
         "traps": [
           "alarm"
         ]
@@ -165,13 +171,20 @@
       "south": {
         "region": "shale_waste",
         "family": "constructs",
-        "monsters": [],
+        "monsters": [
+          "cairn_golem",
+          "orc_raider",
+          "orc_bonebreaker",
+          "orc_javelineer"
+        ],
         "traps": []
       },
       "west": {
         "region": "barrowfields",
         "family": "undead",
-        "monsters": [],
+        "monsters": [
+          "ghoul"
+        ],
         "traps": [
           "curse_rune"
         ]
@@ -185,6 +198,15 @@
     "bog": {
       "slow": 30,
       "roll_pct": 50
+    },
+    "roaming": {
+      "base": 4,
+      "most": 3,
+      "cap": 20,
+      "pause": 90,
+      "horn": 90,
+      "join_clear": 320,
+      "respawn": 5400
     }
   }
 }

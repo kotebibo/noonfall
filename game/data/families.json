@@ -37,7 +37,10 @@
   },
   "orcs": {
     "name": "Orcs",
-    "affinity": {}
+    "affinity": {},
+    "traits": [
+      "blood_up"
+    ]
   },
   "fey": {
     "name": "Fey",
@@ -73,7 +76,10 @@
       "fire": 50,
       "cold": 150,
       "poison": 50
-    }
+    },
+    "traits": [
+      "heat_sight"
+    ]
   },
   "giants": {
     "name": "Giants",

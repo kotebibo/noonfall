@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 23          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2)
+const SIM_VERSION := 24          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -273,6 +273,9 @@ func _fill_compass(players: int) -> void:
 		var m := Monster.spawn(_next_id, String(p["kind"]), int(p["x"]), int(p["y"]), players, "normal")
 		_next_id += 1
 		m.pack = int(p["pack"])
+		if m.hidden and not Ai.can_hide(self, m):
+			m.hidden = false               # a Sabre Cat in a lit room stands in plain sight
+			m.opening = false
 		monsters.append(m)
 		if not by_pack.has(m.pack):
 			by_pack[m.pack] = room_packs.size()
@@ -2466,7 +2469,15 @@ func _affine(m: Monster, amount: int, damage_type: String) -> int:
 		pct = int((m.trait_def("undead_core").get("core_affinity", {}) as Dictionary).get(damage_type, pct))
 	if pct == 0:
 		return 0
-	return maxi(Combat.MIN_DAMAGE, amount * pct / 100)
+	amount = maxi(Combat.MIN_DAMAGE, amount * pct / 100)
+	# Blood-up (Family - Orcs): 10% less at or below half health, 20% less at or below a fifth.
+	var keep := 100
+	for step: Array in m.trait_def("blood_up").get("steps", []):
+		if m.hp * 100 <= m.max_hp * int(step[0]):
+			keep = mini(keep, int(step[1]))      # the strongest step that applies
+	if keep < 100:
+		amount = maxi(Combat.MIN_DAMAGE, amount * keep / 100)
+	return amount
 
 
 ## A monster's health reached 0 (Family - Undead). An undead collapses into its core unless the
