@@ -2,11 +2,11 @@
 id: T-077
 title: "After Noonfall: the haul screen and the shard balance"
 lane: client
-status: blocked
+status: in-progress
 owner: "Konstantine+claude"
 claimed: 2026-11-28 02:57 UTC
 touches: [game/scenes/, game/autoload/api.gd]
-depends: [T-055, T-063, T-017]
+depends: [T-017]
 ---
 
 ## Goal
@@ -21,3 +21,4 @@ When a floor closes, the haul screen lists what each living delver brought out (
 
 Milestone M2. Design: Noonfall and Extraction.
 - 2026-11-28 02:58 UTC: Haul lines (shards, curses, rifts, contribution, idle) and the credited balance read C11 and C5 when present; the DoD check waits on sim T-055 and net T-063
+- 2026-11-29 (lead, re-split for parallel work): Unblocked: T-055 (sim) and T-063 (net) are done. The definition of done runs on a verified local run with a death; joins at T-183.

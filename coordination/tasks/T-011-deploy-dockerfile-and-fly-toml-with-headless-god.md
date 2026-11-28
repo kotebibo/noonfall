@@ -42,3 +42,4 @@ Deploying comes last (owner's rule). These tasks were closed with everything els
 - T-067: deploy the M2 program (the server reads an 82-byte Config as the M2 build: layout.ts featuresOfConfig); on devnet the next Bell's commitment is on chain before its gate opens (GET /api/bells/:id shows tx.commit) and its seed is revealed at the next ring (tx.reveal).
 - T-094: two devnet characters trade a relic for shards: the asset moves, the ledger balances, the fee is destroyed (needs chain T-097).
 - T-106: a listing is created, bought and delisted from the client on devnet (needs chain T-097 and T-100).
+- 2026-11-29 (lead, re-split for parallel work): server/scripts/ and server/src/chain/ are the net lane's now. The devnet acceptance of the moved and split tasks (T-151 to T-178) is written in each of them and checked here at the deploy.

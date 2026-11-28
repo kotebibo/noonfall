@@ -6,7 +6,7 @@ status: review
 owner: "nutsa"
 claimed: 2026-11-28 21:39 UTC
 touches: [server/scripts/]
-depends: [T-018, T-041, T-028]
+depends: [T-018]
 ---
 
 ## Goal
@@ -25,3 +25,4 @@ Meets C5 and C6. demo-bots.ts keeps at least 12 living level-2 bot characters (f
 - 2026-11-28 19:22 UTC: Review sweep (lead): built on loan by Konstantine+claude; open for Nutsa: one demo-parties run with four parties (nine ready bots from the stock) that clears the Rimehollow and pays, on --fake (T-029's pilot now clears 10/10 at patience 0), and dead bots replaced on the next stock run. The validator or devnet run goes with the deploy (T-011).
 - 2026-11-28 21:46 UTC: nutsa found a demo reset race on a real local validator: the recovery queue can release a lock before reset sends its abandon instruction, producing NotInDescent. The reset now continues after that refusal and counts only its own successful abandons. The regression failed before the fix and passed after it. The first local rehearsal recorded five verified descents and recovered six eligible characters after an ECONNRESET. The four-party clear and settlement are being retried from the preserved stock.
 - 2026-11-28 22:01 UTC: nutsa ran a real loopback validator rehearsal on be3eecd (simulation 48). Twelve bots levelled and staked in four parties of three. GADU and LUJN killed Hoarfang, but both clears were rejected for an idle member. The archived logs show connected slots sent 900 or more neutral ticks through the 900-tick spoils window. Every descent was written. The pool refunded 600,000,000 lamports across 12 wallets, closed, and a retry paid nobody. A ranked clear and prize payout remain open.
+- 2026-11-29 (lead, re-split for parallel work): Stays with Nutsa as it is (she is mid-way), although server/scripts/ is the net lane's from today: an agreed exception. Later script work follows the new split (net). T-041 (net) and T-028 (sim) are done; it joins at T-183.
