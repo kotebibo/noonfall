@@ -30,7 +30,7 @@ import { bellTick, closeTick, gateClosed, gateOpen, nextBell } from "./bell.ts";
 import type { BellBook } from "./bells.ts";
 import type { Database } from "../db/db.ts";
 import type { ChainQueue } from "./chainQueue.ts";
-import { riftByNumber } from "./content.ts";
+import { floorsBelow, riftByNumber } from "./content.ts";
 import { config } from "../config.ts";
 import { seam as currentSeam, type ChainSeam, type VoidRun } from "./descent.ts";
 import { encode, FLAG_BELL, FLAG_SALTED, FLAG_TETHERED, inputHash, MAX_TICKS, RECORD_SIZE, TICK_RATE, type NflLog } from "./nfl.ts";
@@ -171,6 +171,8 @@ interface Run {
   bellOffset: number;
   floor: number;
   partySeed?: Buffer;
+  /** The seeds of the floors below the entry floor, child(bell seed, "floor:<n>") in floor order (C12 M3); [] for a rift run. */
+  nextSeeds: Buffer[];
   riftCooldown: number;
   tether: boolean;
   salted: boolean;
@@ -578,6 +580,7 @@ export class Relay {
         bellOffset,
         floor: bell !== null ? room.floor : 0,
         partySeed: partySeedBytes,
+        nextSeeds: bellBytes ? floorsBelow(room.floor).map((n) => floorSeed(bellBytes, n)) : [],
         riftCooldown,
         tether: bell !== null,
         // A Bell descent is salted (C3 flag bit 2, C12); pool attempts and practice are not in M2.
@@ -658,6 +661,7 @@ export class Relay {
     return {
       ...common,
       partySeed: run.partySeed!.toString("hex"),
+      nextSeeds: run.nextSeeds.map((s) => s.toString("hex")),
       floor: run.floor,
       bell: run.bell,
       bellOffset: run.bellOffset,

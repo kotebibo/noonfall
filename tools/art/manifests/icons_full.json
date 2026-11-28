@@ -3569,6 +3569,20 @@
   ],
   "rows": 1
  },
+ "icons/riftkey": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
  "icons/rimefox": {
   "fps": 1,
   "frame": [
@@ -3598,6 +3612,20 @@
   "rows": 1
  },
  "icons/rivet_volley": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/roll_essence": {
   "fps": 1,
   "frame": [
    16,
@@ -4031,6 +4059,20 @@
   ],
   "rows": 1
  },
+ "icons/status_fallen": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
  "icons/status_fear": {
   "fps": 1,
   "frame": [
@@ -4438,6 +4480,90 @@
   "rows": 1
  },
  "icons/tide_broker": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/trap_alarm": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/trap_curse_rune": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/trap_dart_wall": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/trap_goblin_snare": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/trap_pitfall": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 1,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "icons/trap_spike_plate": {
   "fps": 1,
   "frame": [
    16,

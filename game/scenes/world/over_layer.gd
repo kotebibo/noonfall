@@ -2,7 +2,13 @@ class_name OverLayer
 extends Node2D
 ## Drawn above the actors: health bars, the party's slot markers, a monster's alert mark and
 ## stagger, status effects, Bloodscent, the orb and snare hints for the local delver, the
-## character-moment toasts, the spoils window, and the screen-edge flash of a lethal warning.
+## character-moment toasts, the spoils window, the screen-edge flash of a lethal warning, and an
+## arrow at the screen's edge for each ally off screen (T-073), in its slot colour and marker, and
+## for an open rift's mouth within its sensing radius (T-076); a local Mender's Mend target (T-075)
+## and the hold ring of an orb being absorbed (CR-010).
+
+const MOUTH_SENSE_PX := 480.0     # the mouth shows at the edge of sight from this far
+const ABSORB_SECONDS := 20.0 / 30.0
 
 const TOAST_SECONDS := 1.8
 const EDGE_FLASH_SECONDS := 0.6
@@ -42,6 +48,10 @@ func _draw() -> void:
 	_draw_hints(sim)
 	_draw_toasts()
 	_draw_spoils(sim)
+	_draw_ally_arrows(sim)
+	_draw_mouth_arrow(sim)
+	_draw_mend_target(sim)
+	_draw_absorbing()
 	_draw_edge_flash()
 
 
@@ -90,7 +100,7 @@ func _draw_delver_marks(d: Delver) -> void:
 func _draw_braziers(sim: Sim) -> void:
 	var slot := view.local_slot()
 	var me := view.entity_pos(slot) if slot >= 0 and slot < sim.delvers.size() else Vector2(-9999, -9999)
-	var burn_total := float(maxi(1, int((sim.rift.get("cold", {}) as Dictionary).get("burn", 1800))))
+	var burn_total := float(maxi(1, int((sim.rift.get("braziers", {}) as Dictionary).get("burn", 1800))))
 	for z in sim.braziers:
 		var at := WorldView.brazier_pos(z)
 		if z.channel_slot >= 0 and z.channel_ticks > 0:
@@ -137,6 +147,18 @@ func _draw_hints(sim: Sim) -> void:
 		var at := Vector2(Fx.to_float(s.x), Fx.to_float(s.y))
 		if at.distance_to(me) <= float(Snare.BESIDE_PX) + 8.0:
 			WorldView.outlined_text(self, _font, "Hold F to disarm", at + Vector2(0, 16), Pal.LANTERN, true)
+	# A seen trap that can be disarmed (T-051): its name and the hold, within reach.
+	if sim.rift_now == 0:
+		for t in sim.traps:
+			if not t.seen or t.state != Trap.ARMED:
+				continue
+			var at := Vector2(Fx.to_float(t.x()), Fx.to_float(t.y()))
+			if at.distance_to(me) > float(Trap.BESIDE_PX) + 8.0:
+				continue
+			var trap_name := String(t.def.get("name", t.kind))
+			WorldView.outlined_text(self, _font, trap_name, at + Vector2(0, 14), Pal.SIGNAL, true)
+			if int(t.def.get("disarm", 0)) > 0:
+				WorldView.outlined_text(self, _font, "Hold F to disarm", at + Vector2(0, 21), Pal.LANTERN, true)
 
 
 ## The character moments: the first kill, the level, the absorbed essence. Drawn over the
@@ -204,6 +226,108 @@ func _draw_edge_flash() -> void:
 	draw_rect(Rect2(top_left + Vector2(0, size.y - 4), Vector2(size.x, 4)), c)
 	draw_rect(Rect2(top_left, Vector2(4, size.y)), c)
 	draw_rect(Rect2(top_left + Vector2(size.x - 4, 0), Vector2(4, size.y)), c)
+
+
+## Allies outside the view: an arrow on the screen's edge pointing at each, with its marker.
+func _draw_ally_arrows(sim: Sim) -> void:
+	var screen := get_viewport_rect()
+	var inv := get_global_transform_with_canvas().affine_inverse()
+	var view_rect := Rect2(inv * screen.position, screen.size)
+	var inner := view_rect.grow(-12.0)
+	var centre := view_rect.get_center()
+	for d in sim.delvers:
+		if d.slot == view.local_slot() or not d.alive():
+			continue
+		var at := view.entity_pos(d.slot)
+		if view_rect.grow(-4.0).has_point(at):
+			continue
+		var dir := (at - centre).normalized()
+		if dir == Vector2.ZERO:
+			continue
+		# Where the line from the centre to the ally leaves the inner rectangle.
+		var tx := (inner.size.x / 2.0) / maxf(0.001, absf(dir.x))
+		var ty := (inner.size.y / 2.0) / maxf(0.001, absf(dir.y))
+		var tip := centre + dir * minf(tx, ty)
+		var colour := Pal.SLOT_COLOURS[d.slot % Pal.SLOT_COLOURS.size()]
+		var side := dir.orthogonal()
+		var head := PackedVector2Array([tip + dir * 5.0, tip - dir * 3.0 + side * 4.0, tip - dir * 3.0 - side * 4.0])
+		var outline := head.duplicate()
+		outline.append(head[0])
+		draw_colored_polygon(head, colour)
+		draw_polyline(outline, Pal.INK, 1.0)
+		_marker(tip - dir * 9.0, Pal.SLOT_MARKERS[d.slot % Pal.SLOT_MARKERS.size()], colour)
+
+
+## An open rift's mouth off screen but within its sensing radius: a soul-violet arrow at the edge.
+func _draw_mouth_arrow(sim: Sim) -> void:
+	if not sim.mouth_open or sim.opening.is_empty() or sim.rift_now != 0:
+		return
+	var at := Vector2(float(sim.opening.get("x", 0)), float(sim.opening.get("y", 0)))
+	var me := view.entity_pos(view.local_slot())
+	if me.distance_to(at) > MOUTH_SENSE_PX:
+		return
+	var screen := get_viewport_rect()
+	var inv := get_global_transform_with_canvas().affine_inverse()
+	var view_rect := Rect2(inv * screen.position, screen.size)
+	if view_rect.grow(-4.0).has_point(at):
+		return
+	var centre := view_rect.get_center()
+	var dir := (at - centre).normalized()
+	var inner := view_rect.grow(-14.0)
+	var t := minf((inner.size.x / 2.0) / maxf(0.001, absf(dir.x)), (inner.size.y / 2.0) / maxf(0.001, absf(dir.y)))
+	var tip := centre + dir * t
+	var side := dir.orthogonal()
+	var head := PackedVector2Array([tip + dir * 6.0, tip - dir * 4.0 + side * 5.0, tip - dir * 4.0 - side * 5.0])
+	draw_colored_polygon(head, Pal.SOUL_LIGHT)
+	var outline := head.duplicate()
+	outline.append(head[0])
+	draw_polyline(outline, Pal.INK, 1.0)
+	WorldView.outlined_text(self, _font, "RIFT", tip - dir * 14.0 + Vector2(0, 3), Pal.SOUL_LIGHT, true)
+
+
+## A local Mender's Mend target, mirrored from the sim's rule for the eye only (a living ally other
+## than the healer within the active's range, the one nearest the aim): a green ring under it,
+## dim while Mend is cooling down or the soul power is short. The heal event is what happened.
+func _draw_mend_target(sim: Sim) -> void:
+	var slot := view.local_slot()
+	if slot < 0 or slot >= sim.delvers.size():
+		return
+	var d := sim.delvers[slot]
+	if not d.alive() or String(d.active.get("kind", "")) != "heal":
+		return
+	var r := float(int(d.active.get("range", 64)))
+	var me := view.entity_pos(slot)
+	var aim := WorldView.aim_radians(d.aim)
+	var best := -1
+	var best_diff := 0.0
+	for o in sim.delvers:
+		if o.slot == slot or not o.alive():
+			continue
+		var to := view.entity_pos(o.slot) - me
+		if to.length_squared() > r * r:
+			continue
+		var diff := absf(angle_difference(aim, to.angle()))
+		if best < 0 or diff < best_diff:
+			best = o.slot
+			best_diff = diff
+	if best < 0:
+		return
+	var ready := d.active_cd <= 0 and d.soul >= int(d.active.get("cost", 0))
+	var at := view.entity_pos(best)
+	var c := Color(Pal.VENOM, 0.9 if ready else 0.35)
+	draw_arc(at + Vector2(0, -1), 9.0, 0.0, TAU, 24, c, 1.5)
+	draw_rect(Rect2(at + Vector2(-1, -16), Vector2(3, 7)), c)
+	draw_rect(Rect2(at + Vector2(-3, -14), Vector2(7, 3)), c)
+
+
+## CR-010: an orb being absorbed fills a ring round the delver over its 20-tick hold.
+func _draw_absorbing() -> void:
+	for slot: int in view.absorbing:
+		var info: Dictionary = view.absorbing[slot]
+		var f := clampf((view.clock - float(info.get("t0", view.clock))) / ABSORB_SECONDS, 0.0, 1.0)
+		var at := view.entity_pos(slot) + Vector2(0, -12)
+		draw_arc(at, 12.0, 0.0, TAU, 24, Color(Pal.INK, 0.6), 3.0)
+		draw_arc(at, 12.0, -PI / 2.0, -PI / 2.0 + TAU * f, 24, Pal.SOUL_LIGHT, 2.0)
 
 
 func _bar(at: Vector2, width: float, fraction: float, colour: Color) -> void:

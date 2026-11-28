@@ -10,6 +10,10 @@ extends Node
 ##        party's gear at that tier; --fast: step the sim that many times faster; --bon: the
 ##        sheets' BON, for a party that lives long enough to watch a warden's whole pattern;
 ##        --stats STR=300,BON=400: any sub-stats of the sheets; --seed N: another run seed)
+##   ... -- --bell 7200 --fast 8 --quit-tick 900
+##        (--bell <offset>: a Bell descent of Floor 1 entered that many Bell ticks after the ring,
+##        offline, on a fixed Bell seed; --quit-tick: quit at that tick, for headless runs with
+##        --sound-log, which prints what the music does)
 ## Presentation only: the run is an ordinary Sim stepped by a LocalDriver.
 
 const PARTY: Array[Dictionary] = [
@@ -80,8 +84,20 @@ func _ready() -> void:
 		world.tier_override = clampi(int(args[tier + 1]), 1, 5)
 	world.moment.connect(func(kind: String, info: Dictionary) -> void: print("MOMENT ", kind, " ", info))
 	driver.local_slot = 0
-	driver.sim = Sim.create({"seed": run_seed, "rift": rift, "party": party})
+	var bell_at := args.find("--bell")
+	if bell_at >= 0 and bell_at + 1 < args.size():
+		driver.sim = Sim.create(SheetDriver.bell_config(run_seed, party, int(args[bell_at + 1])))
+	else:
+		driver.sim = Sim.create({"seed": run_seed, "rift": rift, "party": party})
 	driver.started.emit(driver.sim)
+	var quit_at := args.find("--quit-tick")
+	if quit_at >= 0 and quit_at + 1 < args.size():
+		var last := int(args[quit_at + 1])
+		while driver.sim.tick < last and not driver.sim.is_over():
+			await get_tree().process_frame
+		print("QUIT at tick ", driver.sim.tick)
+		SoundDirector.quit_when_silent(get_tree())
+		return
 	var shots := args.find("--tick-shots")
 	if shots >= 0 and shots + 2 < args.size():
 		_shoot_at_ticks(args[shots + 1], args[shots + 2])
@@ -123,4 +139,4 @@ func _shoot_at_ticks(dir: String, list: String) -> void:
 		var path := "%s/tick_%05d.png" % [dir, t]
 		get_viewport().get_texture().get_image().save_png(path)
 		print("SHOT ", path, " at tick ", driver.sim.tick)
-	get_tree().quit(0)
+	SoundDirector.quit_when_silent(get_tree())

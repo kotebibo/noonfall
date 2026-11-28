@@ -67,6 +67,10 @@ func _ready() -> void:
 	_training_bots = _button(col, "Training yard, party of three", "training_bots")
 	_button(col, "Host online room", "host")
 	_button(col, "Join by room code", "join")
+	var options := Button.new()
+	options.text = "Sound and screen"
+	options.pressed.connect(func() -> void: OptionsPanel.open(self))
+	col.add_child(options)
 	_training.grab_focus()
 
 	row.add_child(controls_card())

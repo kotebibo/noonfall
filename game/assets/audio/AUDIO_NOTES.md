@@ -9,8 +9,10 @@ There are no samples, no downloads and no licences to track. Rebuild everything,
 `tools/audio/checks/`. `python tools/audio/sfx.py hit_flesh` rebuilds one sound,
 `python tools/audio/music.py caves` one piece, `python tools/audio/music_full.py floor4_stair` one of the
 later pieces, `python tools/audio/voices_full.py troll_alert grusk_roar` single creature or boss sounds and
-`python tools/audio/sfx_full.py ambience` or `city` a group. `manifest.json` here maps every file to its
-description and the game event that plays it.
+`python tools/audio/sfx_full.py ambience` or `city` a group, `python tools/audio/sfx_world.py` the Bell's
+world events. `manifest.json` here maps every file to its description and the game event that plays it;
+`cues.json` (`python tools/audio/write_cues.py`) is what the client reads to choose a sound: see
+"How the game plays them" below.
 
 These sounds were designed from the physics of each source and checked with numbers (peak, RMS,
 LUFS, DC, clicks, loop seams) and spectrograms. Nobody has listened to them yet. Listen in the game
@@ -66,6 +68,7 @@ or "thin" into parameter changes.
 | `sfx/bow_draw.wav` | 0.56 | Ranger draws the bow (wood creak, string tension).  |
 | `sfx/bow_release.wav` | 0.31 | Ranger looses the arrow.  |
 | `sfx/dodge_roll.wav` | 0.44 | dodge roll starts.  |
+| `sfx/focus_bolt.ogg` | 0.86 | Caster focus bolt is loosed. Caster focus bolt: a bright rising zap |
 | `sfx/footstep_snow_1.wav` | 0.17 | walking on snow in the Rimehollow (pick one of three at random).  |
 | `sfx/footstep_snow_2.wav` | 0.18 | walking on snow in the Rimehollow (pick one of three at random).  |
 | `sfx/footstep_snow_3.wav` | 0.18 | walking on snow in the Rimehollow (pick one of three at random).  |
@@ -73,6 +76,7 @@ or "thin" into parameter changes.
 | `sfx/footstep_stone_2.wav` | 0.24 | delver or monster walks on stone (pick one of three at random).  |
 | `sfx/footstep_stone_3.wav` | 0.24 | delver or monster walks on stone (pick one of three at random).  |
 | `sfx/guard_block.wav` | 0.35 | Guard blocks a hit (shield takes it).  |
+| `sfx/hammer_swing.ogg` | 1.07 | Mender hammer swing. Mender hammer swing: a heavy whoosh and the weight landing |
 | `sfx/hit_armour.wav` | 0.71 | a blow lands on armour (steel clang).  |
 | `sfx/hit_flesh.wav` | 0.27 | a blow lands on flesh.  |
 | `sfx/sling_stone.wav` | 0.39 | sling stone released.  |
@@ -85,9 +89,11 @@ or "thin" into parameter changes.
 
 | File | Seconds | Plays when |
 |---|---|---|
+| `sfx/mend.ogg` | 2.61 | Mender Mend (a heal on the target). Mender Mend: warm bells settling |
 | `sfx/pinning_shot.wav` | 0.65 | Ranger Pinning Shot (shot that fixes a target).  |
 | `sfx/shield_bash.wav` | 0.67 | Vanguard Shield Bash.  |
 | `sfx/sidestep.wav` | 0.23 | Striker Sidestep.  |
+| `sfx/spark.ogg` | 1.07 | Caster Spark (120 px bolt). Caster Spark: a crackling bolt |
 
 ### Essence actives
 
@@ -96,9 +102,11 @@ or "thin" into parameter changes.
 | `sfx/frost_slam.wav` | 1.17 | Yeti essence: Frost Slam (white shock, 40 px).  |
 | `sfx/glacier_charge.wav` | 1.06 | Hoarfang essence: Glacier Charge (96 px dash, knockback).  |
 | `sfx/lunge.wav` | 0.39 | Razorhound essence: Lunge (red dash and slash).  |
+| `sfx/mire.ogg` | 1.45 | Slime essence: Mire (a 32 px pool). Slime essence: Mire, a pool of jelly spreading |
 | `sfx/snare_trap_arm.wav` | 0.56 | Goblin essence: Snare Trap is set (arms after 30 ticks).  |
 | `sfx/snare_trap_snap.wav` | 0.40 | Snare Trap springs and roots an enemy.  |
 | `sfx/soft_step.wav` | 1.24 | Goblin Slinger essence: Soft Step (unseen).  |
+| `sfx/stonecloak.ogg` | 1.40 | Burrow Gnome essence: Stonecloak (unseen). Burrow Gnome essence: Stonecloak, grit settling, then a hush |
 | `sfx/winter_howl.wav` | 2.94 | Hoarfang essence: Winter Howl (48 px, stuns normal monsters).  |
 
 ### Monsters
@@ -494,6 +502,19 @@ or "thin" into parameter changes.
 | `sfx/rift_clear.wav` | 4.48 | the rift is cleared (victory).  |
 | `sfx/wipe.wav` | 5.73 | the party is wiped (defeat).  |
 
+### World events
+
+| File | Seconds | Plays when |
+|---|---|---|
+| `sfx/bell_toll.ogg` | 2.63 | each second of the last 300 ticks before a floor closes (the floor clock). One bronze toll of the floor clock |
+| `sfx/quake_rumble.ogg` | 3.37 | the quake event: a rift is about to open on this floor (90 ticks). The quake: a deep rumble, stones knocking |
+| `sfx/rift_channel.ogg` | 4.94 | the party starts the 90-tick channel at a rift's mouth. The 90-tick channel at a mouth: air drawn in, bells building |
+| `sfx/rift_collapse.ogg` | 1.49 | the collapse event: each pulse of a rift's collapse (fixed damage). A collapse pulse: stone grinding shut and a hard knock |
+| `sfx/rift_mouth.ogg` | 3.46 | the mouth event: a rift's mouth shows at the edge of sight. A rift's mouth: a tear in the air and a cold shimmer |
+| `sfx/rift_pass.ogg` | 1.51 | the rift_enter and rift_leave events. Through a mouth: a rush of air closing behind |
+| `sfx/trap_tell.ogg` | 0.59 | a trap is stepped on and warns before it springs. A trap's tell: a dry ratchet and a rising tick |
+| `sfx/warden_roll.ogg` | 2.38 | the warden_roll event: the warden's three rolls are revealed. The warden's rolls: three soft rising chimes |
+
 ### Ambience loops
 
 | File | Seconds | Plays when |
@@ -582,7 +603,7 @@ or "thin" into parameter changes.
 | `sfx/stinger_noonfall_closing.ogg` | 10.87 | the Noonfall countdown reaches zero (the floor closes). Noonfall closing: the day's last light going out; the lantern motif falling in bronze, then a low toll |
 | `sfx/stinger_tithe_due.ogg` | 6.51 | the Tithe falls due in the city. The Tithe is due: two bronze tolls a semitone apart, a dry coin ring and a low horn |
 
-457 files, 37.7 MB in all (music/ 16.4 MB, loops/ 4.8 MB, sfx/ 16.5 MB).
+471 files, 38.0 MB in all (music/ 16.4 MB, loops/ 4.8 MB, sfx/ 16.8 MB).
 
 ## Notes for wiring
 
@@ -625,3 +646,39 @@ or "thin" into parameter changes.
 * Ocul's eight eye sounds are `ocul_warding`, `_searing`, `_blinking`, `_stone_gaze`, `_draining`, `_mirror`, `_stilling`
   and `_lash`; each is distinct by timbre (shield hum, beam, vanish, grind, falling tone, doubled chime, hush, whip), as the
   design asks for one colour, one sound and one answer per eye.
+
+## How the game plays them
+
+The client chooses every sound from `cues.json`, written by `tools/audio/write_cues.py` from the voice sets and boss
+attacks of `voices_full.py`, the art's monster ids (`assets/sprites/families.json`) and the content data. Nothing in the
+game's code names a monster, floor or rift to pick a sound: a new one is a row here.
+
+* `voices`: every monster id the content or the art names -> its creature set and `pitch_scale` (Ogre = troll at 0.78);
+  `alert` names a look-alike's own opener (the Hornblower's horn). Each creature adds +-3% by its entity id.
+  `families`: the set a monster with no row speaks with. A creature's voices play on the **Voices** bus.
+* `bosses`: each boss's sound prefix (Duke Veyran is `duke_veyran`), its fight (`warden` or `lord`) and move -> sound,
+  borrowed moves included. Its roar plays at aggro and each phase start, a move on the first tick of its telegraph.
+* `places`: music and ambience by floor number (1 to 10, 11 the Undercroft), by rift id and by screen (title,
+  character and lobby play `music_lobby`; the city day and eve). Entering an open rift (`rift_enter`) crossfades to the
+  rift's pair and `rift_leave` back to the floor's.
+* `fights`: the warden and raid themes, intensity 1 and 2 with their tempo. When a boss wakes (its alert or roar) both
+  tracks start together, the second silent, replacing the place's music; the last phase (the `phase` event), or the boss
+  under 20% health (on a `hit`), crossfades to intensity 2 over one bar, by playhead, never restarted. The warden's death
+  ends the theme (and the rift's music, as the notes ask). The Rimehollow has its own fight music, `music_rimehollow`,
+  and walks its tunnel to the wind alone.
+* `stingers` duck the score, ambience, effects and voices by 6 dB for their length: the Bell (`stinger_bell_tolls`, when
+  a Bell descent starts), Noonfall (the `noonfall` event), a new character's reveal and an epitaph.
+* `events`: every `Sim.events` type with its sound, where it plays and its **visual twin** (Controls and Feel: every
+  sound cue has one), or `null` with the reason it is silent. The world checks fail when the sim emits a type with no row.
+* `clock`: the floor clock's toll (`bell_toll`) each second of the last 300 ticks; amber at 3,600 and red at 1,800.
+* `ui` and `moments`: every button clicks (back buttons sound `ui_back`) and hovers; the screens' moments (roll seal,
+  reveal, class chosen, training point, verified, written) by name.
+
+**Mixer.** Buses: Music (and Score under it, the music that ducks), Ambience, SFX, Voices, Cues (telegraph cues and
+character moments, never ducked) and UI, at `cues.json` `buses`. A telegraph cue ducks the score, ambience, effects and
+voices by 5 dB for 0.7 s. The player's five volumes (master, music, effects, voices, interface), mute and screen shake are
+set on "Sound and screen" (the title, or Esc in a run) and kept in `user://settings.cfg`.
+
+**Web.** Music and ambience stream as plain `.ogg` from the server when they start (`tools/art/web_packs.py`); creature and
+boss sounds wait in their packs, except the voices of the content's monsters and the world events, which are in the first
+load. A fight's second intensity that arrives later than the first joins at the first one's playhead.

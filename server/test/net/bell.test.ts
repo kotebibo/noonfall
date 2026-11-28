@@ -28,6 +28,7 @@ import {
 import { decode, FLAG_BELL, FLAG_TETHERED, tickCount } from "../../src/net/nfl.ts";
 import { encodeInput, type BellStart, type ClientMessage } from "../../src/net/protocol.ts";
 import { Relay, type FinishedRun } from "../../src/net/relay.ts";
+import { floors } from "../../src/net/content.ts";
 import type { JoinRequest } from "../../src/net/rooms.ts";
 import { RunStore, runView } from "../../src/net/runs.ts";
 import { bellSeed, child, commitment, floorSeed, opening, partyFloorSeed, partySeed, salt, saltKey, wardenDraws } from "../../src/net/seeds.ts";
@@ -76,8 +77,14 @@ test("floor 1 closes at Bell tick 21,600; a party in at 2,000 plays 19,600 ticks
   assert.equal(descentTicks(1, 2000), 19_600);
   assert.equal(descentTicks(1, 7200), 14_400, "the worked example: through the gate at 4:00");
   const schedule = bellSchedule(BELL);
-  assert.deepEqual(schedule.floors, [{ floor: 1, closeTick: 21_600, closesTs: ringTs(BELL) + 720 }]);
+  assert.deepEqual(schedule.floors[0], { floor: 1, closeTick: 21_600, closesTs: ringTs(BELL) + 720 });
+  assert.deepEqual(schedule.floors, expectedFloors(BELL), "every floor in floors.json, each closing at ring + closeTick / 30");
 });
+
+/** Every floor floors.json lists, so the test follows the data when the sim lane adds a floor. */
+function expectedFloors(bell: number): { floor: number; closeTick: number; closesTs: number }[] {
+  return floors().map((f) => ({ floor: f.number, closeTick: f.closeTick, closesTs: ringTs(bell) + f.closeTick / 30 }));
+}
 
 // ---------- the seed tree against bell.json (C12, C13) ----------
 
@@ -292,7 +299,7 @@ test("GET /api/bells/next: the open Bell, its gate, its commitment and the floor
     bell: BELL,
     ts: ringTs(BELL),
     gate: { opens: ringTs(BELL), closes: ringTs(BELL) + 300 },
-    floors: [{ floor: 1, closeTick: 21_600, closesTs: ringTs(BELL) + 720 }],
+    floors: expectedFloors(BELL),
     commitment: hex(commitment(bellSeed(TEST_SEED_SECRET, BELL))),
   });
   const later = await call(await serveAt(atTick(BELL, GATE_TICKS)), "/api/bells/next");

@@ -89,6 +89,17 @@ def slime_frame(facing: str, P: dict) -> np.ndarray:
     return r.render()
 
 
+def slime_copy_frame(facing: str, P: dict) -> np.ndarray:
+    """The Slime's Split (T-050 slime_copy): the same jelly at about two thirds of its size."""
+    Q = dict(P)
+    Q["sx"] = P.get("sx", 1.0) * 0.64
+    Q["sy"] = P.get("sy", 1.0) * 0.64
+    Q["bx"] = P.get("bx", 0.0) * 0.64
+    Q["hop"] = P.get("hop", 0.0) * 0.64
+    Q["lean"] = P.get("lean", 0.0) * 0.64
+    return slime_frame(facing, Q)
+
+
 def slime_poses(anim, facing):
     if anim == "idle":
         return [dict(ph=0.0), dict(ph=1.0, sx=1.06, sy=0.93)]
@@ -548,6 +559,7 @@ def fx_spit() -> tuple:
 def build() -> None:
     cs = [
         Creature("slime", 24, 24, 21, slime_frame, slime_poses),
+        Creature("slime_copy", 24, 24, 21, slime_copy_frame, slime_poses),
         Creature("gorgon", 32, 32, 28, gorgon_frame, gorgon_poses, ("idle", "move", "attack", "attack2", "death")),
         Creature("wailwing", 48, 48, 44, wail_frame, wail_poses, ("idle", "move", "attack", "attack2", "death")),
         Creature("aegis_wisp", 32, 32, 28, aegis_frame, aegis_poses, ("idle", "move", "attack", "attack2", "death")),
