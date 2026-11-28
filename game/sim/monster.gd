@@ -97,6 +97,18 @@ var w_started: bool = false      # the fight clock has started
 var w_phase: int = 0
 var w_clock: int = 0             # tick inside the phase's cycle
 var w_act: int = -1              # the rotation entry under way
+# a floor lord's fight (lord.gd, Floor Lords)
+var l_writ: bool = false         # the party holds a writ: its trophies mint, else they are seized
+var l_index: int = 0             # the rotation entry next
+var l_rest: int = 0              # rest left before the next pattern
+var l_move: String = ""          # the pattern under way ("" between patterns)
+var l_tele: int = 0              # ticks of its telegraph shown
+var l_target: int = -1           # the slot it locked at the telegraph's start
+var l_tolls: int = 0             # tolls this fight, percent of maximum health
+var l_reeling: int = 0           # Reeling left: no action, 150% damage taken
+var l_outside: int = 0           # ticks with no living delver inside its arena
+var l_first_hit: int = -1        # the tick of the first hit: the enrage counts from it
+var l_answered: bool = false     # the pattern under way has been answered
 var w_roar: int = 0              # ticks of roar left (a phase change)
 var w_roar_len: int = 0
 var w_daze: int = 0              # ticks of Daze left; the clock is frozen
@@ -326,6 +338,17 @@ func write_state(w: StateWriter) -> void:
 	w.i(w_phase)
 	w.i(w_clock)
 	w.i(w_act)
+	w.b(l_writ)
+	w.i(l_index)
+	w.i(l_rest)
+	w.i(Content.lord_move_code(def, l_move))
+	w.i(l_tele)
+	w.i(l_target)
+	w.i(l_tolls)
+	w.i(l_reeling)
+	w.i(l_outside)
+	w.i(l_first_hit)
+	w.b(l_answered)
 	w.i(w_roar)
 	w.i(w_roar_len)
 	w.i(w_daze)

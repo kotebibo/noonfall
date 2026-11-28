@@ -2,9 +2,9 @@
 id: T-121
 title: "The floor-lord frame: waking by the lord_wake stamp, rests, tolls (at most 40% a fight), Reeling, the 300-tick leash, the enrage pattern book, and trophies held for the verdict"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Andria+Claude"
+claimed: 2026-11-28 18:35 UTC
 touches: [game/sim/, game/sim/warden.gd, game/data/lords.json]
 depends: [T-112, T-049, T-059]
 ---
@@ -15,9 +15,11 @@ Meets C7 M4 (lords.json), C13 M4 (lord_wake) and C1 M4. A lord is present in a p
 
 ## Definition of done
 
-- [ ] A test lord (data only) exercises tolls and their 40% cap, Reeling, the leash reset and the enrage book
+- [x] A test lord (data only) exercises tolls and their 40% cap, Reeling, the leash reset and the enrage book
 - [ ] A writless kill reports seized trophies and a writ kill minted ones; SIM_VERSION bumped
 
 ## Notes
 
 Milestone M4. Design: Floor Lords. Builds on warden.gd's pattern engine (T-009). Risk: lord health against the timers is unmeasured (Risks row 8); T-122 measures it with five reference pilots before the numbers freeze.
+
+2026-11-28 (andria+claude): part 1 on main (SIM_VERSION 36): lords.json (morrowgrim 1, old_hollowmaw 2: schedule, writ, enrage, leash, tolls cap, essence, regalia, lordstone), lord_wake applied on the first tick (a lord of a floor below rises on arrival) and resim refusing one off the schedule, lord.gd (rotations with rests >= 30, thresholds between patterns, the enrage book from the first hit, nearest/farthest/marked targets locked at the telegraph, light/heavy/ruin, struck_in_windup answers, tolls capped at 40%, Reeling at 150% taken, the 300-tick leash), +15 on a first kill, the floor-lord orb when its essence exists, regalia and lordstone as finds with seized, the result's lords, the lords view and the events. Left: the lordstone's keyed opening (30-tick still Interact at a rift anchor of its floor, spent, keyed in rifts[]) and the second box's writ-kill minting is covered here; T-122 brings the two lords' fights.

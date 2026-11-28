@@ -764,5 +764,17 @@
     "use_ticks": 30,
     "still": 1,
     "reach": 24
+  },
+  "lordstone": {
+    "number": 21,
+    "name": "Lordstone",
+    "kind": "lordstone",
+    "tier": 0,
+    "asset": 1,
+    "price": 0,
+    "weight": 500,
+    "carry": 0,
+    "use_ticks": 30,
+    "still": 1
   }
 }
