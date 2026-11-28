@@ -10,6 +10,7 @@ import { canonicalJson } from "../../src/net/nfl.ts";
 import { sheetHash } from "../../src/net/sheets.ts";
 import { catalogue } from "../../src/chain/catalogue.ts";
 import { ChainRefusal } from "../../src/chain/characters.ts";
+import { Sessions } from "../../src/chain/sessions.ts";
 import { useChain, sessionWallet, checkCharacter, beginDescent, onRunVerified, onRunVoid, chain } from "../../src/chain/hooks.ts";
 import {
   CHARACTER_SIZE,
@@ -298,6 +299,13 @@ test("metadata JSON and portrait follow the character from its roll to its death
   });
 });
 
+test("sessions: the issued time may be 300 s off the server's clock, and not one second more", () => {
+  const kp = Keypair.generate();
+  const sessions = new Sessions(() => 1_800_000_000);
+  for (const issued of [1_800_000_300, 1_799_999_700]) assert.equal(sessions.open(signIn(kp, issued)).wallet, kp.publicKey.toBase58(), `issued ${issued}`);
+  for (const issued of [1_800_000_301, 1_799_999_699]) assert.throws(() => sessions.open(signIn(kp, issued)), /too long ago or in the future/, `issued ${issued}`);
+});
+
 test("sessions: the signed sign-in text opens a 12-hour session, once", async () => {
   useChain(undefined); // sessions need no chain
   const kp = Keypair.generate();
@@ -314,8 +322,10 @@ test("sessions: the signed sign-in text opens a 12-hour session, once", async ()
     assert.equal(sessionWallet({ headers: { authorization: `Bearer ${"0".repeat(64)}` } } as never), undefined);
 
     assert.equal((await call("POST", "/api/session", body)).status, 401, "a nonce is used once");
-    assert.equal((await call("POST", "/api/session", signIn(kp, now - 301))).status, 401, "issued too long ago");
-    assert.equal((await call("POST", "/api/session", signIn(kp, now + 301))).status, 401, "issued in the future");
+    // Ten seconds past the 300 s window either way, so the server's clock moving on a second
+    // between `now` and the call cannot bring the text back inside it.
+    assert.equal((await call("POST", "/api/session", signIn(kp, now - 310))).status, 401, "issued too long ago");
+    assert.equal((await call("POST", "/api/session", signIn(kp, now + 310))).status, 401, "issued in the future");
     const other = signIn(Keypair.generate());
     assert.equal((await call("POST", "/api/session", { ...other, wallet: kp.publicKey.toBase58() })).status, 401, "the text names another wallet");
     const forged = signIn(kp);

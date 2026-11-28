@@ -34,8 +34,20 @@ export const ABANDON_SECONDS = 7_200;
 export const STAT_COUNT = 37;
 export const STAT_BYTES = 48;
 export const NAME_BYTES = 24;
-/** `choose_class` takes classes 1 to MAX_CLASS, every class of classes.json (CR-003: Mender and Caster too). */
+/** Every class the program knows (classes.json: Mender and Caster too). */
 export const MAX_CLASS = 5;
+/** `choose_class` takes 1 to `Config.max_class`, which `initialize` sets to this and `set_max_class` raises to MAX_CLASS (C6, CR-003). */
+export const MIN_MAX_CLASS = 3;
+/** Anyone may send a refunded pool's payouts this long after its close (the way out, CR-006). */
+export const WAY_OUT_SECONDS = 604_800;
+/** The Metaplex Core program, which holds each character's asset in the core-asset build (CR-008). */
+export const CORE_PROGRAM_ID = "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d";
+/** The seeds of the item assets of the core-asset build (T-037, CR-009). */
+export const ITEM_SEED = "item";
+export const ITEMS_SEED = "items";
+export const PURSE_SEED = "purse";
+/** At most this many items in one DescentRecord (C11). */
+export const MAX_ITEMS_OUT = 8;
 /** `reveal_character` asks for this many compute units (C6). */
 export const REVEAL_COMPUTE_UNITS = 400_000;
 
@@ -74,6 +86,8 @@ export const PROGRAM_ERRORS = [
   "ClassNotAvailable", "InvalidChoice", "NotAlive", "InDescent", "NotInDescent", "WrongDescent", "TooEarlyToAbandon",
   "InvalidStat", "AboveCeiling", "NotEnoughTraining", "LevelMismatch", "AlreadyKilled", "InvalidEssence", "SlotTaken",
   "BelowBand", "AboveBand", "EssenceAboveBand", "NotPartyCharacter", "ItemsNotEnabled",
+  // 6054, T-022 (CR-006); 6056, T-037 (CR-009)
+  "PoolIdUsed", "WrongTreasury", "InvalidItem",
 ] as const;
 export type ProgramErrorName = (typeof PROGRAM_ERRORS)[number];
 export const ERROR_BASE = 6000;
@@ -103,10 +117,46 @@ export type BorshType =
 export interface Field {
   name: string;
   type: BorshType;
+  /** A field a later program change appends (see ProgramFeatures); absent from a build without it. */
+  feature?: keyof ProgramFeatures;
 }
 
-/** The structs the accounts and instructions use, by IDL name. */
-export const TYPES: Record<string, Field[]> = {
+/**
+ * What the deployed build of the program has beyond PR #26's, as the C6 amendments land one by
+ * one. Every addition is appended after the fields and accounts that were there, so one set of
+ * declarations covers every build: `typesFor` and `instructionsFor` (instructions.ts) leave out
+ * what a build lacks, and accounts decode whichever build wrote them (see decodeAccount).
+ */
+export interface ProgramFeatures {
+  /** CR-003: Config.max_class and set_max_class; choose_class takes the config. */
+  classGate: boolean;
+  /** CR-006 (T-022): Config.treasury and last_pool_id, the pool's sim_version and way out, close_pool's treasury. */
+  treasury: boolean;
+  /**
+   * The core-asset build: the Core asset's accounts in roll_character and choose_class (CR-008,
+   * T-036) and the item assets record_descent mints (CR-009, T-037). A build flag: the Config
+   * does not show it, so the server takes it from NOONFALL_CORE_ASSET=1.
+   */
+  coreAsset: boolean;
+}
+
+/** The build target/idl/noonfall.json describes: chain/m1-program-finish (T-022 and the class gate, 05526ed). */
+export const IDL_FEATURES: ProgramFeatures = { classGate: true, treasury: true, coreAsset: false };
+export const ALL_FEATURES: ProgramFeatures = { classGate: true, treasury: true, coreAsset: true };
+/** PR #26's build (chain/T-030-characters), before T-022 and the gate. */
+export const FIRST_FEATURES: ProgramFeatures = { classGate: false, treasury: false, coreAsset: false };
+
+/**
+ * The features of the build that wrote this Config, from its length: 41 bytes for PR #26's, 82
+ * once T-022 and the class gate are in (treasury and last_pool_id, then max_class).
+ */
+export function featuresOfConfig(data: Buffer, coreAsset = false): ProgramFeatures {
+  const finished = data.length >= 8 + 32 + 1 + 32 + 8 + 1;
+  return { classGate: finished, treasury: finished, coreAsset };
+}
+
+/** The structs the accounts and instructions use, by IDL name: every field of every build. */
+export const ALL_TYPES: Record<string, Field[]> = {
   EssenceSlot: [
     { name: "id", type: "u16" },
     { name: "grade", type: "u8" },
@@ -154,6 +204,8 @@ export const TYPES: Record<string, Field[]> = {
     { name: "rake_bps", type: "u16" },
     { name: "min_parties", type: "u8" },
     { name: "seed_commitment", type: { array: ["u8", 32] } },
+    // CR-006: the simulation version that judges the pool (Sim.SIM_VERSION, above 0).
+    { name: "sim_version", type: "u16", feature: "treasury" },
   ],
   ClearParams: [
     { name: "ticks", type: "u32" },
@@ -167,6 +219,10 @@ export const TYPES: Record<string, Field[]> = {
   Config: [
     { name: "authority", type: "pubkey" },
     { name: "bump", type: "u8" },
+    // Appended after bump, so the offsets above stay: T-022's two (CR-006), then the gate (CR-003).
+    { name: "treasury", type: "pubkey", feature: "treasury" },
+    { name: "last_pool_id", type: "u64", feature: "treasury" },
+    { name: "max_class", type: "u8", feature: "classGate" },
   ],
   Character: [
     { name: "asset", type: "pubkey" },
@@ -238,6 +294,9 @@ export const TYPES: Record<string, Field[]> = {
     { name: "results_hash", type: { array: ["u8", 32] } },
     { name: "closed", type: "bool" },
     { name: "bump", type: "u8" },
+    // CR-006, appended after bump.
+    { name: "sim_version", type: "u16", feature: "treasury" },
+    { name: "way_out", type: "bool", feature: "treasury" },
   ],
   PartyEntry: [
     { name: "pool", type: "pubkey" },
@@ -267,6 +326,14 @@ export const TYPES: Record<string, Field[]> = {
     { name: "recorded_pool_descents", type: "u16" },
   ],
 };
+
+/** The structs of one build: the fields of the features it lacks left out. */
+export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
+  return Object.fromEntries(Object.entries(ALL_TYPES).map(([name, fields]) => [name, fields.filter((f) => !f.feature || features[f.feature])]));
+}
+
+/** The structs of the build the committed IDL describes. */
+export const TYPES: Record<string, Field[]> = typesFor(IDL_FEATURES);
 
 /** The accounts the server decodes, by IDL name. */
 export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership"] as const;
@@ -305,7 +372,7 @@ class Reader {
   }
 }
 
-function read(r: Reader, type: BorshType): unknown {
+function read(r: Reader, type: BorshType, types: Record<string, Field[]>): unknown {
   if (typeof type === "string") {
     switch (type) {
       case "u8": return r.take(1).readUInt8(0);
@@ -320,20 +387,43 @@ function read(r: Reader, type: BorshType): unknown {
   if ("array" in type) {
     const [inner, n] = type.array;
     if (inner === "u8") return Buffer.from(r.take(n));
-    return Array.from({ length: n }, () => read(r, inner));
+    return Array.from({ length: n }, () => read(r, inner, types));
   }
   if ("vec" in type) {
     const n = r.take(4).readUInt32LE(0);
     if (type.vec === "u8") return Buffer.from(r.take(n));
-    return Array.from({ length: n }, () => read(r, type.vec));
+    return Array.from({ length: n }, () => read(r, type.vec, types));
   }
-  if ("option" in type) return r.take(1)[0] === 0 ? null : read(r, type.option);
-  return readStruct(r, TYPES[type.defined] ?? fail(`unknown type ${type.defined}`));
+  if ("option" in type) return r.take(1)[0] === 0 ? null : read(r, type.option, types);
+  return readStruct(r, types[type.defined] ?? fail(`unknown type ${type.defined}`), types);
 }
 
-function readStruct(r: Reader, fields: Field[]): Decoded {
+/**
+ * Reads the fields in order. With `tolerant`, the data may end before the fields a later build
+ * appends (those with a `feature`): they read as zero, so an account of any build decodes.
+ */
+function readStruct(r: Reader, fields: Field[], types: Record<string, Field[]>, tolerant = false): Decoded {
   const out: Decoded = {};
-  for (const field of fields) out[field.name] = read(r, field.type);
+  let ended = false;
+  for (const field of fields) {
+    if (tolerant && field.feature) {
+      const at = r.at;
+      try {
+        if (!ended) {
+          out[field.name] = read(r, field.type, types);
+          continue;
+        }
+      } catch (err) {
+        if (!(err instanceof RangeError)) throw err;
+        r.at = at;
+      }
+      // The build that wrote this account ends before this field: it reads as zero.
+      ended = true;
+      out[field.name] = zeroValue(field.type);
+      continue;
+    }
+    out[field.name] = read(r, field.type, types);
+  }
   return out;
 }
 
@@ -341,7 +431,7 @@ function fail(message: string): never {
   throw new Error(message);
 }
 
-function write(parts: Buffer[], type: BorshType, value: unknown): void {
+function write(parts: Buffer[], type: BorshType, value: unknown, types: Record<string, Field[]>): void {
   if (typeof type === "string") {
     const b = Buffer.alloc(type === "u8" || type === "bool" ? 1 : type === "u16" ? 2 : type === "u32" ? 4 : type === "pubkey" ? 32 : 8);
     switch (type) {
@@ -366,7 +456,7 @@ function write(parts: Buffer[], type: BorshType, value: unknown): void {
     }
     const items = value as unknown[];
     if (items.length !== n) throw new Error(`an array of ${n} expected, got ${items.length}`);
-    for (const item of items) write(parts, inner, item);
+    for (const item of items) write(parts, inner, item, types);
     return;
   }
   if ("vec" in type) {
@@ -374,7 +464,7 @@ function write(parts: Buffer[], type: BorshType, value: unknown): void {
     const len = Buffer.alloc(4);
     len.writeUInt32LE(items.length);
     parts.push(len);
-    for (const item of items) write(parts, type.vec, item);
+    for (const item of items) write(parts, type.vec, item, types);
     return;
   }
   if ("option" in type) {
@@ -383,42 +473,47 @@ function write(parts: Buffer[], type: BorshType, value: unknown): void {
       return;
     }
     parts.push(Buffer.from([1]));
-    write(parts, type.option, value);
+    write(parts, type.option, value, types);
     return;
   }
-  writeStruct(parts, TYPES[type.defined] ?? fail(`unknown type ${type.defined}`), value as Decoded);
+  writeStruct(parts, types[type.defined] ?? fail(`unknown type ${type.defined}`), value as Decoded, types);
 }
 
-function writeStruct(parts: Buffer[], fields: Field[], value: Decoded): void {
+function writeStruct(parts: Buffer[], fields: Field[], value: Decoded, types: Record<string, Field[]>): void {
   for (const field of fields) {
     if (!(field.name in value)) throw new Error(`missing field ${field.name}`);
-    write(parts, field.type, value[field.name]);
+    write(parts, field.type, value[field.name], types);
   }
 }
 
-/** Borsh-encodes `values` field by field. */
-export function encodeFields(fields: Field[], values: Decoded): Buffer {
+/** Borsh-encodes `values` field by field (nested structs from `types`, default the IDL's build). */
+export function encodeFields(fields: Field[], values: Decoded, types: Record<string, Field[]> = TYPES): Buffer {
   const parts: Buffer[] = [];
-  writeStruct(parts, fields, values);
+  writeStruct(parts, fields, values, types);
   return Buffer.concat(parts);
 }
 
 /** Reads `fields` from `data` starting at `at`; returns the values and where reading stopped. */
-export function decodeFields(fields: Field[], data: Buffer, at = 0): { value: Decoded; end: number } {
+export function decodeFields(fields: Field[], data: Buffer, at = 0, types: Record<string, Field[]> = TYPES): { value: Decoded; end: number } {
   const r = new Reader(data, at);
-  const value = readStruct(r, fields);
+  const value = readStruct(r, fields, types);
   return { value, end: r.at };
 }
 
-/** Decodes an account, checking its discriminator. Throws on a wrong discriminator or short data. */
+/**
+ * Decodes an account, checking its discriminator, whichever build wrote it: fields a later build
+ * appends read as zero when the account is shorter (a Config from before the class gate has
+ * max_class 0). Throws on a wrong discriminator or data shorter than the first build's.
+ */
 export function decodeAccount(name: AccountName, data: Buffer): Decoded {
   if (!data.subarray(0, 8).equals(accountDiscriminator(name))) throw new Error(`not a ${name} account`);
-  return decodeFields(TYPES[name], data, 8).value;
+  return readStruct(new Reader(data, 8), ALL_TYPES[name], ALL_TYPES, true);
 }
 
-/** Encodes an account with its discriminator (the fake chain writes accounts this way). */
-export function encodeAccount(name: AccountName, value: Decoded): Buffer {
-  return Buffer.concat([accountDiscriminator(name), encodeFields(TYPES[name], value)]);
+/** Encodes an account with its discriminator, as the given build lays it out (the fake chain writes accounts this way). */
+export function encodeAccount(name: AccountName, value: Decoded, features: ProgramFeatures = IDL_FEATURES): Buffer {
+  const types = typesFor(features);
+  return Buffer.concat([accountDiscriminator(name), encodeFields(types[name], value, types)]);
 }
 
 /** A zeroed value of a struct, for building accounts in the fake chain and in tests. */
@@ -436,7 +531,7 @@ export function zeroValue(type: BorshType): unknown {
   if ("vec" in type) return [];
   if ("option" in type) return null;
   const out: Decoded = {};
-  for (const field of TYPES[type.defined]) out[field.name] = zeroValue(field.type);
+  for (const field of ALL_TYPES[type.defined]) out[field.name] = zeroValue(field.type);
   return out;
 }
 
@@ -489,6 +584,27 @@ export function partyAddress(programId: PublicKey, pool: PublicKey, partyId: big
 
 export function memberAddress(programId: PublicKey, pool: PublicKey, wallet: PublicKey): PublicKey {
   return pda(programId, [Buffer.from(MEMBER_SEED), pool.toBuffer(), wallet.toBuffer()]);
+}
+
+/** A wallet's purse (CR-009): a system-owned address that pays for its item assets. */
+export function purseAddress(programId: PublicKey, wallet: PublicKey): PublicKey {
+  return pda(programId, [Buffer.from(PURSE_SEED), wallet.toBuffer()]);
+}
+
+/** The Noonfall items collection (CR-009). */
+export function itemsCollectionAddress(programId: PublicKey): PublicKey {
+  return pda(programId, [Buffer.from(ITEMS_SEED)]);
+}
+
+/**
+ * An item asset (CR-009): `["item", the finder's character asset, descents u16, place u8]`, where
+ * `descents` is the character's count after the record (the descent's number, from 1) and
+ * `place` the item's index in the record.
+ */
+export function itemAddress(programId: PublicKey, asset: PublicKey, descents: number, place: number): PublicKey {
+  const d = Buffer.alloc(2);
+  d.writeUInt16LE(descents);
+  return pda(programId, [Buffer.from(ITEM_SEED), asset.toBuffer(), d, Buffer.from([place])]);
 }
 
 /** The run id (16 hex, 8 bytes) as the u64 `descent_id`: its 8 bytes read little-endian (C11). */

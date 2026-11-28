@@ -14,5 +14,6 @@ for f in web.rglob("*"):
     if f.suffix in (".wasm", ".pck", ".js", ".html") and not f.name.endswith(".gz"):
         data = f.read_bytes()
         out = gzip.compress(data, compresslevel=9, mtime=0)
-        (web / (f.name + ".gz")).write_bytes(out)
-        print(f"{f.name}: {len(data) / 1e6:.1f} MB -> {len(out) / 1e6:.1f} MB")
+        # Beside the file, where the server looks for it (packs/ and stream/ are nested).
+        f.with_name(f.name + ".gz").write_bytes(out)
+        print(f"{f.relative_to(web)}: {len(data) / 1e6:.1f} MB -> {len(out) / 1e6:.1f} MB")

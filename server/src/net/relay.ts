@@ -84,6 +84,8 @@ export interface FinishedRun {
   elapsedMs?: number;
   rift: number;
   practice: boolean;
+  /** The pool this room's party staked in (CR-004); absent outside a pool. */
+  poolId?: string;
   /** In slot order. The wallet is "" for a practice slot. */
   players: { slot: number; name: string; character: string; wallet: string }[];
   /** The C9 sheets in slot order, exactly what the verifier re-runs against. */
@@ -125,6 +127,8 @@ interface Slot {
 interface Run {
   id: string;
   room: Room;
+  /** The pool the party staked in, read once before the lock (CR-004). */
+  poolId?: string;
   seed: Buffer;
   seedCommit?: string;
   maxTicks: number;
@@ -359,8 +363,17 @@ export class Relay {
     const seedBytes = room.practice ? crand(32) : deriveAttemptSeed(config.seedSecret, runId);
     const seedCommit = room.practice ? undefined : seedCommitment(seedBytes).toString("hex");
     const characters = roster.map((p) => p.character);
+    let poolId: string | undefined;
 
     try {
+      // A pool room's lock names its pool, so the program checks the party and the band (CR-004).
+      // Read once, before the lock; a seam that cannot answer refuses the start.
+      try {
+        poolId = room.practice ? undefined : this.#seam().roomPool?.(room.code)?.poolId;
+      } catch (err) {
+        this.#send(by, { t: "refused", reason: `the room's pool could not be read: ${(err as Error).message}` });
+        return;
+      }
       let sheets: Sheet[];
       // A practice room never locks and never writes on chain (contract C4, T-040): the sheets
       // are the ones each player joined with, read unlocked.
@@ -387,27 +400,27 @@ export class Relay {
           return;
         }
         try {
-          sheets = await this.#seam().beginDescent({ runId, rift: room.rift, practice: false, characters });
+          sheets = await this.#seam().beginDescent({ runId, rift: room.rift, poolId, practice: false, characters });
         } catch (err) {
           this.#send(by, { t: "refused", reason: (err as Error).message });
-          void this.#abandonLocks(runId, room, roster, `the descent lock failed: ${(err as Error).message}`);
+          void this.#abandonLocks(runId, room, roster, `the descent lock failed: ${(err as Error).message}`, poolId);
           return;
         }
         if (room.state !== "lobby" || roster.length !== room.players.length ||
             roster.some((player, i) => player !== room.players[i] || !player.ready)) {
           this.#send(by, { t: "refused", reason: "the party changed while locking the descent" });
-          void this.#abandonLocks(runId, room, roster, "the room ended before start could send");
+          void this.#abandonLocks(runId, room, roster, "the room ended before start could send", poolId);
           return;
         }
         if (sheets.length !== roster.length) {
           this.#send(by, { t: "refused", reason: "the chain hook returned the wrong number of sheets" });
-          void this.#abandonLocks(runId, room, roster, "the chain hook returned the wrong number of sheets");
+          void this.#abandonLocks(runId, room, roster, "the chain hook returned the wrong number of sheets", poolId);
           return;
         }
         for (let i = 0; i < roster.length; i++) {
           if (!sheets[i] || typeof sheets[i] !== "object") {
             this.#send(by, { t: "refused", reason: `the chain hook returned no sheet for slot ${i}` });
-            void this.#abandonLocks(runId, room, roster, "the chain hook returned a bad sheet");
+            void this.#abandonLocks(runId, room, roster, "the chain hook returned a bad sheet", poolId);
             return;
           }
         }
@@ -418,6 +431,7 @@ export class Relay {
         maxTicks: Math.min(MAX_TICKS, rift ? rift.timeLimit + (rift.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS),
         id: runId,
         room,
+        poolId,
         seed: seedBytes,
         seedCommit,
         t0: 0,
@@ -466,7 +480,7 @@ export class Relay {
         });
       } catch (err) {
         this.#send(by, { t: "refused", reason: `could not persist the run: ${(err as Error).message}` });
-        void this.#abandonLocks(runId, room, roster, `the server could not persist the run: ${(err as Error).message}`);
+        void this.#abandonLocks(runId, room, roster, `the server could not persist the run: ${(err as Error).message}`, poolId);
         return;
       }
       this.rooms.start(room, run.id);
@@ -487,12 +501,13 @@ export class Relay {
    * no chain queue is wired (tests without durability) the seam is called directly so the test
    * can still assert the call landed.
    */
-  async #abandonLocks(runId: string, room: Room, roster: Player[], reason: string): Promise<void> {
+  async #abandonLocks(runId: string, room: Room, roster: Player[], reason: string, poolId?: string): Promise<void> {
     if (room.practice) return;
     const voidRun: VoidRun = {
       runId,
       room: room.code,
       practice: false,
+      poolId,
       rift: room.rift,
       players: roster.map((p, slot) => ({ slot, character: p.character, wallet: p.wallet })),
       reason,
@@ -701,7 +716,7 @@ export class Relay {
       this.#store.update(run.id, { status: "void", end: reason, rows: run.tick, reason: message });
       this.#onEnd({
         id: run.id, room: room.code, nflPath, sheetsPath, inputHash: hash, seed: run.seed.toString("hex"),
-        rift: room.rift, practice: room.practice, players, sheets, ticks: run.tick, reason,
+        rift: room.rift, practice: room.practice, poolId: run.poolId, players, sheets, ticks: run.tick, reason,
         claims: [], hashes: [],
       });
       return;
@@ -723,6 +738,7 @@ export class Relay {
       ...span,
       rift: room.rift,
       practice: room.practice,
+      poolId: run.poolId,
       players,
       sheets,
       ticks: run.tick,

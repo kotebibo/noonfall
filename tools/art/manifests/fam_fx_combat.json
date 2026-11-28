@@ -1,0 +1,1240 @@
+{
+ "fx/impact_blunt_l": {
+  "fps": 18,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/impact_blunt_s": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/impact_cold_l": {
+  "fps": 18,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/impact_cold_s": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/impact_cut_l": {
+  "fps": 18,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/impact_cut_s": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/impact_dark_l": {
+  "fps": 18,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/impact_dark_s": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/impact_earth_l": {
+  "fps": 18,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/impact_earth_s": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/impact_fire_l": {
+  "fps": 18,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/impact_fire_s": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/impact_fixed_l": {
+  "fps": 18,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/impact_fixed_s": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/impact_holy_l": {
+  "fps": 18,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/impact_holy_s": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/impact_immune": {
+  "fps": 12,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   12,
+   12
+  ],
+  "rows": 1
+ },
+ "fx/impact_lightning_l": {
+  "fps": 18,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/impact_lightning_s": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/impact_pierce_l": {
+  "fps": 18,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/impact_pierce_s": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/impact_poison_l": {
+  "fps": 18,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 1
+ },
+ "fx/impact_poison_s": {
+  "fps": 20,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/impact_resist": {
+  "fps": 14,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   13
+  ],
+  "rows": 1
+ },
+ "fx/impact_weak": {
+  "fps": 16,
+  "frame": [
+   24,
+   28
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   12,
+   17
+  ],
+  "rows": 1
+ },
+ "fx/melee_bite": {
+  "fps": 20,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "monster_style": true,
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 3
+ },
+ "fx/melee_claw": {
+  "fps": 20,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "monster_style": true,
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 3
+ },
+ "fx/melee_gore": {
+  "fps": 20,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "monster_style": true,
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 3
+ },
+ "fx/melee_slam": {
+  "fps": 18,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 5,
+  "loop": false,
+  "monster_style": true,
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 1
+ },
+ "fx/melee_stab": {
+  "fps": 20,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "monster_style": true,
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 3
+ },
+ "fx/melee_sweep": {
+  "fps": 20,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "monster_style": true,
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 3
+ },
+ "fx/skill_guard_glint": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   12,
+   12
+  ],
+  "rows": 3
+ },
+ "fx/skill_mend_heal": {
+  "fps": 12,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   16,
+   36
+  ],
+  "rows": 1
+ },
+ "fx/skill_mend_mote": {
+  "fps": 12,
+  "frame": [
+   8,
+   8
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   4,
+   4
+  ],
+  "rows": 1
+ },
+ "fx/skill_sidestep_trail": {
+  "fps": 12,
+  "frame": [
+   64,
+   64
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "rows": 3
+ },
+ "fx/skill_spark_bolt_cold": {
+  "fps": 16,
+  "frame": [
+   24,
+   12
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   17,
+   6
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_bolt_dark": {
+  "fps": 16,
+  "frame": [
+   24,
+   12
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   17,
+   6
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_bolt_earth": {
+  "fps": 16,
+  "frame": [
+   24,
+   12
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   17,
+   6
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_bolt_fire": {
+  "fps": 16,
+  "frame": [
+   24,
+   12
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   17,
+   6
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_bolt_holy": {
+  "fps": 16,
+  "frame": [
+   24,
+   12
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   17,
+   6
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_bolt_lightning": {
+  "fps": 16,
+  "frame": [
+   24,
+   12
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   17,
+   6
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_bolt_poison": {
+  "fps": 16,
+  "frame": [
+   24,
+   12
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   17,
+   6
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_cast_cold": {
+  "fps": 16,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_cast_dark": {
+  "fps": 16,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_cast_earth": {
+  "fps": 16,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_cast_fire": {
+  "fps": 16,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_cast_holy": {
+  "fps": 16,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_cast_lightning": {
+  "fps": 16,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/skill_spark_cast_poison": {
+  "fps": 16,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/status_bleeding": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_burning": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_charm": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_chill": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_confusion": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_curse": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_exhaustion": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_fear": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_frostbitten": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_frozen": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_heavy_poison": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_lethargy": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_light_poison": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_numb": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_paralysis": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_petrification": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_petrified": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_pin": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_root": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_shivering": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_stiff": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_stun": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_winded": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/status_withered": {
+  "fps": 8,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/weapon_axe_shield_heavy": {
+  "fps": 25,
+  "frame": [
+   56,
+   56
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   28,
+   28
+  ],
+  "rows": 3,
+  "tier_key": true
+ },
+ "fx/weapon_axe_shield_light": {
+  "fps": 24,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 3,
+  "tier_key": true
+ },
+ "fx/weapon_bow_heavy": {
+  "fps": 22,
+  "frame": [
+   40,
+   40
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   20,
+   20
+  ],
+  "rows": 3,
+  "tier_key": true
+ },
+ "fx/weapon_bow_light": {
+  "fps": 24,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 3,
+  "tier_key": true
+ },
+ "fx/weapon_bow_trail_heavy": {
+  "fps": 16,
+  "frame": [
+   32,
+   12
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   29,
+   6
+  ],
+  "rows": 1,
+  "tier_key": true
+ },
+ "fx/weapon_bow_trail_light": {
+  "fps": 16,
+  "frame": [
+   24,
+   8
+  ],
+  "frames": 3,
+  "loop": true,
+  "pivot": [
+   21,
+   4
+  ],
+  "rows": 1,
+  "tier_key": true
+ },
+ "fx/weapon_focus_heavy": {
+  "fps": 20,
+  "frame": [
+   40,
+   40
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   20,
+   20
+  ],
+  "rows": 3,
+  "tier_key": true
+ },
+ "fx/weapon_focus_light": {
+  "fps": 20,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "rows": 3,
+  "tier_key": true
+ },
+ "fx/weapon_hammer_heavy": {
+  "fps": 25,
+  "frame": [
+   56,
+   56
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   28,
+   28
+  ],
+  "rows": 3,
+  "tier_key": true
+ },
+ "fx/weapon_hammer_light": {
+  "fps": 24,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 3,
+  "tier_key": true
+ },
+ "fx/weapon_spear_heavy": {
+  "fps": 25,
+  "frame": [
+   56,
+   56
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   28,
+   28
+  ],
+  "rows": 3,
+  "tier_key": true
+ },
+ "fx/weapon_spear_light": {
+  "fps": 24,
+  "frame": [
+   56,
+   56
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   28,
+   28
+  ],
+  "rows": 3,
+  "tier_key": true
+ },
+ "fx/weapon_twin_blades_heavy": {
+  "fps": 25,
+  "frame": [
+   56,
+   56
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   28,
+   28
+  ],
+  "rows": 3,
+  "tier_key": true
+ },
+ "fx/weapon_twin_blades_light": {
+  "fps": 24,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 3,
+  "tier_key": true
+ }
+}

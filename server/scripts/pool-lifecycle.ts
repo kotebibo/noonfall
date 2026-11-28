@@ -65,7 +65,7 @@ if (values.fake) {
   };
   await fund(authority.publicKey, 20);
   if (!(await connection.getAccountInfo(configAddress(programId)))) {
-    await sendAndConfirmTransaction(connection, new Transaction().add(initializeIx(programId, authority.publicKey, authority.publicKey)), [authority]);
+    await sendAndConfirmTransaction(connection, new Transaction().add(initializeIx(programId, authority.publicKey, authority.publicKey, Keypair.generate().publicKey)), [authority]);
   }
 }
 

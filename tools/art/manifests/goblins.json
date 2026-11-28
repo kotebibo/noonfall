@@ -1,0 +1,200 @@
+{
+ "fx/goblin_keg": {
+  "fps": 12,
+  "frame": [
+   12,
+   12
+  ],
+  "frames": 4,
+  "loop": true,
+  "note": "thrown 80 px, spins",
+  "pivot": [
+   6,
+   6
+  ],
+  "rows": 1
+ },
+ "fx/goblin_sapper_blast": {
+  "fps": 14,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 6,
+  "loop": false,
+  "note": "keg blast, circle of 40 px",
+  "pivot": [
+   24,
+   24
+  ],
+  "rows": 1
+ },
+ "monster/goblin_hornblower_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_hornblower_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/goblin_hornblower_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_hornblower_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_runt_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_runt_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/goblin_runt_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_runt_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_sapper_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_sapper_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/goblin_sapper_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_sapper_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ }
+}

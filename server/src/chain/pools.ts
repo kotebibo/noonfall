@@ -17,16 +17,18 @@ import { PublicKey, Transaction, type TransactionInstruction } from "@solana/web
 import { config } from "../config.ts";
 import { canonicalJson } from "../net/nfl.ts";
 import { ChainRefusal, type CharacterService } from "./characters.ts";
-import { closePoolIx, createPoolIx, entryIx, payOutIx } from "./instructions.ts";
+import { closePoolIx, createPoolIx, entryIx, payOutIx, wayOutIx } from "./instructions.ts";
 import {
   BAND_BEST_GRADE,
   BAND_ENTRY_LEVEL,
   BAND_LEVEL_CAP,
   CLASS_OPEN,
   MAX_PARTY_SIZE,
+  WAY_OUT_SECONDS,
   accountDiscriminator,
   decodeAccount,
   memberAddress,
+  parseKey,
   partyAddress,
   poolAddress,
   type Decoded,
@@ -79,7 +81,7 @@ export interface PartyAccount extends Decoded {
 }
 
 export interface PoolSpec {
-  /** A u64; default one above the largest pool id on chain. */
+  /** A u64; default one above Config.last_pool_id (CR-006) and above every pool on chain. */
   poolId?: bigint;
   rift: number;
   band: number;
@@ -89,6 +91,8 @@ export interface PoolSpec {
   closesTs: number;
   rakeBps?: number;
   minParties?: number;
+  /** The simulation version that judges the pool (CR-006); default the server's (game/sim/sim.gd). */
+  simVersion?: number;
 }
 
 interface RoomEntry {
@@ -196,6 +200,29 @@ export class PoolService {
     return entry ? { poolId: entry.poolId, band: entry.band, partyId: entry.partyId } : undefined;
   }
 
+  /**
+   * Forgets which room played which party for every pool that is closed (or gone), and returns
+   * how many rooms it forgot. Room codes are four letters and come round again: a new room must
+   * not be taken for a party of a settled pool (the demo reset of T-021 calls this).
+   */
+  async forgetClosedRooms(): Promise<number> {
+    const poolIds = [...new Set(Object.values(this.#state.rooms).map((e) => e.poolId))];
+    const closed = new Set<string>();
+    for (const id of poolIds) {
+      const pool = await this.pool(BigInt(id));
+      if (!pool || pool.closed) closed.add(id);
+    }
+    let forgotten = 0;
+    for (const [room, entry] of Object.entries(this.#state.rooms)) {
+      if (closed.has(entry.poolId)) {
+        delete this.#state.rooms[room];
+        forgotten++;
+      }
+    }
+    if (forgotten > 0) this.#save();
+    return forgotten;
+  }
+
   #roomOf(poolId: bigint, partyId: bigint): string | null {
     for (const [room, entry] of Object.entries(this.#state.rooms)) if (entry.poolId === String(poolId) && entry.partyId === String(partyId)) return room;
     return null;
@@ -212,8 +239,14 @@ export class PoolService {
 
   /** `create_pool` (class 1, the band's rules). Returns the pool id and the signature. */
   async create(spec: PoolSpec): Promise<{ poolId: string; signature: string; seedCommitment: string }> {
-    const existing = spec.poolId === undefined ? await this.pools() : [];
-    const poolId = spec.poolId ?? (existing.length ? existing[existing.length - 1].pool_id + 1n : 1n);
+    const features = await this.characters.features();
+    let poolId = spec.poolId;
+    if (poolId === undefined) {
+      // Ids only rise (CR-006): a refunded pool's account is closed, so the chain's list is not enough.
+      const existing = await this.pools();
+      const last = features.treasury ? ((await this.characters.config()).last_pool_id as bigint) : 0n;
+      poolId = [last, ...existing.map((p) => p.pool_id), ...Object.keys(this.#state.seeds).map((id) => BigInt(id))].reduce((a, b) => (a > b ? a : b), 0n) + 1n;
+    }
     const valid =
       Number.isInteger(spec.band) && spec.band >= 1 && spec.band <= BAND_ENTRY_LEVEL.length &&
       Number.isInteger(spec.partySize) && spec.partySize >= 1 && spec.partySize <= MAX_PARTY_SIZE &&
@@ -228,7 +261,8 @@ export class PoolService {
       createPoolIx(this.#programId, this.#adapter.authority, poolId, {
         rift_id: spec.rift, class: CLASS_OPEN, band: spec.band, party_size: spec.partySize, entry_lamports: spec.entryLamports,
         closes_ts: BigInt(spec.closesTs), rake_bps: spec.rakeBps ?? 1_000, min_parties: spec.minParties ?? MIN_PARTIES, seed_commitment: commitment,
-      }),
+        sim_version: spec.simVersion ?? config.simVersion,
+      }, features),
     ]);
     this.#log(`opened pool ${poolId} (rift ${spec.rift}, band ${spec.band}, ${spec.partySize} a party) in ${signature}`);
     return { poolId: String(poolId), signature, seedCommitment: commitment.toString("hex") };
@@ -257,8 +291,14 @@ export class PoolService {
     const asset = new PublicKey(view.asset);
     if (await this.#adapter.getAccount(memberAddress(this.#programId, pool.address, wallet))) throw new ChainRefusal(409, "this wallet is already in a party of this pool");
 
-    const known = this.#state.rooms[room];
-    if (known && known.poolId !== String(poolId)) throw new ChainRefusal(409, `room ${room} plays pool ${known.poolId}`);
+    let known: RoomEntry | undefined = this.#state.rooms[room];
+    if (known && known.poolId !== String(poolId)) {
+      // Room codes come round again: one that played a pool now settled is a new room.
+      const before = await this.pool(BigInt(known.poolId));
+      if (before && !before.closed) throw new ChainRefusal(409, `room ${room} plays pool ${known.poolId}`);
+      delete this.#state.rooms[room];
+      known = undefined;
+    }
     let kind: "enter" | "join";
     let partyId: bigint;
     if (known) {
@@ -295,7 +335,8 @@ export class PoolService {
     return parties.map((p) => ({
       partyId: p.party_id,
       members: p.members.slice(0, p.member_count).map((m) => m.toBase58()),
-      clear: p.clears > 0 ? { ticks: p.best_ticks, deaths: p.best_deaths, seq: p.best_seq } : undefined,
+      // A pool someone took the way out of (CR-006) is a refund for good: no clear counts.
+      clear: p.clears > 0 && !pool.way_out ? { ticks: p.best_ticks, deaths: p.best_deaths, seq: p.best_seq } : undefined,
     }));
   }
 
@@ -396,8 +437,11 @@ export class PoolService {
     this.#settling.add(result.poolId);
     try {
       const pool = await this.pool(poolId);
+      // A refunded pool's account is closed at its close (CR-006); its kept seed says it existed.
+      if (!pool && this.#state.seeds[result.poolId] && (await this.characters.features()).treasury) return { ...result, state: "closed", refund: true, reason: "refunded and closed: its account is gone" };
       if (!pool) throw new ChainRefusal(404, "no such pool");
       if (pool.closed) return { ...result, state: "closed", reason: "already closed" };
+      const features = await this.characters.features();
       const now = BigInt(await this.#adapter.now());
       if (now < pool.closes_ts) return { ...result, reason: "entries are still open" };
       if (!options.force && now < pool.closes_ts + BigInt(CLEAR_WINDOW_SECONDS) && pool.paid_lamports === 0n) {
@@ -415,19 +459,43 @@ export class PoolService {
           }
           continue;
         }
-        steps.push(payOutIx(this.#programId, this.#adapter.authority, poolId, line.partyId, new PublicKey(line.wallet), line.lamports));
+        steps.push(payOutIx(this.#programId, this.#adapter.authority, poolId, line.partyId, new PublicKey(line.wallet), line.lamports, features));
         result.paid.push({ partyId: String(line.partyId), memberIndex: line.memberIndex, wallet: line.wallet, lamports: String(line.lamports) });
       }
       // Payouts are sent in order; a batch never splits first place from what must follow it.
       for (const batch of this.characters.pack(steps)) result.signatures.push(await this.#adapter.send(batch));
       const seed = this.seedOf(poolId);
       if (!createHash("sha256").update(seed).digest().equals(pool.seed_commitment)) throw new Error(`pool ${poolId}: the kept seed does not match the commitment; it cannot be closed`);
-      result.signatures.push(await this.#adapter.send([closePoolIx(this.#programId, this.#adapter.authority, poolId, this.resultsHash(pool, payouts), seed, payouts.refund)]));
+      const treasury = features.treasury ? ((await this.characters.config()).treasury as PublicKey) : undefined;
+      result.signatures.push(await this.#adapter.send([closePoolIx(this.#programId, this.#adapter.authority, poolId, this.resultsHash(pool, payouts), seed, payouts.refund, treasury, features)]));
       this.#log(`settled pool ${poolId}: ${result.paid.length} payouts, ${payouts.refund ? "refunded" : `rake ${payouts.rakeLamports}`}`);
       return { ...result, state: "closed", refund: payouts.refund };
     } finally {
       this.#settling.delete(result.poolId);
     }
+  }
+
+  /**
+   * The way out (CR-006): the stake back, for the member to sign and pay the fee of, from a pool
+   * the server never settled, a week after its close and while no prize has been paid. Refused
+   * with 409 where the program would refuse it.
+   */
+  async wayOutTransaction(poolIdText: string, walletText: unknown): Promise<{ transaction: string; lamports: string }> {
+    if (!/^\d{1,20}$/.test(poolIdText)) throw new ChainRefusal(400, "a pool id is a u64");
+    if (!(await this.characters.features()).treasury) throw new ChainRefusal(409, "this build of the program has no way out");
+    const wallet = parseKey(walletText);
+    if (!wallet) throw new ChainRefusal(400, "wallet is not a base58 address");
+    const pool = await this.pool(BigInt(poolIdText));
+    if (!pool || pool.closed) throw new ChainRefusal(404, "no open pool with this id");
+    if (BigInt(await this.#adapter.now()) < pool.closes_ts + BigInt(WAY_OUT_SECONDS)) throw new ChainRefusal(409, "the way out opens a week after the pool's close");
+    if (pool.paid_lamports !== (pool.refunded_lamports as bigint)) throw new ChainRefusal(409, "a prize has been paid: this pool is settled by the server");
+    const data = await this.#adapter.getAccount(memberAddress(this.#programId, pool.address, wallet));
+    if (!data) throw new ChainRefusal(404, "this wallet has no stake in the pool");
+    const party = decodeAccount("PartyEntry", (await this.#adapter.getAccount(decodeAccount("Membership", data).party))!) as PartyAccount;
+    const slot = party.members.slice(0, party.member_count).findIndex((m) => m.equals(wallet));
+    if (slot < 0 || party.paid[slot]) throw new ChainRefusal(409, "this stake has been paid back already");
+    const tx = new Transaction({ feePayer: wallet, recentBlockhash: await this.#adapter.recentBlockhash() }).add(wayOutIx(this.#programId, wallet, pool.pool_id, party.party_id, wallet, pool.entry_lamports));
+    return { transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"), lamports: String(pool.entry_lamports) };
   }
 
   /** Settles every pool whose posting window has passed. Returns what each settlement did. */

@@ -1,0 +1,284 @@
+{
+ "fx/orc_hex_bolt": {
+  "fps": 12,
+  "frame": [
+   20,
+   20
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   10,
+   10
+  ],
+  "rows": 1
+ },
+ "fx/orc_javelin": {
+  "fps": 1,
+  "frame": [
+   26,
+   7
+  ],
+  "frames": 1,
+  "loop": false,
+  "note": "projectile, flies right",
+  "pivot": [
+   25,
+   3
+  ],
+  "rows": 1
+ },
+ "fx/orc_ward": {
+  "fps": 8,
+  "frame": [
+   48,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "note": "ring on the ground around a warded orc (96 px)",
+  "pivot": [
+   24,
+   17
+  ],
+  "rows": 1
+ },
+ "monster/orc_bonebreaker_attack": {
+  "fps": 10,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   45
+  ],
+  "rows": 3
+ },
+ "monster/orc_bonebreaker_death": {
+  "fps": 8,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   24,
+   45
+  ],
+  "rows": 1
+ },
+ "monster/orc_bonebreaker_idle": {
+  "fps": 6,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   24,
+   45
+  ],
+  "rows": 3
+ },
+ "monster/orc_bonebreaker_move": {
+  "fps": 8,
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   24,
+   45
+  ],
+  "rows": 3
+ },
+ "monster/orc_javelineer_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/orc_javelineer_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 1
+ },
+ "monster/orc_javelineer_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/orc_javelineer_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/orc_raider_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/orc_raider_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 1
+ },
+ "monster/orc_raider_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/orc_raider_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/orc_shaman_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/orc_shaman_chant": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/orc_shaman_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 1
+ },
+ "monster/orc_shaman_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/orc_shaman_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ }
+}

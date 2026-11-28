@@ -1,0 +1,226 @@
+{
+ "monster/goblin_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/goblin_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_slinger_attack": {
+  "fps": 10,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_slinger_death": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/goblin_slinger_idle": {
+  "fps": 6,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/goblin_slinger_move": {
+  "fps": 8,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   12,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/razorhound_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 3,
+  "loop": false,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/razorhound_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 1
+ },
+ "monster/razorhound_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/razorhound_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   24
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   21
+  ],
+  "rows": 3
+ },
+ "monster/yeti_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/yeti_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 1
+ },
+ "monster/yeti_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/yeti_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ }
+}

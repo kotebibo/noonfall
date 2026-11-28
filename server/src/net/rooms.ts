@@ -155,8 +155,9 @@ export class Rooms {
     return room && player ? { room, player } : undefined;
   }
 
+  /** True when the ready flag changed (the relay then tells the room); a repeat changes nothing. */
   setReady(room: Room, player: Player, ready: boolean): boolean {
-    if (room.state !== "lobby") return false;
+    if (room.state !== "lobby" || player.ready === ready) return false;
     player.ready = ready;
     room.touched = this.#now();
     return true;

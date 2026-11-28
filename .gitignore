@@ -35,3 +35,10 @@ game/override.cfg
 *.avi
 # local agent settings
 .claude/settings.local.json
+
+# generated review images (rebuild with tools/audio/build_all.py)
+tools/audio/checks/
+__pycache__/
+
+# agent worktrees
+.worktrees/

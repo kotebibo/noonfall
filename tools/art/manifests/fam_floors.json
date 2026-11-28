@@ -1,0 +1,4195 @@
+{
+ "tiles/ashfall_range_ash_plume": {
+  "fps": 4,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "rise_0",
+   "rise_1",
+   "rise_2",
+   "rise_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "smoking vent, 16x24",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   12,
+   6
+  ]
+ },
+ "tiles/ashfall_range_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/ashfall_range_banner_site": {
+  "fps": 4,
+  "frame": [
+   16,
+   32
+  ],
+  "frame_names": [
+   "flap_0",
+   "flap_1",
+   "flap_2",
+   "flap_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "the field's banner site: a bare pole and plain cloth; a clan's own cloth is drawn over it at run time",
+  "pivot": [
+   8,
+   31
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   6,
+   4
+  ]
+ },
+ "tiles/barrowfields_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/barrowfields_barrow_chest": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "closed",
+   "open"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": false,
+  "note": "cursed barrow chest: +5 curse stacks, double shards",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/barrowfields_curse_rune": {
+  "fps": 4,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "pulse_0",
+   "pulse_1",
+   "pulse_2",
+   "pulse_3"
+  ],
+  "frames": 4,
+  "kind": "hazard",
+  "loop": true,
+  "note": "curse rune: floor glyph; code draws the telegraph, this is the carved sigil",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/engine_ruins_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/engine_ruins_dawn_pylon": {
+  "fps": 1,
+  "frame": [
+   16,
+   32
+  ],
+  "frame_names": [
+   "dark",
+   "lit"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": false,
+  "note": "one of three pylons of the Dawn Gate; lit after 150 ticks",
+  "pivot": [
+   8,
+   31
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   8,
+   6
+  ]
+ },
+ "tiles/engine_ruins_steam_vent": {
+  "fps": 6,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "idle",
+   "hiss",
+   "puff",
+   "burst"
+  ],
+  "frames": 4,
+  "kind": "hazard",
+  "loop": true,
+  "note": "steam vent: 36-tick ground telegraph (code-drawn), 60 fire damage; burst frame on the hit",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1
+ },
+ "tiles/engine_ruins_turning_cog": {
+  "fps": 5,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "turn_0",
+   "turn_1",
+   "turn_2",
+   "turn_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "decorative cog for machine walls",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/first_light_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/first_light_long_shadow": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "west_a",
+   "west_b",
+   "west_c"
+  ],
+  "frames": 3,
+  "kind": "prop",
+  "loop": false,
+  "note": "overlay for the dawn shadows cast west (left) by walls and pillars; the sun is low in the east. Drawn in the one shadow tone",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/first_light_sunwell": {
+  "fps": 4,
+  "frame": [
+   32,
+   32
+  ],
+  "frame_names": [
+   "shimmer_0",
+   "shimmer_1",
+   "shimmer_2",
+   "shimmer_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "the Sunwell, 32x32 (2x2 tiles), solid ring; refills soul power within 48 px",
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   28,
+   28
+  ]
+ },
+ "tiles/gloomwold_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/gloomwold_blight": {
+  "fps": 3,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "pulse_0",
+   "pulse_1",
+   "pulse_2",
+   "pulse_3"
+  ],
+  "frames": 4,
+  "kind": "hazard",
+  "loop": true,
+  "note": "Blight on the forest floor; transparent patch to lay over floor cells",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/gloomwold_dead_tree": {
+  "fps": 1,
+  "frame": [
+   16,
+   32
+  ],
+  "frame_names": [
+   "tree"
+  ],
+  "frames": 1,
+  "kind": "prop",
+  "loop": false,
+  "note": "tall dead tree, 16x32, solid at the foot",
+  "pivot": [
+   8,
+   31
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   8,
+   6
+  ]
+ },
+ "tiles/gloomwold_gloom_stone": {
+  "fps": 3,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "smoke_0",
+   "smoke_1",
+   "smoke_2"
+  ],
+  "frames": 3,
+  "kind": "hazard",
+  "loop": true,
+  "note": "marks a Gloom zone: all light halved inside",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1
+ },
+ "tiles/hagwood_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/hagwood_blank_idol": {
+  "fps": 1,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "blank",
+   "awake"
+  ],
+  "frames": 2,
+  "kind": "hazard",
+  "loop": false,
+  "note": "wakes when touched",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   10,
+   6
+  ]
+ },
+ "tiles/hagwood_hag_lantern": {
+  "fps": 4,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "flicker_0",
+   "flicker_1",
+   "flicker_2",
+   "flicker_3"
+  ],
+  "frames": 4,
+  "kind": "hazard",
+  "loop": true,
+  "note": "false-exit marker: hangs over exits that lead to ambushes; gaze adds +2 curse; light radius 32 px",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1
+ },
+ "tiles/hagwood_weavers_knot": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "knot"
+  ],
+  "frames": 1,
+  "kind": "prop",
+  "loop": false,
+  "note": "marks the true exit: white thread at knee height on a post",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/kennel_wilds_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/kennel_wilds_kennel_horn": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "armed",
+   "sounding_0",
+   "sounding_1"
+  ],
+  "frames": 3,
+  "kind": "hazard",
+  "loop": false,
+  "note": "alarm trap: a tripwire along the floor; sounding frames play when it is crossed",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/last_door_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/last_door_key_socket": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "human",
+   "barbarian",
+   "dwarf",
+   "beastfolk",
+   "elf",
+   "dragonkin"
+  ],
+  "frames": 6,
+  "kind": "prop",
+  "loop": false,
+  "note": "one socket per race's key; the gem colour is the race's",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/last_door_the_door": {
+  "fps": 1,
+  "frame": [
+   32,
+   40
+  ],
+  "frame_names": [
+   "shut",
+   "opening",
+   "open"
+  ],
+  "frames": 3,
+  "kind": "hazard",
+  "loop": false,
+  "note": "the Last Door, 32x40; opens when every living member stands in the ring for 90 ticks with the Six Keys",
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   32,
+   8
+  ]
+ },
+ "tiles/last_door_threshold_ring": {
+  "fps": 4,
+  "frame": [
+   32,
+   32
+  ],
+  "frame_names": [
+   "turn_0",
+   "turn_1",
+   "turn_2",
+   "turn_3"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "the ring the party stands in, 32x32, drawn flat on the floor",
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "tiles/long_roads_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/long_roads_fragment_shrine": {
+  "fps": 1,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "dormant",
+   "lit"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": false,
+  "note": "the three fragment shrines, one on each road; 16x24, solid",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1
+ },
+ "tiles/long_roads_pitfall": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "covered",
+   "open"
+  ],
+  "frames": 2,
+  "kind": "hazard",
+  "loop": false,
+  "note": "Thorn Road pitfall: a rotten plank cover; 'open' shows after it gives way",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/rimerock_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/rimerock_fire_pit": {
+  "fps": 6,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "lit_0",
+   "lit_1",
+   "spent"
+  ],
+  "frames": 3,
+  "kind": "prop",
+  "loop": false,
+  "note": "warmth source: hypothermia stops near it; play lit_0/lit_1 at fps while burning",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   10,
+   6
+  ]
+ },
+ "tiles/rimerock_wind_stone": {
+  "fps": 1,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "stone"
+  ],
+  "frames": 1,
+  "kind": "prop",
+  "loop": false,
+  "note": "snow-capped standing stone, 16x24",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   6,
+   4
+  ]
+ },
+ "tiles/saltdeep_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/saltdeep_deep_water": {
+  "fps": 3,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "wave_0",
+   "wave_1",
+   "wave_2",
+   "wave_3"
+  ],
+  "frames": 4,
+  "kind": "hazard",
+  "loop": true,
+  "note": "deep water: drains stamina, then drowns",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/saltdeep_shallows": {
+  "fps": 3,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "wave_0",
+   "wave_1",
+   "wave_2",
+   "wave_3"
+  ],
+  "frames": 4,
+  "kind": "hazard",
+  "loop": true,
+  "note": "shallows: slow; animated water tile",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/saltdeep_skiff": {
+  "fps": 2,
+  "frame": [
+   32,
+   28
+  ],
+  "frame_names": [
+   "bob_0",
+   "bob_1"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": false,
+  "note": "the party's skiff, 32x28, bobs at 2 fps",
+  "pivot": [
+   16,
+   27
+  ],
+  "rows": 1
+ },
+ "tiles/scorch_gorge_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/scorch_gorge_cinder_brand_altar": {
+  "fps": 1,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "cold",
+   "burning"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": false,
+  "note": "the Cinder Brand rite",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   12,
+   8
+  ]
+ },
+ "tiles/scorch_gorge_lava_pool": {
+  "fps": 4,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "flow_0",
+   "flow_1",
+   "flow_2",
+   "flow_3"
+  ],
+  "frames": 4,
+  "kind": "hazard",
+  "loop": true,
+  "note": "lava: 8 fixed damage per 15 ticks; lights 48 px around itself; animated floor tile",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/shale_waste_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/shale_waste_orc_tent": {
+  "fps": 1,
+  "frame": [
+   32,
+   24
+  ],
+  "frame_names": [
+   "tent"
+  ],
+  "frames": 1,
+  "kind": "prop",
+  "loop": false,
+  "note": "orc camp tent, 32x24, solid",
+  "pivot": [
+   16,
+   23
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   28,
+   12
+  ]
+ },
+ "tiles/shale_waste_war_drum": {
+  "fps": 2,
+  "frame": [
+   24,
+   24
+  ],
+  "frame_names": [
+   "still",
+   "struck"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": false,
+  "note": "war drum of the largest camp; strike frame on the beat",
+  "pivot": [
+   12,
+   23
+  ],
+  "rows": 1
+ },
+ "tiles/shale_waste_wyrm_burrow": {
+  "fps": 1,
+  "frame": [
+   32,
+   16
+  ],
+  "frame_names": [
+   "sealed",
+   "rumbling",
+   "open"
+  ],
+  "frames": 3,
+  "kind": "hazard",
+  "loop": false,
+  "note": "Shale Wyrm burrow mouth, 32x16; the burrow line itself is a code-drawn telegraph",
+  "pivot": [
+   16,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/slagmere_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/slagmere_causeway": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "high_tide",
+   "low_tide"
+  ],
+  "frames": 2,
+  "kind": "hazard",
+  "loop": false,
+  "note": "the 40-tile causeway to the Black Islet: under lava at high tide, stone at low tide (last 900 of every 3,600 ticks)",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/slagmere_lava_sea": {
+  "fps": 4,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "flow_0",
+   "flow_1",
+   "flow_2",
+   "flow_3"
+  ],
+  "frames": 4,
+  "kind": "hazard",
+  "loop": true,
+  "note": "the Slagmere's lava: 8 fixed damage per 15 ticks, lights 48 px",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/star_cairns_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/star_cairns_eclipse_scar": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "void",
+   "edge_n",
+   "edge_e",
+   "edge_s",
+   "edge_w",
+   "corner_nw",
+   "corner_ne",
+   "corner_sw",
+   "corner_se"
+  ],
+  "frames": 9,
+  "kind": "hazard",
+  "loop": false,
+  "note": "eclipse scar: a void that cannot be entered (no damage). edge_x = void on that side of the tile; overlays on floor",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/star_cairns_epitaph_stone": {
+  "fps": 1,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "round",
+   "pointed",
+   "low"
+  ],
+  "frames": 3,
+  "kind": "prop",
+  "loop": false,
+  "note": "player cairn: the epitaph text is drawn over the blank face at run time",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   10,
+   6
+  ]
+ },
+ "tiles/star_cairns_golden_cairn": {
+  "fps": 1,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "sealed",
+   "opened"
+  ],
+  "frames": 2,
+  "kind": "prop",
+  "loop": false,
+  "note": "golden-era cairn with a cache; opens once per 12 entered Bells",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   14,
+   8
+  ]
+ },
+ "tiles/sump_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/sump_bog_tile": {
+  "fps": 3,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "ripple_0",
+   "ripple_1",
+   "ripple_2",
+   "ripple_3"
+  ],
+  "frames": 4,
+  "kind": "hazard",
+  "loop": true,
+  "note": "bog tile: -30% move speed, dodge rolls cover half their distance; animated floor tile, replaces the floor cell",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/the_stair_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/the_stair_dart_wall": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "idle",
+   "firing"
+  ],
+  "frames": 2,
+  "kind": "hazard",
+  "loop": false,
+  "note": "replaces a wall_face cell",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/the_stair_landing_brazier": {
+  "fps": 6,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "lit_0",
+   "lit_1",
+   "tell_0",
+   "tell_1"
+  ],
+  "frames": 4,
+  "kind": "prop",
+  "loop": true,
+  "note": "landing brazier; tell_* (pale flame) marks the landing of the Barter Maze. Play 0-1 normally, 2-3 on the tell landing",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   12,
+   8
+  ]
+ },
+ "tiles/the_stair_spike_plate": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "retracted",
+   "primed",
+   "extended"
+  ],
+  "frames": 3,
+  "kind": "hazard",
+  "loop": false,
+  "note": "one spike plate or dart wall on every third stage; primed frame is the visual tell",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/undercroft_atlas": {
+  "atlas": true,
+  "cells": {
+   "crystal_3": [
+    4,
+    4
+   ],
+   "crystal_5": [
+    5,
+    4
+   ],
+   "doorway_closed": [
+    1,
+    4
+   ],
+   "doorway_open": [
+    0,
+    4
+   ],
+   "edge_e": [
+    1,
+    3
+   ],
+   "edge_n": [
+    0,
+    3
+   ],
+   "edge_w": [
+    3,
+    3
+   ],
+   "floor_0": [
+    0,
+    0
+   ],
+   "floor_1": [
+    1,
+    0
+   ],
+   "floor_2": [
+    2,
+    0
+   ],
+   "floor_3": [
+    3,
+    0
+   ],
+   "floor_dark": [
+    7,
+    3
+   ],
+   "floor_detail_0": [
+    6,
+    0
+   ],
+   "floor_detail_1": [
+    7,
+    0
+   ],
+   "floor_rubble_0": [
+    4,
+    0
+   ],
+   "floor_rubble_1": [
+    5,
+    0
+   ],
+   "floor_shadow_e": [
+    5,
+    3
+   ],
+   "floor_shadow_s": [
+    4,
+    3
+   ],
+   "floor_shadow_se": [
+    6,
+    3
+   ],
+   "inner_bl": [
+    6,
+    2
+   ],
+   "inner_br": [
+    7,
+    2
+   ],
+   "inner_tl": [
+    4,
+    2
+   ],
+   "inner_tr": [
+    5,
+    2
+   ],
+   "outer_bl": [
+    2,
+    2
+   ],
+   "outer_br": [
+    3,
+    2
+   ],
+   "outer_tl": [
+    0,
+    2
+   ],
+   "outer_tr": [
+    1,
+    2
+   ],
+   "pebbles": [
+    7,
+    4
+   ],
+   "portal_floor_0": [
+    2,
+    4
+   ],
+   "portal_floor_1": [
+    3,
+    4
+   ],
+   "spike": [
+    6,
+    4
+   ],
+   "wall_face_0": [
+    3,
+    1
+   ],
+   "wall_face_1": [
+    4,
+    1
+   ],
+   "wall_face_crack": [
+    5,
+    1
+   ],
+   "wall_face_detail": [
+    6,
+    1
+   ],
+   "wall_top_0": [
+    0,
+    1
+   ],
+   "wall_top_1": [
+    1,
+    1
+   ],
+   "wall_top_2": [
+    2,
+    1
+   ],
+   "wall_top_deep": [
+    2,
+    3
+   ],
+   "wall_top_detail": [
+    7,
+    1
+   ]
+  },
+  "cols": 8,
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   0,
+   0
+  ],
+  "rows": 5,
+  "tile_rows": 5
+ },
+ "tiles/undercroft_dart_wall": {
+  "fps": 1,
+  "frame": [
+   16,
+   16
+  ],
+  "frame_names": [
+   "idle",
+   "firing"
+  ],
+  "frames": 2,
+  "kind": "hazard",
+  "loop": false,
+  "note": "replaces a wall_face cell; dart walls between stacks",
+  "pivot": [
+   8,
+   15
+  ],
+  "rows": 1
+ },
+ "tiles/undercroft_reading_lamp": {
+  "fps": 4,
+  "frame": [
+   16,
+   24
+  ],
+  "frame_names": [
+   "lit_0",
+   "lit_1",
+   "out"
+  ],
+  "frames": 3,
+  "kind": "prop",
+  "loop": false,
+  "note": "reading lamp: a 96 px light, in one room in three; play lit_0/lit_1 slowly",
+  "pivot": [
+   8,
+   23
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   8,
+   6
+  ]
+ },
+ "tiles/undercroft_splicing_bench": {
+  "fps": 4,
+  "frame": [
+   32,
+   20
+  ],
+  "frame_names": [
+   "idle",
+   "working_0",
+   "working_1"
+  ],
+  "frames": 3,
+  "kind": "prop",
+  "loop": false,
+  "note": "the Splicing Bench, 32x20; three slots; soul-coloured glow while it works",
+  "pivot": [
+   16,
+   19
+  ],
+  "rows": 1,
+  "solid_footprint_px": [
+   28,
+   8
+  ]
+ }
+}

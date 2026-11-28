@@ -7,7 +7,7 @@ import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import type { CharacterService } from "../../src/chain/characters.ts";
 import { FakeChain } from "../../src/chain/fake.ts";
 import { handleCharacterRequest, handlePoolRequest, useChain } from "../../src/chain/hooks.ts";
-import { characterAddress, type Decoded } from "../../src/chain/layout.ts";
+import { characterAddress, type Decoded, type ProgramFeatures } from "../../src/chain/layout.ts";
 import { signInText } from "../../src/chain/sessions.ts";
 import { base58 } from "../../src/chain/adapter.ts";
 import { createPrivateKey, randomBytes, sign } from "node:crypto";
@@ -21,8 +21,9 @@ export interface World {
   logs: string[];
 }
 
-export function world(): World {
-  const fake = new FakeChain();
+/** A fake chain running the committed IDL's build of the program, or the build given. */
+export function world(features?: ProgramFeatures): World {
+  const fake = new FakeChain({ features });
   const logs: string[] = [];
   const stateFile = join(mkdtempSync(join(tmpdir(), "noonfall-chain-")), "pools.json");
   const svc = useChain(fake, { revealWaitMs: 0, log: (m) => logs.push(m), pools: { stateFile, secret: Buffer.from("test pool secret") } })!;

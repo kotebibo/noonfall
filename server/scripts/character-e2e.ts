@@ -60,7 +60,7 @@ if (cluster === "localnet") {
 const configInfo = await connection.getAccountInfo(configAddress(programId), "confirmed");
 if (!configInfo) {
   if (cluster !== "localnet") throw new Error("the program has no Config: run server/scripts/deploy.ts first");
-  await sendAndConfirmTransaction(connection, new Transaction().add(initializeIx(programId, authority.publicKey, authority.publicKey)), [authority], { commitment: "confirmed" });
+  await sendAndConfirmTransaction(connection, new Transaction().add(initializeIx(programId, authority.publicKey, authority.publicKey, Keypair.generate().publicKey)), [authority], { commitment: "confirmed" });
   console.log(`config    created, authority ${authority.publicKey.toBase58()}`);
 } else {
   const named = decodeAccount("Config", Buffer.from(configInfo.data)).authority as PublicKey;

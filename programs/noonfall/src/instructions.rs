@@ -2,6 +2,8 @@ pub mod abandon_descent;
 pub mod begin_descent;
 pub mod choose_class;
 pub mod close_pool;
+#[cfg(feature = "core-asset")]
+pub mod create_item_collection;
 pub mod create_pool;
 pub mod enter_party;
 pub mod initialize;
@@ -12,12 +14,15 @@ pub mod recommit_character;
 pub mod record_descent;
 pub mod reveal_character;
 pub mod roll_character;
+pub mod set_max_class;
 pub mod train;
 
 pub use abandon_descent::*;
 pub use begin_descent::*;
 pub use choose_class::*;
 pub use close_pool::*;
+#[cfg(feature = "core-asset")]
+pub use create_item_collection::*;
 pub use create_pool::*;
 pub use enter_party::*;
 pub use initialize::*;
@@ -28,4 +33,5 @@ pub use recommit_character::*;
 pub use record_descent::*;
 pub use reveal_character::*;
 pub use roll_character::*;
+pub use set_max_class::*;
 pub use train::*;
