@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 35          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold)
+const SIM_VERSION := 36          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -13,7 +13,8 @@ const STAMP_SALT := 1
 const STAMP_WARDEN_ROLL := 2
 const STAMP_ABSENT := 3
 const STAMP_RELIC_PICK := 4
-const STAMP_SIZES := {1: 4, 2: 6, 3: 2, 4: 6}
+const STAMP_LORD_WAKE := 5
+const STAMP_SIZES := {1: 4, 2: 6, 3: 2, 4: 6, 5: 2}
 const MEMBER_KEYS: Array[String] = ["sheet", "slot"]
 const MAX_PARTY := 5
 
@@ -74,6 +75,8 @@ var channel_ticks: int = 0            # the leader's channel at the mouth: 90 ti
 var mouth: Dictionary = {}            # {rift, x, y} while a mouth stands on this floor (a view)
 var collapse_next: int = 0            # the tick of the next collapse pulse inside an open rift, 0 when none (a view)
 var rift_runs: Array[Dictionary] = []    # {rift, number, opening, enterTick, clearTick, rolls, wx, wy}
+var lord_runs: Array[Dictionary] = []    # each lord that rose in this copy: {lord, riseTick, killTick, writ, id}
+var _lords_due: Array = []               # [number, writ] of lords woken for a floor below, risen on arrival
 var _saved: Dictionary = {}           # the floor's place while the party is inside a rift
 var _left_floor_at: Array[int] = []   # [x, y] of the mouth, where the party comes back
 var telegraphs: Array[Dictionary] = []
@@ -553,6 +556,14 @@ func _descend(f: Dictionary) -> void:
 		living += 1
 		k += 1
 	_fill_compass(living)
+	var due := _lords_due.duplicate()
+	_lords_due.clear()
+	for entry: Array in due:
+		var meta := Content.lord_by_number(int(entry[0]))
+		if int(meta.get("floor", 0)) == floor:
+			_rise_lord(meta, int(entry[1]) == 1)
+		else:
+			_lords_due.append(entry)
 	emit({"type": "descend", "floor": floor, "close_tick": close_tick, "first": first})
 
 
@@ -1698,6 +1709,8 @@ func _item_results() -> Array:
 			e["essence"] = it.essence
 			e["colour"] = it.colour
 		e["asset"] = it.asset if not it.asset.is_empty() else null
+		if ["regalia", "lordstone"].has(String(Content.item(it.item).get("kind", ""))):
+			e["seized"] = it.seized
 		e["from"] = it.from
 		e["index"] = it.index
 		e["holder"] = holder
@@ -1816,6 +1829,9 @@ func _read_stamps(stamps: PackedByteArray) -> void:
 					_ignore_stamp(kind)
 			STAMP_WARDEN_ROLL:
 				_warden_roll(payload)
+			STAMP_LORD_WAKE:
+				if tick != 0 or not bell_descent() or not _lord_wake(payload[0], payload[1]):
+					_ignore_stamp(kind)
 			STAMP_RELIC_PICK:
 				if _relic_due.is_empty() or not bool(_relic_due["rolls"]["relic"]):
 					_ignore_stamp(kind)
@@ -1846,6 +1862,9 @@ func _noonfall() -> void:
 		if d.alive():
 			living.append(d.slot)
 	emit({"type": "noonfall", "slots": living})
+	for m in monsters:
+		if m.role == "lord" and m.alive():
+			emit({"type": "lord_leave", "lord": Content.lord_of_monster(m.kind), "why": "noonfall"})
 	tick += 1
 	_salt = PackedByteArray()
 	outcome = OUT_TIMEOUT
@@ -1891,7 +1910,7 @@ func result() -> Dictionary:
 		"outcome": OUTCOME_NAMES[outcome], "ticks": tick, "clearTick": clear_tick, "deaths": deaths,
 		"bossHp": boss_hp, "delvers": per_delver, "items": _item_results(),
 		"bell": bell, "floor": floor, "opening": null if opening.is_empty() else {"rift": String(opening["rift"]), "quakeTick": int(opening["quake"])},
-		"rifts": _rift_results(), "idle": delvers.any(func(d: Delver) -> bool: return d.idle), "ignoredStamps": ignored_stamps,
+		"rifts": _rift_results(), "lords": _lord_results(), "idle": delvers.any(func(d: Delver) -> bool: return d.idle), "ignoredStamps": ignored_stamps,
 	}
 
 
@@ -2067,6 +2086,12 @@ func state_hash() -> PackedByteArray:
 			w.i(ns.decode_s64(8 * k))
 	w.i(ring_ticks)
 	w.i(ignored_stamps)
+	for r in lord_runs:
+		w.i(int(r["riseTick"]))
+		w.i(int(r["killTick"]))
+	for entry: Array in _lords_due:
+		w.i(int(entry[0]))
+		w.i(int(entry[1]))
 	for stream_id in range(1, _rng.size()):
 		w.i(_rng[stream_id].state)
 		w.i(_rng[stream_id].inc)
@@ -2773,6 +2798,8 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 				_monster_status(m, String(edge.get("status", "")), int(edge.get("ticks", 0)), d.slot)
 	if element == "holy" and m.def.has("mending"):
 		m.mend_stop = tick + int((m.def["mending"] as Dictionary).get("holy_stop", 150))
+	if m.l_reeling > 0:
+		amount = amount * Lord.REELING_TAKEN_PCT / 100   # Reeling: 150% damage taken
 	var removed := mini(amount, m.hp)
 	var core := m.state == Monster.ST_COLLAPSED
 	d.dealt += maxi(0, removed)
@@ -2793,13 +2820,15 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	if crit:
 		hit["crit"] = true
 	emit(hit)
+	if amount > 0 and m.role == "lord" and m.hp > 0:
+		Lord.on_hit(self, m, d.slot)
 	if amount > 0 and d.seal_window > 0:
 		# №9311 Rimeseal Ring: the next landed hit seals a normal monster or a variant; wardens,
 		# floor lords and the Named are immune, and the window is spent either way.
 		d.seal_window = 0
 		if (m.role == "normal" or m.role == "variant") and m.hp > 0:
 			m.sealed_ticks = int(d.relic_def("seal_next_hit").get("seal_ticks", 300))
-			emit({"type": "sealed", "monster": m.id, "slot": d.slot, "ticks": m.sealed_ticks})
+			emit({"type": "monster_sealed", "monster": m.id, "slot": d.slot, "ticks": m.sealed_ticks})
 	if m.hp <= 0:
 		_monster_downed(m, d.slot, Combat.type_name(int(d.weapon.get("type", 0))) if element.is_empty() else element)
 		return amount
@@ -3010,7 +3039,13 @@ func _monster_fell(m: Monster, killer: Delver) -> void:
 		if m.role == "warden":
 			_gain_xp(d, WARDEN_XP_DEEP if int(rift.get("floor", 0)) >= DEEP_FLOOR else WARDEN_XP, "warden")
 		elif m.role == "lord":
-			_gain_xp(d, LORD_XP, "lord")
+			if not d.has_killed(m.kind):
+				# A lord's first kill is a first-kill bit and +15, no other first-kill XP (C11 M4).
+				d.first_kills_run.append(m.kind)
+				d.first_kills_run.sort_custom(func(a: String, b: String) -> bool:
+					return int(Content.monster(a).get("number", 0)) < int(Content.monster(b).get("number", 0)))
+				emit({"type": "first_kill", "slot": d.slot, "monster": m.kind})
+				_gain_xp(d, LORD_XP, "lord")
 		elif not d.has_killed(m.kind):
 			d.first_kills_run.append(m.kind)
 			d.first_kills_run.sort_custom(func(a: String, b: String) -> bool:
@@ -3031,6 +3066,8 @@ func _monster_fell(m: Monster, killer: Delver) -> void:
 				emit({"type": "death", "target": add.id, "by": -1})
 		if m.def.has("loot") and rift_now == 0:
 			_warden_loot(m, killer)
+		if m.role == "lord":
+			_lord_trophies(m)
 
 
 ## Changing gear in the Hollow (Equipment Tiers): Skill page + Interact puts the first carried piece of
@@ -3654,6 +3691,85 @@ func _fill_phial(d: Delver) -> void:
 	items.append(it)
 	d.found_grams += int(Content.item(id).get("weight", 0))
 	emit({"type": "phial", "slot": d.slot, "what": "fill", "essence": target.essence, "colour": target.colour})
+
+
+## lord_wake (C13 M4), on the run's first tick: a lord of this floor rises in its place; one of a
+## floor below waits for the party's arrival. False when the stamp names no lord the sim can field.
+func _lord_wake(number: int, writ: int) -> bool:
+	var meta := Content.lord_by_number(number)
+	if meta.is_empty() or Content.monster(String(meta.get("monster", ""))).is_empty() or writ > 1:
+		return false
+	emit({"type": "lord_wake", "lord": Content.lord_of_monster(String(meta["monster"])), "writ": writ == 1})
+	if int(meta.get("floor", 0)) == floor:
+		_rise_lord(meta, writ == 1)
+	elif floors_below(floor).has(int(meta.get("floor", 0))):
+		_lords_due.append([number, writ])
+	else:
+		return false
+	return true
+
+
+## A lord in its place (its monsters.json `place`, else the floor's Stele chamber): health on the
+## warden row, fixed now.
+func _rise_lord(meta: Dictionary, writ: bool) -> void:
+	var kind := String(meta["monster"])
+	var place: Dictionary = Content.monster(kind).get("place", {})
+	var sx := int(place.get("x", layout.get("stele", {}).get("x", arena_w / 2)))
+	var sy := int(place.get("y", layout.get("stele", {}).get("y", arena_h / 2)))
+	var m := Monster.spawn(_next_id, kind, sx, sy, delvers.size(), "lord")
+	_next_id += 1
+	m.l_writ = writ
+	m.never_leash = true
+	monsters.append(m)
+	lord_runs.append({"lord": Content.lord_of_monster(kind), "riseTick": tick, "killTick": 0, "writ": writ, "id": m.id})
+	emit({"type": "lord_rise", "lord": Content.lord_of_monster(kind), "id": m.id, "x": sx, "y": sy})
+
+
+## A lord's death (Floor Lords): its orb (when its essence is written), its regalia and its lordstone,
+## anyone's to take, `seized` when the kill had no writ.
+func _lord_trophies(m: Monster) -> void:
+	var meta := Content.lord(Content.lord_of_monster(m.kind))
+	for r in lord_runs:
+		if int(r["id"]) == m.id:
+			r["killTick"] = tick
+	if not Content.essence(String(meta.get("essence", ""))).is_empty():
+		var o := Orb.drop(_next_id, String(meta["essence"]), "rainbow", -1, m.x, m.y)
+		_next_id += 1
+		o.place = rift_now
+		orbs.append(o)
+		_emit_orb(o)
+	var regalia: Dictionary = meta.get("regalia", {})
+	if not regalia.is_empty():
+		var g := _drop_item(String(regalia["id"]), m.x, m.y, -1, "")
+		g.seized = not m.l_writ
+	var stone: Dictionary = meta.get("lordstone", {})
+	if not stone.is_empty():
+		var s := _drop_item(String(stone.get("id", "lordstone")), m.x, m.y, -1, "")
+		s.seized = not m.l_writ
+		s.wear = -1
+		s.wear_start = -1
+
+
+## C1 M4 result `lords`.
+func _lord_results() -> Array:
+	var out: Array = []
+	for r in lord_runs:
+		var tolls := 0
+		for m in monsters:
+			if m.id == int(r["id"]):
+				tolls = m.l_tolls
+		out.append({"lord": String(r["lord"]), "riseTick": int(r["riseTick"]), "killTick": int(r["killTick"]), "writ": bool(r["writ"]), "tolls": tolls})
+	return out
+
+
+## The lords view (C1 M4): {id, lord, x, y, hp, max, phase, reeling} for each living lord here.
+func lords() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for m in monsters:
+		if m.role == "lord" and m.alive():
+			out.append({"id": m.id, "lord": Content.lord_of_monster(m.kind), "x": m.x >> 16, "y": m.y >> 16, "hp": m.hp,
+					"max": m.max_hp, "phase": m.w_phase, "reeling": m.l_reeling > 0})
+	return out
 
 
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
@@ -4609,6 +4725,9 @@ func _build_telegraphs() -> void:
 	for m in monsters:
 		if m.state == Monster.ST_WINDUP and String(m.def.get("behaviour", "")) == "warden":
 			_warden_telegraph(m)
+		elif m.state == Monster.ST_WINDUP and String(m.def.get("behaviour", "")) == "lord":
+			if not m.l_move.is_empty():
+				telegraphs.append(Lord.telegraph(m))
 		elif m.state == Monster.ST_WINDUP:
 			var atk := m.attack()
 			var shape := "snare" if m.attack_index == Monster.ATTACK_SNARE else String(atk.get("shape", "cone"))

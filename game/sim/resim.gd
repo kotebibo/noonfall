@@ -106,7 +106,7 @@ static func replay(log: Nfl, sheets: Array, bell_seed: PackedByteArray = PackedB
 			stamps.append_array(PackedByteArray([Sim.STAMP_SALT, 4]))
 			stamps.append_array(Seeds.salt(salt_key, t + 1))
 		var written := log.stamps_at(t)
-		var bad := _forged_roll(written, bell_seed, party_id)
+		var bad := _forged_roll(written, bell_seed, party_id, log.bell)
 		if not bad.is_empty():
 			return {"error": bad}
 		stamps.append_array(written)
@@ -143,7 +143,7 @@ static func replay(log: Nfl, sheets: Array, bell_seed: PackedByteArray = PackedB
 ## "" unless a warden_roll among `records` differs from its derivation (C13), or a relic_pick's pick
 ## from that of the warden_roll before it (C13 M3: the mask is the relay's observation and stands),
 ## else the reason.
-static func _forged_roll(records: PackedByteArray, bell_seed: PackedByteArray, party_id: String) -> String:
+static func _forged_roll(records: PackedByteArray, bell_seed: PackedByteArray, party_id: String, bell: int = -1) -> String:
 	var at := 0
 	var rift := -1
 	var opening := 0
@@ -156,6 +156,11 @@ static func _forged_roll(records: PackedByteArray, bell_seed: PackedByteArray, p
 			var want := Seeds.warden_draws(bell_seed, rift, opening, party_id)
 			if bell_seed.size() != 32 or [records[at + 5], records[at + 6], records[at + 7]] != [want[0], want[1], want[2]]:
 				return "a warden_roll for rift %d is not its derivation" % rift
+		elif kind == Sim.STAMP_LORD_WAKE and at + 4 <= records.size():
+			# C13 M4: the schedule bounds the relay; a lord is awake in Bell b when b mod interval = phase.
+			var meta := Content.lord_by_number(records[at + 2])
+			if meta.is_empty() or bell < 0 or bell % maxi(1, int(meta.get("interval", 1))) != int(meta.get("phase", 0)):
+				return "a lord_wake for lord %d off its schedule" % records[at + 2]
 		elif kind == Sim.STAMP_RELIC_PICK and rift >= 0 and at + 6 <= records.size():
 			if bell_seed.size() != 32 or records.decode_u32(at + 2) != Seeds.relic_pick(bell_seed, rift, opening, party_id):
 				return "a relic_pick for rift %d is not its derivation" % rift
