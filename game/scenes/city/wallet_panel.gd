@@ -12,8 +12,9 @@ func build() -> void:
 	head.add_child(UiKit.icon("icons/relic_9311", 16))
 	heading("Items in the wallet", head)
 	var items: Array = screen.wallet.get("items", []) if screen.wallet.get("items") is Array else []
-	if screen.wallet.is_empty():
-		text("The wallet view does not answer yet (chain T-100).", null, UiKit.STEEL)
+	if not screen.wallet.has("items"):
+		# The wallet view answers (C5) but has no items, owed finds or purse until the chain adds them.
+		unavailable("The wallet's item assets, its owed finds and its purse:", "they wait on the chain's item routes and wallet view (T-095, T-100).")
 		return
 	var list := scroll_list(null, 150)
 	if items.is_empty():

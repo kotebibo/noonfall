@@ -85,12 +85,6 @@ func _ready() -> void:
 	_card = VBoxContainer.new()
 	_card.add_theme_constant_override("separation", 3)
 	right.add_child(_card)
-	if CityService.is_mock():
-		var tag := UiKit.hud_label("OFFLINE MOCK", UiKit.LANTERN, false)
-		tag.tooltip_text = CityService.mock_label()
-		tag.mouse_filter = Control.MOUSE_FILTER_PASS
-		tag.position = Vector2(6, 347)
-		add_child(tag)
 	_status = UiKit.label("", UiKit.STEEL, true)
 	_status.position = Vector2(82, 349)
 	add_child(_status)
@@ -109,6 +103,7 @@ func _process(delta: float) -> void:
 ## Reads the character and its city state again, then redraws the bar, the card and the panel.
 func reload() -> void:
 	await CityService.decide()
+	_mock_tag()
 	var v: Dictionary = await Characters.latest_character()
 	if not is_inside_tree():
 		return
@@ -138,6 +133,20 @@ func reload() -> void:
 	_show_top()
 	_show_card()
 	_go(page)
+
+
+## The OFFLINE MOCK label, once the probe at boot has settled live or mock: never on live data.
+var _tag: Label = null
+
+
+func _mock_tag() -> void:
+	if _tag != null or not CityService.is_mock():
+		return
+	_tag = UiKit.hud_label("OFFLINE MOCK", UiKit.LANTERN, false)
+	_tag.tooltip_text = CityService.mock_label()
+	_tag.mouse_filter = Control.MOUSE_FILTER_PASS
+	_tag.position = Vector2(6, 347)
+	add_child(_tag)
 
 
 ## Screenshot harness (OFFLINE MOCK only): `--mock-bells n [--mock-haul s]` plays n Bells for the
@@ -265,7 +274,7 @@ static func tithe_words(tithe: Dictionary) -> String:
 	if int(tithe.get("rate", 100)) == 0:
 		return "NO TITHE: DRAGONKIN"
 	var left := int(tithe.get("bellsLeft", 12))
-	if bool(tithe.get("deferring", false)):
+	if CityService.truthy(tithe.get("deferring")):
 		return "YEAR %d DEFERRED AT ITS BELL" % int(tithe.get("year", 1))
 	return "TITHE IN %d BELL%s" % [left, "" if left == 1 else "S"]
 

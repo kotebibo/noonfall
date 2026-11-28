@@ -16,6 +16,12 @@ func build() -> void:
 	if _code.is_empty():
 		var saved: Dictionary = OnlineLobby.saved_room()
 		_code = String(saved.get("code", ""))
+	if _code.is_empty():
+		# `-- --room <code>`: the party post to show (the live check and its screenshots).
+		var args := OS.get_cmdline_user_args()
+		var at := args.find("--room")
+		if at >= 0 and at + 1 < args.size():
+			_code = args[at + 1].to_upper()
 	if _room.is_empty():
 		_load_room()
 		text("Reading the party board...", null, UiKit.STEEL)
@@ -37,10 +43,31 @@ func _load_room() -> void:
 		_room = res["data"] if bool(res["ok"]) and res["data"] is Dictionary else {}
 		_code = String(_room.get("code", _code))
 	else:
-		# Live: the room is the lobby's (C4); its members and `tether` come from the relay's lobby
-		# frame, so the desk shows the code and the lobby shows the party.
+		# Live: the lobby's room (C5 GET /api/rooms/:code): its players, its leader and `tether`.
 		_room = {"code": _code, "members": [], "tether": false, "live": true}
+		if not _code.is_empty():
+			var res: Dictionary = await CityService.get_route("/api/rooms/" + _code)
+			if not is_inside_tree():
+				return
+			if bool(res["ok"]) and res["data"] is Dictionary:
+				_room = room_of(res["data"])
+			else:
+				_code = ""
 	refresh()
+
+
+## The desk's view of a room (C5 GET /api/rooms/:code): the members in slot order with the
+## leader marked, its Bell and whether it is Tethered.
+static func room_of(view: Dictionary) -> Dictionary:
+	var members: Array = []
+	var host := int(view.get("host", 0))
+	for p: Variant in view.get("players", []):
+		if p is Dictionary:
+			var d: Dictionary = p
+			members.append({"name": String(d.get("name", "")), "race": String(d.get("race", "")), "class": String(d.get("class", "")),
+				"character": String(d.get("character", "")), "leader": int(d.get("slot", -1)) == host, "ready": CityService.truthy(d.get("ready"))})
+	return {"code": String(view.get("code", "")), "members": members, "tether": CityService.truthy(view.get("tether")),
+		"bell": view.get("bell"), "state": String(view.get("state", "")), "live": true}
 
 
 func _board() -> void:
@@ -51,7 +78,8 @@ func _board() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	panel.add_child(col)
-	col.add_child(UiKit.label("THE PARTY FOR BELL %d%s" % [CityItems.bell_now() + 1, "  /  ROOM " + _code if not _code.is_empty() else ""], UiKit.WHITE, true))
+	var bell := int(_room["bell"]) if _room.get("bell") is int or _room.get("bell") is float else CityItems.bell_now() + 1
+	col.add_child(UiKit.label("THE PARTY FOR BELL %d%s" % [bell, "  /  ROOM " + _code if not _code.is_empty() else ""], UiKit.WHITE, true))
 	if members.is_empty():
 		col.add_child(UiKit.label("NO PARTY YET: OPEN THE PARTY BOARD TO HOST OR JOIN A ROOM." if _code.is_empty() else "THE ROOM'S MEMBERS SHOW IN THE LOBBY.", UiKit.ICE, true))
 		return
@@ -107,17 +135,20 @@ func _buy() -> void:
 	if not is_inside_tree():
 		return
 	if bool(res["ok"]):
+		# Live answers {code, bell, tether, paid}; the room is read again for its members.
 		if res["data"] is Dictionary and (res["data"] as Dictionary).has("members"):
 			_room = res["data"]
 		else:
 			_room["tether"] = true
+			if not CityService.is_mock():
+				_room = {}
 		await screen.reload()
 		say("The party is Tethered for the next Bell.", UiKit.VENOM)
 	else:
 		var r: Dictionary = res["refusal"]
 		var words := CityService.words(res)
 		if String(res["error"]) == "short" and r.has("slot"):
-			words = "Member %d is short by %s shards." % [int(r["slot"]) + 1, CityItems.shards(int(r.get("need", 0)))]
+			words = "Member %d is short by %s shards." % [int(r["slot"]) + 1, CityItems.shards(CityService.shortfall(r))]
 		elif String(res["error"]) == "not_sold":
 			words = "Refused: a solo room, a started room, or one already Tethered."
 		say(words, UiKit.SIGNAL)

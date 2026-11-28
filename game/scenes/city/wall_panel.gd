@@ -6,6 +6,7 @@ extends CityPanel
 
 var _epitaphs: Array = []
 var _loaded: bool = false
+var _unavailable: bool = false
 
 
 func build() -> void:
@@ -22,6 +23,9 @@ func build() -> void:
 		text("Reading the wall...", null, UiKit.STEEL)
 		return
 	text("The dead of every wallet, by level and then the most recent. Each names how it ended; a death in the Hollow keeps the input hash that re-runs it.", null, UiKit.STEEL)
+	if _unavailable:
+		unavailable("The wall's epitaphs (GET /api/epitaphs):", "they wait on the chain's character history index (T-069).")
+		return
 	var list := scroll_list(null, 240)
 	if _epitaphs.is_empty():
 		list.add_child(UiKit.label("THE WALL IS BARE.", UiKit.STEEL, true))
@@ -38,8 +42,9 @@ func _load() -> void:
 	if not is_inside_tree():
 		return
 	_epitaphs = ((res["data"] as Dictionary).get("epitaphs", []) as Array) if bool(res["ok"]) and res["data"] is Dictionary else []
-	if not bool(res["ok"]):
-		say("The wall does not answer yet (chain T-069): " + CityService.words(res), UiKit.SIGNAL)
+	_unavailable = CityService.is_unavailable(res)
+	if not bool(res["ok"]) and not _unavailable:
+		say(CityService.words(res), UiKit.SIGNAL)
 	refresh()
 
 

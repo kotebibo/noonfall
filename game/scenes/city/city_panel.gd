@@ -86,7 +86,44 @@ func loadout() -> Dictionary:
 
 
 func put_loadout(l: Dictionary, done: String) -> Dictionary:
-	return await act("loadout", l, done, "PUT")
+	return await act("loadout", loadout_body(l), done, "PUT")
+
+
+## The body of PUT loadout from a draft. An empty button is left out: the server reads every
+## button's id as a good the pack carries (C15), so "" is refused as unknown.
+static func loadout_body(l: Dictionary) -> Dictionary:
+	var body := l.duplicate(true)
+	var buttons: Dictionary = body.get("buttons", {}) if body.get("buttons") is Dictionary else {}
+	for b: Variant in buttons.keys():
+		if String(buttons[b]).is_empty():
+			buttons.erase(b)
+	body["buttons"] = buttons
+	return body
+
+
+## The bound kit's stacks in the pack (CityItems.bound_of).
+func bound() -> Dictionary:
+	return CityItems.bound_of(state(), screen.view)
+
+
+## The sealed heirloom's key ("" when none): C15's `heirloom` is the key itself.
+func heirloom_key() -> String:
+	return CityItems.key_of(state().get("heirloom"))
+
+
+## A plain "not yet available" state for a part of a screen whose route waits on another lane.
+func unavailable(what: String, waits: String, parent: Control = null) -> void:
+	var box := PanelContainer.new()
+	box.theme_type_variation = "Inset"
+	(parent if parent != null else self).add_child(box)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 1)
+	box.add_child(col)
+	col.add_child(UiKit.label("NOT YET AVAILABLE", UiKit.LANTERN, true))
+	var l := UiKit.label("%s %s" % [what, waits], UiKit.STEEL, true)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(270, 0)
+	col.add_child(l)
 
 
 ## The thing a worn, pack or vault entry names: a piece's registry row, an asset's view, a stack.
