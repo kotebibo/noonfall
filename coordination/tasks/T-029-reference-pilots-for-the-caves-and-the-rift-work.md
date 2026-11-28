@@ -3,8 +3,8 @@ id: T-029
 title: "Reference pilots for the caves and the rift (worked by Alex on loan)"
 lane: sim
 status: in-progress
-owner: "alex+claude"
-claimed: 2026-11-27 20:27 UTC
+owner: "Konstantine+claude (loan for Alex)"
+claimed: 2026-11-28 00:43 UTC
 touches: [game/sim/pilot.gd, game/sim/pilot_run.gd, game/sim/tests/]
 depends: [T-009, T-028]
 ---
