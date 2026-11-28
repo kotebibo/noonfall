@@ -68,6 +68,14 @@ export interface Room {
   made: number;
   /** The leader bought the Tether for this Bell (C15, C4 M3); see `tethered` for what the start uses. */
   tether?: boolean;
+  /** The writs the party filed (C15 M4), each for one lord on one Bell; only the room's Bell's count. */
+  writs?: { lord: string; bell: number }[];
+}
+
+/** The lords the room holds a writ for on its Bell (C4 M4 `writs`); [] for a rift room. */
+export function writsOf(room: Room): string[] {
+  if (room.bell === null) return [];
+  return (room.writs ?? []).filter((w) => w.bell === room.bell).map((w) => w.lord);
 }
 
 /**
@@ -115,15 +123,16 @@ export function roomView(room: Room) {
     bell: room.bell,
     practice: room.practice,
     tether: tethered(room),
+    writs: writsOf(room),
     players: lobbyPlayers(room),
     host: room.host.slot,
     runId: room.runId,
   };
 }
 
-/** The `lobby` message's Bell keys (C4): the Bell and its gate, or null for a rift room. */
-export function lobbyBell(room: Room): { bell: number | null; gate: { opens: number; closes: number } | null; tether: boolean } {
-  return room.bell === null ? { bell: null, gate: null, tether: tethered(room) } : { bell: room.bell, gate: gate(room.bell), tether: tethered(room) };
+/** The `lobby` message's Bell keys (C4): the Bell and its gate, or null for a rift room; the Tether and the writs. */
+export function lobbyBell(room: Room): { bell: number | null; gate: { opens: number; closes: number } | null; tether: boolean; writs: string[] } {
+  return room.bell === null ? { bell: null, gate: null, tether: tethered(room), writs: [] } : { bell: room.bell, gate: gate(room.bell), tether: tethered(room), writs: writsOf(room) };
 }
 
 export interface JoinRequest {
@@ -144,6 +153,7 @@ interface StoredRoom {
   made: number;
   players: Omit<Player, "ready">[];
   tether?: boolean;
+  writs?: { lord: string; bell: number }[];
 }
 
 export class Rooms {
@@ -184,6 +194,7 @@ export class Rooms {
           touched: this.#now(),
           made: stored.made,
           tether: stored.tether === true,
+          writs: stored.writs ?? [],
         };
         this.#rooms.set(room.code, room);
       } catch (err) {
@@ -210,6 +221,7 @@ export class Rooms {
       made: room.made,
       players: room.players.map(({ ready: _ready, ...p }) => p),
       ...(room.tether ? { tether: true } : {}),
+      ...(room.writs?.length ? { writs: room.writs } : {}),
     };
     this.#db
       .prepare("INSERT INTO rooms (code, bell, made_at, room) VALUES (?, ?, ?, ?) ON CONFLICT (code) DO UPDATE SET bell = excluded.bell, room = excluded.room")
@@ -219,6 +231,14 @@ export class Rooms {
   /** The leader bought the Tether for the room's Bell (C15): kept with the lobby. */
   setTether(room: Room): void {
     room.tether = true;
+    room.touched = this.#now();
+    this.#store(room);
+  }
+
+  /** A writ filed for the room's Bell (C15 M4): kept with the lobby. */
+  addWrit(room: Room, lord: string): void {
+    if (room.bell === null) return;
+    room.writs = [...(room.writs ?? []).filter((w) => w.bell === room.bell && w.lord !== lord), { lord, bell: room.bell }];
     room.touched = this.#now();
     this.#store(room);
   }

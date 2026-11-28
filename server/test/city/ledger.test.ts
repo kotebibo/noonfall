@@ -101,7 +101,9 @@ test("test_ledger_sources (G4): every entry carries a fixed name, none is a purc
   // The names are those of C14 and nothing else.
   const contract = readFileSync(fileURLToPath(new URL("../../../docs/CONTRACTS.md", import.meta.url)), "utf8");
   const table = contract.slice(contract.indexOf("**The fixed names.**"), contract.indexOf("**Earned and marked.**"));
-  const named = [...table.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]).filter((n) => !["test_ledger_sources", "purchase", "shards"].includes(n));
+  // C14 M4 adds sinks in its own table.
+  const m4 = contract.slice(contract.indexOf("### C14 amendment of 2026-11-28 (M4)"), contract.indexOf("Keys: `writ:"));
+  const named = [...(table + m4).matchAll(/`([a-z_]+)`/g)].map((m) => m[1]).filter((n) => !["test_ledger_sources", "purchase", "shards"].includes(n));
   assert.deepEqual(Object.keys(NAMES).sort(), [...new Set(named)].sort());
   // Every credit the verifier writes is a drop.
   const db = openDatabase(":memory:");

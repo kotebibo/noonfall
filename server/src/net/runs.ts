@@ -42,6 +42,10 @@ export interface RunRecord {
   tether?: boolean;
   /** The warden claims the relay stamped (C13): the slot that claimed first, the tick it saw (logged only) and the stamp's tick. */
   wardenClaims?: { slot: number; rift: number; opening: number; seen: number; stamped: number }[];
+  /** The lords stamped awake on the first tick, with the party's writ byte for each (C13 M4). */
+  lords?: { lord: string; number: number; writ: boolean }[];
+  /** The chief claims the relay stamped (C4 M4). */
+  chiefClaims?: { slot: number; floor: number; seen: number; stamped: number }[];
   /** True for a practice run: not locked on chain, not recorded on chain. */
   practice: boolean;
   /** The pool the party staked in (CR-004), for the pool's anti-bot checks (T-064). */

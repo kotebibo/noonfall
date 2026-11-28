@@ -17,7 +17,9 @@ export function isCityPath(parts: string[]): boolean {
   const [api, resource, id, action] = parts;
   if (api !== "api") return false;
   if (resource === "city" || resource === "market" || resource === "economy") return true;
-  if (resource === "rooms" && action === "tether" && parts.length === 4) return true;
+  if (resource === "rooms" && (action === "tether" || action === "writ") && parts.length === 4) return true;
+  // The Guild's lord schedule (C15 M4); /api/lords/:id/first is the chain's (C5 M4).
+  if (resource === "lords" && parts.length === 2) return true;
   if (resource === "characters" && id && action) {
     const sub = action.split("?")[0];
     return CHARACTER_PATHS.has(sub) || sub.startsWith("inheritance") || sub.startsWith("tithe") || sub.startsWith("market");

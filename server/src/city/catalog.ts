@@ -36,11 +36,25 @@ export function clearCatalog(): void {
 
 const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
-/** An items.json or relics.json entry (ids are unique across the two, C7). */
+/** An items.json or relics.json entry, or a lord's regalia (ids are unique across the three, C7 M4). */
 export function entry(id: string): Entry | undefined {
   // A relic moves from items.json to relics.json with T-085; relics.json wins while both hold it.
   if (Object.hasOwn(table("relics"), id)) return { ...table("relics")[id], kind: "relic" };
   if (Object.hasOwn(table("items"), id)) return table("items")[id];
+  const regalia = regaliaOf(id);
+  if (regalia) return regalia;
+  return undefined;
+}
+
+/**
+ * A floor lord's regalia (lords.json `regalia`, C7 M4) as an entry: kind `regalia`, its lord's
+ * number and name. Never sold by the city and not bought by the Assay House (price 0).
+ */
+export function regaliaOf(id: string): Entry | undefined {
+  for (const [lord, l] of Object.entries(table("lords"))) {
+    const r = l.regalia as Entry | undefined;
+    if (r && (r.id === id || (r.id === undefined && lord === id))) return { ...r, kind: "regalia", lord, lordName: String(l.name ?? lord), number: num(l.number), price: 0 };
+  }
   return undefined;
 }
 
@@ -177,6 +191,8 @@ export function durabilityOf(good: GoodSpec): number {
   const e = entry(good.id);
   if (!e) return 0;
   if (e.kind === "relic") return num(e.life) || num(e.uses);
+  // A regalia wears like a relic, by its life (C16 M4); a lordstone never wears.
+  if (e.kind === "regalia") return num(e.life);
   if (isEquipment(good.id)) return gear(good.tier ?? 1)?.durability ?? 0;
   return 0;
 }

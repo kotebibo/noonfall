@@ -56,6 +56,8 @@ export interface ItemOut {
 /** One C11 M3 `items` entry. */
 export interface ItemEntry {
   id: string;
+  /** C11 M4: a regalia or lordstone found in a writless kill, taken by the Guild at the gate. */
+  seized?: boolean;
   pattern?: string;
   tier?: number;
   asset: string | null;
@@ -75,18 +77,29 @@ const ROMAN = ["", "I", "II", "III", "IV", "V"];
 
 const dataTable = data;
 
-/** The registry's kind of an item: equipment, relic, riftkey or phial. */
+/** Kinds that are item assets whatever their tier (C16, C16 M4). */
+const ASSET_KINDS = new Set(["relic", "riftkey", "phial", "regalia", "lordstone"]);
+
+/** The registry's kind of an item: equipment, relic, riftkey, phial, regalia or lordstone. */
 export function registryKind(id: string): string {
   const kind = kindOf(id);
-  if (kind === "relic" || kind === "riftkey" || kind === "phial") return kind;
+  if (kind && ASSET_KINDS.has(kind)) return kind;
   return "equipment";
 }
 
-/** True for what becomes an item asset (C16): equipment of tiers 2 to 5, relics, riftkeys, filled phials. */
+/** True for what becomes an item asset (C16): equipment of tiers 2 to 5, relics, riftkeys, filled phials, regalia and lordstones. */
 export function isAssetKind(e: { id: string; tier?: number }): boolean {
   const kind = kindOf(e.id);
-  if (kind === "relic" || kind === "riftkey" || kind === "phial") return true;
+  if (kind && ASSET_KINDS.has(kind)) return true;
   return isEquipment(e.id) && (e.tier ?? 1) >= 2;
+}
+
+/** The floor a lordstone belongs to (items.json `floor`), and that floor's name. */
+function lordstoneFloor(id: string): { number: number; name: string } | undefined {
+  const floor = Number(entry(id)?.floor ?? 0);
+  if (!floor) return undefined;
+  const f = Object.values(dataTable("floors")).find((x) => Number(x.number) === floor);
+  return { number: floor, name: String(f?.name ?? `Floor ${floor}`) };
 }
 
 /** The ItemRef of a find (C16's identity table), or undefined when its content is missing. */
@@ -95,6 +108,12 @@ export function itemRef(e: { id: string; pattern?: string | null; tier?: number;
   if (!ent) return undefined;
   const kind = registryKind(e.id);
   if (kind === "relic") return { kind: 2, number: Number(ent.number), pattern: 0, tier: relicTier(e.id) };
+  // C16 M4: a regalia is its lord's number, a lordstone its floor's.
+  if (kind === "regalia") return Number(ent.number) > 0 ? { kind: 5, number: Number(ent.number), pattern: 0, tier: 0 } : undefined;
+  if (kind === "lordstone") {
+    const floor = lordstoneFloor(e.id);
+    return floor ? { kind: 6, number: floor.number, pattern: 0, tier: 0 } : undefined;
+  }
   if (kind === "riftkey") {
     const rift = e.rift ? dataTable("rifts")[e.rift] : undefined;
     return rift ? { kind: 3, number: Number(rift.number), pattern: 0, tier: 0 } : undefined;
@@ -115,6 +134,8 @@ export function itemName(e: { id: string; pattern?: string | null; tier?: number
   const kind = registryKind(e.id);
   let name: string;
   if (kind === "relic") name = `№${ent?.number} ${ent?.name ?? e.id}`;
+  else if (kind === "regalia") name = `${String(ent?.name ?? e.id)}, regalia of ${String(ent?.lordName ?? ent?.lord ?? "")}`;
+  else if (kind === "lordstone") name = `Lordstone of ${(lordstoneFloor(e.id)?.name ?? "").replace(/^The /, "the ")}`;
   else if (kind === "riftkey") name = `Riftkey of ${String(dataTable("rifts")[e.rift ?? ""]?.name ?? e.rift)}`;
   else if (kind === "phial") name = `Phial of ${String(dataTable("essences")[e.essence ?? ""]?.name ?? e.essence).replace(/ Essence$/, "")} (${e.colour})`;
   else {
@@ -212,6 +233,13 @@ export class Items {
       }
       // A find.
       if (it.holder < 0) continue;
+      if (it.seized === true) {
+        // C15 M4: a seized trophy writes a registry row `seized` and nothing else: no action, no mint, no ledger.
+        const holderAsset = run.players[it.holder]?.character ?? null;
+        const ref = itemRef(it);
+        city.registry.add({ key: `seized:${run.runId}:${it.index}:${it.holder}`, asset: true, kind: registryKind(it.id), id: it.id, pattern: null, tier: 0, number: ref?.number ?? 0, wear: durabilityOf({ id: it.id }), durability: durabilityOf({ id: it.id }), state: "seized", character: holderAsset, wallet: run.players[it.holder]?.wallet ?? null, extra: {}, origin: { character: holderAsset, runId: run.runId, bell: run.bell } }, "seized at the gate", run.runId);
+        continue;
+      }
       const holder = bySlot.get(it.holder);
       if (holder?.alive !== true) continue;
       const holderRow = rowOf(it.holder);
@@ -334,10 +362,15 @@ export class Items {
   relicMask(rift: number): number {
     const r = Object.values(dataTable("rifts")).find((x) => Number(x.number) === rift);
     const list = Array.isArray(r?.relics) ? (r!.relics as { relic: string }[]) : [];
+    return this.maskOf(list.map((x) => x.relic));
+  }
+
+  /** The same mask over a list of relic ids, in list order (a war camp's `relics`, C13 M4). */
+  maskOf(relics: string[]): number {
     let mask = 0;
-    list.forEach((x, i) => {
+    relics.forEach((relic, i) => {
       // Caps for three-digit and better relics arrive with their supply rules (M4 and later).
-      if (relicTier(x.relic) < 4 && this.mintedThisWeek(x.relic) > 0) mask |= 1 << i;
+      if (relicTier(relic) < 4 && this.mintedThisWeek(relic) > 0) mask |= 1 << i;
     });
     return mask;
   }

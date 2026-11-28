@@ -10,6 +10,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { config } from "../../src/config.ts";
 import { clearCatalog } from "../../src/city/catalog.ts";
+import { clearContent } from "../../src/net/content.ts";
 import { resetCityHooks, setCityHooks, type CityCharacter, type CityHooks } from "../../src/city/hooks.ts";
 import { createApp, type App } from "../../src/index.ts";
 import { installTestSeam, resetTestSeam, tempDir } from "../net/helpers.ts";
@@ -29,6 +30,8 @@ export function fixtureGame(): string {
   items.material_8 ??= { number: 51, name: "Grade-8 material", kind: "material", grade: 8, tier: 1, asset: 0, price: 0, weight: 100, carry: 0 };
   items.phial ??= { number: 52, name: "Essence Phial", kind: "phial", tier: 1, asset: 0, price: 150_000, weight: 200, carry: 1, sold: "stall" };
   items.riftkey ??= { number: 53, name: "Riftkey", kind: "riftkey", tier: 1, asset: 1, price: 0, weight: 100, carry: 0 };
+  // C7 M4 (sim T-121): the Lantern Caves' lordstone.
+  items.lordstone_1 ??= { number: 54, name: "Lordstone", kind: "lordstone", floor: 1, tier: 0, asset: 1, price: 0, weight: 500, carry: 1 };
   writeFileSync(join(data, "items.json"), JSON.stringify(items));
   const bands = JSON.parse(readFileSync(join(data, "bands.json"), "utf8"));
   const gear = [
@@ -50,6 +53,17 @@ export function fixtureGame(): string {
   essences.test_warden ??= { number: 90, name: "Vigil Essence", grade: 5, kind: "warden", colours: ["white"], line: {} };
   essences.test_lord ??= { number: 91, name: "Lantern Lord Essence", grade: 2, kind: "lord", colours: ["gold"], line: {} };
   writeFileSync(join(data, "essences.json"), JSON.stringify(essences));
+  // C7 M4 (sim T-121, T-122): the two Floor-1 lords in lords.json's shape, Morrowgrim awake in
+  // Bell 987,654 (987,654 mod 12 = 6) and Old Hollowmaw in 987,655 (mod 50 = 5); and Floor 2's war
+  // camp (T-120) with one relic.
+  const lords = {
+    morrowgrim: { number: 1, monster: "morrowgrim", name: "Morrowgrim", floor: 1, grade: 6, interval: 12, phase: 6, writ: 3000, enrage: 12_600, leash: 300, essence: "dread", regalia: { id: "grimlight", name: "Grimlight", slot: "trinket", effects: {}, audit: 0, life: 120 } },
+    old_hollowmaw: { number: 2, monster: "old_hollowmaw", name: "Old Hollowmaw", floor: 1, grade: 5, interval: 50, phase: 5, writ: 10_000, enrage: 12_600, leash: 300, essence: "abyss", regalia: { id: "hollow_crown", name: "Hollow Crown", slot: "trinket", effects: {}, audit: 0, life: 160 } },
+  };
+  writeFileSync(join(data, "lords.json"), JSON.stringify(lords));
+  const floors = JSON.parse(readFileSync(join(data, "floors.json"), "utf8"));
+  for (const f of Object.values(floors) as Record<string, unknown>[]) if (f.number === 2) f.camp ??= { relics: [{ relic: "rimeseal_ring", weight: 1 }] };
+  writeFileSync(join(data, "floors.json"), JSON.stringify(floors));
   return dir;
 }
 
@@ -67,6 +81,7 @@ export async function cityTest(options: { wall?: () => number; hooks?: Partial<C
   installTestSeam();
   (config as unknown as { gameDir: string }).gameDir = fixtureGame();
   clearCatalog();
+  clearContent();
   const characters = new Map<string, CityCharacter>();
   const calls: { name: string; args: unknown[] }[] = [];
   const hooks: CityHooks = {
@@ -100,6 +115,7 @@ export async function cityTest(options: { wall?: () => number; hooks?: Partial<C
       resetTestSeam();
       (config as unknown as { gameDir: string }).gameDir = realGame;
       clearCatalog();
+      clearContent();
     },
   };
 }

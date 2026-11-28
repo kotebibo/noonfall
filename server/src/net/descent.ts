@@ -135,6 +135,16 @@ export async function routeCharacterRequest(req: IncomingMessage, res: ServerRes
 }
 
 /** /api/dev/*: answered only by a chain module that has the local-play routes; otherwise a 404. */
+/**
+ * The chain's lord routes (C5 M4 `GET /api/lords/:id/first`, T-134), when chain/hooks.ts
+ * exports `handleLordRequest`; until then 503, not yet available.
+ */
+export async function routeLordRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  const handle = (chainHooks as unknown as { handleLordRequest?: (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<boolean> }).handleLordRequest;
+  if (!handle) throw new ChainError(503, "not yet available: the lord records arrive with the chain's T-134");
+  return handle(req, res, url);
+}
+
 export async function routeDevRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   return hooks.handleDevRequest ? hooks.handleDevRequest(req, res, url) : false;
 }

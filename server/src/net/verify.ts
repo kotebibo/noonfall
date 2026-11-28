@@ -67,6 +67,9 @@ export interface ResimResult {
   rifts?: unknown[];
   idle?: boolean;
   ignoredStamps?: number;
+  /** C1 M4: the floor lords met (`[{lord, riseTick, killTick, writ, tolls}]`) and a Stele offering. */
+  lords?: unknown[];
+  stele?: unknown;
 }
 
 /** True when the configured Godot binary can be started. */
@@ -315,6 +318,7 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
     outcome, ticks, deaths, bossHp, clearTick: clearTick ?? 0, delvers: delvers ?? [], items: items ?? [],
     bell: result.bell ?? finished.bell ?? 0, floor: result.floor ?? finished.floor ?? 0, opening: result.opening ?? null,
     rifts: result.rifts ?? [], idle: result.idle ?? false, ignoredStamps: result.ignoredStamps ?? 0,
+    ...(result.lords ? { lords: result.lords } : {}), ...(result.stele !== undefined ? { stele: result.stele } : {}),
   };
   const verifyMs = Math.round(performance.now() - started);
 
@@ -359,7 +363,7 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
   // to be judged again. Its item actions ride on the outbox to onRunVerified (C16).
   if (!finished.practice) {
     if (options.settle) {
-      const actions = await options.settle({ runId: finished.id, status, bell: finished.bell ?? 0, rift: finished.rift, poolId: finished.poolId, players: finished.players, sheets: finished.sheets, delvers, items });
+      const actions = await options.settle({ runId: finished.id, status, bell: finished.bell ?? 0, rift: finished.rift, poolId: finished.poolId, players: finished.players, sheets: finished.sheets, delvers, items, inputHash: finished.inputHash, lords: result.lords });
       if (outbox && Object.keys(actions).length) outbox.run.actions = actions;
     } else options.ledger?.creditDrops(finished.id, delvers);
   }

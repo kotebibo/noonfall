@@ -55,6 +55,8 @@ export interface CityHooks {
   purseLamports?(wallet: string): Promise<number>;
   /** Who owns an item asset now and whether its listing account is still open (market recovery, C17). */
   itemState?(asset: string): Promise<{ owner: string; listed: boolean } | null>;
+  /** C5 M4 (T-134): record_lord_first for the world's first writ kill of a lord; a retry that meets the account reads as done. */
+  recordLordFirst?(lord: number, bell: number, inputHash: string, characters: string[]): Promise<string>;
 }
 
 type Exports = Partial<Omit<CityHooks, "sessionWallet" | "character">> & {
@@ -81,7 +83,7 @@ export const defaultCityHooks: CityHooks = {
     return { living: view?.living ?? null, characters: view?.characters ?? [] };
   },
 };
-for (const name of ["deleteEssence", "cureCurses", "recordTithe", "condemn", "listItemTx", "settleSale", "delist", "releaseItem", "burnItem", "ownerBurnTx", "purseLamports", "itemState"] as const) {
+for (const name of ["deleteEssence", "cureCurses", "recordTithe", "condemn", "listItemTx", "settleSale", "delist", "releaseItem", "burnItem", "ownerBurnTx", "purseLamports", "itemState", "recordLordFirst"] as const) {
   const hook = chain[name];
   if (typeof hook === "function") (defaultCityHooks as unknown as Record<string, unknown>)[name] = hook;
 }
