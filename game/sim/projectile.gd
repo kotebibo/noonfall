@@ -26,6 +26,7 @@ var kind: String = ""            # the shooter's content id, the cause if it kil
 var hit_class: String = "light"  # a monster's shot: light or heavy (hit-stun and knockback)
 var heavy: bool = false          # a delver's heavy arrow
 var opener: bool = false         # loosed from a Stonecloak: critical
+var element: String = ""         # a magic bolt's element (the caster's attuned element), else ""
 var riders: Dictionary = {}      # a skill shot's statuses by the target's role (normal, other)
 
 
@@ -40,6 +41,8 @@ static func loose(entity_id: int, d: Delver, aim: int, skill: int, pins: bool) -
 	p.range_px = int(d.weapon.get("range", 160))
 	p.skill_pct = skill
 	p.pin = pins
+	if int(d.weapon.get("type", 0)) == Combat.TYPE_MAGIC:
+		p.element = d.attuned     # the focus: magic in the attuned element (C7)
 	return p
 
 
@@ -79,4 +82,6 @@ func write_state(w: StateWriter) -> void:
 	w.i(monster)
 	w.i(damage)
 	w.i(rider_ticks)
+	w.i(Monster.DAMAGE_TYPES.find(element))
+	w.b(opener)
 	w.b(heavy)

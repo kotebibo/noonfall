@@ -74,6 +74,7 @@ var asset: String = ""
 var name: String = ""
 var race_id: String = ""
 var class_id: String = ""
+var attuned: String = ""         # the attuned element (C9): a focus bolt's element, Attuned's bonus
 var base_stats: Dictionary = {}  # the sheet's sub-stats: dealt plus trained
 var stats: Dictionary = {}       # base_stats plus every held essence's stat line
 var weapon: Dictionary = {}      # the class weapon's items.json entry
@@ -156,6 +157,7 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	d.asset = String(s["asset"])
 	d.name = String(s["name"])
 	d.race_id = String(s["race"])
+	d.attuned = String(s.get("attuned", ""))
 	d.class_id = String(s["class"])
 	d.base_stats = s["stats"]
 	d.weapon = Content.item(String(cls.get("weapon", "")))

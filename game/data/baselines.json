@@ -1,35 +1,304 @@
 {
   "vanguard_b1": {
-    "asset": "vanguard_b1", "name": "Vanguard Baseline", "race": "human", "class": "vanguard", "look": 0,
-    "level": 2, "xp": 6,
-    "stats": { "BON": 21, "CUT": 3, "END": 16, "PAIN": 10, "PR": 6, "SOUL": 10, "STR": 10, "WGT": 10 },
-    "attuned": "fire", "warded": "cold", "zone": "north",
-    "firstKills": ["goblin", "goblin_slinger", "razorhound", "yeti"],
-    "essences": [ {"slot": 0, "id": "yeti", "colour": "white", "grade": 7},
-                  {"slot": 1, "id": "goblin", "colour": "green", "grade": 9} ],
-    "items": [ {"id": "axe_shield", "count": 1}, {"id": "plain_clothes", "count": 1},
-               {"id": "torch", "count": 1}, {"id": "ration", "count": 2} ]
+    "asset": "vanguard_b1",
+    "name": "Vanguard Baseline",
+    "race": "human",
+    "class": "vanguard",
+    "look": 0,
+    "level": 2,
+    "xp": 6,
+    "stats": {
+      "BON": 21,
+      "CUT": 3,
+      "END": 16,
+      "PAIN": 10,
+      "PR": 6,
+      "SOUL": 10,
+      "STR": 10,
+      "WGT": 10
+    },
+    "attuned": "fire",
+    "warded": "cold",
+    "zone": "north",
+    "firstKills": [
+      "goblin",
+      "goblin_slinger",
+      "razorhound",
+      "yeti"
+    ],
+    "essences": [
+      {
+        "slot": 0,
+        "id": "yeti",
+        "colour": "white",
+        "grade": 7
+      },
+      {
+        "slot": 1,
+        "id": "goblin",
+        "colour": "green",
+        "grade": 9
+      }
+    ],
+    "items": [
+      {
+        "id": "axe_shield",
+        "count": 1
+      },
+      {
+        "id": "plain_clothes",
+        "count": 1
+      },
+      {
+        "id": "torch",
+        "count": 1
+      },
+      {
+        "id": "ration",
+        "count": 2
+      }
+    ]
   },
   "striker_b1": {
-    "asset": "striker_b1", "name": "Striker Baseline", "race": "human", "class": "striker", "look": 0,
-    "level": 2, "xp": 3,
-    "stats": { "AGI": 14, "BON": 16, "CUT": 10, "END": 16, "FLX": 10, "PAIN": 10, "PR": 2, "SOUL": 5, "STR": 16 },
-    "attuned": "fire", "warded": "cold", "zone": "north",
-    "firstKills": ["goblin", "goblin_slinger", "razorhound"],
-    "essences": [ {"slot": 0, "id": "razorhound", "colour": "red", "grade": 9},
-                  {"slot": 1, "id": "goblin", "colour": "green", "grade": 9} ],
-    "items": [ {"id": "twin_blades", "count": 1}, {"id": "plain_clothes", "count": 1},
-               {"id": "torch", "count": 1}, {"id": "ration", "count": 2} ]
+    "asset": "striker_b1",
+    "name": "Striker Baseline",
+    "race": "human",
+    "class": "striker",
+    "look": 0,
+    "level": 2,
+    "xp": 3,
+    "stats": {
+      "AGI": 14,
+      "BON": 16,
+      "CUT": 10,
+      "END": 16,
+      "FLX": 10,
+      "PAIN": 10,
+      "PR": 2,
+      "SOUL": 5,
+      "STR": 16
+    },
+    "attuned": "fire",
+    "warded": "cold",
+    "zone": "north",
+    "firstKills": [
+      "goblin",
+      "goblin_slinger",
+      "razorhound"
+    ],
+    "essences": [
+      {
+        "slot": 0,
+        "id": "razorhound",
+        "colour": "red",
+        "grade": 9
+      },
+      {
+        "slot": 1,
+        "id": "goblin",
+        "colour": "green",
+        "grade": 9
+      }
+    ],
+    "items": [
+      {
+        "id": "twin_blades",
+        "count": 1
+      },
+      {
+        "id": "plain_clothes",
+        "count": 1
+      },
+      {
+        "id": "torch",
+        "count": 1
+      },
+      {
+        "id": "ration",
+        "count": 2
+      }
+    ]
   },
   "ranger_b1": {
-    "asset": "ranger_b1", "name": "Ranger Baseline", "race": "human", "class": "ranger", "look": 0,
-    "level": 2, "xp": 3,
-    "stats": { "AGI": 12, "BON": 13, "COG": 10, "END": 20, "PR": 2, "SIX": 10, "SOUL": 5, "STR": 14, "VIS": 20 },
-    "attuned": "fire", "warded": "cold", "zone": "north",
-    "firstKills": ["goblin", "goblin_slinger", "razorhound"],
-    "essences": [ {"slot": 0, "id": "goblin_slinger", "colour": "grey", "grade": 9},
-                  {"slot": 1, "id": "razorhound", "colour": "red", "grade": 9} ],
-    "items": [ {"id": "bow", "count": 1}, {"id": "plain_clothes", "count": 1},
-               {"id": "torch", "count": 1}, {"id": "ration", "count": 2} ]
+    "asset": "ranger_b1",
+    "name": "Ranger Baseline",
+    "race": "human",
+    "class": "ranger",
+    "look": 0,
+    "level": 2,
+    "xp": 3,
+    "stats": {
+      "AGI": 12,
+      "BON": 13,
+      "COG": 10,
+      "END": 20,
+      "PR": 2,
+      "SIX": 10,
+      "SOUL": 5,
+      "STR": 14,
+      "VIS": 20
+    },
+    "attuned": "fire",
+    "warded": "cold",
+    "zone": "north",
+    "firstKills": [
+      "goblin",
+      "goblin_slinger",
+      "razorhound"
+    ],
+    "essences": [
+      {
+        "slot": 0,
+        "id": "goblin_slinger",
+        "colour": "grey",
+        "grade": 9
+      },
+      {
+        "slot": 1,
+        "id": "razorhound",
+        "colour": "red",
+        "grade": 9
+      }
+    ],
+    "items": [
+      {
+        "id": "bow",
+        "count": 1
+      },
+      {
+        "id": "plain_clothes",
+        "count": 1
+      },
+      {
+        "id": "torch",
+        "count": 1
+      },
+      {
+        "id": "ration",
+        "count": 2
+      }
+    ]
+  },
+  "mender_b1": {
+    "asset": "mender_b1",
+    "name": "Mender Baseline",
+    "race": "human",
+    "class": "mender",
+    "look": 0,
+    "level": 2,
+    "xp": 3,
+    "stats": {
+      "BON": 18,
+      "END": 16,
+      "FSP": 12,
+      "MEN": 6,
+      "PR": 2,
+      "RST": 10,
+      "SOUL": 6,
+      "SRG": 1,
+      "STR": 11,
+      "VIS": 12,
+      "WGT": 8
+    },
+    "attuned": "fire",
+    "warded": "cold",
+    "zone": "north",
+    "firstKills": [
+      "goblin",
+      "goblin_slinger",
+      "razorhound"
+    ],
+    "essences": [
+      {
+        "slot": 0,
+        "id": "goblin",
+        "colour": "green",
+        "grade": 9
+      },
+      {
+        "slot": 1,
+        "id": "razorhound",
+        "colour": "red",
+        "grade": 9
+      }
+    ],
+    "items": [
+      {
+        "id": "hammer",
+        "count": 1
+      },
+      {
+        "id": "plain_clothes",
+        "count": 1
+      },
+      {
+        "id": "torch",
+        "count": 1
+      },
+      {
+        "id": "ration",
+        "count": 2
+      }
+    ]
+  },
+  "caster_b1": {
+    "asset": "caster_b1",
+    "name": "Caster Baseline",
+    "race": "human",
+    "class": "caster",
+    "look": 0,
+    "level": 2,
+    "xp": 3,
+    "stats": {
+      "AGI": 8,
+      "BON": 16,
+      "END": 16,
+      "MR": 2,
+      "SEN_FIRE": 16,
+      "SOUL": 8,
+      "SRG": 1,
+      "STR": 7,
+      "VIS": 20
+    },
+    "attuned": "fire",
+    "warded": "cold",
+    "zone": "north",
+    "firstKills": [
+      "goblin",
+      "goblin_slinger",
+      "razorhound"
+    ],
+    "essences": [
+      {
+        "slot": 0,
+        "id": "goblin_slinger",
+        "colour": "grey",
+        "grade": 9
+      },
+      {
+        "slot": 1,
+        "id": "goblin",
+        "colour": "green",
+        "grade": 9
+      }
+    ],
+    "items": [
+      {
+        "id": "focus",
+        "count": 1
+      },
+      {
+        "id": "plain_clothes",
+        "count": 1
+      },
+      {
+        "id": "torch",
+        "count": 1
+      },
+      {
+        "id": "ration",
+        "count": 2
+      }
+    ]
   }
 }

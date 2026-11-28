@@ -8,6 +8,7 @@ const MIN_DAMAGE := 1
 const TYPE_SLASHING := 0
 const TYPE_BLUNT := 1
 const TYPE_PIERCING := 2
+const TYPE_MAGIC := 3            # the focus: its element is the caster's attuned element
 const TYPE_NAMES: Array[String] = ["slashing", "blunt", "piercing"]   # type 3, magic, carries an element
 
 
