@@ -29,4 +29,4 @@ Floor 2's roster (T-082 parts one and two): the Shale Wyrm's surface and dive, w
 
 Waits on: sim T-083 for Floor 2's essences, and T-085 to T-087 for chests, ground items, remains and phials (their events and the `ground` and `remains` views are handled and drawn the moment the sim emits and keeps them).
 - 2026-11-28 05:13 UTC: Dark mask, glints, torches, flares, hunger, item buttons, portal ring and descent, Floor 2 regions, star pools, bogs, wyrm and ward on the sim now on main; waits on sim T-083 and T-085 to T-087
-- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #53). The projector readability line moved to the playtest task T-141.
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #53). The projector readability line moved to the playtest task T-143.

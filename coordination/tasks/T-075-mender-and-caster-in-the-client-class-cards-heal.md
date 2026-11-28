@@ -21,4 +21,4 @@ The class step offers five classes; the HUD shows Mend's target (the nearest wou
 
 Milestone M2. Design: Classes, Party Roles.
 - 2026-11-28 03:28 UTC: Five class cards, Mend target ring, Mend and Spark effects and sounds, heals on party frames, 30 portraits and sheets checked; on chain the class gate is chain's (T-065)
-- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #44); 30 portraits and delver sheets checked by the world checks; class cards, Mend and Spark in place. The readable-heals playtest line moved to T-141; the chain's class gate is T-065 (merged in this sweep).
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #44); 30 portraits and delver sheets checked by the world checks; class cards, Mend and Spark in place. The readable-heals playtest line moved to T-143; the chain's class gate is T-065 (merged in this sweep).
