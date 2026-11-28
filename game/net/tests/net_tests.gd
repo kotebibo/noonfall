@@ -8,6 +8,9 @@ extends SceneTree
 const INPUT_HEX := "010403020105c8810a"   # tick 0x01020304, record 05 c8 81 0a
 const HASH_HEX := "021e00000079d2d2444ebb6da1"   # tick 30
 const TICK_HEX := "03070000000102030410ffff0f02"   # tick 7, two players, slot 1 substituted
+## The same tick salted and stamped (C4, C13): salt fff141ad, then absent(slot 1, 1) and
+## warden_roll(rift 1, opening 0, 80 47 26). server/test/net/protocol.test.ts checks it too.
+const STAMPED_TICK_HEX := "03070000000102030410ffff0fc2fff141ad02030201010206010000502f1a"
 const SEED_HEX := "3b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d14"
 
 var _failures: Array[String] = []
@@ -19,6 +22,7 @@ func _init() -> void:
 	for test: String in [
 		"input_frame", "hash_frame", "tick_frame", "control_messages", "start_config",
 		"bell_lobby", "bell_start_config", "client_plays_a_bell_start", "bell_floors_rebuild_the_sim_floor",
+		"stamped_tick_frame", "client_steps_stamps_and_sends_claims",
 		"client_steps_rows_in_order", "client_catches_up_eight_a_frame", "client_ignores_rows_after_the_end",
 		"client_fails_on_a_gap", "client_latches_taps", "client_reconnect_replays_from_start",
 		"client_reports_sends_and_masks", "input_lag_from_the_echo", "input_lag_ignores_what_it_cannot_tell",
@@ -194,6 +198,71 @@ func _test_client_plays_a_bell_start() -> void:
 	_eq(client.sim.bell_offset, 7200, "the sim's offset")
 	_eq(client.sim.close_tick - client.sim.bell_offset, 14400, "floor 1 closes 14,400 ticks later")
 	client.free()
+
+
+func _test_stamped_tick_frame() -> void:
+	var frame := NetProtocol.decode_tick(STAMPED_TICK_HEX.hex_decode(), 2)
+	_check(not frame.is_empty(), "a salted, stamped TICK decodes")
+	_eq(frame.get("tick"), 7, "tick")
+	_eq(frame.get("mask"), 2, "the mask keeps only the substituted slots")
+	_eq((frame.get("salt", PackedByteArray()) as PackedByteArray).hex_encode(), "fff141ad", "salt")
+	_eq((frame.get("stamps", PackedByteArray()) as PackedByteArray).hex_encode(), "030201010206010000502f1a", "stamps in order")
+	var plain := NetProtocol.decode_tick(TICK_HEX.hex_decode(), 2)
+	_eq((plain["salt"] as PackedByteArray).size(), 0, "an M1 frame has no salt")
+	_eq((plain["stamps"] as PackedByteArray).size(), 0, "nor stamps")
+	_eq(NetProtocol.step_stamps(frame["salt"], frame["stamps"]).hex_encode(), "0104fff141ad030201010206010000502f1a", "Sim.step gets the salt record first")
+	_eq(NetProtocol.step_stamps(PackedByteArray(), plain["stamps"]).size(), 0, "no stamps, no records")
+	var hexes: Array[String] = [
+		"03070000000102030410ffff0fc2fff141ad02030201010206010000502f",   # cut short
+		"03070000000102030410ffff0fc2fff141ad02030201010906010000502f1a", # unknown kind 9
+		"03070000000102030410ffff0fc2fff141ad02030301010206010000502f1a", # absent of length 3
+		"03070000000102030410ffff0fc2fff141ad02030201010206010000502f1a00", # a trailing byte
+		"03070000000102030410ffff0f42fff1",                                 # salt cut short
+		"03070000000102030410ffff0f8200",                                   # an empty stamp list
+		"03070000000102030410ffff0f22",                                     # bit 5 set
+		"03070000000102030410ffff0f820104fff141ad",                         # a salt record in the list
+	]
+	for h in hexes:
+		_check(NetProtocol.decode_tick(h.hex_decode(), 2).is_empty(), "malformed: " + h)
+	_eq(NetProtocol.claim_message("warden", 1, 0, 9031), '{"t":"claim","kind":"warden","rift":1,"opening":0,"tick":9031}', "claim")
+
+
+func _test_client_steps_stamps_and_sends_claims() -> void:
+	# A rift run: an absent stamp reaches the sim with its row; no salt is expected.
+	var client := _running_client(["vanguard", "ranger"])
+	var row := PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0])
+	var absent := PackedByteArray([NetProtocol.FRAME_TICK, 1, 0, 0, 0])
+	absent.append_array(row)
+	absent.append_array(PackedByteArray([0x80 | 0x02, 1, 3, 2, 1, 1]))
+	client._receive(absent, false)
+	client._apply_rows()
+	_eq(client.sim.tick, 1, "the stamped tick was stepped")
+	_check(client.sim.delvers[1].absent, "the absent stamp reached the sim")
+	_eq(client.sim.ignored_stamps, 0, "and was applied, not ignored")
+	# A salted frame in a run that is not salted is a broken stream.
+	var salted := PackedByteArray([NetProtocol.FRAME_TICK, 2, 0, 0, 0])
+	salted.append_array(row)
+	salted.append_array(PackedByteArray([0x40, 1, 2, 3, 4]))
+	client._receive(salted, false)
+	_eq(client.phase, LockstepClient.Phase.FAILED, "a salt in an unsalted run fails the client")
+	client.free()
+	# A salted Bell descent: a frame without its salt fails; with it the tick steps, and a
+	# claim event becomes a claim message.
+	var bell := LockstepClient.new()
+	bell._receive('{"t":"hello","room":"ABCD","slot":0}'.to_utf8_buffer(), true)
+	var start := _bell_start([_member(0, "striker")])
+	start["salted"] = true
+	bell._receive(JSON.stringify(start).to_utf8_buffer(), true)
+	_check(bell.salted, "the client knows the run is salted")
+	var with_salt := PackedByteArray([NetProtocol.FRAME_TICK, 1, 0, 0, 0, 0, 0, 0, 0, 0x40, 0xff, 0xf1, 0x41, 0xad])
+	bell._receive(with_salt, false)
+	bell._apply_rows()
+	_eq(bell.sim.tick, 1, "a salted tick steps")
+	_eq(bell.sim.ignored_stamps, 0, "the salt is not an ignored stamp in a Bell descent")
+	var without := PackedByteArray([NetProtocol.FRAME_TICK, 2, 0, 0, 0, 0, 0, 0, 0, 0])
+	bell._receive(without, false)
+	_eq(bell.phase, LockstepClient.Phase.FAILED, "a salted run's frame without a salt fails the client")
+	bell.free()
 
 
 ## The public re-build (bell_floors.gd, T-058): from the revealed seed of bell.json's Bell, the

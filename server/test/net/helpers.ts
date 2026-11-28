@@ -91,11 +91,14 @@ export class FakeClock implements Clock {
 export class FakeClient implements Conn {
   messages: ServerMessage[] = [];
   ticks: TickFrame[] = [];
+  /** Every binary frame as it arrived, for byte-for-byte comparisons. */
+  frames: Buffer[] = [];
   closed: { code: number; reason: string } | null = null;
   #players = 0;
 
   send(data: string | Uint8Array): void {
     if (typeof data !== "string") {
+      this.frames.push(Buffer.from(data));
       this.ticks.push(decodeTick(data, this.#players));
       return;
     }

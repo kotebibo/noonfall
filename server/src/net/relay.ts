@@ -14,6 +14,14 @@
 // `bell_offset`, and the run ends at the floor's close tick, `close_tick - bell_offset` ticks
 // later, on the relay's own monotonic schedule. Its seed is the entry floor's, shared by every
 // party of the Bell, and its party seed is its own (C12).
+//
+// The relay stamps server facts onto exact ticks (C13): on every tick of a salted run the TICK
+// frame carries that tick's salt (never written: the re-run derives it); a client's first
+// `claim` for a rift and opening becomes a `warden_roll` on the next tick the relay closes; and
+// a slot that crosses 90 silent ticks is stamped `absent`, then back on the tick that carries
+// its first INPUT since. Written stamps go into the TICK frame and the log's body, so every
+// client, the catch-up and the re-run step exactly the same records. The relay never checks a
+// claim against the game: a stamp the simulation refuses changes nothing but its count.
 
 import { writeFileSync } from "node:fs";
 import { randomBytes as crand } from "node:crypto";
@@ -25,10 +33,11 @@ import { riftByNumber } from "./content.ts";
 import { config } from "../config.ts";
 import { seam as currentSeam, type ChainSeam, type VoidRun } from "./descent.ts";
 import { encode, FLAG_BELL, FLAG_SALTED, FLAG_TETHERED, inputHash, MAX_TICKS, RECORD_SIZE, TICK_RATE, type NflLog } from "./nfl.ts";
+import { absentStamp, wardenRollStamp } from "./stamps.ts";
 import { decodeClientFrame, encodeMessage, encodeTick, HASH_EVERY, parseClientMessage, ProtocolError } from "./protocol.ts";
 import type { ClientMessage, Outcome, ServerMessage, StartMessage, StartParty } from "./protocol.ts";
 import { lobbyBell, lobbyPlayers, Rooms, type Player, type Room } from "./rooms.ts";
-import { floorSeed, partySeed, serverBellSeed } from "./seeds.ts";
+import { floorSeed, partySeed, salt as tickSalt, saltKey, serverBellSeed } from "./seeds.ts";
 import type { RunStore } from "./runs.ts";
 import { sheetHash, type Sheet } from "./sheets.ts";
 
@@ -116,6 +125,8 @@ export interface FinishedRun {
   reason: "over" | "abandoned";
   /** What each client said its simulation ended with. */
   claims: { slot: number; tick: number; outcome: Outcome }[];
+  /** Every warden claim the relay stamped (C13): who sent it first, the tick it saw, and the tick of its stamp. */
+  wardenClaims?: { slot: number; rift: number; opening: number; seen: number; stamped: number }[];
   /** Every state hash a client reported. */
   hashes: { slot: number; tick: number; hash: string }[];
 }
@@ -143,6 +154,8 @@ interface Slot {
   dropped: boolean;
   /** Non-null while a reconnected socket is being caught up; TICK broadcasts skip the slot and the batch timer sends the missing rows. */
   catchup: { timer: unknown } | null;
+  /** True between the tick the relay stamped this slot `absent` and the tick that carries its first INPUT since (C13). */
+  stampedAbsent: boolean;
 }
 
 interface Run {
@@ -160,6 +173,16 @@ interface Run {
   riftCooldown: number;
   tether: boolean;
   salted: boolean;
+  /** The Bell seed and the party's salt key, kept on the server (C12); absent for a rift run. */
+  bellSeed?: Buffer;
+  saltKey?: Buffer;
+  /** Written stamp records by row index, each tick's in the order the relay made them (C13). */
+  stamps: Map<number, Buffer[]>;
+  /** Stamps the relay holds for the next tick it closes: a claim's roll. */
+  pendingStamps: Buffer[];
+  /** "rift:opening" of every claim already stamped: later claims for it are ignored. */
+  claimed: Set<string>;
+  wardenClaims: NonNullable<FinishedRun["wardenClaims"]>;
   seedCommit?: string;
   maxTicks: number;
   liveTicks?: number;
@@ -340,6 +363,18 @@ export class Relay {
         this.#endIfDone(run);
         break;
       }
+      case "claim": {
+        // C4 and C13: only a Bell descent rolls by claim (a practice room or a pool attempt keeps
+        // its rolls on the loot stream), and only the first claim for a rift and opening counts.
+        const run = this.#runs.get(room);
+        if (!run || !run.bellSeed || run.room.practice) break;
+        const key = `${message.rift}:${message.opening}`;
+        if (run.claimed.has(key)) break;
+        run.claimed.add(key);
+        run.pendingStamps.push(wardenRollStamp(run.bellSeed, message.rift, message.opening, run.slots[0].player.character));
+        run.wardenClaims.push({ slot: player.slot, rift: message.rift, opening: message.opening, seen: message.tick, stamped: run.tick + 1 });
+        break;
+      }
     }
   }
 
@@ -506,7 +541,14 @@ export class Relay {
         partySeed: partySeedBytes,
         riftCooldown,
         tether: bell !== null,
-        salted: false,
+        // A Bell descent is salted (C3 flag bit 2, C12); pool attempts and practice are not in M2.
+        salted: bell !== null,
+        bellSeed: bellBytes,
+        saltKey: bellBytes ? saltKey(bellBytes, roster[0].character) : undefined,
+        stamps: new Map(),
+        pendingStamps: [],
+        claimed: new Set(),
+        wardenClaims: [],
         seedCommit,
         t0: 0,
         tick: 0,
@@ -523,6 +565,7 @@ export class Relay {
           absent: false,
           dropped: false,
           catchup: null,
+          stampedAbsent: false,
         })),
         rows: [],
         masks: [],
@@ -647,22 +690,47 @@ export class Relay {
     }, Math.max(0, this.#due(run) - this.#clock.now()));
   }
 
-  #closeTick(run: Run): void {
+  /** The salt of TICK n of a salted run (C12), or undefined. */
+  #salt(run: Run, tick: number): Buffer | undefined {
+    return run.saltKey ? tickSalt(run.saltKey, tick) : undefined;
+  }
+
+  /** The TICK frame of row index i, exactly as it was broadcast: catch-up replays it (C4, T-012). */
+  #frameOf(run: Run, i: number): Buffer {
+    return encodeTick(i + 1, run.rows[i], run.masks[i], this.#salt(run, i + 1), run.stamps.get(i));
+  }
+
+  /**
+   * Closes one tick: merges each slot's latest INPUT (or its substitute) into the row, and makes
+   * the tick's stamps: the claims' rolls first, then each slot's `absent` mark, in slot order.
+   * Shared by the live clock and the neutral fill of an abandoned descent, so both stamp alike.
+   */
+  #mergeTick(run: Run, live: boolean): { row: Buffer; mask: number } {
     run.tick += 1;
     const row = Buffer.alloc(run.slots.length * RECORD_SIZE);
+    const stamps = run.pendingStamps.splice(0);
     let mask = 0;
     run.slots.forEach((slot, index) => {
       let record: Buffer;
-      if (slot.pending) {
+      if (live && slot.pending) {
         record = slot.last = slot.pending;
         slot.pending = null;
         slot.missed = 0;
+        if (slot.stampedAbsent) {
+          slot.stampedAbsent = false;
+          stamps.push(absentStamp(index, false));
+        }
       } else {
         slot.missed += 1;
-        record = slot.missed <= REPEAT_TICKS ? slot.last : NEUTRAL;
+        record = live && slot.missed <= REPEAT_TICKS ? slot.last : NEUTRAL;
         mask |= 1 << index;
+        if (!slot.stampedAbsent && slot.missed >= ABSENT_TICKS) {
+          slot.stampedAbsent = true;
+          stamps.push(absentStamp(index, true));
+        }
       }
       record.copy(row, index * RECORD_SIZE);
+      if (!live) return;
       // Cross the 90-tick line: the slot is absent, the relay stops streaming to it.
       if (!slot.absent && slot.missed >= ABSENT_TICKS) slot.absent = true;
       // Cross the 300-tick line: force the socket closed. The slot stays reserved and dropped.
@@ -673,7 +741,13 @@ export class Relay {
     });
     run.rows.push(row);
     run.masks.push(mask);
-    const frame = encodeTick(run.tick, row, mask);
+    if (stamps.length > 0) run.stamps.set(run.tick - 1, stamps);
+    return { row, mask };
+  }
+
+  #closeTick(run: Run): void {
+    this.#mergeTick(run, true);
+    const frame = this.#frameOf(run, run.tick - 1);
     for (const slot of run.slots) {
       if (slot.catchup || slot.absent || slot.dropped) continue;
       const conn = this.#conns.get(slot.player);
@@ -727,7 +801,7 @@ export class Relay {
     }
     const target = Math.min(slot.streamedTo + CATCHUP_BATCH, run.tick);
     for (let i = slot.streamedTo; i < target; i++) {
-      conn.send(encodeTick(i + 1, run.rows[i], run.masks[i]));
+      conn.send(this.#frameOf(run, i));
     }
     slot.streamedTo = target;
     if (slot.streamedTo >= run.tick) {
@@ -746,13 +820,9 @@ export class Relay {
     if (run.room.practice || run.slots.some((slot) => this.#conns.has(slot.player))) return false;
     run.liveTicks = run.tick;
     run.elapsedMs = this.#clock.now() - run.t0;
-    const neutral = Buffer.alloc(run.slots.length * RECORD_SIZE);
-    const mask = (1 << run.slots.length) - 1;
-    while (run.tick < run.maxTicks) {
-      run.rows.push(neutral);
-      run.masks.push(mask);
-      run.tick++;
-    }
+    // The neutral fill to the end: every slot substituted, and stamped absent as it crosses 90
+    // silent ticks, as the live clock would have (C13).
+    while (run.tick < run.maxTicks) this.#mergeTick(run, false);
     this.#end(run, "abandoned");
     return true;
   }
@@ -790,6 +860,8 @@ export class Relay {
       character: slot.player.character,
       wallet: slot.player.wallet,
     }));
+    const stamps = new Map<number, Buffer>();
+    for (const [index, records] of run.stamps) stamps.set(index, Buffer.concat(records));
     const log: NflLog = {
       version: 2,
       simVersion: config.simVersion,
@@ -802,6 +874,7 @@ export class Relay {
       riftCooldown: run.riftCooldown,
       sheetHashes: sheets.map((sheet) => sheetHash(sheet)),
       rows: Buffer.concat(run.rows),
+      stamps,
     };
     const bellKeys = {
       bell: run.bell,
@@ -810,6 +883,7 @@ export class Relay {
       riftCooldown: run.riftCooldown,
       partySeed: run.partySeed?.toString("hex"),
       salted: run.salted,
+      wardenClaims: run.wardenClaims,
     };
     const nflPath = this.#store.nflPath(run.id);
     const sheetsPath = this.#store.sheetsPath(run.id);
@@ -834,7 +908,7 @@ export class Relay {
       liveTicks: run.liveTicks ?? run.tick,
       elapsedMs: run.elapsedMs ?? this.#clock.now() - run.t0,
     };
-    this.#store.update(run.id, { end: reason, rows: run.tick, inputHash: hash, ...span });
+    this.#store.update(run.id, { end: reason, rows: run.tick, inputHash: hash, ...span, ...(run.wardenClaims.length ? { wardenClaims: run.wardenClaims } : {}) });
     const claims = run.slots.flatMap((slot, index) => (slot.claim ? [{ slot: index, ...slot.claim }] : []));
     this.#onEnd({
       id: run.id,

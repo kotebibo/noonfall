@@ -5,6 +5,10 @@ class_name NetProtocol
 ##   0x01 INPUT  client -> server  [01][tick u32 LE][4 bytes C2]                    9 bytes
 ##   0x02 HASH   client -> server  [02][tick u32 LE][first 8 bytes of state hash]  13 bytes
 ##   0x03 TICK   server -> client  [03][tick u32 LE][players * 4 bytes][mask u8]   6 + 4 * players bytes
+##                                 then [salt 4 bytes] if mask bit 6, then [n u8][n stamp records] if bit 7
+##
+## Mask bits 0 to 4 are the substituted slots and bit 5 is zero, so a frame with bits 5 to 7
+## clear is the M1 frame (C4 and C13 as amended for M2).
 ##
 ## Ticks count from 1: tick N is the Nth row the relay closed, and a simulation that has applied
 ## it has `tick == N`. HASH and `over` speak of the state after N rows.
@@ -21,6 +25,11 @@ const HASH_FRAME_SIZE := 13
 const HASH_PREFIX := 8
 ## A client reports its state hash every this many ticks, and on the last tick.
 const HASH_EVERY := 30
+const MASK_SUBSTITUTED := 0x1f
+const MASK_SALT := 0x40
+const MASK_STAMPS := 0x80
+## The stamp kinds a TICK frame's list may carry, and their payload sizes (C13); the salt has its own field.
+const FRAME_STAMPS := {2: 6, 3: 2}
 
 
 static func encode_input(tick: int, record: PackedByteArray) -> PackedByteArray:
@@ -36,19 +45,53 @@ static func encode_hash(tick: int, state_hash: PackedByteArray) -> PackedByteArr
 
 
 ## Reads a TICK frame for a run of `players` slots: {"tick": int, "row": PackedByteArray,
-## "mask": int}, or {} when the frame is not a valid TICK for that party.
+## "mask": int (the substituted slots), "salt": PackedByteArray (4 bytes, or empty), "stamps":
+## PackedByteArray (the written stamp records, concatenated)}, or {} when the frame is not a
+## valid TICK for that party: an unknown stamp kind or a wrong length is a malformed frame (C13).
 static func decode_tick(data: PackedByteArray, players: int) -> Dictionary:
 	var size := players * SimInput.SIZE
-	if data.size() != 6 + size or data[0] != FRAME_TICK:
+	if data.size() < 6 + size or data[0] != FRAME_TICK:
 		return {}
 	var row := data.slice(5, 5 + size)
 	for slot in players:
 		if not SimInput.valid(row, slot * SimInput.SIZE):
 			return {}
-	var mask := data[5 + size]
-	if mask >> players != 0:
+	var full := data[5 + size]
+	var mask := full & MASK_SUBSTITUTED
+	if mask >> players != 0 or full & 0x20 != 0:
 		return {}
-	return {"tick": data.decode_u32(1), "row": row, "mask": mask}
+	var at := 6 + size
+	var salt := PackedByteArray()
+	if full & MASK_SALT:
+		if data.size() < at + 4:
+			return {}
+		salt = data.slice(at, at + 4)
+		at += 4
+	var stamps := PackedByteArray()
+	if full & MASK_STAMPS:
+		if data.size() < at + 1 or data[at] == 0:
+			return {}
+		var n := data[at]
+		at += 1
+		var first := at
+		for _k in n:
+			if data.size() < at + 2 or int(FRAME_STAMPS.get(data[at], -1)) != data[at + 1] or data.size() < at + 2 + data[at + 1]:
+				return {}
+			at += 2 + data[at + 1]
+		stamps = data.slice(first, at)
+	if at != data.size():
+		return {}
+	return {"tick": data.decode_u32(1), "row": row, "mask": mask, "salt": salt, "stamps": stamps}
+
+
+## What Sim.step takes for a tick (C1, C13 rule 5): the salt record first, then the written ones.
+static func step_stamps(salt: PackedByteArray, written: PackedByteArray) -> PackedByteArray:
+	var out := PackedByteArray()
+	if salt.size() == 4:
+		out.append_array(PackedByteArray([Sim.STAMP_SALT, 4]))
+		out.append_array(salt)
+	out.append_array(written)
+	return out
 
 
 static func ready_message(value: bool) -> String:
@@ -61,6 +104,12 @@ static func start_message() -> String:
 
 static func over_message(tick: int, outcome: String) -> String:
 	return _json({"t": "over", "tick": tick, "outcome": outcome})
+
+
+## The C4 `claim` a client sends when its simulation emits the C1 `claim` event: the warden of an
+## open rift died in this copy. `tick` is the tick it saw; the relay only logs it.
+static func claim_message(kind: String, rift: int, opening: int, tick: int) -> String:
+	return _json({"t": "claim", "kind": kind, "rift": rift, "opening": opening, "tick": tick})
 
 
 ## A control message from the relay, or {} when the text is not a JSON object with a type.
