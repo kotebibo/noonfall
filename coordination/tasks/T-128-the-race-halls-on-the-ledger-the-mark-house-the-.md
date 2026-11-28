@@ -2,9 +2,9 @@
 id: T-128
 title: "The race halls on the ledger: the mark-house, the pact-ring and the brood-house checking level and Bells, the Last Gift desk, and the temple's lift"
 lane: net
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "alex+codex"
+claimed: 2026-11-28 19:46 UTC
 touches: [server/src/city/, server/test/city/]
 depends: [T-112, T-088, T-091]
 ---
@@ -21,3 +21,7 @@ Meets C15 M4 and C14 M4. GET race and POST race/mark, race/pact, race/feed and r
 ## Notes
 
 Milestone M4. Design: Barbarians, Beastfolk, Dragonkin, City Facilities, Dunmarrow, C20. Owner: race-hall prices are shard sinks to accept in Sinks and Faucets (T-112).
+
+T-128 interpretation: the C5 view does not identify whether deal-derived blood has an account. Absent blood or explicit account:false means missing; another blood object is treated as an account until the chain exposes a flag. The view's gift identifies slot 0 as gifted. Name confirmation is exact. Existing onCharacterDied preserves every supplied cause and settles it in the city, including 65283.
+The lift is generic over marks.json: its number and lift price come from the catalogue. Until chain T-130 supplies the view, absent blood or account:false is treated as a missing Bloodline account.
+- 2026-11-28 19:55 UTC: Built by codex, reviewed by claude: race halls, Last Gift desk, generic mark lift; every refusal, price, reversal, missing hook and replay tested; 424 server tests pass. Bloodline-account presence read from the view pending chain T-130.

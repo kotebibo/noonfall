@@ -11,6 +11,22 @@ import * as chainHooks from "../chain/hooks.ts";
 import { seam } from "../net/descent.ts";
 import { CityError } from "./errors.ts";
 
+/** The C5 M4 bloodline view; account is false when the account has not been opened. */
+export interface Blood {
+  marks?: number;
+  branch?: string;
+  raw?: number;
+  rawTicks?: number;
+  clan?: string;
+  called?: boolean;
+  pact?: string;
+  beast?: number;
+  beastBells?: number;
+  heart?: string;
+  words?: string[];
+  account?: boolean;
+}
+
 /** The parts of the C5 character view the city reads. Fields the chain does not send yet read as 0. */
 export interface CityCharacter {
   asset: string;
@@ -21,6 +37,10 @@ export interface CityCharacter {
   name?: string;
   level?: number;
   essences?: { slot: number; id: string; colour?: string; grade: number; rated?: number }[];
+  blood?: Blood;
+  rites?: string[];
+  marks?: string[];
+  gift?: { id: string; colour?: string } | null;
   bellsEntered?: number;
   curses?: number;
   deletions?: number;
@@ -56,6 +76,9 @@ export interface CityHooks {
   /** Who owns an item asset now and whether its listing account is still open (market recovery, C17). */
   itemState?(asset: string): Promise<{ owner: string; listed: boolean } | null>;
   /** C5 M4 (T-134): record_lord_first for the world's first writ kill of a lord; a retry that meets the account reads as done. */
+  writeBloodline?(asset: string, op: number, arg: number, key: string): Promise<string>;
+  liftMark?(asset: string, mark: number, key: string): Promise<string>;
+  lastGiftTx?(owner: string, asset: string, slot: number): Promise<string>;
   recordLordFirst?(lord: number, bell: number, inputHash: string, characters: string[]): Promise<string>;
 }
 
@@ -83,7 +106,7 @@ export const defaultCityHooks: CityHooks = {
     return { living: view?.living ?? null, characters: view?.characters ?? [] };
   },
 };
-for (const name of ["deleteEssence", "cureCurses", "recordTithe", "condemn", "listItemTx", "settleSale", "delist", "releaseItem", "burnItem", "ownerBurnTx", "purseLamports", "itemState", "recordLordFirst"] as const) {
+for (const name of ["deleteEssence", "cureCurses", "recordTithe", "condemn", "listItemTx", "settleSale", "delist", "releaseItem", "burnItem", "ownerBurnTx", "purseLamports", "itemState", "recordLordFirst", "writeBloodline", "liftMark", "lastGiftTx"] as const) {
   const hook = chain[name];
   if (typeof hook === "function") (defaultCityHooks as unknown as Record<string, unknown>)[name] = hook;
 }

@@ -21,3 +21,4 @@ Newest at the bottom. Only the net lane writes here.
 - 2026-11-28 05:10 UTC [Konstantine+claude (loan for Alex)] M3 on loan for Alex: T-088 to T-094 in review (PR #51 merged, PR #52 open); city in server/src/city/; waits on sim T-084 to T-086 and chain hook exports
 - 2026-11-28 18:55 UTC [Konstantine+claude (loan for Alex)] T-127 done on net/M4-alex-loan: the lord calendar, writs, lord_wake stamps with writ bytes, the chief's claim, seized trophies and recordLordFirst. T-128 and T-129 not started (still open). Local gate: server 421/421, sim 2184 checks ALL SIM TESTS PASSED, city live 577 checks.
 - 2026-11-28 19:36 UTC [net] T-129 built (codex) and reviewed (claude) on net/T-129-stele-ladder: offering goods, Stele opening check, practice seeds, free ladder; 410 server tests pass; in review.
+- 2026-11-28 19:55 UTC [net] T-128 built (codex) and reviewed (claude) on net/T-128-race-halls: race halls, Last Gift desk, temple lift; 424 server tests pass; in review.
