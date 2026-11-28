@@ -1899,5 +1899,250 @@
       }
     },
     "traits": []
+  },
+  "ser_halrec": {
+    "number": 26,
+    "name": "Ser Halrec the Forsworn",
+    "grade": 8,
+    "family": "undead",
+    "without": [
+      "undead_core"
+    ],
+    "essence": "ossuary_knight_warden",
+    "behaviour": "warden",
+    "hp": 3300,
+    "pr": 0,
+    "mr": 0,
+    "speed": 60,
+    "radius": 16,
+    "hall": {
+      "x": 32,
+      "y": 16,
+      "w": 448,
+      "h": 320,
+      "centre": [
+        224,
+        160
+      ]
+    },
+    "phases": [
+      {
+        "from_pct": 100,
+        "cycle": 450,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 30,
+            "do": "oathblade_cut"
+          },
+          {
+            "at": 90,
+            "do": "perjury_lunge"
+          },
+          {
+            "at": 180,
+            "do": "oath_1"
+          },
+          {
+            "at": 390,
+            "do": "oathblade_cut"
+          },
+          {
+            "at": 430,
+            "do": "stalk"
+          }
+        ]
+      },
+      {
+        "from_pct": 65,
+        "cycle": 480,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 30,
+            "do": "oathblade_cut"
+          },
+          {
+            "at": 90,
+            "do": "shackle_ring"
+          },
+          {
+            "at": 150,
+            "do": "perjury_lunge"
+          },
+          {
+            "at": 210,
+            "do": "oath_2"
+          },
+          {
+            "at": 420,
+            "do": "oathblade_cut"
+          }
+        ]
+      },
+      {
+        "from_pct": 30,
+        "cycle": 510,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "perjury_lunge"
+          },
+          {
+            "at": 70,
+            "do": "shackle_ring"
+          },
+          {
+            "at": 130,
+            "do": "oath_3"
+          },
+          {
+            "at": 340,
+            "do": "oathblade_cut"
+          },
+          {
+            "at": 400,
+            "do": "oathblade_cut"
+          },
+          {
+            "at": 460,
+            "do": "stalk"
+          }
+        ]
+      }
+    ],
+    "roar": {
+      "ticks": 45
+    },
+    "moves": {
+      "oathblade_cut": {
+        "kind": "cone",
+        "hit": "heavy",
+        "telegraph": 18,
+        "recovery": 20,
+        "range": 64,
+        "arc": 32,
+        "damage": 52,
+        "type": "slashing",
+        "target": "nearest"
+      },
+      "perjury_lunge": {
+        "kind": "charge",
+        "hit": "heavy",
+        "telegraph": 30,
+        "speed": 8,
+        "width": 32,
+        "reach": 20,
+        "length": 160,
+        "track": 12,
+        "damage": 52,
+        "type": "piercing",
+        "knockback": 24,
+        "target": "farthest"
+      },
+      "shackle_ring": {
+        "kind": "ring",
+        "hit": "heavy",
+        "telegraph": 24,
+        "inner": 40,
+        "outer": 104,
+        "damage": 52,
+        "type": "blunt"
+      },
+      "oath_1": {
+        "kind": "oath",
+        "hit": "heavy",
+        "telegraph": 120,
+        "stride": 30,
+        "to": [
+          224,
+          176
+        ],
+        "altar": [
+          224,
+          24
+        ],
+        "channel": 90,
+        "window": [
+          60,
+          89
+        ],
+        "points": 2,
+        "hits": 3,
+        "every": 6,
+        "damage": 16,
+        "type": "dark",
+        "stacks": 3
+      },
+      "oath_2": {
+        "kind": "oath",
+        "hit": "heavy",
+        "telegraph": 120,
+        "stride": 30,
+        "to": [
+          224,
+          176
+        ],
+        "altar": [
+          224,
+          24
+        ],
+        "channel": 90,
+        "window": [
+          66,
+          89
+        ],
+        "points": 2,
+        "hits": 3,
+        "every": 6,
+        "damage": 16,
+        "type": "dark",
+        "stacks": 3
+      },
+      "oath_3": {
+        "kind": "oath",
+        "hit": "heavy",
+        "telegraph": 120,
+        "stride": 30,
+        "to": [
+          224,
+          176
+        ],
+        "altar": [
+          224,
+          24
+        ],
+        "channel": 90,
+        "window": [
+          42,
+          89
+        ],
+        "points": 4,
+        "hits": 3,
+        "every": 6,
+        "damage": 16,
+        "type": "dark",
+        "stacks": 3
+      },
+      "stalk": {
+        "kind": "stalk",
+        "target": "threat"
+      }
+    },
+    "loot": {
+      "essence": 33,
+      "relic": {
+        "chance": 33
+      },
+      "riftkey": 66
+    },
+    "archetype": "warden",
+    "traits": []
   }
 }
