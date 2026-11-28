@@ -16,6 +16,23 @@ signal exited()
 
 enum Mode { HOST, JOIN }
 enum Stake { PRACTICE, DESCENT, POOL }
+enum Kind { BELL, SOLO, RIFT }
+
+const KIND_WORDS: Array[String] = ["Bell party", "Solo descent", "Rift room"]
+const KIND_TIPS: Array[String] = [
+	"A party post for the next Bell: up to five delvers, started together when the gate opens",
+	"Descend the Bell alone: nobody joins and it is not on the board",
+	"A room for one rift: practice, a sealed descent or a pool",
+]
+## What the writ route's refusals mean (C15 M4).
+const WRIT_WORDS := {
+	"not_awake": "That lord does not wake on this room's Bell.",
+	"tether": "Buy the Tether first: an untethered party of two or more cannot file a writ.",
+	"started": "The run has started: writs are filed before the gate.",
+	"filed": "This room already holds that writ.",
+	"not_owner": "Only the room's leader files a writ.",
+	"unknown": "The Guild posts no such lord.",
+}
 
 ## Where a desktop build keeps the room it is playing, so a closed window can rejoin its run.
 const ROOM_FILE := "user://room.json"
@@ -63,6 +80,23 @@ var _pool_view_button: Button
 var _pool_view: Control
 var _wallet_button: Button
 var _bell_panel: BellPanel
+var _face: TextureRect
+var _kind_row: HBoxContainer
+var _kind_buttons: Array[Button] = []
+var _join_button: Button
+var _board_box: VBoxContainer
+var _room_line: Label
+var _lords_box: VBoxContainer
+## The way down this lobby makes rooms for: a party post for the Bell (C4 M2), a solo descent of
+## the Bell, or a rift room (practice, a descent or a pool).
+var _kind: Kind = Kind.BELL
+## GET /api/rooms/:code (C5): the room's Bell, its Tether and its writs (C4 M4), read again on
+## every lobby frame, since the relay client keeps only the players.
+var _room_view: Dictionary = {}
+## GET /api/lords (C15 M4): the Guild's posted schedule.
+var _lords: Array = []
+var _board_bell: int = -1
+var _filing: bool = false
 
 
 func configure(mode: Mode) -> void:
@@ -132,6 +166,7 @@ func _ready() -> void:
 	_show_entry()
 	_refresh_wallet_label()
 	_refresh_version_label()
+	_load_lords()
 	if _is_signed_in():
 		await _refresh_character()
 
@@ -141,159 +176,241 @@ func _ready() -> void:
 func _build_ui() -> void:
 	_layer = CanvasLayer.new()
 	add_child(_layer)
+	var dim := ColorRect.new()
+	dim.color = UiKit.INK
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_layer.add_child(dim)
+	var panel := UiKit.panel("ui/lobby_panel", 10)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 12
+	panel.offset_top = 8
+	panel.offset_right = -12
+	panel.offset_bottom = -8
+	_layer.add_child(panel)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 5)
+	panel.add_child(page)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	page.add_child(head)
+	head.add_child(UiKit.label("THE PARTY BOARD", UiKit.LANTERN, false, 2))
+	_version_label = UiKit.label("", UiKit.STEEL, true)
+	_version_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_version_label.size_flags_vertical = Control.SIZE_SHRINK_END
+	head.add_child(_version_label)
+
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(body)
 	var scroll := ScrollContainer.new()
-	_layer.add_child(scroll)
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
-	var centre := CenterContainer.new()
-	scroll.add_child(centre)
-	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	centre.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var root := VBoxContainer.new()
-	centre.add_child(root)
-	root.custom_minimum_size = Vector2(360, 0)
-	root.add_theme_constant_override("separation", 6)
+	body.add_child(scroll)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 4)
+	scroll.add_child(left)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(236, 0)
+	right.add_theme_constant_override("separation", 5)
+	body.add_child(right)
 
-	var title := Label.new()
-	title.text = "ONLINE LOBBY"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 24)
-	root.add_child(title)
-
-	_bell_panel = BellPanel.new()
-	root.add_child(_bell_panel)
-
-	_version_label = Label.new()
-	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_version_label.add_theme_font_size_override("font_size", 9)
-	_version_label.modulate = Color(0.7, 0.7, 0.7)
-	root.add_child(_version_label)
-
-	_wallet_label = Label.new()
-	_wallet_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_wallet_label.add_theme_font_size_override("font_size", 10)
-	root.add_child(_wallet_label)
-
-	_character_label = Label.new()
-	_character_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_character_label.add_theme_font_size_override("font_size", 11)
-	root.add_child(_character_label)
-
+	# ---- you: the character this wallet brings (C4 rows carry race, class and level)
+	var me := PanelContainer.new()
+	me.theme_type_variation = "Row"
+	left.add_child(me)
+	var me_row := HBoxContainer.new()
+	me_row.add_theme_constant_override("separation", 6)
+	me.add_child(me_row)
+	_face = TextureRect.new()
+	_face.custom_minimum_size = Vector2(22, 22)
+	_face.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	me_row.add_child(_face)
+	var me_col := VBoxContainer.new()
+	me_col.add_theme_constant_override("separation", 1)
+	me_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	me_row.add_child(me_col)
+	_character_label = UiKit.label("", UiKit.WHITE)
+	me_col.add_child(_character_label)
+	_wallet_label = UiKit.label("", UiKit.ICE, true)
+	me_col.add_child(_wallet_label)
 	_wallet_button = Button.new()
 	_wallet_button.text = "Sign in with wallet"
 	_wallet_button.pressed.connect(_on_wallet_button_pressed)
-	root.add_child(_wallet_button)
+	_wallet_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	me_row.add_child(_wallet_button)
 
+	# ---- the way down: a party post for the Bell, a solo descent, or a rift room
+	_kind_row = HBoxContainer.new()
+	_kind_row.add_theme_constant_override("separation", 2)
+	left.add_child(_kind_row)
+	for k in KIND_WORDS.size():
+		var b := Button.new()
+		b.text = KIND_WORDS[k]
+		b.toggle_mode = true
+		b.tooltip_text = KIND_TIPS[k]
+		b.pressed.connect(_set_kind.bind(k))
+		_kind_row.add_child(b)
+		_kind_buttons.append(b)
+	var pick := HBoxContainer.new()
+	pick.add_theme_constant_override("separation", 2)
+	left.add_child(pick)
 	_rift_button = Button.new()
 	_rift_button.pressed.connect(_cycle_rift)
-	root.add_child(_rift_button)
-
+	pick.add_child(_rift_button)
 	_stake_button = Button.new()
 	_stake_button.pressed.connect(_cycle_stake)
-	root.add_child(_stake_button)
-
+	pick.add_child(_stake_button)
 	_pool_button = Button.new()
 	_pool_button.pressed.connect(_cycle_pool)
-	root.add_child(_pool_button)
-
-	_code_input = LineEdit.new()
-	_code_input.placeholder_text = "ROOM CODE (4 letters)"
-	_code_input.max_length = 4
-	root.add_child(_code_input)
-
+	pick.add_child(_pool_button)
+	var act := HBoxContainer.new()
+	act.add_theme_constant_override("separation", 4)
+	left.add_child(act)
 	_action_button = Button.new()
-	_action_button.pressed.connect(_on_action_pressed)
-	root.add_child(_action_button)
+	_action_button.pressed.connect(func() -> void:
+		_mode = Mode.HOST
+		_on_action_pressed())
+	act.add_child(_action_button)
+	_code_input = LineEdit.new()
+	_code_input.placeholder_text = "ROOM CODE"
+	_code_input.max_length = 4
+	_code_input.custom_minimum_size = Vector2(70, 0)
+	act.add_child(_code_input)
+	_join_button = Button.new()
+	_join_button.text = "Join by code"
+	_join_button.pressed.connect(func() -> void:
+		_mode = Mode.JOIN
+		_on_action_pressed())
+	act.add_child(_join_button)
 
-	_code_label = Label.new()
-	_code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_code_label.add_theme_font_size_override("font_size", 20)
-	root.add_child(_code_label)
+	# ---- the open posts for the Bell (C5 GET /api/bells/:id/parties)
+	_board_box = VBoxContainer.new()
+	_board_box.add_theme_constant_override("separation", 2)
+	left.add_child(_board_box)
 
+	# ---- the room: its code, the members' cards, the Tether, ready and start
+	_code_label = UiKit.label("", UiKit.WHITE, false, 2)
+	left.add_child(_code_label)
+	_room_line = UiKit.label("", UiKit.ICE, true)
+	_room_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left.add_child(_room_line)
 	_cards_box = VBoxContainer.new()
-	_cards_box.add_theme_constant_override("separation", 3)
-	root.add_child(_cards_box)
-
+	_cards_box.add_theme_constant_override("separation", 2)
+	left.add_child(_cards_box)
 	# The Tether (C4 M3, C15, T-105): bought by the leader at the Guild desk, 1,500 for the party.
 	_tether_row = HBoxContainer.new()
-	_tether_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_tether_row.add_theme_constant_override("separation", 6)
-	root.add_child(_tether_row)
-	_tether_label = Label.new()
-	_tether_label.add_theme_font_size_override("font_size", 11)
+	left.add_child(_tether_row)
+	_tether_row.add_child(UiKit.icon("icons/scroll_tether", 16))
+	_tether_label = UiKit.label("", UiKit.RIME, true)
+	_tether_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tether_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_tether_row.add_child(_tether_label)
 	_tether_button = Button.new()
 	_tether_button.text = "Buy the Tether (1,500)"
 	_tether_button.pressed.connect(_buy_tether)
 	_tether_row.add_child(_tether_button)
-
+	var go := HBoxContainer.new()
+	go.add_theme_constant_override("separation", 4)
+	left.add_child(go)
 	_ready_button = Button.new()
 	_ready_button.text = "Ready"
 	_ready_button.toggle_mode = true
 	_ready_button.toggled.connect(_on_ready_toggled)
-	root.add_child(_ready_button)
-
+	go.add_child(_ready_button)
 	_start_button = Button.new()
-	_start_button.text = "Start run (host)"
+	_start_button.text = "Start the run (leader)"
 	_start_button.pressed.connect(func() -> void:
 		if _client != null:
 			_client.start_run())
-	root.add_child(_start_button)
+	go.add_child(_start_button)
 
-	_refusal_label = Label.new()
-	_refusal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_refusal_label.add_theme_font_size_override("font_size", 11)
-	_refusal_label.modulate = Color(1.0, 0.55, 0.55)
-	root.add_child(_refusal_label)
-
-	_status_label = Label.new()
-	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_label.add_theme_font_size_override("font_size", 10)
-	root.add_child(_status_label)
-
+	# ---- the right: the Bell, the floor lords and their writs, what the server said
+	_bell_panel = BellPanel.new()
+	right.add_child(_bell_panel)
+	var lords := PanelContainer.new()
+	lords.theme_type_variation = "Inset"
+	right.add_child(lords)
+	_lords_box = VBoxContainer.new()
+	_lords_box.add_theme_constant_override("separation", 2)
+	lords.add_child(_lords_box)
+	_refusal_label = UiKit.label("", UiKit.SIGNAL, true)
+	right.add_child(_refusal_label)
+	_status_label = UiKit.label("", UiKit.ICE, true)
+	right.add_child(_status_label)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(spacer)
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	foot.add_theme_constant_override("separation", 4)
+	right.add_child(foot)
 	_pool_view_button = Button.new()
 	_pool_view_button.text = "Pools and standings"
 	_pool_view_button.pressed.connect(_open_pool_view.bind(""))
-	root.add_child(_pool_view_button)
+	foot.add_child(_pool_view_button)
 	var back := Button.new()
-	back.text = "Back to menu"
+	back.text = "Back"
 	back.pressed.connect(_on_back_pressed)
-	root.add_child(back)
-	# Messages wrap inside the column instead of widening it past the screen.
+	foot.add_child(back)
+	# Messages wrap inside their column instead of widening it past the screen.
 	for l: Label in [_wallet_label, _character_label, _refusal_label, _status_label]:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = 360
+	for l: Label in [_refusal_label, _status_label]:
+		l.custom_minimum_size.x = 230
 
 
 func _show_entry() -> void:
-	_code_input.visible = _mode == Mode.JOIN
-	_rift_button.visible = _mode == Mode.HOST
-	_stake_button.visible = _mode == Mode.HOST
-	_pool_button.visible = _mode == Mode.HOST and _stake == Stake.POOL
 	_set_lobby_controls_visible(false)
 	_code_label.text = ""
+	_room_line.text = ""
 	_refusal_label.text = ""
+	_set_kind(_kind)
+
+
+## The way down (Bell party, solo descent or rift room): its pickers and its action.
+func _set_kind(k: int) -> void:
+	_kind = k as Kind
+	for i in _kind_buttons.size():
+		_kind_buttons[i].set_pressed_no_signal(i == k)
+	var in_room := _client != null
+	_rift_button.visible = not in_room and _kind == Kind.RIFT
+	_stake_button.visible = not in_room and _kind == Kind.RIFT
+	_pool_button.visible = not in_room and _kind == Kind.RIFT and _stake == Stake.POOL
 	_refresh_rift_button()
 	_refresh_stake_button()
 	_refresh_pool_button()
 	_refresh_action_button()
+	_load_board()
 
 
 func _set_lobby_controls_visible(in_lobby: bool) -> void:
 	_cards_box.visible = in_lobby
 	_tether_row.visible = in_lobby
 	_ready_button.visible = in_lobby
-	_start_button.visible = in_lobby and _is_host()
+	_start_button.visible = in_lobby and _is_host() and not _bell_room()
+	_kind_row.visible = not in_lobby
+	_action_button.visible = not in_lobby
+	_code_input.visible = not in_lobby
+	_join_button.visible = not in_lobby
+	_board_box.visible = not in_lobby
+	_wallet_button.visible = not in_lobby
 	if in_lobby:
 		_rift_button.visible = false
 		_stake_button.visible = false
 		_pool_button.visible = false
-		_code_input.visible = false
-		_action_button.visible = false
-		_wallet_button.visible = false
-	else:
-		_action_button.visible = true
-		_wallet_button.visible = true
+
+
+## True for a party post or a solo descent of a Bell (C4 `bell`), false for a rift room.
+func _bell_room() -> bool:
+	if _client != null and _client.room_bell >= 0:
+		return true
+	return _room_view.get("bell") is float or _room_view.get("bell") is int
 
 
 # ---------- Wallet and character --------------------------------------------------------
@@ -341,22 +458,25 @@ func _refresh_character() -> void:
 
 func _refresh_character_label() -> void:
 	if _character.is_empty():
-		_character_label.text = "No living character: roll one on the character screen."
-		_character_label.modulate = Color(1.0, 0.55, 0.55)
+		_character_label.text = "NO LIVING CHARACTER: ROLL ONE ON THE CHARACTER SCREEN."
+		_character_label.add_theme_color_override("font_color", UiKit.SIGNAL)
+		_face.texture = null
 		return
 	var race_s := str(_character.get("race", "?"))
 	var class_s := str(_character.get("class", "?"))
 	var level := int(_character.get("level", 1))
 	var cname := str(_character.get("name", "Delver"))
-	_character_label.text = "%s · %s %s · lvl %d" % [cname, race_s.capitalize(), class_s.capitalize(), level]
-	_character_label.modulate = Color(0.85, 0.95, 0.85)
+	_character_label.text = "%s  /  %s %s  /  LV %d" % [cname.to_upper(), String(Content.race(race_s).get("name", race_s.capitalize())).to_upper(),
+			String(Content.class_def(class_s).get("name", class_s.capitalize())).to_upper(), level]
+	_character_label.add_theme_color_override("font_color", UiKit.WHITE)
+	_face.texture = UiKit.face(race_s, class_s, int(_character.get("look", 0)))
 
 
 func _refresh_wallet_label() -> void:
 	if Characters.is_mock():
 		# The server has no character routes (or no wallet is here): rooms need an on-chain character.
 		_wallet_label.text = "OFFLINE MOCK (%s): online rooms need the chain's character routes." % Characters.mock_reason
-		_wallet_label.modulate = UiKit.LANTERN
+		_wallet_label.add_theme_color_override("font_color", UiKit.LANTERN)
 		_wallet_button.disabled = true
 		_wallet_button.text = "No character routes on this server"
 		return
@@ -475,13 +595,17 @@ func _cycle_pool() -> void:
 
 
 func _refresh_action_button() -> void:
-	var enabled := not Characters.is_mock() and Wallet.is_available() and Wallet.is_connected_to_wallet() and _is_signed_in() and not _character.is_empty() and not _busy
-	if _mode == Mode.HOST:
-		_action_button.text = "Create and stake" if _stake == Stake.POOL else "Create room"
-		enabled = enabled and not _rifts.is_empty() and (_stake != Stake.POOL or not _pools.is_empty())
-	else:
-		_action_button.text = "Join room"
+	var enabled := not Characters.is_mock() and Wallet.is_connected_to_wallet() and _is_signed_in() and not _character.is_empty() and not _busy
+	match _kind:
+		Kind.BELL:
+			_action_button.text = "Post a party for the Bell"
+		Kind.SOLO:
+			_action_button.text = "Descend alone at the Bell"
+		_:
+			_action_button.text = "Create and stake" if _stake == Stake.POOL else "Create the room"
+			enabled = enabled and not _rifts.is_empty() and (_stake != Stake.POOL or not _pools.is_empty())
 	_action_button.disabled = not enabled
+	_join_button.disabled = not (not Characters.is_mock() and Wallet.is_connected_to_wallet() and _is_signed_in() and not _character.is_empty() and not _busy)
 
 
 # ---------- Room create / join ----------------------------------------------------------
@@ -511,6 +635,9 @@ func _create_room() -> void:
 		"character": str(_character.get("asset", "")),
 		"practice": practice,
 	}
+	if _kind != Kind.RIFT:
+		# C4 M2: a party post for the open Bell or the next; solo descends alone (C5 M2).
+		body = {"bell": _bell_panel.next_bell(), "character": str(_character.get("asset", "")), "solo": _kind == Kind.SOLO}
 	var res := await _bearer_post("/api/rooms", body)
 	if not _handle_response_or_refusal(res):
 		return
@@ -521,7 +648,7 @@ func _create_room() -> void:
 		_status_label.text = "Server did not return a room."
 		return
 	_open_client(code, token)
-	if _stake == Stake.POOL:
+	if _kind == Kind.RIFT and _stake == Stake.POOL:
 		_open_pool_view(str(_pools[_pool_index]["id"]))
 
 
@@ -557,8 +684,8 @@ func _close_pool_view() -> void:
 	_layer.show()
 
 
-func _join_room() -> void:
-	var code := _code_input.text.strip_edges().to_upper()
+func _join_room(given: String = "") -> void:
+	var code := given if not given.is_empty() else _code_input.text.strip_edges().to_upper()
 	if code.length() != 4:
 		_status_label.text = "Room codes are four letters."
 		return
@@ -596,37 +723,40 @@ func _open_client(code: String, token: String) -> void:
 	if _client.has_signal("refused"):
 		_client.connect("refused", Callable(self, "_on_refused"))
 	_client.open(code, token)
-	_code_label.text = "Room " + code
-	_status_label.text = "Opening relay..."
+	_code_label.text = "ROOM " + code
+	_status_label.text = "Opening the relay..."
 	_set_lobby_controls_visible(true)
+	_set_kind(_kind)
 
 
 func _on_joined(room_code: String, slot: int) -> void:
-	_code_label.text = "Room %s · slot %d" % [room_code, slot]
-	_status_label.text = "In lobby."
+	_code_label.text = "ROOM %s" % room_code
+	_status_label.text = "In the room as member %d." % (slot + 1)
 
 
 func _on_lobby_changed(players: Array[Dictionary], host: int) -> void:
 	_host_slot = host
 	_refusal_label.text = ""
 	_redraw_cards(players)
-	_start_button.visible = _is_host()
+	_start_button.visible = _is_host() and not _bell_room()
 	_show_tether(players.size())
+	_load_room_view()
 
 
 ## The room's Tether: the relay's lobby frame carries `tether` (C4 M3), read from the client
 ## once it keeps it (net); until then the purchase this screen made is what it shows.
 func _show_tether(members: int) -> void:
-	var tethered := _tether_bought
+	var tethered := _tether_bought or CityService.truthy(_room_view.get("tether"))
 	if _client != null and _client.get("tether") is bool:
-		tethered = bool(_client.get("tether"))
+		tethered = tethered or bool(_client.get("tether"))
 	if members <= 1:
-		_tether_label.text = "Solo: no Tether needed"
+		_tether_label.text = "SOLO: ALWAYS TETHERED, NO TETHER TO BUY"
+		_tether_label.add_theme_color_override("font_color", UiKit.ICE)
 		_tether_button.visible = false
 		return
 	var share := 1500 / members
-	_tether_label.text = "Tethered: the party starts together" if tethered else "Untethered: %s each to start together" % CityItems.shards(share)
-	_tether_label.modulate = Color(0.61, 0.81, 0.35) if tethered else Color(1, 1, 1)
+	_tether_label.text = "TETHERED: THE PARTY STARTS TOGETHER" if tethered else "UNTETHERED: %s EACH TO START TOGETHER" % CityItems.shards(share)
+	_tether_label.add_theme_color_override("font_color", UiKit.VENOM if tethered else UiKit.RIME)
 	_tether_button.visible = not tethered and _is_host()
 
 
@@ -650,39 +780,48 @@ func _redraw_cards(players: Array[Dictionary]) -> void:
 	for child in _cards_box.get_children():
 		child.queue_free()
 	for p in players:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		var slot_num := int(p.get("slot", -1))
-		var is_me := _client != null and slot_num == _client.local_slot
-		var is_host := slot_num == _host_slot
-		var crown := "★" if is_host else "·"
-		var head := Label.new()
-		head.text = "%s %d" % [crown, slot_num]
-		head.custom_minimum_size = Vector2(32, 0)
-		row.add_child(head)
-		var name_label := Label.new()
-		var tag := " (me)" if is_me else ""
-		name_label.text = "%s%s" % [str(p.get("name", "")), tag]
-		name_label.custom_minimum_size = Vector2(110, 0)
-		row.add_child(name_label)
-		var detail := Label.new()
-		detail.text = _character_text(p)
-		detail.custom_minimum_size = Vector2(140, 0)
-		row.add_child(detail)
-		var ready_mark := Label.new()
-		ready_mark.text = "READY" if p.get("ready") == true else "..."
-		row.add_child(ready_mark)
-		_cards_box.add_child(row)
+		_cards_box.add_child(member_card(p, _client != null and int(p.get("slot", -1)) == _client.local_slot, int(p.get("slot", -1)) == _host_slot))
+	var waiting := players.filter(func(p: Dictionary) -> bool: return p.get("ready") != true).size()
+	if _bell_room():
+		_room_line.text = "THE GATE STARTS THIS PARTY WHEN IT OPENS, IF EVERY MEMBER IS CONNECTED AND READY." + ("  %d NOT READY." % waiting if waiting > 0 else "  ALL READY.")
+	else:
+		_room_line.text = ("THE LEADER STARTS THE RUN ONCE EVERYONE IS READY." + ("  %d NOT READY." % waiting if waiting > 0 else "  ALL READY."))
 
 
-func _character_text(p: Dictionary) -> String:
-	# C4 (amended) gives race, class and level. The current foundation lobby row has only
-	# `kit`, which is not a playable character: show it as a placeholder so the party sees
-	# the slot, but it will never pass the start check without net/T-038 landed.
+## One member's card (C4 lobby rows: slot, name, race, class, level, look, ready): the face, the
+## name with its slot colour, what it is, and whether it is ready.
+static func member_card(p: Dictionary, is_me: bool, is_leader: bool) -> Control:
+	var card := PanelContainer.new()
+	card.theme_type_variation = "Row"
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	card.add_child(row)
+	var slot := int(p.get("slot", 0))
+	var swatch := ColorRect.new()
+	swatch.color = UiKit.SLOT_COLOURS[posmod(slot, UiKit.SLOT_COLOURS.size())]
+	swatch.custom_minimum_size = Vector2(3, 20)
+	row.add_child(swatch)
+	var face := TextureRect.new()
+	face.texture = UiKit.face(String(p.get("race", "human")), String(p.get("class", "vanguard")), int(p.get("look", 0)))
+	face.custom_minimum_size = Vector2(20, 20)
+	face.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	row.add_child(face)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	var who := str(p.get("name", "")) if not str(p.get("name", "")).is_empty() else "Member %d" % (slot + 1)
+	col.add_child(UiKit.label(who.to_upper() + ("  (YOU)" if is_me else "") + ("  ★ LEADER" if is_leader else ""), UiKit.WHITE if is_me else UiKit.RIME))
+	var what := "AWAITING THE CHARACTER"
 	if p.has("race") and p.has("class"):
-		var level := int(p.get("level", 1))
-		return "%s %s · lvl %d" % [str(p.get("race", "?")).capitalize(), str(p.get("class", "?")).capitalize(), level]
-	return "[awaiting sheets]"
+		what = "%s %s  /  LV %d" % [String(Content.race(String(p["race"])).get("name", String(p["race"]))).to_upper(),
+				String(Content.class_def(String(p["class"])).get("name", String(p["class"]))).to_upper(), int(p.get("level", 1))]
+	col.add_child(UiKit.label(what, UiKit.STEEL, true))
+	var ready := p.get("ready") == true
+	var mark := UiKit.label("READY" if ready else "WAITING", UiKit.VENOM if ready else UiKit.STEEL, true)
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(mark)
+	return card
 
 
 func _on_ready_toggled(pressed: bool) -> void:
@@ -788,9 +927,233 @@ func _http_error(response: Dictionary) -> String:
 		401: return "Sign in with a wallet before opening a room."
 		403: return "Wallet does not own that character: %s" % message
 		404: return "That room does not exist."
-		409: return "Refused: %s" % message
+		409: return "Refused: %s" % String(ROOM_WORDS.get(message, message))
 		_: return "Server said %d: %s" % [status, message]
+
+
+## The room routes' 409 codes that are not already words (C5).
+const ROOM_WORDS := {
+	"tithe": "an unpaid Tithe bars this character from rooms until it is paid at the Tithe office",
+	"gate": "that Bell cannot be posted for: only the open Bell or the next",
+}
 
 
 func _is_host() -> bool:
 	return _client != null and _client.is_host()
+
+
+# ---------- The party board (C5 M2 GET /api/bells/:id/parties) ----------------------------
+
+## The open posts for the Bell this lobby posts for, oldest first, each with its Join.
+func _load_board() -> void:
+	if _board_box == null:
+		return
+	for c in _board_box.get_children():
+		c.queue_free()
+	if _kind != Kind.BELL or _client != null:
+		return
+	var bell := _bell_panel.next_bell() if _bell_panel != null else 0
+	_board_bell = bell
+	_board_box.add_child(UiKit.label("OPEN PARTIES FOR THE BELL OF %s" % BellClock.utc_hm(float(bell * BellClock.PERIOD_S)), UiKit.STEEL, true))
+	var res: Dictionary = await Api.get_json("/api/bells/%d/parties" % bell, 3.0)
+	if not is_inside_tree() or _board_bell != bell or _kind != Kind.BELL or _client != null:
+		return
+	var rows: Array = res.get("data", []) if bool(res.get("ok", false)) and res.get("data") is Array else []
+	if not bool(res.get("ok", false)):
+		_board_box.add_child(UiKit.label("THE BOARD CANNOT BE READ: NO SERVER.", UiKit.STEEL, true))
+		return
+	if rows.is_empty():
+		_board_box.add_child(UiKit.label("NONE YET: POST ONE, OR JOIN A FRIEND'S ROOM BY ITS CODE.", UiKit.ICE, true))
+	for r: Variant in rows:
+		if r is Dictionary:
+			_board_box.add_child(_post_row(r as Dictionary))
+
+
+func _post_row(r: Dictionary) -> Control:
+	var card := PanelContainer.new()
+	card.theme_type_variation = "Row"
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	card.add_child(row)
+	var words := UiKit.label("%s  /  LV %d  /  %d OF 5%s" % [String(r.get("leader", "?")).to_upper(), int(r.get("level", 1)), int(r.get("players", 1)),
+			"  /  READY" if CityService.truthy(r.get("ready")) else ""], UiKit.RIME, true)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(words)
+	var code := String(r.get("code", ""))
+	row.add_child(UiKit.label(code, UiKit.LANTERN, true))
+	var join := Button.new()
+	join.text = "Join"
+	join.disabled = _character.is_empty() or int(r.get("players", 1)) >= 5
+	join.pressed.connect(func() -> void:
+		if _busy:
+			return
+		_busy = true
+		_mode = Mode.JOIN
+		_refusal_label.text = ""
+		_status_label.text = "Joining %s..." % code
+		await _join_room(code)
+		_busy = false
+		_refresh_action_button())
+	row.add_child(join)
+	return card
+
+
+# ---------- The room's view: its Tether and its writs (C5, C4 M4) ------------------------
+
+func _load_room_view() -> void:
+	if _room_code.is_empty():
+		return
+	var res: Dictionary = await Api.get_json("/api/rooms/" + _room_code, 3.0)
+	if not is_inside_tree():
+		return
+	if bool(res.get("ok", false)) and res.get("data") is Dictionary:
+		_room_view = res["data"]
+		if _client != null:
+			_show_tether(_client.lobby.size())
+			_start_button.visible = _is_host() and not _bell_room()
+		_show_lords()
+
+
+# ---------- The floor lords and their writs (C15 M4, T-136) -------------------------------
+
+## GET /api/lords: the Guild's posted schedule, then drawn.
+func _load_lords() -> void:
+	var res: Dictionary = await Api.get_json("/api/lords", 3.0)
+	if not is_inside_tree():
+		return
+	if bool(res.get("ok", false)) and res.get("data") is Array:
+		_lords = res["data"]
+	else:
+		_lords = schedule_from_content(CityItems.bell_now())
+	_show_lords()
+
+
+## The schedule as lords.json gives it (no server): awake in Bell b when b mod interval = phase.
+static func schedule_from_content(bell: int) -> Array:
+	var out: Array = []
+	var table := Content.table("lords")
+	for id: String in table:
+		var l: Variant = table[id]
+		if not l is Dictionary:
+			continue
+		var d: Dictionary = l
+		var interval := maxi(1, int(d.get("interval", 1)))
+		var next: Array = []
+		var b := bell
+		while next.size() < 3:
+			if posmod(b, interval) == int(d.get("phase", 0)):
+				next.append(b)
+			b += 1
+		out.append({"lord": id, "name": String(d.get("name", id)), "floor": int(d.get("floor", 1)), "grade": int(d.get("grade", 9)),
+			"interval": interval, "phase": int(d.get("phase", 0)), "awake": posmod(bell, interval) == int(d.get("phase", 0)),
+			"asleep": false, "next": next, "writ": int(d.get("writ", 0)), "source": "content"})
+	return out
+
+
+## True when the lord wakes on Bell b (C15 M4).
+static func wakes(row: Dictionary, bell: int) -> bool:
+	return posmod(bell, maxi(1, int(row.get("interval", 1)))) == int(row.get("phase", 0))
+
+
+func _show_lords() -> void:
+	if _lords_box == null:
+		return
+	for c in _lords_box.get_children():
+		c.queue_free()
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 4)
+	_lords_box.add_child(head)
+	head.add_child(UiKit.icon("icons/writ", 16))
+	head.add_child(UiKit.label("THE FLOOR LORDS AND THEIR WRITS", UiKit.WHITE, true))
+	var room_bell := -1
+	if _room_view.get("bell") is float or _room_view.get("bell") is int:
+		room_bell = int(_room_view["bell"])
+	elif _client != null and _client.room_bell >= 0:
+		room_bell = _client.room_bell
+	var bell := room_bell if room_bell >= 0 else (_bell_panel.next_bell() if _bell_panel != null else CityItems.bell_now())
+	var filed: Array = _room_view.get("writs", []) if _room_view.get("writs") is Array else []
+	var members := maxi(1, _client.lobby.size() if _client != null else 1)
+	if _lords.is_empty():
+		_lords_box.add_child(UiKit.label("THE GUILD POSTS NO LORD YET.", UiKit.STEEL, true))
+	for r: Variant in _lords:
+		if r is Dictionary:
+			_lords_box.add_child(_lord_row(r as Dictionary, bell, room_bell >= 0, filed.has(String((r as Dictionary).get("lord", ""))), members))
+	var why := "A WRIT LETS A TETHERED PARTY KEEP WHAT A LORD DROPS; WITHOUT ONE THE GUILD SEIZES IT AT THE GATE."
+	if room_bell < 0 and _client != null:
+		why = "A RIFT ROOM MEETS NO LORD: WRITS ARE FOR BELL PARTIES."
+	var l := UiKit.label(why, UiKit.STEEL, true)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 220
+	_lords_box.add_child(l)
+
+
+func _lord_row(r: Dictionary, bell: int, in_bell_room: bool, filed: bool, members: int) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	var id := String(r.get("lord", ""))
+	row.add_child(UiKit.icon("icons/" + id, 16))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	var price := int(r.get("writ", 0))
+	col.add_child(UiKit.label("%s  /  FLOOR %d  /  WRIT %s" % [String(r.get("name", id)).to_upper(), int(r.get("floor", 1)), CityItems.shards(price)], UiKit.RIME, true))
+	var awake := wakes(r, bell) and not (bool(r.get("asleep", false)) and bell == CityItems.bell_now())
+	if awake:
+		if filed:
+			col.add_child(UiKit.label("WRIT FILED: THIS PARTY KEEPS ITS TROPHIES", UiKit.VENOM, true))
+		else:
+			var share := price / members
+			col.add_child(UiKit.label("WAKES ON THIS BELL" + ("  /  %s EACH" % CityItems.shards(share) if in_bell_room and members > 1 else ""), UiKit.LANTERN, true))
+			if in_bell_room and _is_host():
+				var file := Button.new()
+				file.text = "File"
+				file.tooltip_text = "File the writ for this room's Bell: %s, split between the members, never refunded" % CityItems.shards(price)
+				file.disabled = _filing
+				file.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				file.pressed.connect(_file_writ.bind(id))
+				row.add_child(file)
+			elif in_bell_room:
+				col.add_child(UiKit.label("THE LEADER FILES THE WRIT", UiKit.STEEL, true))
+	else:
+		var next: Array = r.get("next", [])
+		var at := -1
+		for b: Variant in next:
+			if int(b) > bell or (int(b) == bell and not awake):
+				at = int(b)
+				break
+		col.add_child(UiKit.label("SLEEPS. WAKES AT THE BELL OF %s" % BellClock.utc_hm(float(at * BellClock.PERIOD_S)) if at > 0 else "SLEEPS", UiKit.STEEL, true))
+	return row
+
+
+## POST /api/rooms/:code/writ {lord}, the leader's session (C15 M4).
+func _file_writ(lord: String) -> void:
+	if _filing or _room_code.is_empty():
+		return
+	_filing = true
+	_show_lords()
+	_refusal_label.text = ""
+	_status_label.text = "Filing the writ..."
+	var res: Dictionary = await CityService.act("POST", "/api/rooms/%s/writ" % _room_code, {"lord": lord})
+	_filing = false
+	if not is_inside_tree():
+		return
+	if bool(res.get("ok", false)):
+		_status_label.text = "Writ filed: the party keeps what %s drops." % String((Content.table("lords").get(lord, {}) as Dictionary).get("name", lord))
+		Sound.ui("confirm")
+	else:
+		_refusal_label.text = writ_words(res)
+		_status_label.text = ""
+		Sound.ui("error")
+	await _load_room_view()
+
+
+static func writ_words(res: Dictionary) -> String:
+	var code := String(res.get("error", ""))
+	var r: Dictionary = res.get("refusal", {}) if res.get("refusal") is Dictionary else {}
+	if code == "short" and r.has("slot"):
+		return "Member %d is short by %s shards for the writ." % [int(r["slot"]) + 1, CityItems.shards(CityService.shortfall(r))]
+	if code == "not_awake" and r.get("next") is Array and not (r["next"] as Array).is_empty():
+		return "That lord sleeps on this Bell. It wakes at the Bell of %s." % BellClock.utc_hm(float(int((r["next"] as Array)[0]) * BellClock.PERIOD_S))
+	return String(WRIT_WORDS.get(code, CityService.words(res)))

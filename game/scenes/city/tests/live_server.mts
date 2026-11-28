@@ -6,7 +6,11 @@
 // and banks shards and goods for them through a verified rift run's settlement (C15 "at the
 // verdict"), as a descent would.
 //
-//   node game/scenes/city/tests/live_server.mts [--port 8787] [--out <file.json>] [--ttl <s>]
+//   node game/scenes/city/tests/live_server.mts [--port 8787] [--out <file.json>] [--ttl <s>] [--lord-bell]
+//
+// --lord-bell (the lobby's check, T-014 and T-136) runs the server's clock ahead, by at most six
+// hours, so that the next Bell is one Morrowgrim wakes on (lords.json interval and phase) and a
+// party post for it can file a writ. Sign-ins keep the real clock (the chain's sessions).
 //
 // --out receives {base, wallets: {a, b: {key, session}}, characters: {a, b}} once the server
 // listens. --ttl stops it after that many seconds (0, the default, runs until stopped), so a
@@ -15,7 +19,7 @@
 
 import { createRequire } from "node:module";
 import { createPrivateKey, randomBytes, randomUUID, sign } from "node:crypto";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -26,6 +30,7 @@ const { values } = parseArgs({
     port: { type: "string", default: "8787" },
     out: { type: "string", default: "" },
     ttl: { type: "string", default: "0" },
+    "lord-bell": { type: "boolean", default: false },
   },
 });
 
@@ -47,9 +52,24 @@ const { characterAddress, walletRecordAddress } = await import(at("server/src/ch
 const { signInText } = await import(at("server/src/chain/sessions.ts"));
 const { base58 } = await import(at("server/src/chain/adapter.ts"));
 
+// The server's clock: real time, or with --lord-bell a quarter of an hour into the Bell before one
+// that wakes Morrowgrim (C15 M4: awake in Bell b when b mod interval = phase).
+let shiftMs = 0;
+if (values["lord-bell"]) {
+  const lordsJson = JSON.parse(readFileSync(join(ROOT, "game", "data", "lords.json"), "utf8")) as Record<string, { interval?: number; phase?: number }>;
+  const m = lordsJson.morrowgrim;
+  const interval = m.interval ?? 12;
+  const phase = m.phase ?? 0;
+  const nowBell = Math.floor(Date.now() / 1_800_000);
+  let target = nowBell + 2;
+  while (((target % interval) + interval) % interval !== phase) target++;
+  shiftMs = ((target - 1) * 1800 + 900) * 1000 - Date.now();
+}
+const wall = () => Date.now() + shiftMs;
+
 const fake = new FakeChain();
 const svc = useChain(fake, { revealWaitMs: 0, log: () => {}, pools: { stateFile: join(dataDir, "pools.json"), secret: Buffer.from("city live check") } });
-const app = createApp({ dataDir, roomsPerMinute: 0 });
+const app = createApp({ dataDir, roomsPerMinute: 0, wall });
 await new Promise<void>((listening) => app.server.listen(Number(values.port), "127.0.0.1", listening));
 const base = `http://127.0.0.1:${values.port}`;
 
@@ -108,7 +128,7 @@ async function api(method: string, path: string, session: string, body?: Record<
 
 const sheet = async (asset: string) => ((await svc.view(asset)) as { sheet: unknown }).sheet;
 const run = () => randomBytes(8).toString("hex");
-const nowS = Math.floor(Date.now() / 1000);
+const nowS = Math.floor(wall() / 1000);
 
 // Brannoc (a), the character every screenshot follows; Wynn (b), a market seller with the Tithe in
 // grace; Ysolde (c), who dies in a rift with a piece Brannoc carries out of her remains, and whose
@@ -204,6 +224,7 @@ const fixture = {
   wallets: { a: { key: a.publicKey.toBase58(), session: sessionA }, b: { key: b.publicKey.toBase58(), session: sessionB }, c: { key: c.publicKey.toBase58(), session: sessionC } },
   characters: { a: assetA, b: assetB, c: assetC, c2: assetC2 },
   room: { code: room.code, token: room.token, slot: room.slot, bell: nextBell },
+  shiftS: Math.round(shiftMs / 1000),
 };
 if (values.out) writeFileSync(values.out, JSON.stringify(fixture, null, 2));
 console.log(`city live server on ${base} (fake chain, data in ${dataDir})`);
