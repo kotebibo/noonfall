@@ -6,7 +6,7 @@ status: open
 owner: ""
 claimed: 
 touches: [game/sim/, game/data/floors.json, game/data/monsters.json, game/data/essences.json, game/data/devices.json]
-depends: [T-112, T-082, T-083]
+depends: [T-082, T-083]
 ---
 
 ## Goal
@@ -21,3 +21,4 @@ Meets C7 M4, C13 M4 and C1 M4. Floor 2's war camp in the Shale Waste: three war-
 ## Notes
 
 Milestone M4. Design: Boss - The Orc Warchief, Floor 2 - The False Sky (fixed in T-112: three drums in one camp), Orc Warchief Essence. Hidden bosses are not lords: no writ, no regalia.
+- 2026-11-29 (lead, re-split for parallel work): T-112 (lead) is done. Ids fixed by P11: orc_warchief and orc_overlord with cleave, skull_splitter, war_cry, war_banner, loom and shaman_ward; events drum and the chief claim (C1 M4, C13 M4; net's T-127 already sends the claim) and boss_state loom and banner. Joins with client T-136 at T-185.

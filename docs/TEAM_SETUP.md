@@ -181,10 +181,10 @@ Copy `.env.example` to `.env` and adjust it if your Godot lives somewhere else. 
 
 | Lane | Person | Owns |
 |---|---|---|
-| `sim` | Andria | `game/sim/`, `game/data/`: the deterministic simulation and content data |
-| `net` | Alex | `game/net/`, `server/src/net/`, `server/src/index.ts`, build and deploy |
-| `chain` | Nutsa | `programs/`, `server/src/chain/`, `game/autoload/wallet.gd`, `game/scenes/pool/` |
-| `client` | Konstantine | `game/scenes/`, `game/assets/`, `game/autoload/`, `game/project.godot`, art and audio tools |
+| `sim` | Andria | `game/sim/`, `game/data/`, `docs/vectors/`: the deterministic simulation, content data and shared vectors (not the reference pilots) |
+| `net` | Alex | `game/net/` and all of `server/` (relay, verifier, HTTP API, city, `server/src/chain/`, `server/scripts/`), build and deploy |
+| `chain` | Nutsa | `programs/`, `target/idl/`, `docs/vectors/chain/`: the on-chain program only |
+| `client` | Konstantine | `game/scenes/`, `game/assets/`, `game/autoload/` (with `wallet.gd`), `game/project.godot`, art and audio tools, the reference pilots |
 
 The lanes meet only at the contracts in [CONTRACTS.md](CONTRACTS.md): the simulation API, the 4-byte input record, the `.nfl` log, the relay protocol, the HTTP API, the program's instructions, the content data and asset naming. Those are frozen. If you need one changed, open a request (below) instead of changing it.
 

@@ -664,6 +664,15 @@ Each lane keeps its schema in its own folder, and the runner in `server/src/db/`
 - `server/src/city/migrations/` for the city;
 - `server/src/db/migrations/` for the core tables.
 
+### Re-split for parallel work, 2026-11-29
+
+The owner asked for the remaining work to be split so that every lane works at once and nobody waits. Ownership is now by path with no shared files (`coordination/lanes.json`): **chain** (Nutsa) is the on-chain program only (`programs/`, `target/idl/`, `docs/vectors/chain/`); **net** (Alex) holds all of `server/`, including `server/src/chain/`, `server/test/chain/` and `server/scripts/`; **sim** (Andria) keeps rules and content; **client** (Konstantine) gains the wallet bridge (`game/autoload/wallet.gd`, `game/scenes/pool/`) and the reference pilots (`game/sim/pilot.gd`, `pilot_run.gd` and their tests).
+
+- Every open chain task that mixed program and server work was split into a "(program)" task in chain and a "(server)" task in net: T-150 to T-173. Pure-server chain tasks moved to net whole (T-068, T-069, T-070, T-100, T-101 became T-174 to T-178), the wallet bridge T-019 moved to client as T-179, and the pilot work (T-142, with the pilot halves of T-010, T-056, T-115, T-117 and T-122) moved to client as T-180 and T-181. T-021, T-066 and T-095 stay with Nutsa as they are.
+- A task's `depends:` names only tasks of its own lane. Each cross-lane meeting is a line in the task body naming the contract and the stand-in it builds against, and the task it joins with. The stand-ins and the details that were missing are in `docs/CONTRACTS.md`, "Parallel work amendment of 2026-11-29" (P1 to P12).
+- One lead task per open milestone is the only place where lanes meet: T-183 (M2 joins, with M1's leftovers), T-184 (M3 joins), T-185 (M4 joins). T-186 writes M5's contracts and cut the same way, before M4 ends.
+- From M5 on, the cut follows the same rule: every chain backlog line below becomes a (program) task in chain and a (server) task in net, and the lane tables of M2 to M4 above read with this split.
+
 ## Appendix: shared mechanics that unlock content
 
 Build each primitive once, in the milestone named, and later content reuses it.

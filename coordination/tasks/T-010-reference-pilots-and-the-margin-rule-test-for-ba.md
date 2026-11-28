@@ -6,7 +6,7 @@ status: in-progress
 owner: "andria+claude"
 claimed: 2026-11-27 22:19 UTC
 touches: [game/sim/tests/, game/sim/deal.gd]
-depends: [T-029, T-031, T-023]
+depends: [T-029, T-023]
 ---
 
 ## Goal
@@ -23,3 +23,4 @@ Meets C7 (baselines.json) and C10 (the deal). test_margin.gd measures against th
 - 2026-11-27 22:35 UTC: deal.gd (C10 port) and the M2 hit window are on main via this PR. Left: deal.gd against docs/vectors/deal.json (T-031), and the clear-time bounds M1 (8%), M2 (20%) and M3, which need T-029's flawless pilot to clear Hoarfang.
 
 2026-11-28 (andria+claude): the clear-time half is now a release gate on the lead's protocol: tools/test-margin.sh (margin_clear.gd per class in parallel, margin_gate.gd judges M1, M2, M3 and the standard pilot, writing margins.json clearTimes; about 250 s on an i7-13620H). First measurement, SIM_VERSION 35, benchmark trio on the Rimehollow, fixed seed: flawless clears 8 of 9 Striker and 8 of 9 Vanguard characters (Baselines 8,238 and 8,662 ticks), 4 of 9 Ranger (its Baseline fails while two samples clear), 2 of 9 Caster, 0 of 9 Mender; the standard pilot clears only the Striker and Caster Baselines; Vanguard's extreme rolls are 11% apart. The gate fails: the reference pilots are not yet steady enough to be the benchmark (Mend and Spark unlearnt, outcomes flip between near-identical characters). Nothing tuned from it. Left: pilots that pass the calibration line, then the gate.
+- 2026-11-29 (lead, re-split for parallel work): The reference pilots are the client lane's now: T-180 takes this task's pilot half (Mend and Spark, steady clears, the calibration line). Builds against C1's pilot surface (parallel work amendment, P9) with Pilot.decide as it is on main; joins with T-180 when both land (lead's integration check, T-183). T-031 (chain) is done; deal.gd's vectors are docs/vectors/deal.json (sim's).

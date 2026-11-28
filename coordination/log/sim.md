@@ -46,3 +46,5 @@ Newest at the bottom. Only the sim lane writes here.
 - 2026-11-28 18:49 UTC [sim] T-121 done: the floor-lord frame and the lordstone's keyed opening. SIM_VERSION 37.
 - 2026-11-28 18:58 UTC [sim] T-113 done: devices.json, the rift sheet and RiftSheet.check; the Rimehollow bit for bit; drafts 3 to 6.
 - 2026-11-28 19:04 UTC [sim] T-114 done: the Stele, offerings and the 70-to-10 redraw. SIM_VERSION 39.
+- 2026-11-28 22:30 UTC [sim] T-117 part 2: the side tunnel, cracked wall, seam chest, warden Burrow Gnome and the upgrade in place; SIM_VERSION 49
+- 2026-11-28 23:46 UTC [sim] T-182: P6 field numbers, the pilot cases in pilot_checks.gd, and C1 device events for the anvil, fonts and basin

@@ -21,3 +21,4 @@ Meets C20 and C9 M4. A Dragonkin sheet's `blood` (`heart`, `words` in learning o
 ## Notes
 
 Milestone M4. Design: Dragonkin, C20. Skysteel and Wyrm's Favour wait for later milestones; their Bloodline bytes are reserved.
+- 2026-11-29 (lead, re-split for parallel work): Ids fixed by P11: word_stay, word_fall, word_burn, word_mend. Joins with client T-137 at T-185.

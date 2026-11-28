@@ -229,6 +229,17 @@
       "LCK": 1,
       "STR": -2
     },
+    "warden": {
+      "line": {
+        "SIX": 12,
+        "FLX": 6,
+        "AGI": 1,
+        "LCK": 1,
+        "STR": -3,
+        "END": 2
+      },
+      "rated": 7
+    },
     "passive": {
       "id": "tremor_sense",
       "kind": "tremor",

@@ -5,6 +5,11 @@ extends Node2D
 ## floor also: the Slime's trails, ground zones (the Mire), the traps the party has seen with a
 ## stepped-on trap's tell and the disarm hold (T-051, T-073), and an open rift's mouth with the
 ## leader's 90-tick channel (T-052, T-076).
+## With the dark (T-149): the ground's own marks (the Sump's bog, the bodies' shadows) are drawn under
+## the dark's pass by `decals`; everything else here is drawn over it, so a danger or a find reads at
+## full brightness in the mood's dark, and is not drawn at all where the rule's dark hides it (a chest
+## or a find in the dark stays unseen; a telegraph, a trap's tell, a ground zone and a goblin's snare
+## arming always show).
 
 const TRAP_RING := Color("e02f4f")
 
@@ -16,6 +21,25 @@ var telegraphs_above: bool = false
 var _ci: CanvasItem = self
 ## Telegraphs that just resolved or were cut off: {shape, origin, aim, dims, colour, t0, hit}.
 var ghosts: Array[Dictionary] = []
+## The marks of the ground itself, drawn under the dark's pass (WorldView puts it in the tree).
+var decals: Decals = null
+
+
+func _init() -> void:
+	decals = Decals.new()
+	decals.ground = self
+
+
+## The ground's own marks, under the dark: the Sump's bog and the bodies' shadows.
+class Decals:
+	extends Node2D
+	var ground: GroundLayer = null
+
+	func _draw() -> void:
+		if ground.view == null or ground.view.sim() == null:
+			return
+		ground._draw_bogs(ground.view.sim(), self)
+		ground._draw_shadows(ground.view.sim(), self)
 
 
 func _draw() -> void:
@@ -26,12 +50,10 @@ func _draw() -> void:
 	_draw_zones(sim)
 	_draw_mouth(sim)
 	_draw_traps(sim)
-	_draw_bogs(sim)
 	_draw_shards(sim)
 	_draw_finds(sim)
 	_draw_wards(sim)
 	_draw_burrows(sim)
-	_draw_shadows(sim)
 	_draw_items(sim)
 	_draw_snares(sim)
 	if not telegraphs_above:
@@ -40,15 +62,15 @@ func _draw() -> void:
 
 
 ## The Sump's bog (Floor 2, Hazards): murky water over its tiles, slow to wade and half a roll.
-func _draw_bogs(sim: Sim) -> void:
+func _draw_bogs(sim: Sim, ci: CanvasItem) -> void:
 	for b: Array in sim.layout.get("bogs", []):
 		var r := Rect2(float(int(b[0]) * Grid.TILE), float(int(b[1]) * Grid.TILE), float(int(b[2]) * Grid.TILE), float(int(b[3]) * Grid.TILE))
-		draw_rect(r, Color(Pal.PINE, 0.55))
-		draw_rect(r, Color(Pal.GOBLIN, 0.5), false, 1.0)
+		ci.draw_rect(r, Color(Pal.PINE, 0.55))
+		ci.draw_rect(r, Color(Pal.GOBLIN, 0.5), false, 1.0)
 		var step := 11
 		for y in range(int(r.position.y) + 5, int(r.end.y) - 2, step):
 			for x in range(int(r.position.x) + 4 + (y / step % 2) * 5, int(r.end.x) - 2, step):
-				draw_rect(Rect2(x, y, 2, 1), Color(Pal.VENOM, 0.35))
+				ci.draw_rect(Rect2(x, y, 2, 1), Color(Pal.VENOM, 0.35))
 
 
 ## The haul's noonshards lying where they fell (T-055), until a delver takes them.
@@ -58,6 +80,8 @@ func _draw_shards(sim: Sim) -> void:
 		return
 	for sh in sim.shards:
 		var at := Vector2(Fx.to_float(sh.x), Fx.to_float(sh.y))
+		if not _seen(at):
+			continue
 		var bob := floorf(sin(view.clock * 3.0 + float(sh.id)) * 1.5)
 		draw_texture_rect(tex, Rect2(at + Vector2(-5, -10 + bob), Vector2(10, 10)), false)
 
@@ -72,6 +96,8 @@ func _draw_wards(sim: Sim) -> void:
 		if String(atk.get("shape", "")) != "ward":
 			continue
 		var at := view.entity_pos(m.id)
+		if not _seen(at):
+			continue
 		var r := float(int(atk.get("radius", 96)))
 		var pulse := 0.5 + 0.5 * sin(view.clock * 4.0)
 		draw_circle(at, r, Color(Pal.SOUL_DARK, 0.12 + 0.05 * pulse))
@@ -92,6 +118,8 @@ func _draw_burrows(sim: Sim) -> void:
 		if not near:
 			continue
 		var at := view.entity_pos(m.id)
+		if not _seen(at):
+			continue
 		for k in 3:
 			var t := fposmod(view.clock * 1.2 + float(k) / 3.0, 1.0)
 			_ellipse(at, 4.0 + 12.0 * t, Color(Pal.TAN, 0.45 * (1.0 - t)))
@@ -115,6 +143,9 @@ func _draw_finds(sim: Sim) -> void:
 	var chest_tex := SpriteBank.texture(CHEST_KEY)
 	for c: Dictionary in sim.chest_view():
 		var at := Vector2(float(int(c["x"])), float(int(c["y"])))
+		if not _seen(at):
+			continue
+		var lit := _body_modulate(at)
 		_ellipse(at, 8.0, Pal.SHADOW)
 		if bool(c.get("cursed", false)):
 			var breathe := 0.25 + 0.15 * sin(view.clock * 2.0 + float(int(c["id"])))
@@ -129,19 +160,21 @@ func _draw_finds(sim: Sim) -> void:
 			# The Mimic's tell: its lid lifts one pixel off the box for a moment.
 			var seam := LID_SEAM
 			draw_texture_rect_region(chest_tex, Rect2(top + Vector2(0, seam), Vector2(size.x, size.y - seam)),
-					Rect2(region.position + Vector2(0, seam), Vector2(region.size.x, region.size.y - seam)))
+					Rect2(region.position + Vector2(0, seam), Vector2(region.size.x, region.size.y - seam)), lit)
 			draw_texture_rect_region(chest_tex, Rect2(top - Vector2(0, 1), Vector2(size.x, seam)),
-					Rect2(region.position, Vector2(region.size.x, seam)))
+					Rect2(region.position, Vector2(region.size.x, seam)), lit)
 		else:
-			draw_texture_rect_region(chest_tex, Rect2(top, size), region)
+			draw_texture_rect_region(chest_tex, Rect2(top, size), region, lit)
 	var marker_tex := SpriteBank.texture(REMAINS_KEY)
 	for r: Dictionary in sim.remains_view():
 		var at := Vector2(float(int(r["x"])), float(int(r["y"])))
+		if not _seen(at):
+			continue
 		_ellipse(at, 7.0, Color(Pal.IRON, 0.5))
 		if marker_tex != null:
 			var size := Vector2(SpriteBank.frame_size(REMAINS_KEY))
 			draw_texture_rect_region(marker_tex, Rect2(at - SpriteBank.pivot(REMAINS_KEY), size),
-					SpriteBank.region(REMAINS_KEY, 0, SpriteBank.loop_frame(REMAINS_KEY, view.clock + float(int(r["id"])) * 0.2)))
+					SpriteBank.region(REMAINS_KEY, 0, SpriteBank.loop_frame(REMAINS_KEY, view.clock + float(int(r["id"])) * 0.2)), _body_modulate(at))
 		var slot := int(r.get("slot", -1))
 		if slot >= 0 and slot < sim.delvers.size():
 			WorldView.outlined_text(self, WorldView.small_font(), sim.delvers[slot].name, at + Vector2(0, 9), Pal.IRON, true)
@@ -172,11 +205,11 @@ func draw_telegraphs(ci: CanvasItem) -> void:
 	_ci = self
 
 
-func _draw_shadows(sim: Sim) -> void:
+func _draw_shadows(sim: Sim, ci: CanvasItem) -> void:
 	for d in sim.delvers:
 		var actor := view.actor(d.slot)
 		var fade := 1.0 if actor == null else actor.fade
-		_ellipse(view.entity_pos(d.slot), 8.0, Color(Pal.SHADOW, Pal.SHADOW.a * fade))
+		_ellipse(view.entity_pos(d.slot), 8.0, Color(Pal.SHADOW, Pal.SHADOW.a * fade), ci)
 	for m in sim.monsters:
 		var actor := view.actor(m.id)
 		if actor == null or actor.fade <= 0.0:
@@ -184,7 +217,7 @@ func _draw_shadows(sim: Sim) -> void:
 		var rx := 7.0
 		if not actor.prefix.is_empty():
 			rx = maxf(6.0, float(SpriteBank.frame_size(actor.prefix + "_idle").x) * 0.3)
-		_ellipse(view.entity_pos(m.id), rx, Color(Pal.SHADOW, Pal.SHADOW.a * actor.fade))
+		_ellipse(view.entity_pos(m.id), rx, Color(Pal.SHADOW, Pal.SHADOW.a * actor.fade), ci)
 
 
 ## Slime tiles (Sim.trails: tile key -> the tick they dry), fading as they dry.
@@ -198,6 +231,8 @@ func _draw_trails(sim: Sim) -> void:
 			continue
 		var a := clampf(float(left) / 300.0, 0.25, 1.0)
 		var at := Vector2((key % w) * Grid.TILE, (key / w) * Grid.TILE)
+		if not _seen(at + Vector2(8, 8)):
+			continue
 		draw_rect(Rect2(at + Vector2(1, 2), Vector2(Grid.TILE - 2, Grid.TILE - 4)), Color(Pal.GOBLIN, 0.35 * a))
 		draw_rect(Rect2(at + Vector2(4, 5), Vector2(3, 2)), Color(Pal.VENOM, 0.5 * a))
 		draw_rect(Rect2(at + Vector2(10, 9), Vector2(2, 2)), Color(Pal.VENOM, 0.4 * a))
@@ -237,6 +272,8 @@ func _draw_traps(sim: Sim) -> void:
 				draw_rect(Rect2(float(t.lane_x0 * Grid.TILE), y - 4.0, float((t.lane_x1 - t.lane_x0 + 1) * Grid.TILE), 8.0), Color(TRAP_RING, 0.45))
 		if not t.seen and t.state != Trap.CLICKED:
 			continue
+		if t.state != Trap.CLICKED and not _seen(at):
+			continue
 		var tex := SpriteBank.texture("icons/trap_" + t.kind)
 		var dim := t.state == Trap.SPENT or t.state == Trap.DISARMED
 		if t.state == Trap.ARMED:
@@ -264,10 +301,23 @@ func _draw_mouth(sim: Sim) -> void:
 		draw_arc(at, 24.0, -PI / 2.0, -PI / 2.0 + TAU * f, 40, Pal.LANTERN, 3.0)
 
 
-func _ellipse(at: Vector2, rx: float, colour: Color) -> void:
-	draw_set_transform(at.round() + Vector2(0, -1), 0.0, Vector2(1.0, 0.4))
-	draw_circle(Vector2.ZERO, rx, colour)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+func _ellipse(at: Vector2, rx: float, colour: Color, ci: CanvasItem = null) -> void:
+	var c: CanvasItem = self if ci == null else ci
+	c.draw_set_transform(at.round() + Vector2(0, -1), 0.0, Vector2(1.0, 0.4))
+	c.draw_circle(Vector2.ZERO, rx, colour)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## False where the rule's dark hides a point (DarkLayer.seen): what the dark holds is not drawn.
+func _seen(at: Vector2) -> bool:
+	return view.dark == null or view.dark.seen(at) >= 0.5
+
+
+## A find on the floor in the mood's dark: lit like a body, a little darker than full, always readable.
+func _body_modulate(at: Vector2) -> Color:
+	if view.dark == null or not view.dark.active():
+		return Color.WHITE
+	return DarkLayer.as_modulate(view.dark.body_shade(at))
 
 
 ## A telegraph from the sim: geometry, warning and the attack's class and element.
@@ -373,6 +423,8 @@ func _draw_snares(sim: Sim) -> void:
 	for s in sim.snares:
 		var at := Vector2(Fx.to_float(s.x), Fx.to_float(s.y)).round()
 		var ours := s.owner_slot >= 0
+		if not ours and s.armed() and not _seen(at):
+			continue
 		var frame := 0 if not s.armed() else 1 + SpriteBank.loop_frame(key, view.clock) % 2
 		var alpha := 1.0
 		if not ours:
@@ -401,6 +453,8 @@ func _draw_items(sim: Sim) -> void:
 		if not it.on_ground or it.held or it.place != sim.rift_now:
 			continue
 		var at := Vector2(Fx.to_float(it.x), Fx.to_float(it.y)).round()
+		if not _seen(at):
+			continue
 		var bob := roundf(sin(view.clock * 2.5 + float(it.id)) * 1.0)
 		_ellipse(at, 6.0, Pal.SHADOW)
 		if it.owner >= 0:

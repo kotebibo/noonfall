@@ -16,8 +16,9 @@ Meets C7 M4. Morrowgrim (every 12th Bell by lords.json): from tick 5,400 a check
 ## Definition of done
 
 - [ ] Each fight's rotations and arithmetic tested with the notes' worked figures
-- [ ] Five reference pilots measure each lord's clear time at five players against its 12,600-tick enrage, reported to the lead before the numbers freeze; SIM_VERSION bumped
+- [ ] SIM_VERSION bumped (the five reference pilots' clear times against the 12,600-tick enrage moved to client T-181)
 
 ## Notes
 
 Milestone M4. Design: Boss - Morrowgrim, Boss - Old Hollowmaw, Floor Lords, Dread Essence, Abyss Essence, Status Effects (Fear). Risks row 8: a five-player Morrowgrim needs about 34 damage per delver per second.
+- 2026-11-29 (lead, re-split for parallel work): The five-pilot measure moved to client T-181 (pilot work is the client lane's); joins with it at T-185. Ids fixed by P11: morrowgrim (rake, lope, dread_howl, shroud_of_doubt, doubts, rise), old_hollowmaw (tongue_lash, rim_snap, disgorge, inhale, shelf_break), essence actives dread_howl and inhale.
