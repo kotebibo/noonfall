@@ -20,6 +20,7 @@ import music
 import music_full
 import sfx
 import sfx_full
+import sfx_m4
 import sfx_world
 import voices_full
 import write_cues
@@ -40,6 +41,7 @@ def main(argv: list[str]) -> int:
     voices_full.main()            # creature voices and boss sounds
     sfx_full.main()               # floor and rift ambience, city and economy one-shots
     sfx_world.main()              # the Bell's world events: toll, quake, mouth, channel, collapse, rolls
+    sfx_m4.main()                 # M4: Floor-1 rift devices, Stele, lords, war drums, race mechanics, more essences
     ambience.main()
     music.main()
     music_full.main()             # city, floors, rifts, fights, stingers
