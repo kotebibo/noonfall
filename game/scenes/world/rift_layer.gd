@@ -256,8 +256,24 @@ func _show_lamps(s: Sim) -> void:
 
 # ---------------------------------------------------------------- drawing
 
-## Under the actors: Blackdamp's clouds and the mouth's rim.
+## Under the actors: the mouth's rim.
 func _draw() -> void:
+	if view == null or view.sim() == null:
+		return
+	var s := view.sim()
+	if s.mouth_open and not s.opening.is_empty() and s.rift_now == 0:
+		var tell := _tell if _tell_known else String((Content.table("rifts").get(String(s.opening.get("rift", "")), {}) as Dictionary).get("tell", ""))
+		if RIMS.has(tell):
+			var at := Vector2(float(s.opening.get("x", 0)), float(s.opening.get("y", 0)))
+			var rim: Color = RIMS[tell]
+			var pulse := 0.5 + 0.5 * sin(view.clock * 2.5)
+			draw_arc(at, 20.0, 0.0, TAU, 40, Color(rim, 0.85), 2.0)
+			draw_arc(at, 27.0 + 2.0 * pulse, 0.0, TAU, 40, Color(rim, 0.35 + 0.2 * pulse), 1.5)
+
+
+## Above the actors and the dark: Blackdamp's clouds (a danger the dark never hides, T-107), then
+## each Interact hold's bar over the delver holding it.
+func _draw_top() -> void:
 	if view == null or view.sim() == null:
 		return
 	var s := view.sim()
@@ -270,22 +286,8 @@ func _draw() -> void:
 		var a := clampf(left / 60.0, 0.0, 1.0)
 		for k in 4:
 			var wob := Vector2(cos(view.clock * 0.7 + float(k) * 1.7), sin(view.clock * 0.9 + float(k) * 2.3)) * r * 0.12
-			draw_circle(at + wob, r * (1.0 - 0.18 * float(k)), Color(0.32, 0.4, 0.3, (0.12 + 0.05 * float(k)) * a))
-		draw_arc(at, r, 0.0, TAU, 40, Color(0.55, 0.65, 0.45, 0.45 * a), 1.0)
-	if s.mouth_open and not s.opening.is_empty() and s.rift_now == 0:
-		var tell := _tell if _tell_known else String((Content.table("rifts").get(String(s.opening.get("rift", "")), {}) as Dictionary).get("tell", ""))
-		if RIMS.has(tell):
-			var at := Vector2(float(s.opening.get("x", 0)), float(s.opening.get("y", 0)))
-			var rim: Color = RIMS[tell]
-			var pulse := 0.5 + 0.5 * sin(view.clock * 2.5)
-			draw_arc(at, 20.0, 0.0, TAU, 40, Color(rim, 0.85), 2.0)
-			draw_arc(at, 27.0 + 2.0 * pulse, 0.0, TAU, 40, Color(rim, 0.35 + 0.2 * pulse), 1.5)
-
-
-## Above the actors: each Interact hold's bar over the delver holding it.
-func _draw_top() -> void:
-	if view == null or view.sim() == null:
-		return
+			_top.draw_circle(at + wob, r * (1.0 - 0.18 * float(k)), Color(0.32, 0.4, 0.3, (0.12 + 0.05 * float(k)) * a))
+		_top.draw_arc(at, r, 0.0, TAU, 40, Color(0.55, 0.65, 0.45, 0.45 * a), 1.0)
 	for d in view.sim().delvers:
 		if not d.alive():
 			continue
