@@ -1,5 +1,5 @@
 ---
-id: CR-007
+id: CR-008
 title: "T-036: the Core asset's accounts, its uri origin at build time, and Core's creation fee"
 from: chain
 contract: C10
