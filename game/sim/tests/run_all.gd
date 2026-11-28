@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "3fcd584b536f32f09cd51a3fd7478f7e954e018b5cabf4d9a5252f4e9ac36cca"
+const GOLDEN_HASH := "b9dc5537051320ee16c44dc075e30e038f1d791633a53855bc024c7805c6ab9d"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft", "shaft_seam",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft", "shaft_seam", "roll_buffer",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -4522,7 +4522,10 @@ func _test_consumables() -> void:
 	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_2))
 	_run_events(sim, 45)
 	_check(not d.st.has("bleeding"), "the bandage ends all bleeding")
-	var empty := _arena_sheets([_bare("striker_b1")], [{"x": 100, "y": 100}], [])
+	var unbound := _bare("striker_b1")
+	for it: Dictionary in unbound["items"]:
+		it.erase("button")
+	var empty := _arena_sheets([unbound], [{"x": 100, "y": 100}], [])
 	empty.step(SimInput.pack(0, 0, 0, SimInput.ITEM_1))
 	_eq(String(_of(empty.events, "use_refused")[0]["why"]), "none_left", "an empty button refuses")
 	var bad := _packed("striker_b1", [{"id": "torch", "count": 1, "button": 1}])
@@ -6787,6 +6790,50 @@ func _test_shaft_seam() -> void:
 	up.orbs.append(again)
 	up.step(SimInput.neutral())
 	_check(again.alive, "a held warden form is not upgraded again")
+
+
+func _test_roll_buffer() -> void:
+	# Controls and Feel: a roll cancels a wind-up; pressed during the active or recovery ticks it is
+	# kept 6 ticks and fires on the first free tick.
+	var sim := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 144}], [])
+	var d := sim.delvers[0]
+	sim.step(SimInput.pack(0, 0, SimInput.ATTACK, 0))
+	_eq(d.state, Delver.ST_WINDUP, "the attack winds up")
+	sim.step(SimInput.pack(0, 0, SimInput.DODGE, 0))
+	_eq(d.state, Delver.ST_DODGE, "a roll cancels the wind-up")
+	while d.state != Delver.ST_IDLE:
+		sim.step(SimInput.neutral())
+	for _k in Delver.ROLL_GAP + Delver.DODGE_IMMUNE_UNTIL + 2:
+		sim.step(SimInput.neutral())
+	sim.step(SimInput.pack(0, 0, SimInput.ATTACK, 0))
+	while d.state != Delver.ST_RECOVER or d.attack_recovery() - d.state_ticks > 3:
+		sim.step(SimInput.neutral())
+	var left := d.attack_recovery() - d.state_ticks
+	_check(left >= 1 and left <= Delver.BUFFER_TICKS, "the press lands inside the recovery, within 6 ticks of its end")
+	sim.step(SimInput.pack(0, 0, SimInput.DODGE, 0))
+	_check(d.state == Delver.ST_RECOVER or d.state == Delver.ST_IDLE, "a roll pressed in recovery does not cancel it")
+	var rolled_at := -1
+	for _k in Delver.BUFFER_TICKS + 1:
+		sim.step(SimInput.neutral())
+		if d.state == Delver.ST_DODGE and rolled_at < 0:
+			rolled_at = sim.tick
+	_check(rolled_at >= 0, "and fires on the first free tick")
+	# A press too early in a long recovery lapses.
+	var late := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 144}], [])
+	var v := late.delvers[0]
+	late.step(SimInput.pack(0, 0, SimInput.ATTACK, 0))
+	v.recovery = 20                  # a long recovery, so the press comes 10 ticks before its end
+	while v.state != Delver.ST_RECOVER:
+		late.step(SimInput.neutral())
+	for _k in 9:
+		late.step(SimInput.neutral())
+	var rest := v.attack_recovery() - v.state_ticks
+	late.step(SimInput.pack(0, 0, SimInput.DODGE, 0))
+	var rolled := false
+	for _k in rest + 4:
+		late.step(SimInput.neutral())
+		rolled = rolled or v.state == Delver.ST_DODGE
+	_eq([rest > Delver.BUFFER_TICKS, rolled], [true, false], "a press more than 6 ticks before the recovery ends lapses")
 
 
 func _test_taunt() -> void:
