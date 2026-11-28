@@ -151,14 +151,19 @@ test("roll, reveal, class and train over HTTP: each view matches the account", a
     assert.equal((await call("POST", `/api/characters/${asset}/train`, { spend: [] })).status, 400);
     assert.equal((await call("POST", `/api/characters/${asset}/train`, { spend: { BON: 4 } })).status, 409, "40 bp of 30");
     const before = (await call("GET", `/api/characters/${asset}`)).body;
-    const train = await call("POST", `/api/characters/${asset}/train`, { spend: { BON: 3 } });
+    // The deal is random: train a 10 bp stat the race leaves room for (BON first), so a race
+    // whose BON ceiling is within three points of the roll does not make this test fail.
+    const cat = catalogue();
+    const race = cat.raceById.get(before.race)!;
+    const code = ["BON", "STR", "END", "AGI"].find((c) => cat.statByCode.get(c)!.bp === 10 && (race.ceilings[c] ?? 255) - before.stats[c] >= 3)!;
+    const train = await call("POST", `/api/characters/${asset}/train`, { spend: { [code]: 3 } });
     assert.equal(train.status, 200);
     await signAndSend(w.fake, train.body.transaction, owner);
     view = (await call("GET", `/api/characters/${asset}`)).body;
-    assert.equal(view.stats.BON, before.stats.BON + 3);
+    assert.equal(view.stats[code], before.stats[code] + 3);
     assert.equal(view.trainingUnspent, 0);
     assert.equal(view.trainingSpent, 30);
-    assert.equal(view.sheet.stats.BON, view.stats.BON);
+    assert.equal(view.sheet.stats[code], view.stats[code]);
     assert.deepEqual(view.essences, [
       { slot: 0, id: "goblin", colour: "green", grade: 9, rated: 9 },
       { slot: 1, id: "razorhound", colour: "red", grade: 9, rated: 9 },
