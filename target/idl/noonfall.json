@@ -252,8 +252,9 @@
     {
       "name": "close_pool",
       "docs": [
-        "Reveals the seed and closes the pool. Fails unless paid + rake equals the stakes, and",
-        "unless `refund` is what the program derives from its own counters."
+        "Reveals the seed and closes the pool, the rake to the treasury. Fails unless paid + rake",
+        "equals the stakes, and unless `refund` is what the program derives from its own counters.",
+        "A refunded pool's account is closed."
       ],
       "discriminator": [
         140,
@@ -269,7 +270,8 @@
         {
           "name": "authority",
           "docs": [
-            "Signs the close and receives the rake."
+            "Signs the close. Receives the rent of a refunded pool, whose account is closed; it paid",
+            "that rent in `create_pool`."
           ],
           "writable": true,
           "signer": true,
@@ -316,6 +318,13 @@
               }
             ]
           }
+        },
+        {
+          "name": "treasury",
+          "docs": [
+            "Receives the rake (nothing for a refunded pool, but it is named all the same)."
+          ],
+          "writable": true
         }
       ],
       "args": [
@@ -369,6 +378,10 @@
         },
         {
           "name": "config",
+          "docs": [
+            "Writable: it keeps the highest pool id opened."
+          ],
+          "writable": true,
           "pda": {
             "seeds": [
               {
@@ -599,7 +612,8 @@
     {
       "name": "initialize",
       "docs": [
-        "One-time setup: records the server key that may open pools and post results."
+        "One-time setup: records the server key that may open pools and post results, and the",
+        "treasury that receives the rake."
       ],
       "discriminator": [
         175,
@@ -644,6 +658,10 @@
       "args": [
         {
           "name": "authority",
+          "type": "pubkey"
+        },
+        {
+          "name": "treasury",
           "type": "pubkey"
         }
       ]
@@ -819,7 +837,8 @@
     {
       "name": "pay_out",
       "docs": [
-        "Pays one member (a share of a prize, or a stake back) after entries have stopped."
+        "Pays one member (a share of a prize, or a stake back) after entries have stopped. Anyone",
+        "may give stakes back from a week after the closing time (the way out)."
       ],
       "discriminator": [
         122,
@@ -833,11 +852,12 @@
       ],
       "accounts": [
         {
-          "name": "authority",
-          "signer": true,
-          "relations": [
-            "config"
-          ]
+          "name": "signer",
+          "docs": [
+            "The authority; or anyone once WAY_OUT_SECONDS have passed since the closing time, for",
+            "stakes given back only (the way out if the server disappears)."
+          ],
+          "signer": true
         },
         {
           "name": "config",
@@ -2010,6 +2030,16 @@
       "code": 6053,
       "name": "ItemsNotEnabled",
       "msg": "Item assets are not enabled yet"
+    },
+    {
+      "code": 6054,
+      "name": "PoolIdUsed",
+      "msg": "A pool id must be above every pool id opened before"
+    },
+    {
+      "code": 6055,
+      "name": "WrongTreasury",
+      "msg": "The rake goes only to the treasury named in Config"
     }
   ],
   "types": [
@@ -2587,7 +2617,8 @@
     {
       "name": "Config",
       "docs": [
-        "Who may open pools, co-sign entries, post verified clears and settle: the Noonfall server."
+        "Who may open pools, co-sign entries, post verified clears and settle: the Noonfall server.",
+        "Also the update authority of every Core asset and the holder of their permanent delegates."
       ],
       "type": {
         "kind": "struct",
@@ -2599,6 +2630,23 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "treasury",
+            "docs": [
+              "Receives the rake. A key that signs nothing here, so a leaked server key does not also",
+              "hold the revenue (Program Accounts note). Appended after `bump` so the offsets above stay."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "last_pool_id",
+            "docs": [
+              "The highest pool id opened so far. `create_pool` takes only a higher one, so the id of a",
+              "refunded pool, whose account `close_pool` closes, can never open again over its old",
+              "`PartyEntry` and `Membership` accounts."
+            ],
+            "type": "u64"
           }
         ]
       }
@@ -3239,6 +3287,10 @@
                 32
               ]
             }
+          },
+          {
+            "name": "sim_version",
+            "type": "u16"
           }
         ]
       }
@@ -3312,6 +3364,13 @@
                 32
               ]
             }
+          },
+          {
+            "name": "sim_version",
+            "docs": [
+              "The simulation version that judges every party (`Sim.SIM_VERSION`), above 0."
+            ],
+            "type": "u16"
           }
         ]
       }
@@ -3544,6 +3603,23 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "sim_version",
+            "docs": [
+              "The simulation version that judges every party of this pool (`Sim.SIM_VERSION`, the u16",
+              "of the log header, C3), fixed when the pool opens. Appended after `bump`."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "way_out",
+            "docs": [
+              "Set by the first payout sent by someone other than the authority, which is allowed only",
+              "WAY_OUT_SECONDS after the closing time and before any prize: from then on the pool is a",
+              "refunded pool, every stake goes back and no rake is taken."
+            ],
+            "type": "bool"
           }
         ]
       }

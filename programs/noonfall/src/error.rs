@@ -113,4 +113,9 @@ pub enum NoonfallError {
     NotPartyCharacter,
     #[msg("Item assets are not enabled yet")]
     ItemsNotEnabled,
+    // Program leftovers (T-022), from 6054.
+    #[msg("A pool id must be above every pool id opened before")]
+    PoolIdUsed,
+    #[msg("The rake goes only to the treasury named in Config")]
+    WrongTreasury,
 }

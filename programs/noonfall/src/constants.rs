@@ -48,6 +48,10 @@ pub const MAX_ATTEMPTS: u8 = 3;
 /// closing time is verified after it), and never once payouts have begun. 600 s on devnet.
 pub const CLEAR_WINDOW_SECONDS: i64 = 600;
 
+/// The way out if the server disappears: this long after the closing time anyone may send
+/// `pay_out`, for stakes given back only (a week, the first design's figure).
+pub const WAY_OUT_SECONDS: i64 = 604_800;
+
 // ------------------------------------------------------------------------------------------------
 // Characters (contracts C6 and C10). Bands are indexed from band I: `BAND_ENTRY_LEVEL[band - 1]`.
 
