@@ -35,3 +35,4 @@ Newest at the bottom. Only the sim lane writes here.
 - 2026-11-28 03:34 UTC [sim] T-081: portals and the False Sky: next_seeds, the descent ring, first-portal XP, Floor 2 (21 glades, dark, bogs, star pools). SIM_VERSION 23.
 - 2026-11-28 04:05 UTC [sim] T-082 part one: Floor 2's cats, wolves, golems, scouts and orcs (Howl, Pin, Heat Sight, Blood-up). SIM_VERSION 24.
 - 2026-11-28 04:17 UTC [sim] T-082: Floor 2 roster complete: Gravefiend summons and mending, Shale Wyrm burrow, Orc Shaman ward and Hex Bolt. 5-player Floor 2: 2.4 ms/tick. SIM_VERSION 25.
+- 2026-11-28 06:12 UTC [sim] T-083: the False Sky's essences (Cairn Hide, Pin, Grave Mending, Raise Ghouls, Spirit Drum, Warding Chant, Marshfoot, Heat Sight). Summon threat entries deferred. SIM_VERSION 26.

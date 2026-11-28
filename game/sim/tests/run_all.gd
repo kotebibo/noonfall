@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "c2499bb92e7e7732299b0e5a8848b75e8dc1faa90f6cc98d2e5b34c2eb25e9b4"
+const GOLDEN_HASH := "7b3420c19b09954c6c5069773f363274c6bd5c4bd14b7d568de16af22a3a3ddb"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -2899,7 +2899,8 @@ func _test_deal_vectors() -> void:
 func _test_margin_hits() -> void:
 	var b := Margin.band(1)
 	_eq([int(b["heavy"]), int(b["entry_level"]), int(b["level_cap"]), int(b["best_grade"])], [52, 2, 3, 7], "band I: heavy 52, levels 2 to 3, essences to grade 7")
-	_eq(Margin.legal_essences(b), ["burrow_gnome", "goblin", "goblin_slinger", "razorhound", "slime", "yeti"] as Array[String], "Hoarfang's essence rates 6: band II")
+	_eq(Margin.legal_essences(b), ["burrow_gnome", "cairn_golem", "goblin", "goblin_slinger", "gravefiend", "orc_shaman", "razorhound",
+			"saurian_scout", "slime", "yeti"] as Array[String], "band I: every essence of grade 9 to 7; Hoarfang's rates 6: band II")
 	_eq(Margin.classes(), ["caster", "mender", "ranger", "striker", "vanguard"] as Array[String], "the test set covers all five classes")
 	for cls in Margin.classes():
 		var id := "%s_b1" % cls
@@ -4771,6 +4772,82 @@ func _test_floor_two_roster_two() -> void:
 	_eq(camp._affine(rd, 100, "slashing"), 80, "and the ward is gone")
 	var hex: Dictionary = Content.monster("orc_shaman")["attacks"][1]
 	_eq([String(hex["id"]), int(hex["windup"]), int(hex["on_target"]), int(hex["radius"])], ["hex_bolt", 30, 144, 24], "Hex Bolt: a 24 px circle on the target within 144 px, 30 ticks")
+
+
+## The False Sky's essences (Cairn Golem, Gravefiend, Orc Shaman, Saurian Scout Essences), each skill
+## with its note's numbers.
+func _test_floor_two_essences() -> void:
+	# Cairn Hide: slashing and piercing taken -15%, blunt +15%.
+	var hide := _arena_sheets([_holding("vanguard_b1", [["cairn_golem", "brown"]])], [{"x": 100, "y": 144}], [{"kind": "goblin", "x": 300, "y": 144, "role": "normal"}])
+	var hd := hide.delvers[0]
+	var gob := hide.monsters[0]
+	var hp := hd.hp
+	hide.hurt_delver(hd, 100, gob, "slashing")
+	var slash := hp - hd.hp
+	hd.hp = hd.max_hp
+	hd.hitstun_ticks = 0
+	hd.steady_ticks = 0
+	hide.hurt_delver(hd, 100, gob, "blunt")
+	_eq([slash, hd.max_hp - hd.hp], [Combat.armoured(100, hd.armour_pr()) * 85 / 100, Combat.armoured(100, hd.armour_pr()) * 115 / 100],
+			"Cairn Hide: a slashing hit at 85%, a blunt one at 115%")
+	# Pin: the nearest enemy along the aim within 96 px does nothing until damage lands.
+	var pin := _arena_sheets([_holding("vanguard_b1", [["cairn_golem", "brown"]])], [{"x": 100, "y": 144}], [{"kind": "goblin", "x": 170, "y": 144, "role": "normal"}])
+	var pm := pin.monsters[0]
+	_press_bar(pin, 0)
+	_eq(pm.st.left("pin"), 149, "Pin holds the goblin 70 px down the aim for 150 ticks (one counted on the tick it lands)")
+	var x0 := pm.x
+	_run_events(pin, 30)
+	_eq([pm.x, pm.state], [x0, Monster.ST_IDLE], "and it does nothing while pinned")
+	pin._hit_monster(pin.delvers[0], pm, 10)
+	_check(not pm.st.has("pin"), "until damage lands")
+	var boss := Monster.spawn(99, "hoarfang", 0, 0, 1, "warden")
+	_eq(boss.afflict("pin", 150, 0), ["", 0], "wardens are immune")
+	# Grave Mending: +1 HP every 240 ticks.
+	var mend := _arena_sheets([_holding("vanguard_b1", [["gravefiend", "black"]])], [{"x": 100, "y": 144}], [])
+	var md := mend.delvers[0]
+	md.stats["REG"] = 0
+	md.hp = md.max_hp - 5
+	mend.tick = 240
+	mend.step(SimInput.neutral())
+	_eq(md.hp, md.max_hp - 4, "Grave Mending: 1 HP on the 240th tick")
+	# Raise Ghouls: two ghouls for 300 ticks, 40 HP, 4 damage a 30 ticks on the caster's target, as hers.
+	var raise := _arena_sheets([_holding("vanguard_b1", [["gravefiend", "black"]])], [{"x": 100, "y": 144}], [_dummy(140, 144)])
+	var rd := raise.delvers[0]
+	var dummy := raise.monsters[0]
+	raise._hit_monster(rd, dummy, 10)
+	_press_bar(raise, 0)
+	_eq([raise.summons.size(), int(raise.summons[0]["hp"])], [2, 40], "two ghouls rise, 40 HP each")
+	var dealt := rd.dealt
+	var bites := _of(_run_events(raise, 90), "hit").filter(func(e: Dictionary) -> bool: return e.has("summon"))
+	_check(not bites.is_empty() and bites.all(func(e: Dictionary) -> bool: return int(e["amount"]) == 4 and int(e["by"]) == 0), "they hit her target for 4, as her damage")
+	_check(rd.dealt > dealt, "counted in her contribution")
+	_run_events(raise, 211)
+	_eq(raise.summons.size(), 0, "and are gone after 300 ticks")
+	# Spirit Drum and the Warding Chant.
+	var shaman := _arena_sheets([_holding("striker_b1", [["orc_shaman", "yellow"]]), _bare("vanguard_b1")], [{"x": 100, "y": 144}, {"x": 220, "y": 144}], [])
+	_eq([shaman.drum_pct(shaman.delvers[0]), shaman.drum_pct(shaman.delvers[1])], [110, 100], "Spirit Drum: +10% stamina for the holder; not for an ally 120 px away")
+	shaman.delvers[1].x = 150 << 16
+	_eq(shaman.drum_pct(shaman.delvers[1]), 110, "and for an ally within 96 px")
+	var ally := shaman.delvers[1]
+	ally.stats["PR"] = 4
+	_press_bar(shaman, 0)
+	_eq([ally.st.left("warded"), ally.armour_pr()], [149, 19], "Warding Chant on the ally ahead: PR 4 becomes 4 + 15 for 150 ticks (x3 is less)")
+	ally.stats["PR"] = 40
+	_eq(ally.armour_pr(), 100, "and never above 100")
+	# Marshfoot and Heat Sight.
+	var marsh := _holding("striker_b1", [["saurian_scout", "orange"]])
+	var mw := _arena_sheets([marsh], [{"x": 100, "y": 144}], [])
+	mw.trails[mw.grid.key(Grid.tile_of(mw.delvers[0].x), Grid.tile_of(mw.delvers[0].y))] = mw.tick + 300
+	var y0 := mw.delvers[0].y
+	mw.step(SimInput.pack(13, 192, 0, 0))
+	_eq(y0 - mw.delvers[0].y, ((mw.delvers[0].speed * 90 / 100) << 16) / Fx.TICKS, "Marshfoot: a slime tile slows 10%, not 20%")
+	var sight := _arena_sheets([marsh.duplicate(true)], [{"x": 100, "y": 144}], [{"kind": "razorhound", "x": 260, "y": 144, "role": "normal"},
+			{"kind": "ghoul", "x": 250, "y": 144, "role": "normal"}])
+	_check(not sight.heat_seen(sight.monsters[0]), "Heat Sight shows nothing before it is cast")
+	_press_bar(sight, 0)
+	_check(sight.heat_seen(sight.monsters[0]) and not sight.heat_seen(sight.monsters[1]), "then a warm hound 160 px away shows; a cold ghoul never does")
+	_run_events(sight, 181)
+	_check(not sight.heat_seen(sight.monsters[0]), "for 180 ticks")
 
 
 func _test_taunt() -> void:

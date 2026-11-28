@@ -58,7 +58,7 @@
       ]
     ]
   },
-  "heat_sight": {
+  "sees_heat": {
     "name": "Heat Sight",
     "sees_unseen": 1
   }

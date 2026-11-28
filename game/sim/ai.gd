@@ -48,6 +48,8 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 	if not mend.is_empty() and sim.tick % int(mend.get("every", 30)) == 0 and sim.tick >= m.mend_stop and m.hp < m.max_hp \
 			and m.state != Monster.ST_COLLAPSED:
 		m.hp = mini(m.max_hp, m.hp + int(mend.get("hp", 2)))   # Grave Mending
+	if m.st.stops("input"):
+		return                     # Pinned (Cairn Golem Essence) or stunned: nothing until it ends
 	if m.state == Monster.ST_COLLAPSED:
 		# A core (Family - Undead): it lies still for 90 ticks, then rises or stays down.
 		m.state_ticks += 1
@@ -154,7 +156,7 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 static func _detect(sim: Sim, m: Monster) -> int:
 	var best := -1
 	var best_d2 := 0
-	var heat := not m.trait_def("heat_sight").is_empty()
+	var heat := not m.trait_def("sees_heat").is_empty()
 	for d in sim.delvers:
 		if not d.alive() or (d.unseen_ticks > 0 and not heat):
 			continue
@@ -628,6 +630,8 @@ static func _active_tick(sim: Sim, m: Monster) -> void:
 			if d.alive() and (m.hit_mask >> d.slot) & 1 == 0 and in_shape(m, atk, d.x, d.y):
 				m.hit_mask |= 1 << d.slot
 				sim.monster_hits(d, m, atk)
+		if m.state_ticks == 1 and not sim.summons.is_empty():
+			sim.monster_hits_summons(m, atk)
 	if m.state_ticks >= int(atk.get("active", 2)) and m.state == Monster.ST_ACTIVE:
 		_begin_recovery(sim, m)
 
