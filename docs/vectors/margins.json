@@ -67,15 +67,106 @@
       }
     }
   },
-  "clearTimes": null,
+  "clearTimes": {
+    "benchmark": "the reference trio on the Rimehollow, the character in slot 0, T from Hoarfang's first target to his death",
+    "classes": {
+      "caster": {
+        "class": "caster",
+        "flawless": {
+          "baseline": 9225.0,
+          "damage": -1.0,
+          "floor": -1.0,
+          "health": -1.0,
+          "roll_high": -1.0,
+          "roll_low": -1.0,
+          "sample_0": -1.0,
+          "sample_1": -1.0,
+          "speed": 9168.0
+        },
+        "ms": 201281.0,
+        "neverDodges": -1.0,
+        "standard": 10407.0
+      },
+      "mender": {
+        "class": "mender",
+        "flawless": {
+          "baseline": -1.0,
+          "damage": -1.0,
+          "floor": -1.0,
+          "health": -1.0,
+          "roll_high": -1.0,
+          "roll_low": -1.0,
+          "sample_0": -1.0,
+          "sample_1": -1.0,
+          "speed": -1.0
+        },
+        "ms": 244739.0,
+        "neverDodges": -1.0,
+        "standard": -1.0
+      },
+      "ranger": {
+        "class": "ranger",
+        "flawless": {
+          "baseline": -1.0,
+          "damage": -1.0,
+          "floor": -1.0,
+          "health": -1.0,
+          "roll_high": 10877.0,
+          "roll_low": -1.0,
+          "sample_0": 10673.0,
+          "sample_1": 10877.0,
+          "speed": 9145.0
+        },
+        "ms": 197137.0,
+        "neverDodges": -1.0,
+        "standard": -1.0
+      },
+      "striker": {
+        "class": "striker",
+        "flawless": {
+          "baseline": 8238.0,
+          "damage": 8404.0,
+          "floor": 9401.0,
+          "health": 8794.0,
+          "roll_high": 9799.0,
+          "roll_low": 9401.0,
+          "sample_0": 9129.0,
+          "sample_1": 8893.0,
+          "speed": -1.0
+        },
+        "ms": 202953.0,
+        "neverDodges": -1.0,
+        "standard": 8658.0
+      },
+      "vanguard": {
+        "class": "vanguard",
+        "flawless": {
+          "baseline": 8662.0,
+          "damage": 8549.0,
+          "floor": 9325.0,
+          "health": 9971.0,
+          "roll_high": 8372.0,
+          "roll_low": 9325.0,
+          "sample_0": -1.0,
+          "sample_1": 9353.0,
+          "speed": 8236.0
+        },
+        "ms": 198126.0,
+        "neverDodges": -1.0,
+        "standard": -1.0
+      }
+    },
+    "fastestBaseline": 8238.0,
+    "simVersion": 35.0
+  },
   "heavy": 52,
-  "measuredMs": 341,
+  "measuredMs": 331,
   "random": {
     "count": 200,
     "hits": {
-      "2": 45,
-      "3": 137,
-      "4": 18
+      "2": 55,
+      "3": 133,
+      "4": 12
     },
     "max": 4,
     "min": 2
