@@ -76,6 +76,7 @@ test("C18's worked grace: 48,000 owed with 41,000 earned; 52,800 at Bell 13; 57,
   t.app.ledger.write({ asset: "grace", delta: 41_000, name: "drop", key: "drop:y:grace", ref: "y" });
   await bell("grace", 400);
   let view = (await call(t, "GET", "/api/characters/grace/tithe")).body;
+  assert.deepEqual([view.year, view.owedYear, view.amount, view.dueAt], [2, 1, 48_000, 12]);
   assert.deepEqual(view.debt, { amount: 48_000, grace: 0, condemnAfter: 14, year: 1 });
   assert.equal(balance("grace"), 41_000);
   await bell("grace", 4000 + 400);
@@ -176,4 +177,16 @@ test("a death in grace: the estate pays the open debt from its shards, then its 
   const estate = t.app.city.bank!.estates.get("broke")!;
   assert.deepEqual(JSON.parse(estate.goods), [{ id: "small_draught", count: 3 }]);
   assert.deepEqual(JSON.parse(estate.tithe_goods), [{ id: "grand_draught", count: 1 }]);
+});
+
+
+test("a deferred year carried into debt keeps the combined amount and owed year", async () => {
+  await seen("deferred-debt", "elf", 11);
+  assert.equal((await post(t, "/api/characters/deferred-debt/tithe/defer", {}, "w-deferred-debt")).status, 200);
+  await bell("deferred-debt", 0);
+  t.app.city.store.save({ ...t.app.city.store.get("deferred-debt")!, bells: 23 });
+  await bell("deferred-debt", 0);
+  const view = (await call(t, "GET", "/api/characters/deferred-debt/tithe")).body;
+  assert.deepEqual([view.year, view.owedYear, view.amount, view.dueAt], [3, 2, 150_000, 24]);
+  assert.deepEqual(view.debt, { amount: 150_000, grace: 0, condemnAfter: 26, year: 2 });
 });
