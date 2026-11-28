@@ -36,3 +36,4 @@ Newest at the bottom. Only the sim lane writes here.
 - 2026-11-28 04:05 UTC [sim] T-082 part one: Floor 2's cats, wolves, golems, scouts and orcs (Howl, Pin, Heat Sight, Blood-up). SIM_VERSION 24.
 - 2026-11-28 04:17 UTC [sim] T-082: Floor 2 roster complete: Gravefiend summons and mending, Shale Wyrm burrow, Orc Shaman ward and Hex Bolt. 5-player Floor 2: 2.4 ms/tick. SIM_VERSION 25.
 - 2026-11-28 06:12 UTC [sim] T-083: the False Sky's essences (Cairn Hide, Pin, Grave Mending, Raise Ghouls, Spirit Drum, Warding Chant, Marshfoot, Heat Sight). Summon threat entries deferred. SIM_VERSION 26.
+- 2026-11-28 06:37 UTC [sim] T-084: equipment: patterns and tiers, slots and refusals, Budget.audit, worn lines and weapon bases, the 150-tick gear change, docs/vectors/audit.json. SIM_VERSION 27.

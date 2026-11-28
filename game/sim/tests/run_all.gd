@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "7b3420c19b09954c6c5069773f363274c6bd5c4bd14b7d568de16af22a3a3ddb"
+const GOLDEN_HASH := "168cf2848bb07ca96dcd3c0e0a1c902a950ad0933c080373ddc2aaf57fd8f940"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -1956,6 +1956,16 @@ func _test_caves_timer() -> void:
 const RIME := 1
 
 
+## Raises a created delver's sub-stat past what a legal sheet could hold (deep health for route tests,
+## luck for crit tests): the audit refuses such a sheet at Sim.create, so tests set it afterwards.
+static func _raise(sim: Sim, slot: int, code: String, value: int) -> void:
+	var d := sim.delvers[slot]
+	d.base_stats = d.base_stats.duplicate()
+	d.base_stats[code] = value
+	d.recompute()
+	d.hp = d.max_hp
+
+
 static func _rime(ids: Array[String], seed_tag: int, bare: bool = true) -> Sim:
 	var party: Array = []
 	for slot in ids.size():
@@ -2198,9 +2208,10 @@ func _walk_rimehollow(seed_tag: int) -> void:
 	var ids: Array[String] = ["vanguard_b1", "striker_b1", "ranger_b1"]
 	for k in 3:
 		var s := Content.baseline(ids[k]).duplicate(true)
-		s["stats"]["BON"] = 200
 		party.append({"slot": k, "sheet": s})
 	var sim := Sim.create({"seed": _seed(seed_tag), "rift": RIME, "party": party})
+	for k in 3:
+		_raise(sim, k, "BON", 200)
 	while sim.seal_tick < 0 and not sim.is_over() and sim.tick < 9000:
 		var row := PackedByteArray()
 		for d in sim.delvers:
@@ -2239,11 +2250,11 @@ static func _walker(sim: Sim, d: Delver, gx: int, gy: int) -> PackedByteArray:
 static func _hall(ids: Array[String], seed_tag: int, bon: int = 0) -> Sim:
 	var party: Array = []
 	for slot in ids.size():
-		var s := _bare(ids[slot])
-		if bon > 0:
-			s["stats"]["BON"] = bon
-		party.append({"slot": slot, "sheet": s})
+		party.append({"slot": slot, "sheet": _bare(ids[slot])})
 	var sim := Sim.create({"seed": _seed(seed_tag), "rift": RIME, "party": party})
+	if bon > 0:
+		for slot in ids.size():
+			_raise(sim, slot, "BON", bon)
 	for d in sim.delvers:
 		d.x = (32 + 200 + 16 * d.slot) << 16
 		d.y = (16 + 300) << 16
@@ -2653,8 +2664,9 @@ func _test_heavy_attacks() -> void:
 
 func _test_critical_hits() -> void:
 	var lucky := _bare("striker_b1")
+	var sim := _arena_sheets([lucky.duplicate(true)], [{"x": 100, "y": 100}], [_dummy(115, 100)])
+	_raise(sim, 0, "LCK", 60)
 	lucky["stats"]["LCK"] = 60
-	var sim := _arena_sheets([lucky], [{"x": 100, "y": 100}], [_dummy(115, 100)])
 	var d := sim.delvers[0]
 	_eq(d.crit_chance(), 15, "LCK 60: 15%")
 	lucky["stats"]["LCK"] = 200
@@ -2779,8 +2791,8 @@ func _test_sprint() -> void:
 
 func _test_fifth_hit_floor() -> void:
 	var sheet := _bare("vanguard_b1")
-	sheet["stats"]["BON"] = 200
 	var rift := Sim.create({"seed": _seed(90), "rift": RIME, "party": [{"slot": 0, "sheet": sheet}]})
+	_raise(rift, 0, "BON", 200)
 	var d := rift.delvers[0]
 	var hp := d.hp
 	rift.hurt_delver(d, 52, rift.monsters[0], "slashing", "heavy")
@@ -2989,10 +3001,10 @@ static func _mender_sheet() -> Dictionary:
 ## healing adds healed / 2 / engaged threat on every engaged monster.
 func _test_mender() -> void:
 	var striker := _bare("striker_b1")
-	striker["stats"]["RST"] = 20
 	var sim := _arena_sheets([_mender_sheet(), striker, _bare("vanguard_b1")],
 			[{"x": 100, "y": 100}, {"x": 140, "y": 100}, {"x": 100, "y": 200}],
 			[{"kind": "goblin", "x": 300, "y": 100, "role": "normal"}, {"kind": "goblin", "x": 300, "y": 200, "role": "normal"}, _dummy(460, 270)])
+	_raise(sim, 1, "RST", 20)
 	var mender := sim.delvers[0]
 	var hurt := sim.delvers[1]
 	_eq(String(mender.weapon["id"] if mender.weapon.has("id") else Content.class_def("mender")["weapon"]), "hammer", "the Mender wields the hammer")
@@ -3016,8 +3028,8 @@ func _test_mender() -> void:
 	_eq(far.events.filter(func(e: Dictionary) -> bool: return e["type"] == "heal").size(), 0, "no ally within 64 px: no heal, and never itself")
 	# RST adds at most 50%; healing stops at the maximum.
 	var rich := _bare("striker_b1")
-	rich["stats"]["RST"] = 90
 	var cap := _arena_sheets([_mender_sheet(), rich], [{"x": 100, "y": 100}, {"x": 140, "y": 100}], [_dummy(460, 270)])
+	_raise(cap, 1, "RST", 90)
 	cap.delvers[1].hp = 10
 	_eq(cap.heal(cap.delvers[1], 30, cap.delvers[0]), 36 * 150 / 100, "RST 90 counts as 50: 36 x 150 / 100 = 54")
 	cap.delvers[1].hp = cap.delvers[1].max_hp - 5
@@ -4875,6 +4887,130 @@ func _test_client_views() -> void:
 	party.step(SimInput.pack(0, 0, Delver.ACTIVE_KEY, 0) + SimInput.neutral())
 	var heal := _of(party.events, "heal")
 	_check(not heal.is_empty() and String(heal[0]["skill"]) == "mend" and int(heal[0]["by"]) == 0, "the heal names its healer and skill")
+
+
+## A Baseline wearing `pieces` ([{id, slot, pattern, tier}]) beside its kit.
+static func _geared(id: String, pieces: Array) -> Dictionary:
+	var s := _bare(id)
+	var items: Array = s["items"]
+	for p: Dictionary in pieces:
+		var e := p.duplicate()
+		e["count"] = 1
+		items.append(e)
+	return s
+
+
+## The audit (Stat Budget, Budget.audit): every Baseline passes; each error has its case; Sim.create and
+## resim.gd refuse a sheet that fails.
+func _test_audit() -> void:
+	for id: String in Content.table("baselines"):
+		_eq(Budget.audit(Content.baseline(id), 1), "", "%s passes the audit" % id)
+	var low := _bare("striker_b1")
+	low["stats"]["COG"] = 1
+	low["stats"]["STR"] = int(low["stats"]["STR"]) - 2
+	_eq(Budget.audit(low, 1), "ERR_BASE", "under 900 bp: ERR_BASE")
+	var frail := _bare("striker_b1")
+	frail["stats"]["BON"] = 9
+	frail["stats"]["COG"] = int(frail["stats"].get("COG", 0)) + 7
+	_eq(Budget.audit(frail, 1), "ERR_BASE", "BON under the creation minimum of 10: ERR_BASE")
+	var rich := _bare("striker_b1")
+	rich["stats"]["COG"] = int(rich["stats"].get("COG", 0)) + 4
+	_eq(Budget.audit(rich, 1), "ERR_TRAINING", "940 bp at level 2: more than 900 + 30: ERR_TRAINING")
+	var table := Content.table("essences")
+	table["test_heavy"] = {"number": 998, "name": "Heavy", "grade": 9, "kind": "normal", "colours": ["grey"], "line": {"BON": 7}, "passive": {}, "actives": {}}
+	var odd := _bare("striker_b1")
+	odd["essences"] = [{"slot": 0, "id": "test_heavy", "colour": "grey", "grade": 9}]
+	_eq(Budget.audit(odd, 1), "ERR_ESSENCE", "a grade-9 line netting 70, not 60: ERR_ESSENCE")
+	table.erase("test_heavy")
+	var steel := _geared("vanguard_b1", [{"id": "body", "slot": "body", "pattern": "mail", "tier": 2}])
+	_eq([Budget.audit(steel, 1), Budget.audit(steel, 2)], ["ERR_GEAR", ""], "tier-2 mail: over band I's tier, inside band II's")
+	var ring := _geared("vanguard_b1", [{"id": "rimeseal_ring", "slot": "trinket1"}])
+	_eq(Budget.audit(ring, 1), "", "one relic in band I")
+	var rt := Content.table("items")
+	rt["test_relic"] = {"number": 9998, "name": "Test relic", "kind": "relic", "tier": 4, "slot": "trinket", "weight": 0}
+	var two := _geared("vanguard_b1", [{"id": "rimeseal_ring", "slot": "trinket1"}, {"id": "test_relic", "slot": "trinket2"}])
+	_eq(Budget.audit(two, 1), "ERR_RELICS", "two relics where band I admits one: ERR_RELICS")
+	rt.erase("test_relic")
+	var cfg := {"seed": _seed(1), "rift": 0, "party": [{"slot": 0, "sheet": steel}]}
+	_check(Sim.create(cfg) == null and Sim.config_error(cfg).contains("ERR_GEAR"), "Sim.create refuses a sheet over budget")
+
+
+## Gear (Equipment Tiers, C9 M3): pattern lines at their tier, the weapon's base by tier and family
+## share, the sheet's refusals, the weight of what is worn and carried.
+func _test_gear() -> void:
+	var sim := _arena_sheets([_geared("vanguard_b1", [{"id": "body", "slot": "body", "pattern": "mail", "tier": 1},
+			{"id": "head", "slot": "head", "pattern": "helm", "tier": 1}])], [{"x": 100, "y": 100}], [])
+	var d := sim.delvers[0]
+	var base: Dictionary = Content.baseline("vanguard_b1")["stats"]
+	_eq([d.stat("BON"), d.stat("END"), d.stat("PAIN")], [int(base["BON"]) + 1, int(base["END"]) + 1, int(base.get("PAIN", 0)) + 2], "mail BON +1 END +1, a helm PAIN +2 at tier 1")
+	var brute := Delver.from_sheet(0, _geared("vanguard_b1", [{"id": "axe_shield", "slot": "weapon", "pattern": "brute", "tier": 1}]))
+	_eq([int(brute.weapon["base"]), brute.stat("STR") - int(base["STR"])], [10, 2], "a Brute axe at tier 1: base 10, STR +2")
+	var t2 := _geared("striker_b1", [{"id": "twin_blades", "slot": "weapon", "pattern": "edge", "tier": 2}])
+	_eq(int(Delver.from_sheet(0, t2).weapon["base"]), 12 * 70 / 100, "twin blades at tier 2: 12 x 70% = 8")
+	var hammer := Delver.from_sheet(0, _geared("mender_b1", [{"id": "hammer", "slot": "weapon", "pattern": "edge", "tier": 1}]))
+	_eq([int(hammer.weapon["base"]), hammer.stat("END") - int(Content.baseline("mender_b1")["stats"]["END"])], [14, 2],
+			"a hammer at tier 1: 10 x 140% = 14, and its grip END +2 (two-handed)")
+	for bad: Array in [[{"id": "body", "slot": "body", "pattern": "scale", "tier": 1}, "an unknown pattern"],
+			[{"id": "body", "slot": "head", "pattern": "mail", "tier": 1}, "a slot it cannot fill"],
+			[{"id": "body", "slot": "body", "pattern": "mail", "tier": 1, "asset": "x"}, "an asset on tier 1"]]:
+		_check(not Sheet.check(_geared("vanguard_b1", [bad[0]])).is_empty(), "refused: %s" % String(bad[1]))
+	_check(not Sheet.check(_geared("vanguard_b1", [{"id": "head", "slot": "head", "pattern": "helm", "tier": 1},
+			{"id": "head", "slot": "head", "pattern": "hood", "tier": 1}])).is_empty(), "refused: two pieces in one slot")
+	var bow := _geared("ranger_b1", [{"id": "bow", "slot": "weapon", "pattern": "edge", "tier": 1}, {"id": "offhand", "slot": "offhand", "pattern": "round", "tier": 1}])
+	_check(not Sheet.check(bow).is_empty(), "refused: a two-handed bow with an off-hand")
+	var plate := Delver.from_sheet(0, _geared("vanguard_b1", [{"id": "body", "slot": "body", "pattern": "plate", "tier": 1}]))
+	var bare_kg := Delver.from_sheet(0, _bare("vanguard_b1"))
+	plate.shard_grams = (30 + plate.stat("STR")) * 1000 * 60 / 100 - 16000
+	bare_kg.shard_grams = plate.shard_grams
+	_check(plate.load_state() == Delver.LADEN and bare_kg.load_state() == Delver.LIGHT, "plate's 10 kg tips a near-full pack into Laden")
+
+
+## Changing gear in the Hollow (Equipment Tiers): 150 ticks standing still, broken by moving, refused if
+## the audit would fail.
+func _test_gear_change() -> void:
+	var carried := _bare("vanguard_b1")
+	(carried["items"] as Array).append({"id": "body", "count": 1, "pattern": "mail", "tier": 1})
+	var sim := _arena_sheets([carried], [{"x": 100, "y": 100}], [])
+	var d := sim.delvers[0]
+	var bon := d.stat("BON")
+	sim.step(SimInput.pack(0, 0, SimInput.INTERACT, SimInput.SKILL_PAGE))
+	_eq(d.gear_ticks, 150, "Skill page + Interact starts a 150-tick change")
+	_run_events(sim, 149)
+	_eq(d.stat("BON"), bon, "still changing")
+	var done := _of(_run_events(sim, 1), "gear_change")
+	_check(done.size() == 1 and bool(done[0]["done"]) and d.stat("BON") == bon + 1, "then the mail is on: BON +1")
+	var moved := _bare("vanguard_b1")
+	(moved["items"] as Array).append({"id": "body", "count": 1, "pattern": "mail", "tier": 1})
+	var mv := _arena_sheets([moved], [{"x": 100, "y": 100}], [])
+	mv.step(SimInput.pack(0, 0, SimInput.INTERACT, SimInput.SKILL_PAGE))
+	mv.step(SimInput.pack(1, 0, 0, 0))
+	_eq(mv.delvers[0].gear_ticks, 0, "moving breaks it")
+	var over := _bare("vanguard_b1")
+	(over["items"] as Array).append({"id": "body", "count": 1, "pattern": "mail", "tier": 2})
+	var ov := Sim.create({"seed": _seed(3), "rift": 0, "party": [{"slot": 0, "sheet": over}]})
+	ov.step(SimInput.pack(0, 0, SimInput.INTERACT, SimInput.SKILL_PAGE))
+	var refused := _of(ov.events, "gear_change")
+	_check(refused.size() == 1 and not bool(refused[0]["done"]) and String(refused[0]["error"]) == "ERR_GEAR", "a tier-2 piece in band I is refused: ERR_GEAR")
+
+
+## The Margin Rule with band I gear: every class's health corner in the best tier-1 survival set still
+## survives 2 to 4 heavy hits of 52.
+func _test_margin_gear() -> void:
+	var b := Margin.band(1)
+	for cls in Margin.classes():
+		var s: Dictionary = Margin.corners(b, cls)["health"]
+		var items: Array = s["items"]
+		for p: Dictionary in [{"id": "body", "slot": "body", "pattern": "mail", "tier": 1}, {"id": "head", "slot": "head", "pattern": "helm", "tier": 1},
+				{"id": "hands", "slot": "hands", "pattern": "gauntlets", "tier": 1}, {"id": "feet", "slot": "feet", "pattern": "sabatons", "tier": 1}]:
+			var e := p.duplicate()
+			e["count"] = 1
+			items.append(e)
+		var weapon := Content.item(String(Content.class_def(cls)["weapon"]))
+		if int(weapon.get("hands", 1)) == 1 and int(weapon.get("guard", 0)) == 0:
+			items.append({"id": "offhand", "count": 1, "slot": "offhand", "pattern": "tower", "tier": 1})
+		_eq(Budget.audit(s, 1), "", "%s's armoured corner passes the audit" % cls)
+		var h := Margin.hits_survived(s, b)
+		_check(h >= 2 and h <= 4, "%s's armoured health corner survives 2 to 4 heavy hits (%d)" % [cls, h])
 
 
 func _test_taunt() -> void:

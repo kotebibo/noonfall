@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 26          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences)
+const SIM_VERSION := 27          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -1825,6 +1825,9 @@ static func config_error(config: Dictionary) -> String:
 		var why := Sheet.check(Content.ints(member["sheet"]))
 		if not why.is_empty():
 			return "slot %d: %s" % [index, why]
+		var audit := Budget.audit(Content.ints(member["sheet"]), _config_band(config))
+		if not audit.is_empty():
+			return "slot %d: %s" % [index, audit]
 	return ""
 
 
@@ -1869,6 +1872,14 @@ static func floors_below(n: int) -> Array[int]:
 		out.append(nxt)
 		f = g
 	return out
+
+
+## The band a config's sheets are audited against: the floor's, or the rift's (the training yard, band
+## 0, counts as band I).
+static func _config_band(config: Dictionary) -> int:
+	if config.has("floor"):
+		return maxi(1, int(Content.floor_by_number(int(config["floor"])).get("band", 1)))
+	return maxi(1, int(Content.rift_by_number(int(config.get("rift", 0))).get("band", 1)))
 
 
 ## One sheet hash per slot (contract C9), for the log header.
@@ -2034,6 +2045,10 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			d.rummage_ticks = Delver.RUMMAGE_TICKS
 		else:
 			_start_use(d, b, move, aim)
+	if d.gear_ticks > 0:
+		_step_gear(d, move)
+	elif (low & SimInput.INTERACT) != 0 and (d.prev_low & SimInput.INTERACT) == 0 and (high & SimInput.SKILL_PAGE) != 0:
+		_start_gear(d)
 	_step_torch(d, move, low)
 	d.mend_target = _heal_target(d, d.active, aim) if String(d.active.get("kind", "")) == "heal" else -1
 	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row.
@@ -2831,6 +2846,77 @@ func _monster_fell(m: Monster, killer: Delver) -> void:
 			_warden_loot(m, killer)
 
 
+## Changing gear in the Hollow (Equipment Tiers): Skill page + Interact puts the first carried piece of
+## equipment (a sheet entry with a pattern and no slot) on in its slot over 150 ticks standing still,
+## broken by damage or moving, and refused at once if the set it makes would fail the audit.
+const GEAR_TICKS := 150
+
+
+func _start_gear(d: Delver) -> void:
+	var items: Array = d.sheet.get("items", [])
+	for k in items.size():
+		var it: Dictionary = items[k]
+		if it.has("slot") or not it.has("pattern") or _worn_index(d, k):
+			continue
+		var why := Budget.audit(_sheet_with(d, k), _config_band({"floor": floor} if bell_descent() else {"rift": rift_number}))
+		if not why.is_empty():
+			emit({"type": "gear_change", "slot": d.slot, "piece": k, "done": false, "error": why})
+			return
+		d.gear_piece = k
+		d.gear_ticks = GEAR_TICKS
+		return
+
+
+func _step_gear(d: Delver, move: int) -> void:
+	if move != 0:
+		emit({"type": "gear_change", "slot": d.slot, "piece": d.gear_piece, "done": false, "error": null})
+		d.gear_ticks = 0
+		d.gear_piece = -1
+		return
+	d.gear_ticks -= 1
+	if d.gear_ticks > 0:
+		return
+	var put := _sheet_with(d, d.gear_piece)
+	d.worn = Budget.worn_pieces(put)
+	d.recompute()
+	emit({"type": "gear_change", "slot": d.slot, "piece": d.gear_piece, "done": true, "error": null})
+	d.gear_piece = -1
+
+
+## True when sheet entry k is already worn (a piece put on in this run).
+func _worn_index(d: Delver, k: int) -> bool:
+	var it: Dictionary = d.sheet["items"][k]
+	for piece in d.worn:
+		if String(piece["id"]) == String(it["id"]) and String(piece.get("pattern", "")) == String(it.get("pattern", "")) \
+				and int(piece.get("tier", 0)) == int(it.get("tier", 0)):
+			return true
+	return false
+
+
+## The delver's sheet as it would stand with entry k worn in its item's slot (a trinket in the first free
+## trinket slot), replacing what that slot held.
+func _sheet_with(d: Delver, k: int) -> Dictionary:
+	var sh: Dictionary = d.sheet.duplicate(true)
+	var items: Array = sh["items"]
+	var it: Dictionary = items[k]
+	var slot := String(Content.item(String(it["id"])).get("slot", ""))
+	if slot == "trinket":
+		var used := {}
+		for piece in d.worn:
+			used[String(piece["slot"])] = true
+		slot = "trinket2" if used.has("trinket1") else "trinket1"
+	for piece in d.worn:
+		for e: Dictionary in items:
+			if String(e["id"]) == String(piece["id"]) and not e.has("slot") and e != it:
+				e["slot"] = String(piece["slot"])
+				break
+	for e: Dictionary in items:
+		if String(e.get("slot", "")) == slot:
+			e.erase("slot")
+	it["slot"] = slot
+	return sh
+
+
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
 ## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
 ## hungry, none starving; a quarter of it while any monster has the delver in its table.
@@ -3548,6 +3634,10 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool, 
 		if d.rummage_ticks > 0:
 			d.rummage_ticks = 0
 			d.rummage_button = 0
+		if d.gear_ticks > 0:
+			emit({"type": "gear_change", "slot": d.slot, "piece": d.gear_piece, "done": false, "error": null})
+			d.gear_ticks = 0
+			d.gear_piece = -1
 		if d.using != "" and int(Content.item(d.using).get("breaks_on_damage", 0)) == 1:
 			emit({"type": "use_refused", "slot": d.slot, "item": d.using, "why": "damage"})
 			d.using = ""
