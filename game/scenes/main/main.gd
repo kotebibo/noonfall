@@ -6,7 +6,7 @@ extends Node
 ## Command line (after `--`), for smoke tests and screenshots:
 ##   --autostart                  a party of three pilots plays the training yard and quits with the result
 ##   --screen title|character|lobby|run|options|bestiary   a screen to open at boot (run: the training yard;
-##                                options: sound and screen over the title;
+##                                options: sound, screen and controls over the title (--controls: that page);
 ##                                bestiary: every monster, boss and effect, which on the web
 ##                                fetches the art packs: a check of the web build's packs)
 ##   --fixture <state>            the offline mock with a canned character: none, rolled, dealt, alive,
@@ -19,6 +19,8 @@ extends Node
 ##   --bell <offset>              with --screen run: an offline Bell descent of Floor 1 entered <offset> Bell
 ##                                ticks after the ring (practice only: the real Bell is started by the relay)
 ##   --floor <n>                  with --bell: the floor to descend on (1, or 2: the False Sky)
+##   --class <id>                 with --bell: the local slot's class (a Baseline of it; vanguard by default)
+##   --playtest                   the playtest log (PlaytestLog) writes this session to user://playtest/
 ##   --seed <n>                   with --bell: a fixed floor seed (the same floor, packs and opening each time)
 ##   --look <x>,<y>               the camera looks at these world pixels (screenshots of a place)
 ##   --fast <n>                   steps the simulation n times faster (presentation is unchanged)
@@ -38,6 +40,7 @@ var _restore_on_boot: bool = true
 var _run: Node = null
 var _layer: CanvasLayer = null      # the screen shown when no run is (title, character, lobby)
 var _character: Dictionary = {}     # the newest character view, for the title's chip
+var _again: Callable = Callable()   # starts the last offline run again (the after-run's Again)
 
 
 func _ready() -> void:
@@ -76,12 +79,16 @@ func _ready() -> void:
 		"run":
 			var bell := args.find("--bell")
 			if bell >= 0 and bell + 1 < args.size():
-				_start_bell(int(args[bell + 1]), args.has("--bots"), args.has("--autopilot"))
+				var cls_at := args.find("--class")
+				_start_bell(int(args[bell + 1]), args.has("--bots"), args.has("--autopilot"),
+						args[cls_at + 1] if cls_at >= 0 and cls_at + 1 < args.size() else "vanguard")
 			else:
 				await _start_training(args.has("--bots"), args.has("--autopilot"))
 		"options":
 			_show_title()
-			OptionsPanel.open(_layer)
+			var panel := OptionsPanel.open(_layer)
+			if args.has("--controls"):
+				panel.show_controls.call_deferred()
 		"bestiary":
 			_clear_screen()
 			_layer = CanvasLayer.new()
@@ -172,6 +179,10 @@ func _show_title() -> void:
 func _on_title_chosen(what: String) -> void:
 	PlaytestLog.note("title", {"chose": what})
 	match what:
+		"floor1":
+			_start_bell(0, false, false, TitleScreen.floor_class)
+		"floor1_bots":
+			_start_bell(0, true, false, TitleScreen.floor_class)
 		"character":
 			_open_character()
 		"training":
@@ -212,6 +223,11 @@ func _city_closed(target: String) -> void:
 
 func _after_run_closed(target: String) -> void:
 	match target:
+		"again":
+			if _again.is_valid():
+				_again.call()
+			else:
+				_show_title()
 		"character":
 			_open_character()
 		"city":
@@ -252,6 +268,7 @@ func _open_lobby(mode: int, saved: Dictionary = {}) -> void:
 ## The training yard. With a living character whose class is chosen, it plays that character's
 ## sheet; otherwise a Baseline sheet. With the offline mock the run is written to the mock character.
 func _start_training(with_bots: bool, autopilot: bool) -> void:
+	_again = func() -> void: _start_training(with_bots, autopilot)
 	var view: Dictionary = await Characters.living_character() if Characters.is_connected_to_wallet() or Characters.is_mock() else {}
 	_clear_screen()
 	var sheet: Variant = view.get("sheet")
@@ -280,14 +297,18 @@ func _start_training(with_bots: bool, autopilot: bool) -> void:
 	local.start(kits, 0, 0)
 
 
-## An offline Bell descent of Floor 1 (practice: nothing is locked or written), Baseline sheets.
-func _start_bell(offset: int, with_bots: bool, autopilot: bool) -> void:
+## An offline Bell descent of Floor 1 (practice: nothing is locked or written), Baseline sheets:
+## the local slot plays `local_class`, and with bots every other playable class beside it.
+func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: String = "vanguard") -> void:
+	_again = func() -> void: _start_bell(offset, with_bots, autopilot, local_class)
 	_clear_screen()
-	var sheets: Array = [Content.baseline("vanguard_b1")]
+	if Content.baseline(local_class + "_b1").is_empty():
+		local_class = "vanguard"
+	var sheets: Array = [Content.baseline(local_class + "_b1")]
 	if with_bots:
 		# A party of every playable class's Baseline (five once the Mender and Caster play).
 		for cls in CharacterScreen.playable_classes():
-			if cls != "vanguard" and not Content.baseline(cls + "_b1").is_empty():
+			if cls != local_class and not Content.baseline(cls + "_b1").is_empty():
 				sheets.append(Content.baseline(cls + "_b1"))
 	var driver := SheetDriver.new()
 	driver.autopilot = autopilot
@@ -364,6 +385,7 @@ func _begin_run(driver: RunDriver, online: bool = false, practice: bool = true, 
 		if xy.size() == 2:
 			world.focus_override = Vector2(float(xy[0]), float(xy[1]))
 	var hud := Hud.new()
+	hud.again = _again.is_valid() and not online
 	hud.online = online
 	hud.practice = practice
 	hud.mock_write = mock_write

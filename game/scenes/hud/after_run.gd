@@ -7,7 +7,7 @@ extends Control
 ## A practice run says that nothing is written; OFFLINE MOCK runs write to the mock character
 ## and say so. A local death hands over to the epitaph on the character screen.
 
-signal closed(target: String)       ## "character", "city" or "menu"
+signal closed(target: String)       ## "again", "character", "city" or "menu"
 
 const POLL_S := 1.0
 const VERIFY_TIMEOUT_S := 60
@@ -16,6 +16,9 @@ const WRITE_TIMEOUT_S := 90
 ## Screenshot harness only (main's --run-fixture): a canned GET /api/runs/:id answer, so the
 ## verdict and write states can be looked at without a relay. Empty in every real run.
 static var fixture: Dictionary = {}
+
+## An offline run that can be played again at once: an Again button, first in line for a practice run.
+var again: bool = false
 
 var _driver: RunDriver
 var _result: Dictionary = {}
@@ -104,6 +107,14 @@ func _ready() -> void:
 	_primary.pressed.connect(func() -> void: closed.emit("character"))
 	_buttons.add_child(_primary)
 	_primary.grab_focus()
+	if again:
+		var more := Button.new()
+		more.text = "Again"
+		more.tooltip_text = "The same kind of run, on a new floor"
+		more.pressed.connect(func() -> void: closed.emit("again"))
+		_buttons.add_child(more)
+		if _practice and not _mock_write:
+			more.grab_focus()
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.4)
 	_run_verdict()

@@ -40,6 +40,8 @@ var driver: RunDriver = null
 var online: bool = false
 var practice: bool = true
 var mock_write: bool = false
+## An offline run main.gd can start again: the after-run screen offers Again.
+var again: bool = false
 
 var _root: Control
 var _party_box: Control
@@ -93,6 +95,7 @@ var _feedback: Feedback
 var _pending: Array[Dictionary] = []     # presses waiting for their answer: {action, tick, page}
 var _keys_version: int = -1
 var _tick: int = 0
+var _gathering: Dictionary = {}          # this tick's horns and growing packs: kind -> [zones]
 
 
 func bind(run_driver: RunDriver) -> void:
@@ -167,7 +170,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Every press of a control, before the run takes it: the hint waiting on it goes, the playtest log
 ## times its first use, and a press the run will answer with an event is watched for that answer.
 func _input(event: InputEvent) -> void:
-	if _after != null or driver == null or driver.sim == null or event.is_echo():
+	if _after != null or driver == null or driver.sim == null or event.is_echo() or InputCapture.suspended > 0:
 		return
 	if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		return
@@ -250,12 +253,12 @@ func _build_clock() -> void:
 	_next_text = UiKit.hud_label("", UiKit.ICE)
 	_next_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_next_text.size = Vector2(120, 8)
-	_next_text.position = Vector2(-80, 44)
+	_next_text.position = Vector2(-86, 44)
 	_clock.add_child(_next_text)
 	_rift_line = UiKit.hud_label("", UiKit.SIGNAL)
 	_rift_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_rift_line.size = Vector2(160, 8)
-	_rift_line.position = Vector2(-120, 54)
+	_rift_line.position = Vector2(-126, 54)
 	_clock.add_child(_rift_line)
 	_rift_text = UiKit.hud_label("", UiKit.ICE)
 	_rift_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -431,6 +434,8 @@ func _on_started(sim: Sim) -> void:
 	_floor_name = rift_name.to_upper()
 	_rift_text.text = _floor_name
 	_cold.visible = not sim.hypothermia().is_empty()
+	if sim.bell_descent() and sim.tick == 0:
+		_show_objective.call_deferred(sim)
 	_on_ticked(sim)
 
 
@@ -451,6 +456,7 @@ func _on_ticked(sim: Sim) -> void:
 	_moments = []
 	for m: Dictionary in moments:
 		_on_moment(sim, String(m["kind"]), m["info"])
+	_show_gathering()
 	for i in mini(_frames.size(), sim.delvers.size()):
 		_frames[i].refresh(sim.delvers[i])
 	if driver.local_slot < sim.delvers.size():
@@ -769,10 +775,11 @@ func _on_moment(sim: Sim, kind: String, e: Dictionary) -> void:
 			_toast("", "THE MOUTH REFUSES: %s ENTERED THIS RIFT TOO RECENTLY" % ", ".join(barred), UiKit.SIGNAL, 4.0)
 		"warden_roll":
 			_show_rolls(e)
-		"horn":
-			_toast("", "A HORN IN THE %s: A PACK GATHERS" % String(e.get("zone", "")).to_upper(), UiKit.LANTERN, 3.0)
-		"roam_join":
-			_toast("", "THE %s PACK GROWS" % String(e.get("zone", "")).to_upper(), UiKit.LANTERN, 2.5)
+		"horn", "roam_join":
+			# Every zone's horn sounds on the same tick: one toast names them all (_show_gathering).
+			var zones: Array = _gathering.get(kind, [])
+			zones.append(String(e.get("zone", "")).to_upper())
+			_gathering[kind] = zones
 		"alarm":
 			_toast("ui/bell_bell", "AN ALARM: THE %s PACK IS COMING" % String(e.get("zone", "")).to_upper(), UiKit.SIGNAL, 3.0)
 		"curse":
@@ -918,6 +925,27 @@ static func _stopping(d: Delver, what: String) -> String:
 		if d.st.has(id) and (r.get("stops", []) as Array).has(what):
 			return String(STATUS_WORDS.get(id, id.replace("_", " "))).to_upper()
 	return "NOT NOW"
+
+
+## The tick's horns and growing packs, one toast each kind: "HORNS IN THE NORTH, EAST AND WEST".
+func _show_gathering() -> void:
+	for kind: String in _gathering:
+		var zones: Array = _gathering[kind]
+		var where := String(zones[0]) if zones.size() == 1 else ", ".join(PackedStringArray(zones.slice(0, zones.size() - 1))) + " AND " + String(zones[zones.size() - 1])
+		if kind == "horn":
+			_toast("", ("A HORN IN THE %s: A PACK GATHERS" if zones.size() == 1 else "HORNS IN THE %s: PACKS GATHER") % where, UiKit.LANTERN, 3.0)
+		else:
+			_toast("", ("THE %s PACK GROWS" if zones.size() == 1 else "THE PACKS GROW IN THE %s") % where, UiKit.LANTERN, 2.5)
+	_gathering.clear()
+
+
+## A Bell descent's first moment: the floor's name and what to do on it, for every player, every time.
+func _show_objective(sim: Sim) -> void:
+	var portal: Variant = sim.layout.get("portal")
+	var line := "SURVIVE UNTIL THE FLOOR CLOSES AT NOONFALL"
+	if portal is Dictionary and bool((portal as Dictionary).get("open", false)):
+		line = "FIND THE PORTAL AND GO DOWN BEFORE NOONFALL CLOSES THE FLOOR (%s)" % UiKit.clock(BellClock.ticks_left(sim))
+	_show_banner("", line, 5.0, _floor_name)
 
 
 func _toast(art: String, text: String, colour: Color, seconds: float = 2.5) -> void:
@@ -1067,6 +1095,7 @@ func _open_after_run(result: Dictionary, failure: String) -> void:
 		_minimap.queue_free()
 		_minimap = null
 	_after = AfterRun.new()
+	_after.again = again
 	_after.setup(driver, result, failure, online, practice, mock_write, _last_hit, _telegraph_at)
 	_after.closed.connect(func(target: String) -> void: after_run_closed.emit(target))
 	_root.add_child(_after)

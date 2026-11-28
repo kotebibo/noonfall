@@ -26,6 +26,14 @@ var _key_buttons: Dictionary = {}  # action -> Button
 var _capturing: String = ""        # the action waiting for its new key, or ""
 
 
+func _enter_tree() -> void:
+	InputCapture.suspended += 1
+
+
+func _exit_tree() -> void:
+	InputCapture.suspended = maxi(0, InputCapture.suspended - 1)
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -71,6 +79,11 @@ func _tab(parent: Control, text: String, keys: bool) -> Button:
 	b.pressed.connect(func() -> void: _page(keys))
 	parent.add_child(b)
 	return b
+
+
+## Opens on the controls page (the screenshot harness's --controls).
+func show_controls() -> void:
+	_page(true)
 
 
 func _page(keys: bool) -> void:

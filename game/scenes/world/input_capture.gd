@@ -73,6 +73,9 @@ const REBINDABLE: Array = [
 static var rebinds: Array[Dictionary] = []
 ## Goes up whenever a binding changes, so what shows key names can tell when to read them again.
 static var version: int = 0
+## Panels open over a run (sound, screen and controls): while any is, the delver stands still and a
+## click on the panel is never an attack. The run itself goes on.
+static var suspended: int = 0
 
 
 ## Where the local delver is on screen, set by the world view; the mouse aims from here.
@@ -283,6 +286,8 @@ static func first_input_name(action: String) -> String:
 ## A tap that starts and ends between two records must still be seen once, so presses are
 ## latched here and cleared when a record is taken.
 func _input(event: InputEvent) -> void:
+	if suspended > 0:
+		return
 	for action: String in LOW_BITS:
 		if event.is_action_pressed(action):
 			_latched_low |= int(LOW_BITS[action])
@@ -293,6 +298,10 @@ func _input(event: InputEvent) -> void:
 
 ## The record for this moment. Call once per frame and hand it to the RunDriver.
 func take_record() -> PackedByteArray:
+	if suspended > 0:
+		_latched_low = 0
+		_latched_high = 0
+		return SimInput.pack(0, _aim, 0, 0)
 	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if dir == Vector2.ZERO and stick.length() > DEADZONE:
