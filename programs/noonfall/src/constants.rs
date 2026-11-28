@@ -83,10 +83,14 @@ pub const STATE_DEAD: u8 = 4;
 /// Races 1 to 6, in the draw order of the Races Overview note.
 pub const RACE_COUNT: usize = 6;
 /// Classes are numbered from 1 (classes.json `number`): 1 vanguard, 2 striker, 3 ranger,
-/// 4 mender, 5 caster. `choose_class` accepts 1 to `MAX_CLASS`; a new class is this one line
-/// (and `constants_match_game_data` fails until it matches classes.json).
+/// 4 mender, 5 caster. `MAX_CLASS` is every class the program knows; a new class is this one
+/// line (and `constants_match_game_data` fails until it matches classes.json).
 pub const CLASS_FIRST: u8 = 1;
 pub const MAX_CLASS: u8 = 5;
+/// `choose_class` accepts 1 to `Config::max_class` (C6, CR-003): `initialize` sets it to the
+/// three classes of milestone 1, and `set_max_class` moves it from this up to `MAX_CLASS` (5 in
+/// milestone 2, once the simulation's Mender and Caster are complete), with no upgrade.
+pub const MIN_MAX_CLASS: u8 = 3;
 /// Looks are palettes 0 to 3.
 pub const LOOK_COUNT: u8 = 4;
 /// A name is 1 to 24 bytes of UTF-8, then zero padding.

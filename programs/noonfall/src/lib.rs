@@ -76,7 +76,14 @@ pub mod noonfall {
         instructions::recommit_character::handle_recommit_character(ctx)
     }
 
-    /// The owner chooses the class (once), the name and the look of a dealt character.
+    /// Sets the class gate: `choose_class` accepts 1 to `max_class` (3 to `MAX_CLASS`). The
+    /// authority's alone; milestone 1 plays 3 classes, milestone 2 raises it to 5.
+    pub fn set_max_class(ctx: Context<SetMaxClass>, max_class: u8) -> Result<()> {
+        instructions::set_max_class::handle_set_max_class(ctx, max_class)
+    }
+
+    /// The owner chooses the class (once, 1 to `Config::max_class`), the name and the look of a
+    /// dealt character.
     pub fn choose_class(ctx: Context<ChooseClass>, class: u8, name: [u8; 24], look: u8) -> Result<()> {
         instructions::choose_class::handle_choose_class(ctx, class, name, look)
     }

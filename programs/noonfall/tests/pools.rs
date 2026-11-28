@@ -105,7 +105,8 @@ fn settle(w: &mut World, pool_id: u64, parties: &[Standing], wallets: &[Vec<Keyp
 #[test]
 fn account_sizes() {
     // Discriminator included. Rent is (128 + bytes) × 6,960 lamports.
-    assert_eq!(8 + Config::INIT_SPACE, 41);
+    // Config: authority, bump, then max_class (CR-003).
+    assert_eq!(8 + Config::INIT_SPACE, 42);
     assert_eq!(8 + RiftPool::INIT_SPACE, 227);
     // 330 and 42 before the characters were added (C6): PartyEntry appends the characters
     // (5 × 32), the best clear's descent id (8) and the attempts begun (5); Membership the
