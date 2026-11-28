@@ -859,7 +859,8 @@ func _on_false_sky(type: String, e: Dictionary, s: Sim) -> void:
 				var name := String(Content.item(String(e.get("item", ""))).get("name", String(e.get("item", "")))).to_lower()
 				var words := name
 				if type == "use_refused":
-					words = String(e.get("why", "")).replace("_", " ")
+					# An empty button is not "none left": the HUD's line says how to fill it.
+					words = "empty button" if String(e.get("item", "")).is_empty() else String(e.get("why", "")).replace("_", " ")
 				elif type == "rummage":
 					words = "%s on %d" % [name, int(e.get("button", 0))]
 				fx.text(words, latest_pos(slot) + Vector2(0, -30), Pal.IRON if type == "use_refused" else Pal.RIME, clock)

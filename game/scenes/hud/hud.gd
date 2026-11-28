@@ -179,7 +179,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	if _after != null or driver == null or driver.sim == null or event.is_echo() or InputCapture.suspended > 0:
 		return
-	if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventJoypadMotion):
+	if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton
+			or event is InputEventJoypadMotion or event is InputEventAction):
 		return
 	for action: String in WATCHED:
 		if not InputMap.has_action(action) or not event.is_action_pressed(action):
