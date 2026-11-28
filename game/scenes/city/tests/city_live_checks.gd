@@ -1,5 +1,5 @@
 extends SceneTree
-## The city against net's real server, end to end (T-112). Starts the live server harness
+## The city against net's real server, end to end (T-139). Starts the live server harness
 ## (live_server.mts: server/src/index.ts with the city of server/src/city/, on the chain's
 ## in-memory program), drives CityService through every city flow as the screens do, then opens
 ## every city page and tab on the live data. Fails on any field a screen reads that the server

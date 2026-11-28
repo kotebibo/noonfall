@@ -1,5 +1,5 @@
 @echo off
-rem The city screens against net's real city server (T-112), headless: starts the live server
+rem The city screens against net's real city server (T-139), headless: starts the live server
 rem harness (game/scenes/city/tests/live_server.mts: the server on the chain's in-memory program,
 rem on a port of its own) and drives every city flow and page through it, then stops it.
 rem Needs "pnpm install" once, Node 24+ on PATH (or NODE_BIN) and Godot 4.7.2 (GODOT_BIN).
