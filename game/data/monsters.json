@@ -1634,5 +1634,270 @@
     "radius": 7,
     "traits": [],
     "essence": "mimic"
+  },
+  "hollow_mail": {
+    "number": 23,
+    "name": "Hollow Mail",
+    "grade": 8,
+    "family": "constructs",
+    "essence": "hollow_mail",
+    "behaviour": "ambusher",
+    "archetype": "ambusher",
+    "hp": 110,
+    "pr": 50,
+    "mr": 0,
+    "speed": 48,
+    "aggro": 40,
+    "leash": 192,
+    "hold": 20,
+    "hide_in": "always",
+    "hide_after": 0,
+    "struck_stagger": 10,
+    "radius": 7,
+    "opening": {
+      "id": "portcullis_cut",
+      "hit": "heavy",
+      "intent": 0,
+      "windup": 15,
+      "active": 3,
+      "recovery": 30,
+      "shape": "cone",
+      "range": 24,
+      "arc": 32,
+      "damage": 52,
+      "type": "slashing"
+    },
+    "attacks": [
+      {
+        "id": "cut",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 16,
+        "type": "slashing"
+      },
+      {
+        "id": "cut",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 16,
+        "type": "slashing"
+      },
+      {
+        "id": "thrust",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 15,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 40,
+        "width": 12,
+        "damage": 52,
+        "type": "piercing"
+      }
+    ],
+    "traits": [
+      "health_rewind"
+    ]
+  },
+  "charnel_golem": {
+    "number": 24,
+    "name": "Charnel Golem",
+    "grade": 7,
+    "family": "undead",
+    "essence": "charnel_golem",
+    "behaviour": "ambusher",
+    "archetype": "ambusher",
+    "hp": 160,
+    "pr": 0,
+    "mr": 0,
+    "speed": 48,
+    "aggro": 40,
+    "leash": 192,
+    "hold": 20,
+    "hide_in": "always",
+    "hide_after": 0,
+    "struck_stagger": 10,
+    "radius": 7,
+    "opening": {
+      "id": "flesh_burst_open",
+      "hit": "heavy",
+      "intent": 0,
+      "windup": 24,
+      "active": 3,
+      "recovery": 30,
+      "shape": "circle",
+      "radius": 48,
+      "ahead": 0,
+      "damage": 60,
+      "type": "blunt"
+    },
+    "attacks": [
+      {
+        "id": "fist",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "blunt"
+      },
+      {
+        "id": "fist",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "blunt"
+      },
+      {
+        "id": "charnel_burst",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 24,
+        "active": 3,
+        "recovery": 30,
+        "shape": "circle",
+        "radius": 48,
+        "ahead": 0,
+        "damage": 60,
+        "type": "blunt"
+      }
+    ],
+    "traits": [
+      "acid_splash"
+    ]
+  },
+  "ossuary_knight": {
+    "number": 25,
+    "name": "Ossuary Knight",
+    "grade": 7,
+    "family": "undead",
+    "essence": "ossuary_knight",
+    "behaviour": "chaser",
+    "archetype": "skirmisher",
+    "hp": 160,
+    "pr": 0,
+    "mr": 0,
+    "speed": 64,
+    "aggro": 112,
+    "leash": 320,
+    "hold": 20,
+    "radius": 6,
+    "attacks": [
+      {
+        "id": "bone_cut",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "slashing"
+      },
+      {
+        "id": "bone_cut",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "slashing"
+      },
+      {
+        "id": "knight_lunge",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 20,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 40,
+        "width": 12,
+        "damage": 60,
+        "type": "slashing"
+      }
+    ],
+    "orders": {
+      "red": {
+        "leech_pct": 10
+      },
+      "white": {
+        "attacks": [
+          {
+            "id": "bone_cut",
+            "hit": "light",
+            "intent": 6,
+            "windup": 12,
+            "active": 2,
+            "recovery": 18,
+            "shape": "cone",
+            "range": 20,
+            "arc": 21,
+            "damage": 19,
+            "type": "slashing"
+          },
+          {
+            "id": "bone_cut",
+            "hit": "light",
+            "intent": 6,
+            "windup": 12,
+            "active": 2,
+            "recovery": 18,
+            "shape": "cone",
+            "range": 20,
+            "arc": 21,
+            "damage": 19,
+            "type": "slashing"
+          },
+          {
+            "id": "marrow_thrust",
+            "hit": "heavy",
+            "intent": 6,
+            "windup": 20,
+            "active": 3,
+            "recovery": 30,
+            "shape": "line",
+            "length": 80,
+            "width": 12,
+            "damage": 60,
+            "type": "piercing"
+          }
+        ]
+      },
+      "grey": {
+        "ward_pct": 30,
+        "ward_every": 150
+      }
+    },
+    "traits": []
   }
 }

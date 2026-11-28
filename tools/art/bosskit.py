@@ -44,21 +44,21 @@ MAT = {
     "steel": Mat([INK, DEEP, SLATE, STEEL, ICE], 3, lit=0.55, mid=0.02, hi=0.9),
     "dark": Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.55, mid=-0.05, hi=0.92),
     "blade": Mat([DEEP, SLATE, IRON, RIME, WHITE], 2, lit=0.45, mid=-0.05, hi=0.85),
-    "leather": Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.6, mid=0.05),
-    "bark": Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.6, mid=0.0),
-    "haft": Mat([MAROON, BARK, LEATHER, TAN], 1, lit=0.5, mid=-0.1),
-    "cloth_red": Mat([MAROON, BRICK, EMBER, FLAME], 1, lit=0.62, mid=0.02),
-    "wine": Mat([INK, MAROON, BRICK, EMBER], 1, lit=0.6, mid=0.0),
+    "leather": Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.6, mid=0.05, tex="hide"),
+    "bark": Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.6, mid=0.0, tex="bark"),
+    "haft": Mat([MAROON, BARK, LEATHER, TAN], 1, lit=0.5, mid=-0.1, tex="bark"),
+    "cloth_red": Mat([MAROON, BRICK, EMBER, FLAME], 1, lit=0.62, mid=0.02, tex="cloth"),
+    "wine": Mat([INK, MAROON, BRICK, EMBER], 1, lit=0.6, mid=0.0, tex="cloth"),
     "ivory": Mat([LEATHER, TAN, FAIR, WHITE], 2, lit=0.4, mid=-0.4),
     "bone": Mat([SLATE, IRON, RIME, WHITE], 2, lit=0.5, mid=-0.1, hi=0.9),
     "mouth": Mat([MAROON, MAROON, BRICK, EMBER], 1, lit=0.9, mid=-0.2),
-    "ice": Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.5, mid=0.0, hi=0.85),
-    "hair_dark": Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.6, mid=0.0),
+    "ice": Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.5, mid=0.0, hi=0.85, tex="ice"),
+    "hair_dark": Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.6, mid=0.0, tex="fur_fine"),
     "soul": Mat([DEEP, SOUL_DARK, SOUL_LIGHT, WHITE], 1, lit=0.55, mid=-0.1, hi=0.9),
-    "green": Mat([DEEP, PINE, GOBLIN, VENOM], 2, lit=0.62, mid=0.12),
+    "green": Mat([DEEP, PINE, GOBLIN, VENOM], 2, lit=0.62, mid=0.12, tex="hide"),
     "gold": Mat([BARK, LEATHER, TAN, FAIR, WHITE], 2, lit=0.5, mid=-0.05, hi=0.88),
     "copper": Mat([MAROON, BRICK, EMBER, FLAME, FAIR], 2, lit=0.5, mid=-0.05, hi=0.9),
-    "stone": Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.55, mid=0.0, hi=0.9),
+    "stone": Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.55, mid=0.0, hi=0.9, tex="stone"),
     "pale": Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.55, mid=0.0),
 }
 
@@ -307,7 +307,7 @@ class Fr:
 
     def __init__(self, boss, facing: str, P: dict):
         self.boss, self.P = boss, P
-        self.r = XRig(boss.W, boss.H, pivot=(boss.cx, boss.base))
+        self.r = XRig(boss.W, boss.H, pivot=(boss.cx, boss.base), k=boss.render_k())
         self.r.rot = P.get("rot", 0.0)
         self.r.off = P.get("off", (0.0, 0.0))
         self.s = P.get("scale", 1.0)
@@ -397,6 +397,39 @@ class Fr:
             return
         x, y = self.xy(q)
         self.r.dot(colour, x, y, self.z(q) + bias if z is None else z)
+
+    def eye(self, colour, q, bias=0.0, n=None, th=0.0, centre=None, brow=INK, angry=True, glint=WHITE, z=None):
+        """An eye. At render scale 1 it is the one pixel it always was; drawn at K > 1 it is a 2 x 2 eye in
+        a socket of Ink under a brow that slants down to the nose (angry) or lies flat, with a 1 px glint on
+        its upper inner corner. `centre` (the head) tells the inner side from the outer."""
+        if n is not None and not self.sees(n, th):
+            return
+        zz = self.z(q) + bias if z is None else z
+        x, y = self.xy(q)
+        if self.r.k <= 1.0:
+            self.r.dot(colour, x, y, zz)
+            return
+        side = 0
+        if centre is not None:
+            cx = self.xy(centre)[0]
+            side = -1 if x < cx - 0.4 else (1 if x > cx + 0.4 else 0)  # -1: the viewer's left eye
+        ix = 1 if side <= 0 else 0  # the inner column of the 2 x 2 block
+        ox = 0 if side <= 0 else 1
+        if side == 1:
+            ix, ox = 0, 1
+        offs_socket = [(-1, 2), (0, 2), (1, 2), (2, 2)]
+        if side:
+            offs_socket += [((-1 if side < 0 else 2), 0), ((-1 if side < 0 else 2), 1)]
+        self.r.pix(INK, x, y, zz - 0.002, [(dx - 1, dy - 1) for dx, dy in offs_socket])
+        if brow is not None:
+            if angry and side:
+                bro = [((-1 if side < 0 else 2), -2), (ox, -2), (ix, -1), ((2 if side < 0 else -1), -1)]
+            else:
+                bro = [(-1, -1), (0, -1), (1, -1), (2, -1)]
+            self.r.pix(brow, x, y, zz - 0.001, [(dx - 1, dy - 1) for dx, dy in bro])
+        self.r.pix(colour, x, y, zz, [(-1, -1), (0, -1), (-1, 0), (0, 0)])
+        if glint is not None and glint != colour:
+            self.r.pix(glint, x, y, zz + 0.001, [(ix - 1, -1)])
 
     def line(self, colour, a, b, bias=0.0, n=None, th=0.0, z=None):
         if n is not None and not self.sees(n, th):
@@ -521,20 +554,43 @@ def walk_poses(sp: Spec, n=6, stride=5.0, lift=2.4, bob=0.9, swing=4.0, arms=Tru
 
 
 # ---------------------------------------------------------------- a boss
+FX_K = 1.0  # the render scale of the boss whose effects are being drawn (set by build_boss)
+
+
 class Boss:
     """Subclass per boss: id, title, W, H, base, cx, spec, anims and draw(); poses(anim) gives the
-    facing-free pose list, frame(facing, P) renders one frame."""
+    facing-free pose list, frame(facing, P) renders one frame.
+
+    W, H, base, cx and every pose are in design pixels; K is the render scale. A frame is
+    round(W * K) x round(H * K) output pixels (OW x OH), the parts sampled at K times the design
+    resolution, so the outline stays one pixel while the surfaces gain detail."""
     id = "boss"
     title = "Boss"
     W = H = 64
     base = 62.0
     cx = 32.0
+    K = None  # None: an effect stage takes the scale of the boss being built (FX_K)
     spec: Spec | None = None
     home = style.SLATE  # the arena floor the sheet shows it on
     home_name = "arena"
     anims: list = []  # (name, rows, fps, loop)
     attacks: list = []  # anim names whose held first frames must differ
     one_row_facing = "down"
+
+    def render_k(self) -> float:
+        return float(self.K) if self.K is not None else FX_K
+
+    @property
+    def OW(self) -> int:
+        return int(round(self.W * self.render_k()))
+
+    @property
+    def OH(self) -> int:
+        return int(round(self.H * self.render_k()))
+
+    def pivot_out(self) -> tuple[int, int]:
+        """The feet in output pixels: the bottom edge of the feet is base, the pivot row the one above."""
+        return (self.OW // 2, int(round(self.base * self.render_k())) - 1)
 
     def poses(self, anim: str, facing: str) -> list:
         raise KeyError(anim)
@@ -568,19 +624,21 @@ class Boss:
         img = None
         if P.get("autofit") or "off" in P:  # a fallen body: slide it inside the cell instead
             img = self.frame(facing, P)
+            k = self.render_k()
+            W_, H_ = img.shape[1], img.shape[0]
             for _ in range(10):
                 if edge_ok(img):
                     return img
                 m = monsters.body_mask(img)
                 ys, xs = np.nonzero(m)
-                dx = (2 - xs.min() if xs.min() < 2 else 0) - (xs.max() - (self.W - 3) if xs.max() > self.W - 3 else 0)
-                dy = (2 - ys.min() if ys.min() < 2 else 0) - (ys.max() - (self.H - 3) if ys.max() > self.H - 3 else 0)
-                if xs.min() == 0 or xs.max() == self.W - 1:  # clipped: the overhang is unknown, step further
+                dx = (2 - xs.min() if xs.min() < 2 else 0) - (xs.max() - (W_ - 3) if xs.max() > W_ - 3 else 0)
+                dy = (2 - ys.min() if ys.min() < 2 else 0) - (ys.max() - (H_ - 3) if ys.max() > H_ - 3 else 0)
+                if xs.min() == 0 or xs.max() == W_ - 1:  # clipped: the overhang is unknown, step further
                     dx += 3 if xs.min() == 0 else -3
-                if ys.min() == 0 or ys.max() == self.H - 1:
+                if ys.min() == 0 or ys.max() == H_ - 1:
                     dy += 3 if ys.min() == 0 else -3
                 ox, oy = P.get("off", (0.0, 0.0))
-                P = dict(P, off=(ox + dx, oy + dy))
+                P = dict(P, off=(ox + dx / k, oy + dy / k))  # the shift is in design pixels
                 img = self.frame(facing, P)
             return img
         for fit in self.FITS:
@@ -629,21 +687,36 @@ def first_frame(img, fw, fh, row=0):
 def build_boss(b: Boss, fam: style.Family, category="boss", sheet_width=1600, k=3) -> tuple[str, dict]:
     from sheet import Sheet
 
+    global FX_K
     built = {}
+    OW, OH = b.OW, b.OH
     for anim, nrows, fps, loop in b.anims:
         img = b.strip(anim, nrows)
-        n = img.shape[1] // b.W
+        n = img.shape[1] // OW
         monsters.check_reserved(img, f"{b.id}_{anim}")
-        monsters.check_edges(img, b.W, b.H, f"{b.id}_{anim}")
-        fam.sheet(img, category, f"{b.id}_{anim}", (b.W, b.H), n, rows=nrows, fps=fps, loop=loop,
-                  pivot=(b.W // 2, int(b.base) - 1))
+        monsters.check_edges(img, OW, OH, f"{b.id}_{anim}")
+        fam.sheet(img, category, f"{b.id}_{anim}", (OW, OH), n, rows=nrows, fps=fps, loop=loop,
+                  pivot=b.pivot_out())
         built[anim] = img
     fxs = []
-    for name, img, (fw, fh), frames, rows_, fps, loop, pivot in b.fx():
-        fam.sheet(img, "fx", f"{b.id}_{name}", (fw, fh), frames, rows=rows_, fps=fps, loop=loop, pivot=pivot)
+    FX_K = b.render_k()
+    try:
+        fx_list = b.fx()
+    finally:
+        FX_K = 1.0
+    for name, img, (fw, fh), frames, rows_, fps, loop, pivot in fx_list:
+        # effects drawn on a stage of the boss's scale come out K times their design size
+        ow, oh = img.shape[1] // frames, img.shape[0] // rows_
+        extra = None
+        if (ow, oh) != (fw, fh):
+            if pivot is not None:
+                pivot = (int(round(pivot[0] * ow / fw)), int(round(pivot[1] * oh / fh)))
+            extra = {"body_scale": round(ow / fw, 3)}  # drawn at the boss's scale (tools: the attack previews)
+        fam.sheet(img, "fx", f"{b.id}_{name}", (ow, oh), frames, rows=rows_, fps=fps, loop=loop, pivot=pivot,
+                  extra=extra)
         fxs.append((name, img))
     sheet = Sheet(f"boss_{b.id}", width=sheet_width)
-    sheet.title(f"{b.title}  {b.W}x{b.H}")
+    sheet.title(f"{b.title}  {OW}x{OH}")
     for anim, nrows, _, _ in b.anims:
         sheet.add(built[anim], f"{b.id}_{anim}", k=k)
         sheet.add(built[anim], f"on {b.home_name}", k=k, bg=b.home)
@@ -657,43 +730,56 @@ def build_boss(b: Boss, fam: style.Family, category="boss", sheet_width=1600, k=
         for anim in b.attacks:
             nrows = next(n for a, n, _, _ in b.anims if a == anim)
             for r_ in range(nrows):
-                held.append(first_frame(built[anim], b.W, b.H, r_))
-        per = max(1, (sheet_width - 40) // (b.W * (2 if b.W <= 64 else 1) + 4))
+                held.append(first_frame(built[anim], OW, OH, r_))
+        per = max(1, (sheet_width - 40) // (OW * (2 if OW <= 64 else 1) + 4))
         for i in range(0, len(held), per):
             row = style.strip(held[i:i + per])
-            sheet.add(row, None, k=2 if b.W <= 64 else 1)
+            sheet.add(row, None, k=2 if OW <= 64 else 1)
             sheet.newline()
-        sil = style.strip(held)
-        per1 = max(1, (sheet_width - 40) // (b.W + 2))
+        per1 = max(1, (sheet_width - 40) // (OW + 2))
         for i in range(0, len(held), per1):
             sheet.add(monsters.silhouette(style.strip(held[i:i + per1])), None, k=1, bg=style.RIME)
             sheet.newline()
     if fxs:
         sheet.title("effects")
         for name, img in fxs:
-            sheet.add(img, f"fx {b.id}_{name}", k=3 if img.shape[1] < 400 else 2)
-            sheet.add(img, b.home_name, k=3 if img.shape[1] < 400 else 2, bg=b.home)
-    sheet.title("size line-up: delver placeholder 32x32, Hoarfang 64x64, then idle down, side, up (pivots aligned)")
-    items = [(monsters.delver_placeholder(), 29), (_hoarfang_idle(), 61)]
+            kk = 3 if img.shape[1] < 400 else (2 if img.shape[1] < 700 else 1)
+            sheet.add(img, f"fx {b.id}_{name}", k=kk)
+            sheet.add(img, b.home_name, k=kk, bg=b.home)
+    sheet.title(f"size line-up at 2x and 1x: a delver (human vanguard 32x32), a goblin, a yeti, then idle down, side, up "
+                f"({OW}x{OH}, pivots aligned)")
+    items = lineup_refs()
+    py = b.pivot_out()[1]
     for r_ in range(3):
-        items.append((first_frame(built["idle"], b.W, b.H, r_), int(b.base) - 1))
+        items.append((first_frame(built["idle"], OW, OH, r_), py))
     for bg in (style.DEEP, b.home):
-        sheet.add(monsters.lineup(items, bg, k=2 if b.W <= 64 else 1), None, k=1)
+        sheet.add(monsters.lineup(items, bg, k=2), None, k=1)
     sheet.newline()
     for bg in (style.DEEP, b.home):
         sheet.add(monsters.lineup(items, bg, k=1), None, k=1)
     return sheet.save(), built
 
 
-_HF = None
+_REFS = None
 
 
-def _hoarfang_idle():
-    global _HF
-    if _HF is None:
-        import boss
-        _HF = boss.hoarfang_frame("down", {})
-    return _HF
+def lineup_refs() -> list:
+    """The size references every boss sheet stands beside: a real delver and two ordinary monsters,
+    first idle frame facing down, with their pivot rows (from the manifest)."""
+    global _REFS
+    if _REFS is None:
+        man = json.loads((style.SPRITES / "manifest.json").read_text(encoding="utf-8"))["sheets"]
+        out = []
+        for key in ("delver/human_vanguard_idle", "monster/goblin_idle", "monster/yeti_idle"):
+            if key not in man:
+                continue
+            fw, fh = man[key]["frame"]
+            img = pixel.load(style.SPRITES / f"{key}.png")[0:fh, 0:fw].copy()
+            a = img[..., 3]
+            img[..., 3] = np.where((a == style.HAIR_ALPHA) | (a == style.CLOTH_ALPHA), 255, a)
+            out.append((img, int(man[key]["pivot"][1])))
+        _REFS = out
+    return list(_REFS)
 
 
 def run_group(name: str, bosses: list, only: list[str] | None = None, sheet_width=1600, k=3) -> list[str]:

@@ -97,7 +97,9 @@ WEAPONS = {"axe_shield": "axe_swing", "twin_blades": "twinblade_swing", "spear":
            "bow": "bow_release", "hammer": "hammer_swing", "focus": "focus_bolt"}
 ACTIVES = {"snare_trap": "snare_trap_arm",
            # Floor 2's essence actives (T-083) with no sound of their own yet
-           "pin": "pinning_shot", "raise_ghouls": "ghoul_alert", "warding_chant": "mend", "heat_sight": "essence_orb_appear"}
+           "pin": "pinning_shot", "raise_ghouls": "ghoul_alert", "warding_chant": "mend", "heat_sight": "essence_orb_appear",
+           # the Mimic Essence's Hidden Hold (sim SIM_VERSION 35): the pack's stacks drawn in or let out
+           "hidden_hold": "essence_absorb"}
 
 # Every event the simulation emits (C1 and its amendments): the sound it plays, where (`at`: the slot
 # or monster named by `by`, the event's own x and y, or flat on the Cues bus), and its visual twin
@@ -205,6 +207,7 @@ EVENTS = {
     "take": {"sound": "essence_absorb", "at": "slot", "db": -8, "twin": "'taken' over the taker"},
     "wear": {"sound": "hit_armour", "at": "slot", "db": -8, "twin": "the HUD's 'fading' or 'broken' toast"},
     "phial": {"sound": "essence_orb_appear", "at": "slot", "db": -6, "twin": "the phial filling or opening"},
+    "stash": {"sound": "essence_absorb", "at": "slot", "db": -8, "twin": "'stowed' or 'unpacked' over the delver"},
     "summon": {"sound": "voice:alert", "at": "monster", "db": -4, "twin": "the summon rising"},
     "unsummon": {"sound": None, "twin": "a puff where the summon stood", "why": "its death or end is enough"},
     # The Shale Wyrm (T-082)

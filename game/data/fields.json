@@ -100,5 +100,36 @@
     "light_pct": 50,
     "torch_px": 48,
     "dark_px": 16
+  },
+  "forsworn": {
+    "number": 2,
+    "name": "The Forsworn Curse",
+    "counter": "forsworn",
+    "max": 15,
+    "per_hit": 1,
+    "stages": [
+      {
+        "name": "clean",
+        "from": 0,
+        "dealt": 100
+      },
+      {
+        "name": "marked",
+        "from": 5,
+        "dealt": 90
+      },
+      {
+        "name": "bound",
+        "from": 10,
+        "dealt": 80
+      },
+      {
+        "name": "forsworn",
+        "from": 15,
+        "dealt": 70
+      }
+    ],
+    "mark_at": 15,
+    "mark": "forsworn"
   }
 }

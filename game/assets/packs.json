@@ -2,7 +2,7 @@
  "about": "The web build's packs and streams (python tools/art/web_packs.py). A file listed here is not in index.pck: game/autoload/packs.gd fetches packs/<name>.pck, and music and ambience stream from stream/.",
  "packs": {
   "boss_curator": {
-   "bytes": 189565,
+   "bytes": 321292,
    "files": [
     "res://assets/sprites/boss/curator_death.png",
     "res://assets/sprites/boss/curator_frost_slam.png",
@@ -19,7 +19,7 @@
    ]
   },
   "boss_dawnkeeper": {
-   "bytes": 265064,
+   "bytes": 399819,
    "files": [
     "res://assets/sprites/boss/dawnkeeper_death.png",
     "res://assets/sprites/boss/dawnkeeper_gloria.png",
@@ -40,7 +40,7 @@
    ]
   },
   "boss_ferrun": {
-   "bytes": 98901,
+   "bytes": 188716,
    "files": [
     "res://assets/sprites/boss/ferrun_death.png",
     "res://assets/sprites/boss/ferrun_forge_brand.png",
@@ -61,7 +61,7 @@
    ]
   },
   "boss_foreman": {
-   "bytes": 73781,
+   "bytes": 150519,
    "files": [
     "res://assets/sprites/boss/foreman_blackdamp.png",
     "res://assets/sprites/boss/foreman_cave_in.png",
@@ -81,7 +81,7 @@
    ]
   },
   "boss_grusk": {
-   "bytes": 106861,
+   "bytes": 217496,
    "files": [
     "res://assets/sprites/boss/grusk_breath.png",
     "res://assets/sprites/boss/grusk_death.png",
@@ -101,7 +101,7 @@
    ]
   },
   "boss_hael": {
-   "bytes": 69442,
+   "bytes": 151966,
    "files": [
     "res://assets/sprites/boss/hael_death.png",
     "res://assets/sprites/boss/hael_idle.png",
@@ -120,7 +120,7 @@
    ]
   },
   "boss_halrec": {
-   "bytes": 82734,
+   "bytes": 168105,
    "files": [
     "res://assets/sprites/boss/halrec_cut.png",
     "res://assets/sprites/boss/halrec_death.png",
@@ -138,7 +138,7 @@
    ]
   },
   "boss_hollowmaw": {
-   "bytes": 216608,
+   "bytes": 412657,
    "files": [
     "res://assets/sprites/boss/hollowmaw_death.png",
     "res://assets/sprites/boss/hollowmaw_disgorge.png",
@@ -158,7 +158,7 @@
    ]
   },
   "boss_last_vigil": {
-   "bytes": 95679,
+   "bytes": 205710,
    "files": [
     "res://assets/sprites/boss/last_vigil_cut.png",
     "res://assets/sprites/boss/last_vigil_death.png",
@@ -179,7 +179,7 @@
    ]
   },
   "boss_leagueswallow": {
-   "bytes": 257107,
+   "bytes": 652248,
    "files": [
     "res://assets/sprites/boss/leagueswallow_boarding_coil.png",
     "res://assets/sprites/boss/leagueswallow_death.png",
@@ -198,7 +198,7 @@
    ]
   },
   "boss_likeness": {
-   "bytes": 99460,
+   "bytes": 196365,
    "files": [
     "res://assets/sprites/boss/likeness_bash.png",
     "res://assets/sprites/boss/likeness_burst.png",
@@ -221,7 +221,7 @@
    ]
   },
   "boss_morrowgrim": {
-   "bytes": 268210,
+   "bytes": 474438,
    "files": [
     "res://assets/sprites/boss/morrowgrim_death.png",
     "res://assets/sprites/boss/morrowgrim_dread_howl.png",
@@ -239,7 +239,7 @@
    ]
   },
   "boss_mute_sovereign": {
-   "bytes": 225849,
+   "bytes": 334060,
    "files": [
     "res://assets/sprites/boss/mute_sovereign_breath.png",
     "res://assets/sprites/boss/mute_sovereign_court_of_ash.png",
@@ -260,7 +260,7 @@
    ]
   },
   "boss_nightfather": {
-   "bytes": 220237,
+   "bytes": 333138,
    "files": [
     "res://assets/sprites/boss/nightfather_death.png",
     "res://assets/sprites/boss/nightfather_discord.png",
@@ -282,7 +282,7 @@
    ]
   },
   "boss_ocul": {
-   "bytes": 97484,
+   "bytes": 172062,
    "files": [
     "res://assets/sprites/boss/ocul_blinking.png",
     "res://assets/sprites/boss/ocul_death.png",
@@ -309,7 +309,7 @@
    ]
   },
   "boss_orc_warchief": {
-   "bytes": 104909,
+   "bytes": 205987,
    "files": [
     "res://assets/sprites/boss/orc_warchief_cleave.png",
     "res://assets/sprites/boss/orc_warchief_death.png",
@@ -329,7 +329,7 @@
    ]
   },
   "boss_veyran": {
-   "bytes": 55608,
+   "bytes": 120051,
    "files": [
     "res://assets/sprites/boss/veyran_crimson_arc.png",
     "res://assets/sprites/boss/veyran_death.png",
@@ -350,7 +350,7 @@
    ]
   },
   "boss_vhal": {
-   "bytes": 253324,
+   "bytes": 380739,
    "files": [
     "res://assets/sprites/boss/vhal_censer_swing.png",
     "res://assets/sprites/boss/vhal_death.png",
@@ -676,7 +676,7 @@
    ]
   },
   "fx_more": {
-   "bytes": 17837,
+   "bytes": 18290,
    "files": [
     "res://assets/sprites/fx/blank_idol_bolt_cold.png",
     "res://assets/sprites/fx/blank_idol_bolt_dark.png",
@@ -702,7 +702,7 @@
    ]
   },
   "fx_skills": {
-   "bytes": 272664,
+   "bytes": 270201,
    "files": [
     "res://assets/sprites/fx/skill_abyss_lantern_cast.png",
     "res://assets/sprites/fx/skill_abyss_lantern_zone.png",
@@ -799,10 +799,6 @@
     "res://assets/sprites/fx/skill_ground_stomp_cast.png",
     "res://assets/sprites/fx/skill_ground_stomp_impact.png",
     "res://assets/sprites/fx/skill_guard_glint.png",
-    "res://assets/sprites/fx/skill_hidden_hold_cast.png",
-    "res://assets/sprites/fx/skill_hidden_hold_impact.png",
-    "res://assets/sprites/fx/skill_hidden_hold_marker.png",
-    "res://assets/sprites/fx/skill_hidden_hold_overlay.png",
     "res://assets/sprites/fx/skill_high_tide_cast.png",
     "res://assets/sprites/fx/skill_high_tide_impact.png",
     "res://assets/sprites/fx/skill_high_tide_zone.png",

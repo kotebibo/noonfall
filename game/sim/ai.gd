@@ -66,6 +66,11 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 		m.back_off_cd -= 1
 	if m.sealed_ticks > 0:
 		m.sealed_ticks -= 1
+	var rw := m.trait_def("health_rewind")
+	if not rw.is_empty() and sim.tick % int(rw.get("every", 10)) == 0:
+		m.hp_log.append(m.hp)          # Rewind's record (Family - Constructs, the Hollow Mail)
+		if m.hp_log.size() > int(rw.get("back", 300)) / int(rw.get("every", 10)) + 1:
+			m.hp_log.pop_front()
 	if m.target >= 0 and sim.delvers[m.target].alive():
 		m.last_x = sim.delvers[m.target].x
 		m.last_y = sim.delvers[m.target].y

@@ -11,6 +11,12 @@ For each attack it writes tools/art/previews/<boss>_<attack>.gif (3x, nearest ne
 Presentation only: floats and PIL are fine here, nothing in game/sim/ is touched.
 Timeline per attack: telegraph for `warn` ticks (boss holds the first frame of the
 attack strip), then the attack strip plus effects, then 15 ticks of follow-through.
+
+The bosses are drawn at 128 px (wardens) and 192 px (lords). Their shapes below are written at the
+old sizes; a boss drawn at the new size has every shape measured from its centre grown by its
+radius increase (fam_fx_bosses.RADIUS: the rule sent to sim with T-140), the width of its dash
+grown by twice that, and each delver pushed out by the same amount so it stays as far from the
+edge. Effects drawn with a radius_px are fitted to their telegraph as the game does.
 """
 
 from __future__ import annotations
@@ -32,12 +38,12 @@ OUT = HERE / "previews"
 sys.path.insert(0, str(HERE))
 import style  # noqa: E402  (palette)
 
-W, H = 240, 160
+W, H = 336, 240
 SCALE = 3
 TICK = 30
 FOLLOW = 15
-OX, OY = 120, 92  # default boss body centre
-FLOOR = (16, 32, 224, 144)  # x0, y0, x1, y1 of the walkable floor
+OX, OY = 168, 136  # default boss body centre
+FLOOR = (16, 32, 320, 224)  # x0, y0, x1, y1 of the walkable floor
 MANIFEST = json.load(open(SPR / "manifest.json"))["sheets"]
 MAP_B = json.load(open(SPR / "fx" / "map_bosses.json"))
 SIG = tuple(style.SIGNAL[:3])
@@ -268,7 +274,7 @@ def rect(w, h, at, aim=0):
 atk("hoarfang", "cleave", "Cleave", 20, cone(90, 72), [(8, 46), (-66, -2), (62, -34)],
     "Walk behind him or out of the cone.", el="cut", aim="d0")
 atk("hoarfang", "charge", "Charge", 30, line(32), [(92, 8), (70, -44), (-26, 36)],
-    "Step 20 px off the line, or put a pillar on it.", el="blunt", aim="d0", origin=(46, 92), dash=8,
+    "Step 20 px off the line, or put a pillar on it.", el="blunt", aim="d0", origin=(OX - 74, OY), dash=8,
     status=("stun", 0))
 atk("hoarfang", "icefall", "Icefall", 36, circ(32), [(-60, 18), (62, 14), (4, 46)],
     "Keep walking and never double back.", el="cold", aim="down",
@@ -276,7 +282,7 @@ atk("hoarfang", "icefall", "Icefall", 36, circ(32), [(-60, 18), (62, 14), (4, 46
                               2: [(0, 4, 46), (36, 4, 46), (72, -70, 46), (84, -70, 46)]}, cold_edge=True)
 atk("hoarfang", "howl", "Winter Howl", 48, whole(), [(-70, 10), (95, 8), (8, 44)],
     "Shelter behind a pillar: a pillar between his centre and yours stops the stun.", el="cold", aim="down",
-    pillar=(150, 92), status=("stun", 60), cold_edge=True)
+    pillar=(OX + 30, OY), status=("stun", 60), cold_edge=True)
 
 # ===================== ORC WARCHIEF (shale_waste) =====================
 atk("orc_warchief", "cleave", "Cleave", 24, cone(150, 48), [(6, 38), (-56, 6), (58, -30)],
@@ -316,7 +322,7 @@ atk("ocul", "lash", "Lash", 12, cone(90, 56), [(8, 40), (-56, 10), (60, -22)],
 atk("morrowgrim", "rake", "Rake", 24, cone(120, 56), [(6, 42), (-62, 6), (64, -28)],
     "Roll through it or step behind.", el="cut", aim="d0")
 atk("morrowgrim", "lope", "Lope", 30, line(24, 160), [(88, 8), (64, -42), (-26, 40)],
-    "Sidestep with a wall behind you.", el="blunt", aim="d0", origin=(64, 92), dash=13, trail_fx="fx/morrowgrim_lope",
+    "Sidestep with a wall behind you.", el="blunt", aim="d0", origin=(OX - 56, OY), dash=13, trail_fx="fx/morrowgrim_lope",
     status=None)
 atk("morrowgrim", "dread_howl", "Dread Howl", 36, circ(136, "boss"), [(-34, 54), (76, 24), (-82, -14)],
     "Stand in a lantern's light, which the howl cannot enter, or roll on its last tick.", el="dark", aim="down",
@@ -327,7 +333,7 @@ atk("morrowgrim", "shroud", "Shroud of Doubt", 60, whole(), [(-62, 46), (72, 16)
 
 # ===================== LEAGUESWALLOW (saltdeep) =====================
 atk("leagueswallow", "tail_sweep", "Tail Sweep", 36, line(32, 192), [(78, 8), (-60, -26), (-24, 44)],
-    "Cross to the far rail.", el="blunt", aim="d0", origin=(66, 92))
+    "Cross to the far rail.", el="blunt", aim="d0", origin=(OX - 54, OY))
 atk("leagueswallow", "spout", "Spout", 30, circ(24, "targets"), [(-62, 42), (62, 38), (4, -32)],
     "Step off, step back (the drenched station is out of use for 90 ticks).", el="cold", aim="down")
 atk("leagueswallow", "boarding_coil", "Boarding Coil", 45, rect(64, 16, (OX, OY + 36)), [(-18, 38), (70, -22), (-66, 14)],
@@ -338,7 +344,7 @@ atk("leagueswallow", "ram", "Ram", 120, whole(), [(-62, 38), (66, 28), (8, -30)]
 atk("leagueswallow", "undertow", "Undertow", 45, whole(), [(-62, 38), (66, 28), (8, -30)],
     "Steer back out.", el="cold", aim="down", hits=False, cast_at="arena")
 atk("leagueswallow", "swallow", "Swallow", 150, whole(), [(-62, -28), (66, -22), (8, 48)],
-    "Be in the outer lane.", el="cold", aim="down", cast_at="arena", minus_rect=(0, 118, 240, 150),
+    "Be in the outer lane.", el="cold", aim="down", cast_at="arena", minus_rect=(OX - 120, OY + 26, OX + 120, OY + 58),
     warn_cap=90, impact_boss=False)
 
 # ===================== DAWNKEEPER (first_light) =====================
@@ -369,7 +375,7 @@ atk("ferrun", "forge_brand", "Forge Brand", 24, ring(48, 112), [(0, 26), (-72, 2
 atk("foreman", "pick_swing", "Pick Swing", 24, cone(90, 64), [(6, 40), (-60, 6), (62, -28)],
     "Behind him or out.", el="pierce", aim="d0")
 atk("halrec", "lunge", "Perjury Lunge", 30, line(32, 160), [(88, 8), (62, -42), (-26, 40)],
-    "Step off after the lock.", el="pierce", aim="d0", origin=(64, 92), dash=10, trail_fx="fx/halrec_lunge")
+    "Step off after the lock.", el="pierce", aim="d0", origin=(OX - 56, OY), dash=10, trail_fx="fx/halrec_lunge")
 atk("halrec", "shackle_ring", "Shackle Ring", 24, ring(40, 104), [(0, 24), (-74, 24), (70, -34)],
     "Hug him or go beyond 104.", el="blunt", aim="down")
 atk("hael", "lance", "Echo Lance", 30, line(24), [(40, 44), (-64, 8), (66, -36)],
@@ -390,13 +396,50 @@ atk("likeness", "shatterglass", "Shatterglass", 24, ring(40, 120), [(0, 24), (-7
     "Within 40 px or beyond 120 px.", el="cut", aim="down")
 
 # ------------------------------------------------------------------ timeline builders
-BOSS_FOOT = {64: 16, 128: 32}
+BOSS_FOOT = {64: 16, 128: 32, 192: 48}  # body centre to feet, by frame height
+NEW_FRAME = {128: "warden", 192: "lord"}  # frames of the bosses drawn at the new sizes
+
+
+def grown(a: dict, d: float) -> dict:
+    """The attack at the new size: shapes measured from the boss's centre grow by d (his radius increase), a
+    dash's width by 2d, and the delvers (offsets from the centre) move out by d."""
+    import copy
+    a = copy.deepcopy(a)
+    s = a["shape"]
+    k = s["kind"]
+    if k == "cone":
+        s["r"] += d
+    elif k == "circle" and s.get("at") == "boss":
+        s["r"] += d
+    elif k == "ring" and a.get("ring_at") != "dest":
+        s["r0"] += d
+        s["r1"] += d
+    elif k == "line":
+        if s.get("L") is not None:
+            s["L"] += d
+        if a.get("dash"):
+            s["w"] += 2 * d
+
+    def out(dx, dy):
+        n = math.hypot(dx, dy)
+        return (dx, dy) if n < 1e-6 else (dx + dx / n * d, dy + dy / n * d)
+    a["dl"] = [out(dx, dy) for dx, dy in a["dl"]]
+    if a.get("moves"):
+        a["moves"] = {i: [(t,) + out(x, y) for t, x, y in mv] for i, mv in a["moves"].items()}
+    if a.get("lantern_safe"):
+        pass
+    return a
 
 
 class Timeline:
     """Everything that happens in one attack, resolved tick by tick."""
 
     def __init__(self, a: dict):
+        fh = sheet_info(f"boss/{a['boss']}_idle")["frame"][1]
+        if fh in NEW_FRAME:
+            from fam_fx_bosses import RADIUS
+            old, new = RADIUS[a["boss"]]
+            a = grown(a, float(new - old))
         self.a = a
         self.boss = a["boss"]
         self.O = a.get("origin", (OX, OY))
@@ -673,7 +716,7 @@ class Timeline:
         if a.get("flash"):
             self.add("fx/world_noonfall_close", R0 + 10, o, scale=2.0)
         if a.get("ram"):
-            self.add("fx/hit_heavy", R0, (OX, 150), scale=6.0)
+            self.add("fx/hit_heavy", R0, (OX, OY + 58), scale=6.0)
         if self.boss == "hoarfang" and a["strip"] == "charge":
             pass
         # lanterns drawn for the whole run
@@ -826,7 +869,9 @@ def render(tl: Timeline) -> list[Image.Image]:
                 px, py = m["pivot"]
                 foot = (bpos[0], bpos[1] + tl.bfoot)
                 # shadow
-                ImageDraw.Draw(canvas, "RGBA").ellipse((foot[0] - 14, foot[1] - 3, foot[0] + 14, foot[1] + 3), fill=tuple(style.SHADOW))
+                rx = max(14.0, m["frame"][0] * 0.3)  # as wide as the game draws it
+                ImageDraw.Draw(canvas, "RGBA").ellipse((foot[0] - rx, foot[1] - rx * 0.2, foot[0] + rx, foot[1] + rx * 0.2),
+                                                       fill=tuple(style.SHADOW))
                 im2, off = placed(img, (px, py), flip=flip)
                 paste(canvas, im2, foot, off)
             else:
@@ -876,6 +921,11 @@ def render(tl: Timeline) -> list[Image.Image]:
                 anc = (x + ox_, y + oy_)
             ang = d.get("angle")
             scale = d.get("scale", 1.0)
+            if m.get("radius_px") and "scale" not in d:
+                sh = a["shape"]
+                want = sh.get("r", sh.get("r1"))
+                if want:
+                    scale = max(0.25, min(6.0, float(want) / float(m["radius_px"])))
             if d.get("turn"):
                 ang = tl.aim + d["turn"] * (t - tl.waves[0]["start"])
             if d.get("tile"):
