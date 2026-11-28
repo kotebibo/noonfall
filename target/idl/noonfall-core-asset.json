@@ -166,7 +166,6 @@
         },
         {
           "name": "party",
-          "writable": true,
           "optional": true
         },
         {
@@ -184,7 +183,8 @@
     {
       "name": "choose_class",
       "docs": [
-        "The owner chooses the class (once), the name and the look of a dealt character."
+        "The owner chooses the class (once, 1 to `Config::max_class`), the name and the look of a",
+        "dealt character."
       ],
       "discriminator": [
         163,
@@ -235,7 +235,8 @@
         {
           "name": "config",
           "docs": [
-            "The Core asset's update authority (feature `core-asset` only, as are the three below)."
+            "Holds the class gate, `max_class` (C6, CR-003), in both builds; with `core-asset` it is",
+            "also the Core asset's update authority."
           ],
           "pda": {
             "seeds": [
@@ -255,6 +256,9 @@
         },
         {
           "name": "asset",
+          "docs": [
+            "are the two below)."
+          ],
           "writable": true
         },
         {
@@ -1258,6 +1262,14 @@
               }
             ]
           }
+        },
+        {
+          "name": "membership",
+          "docs": [
+            "Required only for a pool descent. Its address must match the membership in the lock."
+          ],
+          "writable": true,
+          "optional": true
         }
       ],
       "args": [
@@ -1468,6 +1480,57 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "set_max_class",
+      "docs": [
+        "Sets the class gate: `choose_class` accepts 1 to `max_class` (3 to `MAX_CLASS`). The",
+        "authority's alone; milestone 1 plays 3 classes, milestone 2 raises it to 5."
+      ],
+      "discriminator": [
+        38,
+        79,
+        8,
+        252,
+        13,
+        214,
+        39,
+        137
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "max_class",
+          "type": "u8"
+        }
+      ]
     },
     {
       "name": "train",
@@ -2367,7 +2430,8 @@
           {
             "name": "reserved",
             "docs": [
-              "408: zero; room for later fields without a resize."
+              "408: the active pool membership address (C6, CR-007), or zero without a pool lock.",
+              "Uses the reserved bytes so existing character offsets and rent stay the same."
             ],
             "type": {
               "array": [
@@ -2682,19 +2746,28 @@
           {
             "name": "treasury",
             "docs": [
-              "Receives the rake. A key that signs nothing here, so a leaked server key does not also",
-              "hold the revenue (Program Accounts note). Appended after `bump` so the offsets above stay."
+              "41: receives the rake. A key that signs nothing here, so a leaked server key does not",
+              "also hold the revenue (Program Accounts note). Appended after `bump` so the offsets",
+              "above stay (CR-006)."
             ],
             "type": "pubkey"
           },
           {
             "name": "last_pool_id",
             "docs": [
-              "The highest pool id opened so far. `create_pool` takes only a higher one, so the id of a",
-              "refunded pool, whose account `close_pool` closes, can never open again over its old",
-              "`PartyEntry` and `Membership` accounts."
+              "73: the highest pool id opened so far. `create_pool` takes only a higher one, so the id",
+              "of a refunded pool, whose account `close_pool` closes, can never open again over its old",
+              "`PartyEntry` and `Membership` accounts (CR-006)."
             ],
             "type": "u64"
+          },
+          {
+            "name": "max_class",
+            "docs": [
+              "81: the highest class `choose_class` accepts (C6, CR-003): 3 from `initialize`, raised",
+              "to `MAX_CLASS` by `set_max_class`. 82 bytes in all with the discriminator."
+            ],
+            "type": "u8"
           }
         ]
       }
@@ -3056,8 +3129,14 @@
           {
             "name": "descents_at_entry",
             "docs": [
-              "`Character::descents` when it entered. While the character's descents are exactly this",
-              "plus its attempts begun in the party, it has grown only inside this pool (C6, canon 11)."
+              "`Character::descents` when it entered."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "recorded_pool_descents",
+            "docs": [
+              "Descents credited to this membership by a matching `record_descent` (C6, CR-007)."
             ],
             "type": "u16"
           }
@@ -3230,19 +3309,6 @@
               "The descent id (the run id) of the best clear."
             ],
             "type": "u64"
-          },
-          {
-            "name": "attempts_begun",
-            "docs": [
-              "Pool attempts begun by each member (slot order): `begin_descent` with this pool and party.",
-              "Kept per member, so the one attempt of a party of three counts once for each of them."
-            ],
-            "type": {
-              "array": [
-                "u8",
-                5
-              ]
-            }
           }
         ]
       }
