@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "bd784843ec3f8feec97ca1b43d3e9145e3154c3ca39de27f5cd232cf285c24c0"
+const GOLDEN_HASH := "41b70f7dd4ae2dcc00f975b65b4cd337db9dc68b3e3d5bbdc586f50b7ddadfdb"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -483,7 +483,7 @@ func _test_descent_results() -> void:
 	var res := sim.result()
 	_eq(String(res["outcome"]), "running", "a new run is running")
 	_eq(res["items"], [], "no mintable items in the slice yet")
-	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death"]
+	var keys: Array = ["slot", "asset", "xpGained", "xp", "level", "firstKills", "essences", "alive", "death", "curses"]
 	keys.sort()
 	var entries: Array = res["delvers"]
 	_eq(entries.size(), 3, "one entry per delver")
@@ -3974,6 +3974,156 @@ func _test_five_classes_play() -> void:
 				if e["type"] == "attack_start" or e["type"] == "heal" or e["type"] == "active":
 					acted[int(e.get("slot", -1))] = true
 		_check(acted.size() >= 3, "rift %d: the party fights (%d of 5 acted)" % [rift, acted.size()])
+
+
+## A test arena of band `band` with one trap of `kind` at tile (tx, ty).
+static func _trap_arena(ids: Array[String], starts: Array, kind: String, tx: int, ty: int, band: int = 1) -> Sim:
+	var sheets: Array = []
+	for id in ids:
+		sheets.append(_bare(id))
+	var sim := _arena_sheets(sheets, starts, [])
+	sim.rift["band"] = band
+	var t := Trap.place(900, kind, tx, ty)
+	t.lane_x0 = 0
+	t.lane_x1 = 29
+	sim.traps.append(t)
+	return sim
+
+
+## Traps (Hazards, traps.json): each clicks when stepped on, warns for its telegraph, then fires on
+## whoever stands in its area; detection at 24 + 2 x SIX px; disarm by holding Interact 45 ticks.
+func _test_traps() -> void:
+	_eq(Content.table("traps").size(), 6, "six traps: snare, spike plate, dart wall, pitfall, alarm, curse rune")
+	var ok := true
+	for id: String in Content.table("traps"):
+		var t: Dictionary = Content.table("traps")[id]
+		var worst := int((t["damage"] as Array).max())
+		ok = ok and int(t["telegraph"]) >= 15 and (worst * 2 < 170 or int(t["telegraph"]) >= 24)
+	_check(ok, "every trap warns for at least 15 ticks (24 for half the Baseline HP)")
+	# Spike plate: band I 20 piercing on its tile and the four beside it; band V 46.
+	var spike := _trap_arena(["vanguard_b1", "striker_b1"] as Array[String], [{"x": 104, "y": 104}, {"x": 120, "y": 104}], "spike_plate", 6, 6)
+	var hp0 := spike.delvers[0].hp
+	var hp1 := spike.delvers[1].hp
+	var fired := _run_events(spike, 16)
+	_check(not _of(fired, "telegraph_start").is_empty(), "stepped on, the plate clicks first")
+	_check(not _of(fired, "trap_fired").is_empty(), "and fires 15 ticks later")
+	_eq(hp0 - spike.delvers[0].hp, Combat.armoured(20, spike.delvers[0].stat("PR")), "20 piercing on its tile in band I, through armour")
+	_eq(hp1 - spike.delvers[1].hp, Combat.armoured(20, spike.delvers[1].stat("PR")), "and on the tile beside it")
+	_eq(Trap.place(1, "spike_plate", 0, 0).damage(5), 46, "46 in band V")
+	# A delver who steps off before the end takes nothing.
+	var dodge := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 104}], "spike_plate", 6, 6)
+	var dd := dodge.delvers[0]
+	var dhp := dd.hp
+	dodge.step(SimInput.neutral())
+	for _k in 15:
+		dodge.step(SimInput.pack(1, 0, 0, 0))
+	_eq(dd.hp, dhp, "stepping off in time takes nothing")
+	# Dart wall: a dart and light poison for each delver in the lane.
+	var darts := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 104}], "dart_wall", 6, 6)
+	_run_events(darts, 16)
+	_check(darts.delvers[0].st.has("poison"), "the dart carries light poison")
+	# Pitfall: 20 ticks of crumbling, 15 fixed damage, 90 ticks to climb out.
+	var pit := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 104}], "pitfall", 6, 6)
+	var php := pit.delvers[0].hp
+	_run_events(pit, 20)
+	_eq(pit.delvers[0].hp, php, "the floor crumbles for 20 ticks")
+	_run_events(pit, 1)
+	_eq([php - pit.delvers[0].hp, pit.delvers[0].st.left("fallen")], [15, 90], "then 15 fixed damage and 90 ticks to climb out")
+	_check(pit.delvers[0].st.stops("move"), "the fallen delver cannot walk out")
+	# Curse rune: 24 ticks, a 32 px circle, +3 stacks (MR resists: n x (100 - MR / 2) / 100, at least 1).
+	var rune := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 104}], "curse_rune", 6, 6)
+	_run_events(rune, 23)
+	_eq(rune.delvers[0].curses, 0, "the rune warns for 24 ticks")
+	_run_events(rune, 2)
+	_eq(rune.delvers[0].curses, 3, "then adds 3 curse stacks")
+	var mr := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 104}], "curse_rune", 6, 6)
+	mr.delvers[0].stats["MR"] = 100
+	_run_events(mr, 25)
+	_eq(mr.delvers[0].curses, 1, "MR 100 halves it: 3 x 50 / 100 = 1")
+	# Detection and disarm.
+	var seen := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 200}], "spike_plate", 6, 6)
+	var sd := seen.delvers[0]
+	sd.stats["SIX"] = 0
+	_run_events(seen, 2)
+	_check(not seen.traps[0].seen, "with SIX 0 a trap 96 px away stays hidden")
+	sd.stats["SIX"] = 40
+	_run_events(seen, 1)
+	_check(seen.traps[0].seen, "with SIX 40 it is drawn within 24 + 80 = 104 px")
+	sd.y = (104 + 20) << 16
+	for _k in 44:
+		seen.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(seen.traps[0].state, Trap.ARMED, "44 ticks of Interact are not enough")
+	seen.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(seen.traps[0].state, Trap.DISARMED, "45 ticks disarm it")
+	var nopit := _trap_arena(["striker_b1"] as Array[String], [{"x": 104, "y": 124}], "pitfall", 6, 6)
+	nopit.traps[0].seen = true
+	for _k in 60:
+		nopit.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(nopit.traps[0].state, Trap.ARMED, "a pitfall cannot be disarmed")
+
+
+## Curses (Hazards, Status Effects): Withered at 15 (Body sub-stats at 90%, rounded down), at most
+## 30; a sheet's persistent stacks start the run; the result keeps 15 or more, and fades the rest.
+func _test_curses() -> void:
+	var sim := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 100}], [])
+	var d := sim.delvers[0]
+	var str0 := d.stat("STR")
+	var hp0 := d.max_hp
+	sim.add_curse(d, 14)
+	_eq([d.curses, d.stat("STR")], [14, str0], "below 15 stacks a curse does nothing")
+	_eq(int(sim.result()["delvers"][0]["curses"]), 0, "and fades at Noonfall")
+	sim.add_curse(d, 1)
+	_eq([d.stat("STR"), d.max_hp], [str0 * 90 / 100, 120 + 3 * (Content.baseline("striker_b1")["stats"]["BON"] * 90 / 100)], "at 15 the delver is Withered: STR and BON at 90%")
+	_check(d.max_hp < hp0, "and max HP falls with it")
+	_eq(int(sim.result()["delvers"][0]["curses"]), 15, "15 or more stay, in the result")
+	sim.add_curse(d, 50)
+	_eq(d.curses, 30, "30 at most")
+	var sheet := _bare("striker_b1")
+	sheet["curses"] = 20
+	var cursed := _arena_sheets([sheet], [{"x": 100, "y": 100}], [])
+	_eq([cursed.delvers[0].curses, cursed.delvers[0].stat("STR")], [20, int(sheet["stats"]["STR"]) * 90 / 100], "a sheet's stacks start the run, Withered")
+
+
+## The field frame (Hazards, fields.json): hypothermia reads its row; heat, blight and gloom are data.
+func _test_field_frame() -> void:
+	var f := Content.table("fields")
+	_eq([f.has("hypothermia"), f.has("heat"), f.has("blight"), f.has("gloom")], [true, true, true, true], "four fields as data")
+	_eq([int(f["hypothermia"]["gain"]), int(f["hypothermia"]["loss"]), int(f["hypothermia"]["max"])], [2, 6, 1200], "hypothermia: +2, -6, 1,200")
+	_check(not Content.rift_by_number(1).has("cold") and (Content.rift_by_number(1)["fields"] as Array).has("hypothermia"),
+			"the Rimehollow names its field instead of holding it")
+	var sim := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 100}], [])
+	sim.tick = 120
+	_eq(sim.field_step(f["heat"], 3, true, 1), 4, "heat: +1 on its 120-tick step in the open")
+	sim.tick = 121
+	_eq(sim.field_step(f["heat"], 3, true, 1), 3, "and not between steps")
+	sim.tick = 150
+	_eq(sim.field_step(f["heat"], 3, false, 1), 2, "-1 every 30 ticks in shade")
+
+
+## A Bell floor holds its traps: rooms / 3 + floor / 2 in each zone, pitfalls in the outer edge.
+func _test_floor_traps() -> void:
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1")], 0))
+	var by_zone := {}
+	for t in sim.traps:
+		var room := -1
+		for r: Dictionary in sim.layout["rooms"]:
+			if t.tx * 16 >= int(r["x"]) and t.tx * 16 < int(r["x"]) + int(r["w"]) and t.ty * 16 >= int(r["y"]) and t.ty * 16 < int(r["y"]) + int(r["h"]):
+				room = int(r["id"])
+				by_zone[String(r["zone"])] = int(by_zone.get(String(r["zone"]), 0)) + 1
+		_check(room >= 0, "trap %d stands in a room" % t.id)
+	for z: String in Floorgen.ZONES:
+		var n := (sim.layout["zones"][z]["rooms"] as Array).size() / 3
+		_eq(int(by_zone.get(z, 0)), n, "%s: rooms / 3 + 1 / 2 = %d traps" % [z, n])
+	_eq(int(by_zone.get("edge", 0)), 2, "the outer edge: 8 / 3 = 2 pitfalls")
+	var f := Content.floor_by_number(1)
+	var kinds_ok := true
+	for t in sim.traps:
+		for r: Dictionary in sim.layout["rooms"]:
+			if t.tx * 16 >= int(r["x"]) and t.tx * 16 < int(r["x"]) + int(r["w"]) and t.ty * 16 >= int(r["y"]) and t.ty * 16 < int(r["y"]) + int(r["h"]):
+				var z := String(r["zone"])
+				var allowed: Array = f["edge_traps"] if z == "edge" else f["zones"][z]["traps"]
+				kinds_ok = kinds_ok and allowed.has(t.kind)
+	_check(kinds_ok, "each trap is of a kind its region lists (north snares, edge pitfalls)")
 
 
 func _test_taunt() -> void:

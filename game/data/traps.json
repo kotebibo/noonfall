@@ -1,0 +1,111 @@
+{
+  "goblin_snare": {
+    "number": 1,
+    "name": "Goblin Snare",
+    "damage": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "telegraph": 15,
+    "curse": 0,
+    "trigger": "step",
+    "radius": 16,
+    "effect": "root",
+    "root": 60,
+    "disarm": 45
+  },
+  "spike_plate": {
+    "number": 2,
+    "name": "Spike Plate",
+    "damage": [
+      20,
+      26,
+      32,
+      38,
+      46
+    ],
+    "telegraph": 15,
+    "curse": 0,
+    "trigger": "step",
+    "radius": 8,
+    "effect": "spikes",
+    "type": "piercing",
+    "disarm": 45
+  },
+  "dart_wall": {
+    "number": 3,
+    "name": "Dart Wall",
+    "damage": [
+      10,
+      12,
+      14,
+      16,
+      20
+    ],
+    "telegraph": 15,
+    "curse": 0,
+    "trigger": "step",
+    "radius": 8,
+    "effect": "darts",
+    "type": "piercing",
+    "poison": 150,
+    "lane": 3,
+    "disarm": 45
+  },
+  "pitfall": {
+    "number": 4,
+    "name": "Pitfall",
+    "damage": [
+      15,
+      15,
+      15,
+      15,
+      15
+    ],
+    "telegraph": 20,
+    "curse": 0,
+    "trigger": "step",
+    "radius": 8,
+    "effect": "pit",
+    "hold": 90,
+    "disarm": 0
+  },
+  "alarm": {
+    "number": 5,
+    "name": "Alarm",
+    "damage": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "telegraph": 15,
+    "curse": 0,
+    "trigger": "step",
+    "radius": 8,
+    "effect": "alarm",
+    "disarm": 45
+  },
+  "curse_rune": {
+    "number": 6,
+    "name": "Curse Rune",
+    "damage": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "telegraph": 24,
+    "curse": 3,
+    "trigger": "step",
+    "radius": 8,
+    "effect": "rune",
+    "area": 32,
+    "disarm": 0
+  }
+}

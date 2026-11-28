@@ -26,3 +26,4 @@ Newest at the bottom. Only the sim lane writes here.
 - 2026-11-28 02:09 UTC [sim] T-050: Floor 1 monsters: affinity matrix as data (families.json, traits.json), Ghoul and the undead core, Burrow Gnome (ambusher, Glimmer), Slime (Corroded, trails, Split), roaming packs and respawn. 5-player floor: 2.3 ms/tick mean. SIM_VERSION 16.
 - 2026-11-28 02:18 UTC [sim] T-053: Burrow Gnome and Slime essences (Tremor Sense, Stonecloak, Corrode, Mire), skill ids for No Duplicates, stealth on one code, ground zones. Absorb hold waits on CR-010 (new task). SIM_VERSION 17.
 - 2026-11-28 02:27 UTC [sim] T-054: the Caster (focus, Attuned, Spark), all five classes playable, mender_b1 and caster_b1 Baselines. SIM_VERSION 18.
+- 2026-11-28 02:44 UTC [sim] T-051: hazards: field frame (fields.json), six traps (traps.json) with detection and disarm, curses with Withered, C11 curses. SIM_VERSION 19.

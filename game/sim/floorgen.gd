@@ -326,6 +326,42 @@ static func _place(r: Dictionary, kind: String, rng: Rng) -> Array[int]:
 	return [tx * Grid.TILE + Grid.TILE / 2, ty * Grid.TILE + Grid.TILE / 2]
 
 
+## The floor's traps (Hazards): rooms / 3 + floor / 2 in each zone, of the kinds its row lists, and
+## in the outer edge of its own list; each in a room (a zone's non-edge rooms; the edge's rooms) and
+## on a tile at least 2 inside it, all drawn from child(region seed, "traps"). Returns [{kind, tx,
+## ty, room}] in region order.
+static func traps(built: Dictionary, f: Dictionary, floor_seed: PackedByteArray) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var defs: Dictionary = f.get("zones", {})
+	var regions: Array = []
+	for z in ZONES:
+		regions.append([z, (defs.get(z, {}) as Dictionary).get("traps", [])])
+	regions.append(["edge", f.get("edge_traps", [])])
+	for entry: Array in regions:
+		var region := String(entry[0])
+		var kinds: Array = entry[1]
+		if kinds.is_empty():
+			continue
+		var rooms: Array = []
+		for r: Dictionary in built["rooms"]:
+			if String(r["zone"]) != region:
+				continue
+			if region != "edge" and (built["zones"][region]["edge"] as Array).has(int(r["id"])):
+				continue
+			rooms.append(r)
+		if rooms.is_empty():
+			continue
+		var count := (rooms.size() + (built["zones"][region]["edge"] as Array).size() if region != "edge" else rooms.size()) / 3 \
+				+ int(f.get("number", 1)) / 2
+		var rng := Rng.stream(Seeds.child(Seeds.child(floor_seed, "zone:" + region), "traps"), Rng.STREAM_LAYOUT)
+		for _k in count:
+			var room: Dictionary = rooms[rng.below(rooms.size())]
+			var kind := String(kinds[rng.below(kinds.size())])
+			out.append({"kind": kind, "room": int(room["id"]), "tx": int(room["x"]) + 2 + rng.below(int(room["w"]) - 4),
+					"ty": int(room["y"]) + 2 + rng.below(int(room["h"]) - 4)})
+	return out
+
+
 ## A zone's roaming route (Monster Behaviours, Hazards): its rooms in an order drawn from
 ## child(zone seed, "roam"), and that stream, which later draws each member's kind.
 static func roam_route(built: Dictionary, floor_seed: PackedByteArray, zone: String) -> Array:
