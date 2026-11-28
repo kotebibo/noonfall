@@ -19,3 +19,9 @@ Answer client's six T-139 asks (inbox net 20261128-171416): (1) the city state s
 
 ## Notes
 
+
+C18: `year` remains the calendar year; `owedYear` identifies the year to which `amount` and `dueAt` refer, including during grace. A deferred amount can also be included in that year's amount. The structural vectors are in audit.json and the Budget.audit vectors are in budget.json, as those files describe.
+
+The loadout editor has no run band, stats, essences or rites. It checks gear and relics against band V, the least restrictive band, and checks the rift's actual band when loadoutOf is called with a rift. The full Budget.audit port checks base, training, essence and rite budgets when supplied a sheet; Sim.create remains responsible for those checks on real descents. The present chain implementation does not call the city loadoutOf seam, so actual-band checking at descent depends on connecting that seam outside T-141's permitted paths.
+
+During a deferred-year debt, amount is the stored debt base, including the carried year; debt.amount includes any grace surcharge.

@@ -83,8 +83,9 @@ async function routes(city: City, req: IncomingMessage, parts: string[]): Promis
     if (LORD_KINDS.has(info.kind)) throw refuse.notSold("a floor lord's essence is never deleted");
     if (!namesEssence(body.name, info.name)) throw refuse.confirm(`type the essence's name, ${info.name}`);
     if (info.kind === "warden" && essence.grade <= 5 && body.again !== true) throw refuse.confirm(`${info.name} is a warden's essence of grade ${essence.grade}: confirm it again`);
+    const hook = need("deleteEssence");
     const price = deletionPrice(city, a.character);
-    return debitThenChain(city, a.key, asset, "deletion", price, `${slot}:${essence.id}`, () => need("deleteEssence")(asset, slot, a.key), { deleted: { slot, id: essence.id } });
+    return debitThenChain(city, a.key, asset, "deletion", price, `${slot}:${essence.id}`, () => hook(asset, slot, a.key), { deleted: { slot, id: essence.id } });
   }
   if (sub === "cure") {
     const curses = a.character.curses ?? 0;

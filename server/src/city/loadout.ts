@@ -238,7 +238,7 @@ export function applyLoadout(row: CityRow, body: LoadoutBody, registry: Registry
   }
 
   const next: CityRow = { ...row, worn, pack, vault, buttons };
-  const code = audit(sheetItems(next, registry).items);
+  const code = audit(sheetItems(next, registry).items, 5);
   if (code) throw refuse.audit(code);
   return next;
 }
