@@ -238,6 +238,10 @@ func _build_ui() -> void:
 	back.text = "Back to menu"
 	back.pressed.connect(_on_back_pressed)
 	root.add_child(back)
+	# Messages wrap inside the column instead of widening it past the screen.
+	for l: Label in [_wallet_label, _character_label, _refusal_label, _status_label]:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 360
 
 
 func _show_entry() -> void:
