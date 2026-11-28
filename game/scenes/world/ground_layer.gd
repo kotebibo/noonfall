@@ -97,26 +97,69 @@ func _draw_burrows(sim: Sim) -> void:
 			_ellipse(at, 4.0 + 12.0 * t, Color(Pal.TAN, 0.45 * (1.0 - t)))
 
 
-## Items lying on the ground and the remains of the dead (C1 M3 `ground`, `remains`), once the sim
-## keeps them (T-085, T-086): read by name, so this draws nothing until then.
+## The finds of a Bell floor (T-085, T-086): every shut chest (Sim.chest_view, the first frame of
+## the opening strip), a cursed one breathing soul violet, a Mimic's lid lifting a pixel every 90
+## ticks (a hidden Mimic stands where its chest is); the remains of the fallen (Sim.remains_view,
+## the marker strip); and the hold bars of a chest being opened and of remains being taken.
+const CHEST_KEY := "fx/world_chest_open"
+const REMAINS_KEY := "fx/world_remains_marker"
+const MIMIC_TELL_EVERY := 90
+const LID_SEAM := 27.0           # the row of the chest strip's first frame where the lid meets the box
+
+
 func _draw_finds(sim: Sim) -> void:
-	var lying: Variant = sim.get("ground")
-	if lying is Array:
-		for g: Variant in lying:
-			if g is Dictionary:
-				var d: Dictionary = g
-				var tex := UiKit.tex(CityItems.icon_key({"id": String(d.get("item", ""))}))
-				if tex != null:
-					draw_texture_rect(tex, Rect2(Vector2(float(int(d.get("x", 0))) - 6.0, float(int(d.get("y", 0))) - 10.0), Vector2(12, 12)), false)
-	var dead: Variant = sim.get("remains")
-	if dead is Array:
-		for r: Variant in dead:
-			if r is Dictionary:
-				var at := Vector2(float(int((r as Dictionary).get("x", 0))), float(int((r as Dictionary).get("y", 0))))
-				_ellipse(at, 7.0, Color(Pal.IRON, 0.5))
-				var tex := UiKit.tex("icons/expandable_pack")
-				if tex != null:
-					draw_texture_rect(tex, Rect2(at - Vector2(6, 9), Vector2(12, 12)), false, Color(0.75, 0.75, 0.8))
+	var mimics := {}
+	for m in sim.monsters:
+		if m.kind == "mimic" and m.hidden and m.alive():
+			mimics[Vector2i(m.x >> 16, m.y >> 16)] = true
+	var chest_tex := SpriteBank.texture(CHEST_KEY)
+	for c: Dictionary in sim.chest_view():
+		var at := Vector2(float(int(c["x"])), float(int(c["y"])))
+		_ellipse(at, 8.0, Pal.SHADOW)
+		if bool(c.get("cursed", false)):
+			var breathe := 0.25 + 0.15 * sin(view.clock * 2.0 + float(int(c["id"])))
+			_ellipse(at, 13.0, Color(Pal.SOUL_LIGHT, breathe))
+		if chest_tex == null:
+			draw_rect(Rect2(at - Vector2(7, 10), Vector2(14, 10)), Pal.TAN)
+			continue
+		var size := Vector2(SpriteBank.frame_size(CHEST_KEY))
+		var top := at - SpriteBank.pivot(CHEST_KEY)
+		var region := SpriteBank.region(CHEST_KEY, 0, 0)
+		if mimics.has(Vector2i(int(c["x"]), int(c["y"]))) and (view.sim().tick % MIMIC_TELL_EVERY) < 6:
+			# The Mimic's tell: its lid lifts one pixel off the box for a moment.
+			var seam := LID_SEAM
+			draw_texture_rect_region(chest_tex, Rect2(top + Vector2(0, seam), Vector2(size.x, size.y - seam)),
+					Rect2(region.position + Vector2(0, seam), Vector2(region.size.x, region.size.y - seam)))
+			draw_texture_rect_region(chest_tex, Rect2(top - Vector2(0, 1), Vector2(size.x, seam)),
+					Rect2(region.position, Vector2(region.size.x, seam)))
+		else:
+			draw_texture_rect_region(chest_tex, Rect2(top, size), region)
+	var marker_tex := SpriteBank.texture(REMAINS_KEY)
+	for r: Dictionary in sim.remains_view():
+		var at := Vector2(float(int(r["x"])), float(int(r["y"])))
+		_ellipse(at, 7.0, Color(Pal.IRON, 0.5))
+		if marker_tex != null:
+			var size := Vector2(SpriteBank.frame_size(REMAINS_KEY))
+			draw_texture_rect_region(marker_tex, Rect2(at - SpriteBank.pivot(REMAINS_KEY), size),
+					SpriteBank.region(REMAINS_KEY, 0, SpriteBank.loop_frame(REMAINS_KEY, view.clock + float(int(r["id"])) * 0.2)))
+		var slot := int(r.get("slot", -1))
+		if slot >= 0 and slot < sim.delvers.size():
+			WorldView.outlined_text(self, WorldView.small_font(), sim.delvers[slot].name, at + Vector2(0, 9), Pal.IRON, true)
+	# The holds under way: a chest's opening (its open ticks) and a take from remains (60 ticks).
+	var open_ticks := float(int((Content.floor_by_number(sim.floor).get("chest", {}) as Dictionary).get("open_ticks", 30))) if sim.floor > 0 else 30.0
+	for d in sim.delvers:
+		if not d.alive():
+			continue
+		var me := view.entity_pos(d.slot)
+		if d.open_chest >= 0 and d.open_ticks > 0:
+			_hold_bar(me + Vector2(-10, -40), float(d.open_ticks) / open_ticks, Pal.LANTERN)
+		if d.take_ticks > 0:
+			_hold_bar(me + Vector2(-10, -40), float(d.take_ticks) / float(Remains.TAKE_TICKS), Pal.RIME)
+
+
+func _hold_bar(at: Vector2, fraction: float, colour: Color) -> void:
+	draw_rect(Rect2(at - Vector2(1, 1), Vector2(22, 4)), Pal.INK)
+	draw_rect(Rect2(at, Vector2(20.0 * clampf(fraction, 0.0, 1.0), 2)), colour)
 
 
 ## Every telegraph and its resolve flash on a canvas item: here, or above the dark mask on a dark
@@ -355,7 +398,7 @@ func _draw_snares(sim: Sim) -> void:
 func _draw_items(sim: Sim) -> void:
 	var sparkle := String(FxBook.entry(FxBook.world_key("item_drop_sparkle")).get("cast", "fx/world_item_sparkle"))
 	for it in sim.items:
-		if not it.on_ground:
+		if not it.on_ground or it.held or it.place != sim.rift_now:
 			continue
 		var at := Vector2(Fx.to_float(it.x), Fx.to_float(it.y)).round()
 		var bob := roundf(sin(view.clock * 2.5 + float(it.id)) * 1.0)

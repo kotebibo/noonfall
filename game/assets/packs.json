@@ -445,12 +445,11 @@
    ]
   },
   "fam_constructs": {
-   "bytes": 70882,
+   "bytes": 62013,
    "files": [
     "res://assets/sprites/fx/blank_idol_bolt_fire.png",
     "res://assets/sprites/fx/homunculus_flask.png",
     "res://assets/sprites/fx/marionettist_puppets.png",
-    "res://assets/sprites/fx/mimic_tongue.png",
     "res://assets/sprites/monster/blank_idol_attack.png",
     "res://assets/sprites/monster/blank_idol_death.png",
     "res://assets/sprites/monster/blank_idol_idle.png",
@@ -468,11 +467,6 @@
     "res://assets/sprites/monster/marionettist_death.png",
     "res://assets/sprites/monster/marionettist_idle.png",
     "res://assets/sprites/monster/marionettist_move.png",
-    "res://assets/sprites/monster/mimic_attack.png",
-    "res://assets/sprites/monster/mimic_attack2.png",
-    "res://assets/sprites/monster/mimic_death.png",
-    "res://assets/sprites/monster/mimic_idle.png",
-    "res://assets/sprites/monster/mimic_move.png",
     "res://assets/sprites/monster/oathbinder_attack.png",
     "res://assets/sprites/monster/oathbinder_attack2.png",
     "res://assets/sprites/monster/oathbinder_death.png",
@@ -708,7 +702,7 @@
    ]
   },
   "fx_skills": {
-   "bytes": 278895,
+   "bytes": 272664,
    "files": [
     "res://assets/sprites/fx/skill_abyss_lantern_cast.png",
     "res://assets/sprites/fx/skill_abyss_lantern_zone.png",
@@ -805,8 +799,6 @@
     "res://assets/sprites/fx/skill_ground_stomp_cast.png",
     "res://assets/sprites/fx/skill_ground_stomp_impact.png",
     "res://assets/sprites/fx/skill_guard_glint.png",
-    "res://assets/sprites/fx/skill_heat_sight_cast.png",
-    "res://assets/sprites/fx/skill_heat_sight_marker.png",
     "res://assets/sprites/fx/skill_hidden_hold_cast.png",
     "res://assets/sprites/fx/skill_hidden_hold_impact.png",
     "res://assets/sprites/fx/skill_hidden_hold_marker.png",
@@ -875,8 +867,6 @@
     "res://assets/sprites/fx/skill_overclock_overlay.png",
     "res://assets/sprites/fx/skill_pale_thrall_cast.png",
     "res://assets/sprites/fx/skill_pale_thrall_impact.png",
-    "res://assets/sprites/fx/skill_pin_cast.png",
-    "res://assets/sprites/fx/skill_pin_travel.png",
     "res://assets/sprites/fx/skill_piston_fist_cast.png",
     "res://assets/sprites/fx/skill_piston_fist_impact.png",
     "res://assets/sprites/fx/skill_pressure_cast.png",
@@ -886,8 +876,6 @@
     "res://assets/sprites/fx/skill_quarry_wall_zone.png",
     "res://assets/sprites/fx/skill_raise_court_cast.png",
     "res://assets/sprites/fx/skill_raise_court_impact.png",
-    "res://assets/sprites/fx/skill_raise_ghouls_cast.png",
-    "res://assets/sprites/fx/skill_raise_ghouls_impact.png",
     "res://assets/sprites/fx/skill_reaping_arc_cast.png",
     "res://assets/sprites/fx/skill_reaping_arc_impact.png",
     "res://assets/sprites/fx/skill_red_thirst_cast.png",
@@ -980,9 +968,6 @@
     "res://assets/sprites/fx/skill_war_cry_cast.png",
     "res://assets/sprites/fx/skill_war_cry_impact.png",
     "res://assets/sprites/fx/skill_war_cry_overlay.png",
-    "res://assets/sprites/fx/skill_warding_chant_cast.png",
-    "res://assets/sprites/fx/skill_warding_chant_overlay.png",
-    "res://assets/sprites/fx/skill_warding_chant_travel.png",
     "res://assets/sprites/fx/skill_warding_eye_cast.png",
     "res://assets/sprites/fx/skill_warding_eye_marker.png",
     "res://assets/sprites/fx/skill_warding_eye_overlay.png",
@@ -1002,7 +987,7 @@
    ]
   },
   "fx_world": {
-   "bytes": 28885,
+   "bytes": 28451,
    "files": [
     "res://assets/sprites/fx/hazard_ash_plume.png",
     "res://assets/sprites/fx/hazard_bog_bubble.png",
@@ -1016,7 +1001,6 @@
     "res://assets/sprites/fx/world_bell_toll.png",
     "res://assets/sprites/fx/world_portal_loop.png",
     "res://assets/sprites/fx/world_portal_open.png",
-    "res://assets/sprites/fx/world_remains_marker.png",
     "res://assets/sprites/fx/world_rift_quake.png",
     "res://assets/sprites/fx/world_torch_flame.png"
    ]
@@ -1322,7 +1306,7 @@
    ]
   },
   "sfx_monsters": {
-   "bytes": 2058561,
+   "bytes": 2017830,
    "files": [
     "res://assets/audio/sfx/aegis_wisp_alert.ogg",
     "res://assets/audio/sfx/aegis_wisp_attack.ogg",
@@ -1400,10 +1384,6 @@
     "res://assets/audio/sfx/marionettist_attack.ogg",
     "res://assets/audio/sfx/marionettist_death.ogg",
     "res://assets/audio/sfx/marionettist_hurt.ogg",
-    "res://assets/audio/sfx/mimic_alert.ogg",
-    "res://assets/audio/sfx/mimic_attack.ogg",
-    "res://assets/audio/sfx/mimic_death.ogg",
-    "res://assets/audio/sfx/mimic_hurt.ogg",
     "res://assets/audio/sfx/omen_crow_alert.ogg",
     "res://assets/audio/sfx/omen_crow_attack.ogg",
     "res://assets/audio/sfx/omen_crow_death.ogg",

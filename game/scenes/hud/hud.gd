@@ -8,11 +8,26 @@ extends CanvasLayer
 ## counted from the Bell, amber at two minutes and red at one, a toll each second of the last ten
 ## (with the face pulsing as its visual twin), the next floor's close underneath, and Noonfall's
 ## banner from the sim's noonfall event.
+## Under it all, Feedback draws the hit flash and the low-health pulse and says why a press did
+## nothing; above the hotbar, Hints explains each control the first time its moment comes.
 ## It reads the Sim through the RunDriver's views and events and never writes to it.
 
 signal after_run_closed(target: String)   ## "character" or "menu"
 
 const ESSENCE_KEYS: Array[String] = ["Q", "E", "C"]
+## The actions behind the three essence places and the class slot, in hotbar order.
+const ESSENCE_ACTIONS: Array[String] = Hints.ESSENCE_ACTIONS
+## The presses watched for their answer: the action, and the event that shows it was taken.
+const ANSWERS := {"dodge": ["dodge"], "skill_3": ["active"], "skill_1": ["active"], "skill_2": ["active"],
+		"skill_4": ["active"], "item_1": ["use", "use_refused", "rummage", "phial"],
+		"item_2": ["use", "use_refused", "rummage", "phial"], "heavy_guard": ["attack_start", "guard_up", "attack_strike"]}
+## Every control whose first use the playtest log times.
+const WATCHED: Array[String] = ["move_up", "move_left", "move_down", "move_right", "attack", "heavy_guard", "dodge",
+		"interact", "skill_1", "skill_2", "skill_3", "skill_4", "skill_page", "item_1", "item_2", "ping", "map"]
+const ANSWER_TICKS := 3          # a press with no answer after this many ticks did nothing
+## What a refused item use means, in words.
+const USE_WORDS := {"moving": "STAND STILL TO USE IT", "cooldown": "NOT READY YET", "draught_wait": "TOO SOON FOR ANOTHER DRAUGHT",
+		"damage": "A HIT BROKE IT OFF", "none_left": "NONE LEFT"}
 const COLD_MAX := 1200
 const NOONFALL_HOLD_S := 3.5      # Noonfall's banner holds this long before the after-run screen
 ## The status line's words where the table's id is not the word a player reads.
@@ -25,6 +40,8 @@ var driver: RunDriver = null
 var online: bool = false
 var practice: bool = true
 var mock_write: bool = false
+## An offline run main.gd can start again: the after-run screen offers Again.
+var again: bool = false
 
 var _root: Control
 var _party_box: Control
@@ -73,6 +90,13 @@ var _telegraph_at: Dictionary = {}       # monster id -> tick its last telegraph
 var _moments: Array[Dictionary] = []     # WorldView moments not yet shown: {kind, info}
 var _world: WorldView = null
 var _minimap: Minimap = null
+var _hints: Hints
+var _feedback: Feedback
+var _plates: Array[Panel] = []           # dark backings under the vitals and the hotbar: readable on snow
+var _pending: Array[Dictionary] = []     # presses waiting for their answer: {action, tick, page}
+var _keys_version: int = -1
+var _tick: int = 0
+var _gathering: Dictionary = {}          # this tick's horns and growing packs: kind -> [zones]
 
 
 func bind(run_driver: RunDriver) -> void:
@@ -107,6 +131,14 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	_feedback = Feedback.new()
+	_root.add_child(_feedback)
+	for k in 2:
+		var plate := Panel.new()
+		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		plate.add_theme_stylebox_override("panel", UiKit.flat(Color(UiKit.INK, 0.55), Color(0, 0, 0, 0), 0, 0))
+		_root.add_child(plate)
+		_plates.append(plate)
 	_build_party()
 	_build_vitals()
 	_build_hotbar()
@@ -123,6 +155,8 @@ func _ready() -> void:
 	_root.add_child(_toasts)
 	_flags = UiKit.hud_label("", UiKit.SIGNAL)
 	_root.add_child(_flags)
+	_hints = Hints.new()
+	_root.add_child(_hints)
 	_root.resized.connect(_layout)
 	_layout()
 
@@ -133,11 +167,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and _after == null:
 		get_viewport().set_input_as_handled()
 		OptionsPanel.open(_root)
-	elif key != null and key.pressed and not key.echo and key.keycode == KEY_M and _minimap != null and _minimap.visible:
+	elif event.is_action_pressed("map") and not event.is_echo() and _minimap != null and _minimap.visible and _after == null:
 		# M: the whole map of the rooms seen this Bell, across the middle; M again closes it.
 		get_viewport().set_input_as_handled()
 		_minimap.big = not _minimap.big
 		_layout()
+
+
+## Every press of a control, before the run takes it: the hint waiting on it goes, the playtest log
+## times its first use, and a press the run will answer with an event is watched for that answer.
+func _input(event: InputEvent) -> void:
+	if _after != null or driver == null or driver.sim == null or event.is_echo() or InputCapture.suspended > 0:
+		return
+	if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton
+			or event is InputEventJoypadMotion or event is InputEventAction):
+		return
+	for action: String in WATCHED:
+		if not InputMap.has_action(action) or not event.is_action_pressed(action):
+			continue
+		_hints.used(action)
+		PlaytestLog.control_used(action, driver.sim.tick)
+		if ANSWERS.has(action):
+			_pending.append({"action": action, "tick": driver.sim.tick, "page": Input.is_action_pressed("skill_page")})
 
 
 # ---------------------------------------------------------------- building
@@ -210,12 +261,12 @@ func _build_clock() -> void:
 	_next_text = UiKit.hud_label("", UiKit.ICE)
 	_next_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_next_text.size = Vector2(120, 8)
-	_next_text.position = Vector2(-80, 44)
+	_next_text.position = Vector2(-86, 44)
 	_clock.add_child(_next_text)
 	_rift_line = UiKit.hud_label("", UiKit.SIGNAL)
 	_rift_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_rift_line.size = Vector2(160, 8)
-	_rift_line.position = Vector2(-120, 54)
+	_rift_line.position = Vector2(-126, 54)
 	_clock.add_child(_rift_line)
 	_rift_text = UiKit.hud_label("", UiKit.ICE)
 	_rift_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -365,9 +416,19 @@ func _layout() -> void:
 	var bar_end := x0 + _slots.size() * (HotbarSlot.SIZE + 2) + 6 + HotbarSlot.SIZE + 8
 	for b in _items.size():
 		_items[b].position = Vector2(bar_end + b * (HotbarSlot.SIZE + 2), h - 52)
+	# The backings: the vitals at the left, the hotbar, items and XP in the middle.
+	_plates[0].position = Vector2(4, h - 66)
+	_plates[0].size = Vector2(176, 62)
+	var mid_left := minf(x0, floorf(w / 2.0 - 75)) - 4.0
+	var mid_right := maxf(bar_end + _items.size() * (HotbarSlot.SIZE + 2), floorf(w / 2.0 + 80) + 64.0) + 2.0
+	_plates[1].position = Vector2(mid_left, h - 54)
+	_plates[1].size = Vector2(mid_right - mid_left, 52)
 	_toasts.position = Vector2(floorf(w / 2.0 - 70), 46)
 	_toasts.size = Vector2(140, 0)
 	_flags.position = Vector2(floorf(w / 2.0 - 100), h - 70)
+	_hints.position = Vector2(0, h - 100)
+	_hints.size = Vector2(w, 16)
+	_hints._place()
 
 
 # ---------------------------------------------------------------- the run
@@ -388,20 +449,29 @@ func _on_started(sim: Sim) -> void:
 	_floor_name = rift_name.to_upper()
 	_rift_text.text = _floor_name
 	_cold.visible = not sim.hypothermia().is_empty()
+	if sim.bell_descent() and sim.tick == 0:
+		_show_objective.call_deferred(sim)
 	_on_ticked(sim)
 
 
 func _on_ticked(sim: Sim) -> void:
 	if driver == null:
 		return
+	_tick = sim.tick
 	for e: Dictionary in sim.events:
 		_on_event(sim, e)
+	_answer_presses(sim)
+	_hints.watch(sim, driver.local_slot, _world)
+	if _keys_version != InputCapture.version:
+		_keys_version = InputCapture.version
+		_show_keys()
 	# Moments after the tick's hits, so a death reads the hit that caused it whichever of the
 	# world view and the HUD hears the tick first.
 	var moments := _moments
 	_moments = []
 	for m: Dictionary in moments:
 		_on_moment(sim, String(m["kind"]), m["info"])
+	_show_gathering()
 	for i in mini(_frames.size(), sim.delvers.size()):
 		_frames[i].refresh(sim.delvers[i])
 	if driver.local_slot < sim.delvers.size():
@@ -414,11 +484,19 @@ func _on_ticked(sim: Sim) -> void:
 
 func _show_local(sim: Sim, d: Delver) -> void:
 	_hp.set_value(d.hp, d.max_hp)
+	_feedback.health(d.hp, d.max_hp)
+	var low := d.alive() and d.hp * 100 < d.max_hp * Feedback.LOW_PCT
+	var beat := 0.65 + 0.35 * absf(sin(Time.get_ticks_msec() / 180.0))
+	_hp.modulate = Color(1.0, beat, beat) if low else Color.WHITE
+	_hp_text.add_theme_color_override("font_color", UiKit.SIGNAL if low else UiKit.WHITE)
 	_stamina.set_value(d.stamina(), d.max_stamina)
+	_stamina.modulate = Color(1.0, beat, beat) if d.winded else Color.WHITE
 	_soul.set_value(d.soul, d.max_soul)
 	_hp_text.text = "%d/%d" % [d.hp, d.max_hp]
-	_stamina_text.text = "%d/%d" % [d.stamina(), d.max_stamina] + ("  WINDED" if d.winded else "")
-	_stamina_text.add_theme_color_override("font_color", UiKit.SIGNAL if d.winded else UiKit.ICE)
+	# Short of a roll's stamina before winded: said in lantern, so the empty roll is no surprise.
+	var short := not d.winded and d.stamina() < sim.dodge_cost(d)
+	_stamina_text.text = "%d/%d" % [d.stamina(), d.max_stamina] + ("  WINDED" if d.winded else ("  NO ROLL" if short else ""))
+	_stamina_text.add_theme_color_override("font_color", UiKit.SIGNAL if d.winded else (UiKit.LANTERN if short else UiKit.ICE))
 	_soul_text.text = "SOUL %d/%d" % [d.soul, d.max_soul]
 	# XP towards the next level
 	var lvl := d.level
@@ -634,6 +712,22 @@ func _on_event(sim: Sim, e: Dictionary) -> void:
 				var me := sim.delvers[local]
 				_last_hit = {"amount": int(e.get("amount", 0)), "by": int(e.get("by", -1)), "before": me.hp + int(e.get("amount", 0)),
 					"tick": int(e.get("tick", sim.tick)), "fixed": bool(e.get("fixed", false))}
+				if int(e.get("amount", 0)) > 0:
+					_feedback.hurt(int(e.get("amount", 0)), me.max_hp)
+		"use_refused":
+			if int(e.get("slot", -1)) == local:
+				var item := String(e.get("item", ""))
+				var why := String(e.get("why", ""))
+				if item.is_empty():
+					var b := 1
+					for p in _pending:
+						if String(p["action"]) == "item_2":
+							b = 2
+					_refuse("NOTHING ON BUTTON %d.  HOLD %s AND PRESS %s TO RUMMAGE SOMETHING ONTO IT" % [b,
+							InputCapture.key_name("skill_page"), InputCapture.key_name("item_%d" % b)])
+				else:
+					var item_name := String(Content.item(item).get("name", item)).to_upper()
+					_refuse("%s: %s" % [item_name, String(USE_WORDS.get(why, why.replace("_", " ").to_upper()))])
 
 
 ## A worn piece's name from the delver's sheet (C9 M3 `items`, by index), for the wear toasts.
@@ -698,10 +792,11 @@ func _on_moment(sim: Sim, kind: String, e: Dictionary) -> void:
 			_toast("", "THE MOUTH REFUSES: %s ENTERED THIS RIFT TOO RECENTLY" % ", ".join(barred), UiKit.SIGNAL, 4.0)
 		"warden_roll":
 			_show_rolls(e)
-		"horn":
-			_toast("", "A HORN IN THE %s: A PACK GATHERS" % String(e.get("zone", "")).to_upper(), UiKit.LANTERN, 3.0)
-		"roam_join":
-			_toast("", "THE %s PACK GROWS" % String(e.get("zone", "")).to_upper(), UiKit.LANTERN, 2.5)
+		"horn", "roam_join":
+			# Every zone's horn sounds on the same tick: one toast names them all (_show_gathering).
+			var zones: Array = _gathering.get(kind, [])
+			zones.append(String(e.get("zone", "")).to_upper())
+			_gathering[kind] = zones
 		"alarm":
 			_toast("ui/bell_bell", "AN ALARM: THE %s PACK IS COMING" % String(e.get("zone", "")).to_upper(), UiKit.SIGNAL, 3.0)
 		"curse":
@@ -715,6 +810,82 @@ func _on_moment(sim: Sim, kind: String, e: Dictionary) -> void:
 		"death":
 			if int(e.get("target", -1)) == local and not e.has("by"):
 				_show_death(sim, e)
+
+
+## The hotbar's key letters, read again after a rebind.
+func _show_keys() -> void:
+	for i in _slots.size():
+		_slots[i].key_text = InputCapture.key_name(ESSENCE_ACTIONS[i])
+		_slots[i].queue_redraw()
+	_class_slot.key_text = InputCapture.key_name("skill_3")
+	_class_slot.queue_redraw()
+	for b in _items.size():
+		var key := _items[b].get_node_or_null("Key") as Label
+		if key != null:
+			key.text = InputCapture.key_name("item_%d" % (b + 1))
+
+
+# ---------------------------------------------------------------- presses that did nothing
+
+## Each watched press either shows its answer among the tick's events (a roll, an active, an item's
+## use) within ANSWER_TICKS, or did nothing: then the line over the hotbar says why, read from the
+## local delver as it stands (cooling down, winded, short of stamina or soul, nothing bound).
+func _answer_presses(sim: Sim) -> void:
+	if _pending.is_empty():
+		return
+	var local := driver.local_slot
+	if local < 0 or local >= sim.delvers.size():
+		_pending.clear()
+		return
+	var d := sim.delvers[local]
+	var keep: Array[Dictionary] = []
+	for p in _pending:
+		var action := String(p["action"])
+		var answered := false
+		for e: Dictionary in sim.events:
+			if int(e.get("slot", -1)) == local and String(e.get("type", "")) in (ANSWERS[action] as Array):
+				answered = true
+				break
+		if answered:
+			continue
+		if sim.tick - int(p["tick"]) < ANSWER_TICKS:
+			keep.append(p)
+			continue
+		var why := Feedback.why_nothing(sim, d, action, bool(p["page"]))
+		if not why.is_empty():
+			_refuse(why)
+			PlaytestLog.press_refused(action, why, sim.tick)
+			var i := ESSENCE_ACTIONS.find(action)
+			if i >= 0:
+				_slots[i].deny()
+			elif action == "skill_3":
+				_class_slot.deny()
+	_pending = keep
+
+
+func _refuse(text: String) -> void:
+	_feedback.refuse(text)
+
+
+## The tick's horns and growing packs, one toast each kind: "HORNS IN THE NORTH, EAST AND WEST".
+func _show_gathering() -> void:
+	for kind: String in _gathering:
+		var zones: Array = _gathering[kind]
+		var where := String(zones[0]) if zones.size() == 1 else ", ".join(PackedStringArray(zones.slice(0, zones.size() - 1))) + " AND " + String(zones[zones.size() - 1])
+		if kind == "horn":
+			_toast("", ("A HORN IN THE %s: A PACK GATHERS" if zones.size() == 1 else "HORNS IN THE %s: PACKS GATHER") % where, UiKit.LANTERN, 3.0)
+		else:
+			_toast("", ("THE %s PACK GROWS" if zones.size() == 1 else "THE PACKS GROW IN THE %s") % where, UiKit.LANTERN, 2.5)
+	_gathering.clear()
+
+
+## A Bell descent's first moment: the floor's name and what to do on it, for every player, every time.
+func _show_objective(sim: Sim) -> void:
+	var portal: Variant = sim.layout.get("portal")
+	var line := "SURVIVE UNTIL THE FLOOR CLOSES AT NOONFALL"
+	if portal is Dictionary and bool((portal as Dictionary).get("open", false)):
+		line = "FIND THE PORTAL AND GO DOWN BEFORE NOONFALL CLOSES THE FLOOR (%s)" % UiKit.clock(BellClock.ticks_left(sim))
+	_show_banner("", line, 5.0, _floor_name)
 
 
 func _toast(art: String, text: String, colour: Color, seconds: float = 2.5) -> void:
@@ -777,8 +948,9 @@ func _show_banner(art: String, line: String, seconds: float, title: String = "")
 		_banner.queue_free()
 	_banner = VBoxContainer.new()
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_banner.position = Vector2(floorf(_root.size.x / 2.0 - 104), 96)
-	_banner.size = Vector2(208, 0)
+	# The whole width, so a long line stays centred under its title.
+	_banner.position = Vector2(0, 96)
+	_banner.size = Vector2(_root.size.x, 0)
 	_root.add_child(_banner)
 	if not art.is_empty():
 		var t := UiKit.icon(art, 32)
@@ -803,8 +975,8 @@ func _show_death(sim: Sim, e: Dictionary) -> void:
 		return
 	_death = VBoxContainer.new()
 	_death.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_death.position = Vector2(floorf(_root.size.x / 2.0 - 104), 110)
-	_death.size = Vector2(208, 0)
+	_death.position = Vector2(0, 110)
+	_death.size = Vector2(_root.size.x, 0)
 	_root.add_child(_death)
 	var t := UiKit.icon("ui/end_death", 32)
 	t.custom_minimum_size = Vector2(208, 32)
@@ -864,6 +1036,7 @@ func _open_after_run(result: Dictionary, failure: String) -> void:
 		_minimap.queue_free()
 		_minimap = null
 	_after = AfterRun.new()
+	_after.again = again
 	_after.setup(driver, result, failure, online, practice, mock_write, _last_hit, _telegraph_at)
 	_after.closed.connect(func(target: String) -> void: after_run_closed.emit(target))
 	_root.add_child(_after)
