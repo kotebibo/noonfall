@@ -155,6 +155,7 @@ var snare_id: int = -1           # this delver's Snare Trap, if one is out
 var cold: int = 0                # hypothermia stacks, 0 to 1,200 (the Rimehollow only)
 var curses: int = 0              # curse stacks, 0 to 30; Withered from 15 (Hazards, C9, C11)
 var rifts_entered: Array[String] = []   # open rifts entered in this run, in order (C11 rifts)
+var portals_run: Array[int] = []        # floors whose portal it first opened in this run (C11 portals)
 var shards: int = 0              # noonshards carried (C11 shards: banked only if alive at the end)
 var shard_grams: int = 0         # their weight
 var dealt: int = 0               # C11 contribution: HP of damage dealt,
@@ -533,6 +534,9 @@ func write_state(w: StateWriter) -> void:
 	w.i(rummage_button)
 	w.i(rummage_ticks)
 	w.b(idle)
+	w.i(portals_run.size())
+	for n in portals_run:
+		w.i(n)
 	w.i(rifts_entered.size())
 	for id in rifts_entered:
 		w.i(int(Content.table("rifts").get(id, {}).get("number", 0)))
@@ -592,7 +596,7 @@ func descent_result() -> Dictionary:
 		"curses": persistent_curses(),
 		"rifts": rifts_entered.duplicate(),
 		"shards": shards if alive() else 0,
-		"portals": [],
+		"portals": portals_run.duplicate(),
 		"contribution": {"damage": dealt, "healing": healed_given, "blocked": blocked_hp},
 		"idle": idle,
 	}
