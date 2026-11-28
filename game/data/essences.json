@@ -460,5 +460,30 @@
       ]
     },
     "mechanic": "reveal"
+  },
+  "mimic": {
+    "number": 12,
+    "name": "Mimic Essence",
+    "grade": 7,
+    "kind": "normal",
+    "colours": [
+      "gold"
+    ],
+    "line": {
+      "SIX": 14,
+      "LCK": 5,
+      "FSP": -4
+    },
+    "passive": {
+      "id": "mimic_glint",
+      "kind": "shard_glint",
+      "radius": 240,
+      "share_pct": 30,
+      "skill": "mimic_glint"
+    },
+    "actives": {
+      "gold": []
+    },
+    "mechanic": "glint"
   }
 }
