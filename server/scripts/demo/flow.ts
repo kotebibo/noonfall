@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PublicKey } from "@solana/web3.js";
+import { isProgramError } from "../../src/chain/adapter.ts";
 import { CLEAR_WINDOW_SECONDS, type PoolAccount, type SettleResult } from "../../src/chain/pools.ts";
 import { decodeAccount, memberAddress, runIdOf, STATE } from "../../src/chain/layout.ts";
 import type { Member, Player, PlayResult } from "./godot.ts";
@@ -344,9 +345,15 @@ export async function resetDemo(demo: Demo, options: { warp?: boolean; force?: b
     if (s.need !== "locked" || !s.asset) continue;
     const account = await demo.server.svc.account(new PublicKey(s.asset));
     if (!account || account.state !== STATE.descent) continue;
-    await demo.server.svc.onRunVoid({ runId: runIdOf(account.descent_id), practice: false, players: [{ slot: 0, character: s.asset }], reason: "demo reset" });
+    const runId = runIdOf(account.descent_id);
+    const signatures = await demo.server.svc.onRunVoid({ runId, practice: false, players: [{ slot: 0, character: s.asset }], reason: "demo reset" }).catch((error) => {
+      // The recovered chain queue may already have released this character.
+      if (isProgramError(error, "NotInDescent")) return [];
+      throw error;
+    });
+    if (signatures.length === 0) continue;
     report.unlocked.push(s.bot.name);
-    demo.log(`unlock ${s.bot.name}: abandoned descent ${runIdOf(account.descent_id)}`);
+    demo.log(`unlock ${s.bot.name}: abandoned descent ${runId}`);
   }
   for (const poolId of demoPoolIds(demo.stock.dir)) {
     const pool = await demo.server.pools.pool(BigInt(poolId));
