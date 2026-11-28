@@ -63,6 +63,10 @@ func _init() -> void:
 	var t0 := Time.get_ticks_msec()
 	var margins := Margin.measure(1, 200)
 	margins["measuredMs"] = Time.get_ticks_msec() - t0
+	# The clear times are tools/test-margin.sh's (the release gate); keep the last measured.
+	var old: Variant = JSON.parse_string(FileAccess.get_file_as_string(out_dir.path_join("margins.json")))
+	if old is Dictionary and (old as Dictionary).get("clearTimes") is Dictionary:
+		margins["clearTimes"] = old["clearTimes"]
 	var mf := FileAccess.open(out_dir.path_join("margins.json"), FileAccess.WRITE)
 	mf.store_string(JSON.stringify(margins, "  ") + "\n")
 	mf.close()
