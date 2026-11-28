@@ -45,6 +45,16 @@ static func step(sim: Sim, m: Monster) -> void:
 	for k in rotation.size():
 		if int(rotation[k]["at"]) <= m.w_clock:
 			a = k
+	var once: Dictionary = phase.get("once", {})
+	if not once.is_empty() and not m.once_done and m.w_act == -1:
+		# A phase's once-only move takes its first slot (the Foreman's Shift Change).
+		m.once_done = true
+		m.w_act = a
+		var omv := _move(m, String(once["do"]))
+		_begin(sim, m, omv)
+		_tick_move(sim, m, omv, 0)
+		m.w_clock += 1
+		return
 	if a != m.w_act:
 		if m.w_act >= 0 and _next_phase_due(m):
 			_begin_roar(sim, m)
@@ -179,6 +189,19 @@ static func _begin(sim: Sim, m: Monster, mv: Dictionary) -> void:
 		"deep_cold":
 			m.state = Monster.ST_WINDUP
 			_warn(sim, m, mv, "all")
+		"blackdamp":
+			var t := pick(sim, m, String(mv.get("target", "threat")))
+			m.l_target = t
+			m.lock_x = sim.delvers[t].x if t >= 0 else m.x
+			m.lock_y = sim.delvers[t].y if t >= 0 else m.y
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "circle")
+		"adds":
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "all")
+		"firedamp":
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "all")
 		"verdict":
 			var hall := sim.hall_origin(m)
 			var at: Array = mv.get("at", [0, 0])
@@ -285,6 +308,50 @@ static func _tick_move(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 				for d in sim.delvers:
 					if d.alive() and Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y) <= r * r:
 						sim.warden_hits(d, m, mv)
+				m.state = Monster.ST_RECOVER
+		"blackdamp":
+			# The mark follows its delver until `track` ticks before it lands, then a cloud stays.
+			if offset < telegraph - int(mv.get("track", 12)) and m.l_target >= 0 and sim.delvers[m.l_target].alive():
+				m.lock_x = sim.delvers[m.l_target].x
+				m.lock_y = sim.delvers[m.l_target].y
+			if offset == telegraph:
+				var r := int(mv.get("radius", 32))
+				for d in sim.delvers:
+					if d.alive() and Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y) <= r * r:
+						sim.warden_hits(d, m, mv)
+				sim.blackdamp_cloud(m.lock_x, m.lock_y, mv)
+				m.state = Monster.ST_RECOVER
+		"adds":
+			if offset == telegraph:
+				# Shift Change: gnomes from the hall's points, pack-scaled, blending where they land.
+				var hall := sim.hall_origin(m)
+				var pts: Array = mv.get("points", [])
+				var n := mini(pts.size(), sim.pack_size(2, sim.delvers.size()))
+				for k in n:
+					var g := Monster.spawn(sim._next_id, String(mv.get("monster", "")), hall[0] + int(pts[k][0]), hall[1] + int(pts[k][1]), sim.delvers.size(), "normal")
+					sim._next_id += 1
+					g.def = g.def.duplicate()
+					g.def["hide_in"] = "dark"
+					g.pack = -m.id
+					g.never_leash = true
+					sim.monsters.append(g)
+					sim.emit({"type": "add", "monster": g.id, "kind": g.kind, "by": m.id, "x": g.x, "y": g.y})
+				m.state = Monster.ST_RECOVER
+		"firedamp":
+			if offset == telegraph:
+				# Firedamp: every cloud and 16 px round it burns, the clouds are consumed and the hall is lit.
+				var margin := int(mv.get("margin", 16))
+				for d in sim.delvers:
+					if not d.alive():
+						continue
+					for c in sim.clouds:
+						var r := int(c["radius"]) + margin
+						if Geo.dist2_px(d.x, d.y, int(c["x"]) << 16, int(c["y"]) << 16) <= r * r:
+							sim.warden_hits(d, m, mv)
+							break
+				sim.clouds.clear()
+				sim.lit_until = sim.tick + int(mv.get("lit", 60))
+				sim.emit({"type": "firedamp", "monster": m.id})
 				m.state = Monster.ST_RECOVER
 		"verdict":
 			if offset == telegraph:

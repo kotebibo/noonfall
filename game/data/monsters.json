@@ -2802,5 +2802,220 @@
     },
     "archetype": "warden",
     "traits": []
+  },
+  "the_foreman": {
+    "number": 32,
+    "name": "The Foreman",
+    "grade": 8,
+    "family": "fey",
+    "without": [
+      "glimmer"
+    ],
+    "essence": "burrow_gnome",
+    "behaviour": "warden",
+    "hp": 3300,
+    "pr": 0,
+    "mr": 0,
+    "speed": 60,
+    "radius": 22,
+    "stonecloak": 1,
+    "hall": {
+      "x": 48,
+      "y": 16,
+      "w": 416,
+      "h": 288,
+      "centre": [
+        208,
+        144
+      ]
+    },
+    "phases": [
+      {
+        "from_pct": 100,
+        "cycle": 360,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 40,
+            "do": "pick_swing"
+          },
+          {
+            "at": 100,
+            "do": "blackdamp"
+          },
+          {
+            "at": 180,
+            "do": "cave_in"
+          },
+          {
+            "at": 250,
+            "do": "pick_swing"
+          },
+          {
+            "at": 310,
+            "do": "stalk"
+          }
+        ]
+      },
+      {
+        "from_pct": 60,
+        "cycle": 450,
+        "once": {
+          "at": 0,
+          "do": "shift_change"
+        },
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 60,
+            "do": "pick_swing"
+          },
+          {
+            "at": 120,
+            "do": "blackdamp"
+          },
+          {
+            "at": 200,
+            "do": "cave_in"
+          },
+          {
+            "at": 280,
+            "do": "blackdamp"
+          },
+          {
+            "at": 360,
+            "do": "pick_swing"
+          }
+        ]
+      },
+      {
+        "from_pct": 25,
+        "cycle": 480,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "blackdamp"
+          },
+          {
+            "at": 70,
+            "do": "pick_swing"
+          },
+          {
+            "at": 130,
+            "do": "blackdamp"
+          },
+          {
+            "at": 210,
+            "do": "cave_in"
+          },
+          {
+            "at": 290,
+            "do": "firedamp"
+          },
+          {
+            "at": 360,
+            "do": "pick_swing"
+          }
+        ]
+      }
+    ],
+    "roar": {
+      "ticks": 45
+    },
+    "moves": {
+      "pick_swing": {
+        "kind": "cone",
+        "hit": "heavy",
+        "telegraph": 24,
+        "recovery": 18,
+        "range": 70,
+        "arc": 32,
+        "damage": 52,
+        "type": "piercing",
+        "target": "nearest"
+      },
+      "cave_in": {
+        "kind": "floe",
+        "hit": "heavy",
+        "telegraph": 36,
+        "radius": 40,
+        "damage": 52,
+        "type": "blunt",
+        "target": "farthest"
+      },
+      "blackdamp": {
+        "kind": "blackdamp",
+        "hit": "light",
+        "telegraph": 36,
+        "radius": 32,
+        "damage": 16,
+        "type": "poison",
+        "track": 12,
+        "cloud": 300,
+        "oil_cost": 600,
+        "target": "threat",
+        "status": "poison",
+        "status_ticks": 60
+      },
+      "shift_change": {
+        "kind": "adds",
+        "telegraph": 30,
+        "monster": "burrow_gnome",
+        "points": [
+          [
+            16,
+            48
+          ],
+          [
+            400,
+            48
+          ],
+          [
+            16,
+            240
+          ],
+          [
+            400,
+            240
+          ],
+          [
+            104,
+            16
+          ],
+          [
+            312,
+            16
+          ]
+        ]
+      },
+      "firedamp": {
+        "kind": "firedamp",
+        "hit": "heavy",
+        "telegraph": 36,
+        "margin": 16,
+        "damage": 52,
+        "type": "fire",
+        "lit": 60
+      },
+      "stalk": {
+        "kind": "stalk",
+        "target": "nearest"
+      }
+    },
+    "loot": {
+      "essence": 33,
+      "relic": {
+        "chance": 33
+      },
+      "riftkey": 66
+    },
+    "archetype": "warden",
+    "traits": []
   }
 }
