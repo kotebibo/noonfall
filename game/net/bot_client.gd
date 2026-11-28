@@ -1,29 +1,32 @@
 extends SceneTree
 ## Headless bot player (task T-041, contract C4 and C5): signs in with a real wallet, joins a
 ## room with its living character, runs the same LockstepClient as a browser and submits
-## `Pilot.decide(sim, slot, patience)` every tick. Used by the demo bot stock (T-021), the
-## rival parties, and the soak.
+## `Pilot.decide(sim, slot, patience)` every tick. Used by the demo bot stock (T-021),
+## the rival parties, and the soak.
 ##
 ##   godot --headless --path game -s res://net/bot_client.gd --
 ##       --url http://127.0.0.1:8787 --code ABCD --wallet path/to/key.json --patience 10
+##       [--create <rift> --party <n>]
 ##
 ## --patience is an integer (0 = flawless dodge, higher = holds position longer) or "never" to
-## ignore telegraphs. With `--create <rift> --party <n>` instead of `--code`, the bot opens the
-## room itself (a descent, not practice), prints {"room": "<code>"} as its first line, and starts
-## the run once n players are ready: rooms of bots only, for the demo stock and the rival parties. The wallet file is a Solana-style 64-byte JSON array; it never leaves
-## this process. All ed25519 lives in the companion helper server/src/net/bot_sign.ts, run as
-## a short-lived child so no secret ever reaches an argv or a log line.
+## ignore telegraphs. With `--create <rift>` instead of `--code`, the bot opens the room itself (a
+## descent, not practice), prints {"room": "<code>"} as its first line, and starts the run once
+## `--party <n>` players (default 1) are in it and ready: rooms of bots only, for the demo stock
+## and the rival parties. A joiner may take --party too, so one that inherits the host's role
+## still waits for the party. The wallet file is a Solana-style 64-byte JSON array; it never
+## leaves this process. All ed25519 lives in the companion helper server/src/net/bot_sign.ts, run
+## as a short-lived child so no secret ever reaches an argv or a log line.
 ##
 ## The bot prints one JSON report line and exits 0 only when the relay closed its run cleanly
-## with no desync. Errors are written to stderr with every session, token and signature redacted
-## so a crash dump of a soak run gives nothing away.
+## with no desync. A start the relay refuses (a character could not be locked, C4 `refused`) ends
+## the bot at once with exit code 3: it leaves the room instead of waiting for its timeout, and
+## never sends `start` again. Other errors exit 1. Errors are written to stderr with every
+## session, token and signature redacted so a crash dump of a soak run gives nothing away.
 
 const TIMEOUT_S: float = 32.0 * 60.0
 const SIGN_HELPER := "res://../server/src/net/bot_sign.ts"
-
-## Loaded through a Variant so the parser does no static check on Pilot: on branches where
-## T-029 (Pilot.decide) has not merged yet, the script still parses and the fall-back is
-## Pilot.record (the simple pilot, no patience).
+const EXIT_ERROR := 1
+const EXIT_REFUSED := 3
 
 var _client: LockstepClient = null
 var _opts: Dictionary = {}
@@ -33,19 +36,22 @@ var _session: String = ""
 var _result: Dictionary = {}
 var _desync_tick := 0
 var _done := false
-## With --create: the party size to wait for before the bot (the host) starts.
+## The party size to wait for before the bot, as host, starts.
 var _party := 1
+## The host's `start` went out; the relay either starts the run or refuses it, never twice.
+var _start_sent := false
 
 
 func _initialize() -> void:
 	Engine.max_fps = 60
 	var parsed := _parse_args(OS.get_cmdline_user_args())
 	if parsed.has("error"):
-		_finish_err(1, str(parsed["error"]))
+		_finish_err(EXIT_ERROR, str(parsed["error"]))
 		return
 	_opts = parsed
 	_patience = int(_opts["patience"])
-	create_timer(TIMEOUT_S).timeout.connect(func() -> void: _finish_err(1, "timed out"))
+	_party = int(_opts.get("party", 1))
+	create_timer(TIMEOUT_S).timeout.connect(func() -> void: _finish_err(EXIT_ERROR, "timed out"))
 	_run()
 
 
@@ -55,14 +61,13 @@ func _run() -> void:
 	var url: String = str(_opts["url"]).trim_suffix("/")
 	var code: String = str(_opts.get("code", ""))
 	var wallet_path: String = str(_opts["wallet"])
-	_party = int(_opts.get("party", 1))
 
 	# Sign-in text per C5. The nonce is 16 random bytes in hex. issued is unix seconds.
 	var issued := int(Time.get_unix_time_from_system())
 	var nonce := _random_hex(16)
 	var signed := await _sign_in(wallet_path, issued, nonce)
 	if signed.is_empty():
-		_finish_err(1, "sign helper failed")
+		_finish_err(EXIT_ERROR, "sign helper failed")
 		return
 	_wallet = str(signed["wallet"])
 
@@ -77,22 +82,22 @@ func _run() -> void:
 		""
 	)
 	if int(session_res.get("status", 0)) != 200:
-		_finish_err(1, "sign-in refused (%d)" % int(session_res.get("status", 0)))
+		_finish_err(EXIT_ERROR, "sign-in refused (%d)" % int(session_res.get("status", 0)))
 		return
 	var body: Dictionary = session_res["body"]
 	_session = str(body.get("session", ""))
 	if _session.is_empty():
-		_finish_err(1, "sign-in returned no session")
+		_finish_err(EXIT_ERROR, "sign-in returned no session")
 		return
 
 	# The living character for this wallet.
 	var wview := await _http_json(url + "/api/wallets/" + _wallet, HTTPClient.METHOD_GET, {}, _session)
 	if int(wview.get("status", 0)) != 200:
-		_finish_err(1, "wallet view refused (%d)" % int(wview.get("status", 0)))
+		_finish_err(EXIT_ERROR, "wallet view refused (%d)" % int(wview.get("status", 0)))
 		return
 	var living_raw: Variant = (wview["body"] as Dictionary).get("living", null)
 	if living_raw == null or str(living_raw).is_empty():
-		_finish_err(1, "no living character for this wallet")
+		_finish_err(EXIT_ERROR, "no living character for this wallet")
 		return
 	var asset: String = str(living_raw)
 
@@ -108,13 +113,13 @@ func _run() -> void:
 		joined = await _http_json(url + "/api/rooms/" + code + "/join", HTTPClient.METHOD_POST, {"character": asset}, _session)
 	var status := int(joined.get("status", 0))
 	if status != 200:
-		_finish_err(1, "room join refused (%d): %s" % [status, str((joined.get("body", {}) as Dictionary).get("error", ""))])
+		_finish_err(EXIT_ERROR, "room join refused (%d): %s" % [status, str((joined.get("body", {}) as Dictionary).get("error", ""))])
 		return
 	var join_body: Dictionary = joined["body"]
 	var slot := int(join_body.get("slot", -1))
 	var token := str(join_body.get("token", ""))
 	if slot < 0 or token.is_empty():
-		_finish_err(1, "room join returned no slot or token")
+		_finish_err(EXIT_ERROR, "room join returned no slot or token")
 		return
 
 	_client = LockstepClient.new()
@@ -123,23 +128,34 @@ func _run() -> void:
 	_client.ticked.connect(_on_ticked)
 	_client.ended.connect(func(result: Dictionary) -> void: _result = result)
 	_client.lobby_changed.connect(_on_lobby)
+	_client.refused.connect(_on_refused)
 	_client.desynced.connect(func(tick: int) -> void: _desync_tick = tick)
-	_client.failed.connect(func(_reason: String) -> void: _finish_err(1, "relay connection failed"))
+	_client.failed.connect(func(_reason: String) -> void: _finish_err(EXIT_ERROR, "relay connection failed"))
 	_client.run_closed.connect(_on_closed)
 	# https -> wss, http -> ws. The token stays inside the URL the socket opens; never logged.
 	_client.open(code, token, "ws" + url.trim_prefix("http"))
 
 
 func _on_lobby(players: Array[Dictionary], host: int) -> void:
-	# The bot never hosts a room: a human (or the demo script, T-021) opens one and the bots join.
-	# Ready once: answering every lobby message with another ready made the room's sockets echo
-	# each other until the clients' queues overflowed and dropped (code -1).
+	# A human or a --create bot hosts; the others join. Ready once: answering every lobby message
+	# with another ready made the room's sockets echo each other until the clients' queues
+	# overflowed and dropped (code -1).
 	var mine := players.filter(func(p: Dictionary) -> bool: return int(p.get("slot", -1)) == _client.local_slot)
 	if mine.is_empty() or not bool((mine[0] as Dictionary).get("ready", false)):
 		_client.set_ready(true)
-	if host == _client.local_slot and players.size() >= _party and _everyone_ready(players):
+	if not _start_sent and host == _client.local_slot and players.size() >= _party and _everyone_ready(players):
 		# If the bot happens to be host, start once every slot is ready.
+		_start_sent = true
 		_client.start_run()
+
+
+## The relay refused our `start` (C4): a character could not be locked, or the descent service is
+## down. The room stays a lobby; a bot does not sit in it until its timeout or try again on its
+## own. It leaves, so the others see the room change, and exits 3 with the relay's reason.
+func _on_refused(reason: String) -> void:
+	if _client != null:
+		_client.close()
+	_finish_err(EXIT_REFUSED, "start refused: " + reason)
 
 
 func _on_started(sim: Sim) -> void:
@@ -156,7 +172,7 @@ func _pilot_input(sim: Sim, slot: int) -> PackedByteArray:
 
 func _on_closed(_run_id: String, relay_ticks: int, reason: String) -> void:
 	if _result.is_empty() or _client == null:
-		_finish_err(1, "run ended before our simulation")
+		_finish_err(EXIT_ERROR, "run ended before our simulation")
 		return
 	var sim := _client.sim
 	# The report must not leak the session or the room token.
@@ -267,8 +283,9 @@ func _random_hex(bytes: int) -> String:
 	return out
 
 
-## Parses --key value pairs. Required: --url --code --wallet --patience. --patience is an
-## integer (>= 0) or the literal string "never" (-1, Pilot.NEVER_DODGES).
+## Parses --key value pairs. Required: --url, --wallet, --patience, and --code or --create.
+## --patience is an integer (>= 0) or the literal string "never" (-1, Pilot.NEVER_DODGES).
+## --create <rift> and --party <1..5> are integers.
 static func _parse_args(args: PackedStringArray) -> Dictionary:
 	var out := {}
 	var i := 0
@@ -281,19 +298,25 @@ static func _parse_args(args: PackedStringArray) -> Dictionary:
 			return {"error": "missing value for --" + key}
 		out[key] = args[i + 1]
 		i += 2
-	if out.has("create"):
-		if not str(out["create"]).is_valid_int() or not str(out.get("party", "1")).is_valid_int():
-			return {"error": "--create and --party are integers"}
-		out["code"] = "NEW"
-	for req in ["url", "code", "wallet", "patience"]:
+	for req in ["url", "wallet", "patience"]:
 		if not out.has(req):
 			return {"error": "missing --" + req}
+	if out.has("create") == out.has("code"):
+		return {"error": "pass --code to join a room or --create <rift> to open one"}
 	var u := str(out["url"])
 	if not (u.begins_with("http://") or u.begins_with("https://")):
 		return {"error": "--url must be http(s)"}
-	var code := str(out["code"])
-	if code.length() < 3 or code.length() > 16:
-		return {"error": "--code is a short room code"}
+	if out.has("code"):
+		var code := str(out["code"])
+		if code.length() < 3 or code.length() > 16:
+			return {"error": "--code is a short room code"}
+	elif not str(out["create"]).is_valid_int() or int(str(out["create"])) < 0:
+		return {"error": "--create is a rift number"}
+	if out.has("party"):
+		var party_str := str(out["party"])
+		if not party_str.is_valid_int() or int(party_str) < 1 or int(party_str) > 5:
+			return {"error": "--party is 1 to 5"}
+		out["party"] = int(party_str)
 	var patience_str := str(out["patience"])
 	var patience := -1
 	if patience_str == "never":

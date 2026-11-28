@@ -291,6 +291,14 @@ test("CR-004: joining a pool room checks the character against the pool's band",
     const refused = await post(`/api/rooms/${pool.code}/join`, { character: "ranger_b1" }, { authorization: "Bearer wallet-band2" });
     assert.equal(refused.status, 409);
     assert.deepEqual(bands.splice(0), [2]);
+    installTestSeam({
+      roomPool() {
+        throw new Error("pool index unavailable");
+      },
+    });
+    const unreadable = await post(`/api/rooms/${pool.code}/join`, { character: "ranger_b1" }, { authorization: "Bearer wallet-band3" });
+    assert.equal(unreadable.status, 503, "a pool that cannot be read refuses the join, never seats it unchecked");
+    assert.match(String(unreadable.body.error), /pool index unavailable/);
   } finally {
     installTestSeam();
   }

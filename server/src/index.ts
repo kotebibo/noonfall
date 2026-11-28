@@ -164,7 +164,12 @@ export function createApp(options: AppOptions = {}): App {
     }
     if (!wallet) throw new HttpError(401, "sign in to join a room");
     // Joining a room whose party staked in a pool: the character must be in its band (CR-004).
-    const band = code ? seam().roomPool?.(code.toUpperCase())?.band : undefined;
+    let band: number | undefined;
+    try {
+      band = code ? seam().roomPool?.(code.toUpperCase())?.band : undefined;
+    } catch (err) {
+      throw new HttpError(503, `the room's pool could not be read: ${(err as Error).message}`);
+    }
     const view = await seam().checkCharacter(wallet, character, band).catch((err: Error & { status?: number }) => {
       throw new HttpError(err.status ?? 503, err.message);
     });
