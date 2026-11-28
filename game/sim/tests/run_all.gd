@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "6875506bc8df4bd57b7152c637116ecafbd35cb7fa87f9ff7e20f7e790b1aeec"
+const GOLDEN_HASH := "a171dffffeceb3efcb9ea5c0bc0679e153886f2dcf90e192a506f625b104ccda"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -5605,6 +5605,84 @@ func _test_remains() -> void:
 			"C11: the dead's relic, carried out by its mate, from slot 1, index 2, taken from 1, its wear as it fell")
 	_eq(res["delvers"][0]["goods"], [{"id": "bandage", "count": 2}, {"id": "ration", "count": 2}],
 			"the living carry out their goods by ascending id, the dead's among them (the torch was lit by the last holds)")
+
+
+## Essence phials (Essence Deletion and Exchange): the button's press bottles an orb within 24 px
+## over a 30-tick still channel, spending an empty phial and stopping the orb's timer; the filled
+## phial is a find in C11 with its essence and colour; opened anywhere, the orb returns at the opener
+## with a fresh 1,800 ticks and the phial is not carried out; a first-lesson orb is bottled only by its
+## owner; a filled phial in remains is taken like any item.
+func _test_phials() -> void:
+	var sim := Sim.create(_bell_config([_packed("vanguard_b1", [{"id": "phial", "count": 2}]), _packed("striker_b1", [])], 0))
+	sim.monsters.clear()
+	var d := sim.delvers[0]
+	d.buttons[0] = "phial"
+	sim.delvers[1].x = d.x - (200 << 16)       # the mate stands well away from the orbs
+	var o := Orb.drop(sim._next_id, "goblin", "green", -1, d.x + (22 << 16), d.y)
+	sim._next_id += 1
+	o.ticks_left = 500
+	sim.orbs.append(o)
+	var press := SimInput.pack(0, 0, 0, SimInput.ITEM_1) + SimInput.neutral()
+	# A first-lesson orb (an owner's) first: the other slot cannot bottle it.
+	o.owner = 1
+	sim.step(press)
+	_eq([d.using, d.use_orb, _of(sim.events, "use_refused").size()], ["", -1, 1], "a first-lesson orb is bottled only by its owner")
+	o.owner = -1
+	sim.step(SimInput.neutral_row(2))
+	sim.step(press)
+	_eq([d.using, d.use_orb], ["phial", o.id], "a press with an orb in reach starts the 30-tick bottling")
+	sim.step(SimInput.pack(9, 0, 0, 0) + SimInput.neutral())
+	_eq(d.using, "", "moving breaks it")
+	d.x = o.x - (22 << 16)
+	d.y = o.y
+	var seen: Array = []
+	sim.step(press)
+	for _k in 30:
+		sim.step(SimInput.neutral_row(2))
+		seen.append_array(sim.events)
+	var fill := _of(seen, "phial")
+	_check(fill.size() == 1 and String(fill[0]["what"]) == "fill" and String(fill[0]["essence"]) == "goblin", "30 ticks bottle the orb")
+	_check(not sim.orbs.has(o) and d.held_count("phial") == 1, "the orb is gone from the ground and an empty phial spent")
+	var phial: ItemDrop = sim.items.filter(func(it: ItemDrop) -> bool: return not it.essence.is_empty())[0]
+	_eq(sim.result()["items"], [{"id": "phial", "essence": "goblin", "colour": "green", "asset": null, "from": -1, "index": -1, "holder": 0, "taken": -1}],
+			"C11: the filled phial is a find with its essence and colour (it never wears)")
+	_eq(d.found_grams, 200, "and weighs its 200 g as an item")
+	# Opened anywhere: a fresh orb, the opener's; the phial is not carried out. (With no free slot
+	# here, so the orb stays to be seen; a delver who can absorb it does so at once, by touch.)
+	var level := d.level
+	d.level = 0
+	sim.step(SimInput.neutral_row(2))
+	sim.step(press)
+	var opened := _of(sim.events, "phial")
+	_check(opened.size() == 1 and String(opened[0]["what"]) == "open" and phial.spent, "with no orb in reach the press opens the filled phial")
+	var back: Array = sim.orbs.filter(func(k: Orb) -> bool: return k.essence == "goblin")
+	_check(back.size() == 1 and (back[0] as Orb).owner == 0 and (back[0] as Orb).ticks_left >= Orb.LIFETIME - 1, "its orb returns with a fresh 1,800 ticks, the opener's")
+	_eq([sim.result()["items"], d.found_grams], [[], 0], "an opened phial is not carried out")
+	d.level = level
+	sim.step(SimInput.neutral_row(2))
+	_check(d.absorbed.any(func(e: Dictionary) -> bool: return String(e["id"]) == "goblin"), "and the opener absorbs it by touch")
+	# A carried-in filled phial, and one in remains.
+	var carrier := _packed("striker_b1", [{"id": "phial", "count": 1, "essence": "razorhound", "colour": "red", "asset": "PhialAsset"}])
+	_eq(Sheet.check(carrier), "", "a sheet carries a filled phial with its essence and colour")
+	var run := Sim.create(_bell_config([_bare("vanguard_b1"), carrier], 0))
+	run.monsters.clear()
+	var c: ItemDrop = run.items[0]
+	_check(c.item == "phial" and c.essence == "razorhound" and c.from == 1 and c.asset == "PhialAsset", "a carried-in filled phial is an item")
+	_eq(run.delvers[1].held_count("phial"), 0, "and not an empty stack")
+	run._lose_hp(run.delvers[1], 9999, -1, "test", false)
+	_eq([c.holder, c.remains >= 0, int(run.result()["items"][0]["holder"])], [-1, true, -1], "a filled phial in remains: -1, never minted")
+	var mate := run.delvers[0]
+	mate.x = run.delvers[1].x + (10 << 16)
+	mate.y = run.delvers[1].y
+	for _k in 120:
+		run.step(SimInput.pack(0, 0, SimInput.INTERACT, 0) + SimInput.neutral())
+	_eq([c.holder, c.taken], [0, 1], "a mate takes it from the remains")
+	mate.buttons[1] = "phial"
+	mate.pack.append({"id": "phial", "count": 0})
+	run.step(SimInput.neutral() + SimInput.neutral())
+	run.step(SimInput.pack(0, 0, 0, SimInput.ITEM_2) + SimInput.neutral())
+	_check(c.spent and (run.orbs.any(func(k: Orb) -> bool: return k.essence == "razorhound" and k.owner == 0)
+			or mate.absorbed.any(func(e: Dictionary) -> bool: return String(e["id"]) == "razorhound")), "and may open it (the orb the opener's, absorbed at once if it can be)")
 
 
 func _test_taunt() -> void:

@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 31          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains)
+const SIM_VERSION := 32          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -1671,8 +1671,8 @@ func _item_results() -> Array:
 	var out: Array = []
 	for it in items:
 		# C11 M3: pieces, relics, riftkeys and filled phials; goods go to the pack (C11 goods).
-		if it.pattern.is_empty() and not Sheet.ASSET_KINDS.has(String(Content.item(it.item).get("kind", ""))):
-			continue
+		if (it.pattern.is_empty() and not Sheet.ASSET_KINDS.has(String(Content.item(it.item).get("kind", "")))) or it.spent:
+			continue                     # a phial opened is not carried out
 		if it.holder >= 0 and it.holder == it.from:
 			_sync_wear(it)
 		var holder := it.holder if it.holder >= 0 and delvers[it.holder].alive() else -1
@@ -1682,6 +1682,9 @@ func _item_results() -> Array:
 			e["tier"] = it.tier
 		if not it.rift.is_empty():
 			e["rift"] = it.rift
+		if not it.essence.is_empty():
+			e["essence"] = it.essence
+			e["colour"] = it.colour
 		e["asset"] = it.asset if not it.asset.is_empty() else null
 		e["from"] = it.from
 		e["index"] = it.index
@@ -3388,7 +3391,7 @@ func _carry_in(party: Array) -> void:
 		for k in list.size():
 			var e: Dictionary = list[k]
 			var kind := String(Content.item(String(e["id"])).get("kind", ""))
-			if not ((e.has("pattern") and int(e.get("tier", 0)) >= 1) or Sheet.ASSET_KINDS.has(kind)):
+			if not ((e.has("pattern") and int(e.get("tier", 0)) >= 1) or (Sheet.ASSET_KINDS.has(kind) and (kind != "phial" or e.has("essence")))):
 				continue
 			var it := ItemDrop.new()
 			it.id = _next_id
@@ -3405,6 +3408,8 @@ func _carry_in(party: Array) -> void:
 			var most := Budget.wear_max(e)
 			it.wear = int(e.get("wear", most)) if most > 0 else -1
 			it.wear_start = it.wear
+			it.essence = String(e.get("essence", ""))
+			it.colour = String(e.get("colour", ""))
 			items.append(it)
 
 
@@ -3516,6 +3521,85 @@ func remains_view() -> Array[Dictionary]:
 	return out
 
 
+## Essence phials (Essence Deletion and Exchange, Consumables and Tools): a press of the button
+## holding phials bottles the nearest orb the delver may take within 24 px over a 30-tick still
+## channel (a first-lesson orb only by its owner), spending an empty phial; with no orb in reach it
+## opens the first filled phial carried, and the orb appears at the delver with a fresh 1,800 ticks,
+## the opener's alone.
+func _use_phial(d: Delver, b: int, move: int) -> void:
+	var def := Content.item(d.buttons[b - 1])
+	var reach := int(def.get("reach", 24))
+	var near: Orb = null
+	var near_d2 := 0
+	for o in orbs:
+		if o.place == rift_now and o.open_to(d.slot):
+			var d2 := Geo.dist2_px(d.x, d.y, o.x, o.y)
+			if d2 <= reach * reach and (near == null or d2 < near_d2):
+				near = o
+				near_d2 = d2
+	if near != null and d.held_count(d.buttons[b - 1]) > 0:
+		if move != 0:
+			emit({"type": "use_refused", "slot": d.slot, "item": d.buttons[b - 1], "why": "moving"})
+			return
+		d.using = d.buttons[b - 1]
+		d.use_button = b
+		d.use_ticks = int(def.get("use_ticks", 30))
+		d.use_orb = near.id
+		return
+	var filled := _filled_phial(d)
+	if filled == null:
+		emit({"type": "use_refused", "slot": d.slot, "item": d.buttons[b - 1], "why": "none_left"})
+		return
+	filled.spent = true
+	var o := Orb.drop(_next_id, filled.essence, filled.colour, d.slot, d.x, d.y)
+	_next_id += 1
+	o.place = rift_now
+	orbs.append(o)
+	d.found_grams -= int(Content.item(filled.item).get("weight", 0))
+	emit({"type": "phial", "slot": d.slot, "what": "open", "essence": filled.essence, "colour": filled.colour})
+	_emit_orb(o)
+
+
+## The first filled phial a delver carries (lowest entity id), or null.
+func _filled_phial(d: Delver) -> ItemDrop:
+	for it in items:
+		if it.holder == d.slot and not it.on_ground and not it.spent and not it.essence.is_empty() and it.remains < 0:
+			return it
+	return null
+
+
+## A phial's channel ends: the orb, if still there and within reach, is bottled with its colour and
+## its timer stopped; the phial is a find (C11), the empty one spent.
+func _fill_phial(d: Delver) -> void:
+	var def := Content.item(d.buttons[d.use_button - 1])
+	var target: Orb = null
+	for o in orbs:
+		if o.id == d.use_orb:
+			target = o
+	d.use_orb = -1
+	var reach := int(def.get("reach", 24))
+	if target == null or not target.open_to(d.slot) or target.place != rift_now or Geo.dist2_px(d.x, d.y, target.x, target.y) > reach * reach:
+		emit({"type": "use_refused", "slot": d.slot, "item": d.buttons[d.use_button - 1], "why": "none_left"})
+		return
+	var id := d.buttons[d.use_button - 1]
+	d.spend_item(id)
+	target.alive = false
+	var it := ItemDrop.new()
+	it.id = _next_id
+	_next_id += 1
+	it.item = id
+	it.x = d.x
+	it.y = d.y
+	it.place = rift_now
+	it.on_ground = false
+	it.holder = d.slot
+	it.essence = target.essence
+	it.colour = target.colour
+	items.append(it)
+	d.found_grams += int(Content.item(id).get("weight", 0))
+	emit({"type": "phial", "slot": d.slot, "what": "fill", "essence": target.essence, "colour": target.colour})
+
+
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
 ## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
 ## hungry, none starving; a quarter of it while any monster has the delver in its table.
@@ -3542,6 +3626,9 @@ func _start_use(d: Delver, b: int, move: int, aim: int) -> void:
 	var id := d.buttons[b - 1]
 	if not Content.relic(id).is_empty():
 		_use_relic(d, b)
+		return
+	if String(Content.item(id).get("kind", "")) == "phial":
+		_use_phial(d, b, move)
 		return
 	var def := Content.item(id)
 	if id.is_empty() or d.held_count(id) == 0:
@@ -3593,6 +3680,10 @@ func _step_use(d: Delver, move: int) -> bool:
 		d.use_ticks = 0
 		return false
 	d.use_ticks -= 1
+	if d.use_ticks <= 0 and String(def.get("kind", "")) == "phial":
+		d.using = ""
+		_fill_phial(d)
+		return false
 	if d.use_ticks <= 0:
 		var id := d.using
 		d.using = ""
@@ -3626,7 +3717,8 @@ func _finish_rummage(d: Delver) -> void:
 	for step in range(1, d.pack.size() + 1):
 		var it: Dictionary = d.pack[(start + step) % d.pack.size()] if start >= 0 else d.pack[(step - 1) % d.pack.size()]
 		var kind := String(Content.item(String(it["id"])).get("kind", ""))
-		if String(it["id"]) != other and int(it["count"]) > 0 and ["consumable", "draught"].has(kind):
+		var phials := kind == "phial" and (int(it["count"]) > 0 or _filled_phial(d) != null)
+		if String(it["id"]) != other and (int(it["count"]) > 0 or phials) and (["consumable", "draught"].has(kind) or phials):
 			d.buttons[b - 1] = String(it["id"])
 			emit({"type": "rummage", "slot": d.slot, "button": b, "item": String(it["id"])})
 			return

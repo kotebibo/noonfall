@@ -750,5 +750,19 @@
     "price": 0,
     "weight": 100,
     "carry": 0
+  },
+  "phial": {
+    "number": 20,
+    "name": "Essence Phial",
+    "kind": "phial",
+    "tier": 0,
+    "asset": 1,
+    "price": 150000,
+    "weight": 200,
+    "carry": 0,
+    "sold": "stall",
+    "use_ticks": 30,
+    "still": 1,
+    "reach": 24
   }
 }

@@ -28,6 +28,9 @@ var taken: int = -1              # the slot from whose remains its holder took i
 var remains: int = -1            # the remains it lies in (entity id), or -1
 var wear: int = -1               # durability left; -1 for what never wears
 var wear_start: int = -1
+var essence: String = ""         # a filled phial's orb (C9 essence and colour)
+var colour: String = ""
+var spent: bool = false          # a filled phial opened: not carried out
 
 
 func write_state(w: StateWriter) -> void:
@@ -52,3 +55,6 @@ func write_state(w: StateWriter) -> void:
 	w.i(remains)
 	w.i(wear)
 	w.i(wear_start)
+	w.i(int(Content.essence(essence).get("number", 0)))
+	w.i(Sheet.COLOURS.find(colour) + 1)
+	w.b(spent)
