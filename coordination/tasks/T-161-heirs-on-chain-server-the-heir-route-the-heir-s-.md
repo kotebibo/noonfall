@@ -20,6 +20,8 @@ Shared goal (with T-160, from T-099): heirs on chain. This half: the server: the
 
 ## Notes
 
+- If several unclaimed deaths name the rolling wallet, choose the earliest death slot, then character index; asset address breaks a remaining tie across wallets.
+- The committed IDL predates M3. The fake enables the M3 declarations when the build has `m3: true`; older builds retain their original instruction layouts. Set `NOONFALL_M3=1` when the deployed program gains M3, so the server supplies the optional roll accounts and searches for waiting heirships.
 - Builds against C6 M3 (contract) with server/src/chain/fake.ts, the in-memory program that net extends from the contract while chain writes the Rust, kept in step by docs/vectors/chain/heirs.json once chain commits it (parallel work amendment, P2); joins with T-160 (chain, program) when both land (lead's integration check, T-184).
 - Character v2 is chain's T-066: builds against C10 M2 with the v2 layout layout.ts declares; joins with T-066 when both land (lead's integration check, T-184).
 - Split from T-099 on 2026-11-29; the other half is T-160 (chain, program). Re-split for parallel work (2026-11-29): chain is the on-chain program only, net all of server/ (coordination/lanes.json; docs/CONTRACTS.md, parallel work amendment).

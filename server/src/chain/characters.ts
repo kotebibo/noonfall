@@ -13,6 +13,7 @@ import {
   abandonDescentIx,
   beginDescentIx,
   chooseClassIx,
+  nameHeirIx,
   postClearIx,
   recommitCharacterIx,
   recordDescentIx,
@@ -26,6 +27,7 @@ import {
   BAND_ENTRY_LEVEL,
   BAND_LEVEL_CAP,
   CHARACTER_SIZE,
+  CHARACTER_V2_SIZE,
   CHARACTER_STATE_OFFSET,
   MAX_CLASS,
   MIN_MAX_CLASS,
@@ -40,6 +42,7 @@ import {
   descentIdOf,
   featuresOfConfig,
   memberAddress,
+  lineageAddress,
   parseKey,
   poolAddress,
   walletRecordAddress,
@@ -167,7 +170,10 @@ export class CharacterService {
       throw refusalOf(err, "reading the program's Config");
     });
     if (!data) throw new ChainRefusal(503, "the program has no Config: it was never initialized");
-    this.#features ??= featuresOfConfig(data, process.env.NOONFALL_CORE_ASSET === "1");
+    this.#features ??= {
+      ...featuresOfConfig(data, process.env.NOONFALL_CORE_ASSET === "1"),
+      m3: process.env.NOONFALL_M3 === "1",
+    };
     return decodeAccount("Config", data);
   }
 
@@ -197,7 +203,7 @@ export class CharacterService {
 
   async account(asset: PublicKey): Promise<CharacterAccount | null> {
     const data = await this.adapter.getAccount(characterAddress(this.programId, asset));
-    if (!data || data.length !== CHARACTER_SIZE) return null;
+    if (!data || (data.length !== CHARACTER_SIZE && data.length !== CHARACTER_V2_SIZE)) return null;
     const account = decodeCharacter(data);
     return account.asset.equals(asset) ? account : null;
   }
@@ -205,7 +211,7 @@ export class CharacterService {
   async accounts(assets: PublicKey[]): Promise<(CharacterAccount | null)[]> {
     const data = await this.adapter.getAccounts(assets.map((a) => characterAddress(this.programId, a)));
     return data.map((d, i) => {
-      if (!d || d.length !== CHARACTER_SIZE) return null;
+      if (!d || (d.length !== CHARACTER_SIZE && d.length !== CHARACTER_V2_SIZE)) return null;
       const account = decodeCharacter(d);
       return account.asset.equals(assets[i]) ? account : null;
     });
@@ -236,7 +242,17 @@ export class CharacterService {
 
   /** `GET /api/characters/:asset`. */
   async view(assetText: string): Promise<Decoded> {
-    return characterView(await this.mustAccount(key(assetText, "the asset")), this.cat);
+    const asset = key(assetText, "the asset");
+    const account = await this.mustAccount(asset);
+    const { m3 } = await this.features();
+    const view = characterView(account, this.cat, m3);
+    if (!m3) return view;
+    const links = await this.adapter.programAccounts(74, [
+      { offset: 0, bytes: accountDiscriminator("Lineage") },
+      { offset: 41, bytes: asset.toBuffer() },
+    ]);
+    if (links.length > 0) view.parent = new PublicKey(links[0].data.subarray(9, 41)).toBase58();
+    return view;
   }
 
   // ------------------------------------------------------------ transactions a wallet signs
@@ -252,8 +268,45 @@ export class CharacterService {
     const data = await this.adapter.getAccount(walletRecordAddress(this.programId, wallet));
     const record = data ? decodeWalletRecord(data) : undefined;
     if (record && !record.living.equals(PublicKey.default)) throw new ChainRefusal(409, "this wallet already has a living character");
-    const { ix, asset } = rollCharacterIx(this.programId, wallet, record?.characters ?? 0, await this.features());
+    const features = await this.features();
+    if (!features.m3) {
+      const { ix, asset } = rollCharacterIx(this.programId, wallet, record?.characters ?? 0, features);
+      return { transaction: await this.#unsigned(wallet, ix), asset: asset.toBase58() };
+    }
+    const candidates = await this.adapter.programAccounts(undefined, [
+      { offset: 0, bytes: accountDiscriminator("Character") },
+      { offset: CHARACTER_STATE_OFFSET, bytes: Buffer.from([STATE.dead]) },
+    ]);
+    const eligible: CharacterAccount[] = [];
+    for (const { data } of candidates) {
+      if (data.length !== CHARACTER_SIZE && data.length !== CHARACTER_V2_SIZE) continue;
+      const dead = decodeCharacter(data);
+      const named = new PublicKey(dead.reserved);
+      if (!(named.equals(PublicKey.default) ? dead.owner : named).equals(wallet)) continue;
+      if (!(await this.adapter.getAccount(lineageAddress(this.programId, dead.asset)))) eligible.push(dead);
+    }
+    eligible.sort((a, b) => {
+      if (a.died_slot !== b.died_slot) return a.died_slot < b.died_slot ? -1 : 1;
+      if (a.index !== b.index) return a.index - b.index;
+      const left = a.asset.toBase58();
+      const right = b.asset.toBase58();
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+    const parent = eligible[0]?.asset;
+    const { ix, asset } = rollCharacterIx(this.programId, wallet, record?.characters ?? 0, features, parent);
     return { transaction: await this.#unsigned(wallet, ix), asset: asset.toBase58() };
+  }
+
+  async nameHeirTransaction(assetText: string, walletText: string, heirText: unknown): Promise<{ transaction: string }> {
+    const asset = key(assetText, "the asset");
+    const wallet = key(walletText, "the wallet");
+    const heir = key(heirText, "heir");
+    const account = await this.mustAccount(asset);
+    if (!account.owner.equals(wallet)) throw new ChainRefusal(403, "this wallet does not own that character");
+    if (!heir.equals(wallet) && process.env.HEIRS_ANY_WALLET !== "1") throw new ChainRefusal(403, "heir_wallet");
+    if (account.state === STATE.descent) throw new ChainRefusal(409, "this character is in a descent");
+    if (account.state !== STATE.alive) throw new ChainRefusal(409, "only a living character can name an heir");
+    return { transaction: await this.#unsigned(wallet, nameHeirIx(this.programId, wallet, asset, heir)) };
   }
 
   /** `POST /api/characters/:asset/class`: `choose_class` for the owner to sign. */
@@ -374,7 +427,7 @@ export class CharacterService {
     if (this.#sweeping) return done;
     this.#sweeping = true;
     try {
-      const rolled = await this.adapter.programAccounts(CHARACTER_SIZE, [
+      const rolled = await this.adapter.programAccounts(undefined, [
         { offset: 0, bytes: accountDiscriminator("Character") },
         { offset: CHARACTER_STATE_OFFSET, bytes: Buffer.from([STATE.rolled]) },
       ]);
@@ -428,7 +481,7 @@ export class CharacterService {
     if (!account.owner.equals(wallet)) throw new ChainRefusal(403, "this wallet does not own that character");
     this.#playable(account);
     if (band !== undefined) this.#inBand(account, band);
-    return characterView(account, this.cat);
+    return characterView(account, this.cat, (await this.features()).m3);
   }
 
   #playable(account: CharacterAccount): void {

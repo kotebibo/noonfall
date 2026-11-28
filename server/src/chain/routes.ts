@@ -222,6 +222,12 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
   }
   if (action === "class" && method === "POST") return sendJson(res, 200, await ctx.service().classTransaction(id, await readJson(req)));
   if (action === "train" && method === "POST") return sendJson(res, 200, await ctx.service().trainTransaction(id, await readJson(req)));
+  if (action === "heir" && method === "POST") {
+    const wallet = ctx.sessions.walletOf(req);
+    if (!wallet) throw new ChainRefusal(401, "a session is required");
+    const body = await readJson(req);
+    return sendJson(res, 200, await ctx.service().nameHeirTransaction(id, wallet, body.heir));
+  }
   if (action === "metadata.json" && method === "GET") {
     const service = ctx.service();
     const asset = parseKey(id);

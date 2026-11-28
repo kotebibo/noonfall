@@ -5,7 +5,7 @@
 import { PublicKey } from "@solana/web3.js";
 import { sheetHash, type Sheet } from "../net/sheets.ts";
 import { catalogue, essenceShortName, type Catalogue } from "./catalogue.ts";
-import { COLOURS, ELEMENTS, HAZARD_BASE, STAT_COUNT, STATES, ZONES, decodeAccount, runIdOf, type CharacterState, type Decoded } from "./layout.ts";
+import { CHARACTER_V2_SIZE, COLOURS, ELEMENTS, HAZARD_BASE, STAT_COUNT, STATES, ZONES, decodeAccount, runIdOf, type CharacterState, type Decoded } from "./layout.ts";
 
 /** A decoded `Character` account (C10), field names as in the program. */
 export interface CharacterAccount {
@@ -43,6 +43,7 @@ export interface CharacterAccount {
   death_cause: number;
   bump: number;
   reserved: Buffer;
+  version?: number;
 }
 
 export interface WalletRecordAccount {
@@ -54,7 +55,9 @@ export interface WalletRecordAccount {
 }
 
 export function decodeCharacter(data: Buffer): CharacterAccount {
-  return decodeAccount("Character", data) as CharacterAccount;
+  const account = decodeAccount("Character", data) as CharacterAccount;
+  account.version = data.length === CHARACTER_V2_SIZE ? data[440] : 0;
+  return account;
 }
 
 export function decodeWalletRecord(data: Buffer): WalletRecordAccount {
@@ -127,7 +130,7 @@ export function sheetOf(account: CharacterAccount, cat: Catalogue = catalogue())
 }
 
 /** The C5 character view. */
-export function characterView(account: CharacterAccount, cat: Catalogue = catalogue()): Decoded {
+export function characterView(account: CharacterAccount, cat: Catalogue = catalogue(), m3 = false): Decoded {
   const state = stateName(account);
   const dealt = account.state >= 1;
   const chosen = account.class !== 0;
@@ -142,6 +145,12 @@ export function characterView(account: CharacterAccount, cat: Catalogue = catalo
   return {
     asset: account.asset.toBase58(),
     owner: account.owner.toBase58(),
+    // C10 M3: the heir is the reserved bytes, all zero for the owner's own wallet. A build before
+    // M3 keeps the Membership there during a descent, so only an M3 build reads them as the heir.
+    heir: m3 && !account.reserved.equals(Buffer.alloc(32))
+      ? new PublicKey(account.reserved).toBase58()
+      : account.owner.toBase58(),
+    parent: null,
     index: account.index,
     state,
     race: dealt ? (cat.races.get(account.race)?.id ?? null) : null,
