@@ -607,12 +607,268 @@
   },
   "iron_barrow": {
     "number": 5,
+    "weight": 0,
+    "offering": 1,
     "name": "The Iron Barrow",
     "kind": "sealed",
     "floor": 1,
     "band": 1,
-    "weight": 0,
-    "offering": 1,
+    "time_limit": 14400,
+    "room_budget": 3600,
+    "enrage": 10800,
+    "map": {
+      "w": 32,
+      "h": 78,
+      "rooms": [
+        {
+          "id": "barrow_stair",
+          "x": 12,
+          "y": 57,
+          "w": 8,
+          "h": 20
+        },
+        {
+          "id": "quicksilver_gallery",
+          "x": 6,
+          "y": 41,
+          "w": 20,
+          "h": 14
+        },
+        {
+          "id": "forge",
+          "x": 5,
+          "y": 23,
+          "w": 22,
+          "h": 16
+        },
+        {
+          "id": "rivet_vault",
+          "x": 3,
+          "y": 1,
+          "w": 26,
+          "h": 20
+        }
+      ],
+      "doors": [
+        {
+          "id": "stair_gallery",
+          "x": 15,
+          "y": 55,
+          "w": 2,
+          "h": 2,
+          "opens": {
+            "clear": "barrow_stair"
+          }
+        },
+        {
+          "id": "gallery_forge",
+          "x": 15,
+          "y": 39,
+          "w": 2,
+          "h": 2,
+          "opens": {
+            "clear": "quicksilver_gallery"
+          }
+        },
+        {
+          "id": "forge_vault",
+          "x": 15,
+          "y": 21,
+          "w": 2,
+          "h": 2,
+          "opens": {
+            "clear": "forge"
+          }
+        }
+      ],
+      "braziers": [],
+      "pillars": [],
+      "solids": [
+        [
+          15,
+          10,
+          2,
+          2
+        ]
+      ],
+      "spawn_row": 75,
+      "points": {
+        "barrow_stair": [
+          [
+            14,
+            60
+          ],
+          [
+            17,
+            60
+          ],
+          [
+            14,
+            65
+          ],
+          [
+            17,
+            65
+          ]
+        ],
+        "quicksilver_gallery": [
+          [
+            9,
+            45
+          ],
+          [
+            22,
+            45
+          ],
+          [
+            9,
+            51
+          ],
+          [
+            22,
+            51
+          ]
+        ],
+        "forge": [
+          [
+            8,
+            27
+          ],
+          [
+            23,
+            27
+          ],
+          [
+            8,
+            35
+          ],
+          [
+            23,
+            35
+          ]
+        ]
+      },
+      "packs": {
+        "barrow_stair": [
+          {
+            "kind": "ridge_stalker",
+            "count": 2
+          }
+        ],
+        "quicksilver_gallery": [
+          {
+            "kind": "ridge_stalker",
+            "count": 1
+          },
+          {
+            "kind": "ramhorn",
+            "count": 1
+          }
+        ],
+        "forge": [
+          {
+            "kind": "ramhorn",
+            "count": 2
+          }
+        ]
+      },
+      "devices": [
+        {
+          "id": "stair_stone",
+          "kind": "lodestone",
+          "room": "barrow_stair",
+          "x": 16,
+          "y": 75
+        },
+        {
+          "id": "gallery_stone",
+          "kind": "lodestone",
+          "room": "quicksilver_gallery",
+          "x": 16,
+          "y": 48
+        },
+        {
+          "id": "forge_stone",
+          "kind": "lodestone",
+          "room": "forge",
+          "x": 26,
+          "y": 31
+        },
+        {
+          "id": "vault_west",
+          "kind": "lodestone",
+          "room": "rivet_vault",
+          "x": 3,
+          "y": 11
+        },
+        {
+          "id": "vault_east",
+          "kind": "lodestone",
+          "room": "rivet_vault",
+          "x": 28,
+          "y": 11
+        },
+        {
+          "id": "basin",
+          "kind": "basin",
+          "room": "quicksilver_gallery",
+          "x": 16,
+          "y": 42
+        },
+        {
+          "id": "drop_anvil",
+          "kind": "anvil",
+          "room": "forge",
+          "x": 16,
+          "y": 31
+        }
+      ]
+    },
+    "seal": {
+      "room": "rivet_vault",
+      "after": 90,
+      "shuts": "forge_vault"
+    },
+    "fields": [
+      "lodestone_pull"
+    ],
+    "devices": {
+      "lodestone": {},
+      "basin": {},
+      "anvil": {}
+    },
+    "rule": "arena_seal",
+    "rule_args": {},
+    "monsters": [
+      "ridge_stalker",
+      "ramhorn"
+    ],
+    "warden": {
+      "kind": "ferrun",
+      "x": 256,
+      "y": 144
+    },
+    "tell": "rust",
+    "rites": [
+      "quicksilver_draught",
+      "anvil_rite"
+    ],
+    "marks": [],
+    "collapse": {
+      "first": 10,
+      "step": 10,
+      "every": 30
+    },
+    "relics": [
+      {
+        "relic": "bulwark_greaves",
+        "weight": 50
+      },
+      {
+        "relic": "warders_vambrace",
+        "weight": 50
+      }
+    ],
     "lesson": "Know where the pull will drag you before it does."
   },
   "sanguine_bastion_veyran": {

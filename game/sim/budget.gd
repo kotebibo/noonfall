@@ -20,6 +20,7 @@ const TRAINING_PER_LEVEL := 30
 const BON_MINIMUM := 10
 const GEAR_PER_TIER := 60
 const OFFENCE_PER_TIER := 20
+const RITES_CAP := 180
 ## An essence's net by grade (Essence Colours and Grades), grades 1 to 9; a warden's is 1.5 times.
 const ESSENCE_NET: Array[int] = [0, 300, 260, 220, 180, 150, 120, 100, 80, 60]
 const OFFENCE: Array[String] = ["STR", "CUT", "WGT", "AGI", "LCK", "SOUL", "SRG", "SEN_FIRE", "SEN_COLD", "SEN_LIGHTNING",
@@ -92,6 +93,12 @@ static func audit(sheet: Dictionary, band: int) -> String:
 		weapon_offence += offence
 	if score > GEAR_PER_TIER * top:
 		return "ERR_GEAR"
+	# C9 M4: rites total at most 180 bp anywhere (Hidden Pieces).
+	var rite_bp := 0
+	for id: Variant in sheet.get("rites", []):
+		rite_bp += int(Content.table("rites").get(String(id), {}).get("bp", 0))
+	if rite_bp > RITES_CAP:
+		return "ERR_RITES"
 	if relics > int(rb.get("worn", 1)) or relic_points > int(rb.get("allowance", 40)):
 		return "ERR_RELICS"
 	if relic_offence > 0 and weapon_offence + relic_offence > int(b.get("offence_share", 20)):

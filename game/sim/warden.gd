@@ -21,6 +21,14 @@ static func step(sim: Sim, m: Monster) -> void:
 			return                   # Grusk stands frozen in the ice until the seal
 		m.w_started = true
 		m.w_act = -1
+		if String(m.def.get("clock", "")) == "pull":
+			# He joins his cycle where the lodestones stand: a pattern begun before the seal is skipped.
+			var cyc := int(_phase(m).get("cycle", 450))
+			m.w_clock = sim.rift_clock() % cyc
+			var rot: Array = _phase(m).get("rotation", [])
+			for k in rot.size():
+				if int(rot[k]["at"]) <= m.w_clock:
+					m.w_act = k
 	_rimeblood(sim, m)
 	if m.w_roar > 0:
 		_roar_tick(sim, m)
@@ -31,6 +39,8 @@ static func step(sim: Sim, m: Monster) -> void:
 		return
 	var phase := _phase(m)
 	var rotation: Array = phase.get("rotation", [])
+	if String(m.def.get("clock", "")) == "pull":
+		m.w_clock = sim.rift_clock() % int(phase.get("cycle", 450))   # Ferrun: his clock is the lodestones'
 	var a := 0
 	for k in rotation.size():
 		if int(rotation[k]["at"]) <= m.w_clock:
@@ -43,9 +53,10 @@ static func step(sim: Sim, m: Monster) -> void:
 		_begin(sim, m, _move(m, String(rotation[a]["do"])))
 	var offset := m.w_clock - int(rotation[a]["at"])
 	_tick_move(sim, m, _move(m, String(rotation[a]["do"])), offset)
-	m.w_clock += 1
-	if m.w_clock >= int(phase.get("cycle", 300)):
-		m.w_clock = 0
+	if String(m.def.get("clock", "")) != "pull":
+		m.w_clock += 1
+		if m.w_clock >= int(phase.get("cycle", 300)):
+			m.w_clock = 0
 
 
 ## Cancels the move a warden is telegraphing; it goes on to the next step of its order. Never
@@ -168,6 +179,24 @@ static func _begin(sim: Sim, m: Monster, mv: Dictionary) -> void:
 		"deep_cold":
 			m.state = Monster.ST_WINDUP
 			_warn(sim, m, mv, "all")
+		"verdict":
+			var hall := sim.hall_origin(m)
+			var at: Array = mv.get("at", [0, 0])
+			m.lock_x = (hall[0] + int(at[0])) << 16
+			m.lock_y = (hall[1] + int(at[1])) << 16
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "circle")
+		"volley_line":
+			var t := pick(sim, m, String(mv.get("target", "farthest")))
+			if t >= 0:
+				m.aim = Geo.heading(m.x, m.y, sim.delvers[t].x, sim.delvers[t].y)
+			m.lock_x = m.x
+			m.lock_y = m.y
+			var end := sim.charge_end(m)
+			m.w_end_x = end[0]
+			m.w_end_y = end[1]
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "line")
 		"oath":
 			m.lock_x = m.x
 			m.lock_y = m.y
@@ -257,6 +286,38 @@ static func _tick_move(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 					if d.alive() and Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y) <= r * r:
 						sim.warden_hits(d, m, mv)
 				m.state = Monster.ST_RECOVER
+		"verdict":
+			if offset == telegraph:
+				# The Anvil Verdict: 52 blunt to every centre inside, which Guard halves; any inside and
+				# he is Exposed (150% from every type) for 150 ticks, none and he is Hallowed (50%).
+				var r := int(mv.get("radius", 56))
+				var any := false
+				for d in sim.delvers:
+					if d.alive() and Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y) <= r * r:
+						any = true
+						sim.warden_hits(d, m, mv)
+				m.verdict_until = sim.tick + int(mv.get("ticks", 150))
+				m.verdict_pct = int(mv.get("exposed", 150)) if any else int(mv.get("hallowed", 50))
+				sim.emit({"type": "boss_state", "monster": m.id, "state": "exposed" if any else "hallowed", "ticks": int(mv.get("ticks", 150))})
+				m.state = Monster.ST_RECOVER
+		"volley_line":
+			var every := int(mv.get("every", 20))
+			if offset >= telegraph and (offset - telegraph) % every == 0 and (offset - telegraph) / every < int(mv.get("rivets", 4)):
+				var half := int(mv.get("width", 16)) / 2
+				var length := Fx.isqrt(Geo.dist2_px(m.lock_x, m.lock_y, m.w_end_x, m.w_end_y))
+				for d in sim.delvers:
+					if not d.alive():
+						continue
+					var dx := (d.x - m.lock_x) >> 8
+					var dy := (d.y - m.lock_y) >> 8
+					var c := Geo.cos_u(m.aim) >> 8
+					var s := Geo.sin_u(m.aim) >> 8
+					var along := (dx * c + dy * s) >> 16
+					var across := absi(dy * c - dx * s) >> 16
+					if along >= 0 and along <= length and across <= half:
+						sim.warden_hits(d, m, mv)
+				if (offset - telegraph) / every == int(mv.get("rivets", 4)) - 1:
+					m.state = Monster.ST_RECOVER
 		"deep_cold":
 			if offset == telegraph:
 				# Deep Cold: +450 stacks to each delver farther than 64 px from every burning brazier.

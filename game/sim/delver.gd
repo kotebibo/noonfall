@@ -197,6 +197,9 @@ var gear_log: Array[Dictionary] = []   # Rewind (Hollow Mail Essence): {wears, r
 var leech_ticks: int = 0         # Leech Strike left
 var leech_left: int = 0          # its healing left this cast
 var ward_until: int = 0          # Bone Ward: the next hit before this tick is cut by 30%
+var rites_run: Array[String] = []    # rites taken in this run (C11 M4 rites)
+var rite_visit: bool = false     # a rite taken on this visit: the other is closed until the delver leaves
+var basin_ticks: int = 0         # Interact held still at the basin
 var forsworn: int = 0            # the Forsworn Curse's stacks (Rift - Sanguine Bastion), 0 to 15
 var fonts_drunk: int = 0         # bit k: the rift's k-th font served this delver
 var font_ticks: int = 0          # Interact held still at a font
@@ -310,6 +313,15 @@ func recompute() -> void:
 		var line: Dictionary = Content.essence(String(e["id"])).get("line", {})
 		for code: String in line:
 			stats[code] = int(stats.get(code, 0)) + int(line[code])
+	# Rites (C9 M4): each held rite's packet adds, outside the race ceilings, the sheet's and this run's.
+	var rites: Array = (sheet.get("rites", []) as Array).duplicate()
+	for rt in rites_run:
+		if not rites.has(rt):
+			rites.append(rt)
+	for rt: Variant in rites:
+		var rp: Dictionary = Content.table("rites").get(String(rt), {}).get("stats", {})
+		for code: String in rp:
+			stats[code] = int(stats.get(code, 0)) + int(rp[code])
 	# Lasting marks (C9 M4): each held mark's packet applies, the sheet's and this run's.
 	var marks: Array = (sheet.get("marks", []) as Array).duplicate()
 	for mk in marks_run:
@@ -735,6 +747,9 @@ func write_state(w: StateWriter) -> void:
 	w.i(key_ticks)
 	w.i(stele_ticks)
 	w.i(forsworn)
+	w.i(rites_run.size())
+	w.b(rite_visit)
+	w.i(basin_ticks)
 	w.i(gear_log.size())
 	w.i(fangs_ticks)
 	w.i(pierce_until)
@@ -843,7 +858,7 @@ func descent_result() -> Dictionary:
 		"idle": idle,
 		"goods": goods() if alive() else [],
 		"marks": marks_run.duplicate(),
-		"rites": [],
+		"rites": rites_run.duplicate(),
 		"rawServed": 0,
 	}
 

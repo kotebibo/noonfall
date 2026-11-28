@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 46          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts)
+const SIM_VERSION := 47          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -767,6 +767,7 @@ func _leave_rift() -> void:
 	var left := String(rift_runs[rift_runs.size() - 1]["rift"])
 	for d in delvers:
 		_forsworn_leave(d)
+		d.rite_visit = false
 	for it in items:
 		if it.on_ground and not it.held and it.place == rift_now:
 			it.on_ground = false             # what is left in the rift is gone (Rift Loot Rolls)
@@ -1299,6 +1300,10 @@ func _build_map(players: int) -> Array:
 		z.ty = int(b["y"])
 		braziers.append(z)
 		grid.set_wall(z.tx, z.ty, true)
+	for sol: Array in map.get("solids", []):
+		for ty in range(int(sol[1]), int(sol[1]) + int(sol[3])):
+			for tx in range(int(sol[0]), int(sol[0]) + int(sol[2])):
+				grid.set_wall(tx, ty, true)        # a solid device (the rivet vault's anvil)
 	for p: Array in map["pillars"]:
 		pillars.append({"tx": int(p[0]), "ty": int(p[1]), "standing": true})
 		for dy in 2:
@@ -1812,6 +1817,7 @@ func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) 
 		_step_traps(inputs)
 	if rift.has("map"):
 		_step_rift(inputs)
+		_step_barrow(inputs)
 	_build_telegraphs()
 	tick += 1
 	_salt = PackedByteArray()
@@ -3020,7 +3026,7 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 func _affine(m: Monster, amount: int, damage_type: String) -> int:
 	if damage_type.is_empty():
 		return amount
-	var pct := m.affinity(damage_type)
+	var pct := m.affinity(damage_type) if m.verdict_until <= tick else m.verdict_pct   # Exposed or Hallowed
 	if m.state == Monster.ST_COLLAPSED:
 		pct = int((m.trait_def("undead_core").get("core_affinity", {}) as Dictionary).get(damage_type, pct))
 	if pct == 0:
@@ -4233,6 +4239,176 @@ func _tell() -> String:
 	return String(sheet.get("tell", ""))
 
 
+## The rift's clock: ticks since the party entered this rift (a pool attempt's whole run).
+func rift_clock() -> int:
+	if rift_now > 0 and not rift_runs.is_empty():
+		return tick - int(rift_runs[rift_runs.size() - 1]["enterTick"])
+	return tick
+
+
+## The Iron Barrow (Rift - The Iron Barrow): the lodestone pull, the basin and the drop-hammer.
+func _step_barrow(inputs: PackedByteArray) -> void:
+	var pull: Dictionary = Content.table("fields").get("lodestone_pull", {}) if (rift.get("fields", []) as Array).has("lodestone_pull") else {}
+	if not pull.is_empty():
+		_step_pull(pull)
+	var map: Dictionary = rift.get("map", {})
+	for dv: Dictionary in map.get("devices", []):
+		match String(dv.get("kind", "")):
+			"basin":
+				_step_basin(dv, inputs)
+			"anvil":
+				_step_anvil(dv)
+
+
+## The device's centre, 16.16.
+static func _device_xy(dv: Dictionary) -> Array[int]:
+	return [(int(dv["x"]) * Grid.TILE + Grid.TILE / 2) << 16, (int(dv["y"]) * Grid.TILE + Grid.TILE / 2) << 16]
+
+
+## Every 450 ticks of the rift's clock the lodestone of each delver's room hums for 30 ticks and then
+## drags them 48 px straight towards it over 6 ticks (1% less per WGT point, to 50%), walls and solid
+## objects stopping the slide; ending within 16 px deals 20 blunt. The vault's two stones pull in turn;
+## in Ferrun's Lodestar phase his body pulls instead. Rooted Stance and a negated knockback hold firm.
+func _step_pull(pull: Dictionary) -> void:
+	var clock := rift_clock()
+	var every := int(pull.get("every", 450))
+	var k := clock / every
+	var phase := clock % every
+	var hum := int(pull.get("hum", 30))
+	var n := int(pull.get("slide_ticks", 6))
+	if k < 1 or phase > hum + n:
+		return
+	for d in delvers:
+		if not d.alive():
+			continue
+		var target := _pull_target(d, k)
+		if target.is_empty():
+			continue
+		if phase == 0:
+			emit({"type": "hum", "slot": d.slot, "x": int(target[0]) >> 16, "y": int(target[1]) >> 16})
+		if phase < hum or phase >= hum + n:
+			if phase == hum + n and Geo.dist2_px(d.x, d.y, int(target[0]), int(target[1])) <= int(pull.get("near", 16)) * int(pull.get("near", 16)):
+				_lose_hp(d, Combat.armoured(int(pull.get("damage", 20)), d.armour_pr()), -1, "lodestone", false, {"dtype": String(pull.get("type", "blunt"))})
+			continue
+		if d.rooted_ticks > 0 or d.steady_relic_ticks > 0:
+			continue
+		var slide := int(pull.get("slide", 48)) * (100 - mini(maxi(0, d.stat("WGT")), int(pull.get("weight_cap", 50)))) / 100
+		var i := phase - hum
+		var step := slide * (i + 1) / n - slide * i / n
+		var h := Geo.heading(d.x, d.y, int(target[0]), int(target[1]))
+		for _s in step:
+			if Geo.dist2_px(d.x, d.y, int(target[0]), int(target[1])) <= 2 * 2:
+				break
+			_shift(d, Fx.mul(Geo.cos_u(h), 1 << 16), Fx.mul(Geo.sin_u(h), 1 << 16))
+
+
+## What pulls a delver on pulse k: its room's lodestone (the vault's west and east in turn), or in
+## Ferrun's Lodestar phase the warden himself. [] when its room has none.
+func _pull_target(d: Delver, k: int) -> Array:
+	var map: Dictionary = rift.get("map", {})
+	var stones: Array = []
+	var room := ""
+	for dv: Dictionary in map.get("devices", []):
+		if String(dv.get("kind", "")) == "lodestone" and _in_room(d.x, d.y, String(dv.get("room", ""))):
+			stones.append(dv)
+			room = String(dv["room"])
+	if stones.is_empty():
+		return []
+	for m in monsters:
+		if m.alive() and m.role == "warden" and m.w_started and _in_room(m.x, m.y, room):
+			var ph: Dictionary = (m.def.get("phases", []) as Array)[m.w_phase] if m.w_phase < (m.def.get("phases", []) as Array).size() else {}
+			if int(ph.get("lodestar", 0)) == 1:
+				return [m.x, m.y]
+	var dv: Dictionary = stones[(k - 1) % stones.size()]
+	return _device_xy(dv)
+
+
+## The basin (a rite): Interact held still 45 ticks within 24 px; it costs 40 fixed damage and gives
+## its rite, once per character, one rite a visit, within the 180 bp cap, never in a sealed rift.
+func _step_basin(dv: Dictionary, inputs: PackedByteArray) -> void:
+	var conf := device("basin")
+	var at := _device_xy(dv)
+	var reach := int(conf.get("reach", 24))
+	for d in delvers:
+		var low := inputs[d.slot * SimInput.SIZE + 2] if d.slot * SimInput.SIZE + 2 < inputs.size() else 0
+		var move := inputs[d.slot * SimInput.SIZE] if d.slot * SimInput.SIZE < inputs.size() else 0
+		if not d.alive() or (low & SimInput.INTERACT) == 0 or move != 0 or Geo.dist2_px(d.x, d.y, at[0], at[1]) > reach * reach:
+			d.basin_ticks = 0
+			continue
+		d.basin_ticks += 1
+		if d.basin_ticks < int(conf.get("channel", 45)):
+			continue
+		d.basin_ticks = 0
+		var rite := String(conf.get("rite", ""))
+		var why := _rite_refused(d, rite)
+		if not why.is_empty():
+			emit({"type": "rite_refused", "slot": d.slot, "rite": rite, "why": why})
+			continue
+		_lose_hp(d, int(conf.get("damage", 40)), -1, "basin", true)
+		if d.alive():
+			_take_rite(d, rite)
+
+
+## The forge's drop-hammer: it falls every 300 ticks of the rift's clock after a 36-tick warning; a
+## delver on its tile when it lands takes a 52 physical hit (armour, not Guard; a roll avoids it and the
+## rite alike) and, standing after it, takes its rite on the same terms as the basin's.
+func _step_anvil(dv: Dictionary) -> void:
+	var conf := device("anvil")
+	var every := int(conf.get("every", 300))
+	var clock := rift_clock()
+	if clock == 0 or clock % every != 0:
+		return
+	var at := _device_xy(dv)
+	for d in delvers:
+		if not d.alive() or Geo.dist2_px(d.x, d.y, at[0], at[1]) > (Grid.TILE / 2) * (Grid.TILE / 2):
+			continue
+		if d.immune():
+			emit({"type": "dodged", "slot": d.slot, "by": -1})
+			continue
+		var rite := String(conf.get("rite", ""))
+		var why := _rite_refused(d, rite)
+		_lose_hp(d, Combat.armoured(int(conf.get("damage", 52)), d.armour_pr()), -1, "anvil", false, {"dtype": String(conf.get("type", "blunt")), "class": "heavy"})
+		if not why.is_empty():
+			emit({"type": "rite_refused", "slot": d.slot, "rite": rite, "why": why})
+		elif d.alive():
+			_take_rite(d, rite)
+
+
+## Why a rite is refused (Rift - The Iron Barrow): never in a sealed rift; once per character; one a
+## visit; within the 180 bp cap. "" when it may be taken.
+func _rite_refused(d: Delver, rite: String) -> String:
+	if sealed():
+		return "sealed"
+	if (d.sheet.get("rites", []) as Array).has(rite) or d.rites_run.has(rite):
+		return "held"
+	if d.rite_visit:
+		return "visit"
+	var bp := int(Content.table("rites").get(rite, {}).get("bp", 0))
+	for rt: Variant in (d.sheet.get("rites", []) as Array) + d.rites_run:
+		bp += int(Content.table("rites").get(String(rt), {}).get("bp", 0))
+	if bp > Budget.RITES_CAP:
+		return "cap"
+	return ""
+
+
+func _take_rite(d: Delver, rite: String) -> void:
+	d.rites_run.append(rite)
+	d.rite_visit = true
+	var hp := d.hp
+	d.recompute()
+	d.hp = mini(hp, d.max_hp)
+	emit({"type": "rite", "slot": d.slot, "rite": rite})
+
+
+## The devices view (C1 M4): {id, kind, x, y, state} for the rift's devices.
+func devices_view() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for dv: Dictionary in (rift.get("map", {}) as Dictionary).get("devices", []):
+		out.append({"id": String(dv.get("id", "")), "kind": String(dv.get("kind", "")), "x": int(dv["x"]) * Grid.TILE + Grid.TILE / 2,
+				"y": int(dv["y"]) * Grid.TILE + Grid.TILE / 2, "state": ""})
+	return out
+
+
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
 ## damage a 90 ticks, never below 1 HP). Natural regeneration: REG HP every 300 ticks fed, 600
 ## hungry, none starving; a quarter of it while any monster has the delver in its table.
@@ -5247,6 +5423,13 @@ func _warden_telegraph(m: Monster) -> void:
 	var t := {"monster": m.id, "x": m.lock_x, "y": m.lock_y, "aim": m.aim, "hit": String(mv.get("hit", "heavy")),
 			"elapsed": m.w_clock - int(entry["at"]), "total": int(mv.get("telegraph", 0))}
 	match String(mv.get("kind", "")):
+		"verdict":
+			t["shape"] = "circle"
+			t["radius"] = int(mv.get("radius", 56))
+		"volley_line":
+			t["shape"] = "line"
+			t["length"] = Fx.isqrt(Geo.dist2_px(m.lock_x, m.lock_y, m.w_end_x, m.w_end_y))
+			t["width"] = int(mv.get("width", 16))
 		"smother", "floe":
 			t["shape"] = "circle"
 			t["radius"] = int(mv.get("radius", 40))

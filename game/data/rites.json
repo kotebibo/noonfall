@@ -1,0 +1,20 @@
+{
+  "quicksilver_draught": {
+    "number": 1,
+    "name": "Quicksilver Draught",
+    "stats": {
+      "MR": 3
+    },
+    "bp": 90,
+    "where": "iron_barrow"
+  },
+  "anvil_rite": {
+    "number": 2,
+    "name": "Anvil Rite",
+    "stats": {
+      "PR": 3
+    },
+    "bp": 90,
+    "where": "iron_barrow"
+  }
+}
