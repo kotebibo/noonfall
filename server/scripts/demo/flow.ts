@@ -286,8 +286,9 @@ export async function poolDetail(demo: Demo, poolId: string): Promise<any> {
  */
 export async function settlePool(demo: Demo, poolId: string, options: { warp?: boolean; force?: boolean; pollMs?: number } = {}): Promise<SettleResult> {
   for (;;) {
-    const pool = (await demo.server.pools.pool(BigInt(poolId)))!;
-    if (pool.closed) return { poolId, state: "closed", signatures: [], paid: [], reason: "already closed" };
+    const pool = await demo.server.pools.pool(BigInt(poolId));
+    // A refunded pool's account is closed at its close in the treasury build (CR-006).
+    if (!pool || pool.closed) return demo.server.pools.settle(poolId);
     const now = await demo.chain.adapter.now();
     const due = Number(pool.closes_ts) + (options.force ? 0 : CLEAR_WINDOW_SECONDS);
     if (now < due && options.warp) {
@@ -305,7 +306,8 @@ export async function settlePool(demo: Demo, poolId: string, options: { warp?: b
 }
 
 /** The pool's money after its close: paid + rake must equal the stakes (C6). */
-export function closeLine(pool: PoolAccount): { stakes: bigint; paid: bigint; rake: bigint; exact: boolean; refund: boolean } {
+export function closeLine(pool: PoolAccount | null): { stakes: bigint; paid: bigint; rake: bigint; exact: boolean; refund: boolean } | null {
+  if (!pool) return null;
   const refund = pool.full_parties < pool.min_parties || pool.clears_posted === 0 || !!pool.way_out;
   const rake = refund ? 0n : (BigInt(pool.full_parties) * BigInt(pool.party_size) * pool.entry_lamports * BigInt(pool.rake_bps)) / 10_000n;
   return { stakes: pool.total_lamports, paid: pool.paid_lamports, rake, exact: pool.paid_lamports + rake === pool.total_lamports, refund };

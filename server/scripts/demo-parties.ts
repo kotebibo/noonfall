@@ -84,11 +84,12 @@ await main(async () => {
     }
     const settled = await settlePool(demo, pool.poolId, { warp: values.warp, force: settle === "force" });
     for (const [i, p] of settled.paid.entries()) log(`pay    party ${p.partyId} slot ${p.memberIndex} ${p.wallet.slice(0, 8)}: ${sol(BigInt(p.lamports))} SOL${i === 0 && !settled.refund ? " (first place first)" : ""}`);
-    const after = (await demo.server.pools.pool(BigInt(pool.poolId)))!;
-    const line = closeLine(after);
-    log(`close  pool ${pool.poolId} ${settled.state}${line.refund ? " as a refund" : ""}: stakes ${line.stakes}, paid ${line.paid}, rake ${line.rake}; paid + rake = stakes: ${line.exact}`);
+    const line = closeLine(await demo.server.pools.pool(BigInt(pool.poolId)));
+    if (line) log(`close  pool ${pool.poolId} ${settled.state}${line.refund ? " as a refund" : ""}: stakes ${line.stakes}, paid ${line.paid}, rake ${line.rake}; paid + rake = stakes: ${line.exact}`);
+    // The treasury build closes a refunded pool's account at its close (CR-006): every stake went back.
+    else log(`close  pool ${pool.poolId} ${settled.state} as a refund: every stake paid back, the account closed`);
     log(`stock:\n${table(await statuses(demo, band))}`);
-    return settled.state === "closed" && line.exact;
+    return settled.state === "closed" && (line ? line.exact : !!settled.refund);
   } finally {
     await demo.close();
   }

@@ -225,7 +225,7 @@ test("demo-parties: a pool with four rival parties, staked, played, settled and 
   assert.equal(settled.state, "closed");
   assert.equal(settled.refund, false);
   assert.equal(settled.paid[0].wallet, parties[2][0].wallet, "first place first: the faster clear");
-  const line = closeLine((await demo.server.pools.pool(BigInt(pool.poolId)))!);
+  const line = closeLine(await demo.server.pools.pool(BigInt(pool.poolId)))!;
   assert.deepEqual([line.stakes, line.rake, line.exact, line.refund], [200_000_000n, 20_000_000n, true, false]);
   assert.equal((await settlePool(demo, pool.poolId)).paid.length, 0, "a second settlement pays nobody");
 });

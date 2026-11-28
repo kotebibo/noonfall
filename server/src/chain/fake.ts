@@ -6,6 +6,10 @@
 // raises the program's own error names. So a test of a route or hook runs the server's whole
 // path, from the builder to the decoder, and a refusal arrives as it would from the program.
 //
+// It runs one build of the program (FakeChainOptions.features, default the build the committed
+// IDL describes): the class gate of CR-003, the treasury, pool sim version and way out of CR-006,
+// and the Core asset accounts of CR-008 (Core itself is not run: the asset is only an address).
+//
 // What it simplifies: one block per transaction (every transaction moves the slot on by one),
 // SlotHashes lists every one of the last 512 slots (each slot's hash is made up), fees are not
 // charged and rent is a fixed debit. The deal is the real one, by the TypeScript port (deal.ts). The program's own tests (programs/noonfall/tests, LiteSVM) are what hold the real
@@ -20,6 +24,9 @@ import { decodeInstruction, type InstructionDef } from "./instructions.ts";
 import {
   ABANDON_SECONDS,
   BAND_BEST_GRADE,
+  IDL_FEATURES,
+  MIN_MAX_CLASS,
+  WAY_OUT_SECONDS,
   BAND_ENTRY_LEVEL,
   BAND_LEVEL_CAP,
   MAX_CLASS,
@@ -45,6 +52,7 @@ import {
   type AccountName,
   type Decoded,
   type ProgramErrorName,
+  type ProgramFeatures,
 } from "./layout.ts";
 
 interface Stored {
@@ -93,6 +101,8 @@ export interface FakeState {
   authority: number[];
   accounts: { address: string; lamports: string; owner: string; data: string }[];
   signatures: string[];
+  /** The build the accounts were written by (absent: the IDL's). */
+  features?: ProgramFeatures;
 }
 
 export interface FakeChainOptions {
@@ -103,12 +113,17 @@ export interface FakeChainOptions {
   now?: number;
   /** Creates the Config account naming the authority (the program's `initialize`). Default true. */
   initialize?: boolean;
+  /** The build it runs; default the one target/idl/noonfall.json describes. */
+  features?: ProgramFeatures;
+  /** The treasury the Config names in a build with one (CR-006); default a fresh key. */
+  treasury?: PublicKey;
 }
 
 export class FakeChain implements ChainAdapter {
   readonly programId: PublicKey;
   readonly cluster = "fake";
   readonly authorityKeypair: Keypair;
+  readonly features: ProgramFeatures;
   slot = 1_000;
   clock: number;
   /** Every transaction processed, in order: its signature and the instruction names. */
@@ -122,11 +137,14 @@ export class FakeChain implements ChainAdapter {
   constructor(options: FakeChainOptions = {}) {
     this.programId = options.programId ?? Keypair.generate().publicKey;
     this.authorityKeypair = options.authority ?? Keypair.generate();
+    this.features = options.features ?? IDL_FEATURES;
     this.#cat = options.catalogue ?? catalogue();
     this.clock = options.now ?? 1_800_000_000;
     this.airdrop(this.authorityKeypair.publicKey, 1_000_000_000_000n);
     if (options.initialize !== false) {
-      this.#put(configAddress(this.programId), "Config", { authority: this.authorityKeypair.publicKey, bump: 255 });
+      this.#put(configAddress(this.programId), "Config", {
+        authority: this.authorityKeypair.publicKey, bump: 255, max_class: MIN_MAX_CLASS, treasury: options.treasury ?? Keypair.generate().publicKey, last_pool_id: 0n,
+      });
     }
   }
 
@@ -208,12 +226,13 @@ export class FakeChain implements ChainAdapter {
       authority: Array.from(this.authorityKeypair.secretKey),
       accounts: [...this.#accounts].map(([address, a]) => ({ address, lamports: String(a.lamports), owner: a.owner.toBase58(), data: a.data.toString("base64") })),
       signatures: this.history.slice(-2_000).map((h) => h.signature),
+      features: this.features,
     };
   }
 
   /** A fake holding what `exportState` returned. */
   static fromState(state: FakeState, options: FakeChainOptions = {}): FakeChain {
-    const fake = new FakeChain({ ...options, authority: Keypair.fromSecretKey(Uint8Array.from(state.authority)), now: state.clock, initialize: false });
+    const fake = new FakeChain({ features: state.features, ...options, authority: Keypair.fromSecretKey(Uint8Array.from(state.authority)), now: state.clock, initialize: false });
     fake.slot = state.slot;
     fake.#accounts = new Map(state.accounts.map((a) => [a.address, { lamports: BigInt(a.lamports), owner: new PublicKey(a.owner), data: Buffer.from(a.data, "base64") }]));
     for (const signature of state.signatures) fake.history.push({ signature, instructions: [], signers: [] });
@@ -272,7 +291,7 @@ export class FakeChain implements ChainAdapter {
     }
     if (ix.programId.toBase58() === "ComputeBudget111111111111111111111111111111") return "compute_budget";
     if (!ix.programId.equals(this.programId)) throw new Fault(`unknown program ${ix.programId.toBase58()}`);
-    const decoded = decodeInstruction(ix.data);
+    const decoded = decodeInstruction(ix.data, this.features);
     if (!decoded) throw new Fault("unknown instruction");
     const { def, args } = decoded;
     const keys = this.#accountsOf(def, ix, signers);
@@ -314,7 +333,7 @@ export class FakeChain implements ChainAdapter {
   }
 
   #put(address: PublicKey, name: AccountName, value: Decoded): void {
-    const data = encodeAccount(name, value);
+    const data = encodeAccount(name, value, this.features);
     const a = this.#accounts.get(address.toBase58());
     if (a) {
       a.data = data;
@@ -327,7 +346,7 @@ export class FakeChain implements ChainAdapter {
   /** `init`: the account must not exist; the payer pays its rent. */
   #create(address: PublicKey, name: AccountName, value: Decoded, payer: PublicKey): void {
     if (this.#exists(address)) throw new Fault(`${name} ${address.toBase58()} already in use (system 0)`);
-    const data = encodeAccount(name, value);
+    const data = encodeAccount(name, value, this.features);
     const cost = rent(data.length);
     this.#debit(payer, cost);
     const previous = this.#accounts.get(address.toBase58())?.lamports ?? 0n;
@@ -398,7 +417,14 @@ export class FakeChain implements ChainAdapter {
 
   h_initialize(k: Keys, args: Decoded): void {
     this.#seeds(k.config, configAddress(this.programId), "config");
-    this.#create(k.config!, "Config", { authority: args.authority, bump: 255 }, k.payer!);
+    this.#create(k.config!, "Config", { authority: args.authority, bump: 255, max_class: MIN_MAX_CLASS, treasury: args.treasury ?? PublicKey.default, last_pool_id: 0n }, k.payer!);
+  }
+
+  h_set_max_class(k: Keys, args: Decoded): void {
+    this.#authorityOf(k.authority);
+    require_(args.max_class >= MIN_MAX_CLASS && args.max_class <= MAX_CLASS, "InvalidChoice");
+    const config = this.#get("Config", configAddress(this.programId));
+    this.#put(configAddress(this.programId), "Config", { ...config, max_class: args.max_class });
   }
 
   h_roll_character(k: Keys): void {
@@ -449,7 +475,13 @@ export class FakeChain implements ChainAdapter {
     const c = this.#get("Character", k.character);
     require_((c.owner as PublicKey).equals(k.owner!), "NotOwner");
     require_(c.state === 1, "NotDealt");
-    require_(args.class >= 1 && args.class <= MAX_CLASS, "ClassNotAvailable");
+    let maxClass = MAX_CLASS;
+    if (this.features.classGate || this.features.coreAsset) {
+      this.#seeds(k.config, configAddress(this.programId), "config");
+      if (this.features.classGate) maxClass = this.#get("Config", k.config).max_class;
+    }
+    if (this.features.coreAsset) this.#seeds(k.asset, c.asset, "asset");
+    require_(args.class >= 1 && args.class <= maxClass, "ClassNotAvailable");
     const name = args.name as Buffer;
     const end = name.indexOf(0) < 0 ? NAME_BYTES : name.indexOf(0);
     const text = name.subarray(0, end);
@@ -562,6 +594,13 @@ export class FakeChain implements ChainAdapter {
     require_(valid, "InvalidPool");
     require_(p.closes_ts > BigInt(this.clock), "CloseInPast");
     this.#seeds(k.pool, poolAddress(this.programId, args.pool_id), "pool");
+    if (this.features.treasury) {
+      // CR-006: a pool carries the simulation version that judges it, and ids only rise.
+      require_(p.sim_version > 0, "InvalidPool");
+      const config = this.#get("Config", k.config);
+      require_(args.pool_id > config.last_pool_id, "PoolIdUsed");
+      this.#put(k.config!, "Config", { ...config, last_pool_id: args.pool_id });
+    }
     this.#create(k.pool!, "RiftPool", { ...zeroAccount("RiftPool"), ...p, pool_id: args.pool_id, bump: 255 }, k.authority!);
   }
 
@@ -633,7 +672,7 @@ export class FakeChain implements ChainAdapter {
   }
 
   #isRefund(pool: Decoded): boolean {
-    return pool.full_parties < pool.min_parties || pool.clears_posted === 0;
+    return pool.full_parties < pool.min_parties || pool.clears_posted === 0 || !!pool.way_out;
   }
 
   #fullStakes(pool: Decoded): bigint {
@@ -645,12 +684,21 @@ export class FakeChain implements ChainAdapter {
   }
 
   h_pay_out(k: Keys, args: Decoded): void {
-    this.#authorityOf(k.authority);
+    const signer = k.signer ?? k.authority;
+    const config = this.#get("Config", configAddress(this.programId));
+    const byAuthority = !!signer && (config.authority as PublicKey).equals(signer);
     const pool = this.#get("RiftPool", k.pool);
     const party = this.#get("PartyEntry", k.party);
     const amount = args.amount as bigint;
     require_(!pool.closed, "PoolClosed");
     require_(BigInt(this.clock) >= pool.closes_ts, "PoolStillOpen");
+    if (!byAuthority) {
+      // The way out (CR-006): anyone, a week after the close, while no prize has been paid, the exact stake.
+      require_(this.features.treasury && BigInt(this.clock) >= pool.closes_ts + BigInt(WAY_OUT_SECONDS), "Unauthorized");
+      require_(pool.paid_lamports === pool.refunded_lamports, "NotARefund");
+      require_(amount === pool.entry_lamports, "WrongAmount");
+      pool.way_out = true;
+    }
     const slot = (party.members as PublicKey[]).slice(0, party.member_count).findIndex((m) => m.equals(k.member!));
     require_(slot >= 0, "WrongMember");
     require_(!party.paid[slot], "AlreadyPaid");
@@ -697,6 +745,9 @@ export class FakeChain implements ChainAdapter {
 
   h_close_pool(k: Keys, args: Decoded): void {
     this.#authorityOf(k.authority);
+    const config = this.#get("Config", configAddress(this.programId));
+    // CR-006: an account constraint, so Anchor checks it before the handler runs.
+    if (this.features.treasury) require_(!!k.treasury && (config.treasury as PublicKey).equals(k.treasury), "WrongTreasury");
     const pool = this.#get("RiftPool", k.pool);
     require_(!pool.closed, "PoolClosed");
     require_(BigInt(this.clock) >= pool.closes_ts, "PoolStillOpen");
@@ -709,8 +760,20 @@ export class FakeChain implements ChainAdapter {
     const rake = this.#rake(pool);
     require_(pool.paid_lamports + rake === pool.total_lamports, "PayoutMismatch");
     Object.assign(pool, { closed: true, seed: args.seed, results_hash: args.results_hash });
-    this.#put(k.pool!, "RiftPool", pool);
-    if (rake > 0n) this.#move(k.pool!, k.authority!, rake);
+    if (!this.features.treasury) {
+      this.#put(k.pool!, "RiftPool", pool);
+      if (rake > 0n) this.#move(k.pool!, k.authority!, rake);
+      return;
+    }
+    // CR-006: the rake goes to the treasury; a refunded pool's account is closed, its rent to the authority.
+    if (rake > 0n) this.#move(k.pool!, k.treasury!, rake);
+    if (derived) {
+      const left = this.#accounts.get(k.pool!.toBase58())!.lamports;
+      this.#accounts.delete(k.pool!.toBase58());
+      this.#credit(k.authority!, left);
+    } else {
+      this.#put(k.pool!, "RiftPool", pool);
+    }
   }
 }
 

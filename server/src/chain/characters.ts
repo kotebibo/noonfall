@@ -18,6 +18,7 @@ import {
   recordDescentIx,
   revealCharacterIx,
   rollCharacterIx,
+  setMaxClassIx,
   trainIx,
 } from "./instructions.ts";
 import {
@@ -27,19 +28,23 @@ import {
   CHARACTER_SIZE,
   CHARACTER_STATE_OFFSET,
   MAX_CLASS,
+  MIN_MAX_CLASS,
   NAME_BYTES,
   REVEAL_COMPUTE_UNITS,
   STATE,
   accountDiscriminator,
   assetAddress,
   characterAddress,
+  configAddress,
   decodeAccount,
   descentIdOf,
+  featuresOfConfig,
   memberAddress,
   parseKey,
   poolAddress,
   walletRecordAddress,
   type Decoded,
+  type ProgramFeatures,
 } from "./layout.ts";
 import { buildDescentRecord, type DelverResult } from "./records.ts";
 import { characterView, decodeCharacter, decodeWalletRecord, sheetOf, stateName, type CharacterAccount } from "./sheet.ts";
@@ -97,6 +102,12 @@ export interface VoidRunForChain {
 
 export interface CharacterServiceOptions {
   catalogue?: Catalogue;
+  /**
+   * The build of the program on the cluster. Default: read from its Config (the class gate and the
+   * treasury are appended fields), with the core-asset build when NOONFALL_CORE_ASSET=1 (a build
+   * flag the Config does not show); the fake chain says which build it runs.
+   */
+  features?: ProgramFeatures;
   /** How long a reveal call keeps trying while the slot is not yet there. 0 tries once. */
   revealWaitMs?: number;
   /** Logs what a record left out and what the sweep did. */
@@ -131,9 +142,11 @@ export class CharacterService {
   #revealAttempts = new Map<string, Promise<RevealAttempt>>();
   #sweeping = false;
   #crank?: ReturnType<typeof setInterval>;
+  #features?: ProgramFeatures;
 
   constructor(adapter: ChainAdapter, options: CharacterServiceOptions = {}) {
     this.adapter = adapter;
+    this.#features = options.features ?? (adapter as { features?: ProgramFeatures }).features;
     this.cat = options.catalogue ?? catalogue();
     this.#revealWaitMs = options.revealWaitMs ?? 6_000;
     this.#log = options.log ?? ((message) => console.log(`chain: ${message}`));
@@ -141,6 +154,40 @@ export class CharacterService {
 
   get programId(): PublicKey {
     return this.adapter.programId;
+  }
+
+  // ------------------------------------------------------------ the program's build and Config
+
+  /** The program's Config, decoded (fields a build lacks read as zero), or a 503 refusal. */
+  async config(): Promise<Decoded> {
+    const data = await this.adapter.getAccount(configAddress(this.programId)).catch((err) => {
+      throw refusalOf(err, "reading the program's Config");
+    });
+    if (!data) throw new ChainRefusal(503, "the program has no Config: it was never initialized");
+    this.#features ??= featuresOfConfig(data, process.env.NOONFALL_CORE_ASSET === "1");
+    return decodeAccount("Config", data);
+  }
+
+  /** Which build of the program the cluster runs (see ProgramFeatures), read once. */
+  async features(): Promise<ProgramFeatures> {
+    if (!this.#features) await this.config();
+    return this.#features!;
+  }
+
+  /** The highest class choose_class takes now: Config.max_class with the class gate (CR-003), every class without it. */
+  async maxClass(): Promise<number> {
+    if (!(await this.features()).classGate) return MAX_CLASS;
+    const n = (await this.config()).max_class as number;
+    return n >= MIN_MAX_CLASS && n <= MAX_CLASS ? n : MIN_MAX_CLASS;
+  }
+
+  /** `set_max_class` (CR-003, authority only): classes 1 to `n` (3 to 5) may be chosen from now on. */
+  async setMaxClass(n: number): Promise<string> {
+    if (!Number.isInteger(n) || n < MIN_MAX_CLASS || n > MAX_CLASS) throw new ChainRefusal(400, `the class gate is ${MIN_MAX_CLASS} to ${MAX_CLASS}`);
+    if (!(await this.features()).classGate) throw new ChainRefusal(409, "this build of the program has no class gate");
+    return this.adapter.send([setMaxClassIx(this.programId, this.adapter.authority, n)]).catch((err) => {
+      throw refusalOf(err, "set_max_class");
+    });
   }
 
   // ------------------------------------------------------------ reads
@@ -202,7 +249,7 @@ export class CharacterService {
     const data = await this.adapter.getAccount(walletRecordAddress(this.programId, wallet));
     const record = data ? decodeWalletRecord(data) : undefined;
     if (record && !record.living.equals(PublicKey.default)) throw new ChainRefusal(409, "this wallet already has a living character");
-    const { ix, asset } = rollCharacterIx(this.programId, wallet, record?.characters ?? 0);
+    const { ix, asset } = rollCharacterIx(this.programId, wallet, record?.characters ?? 0, await this.features());
     return { transaction: await this.#unsigned(wallet, ix), asset: asset.toBase58() };
   }
 
@@ -211,13 +258,13 @@ export class CharacterService {
     const asset = key(assetText, "the asset");
     const cls = typeof body.class === "string" ? this.cat.classById.get(body.class) : undefined;
     if (!cls) throw new ChainRefusal(400, "class must be a class id of classes.json");
-    if (cls.number < 1 || cls.number > MAX_CLASS) throw new ChainRefusal(400, `the ${cls.name} is not available in this version`);
+    if (cls.number < 1 || cls.number > (await this.maxClass())) throw new ChainRefusal(400, `the ${cls.name} is not open yet: the program takes classes 1 to ${await this.maxClass()}`);
     const name = encodeName(body.name);
     const look = body.look;
     if (typeof look !== "number" || !Number.isInteger(look) || look < 0 || look > 3) throw new ChainRefusal(400, "look must be 0 to 3");
     const account = await this.mustAccount(asset);
     if (account.state !== STATE.dealt) throw new ChainRefusal(409, `the class is chosen once, right after the deal; this character is ${stateName(account)}`);
-    return { transaction: await this.#unsigned(account.owner, chooseClassIx(this.programId, account.owner, asset, cls.number, name, look)) };
+    return { transaction: await this.#unsigned(account.owner, chooseClassIx(this.programId, account.owner, asset, cls.number, name, look, await this.features())) };
   }
 
   /** `POST /api/characters/:asset/train`: `train` for the owner to sign. */
