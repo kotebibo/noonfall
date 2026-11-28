@@ -169,7 +169,7 @@ func _on_started(sim: Sim) -> void:
 	for d in sim.delvers:
 		party.append({"slot": d.slot, "class": d.class_id, "race": d.race_id, "level": d.level, "local": d.slot == _driver.local_slot})
 	_run = {"started_s": _secs(), "kind": "bell" if sim.bell_descent() else "rift", "floor": sim.floor,
-		"rift": String(sim.rift.get("id", sim.rift_number)), "bell_offset": sim.bell_offset, "seed": sim.seed.hex_encode(),
+		"rift": str(sim.rift.get("id", sim.rift_number)), "bell_offset": sim.bell_offset, "seed": sim.seed.hex_encode(),
 		"party": party, "first_use": {}, "deaths": [], "zones": {}, "moments": [], "hints_before": Hints.shown_log.size()}
 	(_data["runs"] as Array).append(_run)
 	_zone = ""
@@ -214,7 +214,7 @@ func _on_ticked(sim: Sim) -> void:
 func _track_zone(sim: Sim, d: Delver) -> void:
 	var zone := _zone
 	if sim.rift_now != 0:
-		zone = "rift:" + String(Content.rift_by_number(sim.rift_now).get("name", sim.rift_now))
+		zone = "rift:" + str(Content.rift_by_number(sim.rift_now).get("name", sim.rift_now))
 	elif sim.bell_descent():
 		var me := Vector2(Fx.to_float(d.x), Fx.to_float(d.y))
 		for r: Dictionary in sim.layout.get("rooms", []):
