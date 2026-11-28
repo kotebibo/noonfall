@@ -177,8 +177,15 @@ fn bells_floors_and_items() {
     let owner = w.wallet();
     let asset = w.alive(&owner);
     w.begin(&asset, 1).unwrap();
-    let item = ItemOut { id: 9311, asset: None };
-    refused(w.record(&asset, DescentRecord { items: vec![item], ..descent(1, 0, 1) }), NoonfallError::ItemsNotEnabled);
+    // Without item assets every item is refused. With them (core-asset, tests/items.rs) a new
+    // find is minted, but an item asset carried in is still refused until carrying in is built.
+    #[cfg(not(feature = "core-asset"))]
+    {
+        let find = ItemOut { id: 9311, asset: None };
+        refused(w.record(&asset, DescentRecord { items: vec![find], ..descent(1, 0, 1) }), NoonfallError::ItemsNotEnabled);
+    }
+    let carried = ItemOut { id: 9311, asset: Some(Pubkey::new_unique()) };
+    refused(w.record(&asset, DescentRecord { items: vec![carried], ..descent(1, 0, 1) }), NoonfallError::ItemsNotEnabled);
     w.record(&asset, DescentRecord { bells: 1, floor: 2, ..descent(1, 0, 1) }).unwrap();
     w.begin(&asset, 2).unwrap();
     // A shallower floor or a training rift leaves the deepest floor where it was.

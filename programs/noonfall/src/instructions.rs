@@ -2,6 +2,8 @@ pub mod abandon_descent;
 pub mod begin_descent;
 pub mod choose_class;
 pub mod close_pool;
+#[cfg(feature = "core-asset")]
+pub mod create_item_collection;
 pub mod create_pool;
 pub mod enter_party;
 pub mod initialize;
@@ -19,6 +21,8 @@ pub use abandon_descent::*;
 pub use begin_descent::*;
 pub use choose_class::*;
 pub use close_pool::*;
+#[cfg(feature = "core-asset")]
+pub use create_item_collection::*;
 pub use create_pool::*;
 pub use enter_party::*;
 pub use initialize::*;
