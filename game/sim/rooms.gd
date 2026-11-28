@@ -9,6 +9,8 @@ const E := 1
 const S := 2
 const W := 3
 const CORRIDOR := 3              # tiles wide
+const ROOM_W: Array = [16, 13]   # Floor 1's rooms: 16 + below(13) wide,
+const ROOM_H: Array = [10, 7]    # 10 + below(7) tall
 
 
 ## Builds the layout. Returns {cols, rows, cell_w, cell_h, order: [cells in walk order],
@@ -75,7 +77,7 @@ static func build(layout: Dictionary, rng: Rng) -> Dictionary:
 	# 6. Sizes, in index order.
 	var rooms := {}
 	for c in cells:
-		rooms[c] = room_in_cell(c % cols, c / cols, cw, ch, rng)
+		rooms[c] = room_in_cell(c % cols, c / cols, cw, ch, rng, layout.get("room_w", ROOM_W), layout.get("room_h", ROOM_H))
 		rooms[c]["depth"] = int(depth[c])
 		rooms[c]["joins"] = (joins[c] as Array).duplicate()
 		(rooms[c]["joins"] as Array).sort()
@@ -85,26 +87,28 @@ static func build(layout: Dictionary, rng: Rng) -> Dictionary:
 		for o: int in rooms[c]["joins"]:
 			if o < c:
 				continue
-			corridors.append(_corridor(rooms[c], rooms[o], o == c + 1, rng))
+			corridors.append(_corridor(rooms[c], rooms[o], o == c + 1, rng, int(layout.get("pass", CORRIDOR))))
 	return {"cols": cols, "rows": rows, "cell_w": cw, "cell_h": ch, "order": order, "rooms": rooms,
 			"corridors": corridors, "entry": entry, "far": far, "loops": loops}
 
 
-## One room inside the cell at (col, row) of a grid of cw x ch tile cells: width 16 + below(13),
-## height 10 + below(7), offsets 2 + below(29 - width) and 2 + below(17 - height), in that order.
-## Tiles are absolute in that grid.
-static func room_in_cell(col: int, row: int, cw: int, ch: int, rng: Rng) -> Dictionary:
-	var w := 16 + rng.below(13)
-	var h := 10 + rng.below(7)
-	var ox := 2 + rng.below(29 - w)
-	var oy := 2 + rng.below(17 - h)
+## One room inside the cell at (col, row) of a grid of cw x ch tile cells: width rw[0] + below(rw[1]),
+## height rh[0] + below(rh[1]), offsets 2 + below(cw - 3 - width) and 2 + below(ch - 3 - height), in
+## that order. Floor 1's cells (32 x 20) give 16 + below(13) by 10 + below(7), offsets below(29 - w)
+## and below(17 - h); Floor 2's glades (44 x 28) give 28 + below(13) by 16 + below(9). Tiles are
+## absolute in that grid.
+static func room_in_cell(col: int, row: int, cw: int, ch: int, rng: Rng, rw: Array = ROOM_W, rh: Array = ROOM_H) -> Dictionary:
+	var w := int(rw[0]) + rng.below(int(rw[1]))
+	var h := int(rh[0]) + rng.below(int(rh[1]))
+	var ox := 2 + rng.below(cw - 3 - w)
+	var oy := 2 + rng.below(ch - 3 - h)
 	return {"x": col * cw + ox, "y": row * ch + oy, "w": w, "h": h}
 
 
 ## A straight corridor between two rooms in one row of cells (sideways, `a` to the west) or one
 ## column (`a` to the north), as the room walk joins neighbours.
-static func corridor(a: Dictionary, b: Dictionary, sideways: bool, rng: Rng) -> Array[int]:
-	return _corridor(a, b, sideways, rng)
+static func corridor(a: Dictionary, b: Dictionary, sideways: bool, rng: Rng, width: int = CORRIDOR) -> Array[int]:
+	return _corridor(a, b, sideways, rng, width)
 
 
 static func _join(joins: Dictionary, a: int, b: int) -> void:
@@ -139,18 +143,19 @@ static func _neighbour(c: int, dir: int, cols: int, rows: int) -> int:
 
 ## A corridor between two joined rooms: across the gap between them, at overlap start +
 ## below(overlap - 2) along the shared band.
-static func _corridor(a: Dictionary, b: Dictionary, sideways: bool, rng: Rng) -> Array[int]:
+static func _corridor(a: Dictionary, b: Dictionary, sideways: bool, rng: Rng, width: int = CORRIDOR) -> Array[int]:
+	# At overlap start + below(overlap - width + 1): for Floor 1's 3-tile corridors, below(overlap - 2).
 	if sideways:
 		var top := maxi(int(a["y"]), int(b["y"]))
 		var bottom := mini(int(a["y"]) + int(a["h"]), int(b["y"]) + int(b["h"]))
-		var at := top + rng.below(maxi(1, bottom - top - 2))
+		var at := top + rng.below(maxi(1, bottom - top - width + 1))
 		var x0 := int(a["x"]) + int(a["w"])
-		return [x0, at, int(b["x"]) - x0, CORRIDOR]
+		return [x0, at, int(b["x"]) - x0, width]
 	var left := maxi(int(a["x"]), int(b["x"]))
 	var right := mini(int(a["x"]) + int(a["w"]), int(b["x"]) + int(b["w"]))
-	var at := left + rng.below(maxi(1, right - left - 2))
+	var at := left + rng.below(maxi(1, right - left - width + 1))
 	var y0 := int(a["y"]) + int(a["h"])
-	return [at, y0, CORRIDOR, int(b["y"]) - y0]
+	return [at, y0, width, int(b["y"]) - y0]
 
 
 ## The slice's room roles (Floor 1, Hackathon slice): Entry is the walk's first cell; the Rift

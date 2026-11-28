@@ -371,7 +371,7 @@
    ]
   },
   "fam_aberrations": {
-   "bytes": 79379,
+   "bytes": 74801,
    "files": [
     "res://assets/sprites/fx/aegis_wisp_dome.png",
     "res://assets/sprites/fx/aegis_wisp_lance.png",
@@ -396,10 +396,6 @@
     "res://assets/sprites/monster/jinx_sovereign_death.png",
     "res://assets/sprites/monster/jinx_sovereign_idle.png",
     "res://assets/sprites/monster/jinx_sovereign_move.png",
-    "res://assets/sprites/monster/slime_attack.png",
-    "res://assets/sprites/monster/slime_death.png",
-    "res://assets/sprites/monster/slime_idle.png",
-    "res://assets/sprites/monster/slime_move.png",
     "res://assets/sprites/monster/wailwing_attack.png",
     "res://assets/sprites/monster/wailwing_attack2.png",
     "res://assets/sprites/monster/wailwing_death.png",
@@ -509,14 +505,10 @@
    ]
   },
   "fam_fey": {
-   "bytes": 31866,
+   "bytes": 23641,
    "files": [
     "res://assets/sprites/fx/dryad_thornbind.png",
     "res://assets/sprites/fx/hag_gaze_bolt.png",
-    "res://assets/sprites/monster/burrow_gnome_attack.png",
-    "res://assets/sprites/monster/burrow_gnome_death.png",
-    "res://assets/sprites/monster/burrow_gnome_idle.png",
-    "res://assets/sprites/monster/burrow_gnome_move.png",
     "res://assets/sprites/monster/dryad_attack.png",
     "res://assets/sprites/monster/dryad_death.png",
     "res://assets/sprites/monster/dryad_idle.png",
@@ -592,10 +584,9 @@
    ]
   },
   "fam_machines": {
-   "bytes": 63244,
+   "bytes": 61301,
    "files": [
     "res://assets/sprites/fx/boiler_crawler_steam.png",
-    "res://assets/sprites/fx/melee_slam.png",
     "res://assets/sprites/fx/ruin_sentry_rivet.png",
     "res://assets/sprites/monster/boiler_crawler_attack.png",
     "res://assets/sprites/monster/boiler_crawler_attack2.png",
@@ -706,7 +697,7 @@
    ]
   },
   "fam_undead": {
-   "bytes": 107323,
+   "bytes": 99487,
    "files": [
     "res://assets/sprites/fx/grave_knell.png",
     "res://assets/sprites/fx/melee_sweep.png",
@@ -718,10 +709,6 @@
     "res://assets/sprites/monster/charnel_golem_death.png",
     "res://assets/sprites/monster/charnel_golem_idle.png",
     "res://assets/sprites/monster/charnel_golem_move.png",
-    "res://assets/sprites/monster/ghoul_attack.png",
-    "res://assets/sprites/monster/ghoul_death.png",
-    "res://assets/sprites/monster/ghoul_idle.png",
-    "res://assets/sprites/monster/ghoul_move.png",
     "res://assets/sprites/monster/ghoul_thrall_attack.png",
     "res://assets/sprites/monster/ghoul_thrall_death.png",
     "res://assets/sprites/monster/ghoul_thrall_idle.png",
@@ -779,7 +766,7 @@
    ]
   },
   "fx_skills": {
-   "bytes": 285402,
+   "bytes": 278895,
    "files": [
     "res://assets/sprites/fx/skill_abyss_lantern_cast.png",
     "res://assets/sprites/fx/skill_abyss_lantern_zone.png",
@@ -929,9 +916,6 @@
     "res://assets/sprites/fx/skill_mazewall_cast.png",
     "res://assets/sprites/fx/skill_mazewall_impact.png",
     "res://assets/sprites/fx/skill_mazewall_zone.png",
-    "res://assets/sprites/fx/skill_mire_cast.png",
-    "res://assets/sprites/fx/skill_mire_impact.png",
-    "res://assets/sprites/fx/skill_mire_zone.png",
     "res://assets/sprites/fx/skill_mirror_eye_cast.png",
     "res://assets/sprites/fx/skill_mirror_eye_impact.png",
     "res://assets/sprites/fx/skill_mirror_eye_marker.png",
@@ -1026,9 +1010,6 @@
     "res://assets/sprites/fx/skill_stone_gaze_cast.png",
     "res://assets/sprites/fx/skill_stone_gaze_impact.png",
     "res://assets/sprites/fx/skill_stone_gaze_travel.png",
-    "res://assets/sprites/fx/skill_stonecloak_cast.png",
-    "res://assets/sprites/fx/skill_stonecloak_impact.png",
-    "res://assets/sprites/fx/skill_stonecloak_overlay.png",
     "res://assets/sprites/fx/skill_stoop_cast.png",
     "res://assets/sprites/fx/skill_stoop_impact.png",
     "res://assets/sprites/fx/skill_stoop_travel.png",
@@ -1407,7 +1388,7 @@
    ]
   },
   "sfx_monsters": {
-   "bytes": 2473571,
+   "bytes": 2369376,
    "files": [
     "res://assets/audio/sfx/aegis_wisp_alert.ogg",
     "res://assets/audio/sfx/aegis_wisp_attack.ogg",
@@ -1429,10 +1410,6 @@
     "res://assets/audio/sfx/brass_titan_attack.ogg",
     "res://assets/audio/sfx/brass_titan_death.ogg",
     "res://assets/audio/sfx/brass_titan_hurt.ogg",
-    "res://assets/audio/sfx/burrow_gnome_alert.ogg",
-    "res://assets/audio/sfx/burrow_gnome_attack.ogg",
-    "res://assets/audio/sfx/burrow_gnome_death.ogg",
-    "res://assets/audio/sfx/burrow_gnome_hurt.ogg",
     "res://assets/audio/sfx/cairn_golem_alert.ogg",
     "res://assets/audio/sfx/cairn_golem_attack.ogg",
     "res://assets/audio/sfx/cairn_golem_death.ogg",
@@ -1457,10 +1434,6 @@
     "res://assets/audio/sfx/dryad_attack.ogg",
     "res://assets/audio/sfx/dryad_death.ogg",
     "res://assets/audio/sfx/dryad_hurt.ogg",
-    "res://assets/audio/sfx/ghoul_alert.ogg",
-    "res://assets/audio/sfx/ghoul_attack.ogg",
-    "res://assets/audio/sfx/ghoul_death.ogg",
-    "res://assets/audio/sfx/ghoul_hurt.ogg",
     "res://assets/audio/sfx/gorgon_alert.ogg",
     "res://assets/audio/sfx/gorgon_attack.ogg",
     "res://assets/audio/sfx/gorgon_death.ogg",
@@ -1553,10 +1526,6 @@
     "res://assets/audio/sfx/siren_queen_attack.ogg",
     "res://assets/audio/sfx/siren_queen_death.ogg",
     "res://assets/audio/sfx/siren_queen_hurt.ogg",
-    "res://assets/audio/sfx/slime_alert.ogg",
-    "res://assets/audio/sfx/slime_attack.ogg",
-    "res://assets/audio/sfx/slime_death.ogg",
-    "res://assets/audio/sfx/slime_hurt.ogg",
     "res://assets/audio/sfx/sprite_alert.ogg",
     "res://assets/audio/sfx/sprite_attack.ogg",
     "res://assets/audio/sfx/sprite_death.ogg",

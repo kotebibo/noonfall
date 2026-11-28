@@ -178,8 +178,9 @@ func choose_class(asset: String, class_id: String, name: String, look: int) -> S
 		return "No such character."
 	if String(c.get("state", "")) != "dealt":
 		return "The class can be chosen only once, right after the reveal."
-	if int(Content.class_def(class_id).get("slice", 0)) != 1:
-		return "That class does not ship in the slice."
+	var def := Content.class_def(class_id)
+	if int(def.get("playable", def.get("slice", 0))) != 1:
+		return "That class cannot be chosen yet."
 	var why := CharacterRules.name_error(name)
 	if not why.is_empty():
 		return why

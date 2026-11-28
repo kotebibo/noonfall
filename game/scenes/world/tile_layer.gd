@@ -4,6 +4,10 @@ extends Node2D
 ## from the rift's grid; outside the arena counts as wall, so every arena gets a rim. In the
 ## three-quarter view a wall mass shows its top, and its southmost row shows a south face.
 ## Drawn once per arena: the canvas keeps the commands until the arena changes.
+## A generated floor (a Bell descent, T-049) draws each zone from its own atlas variant
+## ("<atlas>_<zone>_atlas", same cell layout) by the floor's cell grid, its unlit outer edge on the
+## dark floor, a crystal cluster in each lit room (five points in the portal's zone, three
+## elsewhere: the tell), the Stele and the shut portal (set_floor).
 
 const TILE := 16
 const MARGIN_X := 10           # tiles of wall drawn beyond the arena, enough for a wide window
@@ -21,15 +25,54 @@ var doors: Array[Dictionary] = []   # {x, y, w, h (tiles), open}: drawn over the
 var _tex: Texture2D = null
 var _cells: Dictionary = {}    # cell name -> Vector2i (column, row)
 var _generation: int = -1      # AssetPacks.generation when the atlas was last looked for
+## A generated floor: cell (in floor cells) -> its zone's atlas name, the cell size in pixels, the
+## unlit cells, and the props (crystal clusters, the Stele, the portal) in pixels.
+var zone_atlas: Dictionary = {}     # Vector2i cell -> atlas name
+var cell_px: Vector2i = Vector2i(0, 0)
+var dark: Dictionary = {}           # Vector2i cell -> true (unlit)
+var props: Array[Dictionary] = []   # {kind: crystal_3|crystal_5|stele|portal, x, y, atlas}
+var _zone_tex: Dictionary = {}      # atlas name -> Texture2D
 
 
 ## An atlas in a pack that was still on its way is drawn once it arrives.
 func _process(_delta: float) -> void:
-	if _tex == null and AssetPacks.generation != _generation:
+	if (_tex == null or _zone_tex.values().has(null)) and AssetPacks.generation != _generation:
 		_generation = AssetPacks.generation
 		_tex = SpriteBank.texture("tiles/%s_atlas" % atlas)
+		for name: String in _zone_tex:
+			_zone_tex[name] = SpriteBank.texture("tiles/%s_atlas" % name)
 		if _tex != null:
 			queue_redraw()
+
+
+## A generated floor's zones and props (WorldView.floor_look builds them from Sim.layout).
+func set_floor(look: Dictionary) -> void:
+	zone_atlas = look.get("zone_atlas", {})
+	cell_px = look.get("cell_px", Vector2i.ZERO)
+	dark = look.get("dark", {})
+	props.assign(look.get("props", []))
+	_zone_tex.clear()
+	for name: String in zone_atlas.values():
+		if not _zone_tex.has(name):
+			_zone_tex[name] = SpriteBank.texture("tiles/%s_atlas" % name)
+	queue_redraw()
+
+
+func _floor_cell_of(tx: int, ty: int) -> Vector2i:
+	if cell_px.x <= 0:
+		return Vector2i(-1, -1)
+	return Vector2i(floori(float(tx * TILE) / cell_px.x), floori(float(ty * TILE) / cell_px.y))
+
+
+## The atlas texture of a tile: its zone's on a generated floor, else the arena's.
+func _tex_at(tx: int, ty: int) -> Texture2D:
+	if zone_atlas.is_empty():
+		return _tex
+	var name: Variant = zone_atlas.get(_floor_cell_of(tx, ty))
+	if name == null:
+		return _tex
+	var t: Texture2D = _zone_tex.get(name)
+	return t if t != null else _tex
 
 
 ## Arena size in pixels, the wall tiles as [tx, ty] pairs (or a Grid), and the atlas name.
@@ -111,7 +154,7 @@ func _draw() -> void:
 	var y1 := tiles_h + margin.z
 	for ty in range(y0, y1):
 		for tx in range(x0, x1):
-			_cell(tx, ty, _floor_cell(tx, ty))
+			_cell(tx, ty, "floor_dark" if not dark.is_empty() and dark.has(_floor_cell_of(tx, ty)) else _floor_cell(tx, ty))
 	for ty in range(y0, y1):
 		for tx in range(x0, x1):
 			if solid(tx, ty):
@@ -120,7 +163,7 @@ func _draw() -> void:
 				var shade := _shadow_cell(tx, ty)
 				if not shade.is_empty():
 					_cell(tx, ty, shade)
-				if _noise(tx, ty, 5) < 6 and not _near_wall(tx, ty):
+				if _noise(tx, ty, 5) < 6 and not _near_wall(tx, ty) and not dark.has(_floor_cell_of(tx, ty)):
 					_cell(tx, ty, "pebbles" if _cells.has("pebbles") else "snow_drift")
 	for d in doors:
 		for dy in int(d["h"]):
@@ -132,13 +175,55 @@ func _draw() -> void:
 					_cell(tx, ty, "doorway_open")
 				else:
 					_cell(tx, ty, "doorway_closed")
+	_draw_props()
 
 
 func _cell(tx: int, ty: int, cell: String) -> void:
 	if not _cells.has(cell):
 		return
 	var c: Vector2i = _cells[cell]
-	draw_texture_rect_region(_tex, Rect2(tx * TILE, ty * TILE, TILE, TILE), Rect2(c.x * TILE, c.y * TILE, TILE, TILE))
+	draw_texture_rect_region(_tex_at(tx, ty), Rect2(tx * TILE, ty * TILE, TILE, TILE), Rect2(c.x * TILE, c.y * TILE, TILE, TILE))
+
+
+## A generated floor's props: crystal clusters with their pool of light, the Stele, the portal.
+func _draw_props() -> void:
+	for p in props:
+		var at := Vector2(float(p["x"]), float(p["y"]))
+		var tx := floori(at.x / TILE)
+		var ty := floori(at.y / TILE)
+		match String(p["kind"]):
+			"crystal_3", "crystal_5":
+				# The crystal's light: a soft pool on the floor in its zone's colour, then the cluster.
+				var glow: Color = p.get("glow", Pal.LANTERN)
+				for k in 3:
+					draw_circle(at + Vector2(0, 4), 30.0 - 8.0 * k, Color(glow, 0.05 + 0.03 * k))
+				_prop_cell(tx, ty, String(p["kind"]), at - Vector2(8, 14), 1.0)
+			"portal":
+				# Placed and shut (floors.json portal_open 0 in M2): the ring, dim and still.
+				draw_circle(at, 26.0, Color(Pal.SOUL_DARK, 0.25))
+				_prop_cell(tx, ty, "portal_floor_0", at - Vector2(16, 16), 2.0, Color(0.55, 0.55, 0.65, 1.0))
+			"stele":
+				_draw_stele(at)
+
+
+func _prop_cell(tx: int, ty: int, cell: String, top_left: Vector2, scale_by: float, modulate: Color = Color.WHITE) -> void:
+	if not _cells.has(cell):
+		return
+	var c: Vector2i = _cells[cell]
+	draw_texture_rect_region(_tex_at(tx, ty), Rect2(top_left, Vector2(TILE, TILE) * scale_by), Rect2(c.x * TILE, c.y * TILE, TILE, TILE), modulate)
+
+
+## The Stele (Floor 1's centre): a standing slab with the lantern's mark, on its shadow.
+func _draw_stele(at: Vector2) -> void:
+	var base := at.round()
+	draw_rect(Rect2(base + Vector2(-9, -2), Vector2(18, 4)), Color(Pal.INK, 0.4))
+	draw_rect(Rect2(base + Vector2(-7, -26), Vector2(14, 26)), Pal.INK)
+	draw_rect(Rect2(base + Vector2(-6, -25), Vector2(12, 24)), Pal.SLATE)
+	draw_rect(Rect2(base + Vector2(-6, -25), Vector2(3, 24)), Pal.STEEL)
+	draw_rect(Rect2(base + Vector2(-6, -25), Vector2(12, 2)), Pal.ICE)
+	draw_rect(Rect2(base + Vector2(-1, -19), Vector2(2, 9)), Pal.LANTERN)
+	draw_rect(Rect2(base + Vector2(-3, -16), Vector2(6, 2)), Pal.LANTERN)
+	draw_circle(base + Vector2(0, -12), 10.0, Color(Pal.LANTERN, 0.08))
 
 
 func _floor_cell(tx: int, ty: int) -> String:

@@ -80,9 +80,12 @@ static func replay(log: Nfl, sheets: Array, bell_seed: PackedByteArray = PackedB
 		if log.party_seed != Seeds.party_seed(bell_seed, party_id):
 			return {"error": "the header's party seed is not that of party " + party_id}
 		salt_key = Seeds.salt_key(bell_seed, party_id)
+		var below: Array = []
+		for n in Sim.floors_below(log.rift):
+			below.append(Seeds.floor_seed(bell_seed, n))
 		config = {"seed": log.seed, "floor": log.rift, "bell": log.bell, "bell_offset": log.bell_offset,
 				"party_seed": log.party_seed, "tether": log.flags & Nfl.FLAG_TETHERED != 0,
-				"rift_cooldown": log.rift_cooldown, "party": party}
+				"rift_cooldown": log.rift_cooldown, "next_seeds": below, "party": party}
 	var why := Sim.config_error(config)
 	if not why.is_empty():
 		return {"error": why}

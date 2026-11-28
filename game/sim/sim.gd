@@ -3,11 +3,11 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 22          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger)
+const SIM_VERSION := 23          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
-const BELL_KEYS: Array[String] = ["bell", "bell_offset", "floor", "party_seed", "rift_cooldown", "tether"]
+const BELL_KEYS: Array[String] = ["bell", "bell_offset", "floor", "next_seeds", "party_seed", "rift_cooldown", "tether"]
 ## Stamp kinds (C13) and their payload sizes.
 const STAMP_SALT := 1
 const STAMP_WARDEN_ROLL := 2
@@ -94,6 +94,9 @@ var rift_now: int = 0            # the open rift the party is inside, 0 on the f
 var tether: bool = false
 var rift_cooldown: int = 0       # bit r set: rift r may not open this Bell
 var party_seed: PackedByteArray = PackedByteArray()
+var next_seeds: Array[PackedByteArray] = []   # the seeds of the floors below, in order (C12 M3)
+var ring_ticks: int = 0          # every living member in the portal's ring, ticks in a row
+var _party_config: Array = []    # the config's party, for a descent's new floor
 var ignored_stamps: int = 0
 
 var _rng: Array[Rng] = []        # index = stream id
@@ -101,6 +104,7 @@ var _crit: Array[Rng] = []       # one critical-hit stream per party slot (Damag
 var _next_id: int = FIRST_ENTITY_ID
 var _party_floor: PackedByteArray = PackedByteArray()   # child(party seed, "floor:<n>")
 var _floor_built: Dictionary = {}                      # Floorgen.build of a Bell descent's floor
+var _arriving: String = ""                             # the party id while a descent builds the new floor
 var _salt: PackedByteArray = PackedByteArray()         # this step's salt, empty when unsalted
 var _loot_salted: bool = false   # the loot stream was re-seeded in this salted step
 var _crit_salted: Array[bool] = []
@@ -186,6 +190,9 @@ func _open_bell(config: Dictionary) -> void:
 	tether = config["tether"]
 	rift_cooldown = config["rift_cooldown"]
 	party_seed = config["party_seed"]
+	for ns: PackedByteArray in config["next_seeds"]:
+		next_seeds.append(ns)
+	_party_config = config["party"]
 	var f := Content.floor_by_number(floor)
 	close_tick = int(f["close_tick"])
 	next_close_tick = int(Content.floor_by_number(int(f.get("next", 0))).get("close_tick", 0))
@@ -232,13 +239,23 @@ func _build_compass(party: Array) -> Array:
 		var at := Floorgen.room_centre(_floor_built["rooms"][id])
 		anchors.append({"room": id, "x": at[0], "y": at[1]})
 	var pat := Floorgen.room_centre(_floor_built["rooms"][int(portal["room"])])
-	var sat := Floorgen.room_centre(_floor_built["rooms"][int(_floor_built["stele"])])
-	layout = {"rooms": rooms_view, "corridors": corridors_view, "zones": zones_view, "anchors": anchors,
+	var sat := Floorgen.room_centre(_floor_built["rooms"][maxi(0, int(_floor_built["stele"]))])
+	for r: Dictionary in rooms_view:
+		# The star pool (Floor 2 - The False Sky): its brightest star faces the portal, one of 8 ways.
+		var c := [int(r["x"]) + int(r["w"]) / 2, int(r["y"]) + int(r["h"]) / 2]
+		r["star"] = ((Geo.heading(c[0] << 16, c[1] << 16, pat[0] << 16, pat[1] << 16) + 16) / 32) % 8
+	layout = {"rooms": rooms_view, "corridors": corridors_view, "zones": zones_view, "anchors": anchors, "bogs": _bogs(f),
 			"portal": {"zone": String(portal["zone"]), "room": int(portal["room"]), "x": pat[0], "y": pat[1], "open": int(f.get("portal_open", 0)) == 1},
 			"stele": {"room": int(_floor_built["stele"]), "x": sat[0], "y": sat[1]}, "light": int(f.get("light", 160))}
 	var zones_of: Array = []
 	for member: Dictionary in party:
 		zones_of.append(String((member["sheet"] as Dictionary).get("zone", "north")))
+	if not _arriving.is_empty():
+		var at := Floorgen.room_centre(_floor_built["rooms"][Floorgen.arrival(_floor_built, seed, _arriving)])
+		var out: Array = []
+		for slot in party.size():
+			out.append({"x": at[0] + int(Floorgen.CLUSTER[slot][0]), "y": at[1] + int(Floorgen.CLUSTER[slot][1])})
+		return out
 	var party_id := String((party[0]["sheet"] as Dictionary).get("asset", ""))
 	return Floorgen.starts(_floor_built, seed, party_id, zones_of, tether)
 
@@ -427,6 +444,127 @@ func _step_respawns() -> void:
 		p["members"] = members
 		p["next"] = -1
 		emit({"type": "respawn", "pack": int(p["pack"]), "members": members.size()})
+
+
+## The portal down (Noonfall and Extraction rule 3): it opens when every living member stands in its
+## 48 px ring for 90 ticks without a break; then the whole party descends.
+func _step_portal() -> void:
+	var f := Content.floor_by_number(floor)
+	if int(f.get("portal_open", 0)) != 1 or next_seeds.is_empty():
+		return
+	var ring: Dictionary = f.get("portal_ring", {})
+	var r := int(ring.get("radius", 48))
+	var px := int(layout["portal"]["x"]) << 16
+	var py := int(layout["portal"]["y"]) << 16
+	var all_in := false
+	for d in delvers:
+		if not d.alive():
+			continue
+		all_in = Geo.dist2_px(d.x, d.y, px, py) <= r * r
+		if not all_in:
+			break
+	if not all_in:
+		ring_ticks = 0
+		return
+	if ring_ticks == 0:
+		emit({"type": "portal_ring", "floor": floor, "ticks": int(ring.get("ticks", 90))})
+	ring_ticks += 1
+	if ring_ticks >= int(ring.get("ticks", 90)):
+		ring_ticks = 0
+		_descend(f)
+
+
+## The party descends (C1, C12 M3): the first opening of this floor's portal pays +2 XP to each member
+## within 240 px for whom it is the first; then this floor is gone (one floor at a time) and the next
+## is built from its seed, with the party's own streams from child(party seed, "floor:<n>"), party
+## scaling counted again, the next close tick, and the party at its arrival room.
+func _descend(f: Dictionary) -> void:
+	var ring: Dictionary = f.get("portal_ring", {})
+	var px := int(layout["portal"]["x"]) << 16
+	var py := int(layout["portal"]["y"]) << 16
+	var reach := int(ring.get("xp_px", 240))
+	var first: Array[int] = []
+	for d in delvers:
+		if d.alive() and Geo.dist2_px(d.x, d.y, px, py) <= reach * reach and not (d.sheet.get("portals", []) as Array).has(floor) \
+				and not d.portals_run.has(floor):
+			d.portals_run.append(floor)
+			first.append(d.slot)
+			_gain_xp(d, int(ring.get("xp", 2)), "portal")
+	var n := int(f["next"])
+	seed = next_seeds.pop_front()
+	floor = n
+	var g := Content.floor_by_number(n)
+	close_tick = int(g["close_tick"])
+	next_close_tick = int(Content.floor_by_number(int(g.get("next", 0))).get("close_tick", 0))
+	time_limit = close_tick - bell_offset
+	rift = {"kind": "floor", "floor": floor, "band": int(g.get("band", 1)), "number": 0}
+	# Everything on this floor's ground is lost with it; what the party carries goes down.
+	monsters = []
+	projectiles = []
+	snares = []
+	braziers = []
+	traps = []
+	roams = []
+	room_packs = []
+	trails = {}
+	zones = []
+	flares = []
+	marks = []
+	telegraphs = []
+	shards = []
+	orbs = orbs.filter(func(o: Orb) -> bool: return o.held)
+	items = items.filter(func(it: ItemDrop) -> bool: return not it.on_ground)
+	opening = {}
+	mouth_open = false
+	channel_ticks = 0
+	for stream_id: int in [Rng.STREAM_LAYOUT, Rng.STREAM_SPAWNS]:
+		_rng[stream_id] = Rng.stream(seed, stream_id)
+	_party_floor = Seeds.party_floor_seed(party_seed, floor)
+	for stream_id: int in [Rng.STREAM_LOOT, Rng.STREAM_CRIT, Rng.STREAM_AI]:
+		_rng[stream_id] = Rng.stream(_party_floor, stream_id)
+	for slot in _crit.size():
+		_crit[slot] = Rng.slot_stream(_party_floor, Rng.STREAM_CRIT, slot)
+	_arriving = String((_party_config[0]["sheet"] as Dictionary).get("asset", ""))
+	var starts := _build_compass(_party_config)
+	_arriving = ""
+	var living := 0
+	var k := 0
+	for d in delvers:
+		if not d.alive():
+			continue
+		d.x = int(starts[k]["x"]) << 16
+		d.y = int(starts[k]["y"]) << 16
+		d.cold = 0
+		living += 1
+		k += 1
+	_fill_compass(living)
+	emit({"type": "descend", "floor": floor, "close_tick": close_tick, "first": first})
+
+
+## Bog patches (Floor 2's Sump, Hazards): half of each glade of a zone marked `bog`, at an offset from
+## child(zone seed, "room:<i>")'s layout stream. Tiles [x, y, w, h].
+func _bogs(f: Dictionary) -> Array:
+	var out: Array = []
+	for z: String in Floorgen.ZONES:
+		if int(((f.get("zones", {}) as Dictionary).get(z, {}) as Dictionary).get("bog", 0)) != 1:
+			continue
+		for id: int in _floor_built["zones"][z]["rooms"]:
+			var r: Dictionary = _floor_built["rooms"][id]
+			var rng := Rng.stream(Seeds.child(Seeds.child(seed, "zone:" + z), "room:%d" % int(r["local"])), Rng.STREAM_LAYOUT)
+			var w := int(r["w"]) / 2
+			var h := int(r["h"]) / 2
+			out.append([int(r["x"]) + rng.below(int(r["w"]) - w + 1), int(r["y"]) + rng.below(int(r["h"]) - h + 1), w, h])
+	return out
+
+
+## True when a point (16.16) stands on a bog tile.
+func on_bog(x: int, y: int) -> bool:
+	var tx := Grid.tile_of(x)
+	var ty := Grid.tile_of(y)
+	for b: Array in layout.get("bogs", []):
+		if tx >= int(b[0]) and tx < int(b[0]) + int(b[2]) and ty >= int(b[1]) and ty < int(b[1]) + int(b[3]):
+			return true
+	return false
 
 
 ## The floor's opening (Rift Rules, C12): at the quake's Bell tick the floor shakes for 90 ticks,
@@ -1371,6 +1509,8 @@ func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) 
 		return
 	if not opening.is_empty():
 		_step_opening(inputs)
+	if bell_descent() and rift_now == 0 and not layout.get("portal", {}).is_empty():
+		_step_portal()
 	for d in delvers:
 		var at := d.slot * SimInput.SIZE
 		if at + SimInput.SIZE <= inputs.size() and SimInput.valid(inputs, at):
@@ -1582,7 +1722,29 @@ static func _bell_error(config: Dictionary) -> String:
 		return "bell_offset is not before the floor's close tick"
 	if not config["tether"] is bool:
 		return "tether is not a boolean"
+	if not config["next_seeds"] is Array:
+		return "next_seeds is not an array"
+	if (config["next_seeds"] as Array).size() != floors_below(int(config["floor"])).size():
+		return "next_seeds holds one seed for each floor below whose portal is open"
+	for ns: Variant in config["next_seeds"]:
+		if not ns is PackedByteArray or (ns as PackedByteArray).size() != 32:
+			return "a next seed is not 32 bytes"
 	return ""
+
+
+## The floors below `n` a party can reach in one Bell (C12 M3): floors.json next, while each
+## floor's portal is open.
+static func floors_below(n: int) -> Array[int]:
+	var out: Array[int] = []
+	var f := Content.floor_by_number(n)
+	while int(f.get("portal_open", 0)) == 1 and int(f.get("next", 0)) > 0:
+		var nxt := int(f["next"])
+		var g := Content.floor_by_number(nxt)
+		if g.is_empty():
+			break
+		out.append(nxt)
+		f = g
+	return out
 
 
 ## One sheet hash per slot (contract C9), for the log header.
@@ -1604,6 +1766,10 @@ func state_hash() -> PackedByteArray:
 	w.i(floor)
 	w.b(tether)
 	w.i(rift_cooldown)
+	for ns in next_seeds:
+		for k in 4:
+			w.i(ns.decode_s64(8 * k))
+	w.i(ring_ticks)
 	w.i(ignored_stamps)
 	for stream_id in range(1, _rng.size()):
 		w.i(_rng[stream_id].state)
@@ -1871,6 +2037,8 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 		Delver.ST_DODGE:
 			d.state_ticks += 1
 			var px := d.roll_px(d.state_ticks, d.roll_ticks)
+			if not layout.get("bogs", []).is_empty() and on_bog(d.x, d.y):
+				px = px * int((Content.floor_by_number(floor).get("bog", {}) as Dictionary).get("roll_pct", 50)) / 100
 			_shift(d, Fx.mul(Geo.cos_u(d.dodge_dir), px << 16), Fx.mul(Geo.sin_u(d.dodge_dir), px << 16))
 			if d.state_ticks >= d.roll_ticks:
 				d.state = Delver.ST_IDLE
@@ -1942,6 +2110,8 @@ func _walk(d: Delver, move: int, pct: int, speed_px_s: int = -1) -> void:
 	var base := (d.speed if speed_px_s < 0 else speed_px_s) * pct / 100
 	# Rimehollow rule 5: hypothermia's slow and other slows do not add; the larger applies.
 	var ground := SLIME_SLOW_PCT if int(trails.get(grid.key(Grid.tile_of(d.x), Grid.tile_of(d.y)), 0)) > tick else 0
+	if not layout.get("bogs", []).is_empty() and on_bog(d.x, d.y):
+		ground += int((Content.floor_by_number(floor).get("bog", {}) as Dictionary).get("slow", 30))
 	var speed := mini(d.slowed(base, ground), base * int(cold_stage(d).get("speed", 100)) / 100)
 	if d.load_state() == Delver.LADEN:
 		speed = speed * Delver.LADEN_SPEED_PCT / 100
