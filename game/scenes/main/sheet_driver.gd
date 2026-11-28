@@ -4,6 +4,10 @@ extends LocalDriver
 ## character in its slot and Baseline pilots beside it. Only the party is built differently;
 ## stepping is LocalDriver's. (Net lane: LocalDriver could take sheets itself, then this goes.)
 
+## Soak runs and screenshots only (main.gd --tour): every slot is played by the tour pilot, so the
+## whole party walks to the chests, the rift's mouth and the portal's ring together.
+var tour: bool = false
+
 
 ## An offline Bell descent of Floor 1 (C1 as amended for M2): the Bell config a relay would send,
 ## made here from one seed, for practice and previews. Bell 0, no rift on cooldown, Tethered.
@@ -54,3 +58,19 @@ func start_sheets(sheets: Array, slot: int = 0, rift: int = 0, seed: PackedByteA
 		return false
 	started.emit(sim)
 	return true
+
+
+func _physics_process(delta: float) -> void:
+	if not tour:
+		super(delta)
+		return
+	if sim == null or _over_sent:
+		return
+	var row := PackedByteArray()
+	for d in sim.delvers:
+		row.append_array(TourPilot.decide(sim, d.slot))
+	sim.step(row)
+	ticked.emit(sim)
+	if sim.is_over():
+		_over_sent = true
+		ended.emit(sim.result())

@@ -27,6 +27,10 @@ extends Node
 ##   --shot <file.png> [--shot-delay <s>] [--shot-tick <n>]   saves a screenshot after s seconds, or
 ##                                once the run reaches tick n, and quits (needs a window: headless
 ##                                draws nothing, so it only quits)
+##   --tour [--tour-portal <tick>]  every slot of a Bell descent is played by the tour pilot (TourPilot):
+##                                it fights, opens chests, channels into the rift and heads for the portal
+##   --shots <dir> [--shot-every <ticks>]   screenshots of the whole run (ShotTaker): the first of each
+##                                moment, one every n ticks, the after-run screens; then quits
 
 const KITS: Array[String] = ["vanguard", "striker", "ranger"]
 
@@ -166,6 +170,7 @@ func _show_title() -> void:
 
 
 func _on_title_chosen(what: String) -> void:
+	PlaytestLog.note("title", {"chose": what})
 	match what:
 		"character":
 			_open_character()
@@ -322,16 +327,34 @@ func _begin_run(driver: RunDriver, online: bool = false, practice: bool = true, 
 	_run = Node.new()
 	add_child(_run)
 	_run.add_child(driver)
+	PlaytestLog.watch_run(driver)
 	var input := InputCapture.new()
 	_run.add_child(input)
 	var world := WorldView.new()
 	_run.add_child(world)
-	var piloted := online and OS.get_cmdline_user_args().has("--autopilot")
-	world.bind(driver, null if piloted else input)
+	var args := OS.get_cmdline_user_args()
+	var piloted := online and args.has("--autopilot")
+	var touring := args.has("--tour")
+	world.bind(driver, null if piloted or touring else input)
 	if piloted:
 		var steer := func(sim: Sim) -> void: driver.set_input(Pilot.decide(sim, driver.local_slot, 0))
 		driver.started.connect(steer)
 		driver.ticked.connect(steer)
+	elif touring:
+		var at := args.find("--tour-portal")
+		if at >= 0 and at + 1 < args.size():
+			TourPilot.portal_after = int(args[at + 1])
+		if driver is SheetDriver:
+			(driver as SheetDriver).tour = true
+	var shots := args.find("--shots")
+	if shots >= 0 and shots + 1 < args.size():
+		var taker := ShotTaker.new()
+		taker.dir = args[shots + 1]
+		var every := args.find("--shot-every")
+		taker.every = int(args[every + 1]) if every >= 0 and every + 1 < args.size() else 0
+		add_child(taker)
+		taker.watch(driver)
+		taker.finished.connect(func() -> void: _quit(0))
 	# The lobby hands over an online driver during its first started signal.
 	if driver.sim != null:
 		world._on_started(driver.sim)

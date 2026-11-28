@@ -8,11 +8,26 @@ extends CanvasLayer
 ## counted from the Bell, amber at two minutes and red at one, a toll each second of the last ten
 ## (with the face pulsing as its visual twin), the next floor's close underneath, and Noonfall's
 ## banner from the sim's noonfall event.
+## Under it all, Feedback draws the hit flash and the low-health pulse and says why a press did
+## nothing; above the hotbar, Hints explains each control the first time its moment comes.
 ## It reads the Sim through the RunDriver's views and events and never writes to it.
 
 signal after_run_closed(target: String)   ## "character" or "menu"
 
 const ESSENCE_KEYS: Array[String] = ["Q", "E", "C"]
+## The actions behind the three essence places and the class slot, in hotbar order.
+const ESSENCE_ACTIONS: Array[String] = ["skill_1", "skill_2", "skill_4"]
+## The presses watched for their answer: the action, and the event that shows it was taken.
+const ANSWERS := {"dodge": ["dodge"], "skill_3": ["active"], "skill_1": ["active"], "skill_2": ["active"],
+		"skill_4": ["active"], "item_1": ["use", "use_refused", "rummage", "phial"],
+		"item_2": ["use", "use_refused", "rummage", "phial"], "heavy_guard": ["attack_start", "guard_up", "attack_strike"]}
+## Every control whose first use the playtest log times.
+const WATCHED: Array[String] = ["move_up", "move_left", "move_down", "move_right", "attack", "heavy_guard", "dodge",
+		"interact", "skill_1", "skill_2", "skill_3", "skill_4", "skill_page", "item_1", "item_2", "ping", "map"]
+const ANSWER_TICKS := 3          # a press with no answer after this many ticks did nothing
+## What a refused item use means, in words.
+const USE_WORDS := {"moving": "STAND STILL TO USE IT", "cooldown": "NOT READY YET", "draught_wait": "TOO SOON FOR ANOTHER DRAUGHT",
+		"damage": "A HIT BROKE IT OFF", "none_left": "NONE LEFT"}
 const COLD_MAX := 1200
 const NOONFALL_HOLD_S := 3.5      # Noonfall's banner holds this long before the after-run screen
 ## The status line's words where the table's id is not the word a player reads.
@@ -73,6 +88,11 @@ var _telegraph_at: Dictionary = {}       # monster id -> tick its last telegraph
 var _moments: Array[Dictionary] = []     # WorldView moments not yet shown: {kind, info}
 var _world: WorldView = null
 var _minimap: Minimap = null
+var _hints: Hints
+var _feedback: Feedback
+var _pending: Array[Dictionary] = []     # presses waiting for their answer: {action, tick, page}
+var _keys_version: int = -1
+var _tick: int = 0
 
 
 func bind(run_driver: RunDriver) -> void:
@@ -107,6 +127,8 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	_feedback = Feedback.new()
+	_root.add_child(_feedback)
 	_build_party()
 	_build_vitals()
 	_build_hotbar()
@@ -123,6 +145,8 @@ func _ready() -> void:
 	_root.add_child(_toasts)
 	_flags = UiKit.hud_label("", UiKit.SIGNAL)
 	_root.add_child(_flags)
+	_hints = Hints.new()
+	_root.add_child(_hints)
 	_root.resized.connect(_layout)
 	_layout()
 
@@ -133,11 +157,27 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and _after == null:
 		get_viewport().set_input_as_handled()
 		OptionsPanel.open(_root)
-	elif key != null and key.pressed and not key.echo and key.keycode == KEY_M and _minimap != null and _minimap.visible:
+	elif event.is_action_pressed("map") and not event.is_echo() and _minimap != null and _minimap.visible and _after == null:
 		# M: the whole map of the rooms seen this Bell, across the middle; M again closes it.
 		get_viewport().set_input_as_handled()
 		_minimap.big = not _minimap.big
 		_layout()
+
+
+## Every press of a control, before the run takes it: the hint waiting on it goes, the playtest log
+## times its first use, and a press the run will answer with an event is watched for that answer.
+func _input(event: InputEvent) -> void:
+	if _after != null or driver == null or driver.sim == null or event.is_echo():
+		return
+	if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		return
+	for action: String in WATCHED:
+		if not InputMap.has_action(action) or not event.is_action_pressed(action):
+			continue
+		_hints.used(action)
+		PlaytestLog.used(action, driver.sim.tick)
+		if ANSWERS.has(action):
+			_pending.append({"action": action, "tick": driver.sim.tick, "page": Input.is_action_pressed("skill_page")})
 
 
 # ---------------------------------------------------------------- building
@@ -368,6 +408,9 @@ func _layout() -> void:
 	_toasts.position = Vector2(floorf(w / 2.0 - 70), 46)
 	_toasts.size = Vector2(140, 0)
 	_flags.position = Vector2(floorf(w / 2.0 - 100), h - 70)
+	_hints.position = Vector2(0, h - 100)
+	_hints.size = Vector2(w, 16)
+	_hints._place()
 
 
 # ---------------------------------------------------------------- the run
@@ -394,8 +437,14 @@ func _on_started(sim: Sim) -> void:
 func _on_ticked(sim: Sim) -> void:
 	if driver == null:
 		return
+	_tick = sim.tick
 	for e: Dictionary in sim.events:
 		_on_event(sim, e)
+	_answer_presses(sim)
+	_hints.watch(sim, driver.local_slot, _world)
+	if _keys_version != InputCapture.version:
+		_keys_version = InputCapture.version
+		_show_keys()
 	# Moments after the tick's hits, so a death reads the hit that caused it whichever of the
 	# world view and the HUD hears the tick first.
 	var moments := _moments
@@ -414,7 +463,13 @@ func _on_ticked(sim: Sim) -> void:
 
 func _show_local(sim: Sim, d: Delver) -> void:
 	_hp.set_value(d.hp, d.max_hp)
+	_feedback.health(d.hp, d.max_hp)
+	var low := d.alive() and d.hp * 100 < d.max_hp * Feedback.LOW_PCT
+	var beat := 0.65 + 0.35 * absf(sin(Time.get_ticks_msec() / 180.0))
+	_hp.modulate = Color(1.0, beat, beat) if low else Color.WHITE
+	_hp_text.add_theme_color_override("font_color", UiKit.SIGNAL if low else UiKit.WHITE)
 	_stamina.set_value(d.stamina(), d.max_stamina)
+	_stamina.modulate = Color(1.0, beat, beat) if d.winded else Color.WHITE
 	_soul.set_value(d.soul, d.max_soul)
 	_hp_text.text = "%d/%d" % [d.hp, d.max_hp]
 	_stamina_text.text = "%d/%d" % [d.stamina(), d.max_stamina] + ("  WINDED" if d.winded else "")
@@ -634,6 +689,22 @@ func _on_event(sim: Sim, e: Dictionary) -> void:
 				var me := sim.delvers[local]
 				_last_hit = {"amount": int(e.get("amount", 0)), "by": int(e.get("by", -1)), "before": me.hp + int(e.get("amount", 0)),
 					"tick": int(e.get("tick", sim.tick)), "fixed": bool(e.get("fixed", false))}
+				if int(e.get("amount", 0)) > 0:
+					_feedback.hurt(int(e.get("amount", 0)), me.max_hp)
+		"use_refused":
+			if int(e.get("slot", -1)) == local:
+				var item := String(e.get("item", ""))
+				var why := String(e.get("why", ""))
+				if item.is_empty():
+					var b := 1
+					for p in _pending:
+						if String(p["action"]) == "item_2":
+							b = 2
+					_refuse("NOTHING ON BUTTON %d.  HOLD %s AND PRESS %s TO RUMMAGE SOMETHING ONTO IT" % [b,
+							InputCapture.key_name("skill_page"), InputCapture.key_name("item_%d" % b)])
+				else:
+					var item_name := String(Content.item(item).get("name", item)).to_upper()
+					_refuse("%s: %s" % [item_name, String(USE_WORDS.get(why, why.replace("_", " ").to_upper()))])
 
 
 ## A worn piece's name from the delver's sheet (C9 M3 `items`, by index), for the wear toasts.
@@ -715,6 +786,138 @@ func _on_moment(sim: Sim, kind: String, e: Dictionary) -> void:
 		"death":
 			if int(e.get("target", -1)) == local and not e.has("by"):
 				_show_death(sim, e)
+
+
+## The hotbar's key letters, read again after a rebind.
+func _show_keys() -> void:
+	for i in _slots.size():
+		_slots[i].key_text = InputCapture.key_name(ESSENCE_ACTIONS[i])
+		_slots[i].queue_redraw()
+	_class_slot.key_text = InputCapture.key_name("skill_3")
+	_class_slot.queue_redraw()
+	for b in _items.size():
+		var key := _items[b].get_node_or_null("Key") as Label
+		if key != null:
+			key.text = InputCapture.key_name("item_%d" % (b + 1))
+
+
+# ---------------------------------------------------------------- presses that did nothing
+
+## Each watched press either shows its answer among the tick's events (a roll, an active, an item's
+## use) within ANSWER_TICKS, or did nothing: then the line over the hotbar says why, read from the
+## local delver as it stands (cooling down, winded, short of stamina or soul, nothing bound).
+func _answer_presses(sim: Sim) -> void:
+	if _pending.is_empty():
+		return
+	var local := driver.local_slot
+	if local < 0 or local >= sim.delvers.size():
+		_pending.clear()
+		return
+	var d := sim.delvers[local]
+	var keep: Array[Dictionary] = []
+	for p in _pending:
+		var action := String(p["action"])
+		var answered := false
+		for e: Dictionary in sim.events:
+			if int(e.get("slot", -1)) == local and String(e.get("type", "")) in (ANSWERS[action] as Array):
+				answered = true
+				break
+		if answered:
+			continue
+		if sim.tick - int(p["tick"]) < ANSWER_TICKS:
+			keep.append(p)
+			continue
+		var why := why_nothing(sim, d, action, bool(p["page"]))
+		if not why.is_empty():
+			_refuse(why)
+			PlaytestLog.refused(action, why, sim.tick)
+			var i := ESSENCE_ACTIONS.find(action)
+			if i >= 0:
+				_slots[i].deny()
+			elif action == "skill_3":
+				_class_slot.deny()
+	_pending = keep
+
+
+func _refuse(text: String) -> void:
+	_feedback.refuse(text)
+
+
+## Why a press of `action` did nothing for this delver now, in words, or "" when nothing explains it.
+static func why_nothing(sim: Sim, d: Delver, action: String, page: bool) -> String:
+	if not d.alive():
+		return ""
+	if d.st.stops("input") or d.hitstun_ticks > 0:
+		return "REELING: NO ACTION UNTIL IT PASSES" if d.hitstun_ticks > 0 else "HELD FAST: NO ACTION"
+	var busy := d.state in [Delver.ST_WINDUP, Delver.ST_ACTIVE, Delver.ST_RECOVER]
+	match action:
+		"dodge":
+			if d.winded:
+				return "NO ROLL: WINDED.  LET THE GREEN BAR REFILL"
+			if d.stamina() < sim.dodge_cost(d):
+				return "NO ROLL: A ROLL COSTS %d STAMINA" % sim.dodge_cost(d)
+			if d.st.stops("roll"):
+				return "NO ROLL: %s" % _stopping(d, "roll")
+			if busy:
+				return "NO ROLL MID-SWING: ROLL BEFORE OR AFTER THE SWING"
+			if d.state == Delver.ST_DODGE or sim.tick < d.roll_ready:
+				return "TOO SOON FOR ANOTHER ROLL"
+			return ""
+		"skill_3":
+			var a := d.active
+			var aname := String(a.get("name", String(a.get("id", "")).replace("_", " "))).to_upper()
+			if d.active_cd > 0:
+				return "%s READY IN %d S" % [aname, ceili(d.active_cd / 30.0)]
+			if d.winded:
+				return "%s: WINDED" % aname
+			var cost := int(a.get("cost", 0))
+			var soul := String(a.get("resource", "stamina")) == "soul"
+			if (d.soul if soul else d.stamina()) < cost:
+				return "%s COSTS %d %s" % [aname, cost, "SOUL" if soul else "STAMINA"]
+			if d.st.stops("skill"):
+				return "%s: %s" % [aname, _stopping(d, "skill")]
+			if busy:
+				return "%s: MID-SWING" % aname
+			if String(a.get("kind", "")) == "heal":
+				return "%s: NO ALLY IN REACH TO MEND" % aname
+			return ""
+		"skill_1", "skill_2", "skill_4":
+			var i := ESSENCE_ACTIONS.find(action)
+			var place := i + (Delver.BAR_KEYS.size() if page else 0)
+			var key := InputCapture.key_name(action)
+			if place >= d.level:
+				return "THIS SLOT OPENS AT LEVEL %d" % (place + 1)
+			if place >= d.bar.size():
+				return "NO ESSENCE ON %s YET: ABSORB AN ORB TO FILL IT" % key
+			var bound: Dictionary = d.bar[place]
+			var act: Dictionary = bound.get("active", {})
+			var aname := String(act.get("name", String(act.get("id", "")).replace("_", " "))).to_upper()
+			var left := d.bar_cd[place] if place < d.bar_cd.size() else 0
+			if left > 0:
+				return "%s READY IN %d S" % [aname, ceili(left / 30.0)]
+			if d.soul < int(act.get("cost", 0)):
+				return "%s COSTS %d SOUL (YOU HAVE %d)" % [aname, int(act.get("cost", 0)), d.soul]
+			if d.st.stops("skill"):
+				return "%s: %s" % [aname, _stopping(d, "skill")]
+			if busy:
+				return "%s: MID-SWING" % aname
+			return ""
+		"heavy_guard":
+			if int(d.weapon.get("guard", 0)) == 1:
+				return "NO GUARD: WINDED" if d.winded else ""
+			if d.winded:
+				return "NO HEAVY: WINDED"
+			return ""
+	return ""
+
+
+## The status that stops `what` (roll, skill), in words.
+static func _stopping(d: Delver, what: String) -> String:
+	for r: Dictionary in Status.rows():
+		var id := String(r["id"])
+		if d.st.has(id) and (r.get("stops", []) as Array).has(what):
+			return String(STATUS_WORDS.get(id, id.replace("_", " "))).to_upper()
+	return "NOT NOW"
 
 
 func _toast(art: String, text: String, colour: Color, seconds: float = 2.5) -> void:
