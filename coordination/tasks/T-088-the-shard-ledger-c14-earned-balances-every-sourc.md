@@ -2,7 +2,7 @@
 id: T-088
 title: "The shard ledger (C14): earned balances, every source and sink, idempotent entries and the weekly report"
 lane: net
-status: review
+status: done
 owner: "Konstantine+claude (loan for Alex)"
 claimed: 2026-11-28 04:17 UTC
 touches: [server/src/city/ledger.ts, server/src/city/migrations/, server/test/city/]
@@ -31,3 +31,4 @@ Milestone M3. Design: Sinks and Faucets, Currency and Prices, Never Sold.
   faucet, sink and transfer, change4w and the lever from prices.ts. The city router (city.ts, http.ts, errors.ts) takes the
   C5 M3 paths from index.ts, the shard balance among them. tithe.ts holds titheFor for G7. Server suite 360/360.
 - 2026-11-28 04:25 UTC: ledger, transfers, reversals, report, G4, G7, property test; server 360/360
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #51, #52); every definition-of-done box is checked and covered by the server suite. Its 'waits on' items are other lanes' open tasks (sim's are merged; chain T-095 to T-099).

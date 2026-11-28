@@ -2,7 +2,7 @@
 id: T-092
 title: "The calendar and the Tithe (C18): years from Bells entered, the due Bell, grace, condemnation and the race rates"
 lane: net
-status: review
+status: done
 owner: "Konstantine+claude (loan for Alex)"
 claimed: 2026-11-28 04:54 UTC
 touches: [server/src/city/tithe.ts, server/src/city/migrations/, server/test/city/]
@@ -37,3 +37,5 @@ Milestone M3. Design: The Tithe and the six race notes. Owner: the condemnation 
   ahead of an unpaid year (the program's condemnation check reads tithe_year).
 - Waits on: chain T-098 (recordTithe, condemn, the view's titheYear).
 - 2026-11-28 04:58 UTC: calendar, due, pay, grace, deferral, bar, condemn switch, estate collection; server 395/395
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #51, #52); every definition-of-done box is checked and covered by the server suite. Its 'waits on' items are other lanes' open tasks (sim's are merged; chain T-095 to T-099).
+- Review sweep (lead): the deferral choice above stands as built until the lead rules on it (recorded in the lead log).
