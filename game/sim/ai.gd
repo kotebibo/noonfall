@@ -22,6 +22,8 @@ const AT_PLACE_PX := 4
 const STAGGER_SKILL := 10        # from a delver's heavy attack or skill
 const STAGGER_SKILL_HALF := 5    # on variants and the Named
 const STAGGER_LIGHT := 4         # from a light hit on grade 9, against a light wind-up only
+const DARK_WINDUP := 24          # the dark rule's least warning
+const TORCH_NOTICE_PX := 32
 
 
 static func thinks(sim: Sim, m: Monster) -> bool:
@@ -92,7 +94,7 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 				_begin_windup(sim, m)
 		Monster.ST_WINDUP:
 			m.state_ticks += 1
-			if m.state_ticks >= int(m.attack().get("windup", 12)):
+			if m.state_ticks >= int(m.attack().get("windup", 12)) + m.dark_extra:
 				m.state = Monster.ST_ACTIVE
 				m.state_ticks = 0
 				m.hit_mask = 0
@@ -143,12 +145,15 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 static func _detect(sim: Sim, m: Monster) -> int:
 	var best := -1
 	var best_d2 := 0
+	var heat := not m.trait_def("heat_sight").is_empty()
 	for d in sim.delvers:
-		if not d.alive() or d.unseen_ticks > 0:
+		if not d.alive() or (d.unseen_ticks > 0 and not heat):
 			continue
 		var aggro := int(m.def.get("aggro", 112))
 		if d.hp * 2 < d.max_hp and m.def.has("aggro_wounded"):
 			aggro = int(m.def["aggro_wounded"])
+		if d.torch_lit:
+			aggro += TORCH_NOTICE_PX        # a lit torch is noticed 32 px sooner
 		var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
 		var near := d2 <= CLOSE_NOTICE_PX * CLOSE_NOTICE_PX
 		if not near and (d2 > aggro * aggro or not sim.grid.clear_line(m.x, m.y, d.x, d.y)):
@@ -171,9 +176,15 @@ static func alert(sim: Sim, m: Monster, slot: int) -> void:
 	m.state_ticks = 0
 	_face_target(sim, m)
 	sim.emit({"type": "alert", "monster": m.id, "slot": slot})
+	# A Werewolf's Howl (Family - Beasts): its ALERT wakes every beast within 320 px, any pack.
+	var howl := int(m.def.get("howl_px", 0))
 	for other in sim.monsters:
-		if other != m and other.alive() and other.pack == m.pack and other.state == Monster.ST_IDLE \
-				and Geo.dist2_px(m.x, m.y, other.x, other.y) <= PACK_ALERT_PX * PACK_ALERT_PX:
+		if other == m or not other.alive() or other.state != Monster.ST_IDLE or other.hidden:
+			continue
+		var d2 := Geo.dist2_px(m.x, m.y, other.x, other.y)
+		var pack_mate := other.pack == m.pack and d2 <= PACK_ALERT_PX * PACK_ALERT_PX
+		var howled := howl > 0 and String(other.def.get("family", "")) == String(m.def.get("family", "")) and d2 <= howl * howl
+		if pack_mate or howled:
 			other.alert_from = slot
 			other.alert_at = sim.tick
 
@@ -283,13 +294,13 @@ static func _ambush(sim: Sim, m: Monster, slot: int) -> void:
 static func _try_rehide(sim: Sim, m: Monster) -> void:
 	if m.state != Monster.ST_ENGAGE and m.state != Monster.ST_SEARCH and m.state != Monster.ST_IDLE and m.state != Monster.ST_RETURN:
 		return
-	if sim.tick - m.last_hurt < int(m.def.get("hide_after", 300)):
+	if int(m.def.get("hide_after", 300)) <= 0 or sim.tick - m.last_hurt < int(m.def.get("hide_after", 300)):
 		return
 	var clear := int(m.def.get("hide_clear", 64))
 	for d in sim.delvers:
 		if d.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) <= clear * clear:
 			return
-	if not _near_wall(sim, m, int(m.def.get("hide_wall", 32))):
+	if not can_hide(sim, m):
 		return
 	sim.free_slot_of(m)
 	m.hidden = true
@@ -299,6 +310,17 @@ static func _try_rehide(sim: Sim, m: Monster) -> void:
 	m.target = -1
 	m.table = 0
 	sim.emit({"type": "hidden", "monster": m.id})
+
+
+## Where an ambusher can hide (monsters.json hide_in): beside rock (the Burrow Gnome: a wall within
+## 32 px), in the dark (the Sabre Cat: outside every light), or always (the Cairn Golem, a cairn).
+static func can_hide(sim: Sim, m: Monster) -> bool:
+	match String(m.def.get("hide_in", "rock")):
+		"dark":
+			return not sim.is_lit(m.x, m.y)
+		"always":
+			return true
+	return _near_wall(sim, m, int(m.def.get("hide_wall", 32)))
 
 
 ## True when a wall tile lies within `px` of the monster's centre.
@@ -525,8 +547,15 @@ static func _begin_windup(sim: Sim, m: Monster) -> void:
 	m.lock_x = m.x
 	m.lock_y = m.y
 	var atk := m.attack()
+	# The dark rule (Light and Hunger): an attack whose origin lies outside every light when its
+	# wind-up begins warns for at least 24 ticks, and its origin glints.
+	var windup := int(atk.get("windup", 12))
+	m.dark_extra = 0
+	if not sim.is_lit(m.x, m.y):
+		m.dark_extra = maxi(0, DARK_WINDUP - windup)
+		sim.emit({"type": "glint", "monster": m.id, "x": m.x >> 16, "y": m.y >> 16, "ticks": windup + m.dark_extra})
 	sim.emit({"type": "telegraph_start", "monster": m.id, "shape": String(atk.get("shape", "cone")),
-			"ticks": int(atk.get("windup", 12)), "attack": String(atk.get("id", ""))})
+			"ticks": windup + m.dark_extra, "attack": String(atk.get("id", ""))})
 
 
 ## One active tick: a projectile leaves on the first; a lunge travels; the shape hits every

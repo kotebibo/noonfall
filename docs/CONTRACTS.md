@@ -664,7 +664,7 @@ Checks, in order, with the error each raises:
 | Instruction | Signer | Accounts | Arguments | Effect |
 |---|---|---|---|---|
 | `commit_bell(bell_id, commitment)` | authority (pays) | authority, config, bell (created), system program | `bell_id: u32`, `commitment: [u8; 32]` | Creates `Bell` (PDA `["bell", bell_id u32 LE]`). Refused once `unix_timestamp ≥ bell_id × 1,800` (`BellStarted`). Emits `BellCommitted {bell_id, commitment}` |
-| `reveal_bell(seed)` | anyone (pays the fee) | payer, bell | `seed: [u8; 32]` | Refused before `bell_id × 1,800 + 1,800` (`TooEarlyToReveal`), once revealed (`AlreadyRevealed`), or unless SHA-256(seed) = commitment (`SeedMismatch`). Writes `seed` and `revealed_ts`. Emits `BellRevealed {bell_id, seed}` |
+| `reveal_bell(seed)` | anyone (pays the fee) | payer, bell | `seed: [u8; 32]` | Refused before `bell_id × 1,800 + 1,800` (`TooEarlyToReveal`), once revealed (`AlreadyRevealed`), or unless SHA-256(seed) = commitment (`BellSeedMismatch`; amended 2026-11-28, CR-011: the M1 error 6015 is already named `SeedMismatch`). Writes `seed` and `revealed_ts`. Emits `BellRevealed {bell_id, seed}` |
 | `migrate_character()` | authority (pays) | authority, config, character, system program | none | Reallocates a 440-byte v1 `Character` to 600 bytes (C10), `version` 2, new fields zero; any state, dead included. `AlreadyMigrated` for a v2 account |
 
 **`Bell`, 94 bytes:** discriminator 8, `version` u8 at 8 (1), `bell_id` u32 at 9, `commitment` [u8; 32] at 13, `seed` [u8; 32] at 45 (zero until revealed), `committed_ts` i64 at 77, `revealed_ts` i64 at 85 (0 until revealed), `bump` u8 at 93. Rent (128 + 94) × 6,960 = 1,545,120 lamports, paid by the authority; 48 Bells a day. Never closed in M2: keeping or reaping them each season is the owner's decision (T-067).
@@ -685,7 +685,7 @@ Checks, in order, with the error each raises:
 | 6054 | `BellStarted` | 6060 | `InvalidCurses` |
 | 6055 | `TooEarlyToReveal` | 6061 | `InvalidRift` |
 | 6056 | `AlreadyRevealed` | 6062 | `RiftTooSoon` |
-| 6057 | `SeedMismatch` | 6063 | `NeedsMigration` |
+| 6057 | `BellSeedMismatch` | 6063 | `NeedsMigration` |
 | 6058 | `StaleBell` | 6064 | `AlreadyMigrated` |
 | 6059 | `PortalTwice` | | |
 

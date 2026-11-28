@@ -58,6 +58,7 @@ var _start_button: Button
 var _pool_view_button: Button
 var _pool_view: Control
 var _wallet_button: Button
+var _bell_panel: BellPanel
 
 
 func configure(mode: Mode) -> void:
@@ -154,6 +155,9 @@ func _build_ui() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 24)
 	root.add_child(title)
+
+	_bell_panel = BellPanel.new()
+	root.add_child(_bell_panel)
 
 	_version_label = Label.new()
 	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -661,6 +665,10 @@ func _on_failed(reason: String) -> void:
 func _on_refused(reason: String) -> void:
 	_refusal = reason
 	_refusal_label.text = "Refused: " + reason
+	if reason == "gate":
+		# C4 as amended: a Bell room starts only while its gate is open; the room stays a lobby.
+		_refusal_label.text = "The gate is shut. This party descends at the next Bell, when its gate opens."
+		Sound.ui("error")
 	# The relay keeps the room a lobby on a refusal; let the player try again or leave.
 	if _ready_button.button_pressed:
 		_ready_button.set_pressed_no_signal(false)

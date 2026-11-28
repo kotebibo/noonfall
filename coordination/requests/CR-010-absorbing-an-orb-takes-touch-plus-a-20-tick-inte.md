@@ -19,6 +19,6 @@ TODO
 
 - [ ] net
 - [ ] chain
-- [ ] client
+- [x] client (2026-11-28: the hold ring and the cancel words from absorb_start, absorb_cancel and absorb are drawn by game/scenes/world/over_layer.gd; cues.json has their sounds)
 
 When every consuming lane has ticked, the requester changes docs/CONTRACTS.md and the code in one pull request and sets status: closed.

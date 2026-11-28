@@ -278,6 +278,19 @@ func train(asset: String, spend: Dictionary) -> bool:
 # ---------------------------------------------------------------- mock-only: descents
 
 ## OFFLINE MOCK of begin_descent, for an offline run played with the mock character.
+## A character's credited Noonshard balance (C5 GET /api/characters/:asset/shards, T-063):
+## {balance, entries}, or {} when the route does not answer (no server, the offline mock, or
+## before the shard credits exist). Nothing to spend until M3.
+func shards(asset: String) -> Dictionary:
+	if asset.is_empty() or is_mock():
+		return {}
+	var res: Dictionary = await Api.get_json("/api/characters/%s/shards" % asset.uri_encode(), 4.0)
+	if not bool(res.get("ok", false)) or not res.get("data") is Dictionary:
+		return {}
+	var data: Dictionary = res["data"]
+	return data if data.has("balance") else {}
+
+
 func mock_begin_descent(asset: String, run_id: String) -> void:
 	if offline_mock:
 		mock.begin_descent(asset, run_id)

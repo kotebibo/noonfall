@@ -7,7 +7,7 @@
     "rebuilt": 1,
     "rift_chance": 60,
     "next": 2,
-    "portal_open": 0,
+    "portal_open": 1,
     "generator": "compass_rose",
     "zone_rooms": [
       6,
@@ -91,6 +91,122 @@
     },
     "edge_traps": [
       "pitfall"
-    ]
+    ],
+    "portal_ring": {
+      "radius": 48,
+      "ticks": 90,
+      "xp": 2,
+      "xp_px": 240
+    }
+  },
+  "false_sky": {
+    "number": 2,
+    "name": "The False Sky",
+    "band": 1,
+    "close_tick": 28800,
+    "rebuilt": 1,
+    "rift_chance": 0,
+    "next": 0,
+    "portal_open": 0,
+    "dark": 1,
+    "generator": "compass_rose",
+    "cell": [
+      44,
+      28
+    ],
+    "zone_grid": [
+      3,
+      2
+    ],
+    "zone_rooms": [
+      5,
+      5
+    ],
+    "room_w": [
+      28,
+      13
+    ],
+    "room_h": [
+      16,
+      9
+    ],
+    "pass": 5,
+    "centre": "single",
+    "ring": 0,
+    "origin": [
+      4,
+      3
+    ],
+    "budget": [
+      6,
+      10
+    ],
+    "centre_budget": [
+      0,
+      0
+    ],
+    "light": 0,
+    "zones": {
+      "north": {
+        "region": "sump",
+        "family": "",
+        "monsters": [
+          "saurian_scout",
+          "slime"
+        ],
+        "traps": [],
+        "bog": 1
+      },
+      "east": {
+        "region": "kennel_wilds",
+        "family": "beasts",
+        "monsters": [
+          "sabre_cat",
+          "werewolf"
+        ],
+        "traps": [
+          "alarm"
+        ]
+      },
+      "south": {
+        "region": "shale_waste",
+        "family": "constructs",
+        "monsters": [
+          "cairn_golem",
+          "orc_raider",
+          "orc_bonebreaker",
+          "orc_javelineer"
+        ],
+        "traps": []
+      },
+      "west": {
+        "region": "barrowfields",
+        "family": "undead",
+        "monsters": [
+          "ghoul"
+        ],
+        "traps": [
+          "curse_rune"
+        ]
+      }
+    },
+    "respawn": {
+      "after": 3600,
+      "clear": 480,
+      "every": 150
+    },
+    "bog": {
+      "slow": 30,
+      "roll_pct": 50
+    },
+    "roaming": {
+      "base": 4,
+      "most": 3,
+      "cap": 20,
+      "pause": 90,
+      "horn": 90,
+      "join_clear": 320,
+      "respawn": 5400
+    }
   }
 }

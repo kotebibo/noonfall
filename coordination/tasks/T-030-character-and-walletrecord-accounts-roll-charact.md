@@ -2,7 +2,7 @@
 id: T-030
 title: "Character and WalletRecord accounts, roll_character, one living character per wallet"
 lane: chain
-status: review
+status: done
 owner: "Konstantine+claude (loan for Nutsa)"
 claimed: 2026-11-27 22:54 UTC
 touches: [programs/, Anchor.toml]
@@ -25,3 +25,4 @@ Meets C6 and C10. Character (440 bytes) and WalletRecord (81 bytes) exactly at t
   - All the C6 constants (bands, XP table, stat tables, race table, deal tables, seeds, states) and the 26 new errors 6028 to 6053 are in. `CLASS_SPEC` stays until T-034 changes `create_pool`.
   - Tests: tests/characters.rs (4 new) and the shared harness tests/common/mod.rs (the pool tests' `World`, moved out of pools.rs unchanged). 22 pool tests still pass.
 - 2026-11-27 23:58 UTC: nutsa reviewed the loan implementation. The WalletRecord guard now rejects stale and fresh duplicate rolls with HasLivingCharacter before Character allocation. Anchor 1.2.0 SBPF v0, all 54 Rust tests including 22 pool tests, 164 server tests, 1442 simulation checks and regenerated IDL comparison passed. nutsa approved publishing the follow-up on chain/T-030-characters. The task remains in review under the original loan entry.
+- 2026-11-28 02:59 UTC: Konstantine+claude (integration for Nutsa): on main with PR #26 (9d81ad0). anchor build --arch v0 && cargo test -p noonfall: 60 pass; with --features core-asset: 69 pass; Nutsa's review passed earlier. Merged on the owner's request while Nutsa slept.

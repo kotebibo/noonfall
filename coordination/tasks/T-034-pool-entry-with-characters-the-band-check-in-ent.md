@@ -2,7 +2,7 @@
 id: T-034
 title: "Pool entry with characters: the band check in enter_party and join_party"
 lane: chain
-status: review
+status: done
 owner: "nutsa"
 claimed: 2026-11-28 00:33 UTC
 touches: [programs/]
@@ -28,3 +28,4 @@ Meets C6 (the entry check) and C10. enter_party and join_party take the member's
   - Server: `server/src/chain/pools.ts` still accepts class 0 (C5 says class 1 only); left for the server-hooks work (T-035, T-018) so as not to collide with it.
 - 2026-11-28 00:14 UTC: nutsa verified entry checks, ranked clear data and the exact-sum settlement tests. The begin_descent band exception compares different populations and can skip a required re-check after voids and outside progression. CR-007 proposes counting matched, recorded pool descents. The T-035 builder on its loan branch also lacks the membership account used here.
 - 2026-11-28 00:37 UTC: nutsa implemented accepted CR-007. Begin binds the canonical membership and run ID; only a matching record earns credit. LiteSVM covers void plus outside progression, same-pool progression, incorrect membership or descent ID and duplicate records. Exact-sum pool tests remain green.
+- 2026-11-28 02:59 UTC: Konstantine+claude (integration for Nutsa): on main with PR #26 (9d81ad0). Both gates Nutsa named are met: CR-007 is implemented and accepted, and the server builders are aligned (PR #27, c13796f). Program 60 (69 with core-asset), server 284/284 on main.

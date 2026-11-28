@@ -29,3 +29,8 @@ Newest at the bottom. Only the sim lane writes here.
 - 2026-11-28 02:44 UTC [sim] T-051: hazards: field frame (fields.json), six traps (traps.json) with detection and disarm, curses with Withered, C11 curses. SIM_VERSION 19.
 - 2026-11-28 02:54 UTC [sim] T-052: open rifts on the Bell: opening, quake, mouth, channel and riftBells, the Rimehollow inside a descent with the floor kept aside, collapse, claim, stamped rolls, return. A clear-by-inputs vector waits on T-029. SIM_VERSION 20.
 - 2026-11-28 03:36 UTC [Konstantine+claude (loan for Alex)] T-029: Rimehollow reference pilot (threat timing, formation by the home fire, howl shelters) clears all 10 seeds at patience 0 with no deaths; caves 10/10; never-dodges fails 10/10; Pilot.decide gains lead_ticks (default 0, golden unchanged); patience 0/6/12 spacing not met (1/10), PR for Andria.
+- 2026-11-28 03:03 UTC [sim] T-055: the haul: noonshards on every kill, the split with its remainder, carry weight (Laden, Overloaded), C11 shards, portals, contribution and idle. SIM_VERSION 21.
+- 2026-11-28 03:08 UTC [sim] T-056 (half): margins for five classes at party sizes 1, 3, 5; docs/vectors/margins.json. Clear-time bounds and pilots for Mend and Spark wait on T-029.
+- 2026-11-28 03:21 UTC [sim] T-080: light and hunger (satiety, the dark rule and glints, torches, flares), consumables (rations, draughts, antidote, bandage, soul draught), the two item buttons and the rummage. SIM_VERSION 22.
+- 2026-11-28 03:34 UTC [sim] T-081: portals and the False Sky: next_seeds, the descent ring, first-portal XP, Floor 2 (21 glades, dark, bogs, star pools). SIM_VERSION 23.
+- 2026-11-28 04:05 UTC [sim] T-082 part one: Floor 2's cats, wolves, golems, scouts and orcs (Howl, Pin, Heat Sight, Blood-up). SIM_VERSION 24.

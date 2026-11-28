@@ -60,6 +60,12 @@ func _init() -> void:
 			"canonicalJson": Content.canonical_json(Content.baseline(id)),
 			"sheetHash": Content.sheet_hash(Content.baseline(id), Sim.SIM_VERSION).hex_encode(),
 		}
+	var t0 := Time.get_ticks_msec()
+	var margins := Margin.measure(1, 200)
+	margins["measuredMs"] = Time.get_ticks_msec() - t0
+	var mf := FileAccess.open(out_dir.path_join("margins.json"), FileAccess.WRITE)
+	mf.store_string(JSON.stringify(margins, "  ") + "\n")
+	mf.close()
 	var bell_runs: Array = [_bell_run(out_dir)]
 	_bell_json(out_dir)
 	var doc := {"simVersion": Sim.SIM_VERSION, "runs": vectors, "bellRuns": bell_runs, "sheets": sheets_canonical}
@@ -90,7 +96,7 @@ static func _bell_run(out_dir: String) -> Dictionary:
 	var party_id := String(sheets[0]["asset"])
 	var offset := 21600 - 900
 	var cfg := {"seed": Seeds.floor_seed(bs, 1), "party_seed": Seeds.party_seed(bs, party_id), "floor": 1, "bell": EXAMPLE_BELL,
-			"bell_offset": offset, "tether": true, "rift_cooldown": 0, "party": party}
+			"bell_offset": offset, "tether": true, "rift_cooldown": 0, "next_seeds": [Seeds.floor_seed(bs, 2)], "party": party}
 	var sim := Sim.create(cfg)
 	var log := Nfl.new()
 	log.version = 2

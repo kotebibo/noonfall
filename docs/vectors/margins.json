@@ -1,0 +1,86 @@
+{
+  "band": 1,
+  "classes": {
+    "caster": {
+      "baseline": {
+        "1": 3,
+        "3": 3,
+        "5": 3
+      },
+      "corners": {
+        "damage": 3,
+        "floor": 2,
+        "health": 4,
+        "speed": 2
+      }
+    },
+    "mender": {
+      "baseline": {
+        "1": 3,
+        "3": 3,
+        "5": 3
+      },
+      "corners": {
+        "damage": 3,
+        "floor": 2,
+        "health": 4,
+        "speed": 2
+      }
+    },
+    "ranger": {
+      "baseline": {
+        "1": 3,
+        "3": 3,
+        "5": 3
+      },
+      "corners": {
+        "damage": 3,
+        "floor": 2,
+        "health": 4,
+        "speed": 2
+      }
+    },
+    "striker": {
+      "baseline": {
+        "1": 3,
+        "3": 3,
+        "5": 3
+      },
+      "corners": {
+        "damage": 3,
+        "floor": 2,
+        "health": 4,
+        "speed": 2
+      }
+    },
+    "vanguard": {
+      "baseline": {
+        "1": 3,
+        "3": 3,
+        "5": 3
+      },
+      "corners": {
+        "damage": 3,
+        "floor": 2,
+        "health": 4,
+        "speed": 2
+      }
+    }
+  },
+  "clearTimes": null,
+  "heavy": 52,
+  "measuredMs": 332,
+  "random": {
+    "count": 200,
+    "hits": {
+      "2": 44,
+      "3": 156
+    },
+    "max": 3,
+    "min": 2
+  },
+  "window": [
+    2,
+    4
+  ]
+}

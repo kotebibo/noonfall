@@ -2,7 +2,9 @@ class_name PartyFrame
 extends Control
 ## One party member at the top left: the frame (hud_party_frame), the portrait's face in its
 ## look, the character's name and class, a health bar, and the slot colour. A fallen member is
-## greyed with the word FALLEN. Presentation only: filled from Delver views by the HUD.
+## greyed with the word FALLEN. Curse stacks show as a number in soul violet (Withered from 15
+## with its icon, T-073), and a heal flashes the frame green with the amount (T-075).
+## Presentation only: filled from Delver views by the HUD.
 
 const W := 96
 const H := 28
@@ -17,6 +19,9 @@ var _sub: String = ""
 var _hp_bar: HudBar
 var _alive: bool = true
 var _class_icon: Texture2D
+var _curses: int = 0
+var _healed: int = 0
+var _healed_at: float = -10.0
 
 
 func _ready() -> void:
@@ -54,6 +59,11 @@ static func fit(text: String, width: float) -> String:
 func refresh(d: Delver) -> void:
 	_hp_bar.set_value(d.hp, d.max_hp)
 	var sub := "LV %d %s" % [d.level, String(Content.class_def(d.class_id).get("name", d.class_id)).to_upper()]
+	if d.curses != _curses:
+		_curses = d.curses
+		queue_redraw()
+	if Time.get_ticks_msec() / 1000.0 - _healed_at < 1.2:
+		queue_redraw()
 	if d.alive() != _alive or sub != _sub:
 		_alive = d.alive()
 		_sub = sub
@@ -79,3 +89,22 @@ func _draw() -> void:
 	draw_string(f, Vector2(30, 14), sub, HORIZONTAL_ALIGNMENT_LEFT, W - 34, UiKit.FONT_SMALL_SIZE, UiKit.STEEL if _alive else UiKit.SIGNAL)
 	if is_local:
 		draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2(1, 1)), Color(UiKit.RIME, 0.5), false, 1.0)
+	if _curses > 0 and _alive:
+		var withered := _curses >= 15
+		var icon := UiKit.tex("icons/status_withered" if withered else "icons/status_curse")
+		if icon != null:
+			draw_texture_rect(icon, Rect2(W - 13, 1, 10, 10), false)
+		draw_string(f, Vector2(W - 24, 9), str(_curses), HORIZONTAL_ALIGNMENT_RIGHT, 10, UiKit.FONT_SMALL_SIZE,
+				UiKit.SIGNAL if withered else UiKit.SOUL_LIGHT)
+	var since := Time.get_ticks_msec() / 1000.0 - _healed_at
+	if since < 1.2:
+		var a := 1.0 - since / 1.2
+		draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2(1, 1)), Color(UiKit.VENOM, a), false, 1.0)
+		draw_string(f, Vector2(W - 30, 25), "+%d" % _healed, HORIZONTAL_ALIGNMENT_RIGHT, 26, UiKit.FONT_SMALL_SIZE, Color(UiKit.VENOM, a))
+
+
+## A heal landed on this member (the heal event): the frame flashes green with the amount.
+func healed(amount: int) -> void:
+	_healed = amount
+	_healed_at = Time.get_ticks_msec() / 1000.0
+	queue_redraw()

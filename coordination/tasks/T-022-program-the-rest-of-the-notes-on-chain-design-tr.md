@@ -2,7 +2,7 @@
 id: T-022
 title: "Program leftovers that survive the redesign: treasury, sim version on the pool, the way out, closing refunded pools"
 lane: chain
-status: review
+status: done
 owner: "Konstantine+claude (loan for Nutsa)"
 claimed: 2026-11-28 00:00 UTC
 touches: [programs/, server/src/chain/, server/test/chain/]
@@ -33,3 +33,4 @@ Still open from T-004: (1) Config.treasury and initialize(authority, treasury), 
   - **Final `Config` layout, 82 bytes** (discriminator included): discriminator 0..8, `authority` Pubkey 8, `bump` u8 40, `treasury` Pubkey 41, `last_pool_id` u64 73, `max_class` u8 81 (CR-003). `characters.rs::the_class_gate_opens_mender_and_caster_without_an_upgrade` reads every offset; `account_sizes` checks 82, `RiftPool` 230, `PartyEntry` 498, `Membership` 78.
   - Test pools are judged by `SIM_VERSION` 13 (main's).
   - Tests: `cargo test -p noonfall` 60 (1 unit, 14 characters, 5 deal, 6 descents, 7 entry, 1 items, 26 pools); with `--features core-asset` 69 (adds 4 core_asset and 5 items). Each build run at least twice.
+- 2026-11-28 02:59 UTC: Konstantine+claude (integration for Nutsa): on main with PR #26 (9d81ad0, via PR #32); CR-006 accepted in C6. Program tests 60 (69 with core-asset) pass on main; the server builders for it are on main with PR #27 (server 284/284).

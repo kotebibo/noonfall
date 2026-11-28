@@ -18,7 +18,9 @@
     "heavy_active": 3,
     "heavy_recovery": 24,
     "heavy_range": 32,
-    "weight": 5000
+    "weight": 5000,
+    "price": 0,
+    "carry": 0
   },
   "twin_blades": {
     "number": 2,
@@ -39,7 +41,9 @@
     "heavy_active": 3,
     "heavy_recovery": 16,
     "heavy_range": 26,
-    "weight": 2000
+    "weight": 2000,
+    "price": 0,
+    "carry": 0
   },
   "bow": {
     "number": 3,
@@ -61,7 +65,9 @@
     "heavy_active": 1,
     "heavy_recovery": 28,
     "heavy_range": 160,
-    "weight": 1000
+    "weight": 1000,
+    "price": 0,
+    "carry": 0
   },
   "spear": {
     "number": 4,
@@ -80,7 +86,9 @@
     "guard": 0,
     "heavy_shape": "line",
     "heavy_range": 56,
-    "weight": 3000
+    "weight": 3000,
+    "price": 0,
+    "carry": 0
   },
   "hammer": {
     "number": 5,
@@ -97,7 +105,9 @@
     "range": 30,
     "arc": 42,
     "guard": 0,
-    "weight": 5000
+    "weight": 5000,
+    "price": 0,
+    "carry": 0
   },
   "focus": {
     "number": 6,
@@ -119,14 +129,19 @@
     "heavy_windup": 16,
     "heavy_active": 1,
     "heavy_recovery": 28,
-    "heavy_range": 96
+    "heavy_range": 96,
+    "price": 0,
+    "carry": 0
   },
   "plain_clothes": {
     "number": 7,
     "name": "Plain clothes",
     "kind": "armour",
     "tier": 1,
-    "asset": 0
+    "asset": 0,
+    "price": 0,
+    "weight": 0,
+    "carry": 0
   },
   "torch": {
     "number": 8,
@@ -135,7 +150,11 @@
     "tier": 1,
     "asset": 0,
     "light": 96,
-    "weight": 500
+    "weight": 500,
+    "price": 300,
+    "carry": 2,
+    "sold": "stall",
+    "light_ticks": 30
   },
   "ration": {
     "number": 9,
@@ -144,7 +163,13 @@
     "tier": 1,
     "asset": 0,
     "satiety": 400,
-    "weight": 1000
+    "weight": 1000,
+    "price": 100,
+    "carry": 0,
+    "sold": "stall",
+    "use_ticks": 60,
+    "still": 1,
+    "breaks_on_damage": 1
   },
   "rimeseal_ring": {
     "number": 9311,
@@ -159,6 +184,157 @@
     "drawback": {
       "RES_FIRE": -10
     },
-    "life": 80
+    "life": 80,
+    "price": 0,
+    "weight": 0,
+    "carry": 0
+  },
+  "flare": {
+    "number": 10,
+    "name": "Flare",
+    "kind": "consumable",
+    "tier": 1,
+    "asset": 0,
+    "price": 200,
+    "weight": 300,
+    "carry": 3,
+    "sold": "stall",
+    "throw": 160,
+    "land": 15,
+    "light": 240,
+    "lasts": 600,
+    "lure": 320
+  },
+  "antidote": {
+    "number": 11,
+    "name": "Antidote",
+    "kind": "consumable",
+    "tier": 1,
+    "asset": 0,
+    "price": 300,
+    "weight": 200,
+    "carry": 5,
+    "sold": "stall",
+    "use_ticks": 30,
+    "still": 1,
+    "cures": [
+      "numb",
+      "poison",
+      "paralysis"
+    ],
+    "lighten": "heavy_poison"
+  },
+  "bandage": {
+    "number": 12,
+    "name": "Bandage",
+    "kind": "consumable",
+    "tier": 1,
+    "asset": 0,
+    "price": 150,
+    "weight": 100,
+    "carry": 5,
+    "sold": "stall",
+    "use_ticks": 45,
+    "still": 1,
+    "cures": [
+      "bleeding"
+    ]
+  },
+  "portal_compass": {
+    "number": 13,
+    "name": "Portal Compass",
+    "kind": "tool",
+    "tier": 1,
+    "asset": 0,
+    "price": 400,
+    "weight": 200,
+    "carry": 1,
+    "sold": "stall"
+  },
+  "small_draught": {
+    "number": 14,
+    "name": "Small Draught",
+    "kind": "draught",
+    "tier": 1,
+    "asset": 0,
+    "price": 800,
+    "weight": 300,
+    "carry": 6,
+    "limit": "draught",
+    "sold": "stall",
+    "stagger": 30,
+    "stagger_floor": 24,
+    "heal": 45
+  },
+  "medium_draught": {
+    "number": 15,
+    "name": "Medium Draught",
+    "kind": "draught",
+    "tier": 1,
+    "asset": 0,
+    "price": 5000,
+    "weight": 300,
+    "carry": 6,
+    "limit": "draught",
+    "sold": "stall",
+    "stagger": 40,
+    "stagger_floor": 32,
+    "heal": 70
+  },
+  "great_draught": {
+    "number": 16,
+    "name": "Great Draught",
+    "kind": "draught",
+    "tier": 1,
+    "asset": 0,
+    "price": 30000,
+    "weight": 300,
+    "carry": 6,
+    "limit": "draught",
+    "sold": "stall",
+    "stagger": 50,
+    "stagger_floor": 40,
+    "heal": 90,
+    "cures": [
+      "bleeding"
+    ]
+  },
+  "grand_draught": {
+    "number": 17,
+    "name": "Grand Draught",
+    "kind": "draught",
+    "tier": 1,
+    "asset": 0,
+    "price": 120000,
+    "weight": 300,
+    "carry": 6,
+    "limit": "draught",
+    "sold": "stall",
+    "stagger": 60,
+    "stagger_floor": 48,
+    "heal": 200,
+    "cures": [
+      "bleeding",
+      "poison",
+      "heavy_poison"
+    ]
+  },
+  "soul_draught": {
+    "number": 18,
+    "name": "Soul Draught",
+    "kind": "draught",
+    "tier": 1,
+    "asset": 0,
+    "price": 1500,
+    "weight": 300,
+    "carry": 6,
+    "limit": "draught",
+    "sold": "stall",
+    "stagger": 30,
+    "stagger_floor": 24,
+    "soul": 20,
+    "cures": [
+      "lethargy"
+    ]
   }
 }

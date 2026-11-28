@@ -17,6 +17,7 @@ const FLOORS := 10
 const BAR_PLACES := 6
 const ESSENCE_KEYS: Array[String] = ["colour", "grade", "id", "slot"]
 const ITEM_KEYS: Array[String] = ["count", "id"]
+const ITEM_OPTIONAL: Array[String] = ["button"]   # C9 M3; T-084 and later tasks add the rest
 const ELEMENTS: Array[String] = ["fire", "cold", "lightning", "earth", "poison", "holy", "dark"]
 const ZONES: Array[String] = ["north", "east", "south", "west"]
 const COLOURS: Array[String] = [
@@ -172,15 +173,24 @@ static func _check_essences(value: Variant) -> String:
 static func _check_items(value: Variant) -> String:
 	if not value is Array:
 		return "items is not an array"
+	var buttons := {}
 	for i: Variant in value:
 		if not i is Dictionary:
 			return "an item is not an object"
 		var entry: Dictionary = i
-		var why := _exact_keys(entry, ITEM_KEYS, "item")
+		var why := _exact_keys(entry, ITEM_KEYS, "item", ITEM_OPTIONAL)
 		if not why.is_empty():
 			return why
 		if not entry["id"] is String or not entry["count"] is int or int(entry["count"]) < 1:
 			return "an item has a field of the wrong type"
 		if Content.item(entry["id"]).is_empty():
 			return "unknown item " + String(entry["id"])
+		if entry.has("button"):
+			# C9 M3: a button holds a consumable (a draught or another), one entry a button.
+			var kind := String(Content.item(entry["id"]).get("kind", ""))
+			if not entry["button"] is int or not [1, 2].has(int(entry["button"])) or not ["consumable", "draught"].has(kind):
+				return "button is 1 or 2, on a consumable"
+			if buttons.has(int(entry["button"])):
+				return "two items on one button"
+			buttons[int(entry["button"])] = true
 	return ""
