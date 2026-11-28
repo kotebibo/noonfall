@@ -2,9 +2,9 @@
 id: T-127
 title: "Writs and the lord calendar: GET /api/lords, the writ for a room's Bell, the lord_wake stamp with its writ byte, poaching, and trophies held for the verdict"
 lane: net
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude (loan for Alex)"
+claimed: 2026-11-28 18:22 UTC
 touches: [server/src/city/, server/src/net/relay.ts, server/src/net/rooms.ts, server/test/city/, server/test/net/]
 depends: [T-112, T-059, T-091]
 ---
