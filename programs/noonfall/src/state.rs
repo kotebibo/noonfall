@@ -3,13 +3,22 @@ use anchor_lang::prelude::*;
 use crate::{constants::*, error::NoonfallError};
 
 /// Who may open pools, co-sign entries, post verified clears and settle: the Noonfall server.
+/// Also the update authority of every Core asset and the holder of their permanent delegates.
 #[account]
 #[derive(InitSpace)]
 pub struct Config {
     pub authority: Pubkey,
     pub bump: u8,
-    /// The highest class `choose_class` accepts (C6, CR-003): 3 from `initialize`, raised to
-    /// `MAX_CLASS` by `set_max_class`. Appended after `bump` so the offsets above stay.
+    /// 41: receives the rake. A key that signs nothing here, so a leaked server key does not
+    /// also hold the revenue (Program Accounts note). Appended after `bump` so the offsets
+    /// above stay (CR-006).
+    pub treasury: Pubkey,
+    /// 73: the highest pool id opened so far. `create_pool` takes only a higher one, so the id
+    /// of a refunded pool, whose account `close_pool` closes, can never open again over its old
+    /// `PartyEntry` and `Membership` accounts (CR-006).
+    pub last_pool_id: u64,
+    /// 81: the highest class `choose_class` accepts (C6, CR-003): 3 from `initialize`, raised
+    /// to `MAX_CLASS` by `set_max_class`. 82 bytes in all with the discriminator.
     pub max_class: u8,
 }
 
@@ -67,6 +76,13 @@ pub struct RiftPool {
     pub results_hash: [u8; 32],
     pub closed: bool,
     pub bump: u8,
+    /// The simulation version that judges every party of this pool (`Sim.SIM_VERSION`, the u16
+    /// of the log header, C3), fixed when the pool opens. Appended after `bump`.
+    pub sim_version: u16,
+    /// Set by the first payout sent by someone other than the authority, which is allowed only
+    /// WAY_OUT_SECONDS after the closing time and before any prize: from then on the pool is a
+    /// refunded pool, every stake goes back and no rake is taken.
+    pub way_out: bool,
 }
 
 impl RiftPool {
@@ -90,11 +106,18 @@ impl RiftPool {
     }
 
     /// A refunded pool gives every stake back and takes no rake. The program decides this from its
-    /// own counters: too few complete parties, or no clear at all. Once entries have stopped
-    /// `full_parties` is final, and once payouts begin no clear can be posted, so the answer
-    /// cannot change between the first payout and the close.
+    /// own counters: too few complete parties, or no clear at all, or the way out taken. Once
+    /// entries have stopped `full_parties` is final, and once payouts begin no clear can be
+    /// posted, so the answer cannot change between the first payout and the close. The way out
+    /// is the one exception, and it opens only while every payout so far was a refund, so it can
+    /// only turn a pool whose payouts were all stakes given back into a refunded pool.
     pub fn is_refund(&self) -> bool {
-        self.full_parties < self.min_parties as u32 || self.clears_posted == 0
+        self.full_parties < self.min_parties as u32 || self.clears_posted == 0 || self.way_out
+    }
+
+    /// True while nothing but stakes given back has left the pool: no prize has been paid.
+    pub fn no_prize_paid(&self) -> bool {
+        self.paid_lamports == self.refunded_lamports
     }
 
     /// What one complete party has staked: party size × entry.
@@ -262,6 +285,7 @@ pub struct PoolCreated {
     pub rake_bps: u16,
     pub min_parties: u8,
     pub seed_commitment: [u8; 32],
+    pub sim_version: u16,
 }
 
 #[event]

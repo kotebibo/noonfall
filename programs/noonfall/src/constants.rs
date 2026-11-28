@@ -48,6 +48,10 @@ pub const MAX_ATTEMPTS: u8 = 3;
 /// closing time is verified after it), and never once payouts have begun. 600 s on devnet.
 pub const CLEAR_WINDOW_SECONDS: i64 = 600;
 
+/// The way out if the server disappears: this long after the closing time anyone may send
+/// `pay_out`, for stakes given back only (a week, the first design's figure).
+pub const WAY_OUT_SECONDS: i64 = 604_800;
+
 // ------------------------------------------------------------------------------------------------
 // Characters (contracts C6 and C10). Bands are indexed from band I: `BAND_ENTRY_LEVEL[band - 1]`.
 
@@ -105,6 +109,18 @@ pub const MAX_COLOUR: u8 = 13;
 pub const MAX_MONSTER: u16 = 511;
 /// Item assets do not ship yet: `record_descent` refuses any item (`ItemsNotEnabled`).
 pub const ITEMS_ENABLED: bool = false;
+
+/// The origin of the Core asset's `uri` (C6, C10): `<origin>/api/characters/`, the server's
+/// character routes (C5). One per deploy, so it is fixed at build time: set
+/// `NOONFALL_METADATA_BASE` when building for a cluster; unset, it is the local server.
+pub const METADATA_BASE: &str = match option_env!("NOONFALL_METADATA_BASE") {
+    Some(base) => base,
+    None => "http://localhost:8787/api/characters/",
+};
+/// The rest of the `uri` after the asset address: the C5 metadata route.
+pub const METADATA_FILE: &str = "/metadata.json";
+/// The Core asset's name until `choose_class` sets the chosen one (C10).
+pub const UNREVEALED_NAME: &str = "Unrevealed delver";
 
 /// The 37 sub-stats in C10 index order; `Character::stats` has room for 48.
 pub const STAT_COUNT: usize = 37;

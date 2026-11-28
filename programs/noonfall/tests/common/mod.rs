@@ -31,6 +31,10 @@ pub const RAKE_BPS: u16 = 1_000; // 10%
 pub const SEED: [u8; 32] = [7; 32];
 pub const RESULTS: [u8; 32] = [9; 32];
 pub const OPEN_FOR: i64 = 3_600;
+/// The simulation version the test pools are judged by.
+pub const SIM_VERSION: u16 = 13;
+/// Anchor's own error for an account that does not exist (a refunded pool, once closed).
+pub const ACCOUNT_NOT_INITIALIZED: u32 = 3012;
 /// Anchor's own error for an account that should have signed and did not.
 pub const ACCOUNT_NOT_SIGNER: u32 = 3010;
 /// Anchor's own error for an account whose address is not the PDA of its seeds.
@@ -47,8 +51,10 @@ pub struct World {
     pub svm: LiteSVM,
     pub authority: Keypair,
     /// Pays the fees of the authority's transactions, so the authority's balance moves only by
-    /// rent and the rake and a test can check the rake to the lamport.
+    /// rent and a test can check it to the lamport.
     pub fees: Keypair,
+    /// Config's treasury: it receives the rake and nothing else, and never signs.
+    pub treasury: Pubkey,
     pub config: Pubkey,
     /// Compute units used by the last transaction that succeeded.
     pub last_units: u64,
@@ -124,20 +130,48 @@ pub fn split(total: u64, members: usize) -> Vec<u64> {
     shares
 }
 
+/// The program as `anchor build --arch v0` left it.
+pub const PROGRAM_SO: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/deploy/noonfall.so"));
+/// Metaplex Core as deployed on mainnet, dumped with
+/// `solana program dump -u m CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d tests/fixtures/mpl_core.so`.
+#[cfg(feature = "core-asset")]
+pub const MPL_CORE_SO: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/mpl_core.so"));
+
+/// The tests and the built program must agree on the `core-asset` feature, or every roll fails
+/// on its accounts. `anchor build` writes the IDL of the same build beside the program, and only
+/// a build with the feature names Core's program among `roll_character`'s accounts.
+fn check_build_features() {
+    let idl = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/idl/noonfall.json"))
+        .expect("target/idl/noonfall.json: run anchor build first");
+    let built_with_core = idl.contains("\"core_program\"");
+    let tests_with_core = cfg!(feature = "core-asset");
+    let build = if tests_with_core { "anchor build --arch v0 -- --features core-asset" } else { "anchor build --arch v0" };
+    assert_eq!(
+        built_with_core,
+        tests_with_core,
+        "the program was built {} the core-asset feature and the tests {}: run `{build}` first",
+        if built_with_core { "with" } else { "without" },
+        if tests_with_core { "use it" } else { "do not" },
+    );
+}
+
 impl World {
     pub fn new() -> Self {
+        check_build_features();
         let mut svm = LiteSVM::new();
-        let bytes = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/deploy/noonfall.so"));
-        svm.add_program(noonfall::id(), bytes).unwrap();
+        svm.add_program(noonfall::id(), PROGRAM_SO).unwrap();
+        #[cfg(feature = "core-asset")]
+        svm.add_program(mpl_core::ID, MPL_CORE_SO).unwrap();
         let authority = Keypair::new();
         let fees = Keypair::new();
         svm.airdrop(&authority.pubkey(), 10_000_000_000).unwrap();
         svm.airdrop(&fees.pubkey(), 10_000_000_000).unwrap();
         let config = pda(&[CONFIG_SEED]);
-        let mut w = World { svm, authority, fees, config, last_units: 0, next_descent: 1 };
+        let treasury = Pubkey::new_unique();
+        let mut w = World { svm, authority, fees, treasury, config, last_units: 0, next_descent: 1 };
         let init = Instruction::new_with_bytes(
             noonfall::id(),
-            &ix::Initialize { authority: w.authority.pubkey() }.data(),
+            &ix::Initialize { authority: w.authority.pubkey(), treasury }.data(),
             noonfall::accounts::Initialize { payer: w.authority.pubkey(), config, system_program: system_program::ID }
                 .to_account_metas(None),
         );
@@ -236,10 +270,24 @@ impl World {
     pub fn authority_lamports(&self) -> u64 {
         self.lamports(&self.authority.pubkey())
     }
+    pub fn treasury_lamports(&self) -> u64 {
+        self.lamports(&self.treasury)
+    }
+    pub fn pool_rent(&self) -> u64 {
+        self.svm.minimum_balance_for_rent_exemption(8 + RiftPool::INIT_SPACE)
+    }
+    /// Does the account exist (a refunded pool's is closed at the close)?
+    pub fn exists(&self, key: &Pubkey) -> bool {
+        self.svm.get_account(key).is_some_and(|a| a.lamports > 0)
+    }
 
-    /// The lamports in the pool account above its rent: the stakes it still holds.
+    /// The lamports in the pool account above its rent: the stakes it still holds (0 once a
+    /// refunded pool's account is closed).
     pub fn held(&self, pool_id: u64) -> u64 {
-        self.lamports(&pool_pda(pool_id)) - self.svm.minimum_balance_for_rent_exemption(8 + RiftPool::INIT_SPACE)
+        if !self.exists(&pool_pda(pool_id)) {
+            return 0;
+        }
+        self.lamports(&pool_pda(pool_id)) - self.pool_rent()
     }
 
     pub fn wallet(&mut self) -> Keypair {
@@ -262,6 +310,7 @@ impl World {
             rake_bps: RAKE_BPS,
             min_parties,
             seed_commitment: commitment(&SEED),
+            sim_version: SIM_VERSION,
         }
     }
 
@@ -366,6 +415,32 @@ impl World {
         members
     }
 
+    /// A wallet with a level-2 character made the quick way: rolled for real, then written alive
+    /// at level 2 (`forge`). For tests about money, where hundreds of members are seated; the
+    /// character instructions themselves are tested on accounts they wrote.
+    pub fn member_quick(&mut self) -> Keypair {
+        let k = self.wallet();
+        let asset = self.roll(&k).unwrap();
+        self.forge(&asset, |c| {
+            c.state = STATE_ALIVE;
+            c.class = 1;
+            c.level = 2;
+            c.xp = XP_FOR_LEVEL[1];
+            c.training_unspent = TRAINING_BP_PER_LEVEL;
+        });
+        k
+    }
+
+    /// `seat_party` with `member_quick` members.
+    pub fn seat_party_quick(&mut self, pool_id: u64, party_id: u64, size: usize) -> Vec<Keypair> {
+        let members: Vec<Keypair> = (0..size).map(|_| self.member_quick()).collect();
+        self.enter(pool_id, party_id, &members[0]).unwrap();
+        for member in &members[1..] {
+            self.join(pool_id, party_id, member).unwrap();
+        }
+        members
+    }
+
     pub fn post_clear_as(&mut self, signer: &Keypair, pool_id: u64, party_id: u64, clear: ClearParams) -> Sent {
         let i = Instruction::new_with_bytes(
             noonfall::id(),
@@ -400,7 +475,7 @@ impl World {
             noonfall::id(),
             &ix::PayOut { amount }.data(),
             noonfall::accounts::PayOut {
-                authority: signer.pubkey(),
+                signer: signer.pubkey(),
                 config: self.config,
                 pool: pool_pda(pool_id),
                 party: party_pda(pool_id, party_id),
@@ -427,8 +502,13 @@ impl World {
         let i = Instruction::new_with_bytes(
             noonfall::id(),
             &ix::ClosePool { results_hash: RESULTS, seed, refund }.data(),
-            noonfall::accounts::ClosePool { authority: signer.pubkey(), config: self.config, pool: pool_pda(pool_id) }
-                .to_account_metas(None),
+            noonfall::accounts::ClosePool {
+                authority: signer.pubkey(),
+                config: self.config,
+                pool: pool_pda(pool_id),
+                treasury: self.treasury,
+            }
+            .to_account_metas(None),
         );
         self.send_as(i, signer)
     }
@@ -438,11 +518,15 @@ impl World {
         self.close_as(&authority, pool_id, SEED, refund)
     }
 
-    /// Closes a pool and returns what the authority gained by it, to the lamport.
+    /// Closes a pool and returns what the treasury gained by it, to the lamport: the rake. The
+    /// authority gains nothing from a paid pool, and the pool's rent back from a refunded one.
     pub fn close_and_count(&mut self, pool_id: u64, refund: bool) -> u64 {
-        let before = self.authority_lamports();
+        let (treasury, authority, rent) = (self.treasury_lamports(), self.authority_lamports(), self.pool_rent());
         self.close(pool_id, refund).unwrap();
-        self.authority_lamports() - before
+        let back = if refund { rent } else { 0 };
+        assert_eq!(self.authority_lamports() - authority, back, "the authority gains only a refunded pool's rent");
+        assert_eq!(self.exists(&pool_pda(pool_id)), !refund, "a refunded pool's account is closed, a paid one stays");
+        self.treasury_lamports() - treasury
     }
 
     // --------------------------------------------------------------------------------------------
@@ -469,6 +553,8 @@ impl World {
                 wallet_record: wallet_pda(owner),
                 asset,
                 character: character_pda(&asset),
+                #[cfg(feature = "core-asset")]
+                core_program: mpl_core::ID,
                 system_program: system_program::ID,
             }
             .to_account_metas(None),
@@ -535,8 +621,18 @@ impl World {
         Instruction::new_with_bytes(
             noonfall::id(),
             &ix::ChooseClass { class, name, look }.data(),
-            noonfall::accounts::ChooseClass { owner: *owner, character: character_pda(asset), config: self.config }
-                .to_account_metas(None),
+            noonfall::accounts::ChooseClass {
+                owner: *owner,
+                character: character_pda(asset),
+                config: self.config,
+                #[cfg(feature = "core-asset")]
+                asset: *asset,
+                #[cfg(feature = "core-asset")]
+                core_program: mpl_core::ID,
+                #[cfg(feature = "core-asset")]
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
         )
     }
 

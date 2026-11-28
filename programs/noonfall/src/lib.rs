@@ -1,4 +1,6 @@
 pub mod constants;
+#[cfg(feature = "core-asset")]
+pub mod core_asset;
 pub mod deal;
 pub mod error;
 pub mod instructions;
@@ -24,9 +26,10 @@ declare_id!("7em2fD2i3AXCf7Ed3tPe4iKnNi8HvFgfKL6T4ZgyjJ46");
 pub mod noonfall {
     use super::*;
 
-    /// One-time setup: records the server key that may open pools and post results.
-    pub fn initialize(ctx: Context<Initialize>, authority: Pubkey) -> Result<()> {
-        instructions::initialize::handle_initialize(ctx, authority)
+    /// One-time setup: records the server key that may open pools and post results, and the
+    /// treasury that receives the rake.
+    pub fn initialize(ctx: Context<Initialize>, authority: Pubkey, treasury: Pubkey) -> Result<()> {
+        instructions::initialize::handle_initialize(ctx, authority, treasury)
     }
 
     /// Opens a pool for one sealed rift, with the commitment (SHA-256) of its layout seed.
@@ -49,13 +52,15 @@ pub mod noonfall {
         instructions::post_clear::handle_post_clear(ctx, clear)
     }
 
-    /// Pays one member (a share of a prize, or a stake back) after entries have stopped.
+    /// Pays one member (a share of a prize, or a stake back) after entries have stopped. Anyone
+    /// may give stakes back from a week after the closing time (the way out).
     pub fn pay_out(ctx: Context<PayOut>, amount: u64) -> Result<()> {
         instructions::pay_out::handle_pay_out(ctx, amount)
     }
 
-    /// Reveals the seed and closes the pool. Fails unless paid + rake equals the stakes, and
-    /// unless `refund` is what the program derives from its own counters.
+    /// Reveals the seed and closes the pool, the rake to the treasury. Fails unless paid + rake
+    /// equals the stakes, and unless `refund` is what the program derives from its own counters.
+    /// A refunded pool's account is closed.
     pub fn close_pool(ctx: Context<ClosePool>, results_hash: [u8; 32], seed: [u8; 32], refund: bool) -> Result<()> {
         instructions::close_pool::handle_close_pool(ctx, results_hash, seed, refund)
     }
