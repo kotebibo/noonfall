@@ -89,6 +89,12 @@ var dark_extra: int = 0          # ticks the dark rule added to the wind-up unde
 var owner: int = -1              # a summoned monster's summoner (its entity id), or -1
 var burrowed: bool = false       # a Shale Wyrm underground: unseen and undamageable
 var burrow_ticks: int = 0
+var order: String = ""           # an Ossuary Knight's order (monsters.json orders), drawn at its spawn
+var hp_log: Array[int] = []      # health_rewind: its health every `every` ticks, newest last
+var rewound: bool = false        # health_rewind spent (once per life)
+var acid_ready: int = 0          # acid_splash: no splash before this tick
+var ward_ready: int = 0          # the grey order's ward: the next hit after this tick is cut
+var acid_from: Array[int] = []   # per slot: no Acid Blood back to that slot's attacker before this tick
 var chest: int = -1              # a Mimic's chest (its entity id), or -1
 var mend_stop: int = 0           # Grave Mending is stopped until this tick (a holy hit)
 var sealed_ticks: int = 0        # №9311 Rimeseal Ring: only light and heavy attacks while above 0
@@ -371,6 +377,15 @@ func write_state(w: StateWriter) -> void:
 	w.b(burrowed)
 	w.i(burrow_ticks)
 	w.i(chest)
+	w.i(["", "red", "white", "grey"].find(order))
+	w.i(hp_log.size())
+	for v in hp_log:
+		w.i(v)
+	w.b(rewound)
+	w.i(acid_ready)
+	w.i(ward_ready)
+	for v in acid_from:
+		w.i(v)
 	w.i(mend_stop)
 	w.i(sealed_ticks)
 	w.b(minion)

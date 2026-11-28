@@ -186,6 +186,10 @@ var wear_start: Dictionary = {}  # sheet index -> durability at the start (C11 w
 var _relics: Dictionary = {}     # effect -> the worn relic's entry, faded, none broken (recompute)
 var open_chest: int = -1         # the chest being opened (its entity id), or -1
 var open_ticks: int = 0          # Interact held still on it so far
+var gear_log: Array[Dictionary] = []   # Rewind (Hollow Mail Essence): {wears, relic_cd} every 300 ticks, the last 4
+var leech_ticks: int = 0         # Leech Strike left
+var leech_left: int = 0          # its healing left this cast
+var ward_until: int = 0          # Bone Ward: the next hit before this tick is cut by 30%
 var forsworn: int = 0            # the Forsworn Curse's stacks (Rift - Sanguine Bastion), 0 to 15
 var fonts_drunk: int = 0         # bit k: the rift's k-th font served this delver
 var font_ticks: int = 0          # Interact held still at a font
@@ -719,6 +723,10 @@ func write_state(w: StateWriter) -> void:
 	w.i(key_ticks)
 	w.i(stele_ticks)
 	w.i(forsworn)
+	w.i(gear_log.size())
+	w.i(leech_ticks)
+	w.i(leech_left)
+	w.i(ward_until)
 	w.i(fonts_drunk)
 	w.i(font_ticks)
 	w.i(marks_run.size())
