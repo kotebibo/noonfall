@@ -138,7 +138,7 @@ func _mute_music() -> void:
 ## The offline mock's labels are for the team, not for a trailer.
 func _hide_mock(n: Node) -> void:
 	for c in n.get_children():
-		if c is Label and (c as Label).visible and String((c as Label).text).contains("MOCK"):
+		if c is Label and (c as Label).visible and (String((c as Label).text).contains("MOCK") or String((c as Label).text).contains("NOT ON CHAIN")):
 			(c as Label).visible = false
 		_hide_mock(c)
 
@@ -152,12 +152,37 @@ func _play() -> void:
 	for i in 6:
 		await get_tree().process_frame
 	mark("start")
-	match take:
-		"title": await _title()
+	# Several takes in one run, comma-separated: each starts from a clean screen.
+	var takes := take.split(",")
+	for i in takes.size():
+		if i > 0:
+			await _reset()
+		mark("take:" + takes[i])
+		await _one(takes[i])
+		mark("take_end:" + takes[i])
+	mark("end")
+	await wait(0.2)
+	Sound.silence()
+	await get_tree().process_frame
+	get_tree().quit(0)
+
+
+func _one(name: String) -> void:
+	match name:
+		"title":
+			_fixture("trained")
+			main.call("_show_title")
+			await _title()
 		"noonfall": await _noonfall()
-		"roll": await _roll()
-		"epitaph": await _epitaph()
-		"city": await _city()
+		"roll":
+			_fixture("none")
+			await _roll()
+		"epitaph":
+			_fixture("dead")
+			await _epitaph()
+		"city":
+			_fixture("trained")
+			await _city()
 		"monsters": await _monsters()
 		"bosses": await _bosses()
 		"floor1": await _floor1()
@@ -165,12 +190,30 @@ func _play() -> void:
 		"hoarfang": await _hoarfang()
 		"floor2": await _floor2()
 		_:
-			push_warning("demo: no take named %s" % take)
-	mark("end")
-	await wait(0.2)
-	Sound.silence()
-	await get_tree().process_frame
-	get_tree().quit(0)
+			push_warning("demo: no take named %s" % name)
+
+
+## The offline mock's canned character for a screen take (none, dead, trained...).
+func _fixture(spec: String) -> void:
+	if Characters.mock != null:
+		Characters.mock.fixture(spec)
+
+
+## Between takes: no run, no screen, no stage, the cursor away and the clock at its own rate.
+func _reset() -> void:
+	Engine.physics_ticks_per_second = 30
+	Engine.max_physics_steps_per_frame = 8
+	show_cursor(false)
+	_down = false
+	main.call("_end_run")
+	main.call("_clear_screen")
+	if _stage != null:
+		_stage.queue_free()
+		_stage = null
+	_anims.clear()
+	_telegraphs.clear()
+	for i in 3:
+		await get_tree().process_frame
 
 
 # ---------------------------------------------------------------- cursor and events
@@ -408,7 +451,7 @@ func log_events(driver: RunDriver, types: Array[String]) -> void:
 	driver.ticked.connect(func(s: Sim) -> void:
 		for e: Dictionary in s.events:
 			var type := String(e.get("type", ""))
-			if types.is_empty() or types.has(type):
+			if (types.is_empty() and not type in ["hit", "projectile", "telegraph", "status"]) or types.has(type):
 				print("DEMO EVENT %d tick=%d %s %s" % [Engine.get_frames_drawn(), s.tick, type, JSON.stringify(e).left(160)]))
 
 
@@ -425,7 +468,7 @@ func _title() -> void:
 	await wait(0.5)
 	await move("FLOOR 1 WITH A PARTY", 0.3)
 	await wait(0.4)
-	await move("TRAINING YARD, PARTY", 0.3)
+	await move("TRAINING YARD", 0.3)
 	await wait(0.35)
 	await move("DUNMARROW, BETWEEN", 0.3)
 	await wait(0.6)
@@ -591,15 +634,46 @@ func _floor1() -> void:
 	await wait(float(_arg("--live", "30")))
 
 
-## The rift on Floor 1: the quake, the mouth opening, the party channelling into it and the
-## Rimehollow beyond; fast-forwarded to a tick given by --ff.
+## The rift on Floor 1: the quake, the camera on the mouth as it opens, the party running to it,
+## channelling into it and the Rimehollow beyond. Long walks are fast-forwarded (cut from the clip).
 func _rift() -> void:
-	TourPilot.direct = _args.has("--direct")
-	var driver := start_bell(int(_arg("--offset", "0")), 1, true, party_sheets())
+	TourPilot.direct = not _args.has("--no-direct")
+	var driver := start_bell(int(_arg("--offset", "0")), 1, true, party_sheets(5, int(_arg("--bon", "0"))))
 	log_events(driver, [])
-	await fast_forward(driver, int(_arg("--ff", "0")))
-	mark("live")
-	await wait(float(_arg("--live", "30")))
+	var world := find_class("WorldView") as WorldView
+	var opening: Dictionary = driver.sim.opening
+	if opening.is_empty():
+		push_warning("demo: this seed has no rift on Floor 1")
+		return
+	var quake := int(opening["quake"]) - driver.sim.bell_offset
+	var mouth := Vector2(float(opening["x"]), float(opening["y"]))
+	await fast_forward(driver, quake - 75)
+	mark("live:quake_soon")
+	await until_tick(driver, quake + 45)
+	mark("mouth_camera")
+	world.focus_override = mouth
+	await until_tick(driver, quake + 90 + 150)
+	world.focus_override = Vector2.INF
+	mark("party_running")
+	await wait(2.0)
+	# the long run to the mouth, fast
+	await fast_until(driver, func(s: Sim) -> bool:
+		return s.delvers[0].alive() == false or Vector2(float(s.delvers[0].x >> 16), float(s.delvers[0].y >> 16)).distance_to(mouth) < 150.0)
+	mark("live:near_mouth")
+	await until(func() -> bool: return driver.sim == null or driver.sim.rift_now != 0 or driver.sim.is_over(), 40.0)
+	mark("entered_rift")
+	await wait(float(_arg("--live", "12")))
+
+
+## Fast-forwards until `done` answers true of the Sim (or it ends), then back to 30 ticks a second.
+func fast_until(driver: RunDriver, done: Callable, speed: int = 24, limit_ticks: int = 20000) -> void:
+	var start := driver.sim.tick
+	Engine.max_physics_steps_per_frame = 64
+	Engine.physics_ticks_per_second = 30 * speed
+	while driver.sim != null and not driver.sim.is_over() and not bool(done.call(driver.sim)) and driver.sim.tick - start < limit_ticks:
+		await get_tree().process_frame
+	Engine.physics_ticks_per_second = 30
+	Engine.max_physics_steps_per_frame = 8
 
 
 ## Hoarfang's hall (the Rimehollow staged with its arena first, as the world preview does): the
