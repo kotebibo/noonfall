@@ -256,6 +256,19 @@
    },
    "prefix": "halrec"
   },
+  "the_foreman": {
+   "fight": "warden",
+   "moves": {
+    "blackdamp": "foreman_blackdamp",
+    "cave_in": "foreman_cave_in",
+    "death": "foreman_death",
+    "firedamp": "foreman_firedamp",
+    "pick_swing": "foreman_pick_swing",
+    "roar": "foreman_roar",
+    "shift_change": "foreman_shift_change"
+   },
+   "prefix": "foreman"
+  },
   "veyran": {
    "fight": "warden",
    "moves": {
@@ -371,6 +384,13 @@
    "sound": "guard_block",
    "twin": "the blocked spark and the word"
   },
+  "boss_state": {
+   "at": "monster",
+   "db": -6,
+   "placeholder": "T-135",
+   "sound": "enrage",
+   "twin": "'exposed' or 'hallowed' over the warden for its ticks"
+  },
   "brazier_lit": {
    "at": "xy",
    "db": -6,
@@ -416,6 +436,13 @@
    "sound": null,
    "twin": null,
    "why": "for the relay (game/net sends the C4 claim)"
+  },
+  "cloud": {
+   "at": "xy",
+   "db": -8,
+   "placeholder": "T-135",
+   "sound": "quake_rumble",
+   "twin": "the damp cloud's edge for its ticks"
   },
   "cold": {
    "sound": null,
@@ -504,6 +531,13 @@
    "sound": "quake_rumble",
    "twin": "dust where it comes up, and '!'"
   },
+  "firedamp": {
+   "at": "monster",
+   "db": -2,
+   "placeholder": "T-135",
+   "sound": "foreman_firedamp",
+   "twin": "the Foreman's firedamp burst"
+  },
   "first_kill": {
    "at": "flat",
    "sound": "first_kill",
@@ -566,6 +600,13 @@
    "sound": "goblin_hornblower_alert",
    "twin": "the HUD's toast: a pack gathers in that zone"
   },
+  "hum": {
+   "at": "xy",
+   "db": -8,
+   "placeholder": "T-135",
+   "sound": "rift_channel",
+   "twin": "the lodestone's ripple toward its pull"
+  },
   "hunger": {
    "at": "slot",
    "db": -6,
@@ -595,6 +636,14 @@
    "placeholder": "T-136",
    "sound": "rift_channel",
    "twin": "the lordstone's glow at the anchor, and 'keyed'"
+  },
+  "lamp": {
+   "at": "slot",
+   "code": "what: lit, out, open, shut or filled",
+   "db": -8,
+   "placeholder": "T-135",
+   "sound": "essence_orb_appear",
+   "twin": "the lamp's flame on its bearer, and its oil on the HUD"
   },
   "lasting_mark": {
    "at": "slot",
@@ -762,6 +811,20 @@
    "at": "monster",
    "sound": "voice:alert",
    "twin": "the body getting up, and 'risen'"
+  },
+  "rite": {
+   "at": "slot",
+   "db": -4,
+   "placeholder": "T-135",
+   "sound": "level_up",
+   "twin": "the rite's sigil over the delver"
+  },
+  "rite_refused": {
+   "at": "slot",
+   "db": -6,
+   "placeholder": "T-135",
+   "sound": "ui_error",
+   "twin": "the reason over the rite's altar"
   },
   "roam_join": {
    "sound": null,

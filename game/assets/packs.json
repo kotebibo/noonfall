@@ -39,27 +39,6 @@
     "res://assets/sprites/fx/world_noonfall_close.png"
    ]
   },
-  "boss_ferrun": {
-   "bytes": 188716,
-   "files": [
-    "res://assets/sprites/boss/ferrun_death.png",
-    "res://assets/sprites/boss/ferrun_forge_brand.png",
-    "res://assets/sprites/boss/ferrun_hammer.png",
-    "res://assets/sprites/boss/ferrun_idle.png",
-    "res://assets/sprites/boss/ferrun_leap.png",
-    "res://assets/sprites/boss/ferrun_lodestar.png",
-    "res://assets/sprites/boss/ferrun_stagger.png",
-    "res://assets/sprites/boss/ferrun_verdict.png",
-    "res://assets/sprites/boss/ferrun_volley.png",
-    "res://assets/sprites/boss/ferrun_walk.png",
-    "res://assets/sprites/fx/ferrun_forge_brand.png",
-    "res://assets/sprites/fx/ferrun_hammer.png",
-    "res://assets/sprites/fx/ferrun_lodestar.png",
-    "res://assets/sprites/fx/ferrun_rivet.png",
-    "res://assets/sprites/fx/ferrun_rivet_impact.png",
-    "res://assets/sprites/fx/ferrun_verdict.png"
-   ]
-  },
   "boss_foreman": {
    "bytes": 150519,
    "files": [
@@ -383,11 +362,9 @@
    ]
   },
   "fam_beasts": {
-   "bytes": 97200,
+   "bytes": 70230,
    "files": [
     "res://assets/sprites/fx/manticore_tail_spike.png",
-    "res://assets/sprites/fx/melee_gore.png",
-    "res://assets/sprites/fx/ridge_stalker_skewer.png",
     "res://assets/sprites/fx/stormcoil_arc.png",
     "res://assets/sprites/monster/manticore_attack.png",
     "res://assets/sprites/monster/manticore_death.png",
@@ -397,18 +374,10 @@
     "res://assets/sprites/monster/omen_crow_death.png",
     "res://assets/sprites/monster/omen_crow_idle.png",
     "res://assets/sprites/monster/omen_crow_move.png",
-    "res://assets/sprites/monster/ramhorn_attack.png",
-    "res://assets/sprites/monster/ramhorn_death.png",
-    "res://assets/sprites/monster/ramhorn_idle.png",
-    "res://assets/sprites/monster/ramhorn_move.png",
     "res://assets/sprites/monster/redbellow_attack.png",
     "res://assets/sprites/monster/redbellow_death.png",
     "res://assets/sprites/monster/redbellow_idle.png",
     "res://assets/sprites/monster/redbellow_move.png",
-    "res://assets/sprites/monster/ridge_stalker_attack.png",
-    "res://assets/sprites/monster/ridge_stalker_death.png",
-    "res://assets/sprites/monster/ridge_stalker_idle.png",
-    "res://assets/sprites/monster/ridge_stalker_move.png",
     "res://assets/sprites/monster/stormcoil_attack.png",
     "res://assets/sprites/monster/stormcoil_death.png",
     "res://assets/sprites/monster/stormcoil_idle.png",
@@ -668,7 +637,7 @@
    ]
   },
   "fx_skills": {
-   "bytes": 253573,
+   "bytes": 246581,
    "files": [
     "res://assets/sprites/fx/skill_abyss_lantern_cast.png",
     "res://assets/sprites/fx/skill_abyss_lantern_zone.png",
@@ -833,13 +802,8 @@
     "res://assets/sprites/fx/skill_rivet_volley_cast.png",
     "res://assets/sprites/fx/skill_rivet_volley_impact.png",
     "res://assets/sprites/fx/skill_rivet_volley_travel.png",
-    "res://assets/sprites/fx/skill_rooted_stance_cast.png",
-    "res://assets/sprites/fx/skill_rooted_stance_impact.png",
-    "res://assets/sprites/fx/skill_rooted_stance_overlay.png",
     "res://assets/sprites/fx/skill_rot_wake_cast.png",
     "res://assets/sprites/fx/skill_rot_wake_zone.png",
-    "res://assets/sprites/fx/skill_scree_burst_cast.png",
-    "res://assets/sprites/fx/skill_scree_burst_impact.png",
     "res://assets/sprites/fx/skill_scurvy_gulls_cast.png",
     "res://assets/sprites/fx/skill_scurvy_gulls_impact.png",
     "res://assets/sprites/fx/skill_scurvy_gulls_travel.png",
@@ -854,9 +818,6 @@
     "res://assets/sprites/fx/skill_shriek_cast.png",
     "res://assets/sprites/fx/skill_shriek_impact.png",
     "res://assets/sprites/fx/skill_shriek_travel.png",
-    "res://assets/sprites/fx/skill_skewer_shot_cast.png",
-    "res://assets/sprites/fx/skill_skewer_shot_impact.png",
-    "res://assets/sprites/fx/skill_skewer_shot_travel.png",
     "res://assets/sprites/fx/skill_slate_bash_cast.png",
     "res://assets/sprites/fx/skill_slate_bash_impact.png",
     "res://assets/sprites/fx/skill_smear_cast.png",
@@ -914,9 +875,6 @@
     "res://assets/sprites/fx/skill_wasting_wail_cast.png",
     "res://assets/sprites/fx/skill_wasting_wail_marker.png",
     "res://assets/sprites/fx/skill_wasting_wail_travel.png",
-    "res://assets/sprites/fx/skill_weak_point_cast.png",
-    "res://assets/sprites/fx/skill_weak_point_impact.png",
-    "res://assets/sprites/fx/skill_weak_point_marker.png",
     "res://assets/sprites/fx/skill_winter_pall_cast.png",
     "res://assets/sprites/fx/skill_winter_pall_zone.png",
     "res://assets/sprites/fx/skill_wisp_step_cast.png",
@@ -1111,7 +1069,7 @@
    ]
   },
   "sfx_bosses": {
-   "bytes": 2864067,
+   "bytes": 2525504,
    "files": [
     "res://assets/audio/sfx/curator_death.ogg",
     "res://assets/audio/sfx/curator_index.ogg",
@@ -1130,20 +1088,6 @@
     "res://assets/audio/sfx/duke_veyran_mist_step.ogg",
     "res://assets/audio/sfx/duke_veyran_rapier_thrusts.ogg",
     "res://assets/audio/sfx/duke_veyran_roar.ogg",
-    "res://assets/audio/sfx/ferrun_anvil_verdict.ogg",
-    "res://assets/audio/sfx/ferrun_death.ogg",
-    "res://assets/audio/sfx/ferrun_forge_brand.ogg",
-    "res://assets/audio/sfx/ferrun_lodestar_hammer.ogg",
-    "res://assets/audio/sfx/ferrun_rivet_hammer.ogg",
-    "res://assets/audio/sfx/ferrun_rivet_volley.ogg",
-    "res://assets/audio/sfx/ferrun_roar.ogg",
-    "res://assets/audio/sfx/foreman_blackdamp.ogg",
-    "res://assets/audio/sfx/foreman_cave_in.ogg",
-    "res://assets/audio/sfx/foreman_death.ogg",
-    "res://assets/audio/sfx/foreman_firedamp.ogg",
-    "res://assets/audio/sfx/foreman_pick_swing.ogg",
-    "res://assets/audio/sfx/foreman_roar.ogg",
-    "res://assets/audio/sfx/foreman_shift_change.ogg",
     "res://assets/audio/sfx/hael_death.ogg",
     "res://assets/audio/sfx/hael_echo_lance.ogg",
     "res://assets/audio/sfx/hael_masons_strike.ogg",
@@ -1233,7 +1177,7 @@
    ]
   },
   "sfx_monsters": {
-   "bytes": 1812000,
+   "bytes": 1773653,
    "files": [
     "res://assets/audio/sfx/aegis_wisp_alert.ogg",
     "res://assets/audio/sfx/aegis_wisp_attack.ogg",
@@ -1307,10 +1251,6 @@
     "res://assets/audio/sfx/pyre_wisp_attack.ogg",
     "res://assets/audio/sfx/pyre_wisp_death.ogg",
     "res://assets/audio/sfx/pyre_wisp_hurt.ogg",
-    "res://assets/audio/sfx/ramhorn_alert.ogg",
-    "res://assets/audio/sfx/ramhorn_attack.ogg",
-    "res://assets/audio/sfx/ramhorn_death.ogg",
-    "res://assets/audio/sfx/ramhorn_hurt.ogg",
     "res://assets/audio/sfx/redbellow_alert.ogg",
     "res://assets/audio/sfx/redbellow_attack.ogg",
     "res://assets/audio/sfx/redbellow_death.ogg",

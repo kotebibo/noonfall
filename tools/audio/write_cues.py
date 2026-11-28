@@ -43,7 +43,7 @@ FAMILY_SETS = {
 }
 
 # Boss ids of the art -> the prefix of their sounds (voices_full.ATTACKS keys; Hoarfang's are in sfx.py).
-BOSS_PREFIX = {"veyran": "duke_veyran", "ser_halrec": "halrec"}  # the sim id ser_halrec speaks with the art's halrec sounds
+BOSS_PREFIX = {"veyran": "duke_veyran", "ser_halrec": "halrec", "the_foreman": "foreman"}  # sim ids that speak with the art's shorter names
 # Moves a boss borrows from other sounds, and sim move ids whose sound has a longer name.
 BOSS_MOVES = {
     "hoarfang": {"howl": "hoarfang_winter_howl"},
@@ -250,6 +250,14 @@ EVENTS = {
     "health_rewind": {"sound": "mend", "at": "monster", "db": -6, "twin": "the monster's health bar winding back to its hp", "placeholder": "T-135"},
     "smother": {"sound": "frost_slam", "at": "monster", "db": -4, "twin": "the brazier snuffed under frost, and 'smothered'", "placeholder": "T-135"},
     "rimeblood": {"sound": "mend", "at": "monster", "db": -6, "twin": "frost knitting over Grusk as his bar rises", "placeholder": "T-135"},
+    # The Verdigris Shaft and the Iron Barrow (T-117, T-118), placeholders for T-135
+    "lamp": {"sound": "essence_orb_appear", "at": "slot", "db": -8, "twin": "the lamp's flame on its bearer, and its oil on the HUD", "code": "what: lit, out, open, shut or filled", "placeholder": "T-135"},
+    "cloud": {"sound": "quake_rumble", "at": "xy", "db": -8, "twin": "the damp cloud's edge for its ticks", "placeholder": "T-135"},
+    "firedamp": {"sound": "foreman_firedamp", "at": "monster", "db": -2, "twin": "the Foreman's firedamp burst", "placeholder": "T-135"},
+    "boss_state": {"sound": "enrage", "at": "monster", "db": -6, "twin": "'exposed' or 'hallowed' over the warden for its ticks", "placeholder": "T-135"},
+    "hum": {"sound": "rift_channel", "at": "xy", "db": -8, "twin": "the lodestone's ripple toward its pull", "placeholder": "T-135"},
+    "rite": {"sound": "level_up", "at": "slot", "db": -4, "twin": "the rite's sigil over the delver", "placeholder": "T-135"},
+    "rite_refused": {"sound": "ui_error", "at": "slot", "db": -6, "twin": "the reason over the rite's altar", "placeholder": "T-135"},
 }
 
 # The floor clock (T-072): a toll each second of the last `toll` ticks, amber and red thresholds.
