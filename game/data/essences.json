@@ -28,7 +28,7 @@
     "line": { "BON": 5, "STR": 4, "RES_COLD": 8, "SEN_COLD": 3, "RES_LIGHTNING": -8 },
     "passive": { "id": "tyrants_hide", "kind": "resist", "taken": { "physical": 90 }, "above_pct": 70 },
     "actives": { "rainbow": [
-      { "id": "winter_howl", "kind": "howl", "cost": 40, "cooldown": 900, "radius": 48, "status": "stun", "ticks": 60, "half_ticks": 30 },
+      { "id": "winter_howl", "kind": "howl", "cost": 40, "cooldown": 900, "radius": 48, "status": "stun", "ticks": 60 },
       { "id": "glacier_charge", "kind": "dash", "cost": 30, "cooldown": 600, "distance": 96, "ticks": 12, "damage_pct": 200, "stop": "through", "knockback": 32 }
     ] }
   }

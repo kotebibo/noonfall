@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "039a56deb33b5c08864438e5099719ad7224a6ee52fec99297e90c4116c89cfb"
+const GOLDEN_HASH := "060e06b29bfdfc3d6c6314c71c6a09ba54bcef3504a10c9cb97f96bfb04d0105"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -43,7 +43,7 @@ func _init() -> void:
 		"doors_and_seal", "rimehollow_spoils", "rimehollow_walk", "hoarfang_health", "hoarfang_rotation",
 		"hoarfang_phases", "hoarfang_charge", "hoarfang_icefall", "hoarfang_howl", "hoarfang_enrage",
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
-		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "margin_hits", "mender", "taunt",
+		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -789,23 +789,23 @@ func _test_pinning_shot() -> void:
 			rooted = 1
 			break
 	_eq(m.hp, 300 - 13, "one arrow for 120%: 12 x 114 / 100 = 13")
-	while m.root_ticks > 0 and rooted < 100:
+	while m.st.left("root") > 0 and rooted < 100:
 		_press(sim, 0)
 		rooted += 1
 	_eq(rooted, 45, "the monster is rooted on exactly 45 of its ticks")
-	_check(not m.root(45), "and cannot root again for 90 ticks")
+	_eq(m.afflict("root", 45, 0)[1], 0, "and cannot root again for 90 ticks")
 	var boss := _arena(["ranger_b1"] as Array[String], [{"x": 100, "y": 100}], [_dummy(150, 100, "warden")])
 	_press(boss, Delver.ACTIVE_KEY)
 	for _k in 10:
 		_press(boss, 0)
-	_eq(boss.monsters[0].root_ticks, 0, "a warden is not rooted")
-	_check(boss.monsters[0].numb_ticks > 0 and boss.monsters[0].numb_ticks <= 45, "it is Numbed instead")
+	_eq(boss.monsters[0].st.left("root"), 0, "a warden is not rooted")
+	_check(boss.monsters[0].st.left("numb") > 0 and boss.monsters[0].st.left("numb") <= 45, "it is Numbed instead")
 	var goblin := Monster.spawn(99, "goblin", 0, 0, 1, "warden")
-	goblin.numb(45)
+	goblin.afflict("numb", 45, 0)
 	_eq(goblin.move_speed(), 64 * 90 / 100, "a warden takes Numb at half strength")
 	var normal := Monster.spawn(98, "goblin", 0, 0, 1, "normal")
-	normal.numb(45)
-	_eq(normal.numb_ticks, 22, "goblins resist poison: Numb for half as long")
+	normal.afflict("numb", 45, 0)
+	_eq(normal.st.left("numb"), 22, "goblins resist poison: Numb for half as long")
 	_eq(normal.move_speed(), 64 * 80 / 100, "Numb is -20% move speed")
 
 
@@ -1264,7 +1264,7 @@ func _test_goblin_snare() -> void:
 	_eq(_of(stepped, "snare_triggered").size(), 1, "stepped on, an armed snare warns")
 	var sprung := _run_events(sim, 15)
 	_eq(_of(sprung, "snare_sprung").size(), 1, "and springs 15 ticks later on a delver still in it")
-	_eq(d.root_ticks, 60, "and roots for 60 ticks")
+	_eq(d.st.left("root"), 60, "and roots for 60 ticks")
 	var x0 := d.x
 	sim.step(SimInput.pack(1, 0, 0, 0))
 	_eq(d.x, x0, "a rooted delver cannot walk")
@@ -1588,14 +1588,14 @@ func _test_snare_trap() -> void:
 	g.x = s.x
 	g.y = s.y
 	_run_events(sim, 29)
-	_eq(g.root_ticks, 0, "not before it arms")
+	_eq(g.st.left("root"), 0, "not before it arms")
 	var ev := _run_events(sim, 2)
 	_eq(_of(ev, "snare_sprung").size(), 1, "the first enemy to touch it springs it")
-	_check(g.root_ticks > 0 and g.root_ticks <= 60, "and is rooted for 60 ticks")
+	_check(g.st.left("root") > 0 and g.st.left("root") <= 60, "and is rooted for 60 ticks")
 	var boss := _arena_sheets([_holding("striker_b1", [["goblin", "green"]])], [{"x": 100, "y": 100}], [_dummy(100, 100, "warden")])
 	_press_bar(boss, 0)
 	_run_events(boss, 32)
-	_check(boss.monsters[0].root_ticks == 0 and boss.monsters[0].numb_ticks > 0, "a warden is Numbed instead")
+	_check(boss.monsters[0].st.left("root") == 0 and boss.monsters[0].st.left("numb") > 0, "a warden is Numbed instead")
 	var two := _arena_sheets([_holding("striker_b1", [["goblin", "green"]])], [{"x": 100, "y": 100}], [_dummy(400, 250)])
 	_press_bar(two, 0)
 	two.delvers[0].bar_cd[0] = 0
@@ -1660,8 +1660,8 @@ func _test_frost_slam() -> void:
 	_eq(sim.monsters[0].hp, 70 - 12, "120% as cold to a Goblin: 12 x 103 / 100 = 12")
 	_eq(sim.monsters[1].hp, 160 - 6, "a rime Yeti takes half: 6")
 	_eq(sim.monsters[2].hp, 70, "nothing beyond 40 px")
-	_eq(sim.monsters[0].chill_ticks, 60 - 1, "Chill for 60 ticks")
-	_eq(sim.monsters[1].chill_ticks, 30 - 1, "a rime Yeti for 30")
+	_eq(sim.monsters[0].st.left("chill"), 60 - 1, "Chill for 60 ticks")
+	_eq(sim.monsters[1].st.left("chill"), 30 - 1, "a rime Yeti for 30")
 	_eq(sim.monsters[0].move_speed(), 64 * 70 / 100, "Chill is -30% move speed")
 
 
@@ -1680,7 +1680,7 @@ func _test_winter_howl() -> void:
 	_eq([sim.monsters[0].state, sim.monsters[0].stagger_len], [Monster.ST_STAGGER, 60], "a normal monster within 48 px is stunned for 60 ticks")
 	_check(w.state != Monster.ST_WINDUP and w.state != Monster.ST_STAGGER, "a warden's telegraph is interrupted, not stunned")
 	_eq(sim.monsters[2].state, Monster.ST_IDLE, "nothing beyond 48 px")
-	_eq(sim.monsters[0].stun_length(60, 30), 0, "no new stun soon after")
+	_eq(sim.monsters[0].afflict("stun", 60, 0)[1], 0, "no new stun soon after")
 
 
 func _test_glacier_charge() -> void:
@@ -1706,19 +1706,19 @@ func _test_essence_passives() -> void:
 	var dummy := edge.monsters[0]
 	for k in 3:
 		edge._hit_monster(edge.delvers[0], dummy, 100)
-	_eq(dummy.numb_ticks, 0, "three hits: no Numb")
+	_eq(dummy.st.left("numb"), 0, "three hits: no Numb")
 	edge._hit_monster(edge.delvers[0], dummy, 100)
-	_eq(dummy.numb_ticks, 45, "the 4th melee hit numbs for 45 ticks")
+	_eq(dummy.st.left("numb"), 45, "the 4th melee hit numbs for 45 ticks")
 	# Tainted Shot: ranged hits poison, 2 fixed every 15 ticks for 150; goblins for half.
 	var shot := _arena_sheets([_holding("ranger_b1", [["goblin_slinger", "grey"]])], [{"x": 100, "y": 100}],
 			[_dummy(150, 100), {"kind": "goblin", "x": 100, "y": 150, "role": "normal"}])
 	shot._arrow_hits(Projectile.loose(900, shot.delvers[0], 0, 100, false), shot.monsters[0])
-	_eq(shot.monsters[0].poison_ticks, 150, "Tainted Shot poisons for 150 ticks")
+	_eq(shot.monsters[0].st.left("poison"), 150, "Tainted Shot poisons for 150 ticks")
 	var hp := shot.monsters[0].hp
 	_run_events(shot, 150)
 	_eq(shot.monsters[0].hp, hp - 20, "10 pulses of 2")
 	shot._arrow_hits(Projectile.loose(901, shot.delvers[0], 64, 100, false), shot.monsters[1])
-	_eq(shot.monsters[1].poison_ticks, 75, "goblins resist poison: 75 ticks")
+	_eq(shot.monsters[1].st.left("poison"), 75, "goblins resist poison: 75 ticks")
 	# Thick Pelt: the catalogue's example, a cold heavy of 52 on the Vanguard sheet.
 	var pelt := _arena_sheets([Content.baseline("vanguard_b1").duplicate(true)], [{"x": 100, "y": 100}], [_dummy(130, 100)])
 	var pd := pelt.delvers[0]
@@ -2052,7 +2052,7 @@ func _test_hypothermia() -> void:
 	var y_stiff := s.y
 	sim.step(SimInput.neutral() + SimInput.pack(13, 192, 0, 0))
 	_eq(y_stiff - s.y, ((s.speed * 80 / 100) << 16) / Fx.TICKS, "Stiff alone: 80% speed")
-	s.chill_ticks = 60
+	s.st.ticks[Status.index("chill")] = 60
 	var y0 := s.y
 	sim.step(SimInput.neutral() + SimInput.pack(13, 192, 0, 0))
 	_eq(y0 - s.y, ((s.speed * 70 / 100) << 16) / Fx.TICKS, "Chill (-30%) beats Stiff (-20%), and they do not add")
@@ -2494,7 +2494,7 @@ func _test_hoarfang_howl() -> void:
 	_eq(stuns.size(), 1, "one stun")
 	_eq([int(stuns[0]["target"]), int(stuns[0]["ticks"])], [1, 60], "the delver in the open is stunned for 60 ticks")
 	_eq(int(stuns[0]["tick"]) - int(tele[0]["tick"]), 48, "48 ticks after the warning")
-	_eq(sim.delvers[0].stun_ticks, 0, "a standing pillar on the segment to his centre blocks the stun")
+	_eq(sim.delvers[0].st.left("stun"), 0, "a standing pillar on the segment to his centre blocks the stun")
 	var d := sim.delvers[1]
 	var x0 := d.x
 	sim.step(SimInput.neutral() + SimInput.pack(1, 0, 0, 0))
@@ -2711,7 +2711,7 @@ func _test_fixed_roll() -> void:
 		var d := sim.delvers[0]
 		var chilled := id == "striker_b1"
 		if chilled:
-			d.chill_ticks = 100
+			d.st.ticks[Status.index("chill")] = 100
 		var x0 := d.x
 		sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
 		var n := d.roll_ticks
@@ -2847,6 +2847,50 @@ func _test_deal_invariants() -> void:
 	_eq(Sheet.check(sheet), "", "a dealt character with a class is a C9 sheet")
 
 
+## The deal port against docs/vectors/deal.json (C10), written by the chain lane from the
+## TypeScript port and checked against the Rust deal on chain: 24 cases in the Deal.deal form and
+## 200 rows [creation seed, race number, attuned, warded, zone, the 37 sub-stats in index order].
+func _test_deal_vectors() -> void:
+	var path := ProjectSettings.globalize_path("res://").path_join("../docs/vectors/deal.json").simplify_path()
+	var text := FileAccess.get_file_as_string(path)
+	_check(not text.is_empty(), "docs/vectors/deal.json is there")
+	if text.is_empty():
+		return
+	var vectors: Dictionary = JSON.parse_string(text)
+	var cases: Array = vectors["cases"]
+	var bad := 0
+	for c: Dictionary in cases:
+		var got := Deal.deal(String(c["creationSeed"]).hex_decode())
+		if got != Content.ints(c["deal"]):
+			bad += 1
+			if bad == 1:
+				print("      case %d: got %s want %s" % [int(c["i"]), str(got), str(c["deal"])])
+	_eq(bad, 0, "the %d cases deal as on chain" % cases.size())
+	var numbers := {}
+	var races := Content.table("races")
+	for id: String in races:
+		numbers[int(races[id]["number"])] = id
+	var conf: Dictionary = Content.table("stats")["deal"]
+	var elements: Array = conf["elements"]
+	var zones: Array = conf["zones"]
+	var order := Content.stat_order()
+	var rows: Array = vectors["seeds"]
+	bad = 0
+	for row: Array in rows:
+		var got := Deal.deal(String(row[0]).hex_decode())
+		var stats: Array = row[5]
+		var ok: bool = got["race"] == numbers.get(int(row[1]), "") and got["attuned"] == elements[int(row[2])] \
+				and got["warded"] == elements[int(row[3])] and got["zone"] == zones[int(row[4])] and stats.size() == order.size()
+		for k in mini(stats.size(), order.size()):
+			ok = ok and int((got["stats"] as Dictionary).get(order[k], 0)) == int(stats[k])
+		if not ok:
+			bad += 1
+			if bad == 1:
+				print("      seed %s: got %s" % [String(row[0]), str(got)])
+	_eq(bad, 0, "the %d seed rows deal as on chain" % rows.size())
+	_eq(cases.size() + rows.size(), 224, "all 224 vectors are checked")
+
+
 ## The Margin Rule, M2's hit window for band I (The Margin Rule): every Baseline sheet survives
 ## exactly three benchmark heavy hits; every legal character (corners and 200 dealt, trained and
 ## essenced) survives two to four. The clear-time bounds wait for T-029's flawless pilot.
@@ -2975,6 +3019,114 @@ func _test_mender() -> void:
 
 
 ## Threat rule 7: a taunt lifts the user's stored threat to the top and pins the monster for 90.
+## Status Effects as one table (status.gd, statuses.json): lengths, the 25% floor, refresh and
+## stacks, hard control and its 90 ticks of immunity, Pin, Paralysis, damage over time, heavy
+## poison, Adaptability and the slow cap, on delvers and on monsters.
+func _test_status_table() -> void:
+	var sim := _arena_sheets([_bare("vanguard_b1")], [{"x": 100, "y": 100}], [_dummy(400, 250)])
+	var d := sim.delvers[0]
+	var by := sim.monsters[0]
+	for code: String in ["MR", "PR", "ADP", "RES_POISON", "RES_COLD", "RST"]:
+		d.stats[code] = 0
+	# Lengths (worked examples): Winter Howl's 60-tick Stun on MR 20 is 54 ticks.
+	d.stats["MR"] = 20
+	_eq(d.afflict("stun", 60, "hoarfang"), ["stun", 54], "a 60-tick Stun on MR 20: 60 x 90 / 100 = 54")
+	_eq(d.afflict("stun", 60, "hoarfang"), ["", 0], "a Stun does not land again while it runs")
+	d.stats["MR"] = 0
+	d.st = Status.new()
+	d.stats["RES_POISON"] = 90
+	_eq(d.afflict("poison", 150, "goblin_slinger")[1], 37, "no length falls below 25% of its base (RES-poison caps at 75%)")
+	# Tainted Shot's light poison with RES-poison 40: 90 ticks, 6 pulses, 12 damage.
+	d.st = Status.new()
+	d.stats["RES_POISON"] = 40
+	_eq(d.afflict("poison", 150, "goblin_slinger"), ["poison", 90], "light poison with RES-poison 40: 150 x 60 / 100 = 90 ticks")
+	var hp := d.hp
+	var pulses := _of(_run_events(sim, 100), "hit").filter(func(e: Dictionary) -> bool: return e.has("fixed"))
+	_eq([pulses.size(), hp - d.hp], [6, 12], "6 pulses of 2: 12 damage")
+	# Refresh keeps the longer; a third light dose while poisoned makes it heavy.
+	d.stats["RES_POISON"] = 0
+	d.afflict("poison", 150, "goblin_slinger")
+	_eq(d.afflict("poison", 60, "goblin_slinger"), ["poison", 150], "the same status refreshes to the longer length")
+	_eq(d.afflict("poison", 150, "goblin_slinger"), ["heavy_poison", 300], "a third application while poisoned makes it heavy, 300 ticks")
+	_check(not d.st.has("poison"), "and the light poison is gone")
+	_eq(d.afflict("poison", 150, "goblin_slinger"), ["heavy_poison", 300], "a light dose on heavy poison refreshes the heavy one")
+	hp = d.hp
+	pulses = _of(_run_events(sim, 15), "hit").filter(func(e: Dictionary) -> bool: return e.has("fixed"))
+	_eq([pulses.size(), hp - d.hp], [1, 4], "heavy poison in band I: band + 3 = 4 a pulse")
+	d.hp = d.max_hp - 40
+	_eq(sim.heal(d, 20, d), 10, "heavy poison halves healing received")
+	d.st = Status.new()
+	d.stats["RES_POISON"] = 50
+	_eq(d.afflict("heavy_poison", 300, "x")[0], "poison", "with RES-poison 50 or more heavy poison arrives light")
+	d.stats["RES_POISON"] = 0
+	# Bleeding stacks to 5, each refreshing; 1 a pulse per stack; PR resists at PR / 2.
+	d.st = Status.new()
+	d.stats["PR"] = 40
+	for _k in 7:
+		d.afflict("bleeding", 180, "razorhound")
+	_eq([d.st.left("bleeding"), d.st.count("bleeding")], [144, 5], "Bleeding: 180 x 80 / 100 = 144 ticks, at most 5 stacks")
+	d.hp = d.max_hp
+	pulses = _of(_run_events(sim, 15), "hit").filter(func(e: Dictionary) -> bool: return e.has("fixed"))
+	_eq(d.max_hp - d.hp, 5, "1 fixed damage a pulse per stack")
+	d.stats["PR"] = 0
+	# Hard control: when it ends, no more of the same for 90 ticks; other hard control still lands.
+	d.st = Status.new()
+	_eq(d.afflict("root", 30, "goblin"), ["root", 30], "Root for 30")
+	_run_events(sim, 30)
+	_check(not d.st.has("root"), "Root ends after 30 ticks")
+	_eq(d.afflict("root", 30, "goblin"), ["", 0], "then no Root for 90 ticks")
+	_eq(d.afflict("stun", 10, "goblin"), ["stun", 10], "but a Stun still lands")
+	_run_events(sim, 89)
+	_eq(d.afflict("root", 30, "goblin"), ["", 0], "still immune on the 89th tick")
+	_run_events(sim, 1)
+	_eq(d.afflict("root", 30, "goblin"), ["root", 30], "and rootable again after 90")
+	# Pin: no input until any damage lands, at most 150 ticks, none at MR 80.
+	d.st = Status.new()
+	d.stats["MR"] = 80
+	_eq(d.afflict("pin", 150, "x"), ["", 0], "MR 80 is immune to Pin")
+	d.stats["MR"] = 0
+	_eq(d.afflict("pin", 300, "x"), ["pin", 150], "a Pin lasts 150 ticks at most")
+	var x0 := d.x
+	sim.step(SimInput.pack(1, 0, 0, 0))
+	_eq(d.x, x0, "a pinned delver accepts no input")
+	sim.hurt_delver(d, 5, by)
+	_check(not d.st.has("pin") and d.st.immune_to("pin"), "any damage ends the Pin, and it cannot be pinned again for 90 ticks")
+	# Paralysis: no attack, guard, roll or skill; moves at 50%.
+	d.st = Status.new()
+	d.hitstun_ticks = 0
+	d.steady_ticks = 0
+	d.afflict("paralysis", 60, "x")
+	sim.step(SimInput.pack(0, 0, SimInput.ATTACK, 0))
+	_eq(d.state, Delver.ST_IDLE, "a paralysed delver cannot attack")
+	sim.step(SimInput.pack(1, 0, SimInput.DODGE, 0))
+	_check(d.state != Delver.ST_DODGE, "nor roll")
+	_eq(d.slowed(72), 36, "and walks at half speed")
+	# Slows add to -50% at most; Adaptability fades them: ADP 30 on Chill, two seconds on, 28%.
+	d.st = Status.new()
+	d.afflict("numb", 45, "goblin")
+	d.afflict("chill", 60, "yeti")
+	_eq(d.slowed(72), 36, "Numb and Chill add, to -50% at most")
+	d.st = Status.new()
+	d.stats["ADP"] = 30
+	d.afflict("chill", 600, "yeti")
+	for _k in 60:
+		d.st.tick(Status.ALL, 1, 30)
+	_eq(d.slowed(100), 72, "ADP 30 on Chill after two seconds: 30 x 94 / 100 = 28%")
+	# Monsters use the same table.
+	var normal := Monster.spawn(90, "goblin", 0, 0, 1, "normal")
+	var variant := Monster.spawn(91, "goblin", 0, 0, 1, "variant")
+	var warden := Monster.spawn(92, "goblin", 0, 0, 1, "warden")
+	_eq(normal.afflict("root", 60, 0), ["root", 60], "Root on a normal monster: 60")
+	_eq(variant.afflict("root", 60, 0), ["root", 30], "a variant takes hard control for half")
+	_eq(warden.afflict("stun", 60, 0), ["", 0], "a warden is immune to hard control")
+	_eq(normal.afflict("poison", 150, 0), ["poison", 75], "a family that resists poison halves it")
+	normal.def = normal.def.duplicate(true)
+	normal.def["immune"] = ["poison"]
+	normal.st = Status.new()
+	_eq(normal.afflict("poison", 150, 0), ["", 0], "and one immune to poison never receives it")
+	_eq(Status.rows().size(), Content.table("statuses").size(), "every row of statuses.json is in the table")
+
+
 func _test_taunt() -> void:
 	var sim := _arena_sheets([_bare("vanguard_b1"), _bare("striker_b1")], [{"x": 100, "y": 100}, {"x": 104, "y": 100}],
 			[{"kind": "goblin", "x": 120, "y": 100, "role": "normal"}])
@@ -2995,6 +3147,34 @@ func _test_taunt() -> void:
 		waited += 1
 	_eq(g.target, 1, "after the 90-tick pin the threat rule decides again")
 	_check(waited > 90 and waited <= 90 + 3 * 15 + 54, "within a few think ticks of the pin's end (%d)" % waited)
+
+
+## CR-002: a sheet may carry its hotbar arrangement, essence slots in place order; without it
+## the actives bind in slot order. The arrangement is part of the sheet hash.
+func _test_sheet_bar() -> void:
+	var base := Content.baseline("vanguard_b1").duplicate(true)
+	var plain := Delver.from_sheet(0, base)
+	_eq([String(plain.bar[0]["active"]["id"]), String(plain.bar[1]["active"]["id"])], ["frost_slam", "snare_trap"], "no bar: slot order")
+	var arranged := base.duplicate(true)
+	arranged["bar"] = [1, 0]
+	_eq(Sheet.check(arranged), "", "a bar of filled slots is a C9 sheet")
+	var d := Delver.from_sheet(0, arranged)
+	_eq([String(d.bar[0]["active"]["id"]), String(d.bar[1]["active"]["id"])], ["snare_trap", "frost_slam"], "Q is slot 1's Snare Trap, E slot 0's Frost Slam")
+	var partial := base.duplicate(true)
+	partial["bar"] = [1]
+	_eq(String(Delver.from_sheet(0, partial).bar[1]["active"]["id"]), "frost_slam", "slots not listed follow, in slot order")
+	_check(Content.sheet_hash(arranged, Sim.SIM_VERSION) != Content.sheet_hash(base, Sim.SIM_VERSION), "the arrangement is part of the sheet hash")
+	for bad: Array in [[5], [0, 0], [0, 1, 2, 3, 4, 5, 6], ["0"]]:
+		var s := base.duplicate(true)
+		s["bar"] = bad
+		_check(not Sheet.check(s).is_empty(), "refused: bar %s" % str(bad))
+	var rainbow := _holding("vanguard_b1", [["goblin", "green"], ["hoarfang", "rainbow"]])
+	rainbow["bar"] = [1]
+	var r := Delver.from_sheet(0, rainbow)
+	var ids: Array = []
+	for b: Dictionary in r.bar:
+		ids.append(String(b["active"]["id"]))
+	_eq(ids, ["winter_howl", "glacier_charge", "snare_trap"], "a rainbow slot binds both its actives to the next places")
 
 
 func _test_dodge_and_stamina() -> void:

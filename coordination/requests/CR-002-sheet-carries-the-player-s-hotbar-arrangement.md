@@ -17,7 +17,7 @@ TODO
 
 ## Acknowledged by (tick your lane when your side is ready)
 
-- [ ] sim
+- [x] sim: Sheet.check accepts the optional bar (filled slots, at most 6, each once) and Delver binds it, then the unlisted essences in slot order. A rainbow slot binds all its actives to the next places (Hoarfang takes two). No sim version change: sheets without a bar behave as before.
 - [ ] net
 - [ ] chain
 
