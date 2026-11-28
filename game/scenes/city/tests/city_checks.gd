@@ -123,6 +123,26 @@ func _ledger() -> void:
 		_check(state.has(key), "the city state has %s (C15)" % key)
 	var items := m.sheet_items(c)
 	_check(String((items[0] as Dictionary).get("slot", "")) == "weapon", "the sheet's items start with the worn weapon (C9 M3 order)")
+	# T-103: the two buttons set through PUT loadout reach the next sheet, button 1 first.
+	var st: Dictionary = m.city_state(c)
+	var put := m.handle("PUT", "/api/characters/%s/loadout" % asset, {"worn": st["worn"], "pack": st["pack"],
+		"buttons": {"1": "small_draught", "2": "ration"}, "request": "l-1"})
+	_check(int(put["status"]) == 200, "a loadout with both buttons is accepted")
+	items = m.sheet_items(c)
+	var b1 := -1
+	var b2 := -1
+	for i in items.size():
+		var e: Dictionary = items[i]
+		if int(e.get("button", 0)) == 1:
+			b1 = i
+		if int(e.get("button", 0)) == 2:
+			b2 = i
+	_check(b1 >= 0 and b2 == b1 + 1 and String((items[b1] as Dictionary)["id"]) == "small_draught", "button 1 then button 2 follow the worn pieces in the sheet")
+	var bad := m.handle("PUT", "/api/characters/%s/loadout" % asset, {"worn": st["worn"], "pack": st["pack"],
+		"buttons": {"1": "torch"}, "request": "l-2"})
+	_check(int(bad["status"]) == 409, "a torch cannot sit on an item button")
+	var banked := m.handle("PUT", "/api/characters/%s/loadout" % asset, {"worn": st["worn"], "pack": [], "buttons": {}, "request": "l-3"})
+	_check(String((banked["data"] as Dictionary).get("error", "")) == "bound", "the bound start cannot be banked")
 
 
 func _tithe() -> void:

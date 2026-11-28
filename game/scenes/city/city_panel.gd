@@ -215,10 +215,22 @@ func item_row(parent: Control, thing: Dictionary, line: String, selected: bool =
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(words)
 	var count := int(thing.get("count", 1))
-	words.add_child(UiKit.label(CityItems.name_of(thing) + (" x%d" % count if count > 1 else ""), UiKit.WHITE, true))
+	words.add_child(fit(UiKit.label(CityItems.name_of(thing) + (" x%d" % count if count > 1 else ""), UiKit.WHITE, true)))
 	if not line.is_empty():
-		words.add_child(UiKit.label(line, UiKit.ICE, true))
+		var l := fit(UiKit.label(line, UiKit.ICE, true))
+		l.tooltip_text = line
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		words.add_child(l)
 	return h
+
+
+## A one-line label that gives way to its row: trimmed with an ellipsis rather than widening it.
+static func fit(l: Label) -> Label:
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.custom_minimum_size.x = 0
+	return l
 
 
 ## Shards in a price well: the noonshard icon and the amount.

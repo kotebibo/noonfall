@@ -75,6 +75,7 @@ func _ready() -> void:
 	_centre.add_theme_stylebox_override("panel", UiKit.nine("ui/city_panel_stone", 6))
 	_centre.position = Vector2(152, 24)
 	_centre.size = Vector2(314, 332)
+	_centre.clip_contents = true
 	add_child(_centre)
 	var right := PanelContainer.new()
 	right.add_theme_stylebox_override("panel", UiKit.nine("ui/city_panel_stone", 6))
