@@ -24,3 +24,6 @@ Shared goal (with T-152, from T-095): item assets of C16 minted by record_descen
 - Server to sim: builds against C11 M3 with the recorded logs and result fixtures in docs/vectors/ (a hand-written result in server/test/ where no recorded log has finds yet); joins at the same check.
 - The purse routes and purseLamports are on Nutsa's chain/T-095-purse-funding (T-095); once merged they are net's to keep.
 - Split from T-095 on 2026-11-29; the other half is T-152 (chain, program). Re-split for parallel work (2026-11-29): chain is the on-chain program only, net all of server/ (coordination/lanes.json; docs/CONTRACTS.md, parallel work amendment).
+
+- Step A work in progress: the fake uses 577 bytes as a provisional asset rent, the only measured size stated by C16; the true sizes of other kinds need measurement in T-101. M3 event additions are appended to the CR-009 fields pending chain vectors. Actions 3–5 refuse with CarriedMismatch until T-155. Action 2 has an empty name as specified in the ItemOut declaration.
+- Step A item scenarios now cover both same-character and same-wallet cross-character owed mints, retry rollback, the per-mint purse threshold and all six item kinds. The 577-byte rent and appended event fields remain provisional pending the chain vectors and T-101 measurements.
