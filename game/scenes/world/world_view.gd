@@ -61,6 +61,10 @@ var _sim: Sim = null
 var _prev: Dictionary = {}             # entity id -> Vector2 at the previous tick
 var _curr: Dictionary = {}             # entity id -> Vector2 at the latest tick
 var _since_tick: float = 0.0
+## Ticks applied since the last frame, and in the frame before: more than two a frame is a
+## driver catching up (a rejoined run replays from tick 0), so one-shot sounds are hushed.
+var _ticks_this_frame: int = 0
+var _ticks_last_frame: int = 0
 var _actors: Dictionary = {}           # entity id -> ActorSprite
 var _monsters: Dictionary = {}         # monster id -> Monster
 var _telegraphs: Dictionary = {}       # telegraph key -> the telegraph at the last tick
@@ -237,6 +241,8 @@ func _on_ticked(ticked_sim: Sim) -> void:
 	_index(ticked_sim)
 	_snapshot(ticked_sim)
 	_since_tick = 0.0
+	_ticks_this_frame += 1
+	sound.hush = _ticks_this_frame > 2 or _ticks_last_frame > 2
 	_blocked.clear()
 	_skill_now.clear()
 	for e: Dictionary in ticked_sim.events:
@@ -357,6 +363,8 @@ func _animate_props(s: Sim) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	_ticks_last_frame = _ticks_this_frame
+	_ticks_this_frame = 0
 	if driver == null or _sim == null:
 		return
 	_since_tick += delta

@@ -17,6 +17,10 @@ const MANIFEST := "res://assets/audio/manifest.json"
 static var muted: bool = false
 static var _names: Array[String] = []
 
+## Set by the world view while it replays ticks faster than real time (a rejoin catching up):
+## one-shot sounds are skipped, loops (music, ambience) carry on.
+var hush: bool = false
+
 var _voices: Array[AudioStreamPlayer2D] = []
 var _flat: Array[AudioStreamPlayer] = []
 var _music: AudioStreamPlayer = null
@@ -255,7 +259,7 @@ func _fade_out(player: AudioStreamPlayer) -> void:
 
 
 func _ready_stream(sound: String) -> AudioStream:
-	if muted:
+	if muted or hush:
 		return null
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(sound, -100000)) < SAME_SOUND_GAP_MS:

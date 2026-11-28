@@ -31,6 +31,7 @@ var _character: Dictionary = {}     # the newest character view, for the title's
 
 
 func _ready() -> void:
+	UiKit.install_font_fallbacks()
 	var args := OS.get_cmdline_user_args()
 	var fast := args.find("--fast")
 	if fast >= 0 and fast + 1 < args.size():

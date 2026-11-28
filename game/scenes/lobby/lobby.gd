@@ -17,6 +17,12 @@ signal exited()
 enum Mode { HOST, JOIN }
 enum Stake { PRACTICE, DESCENT, POOL }
 
+## Where a desktop build keeps the room it is playing, so a closed window can rejoin its run.
+const ROOM_FILE := "user://room.json"
+## How long a saved room may be rejoined. A run lasts at most 30 minutes (the relay's
+## MAX_TICKS); after that the relay has ended it and the token opens nothing.
+const ROOM_KEEP_S := 35 * 60
+
 
 var _mode: Mode = Mode.HOST
 var _stake: Stake = Stake.PRACTICE
@@ -27,6 +33,9 @@ var _pool_index: int = 0
 var _character: Dictionary = {}
 var _room_code: String = ""
 var _client: LockstepClient = null
+var _token: String = ""
+## Reopening a saved room at boot (T-012): the relay re-sends start and catches the run up.
+var _resuming: bool = false
 var _host_slot: int = 0
 var _refusal: String = ""
 var _busy: bool = false
@@ -55,26 +64,56 @@ func configure(mode: Mode) -> void:
 	_mode = mode
 
 
-## A tab may reclaim its own slot after a reload using the original room capability.
+## The room this player can still rejoin, {code, token}, or {}. A web tab keeps it in
+## sessionStorage (survives a reload, not a closed tab: net's T-012 note); a desktop build keeps
+## it in user://room.json from the moment its run starts, so a closed window or a crash can
+## rejoin the same slot with the same token until the run ends (the relay holds a dropped slot).
 static func saved_room() -> Dictionary:
-	if not OS.has_feature("web"):
+	var raw: Variant = null
+	if OS.has_feature("web"):
+		raw = JavaScriptBridge.eval("sessionStorage.getItem('noonfall.room')", true)
+	elif FileAccess.file_exists(ROOM_FILE):
+		raw = FileAccess.get_file_as_string(ROOM_FILE)
+	if not raw is String or (raw as String).is_empty():
 		return {}
-	var raw: Variant = JavaScriptBridge.eval("sessionStorage.getItem('noonfall.room')", true)
-	if not raw is String:
+	var json := JSON.new()
+	if json.parse(raw as String) != OK:
+		forget_room()
 		return {}
-	var saved: Variant = JSON.parse_string(raw)
-	if saved is Dictionary and saved.get("code") is String and saved.get("token") is String:
-		return saved
-	return {}
+	var saved: Variant = json.data
+	if not (saved is Dictionary and saved.get("code") is String and saved.get("token") is String):
+		forget_room()
+		return {}
+	var at: Variant = (saved as Dictionary).get("at")
+	if not OS.has_feature("web") and (not (at is float or at is int) or Time.get_unix_time_from_system() - float(at) > ROOM_KEEP_S):
+		forget_room()
+		return {}
+	return saved
+
+
+## Keeps the room's capability for a rejoin (see saved_room).
+static func remember_room(code: String, token: String) -> void:
+	var data := JSON.stringify({"code": code, "token": token, "at": int(Time.get_unix_time_from_system())})
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("sessionStorage.setItem('noonfall.room', " + JSON.stringify(data) + ")", true)
+		return
+	var f := FileAccess.open(ROOM_FILE, FileAccess.WRITE)
+	if f != null:
+		f.store_string(data)
+		f.close()
 
 
 static func forget_room() -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("sessionStorage.removeItem('noonfall.room')", true)
+	elif FileAccess.file_exists(ROOM_FILE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ROOM_FILE))
 
 
 func resume_room(saved: Dictionary) -> void:
-	_open_client(saved["code"], saved["token"])
+	_resuming = true
+	_open_client(String(saved["code"]), String(saved["token"]))
+	_status_label.text = "Rejoining your run in room %s..." % String(saved["code"])
 
 
 func _ready() -> void:
@@ -276,7 +315,7 @@ func _refresh_character() -> void:
 
 func _refresh_character_label() -> void:
 	if _character.is_empty():
-		_character_label.text = "No living character — roll one on the Character screen (T-042)."
+		_character_label.text = "No living character: roll one on the character screen."
 		_character_label.modulate = Color(1.0, 0.55, 0.55)
 		return
 	var race_s := str(_character.get("race", "?"))
@@ -383,8 +422,23 @@ func _refresh_pool_button() -> void:
 		return
 	var p: Dictionary = _pools[_pool_index]
 	_pool_button.disabled = false
-	_pool_button.text = "Pool #%s · band %s · %s lamports" % [
-		str(p.get("id", "?")), str(p.get("band", "?")), str(p.get("entryLamports", "?"))]
+	_pool_button.text = "Pool %s · band %s · %s" % [UiKit.num(p.get("id")), band_numeral(p.get("band")), sol(p.get("entryLamports"))]
+
+
+## A band as the canon writes it (band I to V), from the JSON number (1.0 arrives for 1).
+static func band_numeral(band: Variant) -> String:
+	var numerals: Array[String] = ["I", "II", "III", "IV", "V"]
+	var n := int(band) if band is float or band is int else 0
+	return numerals[n - 1] if n >= 1 and n <= numerals.size() else UiKit.num(band)
+
+
+## Lamports as SOL with no trailing zeros ("0.05 SOL"), or "?" when missing.
+static func sol(lamports: Variant) -> String:
+	if not (lamports is float or lamports is int):
+		return "? SOL"
+	var text := "%.9f" % (float(lamports) / 1_000_000_000.0)
+	text = text.rstrip("0").rstrip(".")
+	return text + " SOL"
 
 
 func _cycle_pool() -> void:
@@ -499,9 +553,11 @@ func _join_room() -> void:
 
 func _open_client(code: String, token: String) -> void:
 	_room_code = code
+	_token = token
+	# A tab keeps the room from the lobby on (a reload re-enters it); a desktop build only once
+	# its run starts, since closing a lobby's socket leaves the room (the relay drops the slot).
 	if OS.has_feature("web"):
-		var data: String = JSON.stringify({"code": code, "token": token})
-		JavaScriptBridge.eval("sessionStorage.setItem('noonfall.room', " + JSON.stringify(data) + ")", true)
+		remember_room(code, token)
 	_client = LockstepClient.new()
 	add_child(_client)
 	_client.joined.connect(_on_joined)
@@ -577,6 +633,8 @@ func _on_ready_toggled(pressed: bool) -> void:
 
 func _on_started(_sim: Sim) -> void:
 	_status_label.text = "Run started."
+	remember_room(_room_code, _token)
+	_resuming = false
 	var driver := _client
 	_client = null
 	driver.get_parent().remove_child(driver)
@@ -585,7 +643,11 @@ func _on_started(_sim: Sim) -> void:
 
 func _on_failed(reason: String) -> void:
 	forget_room()
-	_status_label.text = "Connection lost: " + reason
+	if _resuming:
+		_resuming = false
+		_status_label.text = "Room %s cannot be rejoined: its run is over, or its lobby was left." % _room_code
+	else:
+		_status_label.text = "Connection lost: " + reason
 	_set_lobby_controls_visible(false)
 	if _client != null:
 		_client.queue_free()
