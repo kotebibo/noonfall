@@ -35,7 +35,7 @@ TODO
 
 ## Acknowledged by (tick your lane when your side is ready)
 
-The lead's integration branch carries the net implementation at `109d7ec` and records its loan acknowledgement there. Alex's review and integration are pending. The CR-007 programme and server changes are in PRs #26 and #27.
+The lead's integration branch first carried the net implementation at `109d7ec`. The net relay wiring landed on main through PR #29. The CR-007 programme and server changes landed through PRs #26 and #27. Net and client acknowledgements and a staked-room verification are still pending.
 
 - [x] sim
 - [ ] net
