@@ -43,7 +43,7 @@ FAMILY_SETS = {
 }
 
 # Boss ids of the art -> the prefix of their sounds (voices_full.ATTACKS keys; Hoarfang's are in sfx.py).
-BOSS_PREFIX = {"veyran": "duke_veyran"}
+BOSS_PREFIX = {"veyran": "duke_veyran", "ser_halrec": "halrec"}  # the sim id ser_halrec speaks with the art's halrec sounds
 # Moves a boss borrows from other sounds, and sim move ids whose sound has a longer name.
 BOSS_MOVES = {
     "hoarfang": {"howl": "hoarfang_winter_howl"},
@@ -238,6 +238,8 @@ EVENTS = {
     "curse_stage": {"sound": "ui_error", "at": "slot", "db": -2, "twin": "the curse meter's new stage on the delver's frame", "placeholder": "T-135"},
     "device": {"sound": "mend", "at": "slot", "db": -6, "twin": "the font's glow and the stacks it took off", "code": "kind font (T-115)", "placeholder": "T-135"},
     "lasting_mark": {"sound": "enrage", "at": "slot", "db": -6, "twin": "the mark's sigil over the delver, and its line on the character card", "placeholder": "T-135"},
+    "break": {"sound": "hoarfang_stagger", "at": "monster", "db": -2, "twin": "Ser Halrec's Oath brand shatters, and 'broken!'", "placeholder": "T-135"},
+    "health_rewind": {"sound": "mend", "at": "monster", "db": -6, "twin": "the monster's health bar winding back to its hp", "placeholder": "T-135"},
 }
 
 # The floor clock (T-072): a toll each second of the last `toll` ticks, amber and red thresholds.

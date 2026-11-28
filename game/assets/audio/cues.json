@@ -235,6 +235,18 @@
    },
    "prefix": "orc_warchief"
   },
+  "ser_halrec": {
+   "fight": "warden",
+   "moves": {
+    "death": "halrec_death",
+    "oath_of_ruin": "halrec_oath_of_ruin",
+    "oathblade_cut": "halrec_oathblade_cut",
+    "perjury_lunge": "halrec_perjury_lunge",
+    "roar": "halrec_roar",
+    "shackle_ring": "halrec_shackle_ring"
+   },
+   "prefix": "halrec"
+  },
   "veyran": {
    "fight": "warden",
    "moves": {
@@ -360,6 +372,13 @@
    "sound": null,
    "twin": "a puff of smoke",
    "why": "a brazier going out is quiet; the cold returns"
+  },
+  "break": {
+   "at": "monster",
+   "db": -2,
+   "placeholder": "T-135",
+   "sound": "hoarfang_stagger",
+   "twin": "Ser Halrec's Oath brand shatters, and 'broken!'"
   },
   "burrow": {
    "at": "monster",
@@ -508,6 +527,13 @@
    "sound": null,
    "twin": "+n in green",
    "why": "the Mend's own active sounds"
+  },
+  "health_rewind": {
+   "at": "monster",
+   "db": -6,
+   "placeholder": "T-135",
+   "sound": "mend",
+   "twin": "the monster's health bar winding back to its hp"
   },
   "hidden": {
    "sound": null,
