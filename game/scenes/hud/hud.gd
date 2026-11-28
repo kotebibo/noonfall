@@ -54,6 +54,9 @@ var _rift_line: Label           # inside an open rift: the collapse countdown, o
 var _rift_text: Label
 var _floor_name: String = ""
 var _cold: Control
+var _gear: Control                       # the 150-tick gear change channel (T-104)
+var _gear_fill: HudBar
+var _gear_text: Label
 var _cold_fill: HudBar
 var _cold_text: Label
 var _toasts: VBoxContainer
@@ -106,6 +109,7 @@ func _ready() -> void:
 	_build_boss()
 	_build_clock()
 	_build_cold()
+	_build_gear()
 	_toasts = VBoxContainer.new()
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -228,6 +232,20 @@ func _build_cold() -> void:
 	_cold.add_child(_cold_text)
 
 
+## The gear change channel (Equipment Tiers rule 12, C1 M3 `gear_change`): changing a piece in
+## the Hollow is 150 ticks standing still, broken by damage and refused if the audit would fail.
+func _build_gear() -> void:
+	_gear = Control.new()
+	_gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gear.visible = false
+	_root.add_child(_gear)
+	_gear_fill = HudBar.make("ui/hud_fill_xp", 100, 8)
+	_gear.add_child(_gear_fill)
+	_gear_text = UiKit.hud_label("CHANGING GEAR", UiKit.LANTERN)
+	_gear_text.position = Vector2(0, -9)
+	_gear.add_child(_gear_text)
+
+
 func _layout() -> void:
 	var w := _root.size.x if _root.size.x > 0 else 640.0
 	var h := _root.size.y if _root.size.y > 0 else 360.0
@@ -252,6 +270,7 @@ func _layout() -> void:
 		_minimap.size = box
 		_minimap.position = Vector2(floorf((w - box.x) / 2.0), floorf((h - box.y) / 2.0) - 10) if _minimap.big 				else Vector2(w - box.x - 5, 62)
 	_cold.position = Vector2(w - 92, h - 20)
+	_gear.position = Vector2(floorf(w / 2.0 - 50), h - 74)
 	_toasts.position = Vector2(floorf(w / 2.0 - 70), 46)
 	_toasts.size = Vector2(140, 0)
 	_flags.position = Vector2(floorf(w / 2.0 - 100), h - 70)
@@ -331,6 +350,7 @@ func _show_local(sim: Sim, d: Delver) -> void:
 	_status_text.text = "  ".join(tags)
 	_show_hotbar(d)
 	_show_cold(sim, d)
+	_show_gear(d)
 
 
 func _show_hotbar(d: Delver) -> void:
@@ -363,6 +383,24 @@ func _show_hotbar(d: Delver) -> void:
 
 ## Hypothermia, only where the rift has a cold table (the Rimehollow): the stacks and the stage.
 ## The field meter (T-051's frame, fields.json): hypothermia where the place has it, its stage's word.
+## The channel's progress, read from the delver once the sim has it (T-084): the ticks left of
+## the 150, under whichever name T-084 gives it. Hidden while the sim has no channel.
+const GEAR_TICKS := 150
+
+
+func _show_gear(d: Delver) -> void:
+	var left := -1
+	for field: String in ["gear_ticks", "gear_change_ticks", "change_ticks"]:
+		var v: Variant = d.get(field)
+		if v is int:
+			left = int(v)
+			break
+	_gear.visible = left > 0
+	if left > 0:
+		_gear_fill.set_value(GEAR_TICKS - left, GEAR_TICKS)
+		_gear_text.text = "CHANGING GEAR: STAND STILL  %d" % ceili(left / 30.0)
+
+
 func _show_cold(sim: Sim, d: Delver) -> void:
 	var table: Dictionary = sim.hypothermia()
 	_cold.visible = not table.is_empty()
@@ -479,11 +517,36 @@ func _on_event(sim: Sim, e: Dictionary) -> void:
 	match String(e.get("type", "")):
 		"telegraph_start":
 			_telegraph_at[int(e.get("monster", -1))] = int(e.get("tick", sim.tick))
+		"gear_change":
+			if int(e.get("slot", -1)) == local:
+				var name := _piece_name(sim, local, int(e.get("piece", -1)))
+				if bool(e.get("done", false)):
+					_toast("", "%s ON" % name, UiKit.VENOM)
+				elif e.get("error") != null:
+					_toast("", "REFUSED: %s" % String(GearAudit.WORDS.get(String(e["error"]), String(e["error"]))).to_upper(), UiKit.SIGNAL, 3.0)
+				else:
+					_toast("", "GEAR CHANGE BROKEN", UiKit.FLAME)
+		"wear":
+			if int(e.get("slot", -1)) == local:
+				var name := _piece_name(sim, local, int(e.get("piece", -1)))
+				if String(e.get("state", "")) == "broken":
+					_toast("", "%s BROKEN" % name, UiKit.SIGNAL, 3.0)
+				else:
+					_toast("", "%s FADING" % name, UiKit.FLAME)
 		"hit":
 			if int(e.get("target", -1)) == local:
 				var me := sim.delvers[local]
 				_last_hit = {"amount": int(e.get("amount", 0)), "by": int(e.get("by", -1)), "before": me.hp + int(e.get("amount", 0)),
 					"tick": int(e.get("tick", sim.tick)), "fixed": bool(e.get("fixed", false))}
+
+
+## A worn piece's name from the delver's sheet (C9 M3 `items`, by index), for the wear toasts.
+func _piece_name(sim: Sim, slot: int, index: int) -> String:
+	var d := sim.delvers[slot]
+	var items: Variant = d.get("items")
+	if items is Array and index >= 0 and index < (items as Array).size() and (items as Array)[index] is Dictionary:
+		return CityItems.name_of((items as Array)[index]).to_upper()
+	return "A PIECE"
 
 
 ## A character moment from the world view: kind is the event type and e the event.
