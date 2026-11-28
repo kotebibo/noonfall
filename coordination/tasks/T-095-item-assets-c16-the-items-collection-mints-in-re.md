@@ -21,4 +21,4 @@ Meets C10 and C16. One Noonfall items collection with the Config PDA as update a
 ## Notes
 
 Milestone M3. Design: Item Assets, Trade Fee. Owner: who pays item rent (the notes chose the purse).
-- Review sweep (lead), left from T-037 when it closed: the server still sends no items, so forward a verified run's C11 items into record_descent (onRunVerified, server/src/chain/records.ts) and fund the holder's purse; MINTABLE_ITEMS no longer matches the data (programs/noonfall/tests/items.rs items_match_game_data fails on main since PR #59 moved the Rimeseal Ring to relics.json and marked the riftkey, phial and lordstone as assets).
+- Review sweep (lead), left from T-037 when it closed: PR #90 now forwards the verified ring (CR-009's one mintable item) from onRunVerified; funding the holder's purse and every other asset kind of items.json are this task's. PR #89 narrowed the program test to CR-009's relic (cr009_mintable_items_match_relic_data); widen it with the kinds.

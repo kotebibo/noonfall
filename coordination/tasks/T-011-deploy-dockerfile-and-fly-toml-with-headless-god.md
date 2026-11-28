@@ -30,7 +30,7 @@ Deploying comes last (owner's rule). These tasks were closed with everything els
 - T-020: on devnet a party stakes with its own characters, plays, and sees its payout with an explorer link; a level-1 character is told why it cannot stake (needs T-019's wallet bridge).
 - T-035: on devnet a script rolls, the server reveals within 10 seconds, the script chooses a class, trains, begins and records a descent, and each step's character view matches the account (server/scripts/deploy.ts --yes-devnet, then server/scripts/character-e2e.ts).
 - T-036: a devnet wallet shows the character with its portrait and live metadata (a core-asset build with NOONFALL_METADATA_BASE set to the deployed origin).
-- T-037: a verified Rimehollow clear holding the relic puts the relic asset in the holder's devnet wallet (send create_item_collection once after initialize; needs T-095's item forwarding and a funded purse).
+- T-037: a verified Rimehollow clear holding the relic puts the relic asset in the holder's devnet wallet (send create_item_collection once after initialize, and fund the holder's purse; the forwarding is in, PR #90).
 - T-039: CP1: a character rolled on devnet by script walks in a browser through the deployed relay as its C9 sheet and the re-run matches; a room refuses another wallet's character (403) and a dead one (409).
 - T-041: three bots clear the Rimehollow through the deployed relay and verify; a bot takes a fresh stock character to level 2 in a Lantern Caves run.
 - T-042: on the exported web build against devnet a roll is revealed on screen within 10 seconds; a refused or expired roll says why in plain words.
