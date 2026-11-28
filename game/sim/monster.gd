@@ -53,6 +53,8 @@ var state: int = ST_IDLE
 var state_ticks: int = 0
 var target: int = -1             # slot of the delver it is fighting, or -1
 var threat: Array[int] = []      # one entry per party slot: damage removed
+var summon_threat: Dictionary = {}   # a delver's summon (entity id) -> the damage it removed (C1 M3)
+var target_summon: int = -1      # the summon it is fighting instead of its delver target, or -1
 var st := Status.new()           # Status Effects (status.gd): the same table as a delver's
 var table: int = 0               # bit per slot: delvers in its threat table
 var pattern: int = 0             # index of the next attack of the pattern
@@ -292,6 +294,12 @@ func write_state(w: StateWriter) -> void:
 	w.i(target)
 	for t in threat:
 		w.i(t)
+	w.i(target_summon)
+	var ids := summon_threat.keys()
+	ids.sort()
+	for k: int in ids:
+		w.i(k)
+		w.i(int(summon_threat[k]))
 	st.write_state(w)
 	w.i(table)
 	w.i(pattern)

@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "a171dffffeceb3efcb9ea5c0bc0679e153886f2dcf90e192a506f625b104ccda"
+const GOLDEN_HASH := "6ad4f0fcb1a310913ae1a75f79b9965998508f6f0628af42f005f9430e277306"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -5707,6 +5707,43 @@ func _test_reactions() -> void:
 			"a pilot that rolls just before a heavy lands shows small negative reactions (%s)" % str(got))
 	var cone := {"shape": "cone", "x": 100 << 16, "y": 100 << 16, "aim": 0, "range": 20, "arc": 21}
 	_eq([Reactions.inside(cone, 110 << 16, 100 << 16), Reactions.inside(cone, 90 << 16, 100 << 16)], [true, false], "a cone holds what is ahead of it")
+
+
+## Summons in the threat table (C1 M3): a summon's damage is threat on its own entry, not its
+## owner's; a monster chooses it by the threat rule (ties to the delvers); its attacks then strike it;
+## its death removes its entry; wardens skip summons.
+func _test_summon_targets() -> void:
+	var sim := _arena_sheets([_bare("vanguard_b1")], [{"x": 100, "y": 144}], [{"kind": "goblin", "x": 260, "y": 144, "role": "normal"}, _dummy(400, 60, "warden")])
+	var d := sim.delvers[0]
+	var gob: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "goblin")[0]
+	var boss: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	sim._raise(d, {"count": 1, "hp": 400, "ticks": 3000, "every": 30, "damage": 4, "speed": 0, "reach": 400, "kind_id": "raised_ghoul"})
+	var z: Dictionary = sim.summons[0]
+	z["x"] = gob.x - (20 << 16)
+	z["y"] = gob.y
+	d.last_target = gob.id
+	for _k in 31:
+		sim.step(SimInput.neutral())
+	var id := int(z["id"])
+	_check(int(gob.summon_threat.get(id, 0)) > 0 and gob.threat[0] == 0, "a summon's damage is threat on its own entry, not its owner's")
+	gob.summon_threat[id] = 50
+	gob.threat[0] = 50
+	_eq([Ai.rechoose(sim, gob), gob.target_summon], [0, -1], "on a tie the delver is chosen")
+	gob.summon_threat[id] = 500
+	gob.target = Ai.rechoose(sim, gob)
+	_eq(gob.target_summon, id, "with more threat than every delver, the summon is chosen")
+	var hp := int(z["hp"])
+	for _k in 120:
+		sim.step(SimInput.neutral())
+		d.hp = d.max_hp
+	_check(int(z["hp"]) < hp and gob.target_summon == id, "the goblin fights the summon and its attacks strike it")
+	boss.summon_threat[id] = 9999
+	boss.table |= 1
+	boss.threat[0] = 1
+	_eq([Ai.rechoose(sim, boss), boss.target_summon], [0, -1], "a warden skips summons")
+	z["hp"] = 0
+	sim.step(SimInput.neutral())
+	_check(not gob.summon_threat.has(id) and gob.target_summon == -1, "its death removes its entry and the goblin turns back")
 
 
 func _test_taunt() -> void:

@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 32          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials)
+const SIM_VERSION := 33          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -990,7 +990,7 @@ func _step_mending(d: Delver) -> void:
 ## Raise Ghouls (Gravefiend Essence): two ghouls beside the caster for 300 ticks, 40 HP each, walking at
 ## 72 px a second; each hits the caster's current target for 4 physical every 30 ticks, as the caster's
 ## own damage (threat, kills and orbs are the owner's, C1 M3). A new cast replaces the old pair.
-## Monsters do not choose summons as targets yet; their attacks still strike one standing in them.
+## Each summon is its own entry in the threat tables of the monsters it hurts (C1 M3).
 func _raise(d: Delver, a: Dictionary) -> void:
 	for z in summons:
 		if int(z["owner"]) == d.slot:
@@ -1011,6 +1011,10 @@ func _step_summons() -> void:
 		var owner := delvers[int(z["owner"])]
 		if tick >= int(z["until"]) or int(z["hp"]) <= 0 or not owner.alive():
 			emit({"type": "unsummon", "id": int(z["id"]), "owner": int(z["owner"]), "kind": String(z["kind"])})
+			for m in monsters:
+				m.summon_threat.erase(int(z["id"]))    # its death removes its entry
+				if m.target_summon == int(z["id"]):
+					m.target_summon = -1
 			continue
 		kept.append(z)
 		var target: Monster = null
@@ -1041,7 +1045,7 @@ func _step_summons() -> void:
 				var amount := _affine(target, Combat.armoured(int(z["damage"]), target.armour_pr()), "slashing")
 				var removed := mini(amount, target.hp)
 				target.hp -= amount
-				target.threat[owner.slot] += removed
+				target.summon_threat[int(z["id"])] = int(target.summon_threat.get(int(z["id"]), 0)) + removed
 				owner.dealt += removed
 				target.last_slot = owner.slot
 				target.last_hurt = tick
@@ -1052,6 +1056,14 @@ func _step_summons() -> void:
 				else:
 					Ai.on_damaged(self, target, owner.slot)
 	summons = kept
+
+
+## A delver's summon by entity id, or {} once it is gone.
+func summon_by_id(id: int) -> Dictionary:
+	for z in summons:
+		if int(z["id"]) == id and int(z["hp"]) > 0:
+			return z
+	return {}
 
 
 ## A monster's attack also strikes any summon standing in its shape.
