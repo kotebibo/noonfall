@@ -2,9 +2,9 @@
 id: T-144
 title: "The city screens use net's T-141 answers: bound, finds by name, the real audit"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 22:23 UTC
 touches: [game/scenes/city/, game/autoload/city_service.gd]
 depends: [T-141]
 ---

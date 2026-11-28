@@ -2,9 +2,9 @@
 id: T-014
 title: "Online lobby with characters: room code, character cards, ready, refused, start"
 lane: client
-status: blocked
-owner: "alex+claude"
-claimed: 2026-11-27 20:24 UTC
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 22:24 UTC
 touches: [game/scenes/lobby/, game/scenes/main/]
 depends: [T-003, T-005, T-039]
 ---

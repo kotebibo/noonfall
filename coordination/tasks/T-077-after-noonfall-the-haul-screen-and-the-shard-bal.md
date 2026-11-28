@@ -2,9 +2,9 @@
 id: T-077
 title: "After Noonfall: the haul screen and the shard balance"
 lane: client
-status: blocked
+status: in-progress
 owner: "Konstantine+claude"
-claimed: 2026-11-28 02:57 UTC
+claimed: 2026-11-28 22:23 UTC
 touches: [game/scenes/, game/autoload/api.gd]
 depends: [T-055, T-063, T-017]
 ---
