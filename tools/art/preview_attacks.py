@@ -12,12 +12,11 @@ Presentation only: floats and PIL are fine here, nothing in game/sim/ is touched
 Timeline per attack: telegraph for `warn` ticks (boss holds the first frame of the
 attack strip), then the attack strip plus effects, then 15 ticks of follow-through.
 
-Bosses drawn bigger than their design stage (the wardens at 128 px from 64 px designs, the lords at
-192 px from 128 px: G = 2 and 1.5) are shown in an arena zoomed by G: every position, reach and
-telegraph below (written at the design scale) is multiplied by G, the sprites are pasted at their
-own size, effects drawn at the body's scale (manifest "body_scale") at theirs, and the other
-effects are scaled by G to stay on their telegraphs. So a preview shows the fight with the reaches
-grown with the body (the proposal sent to sim with the bigger bosses).
+The bosses are drawn at 128 px (wardens) and 192 px (lords). Their shapes below are written at the
+old sizes; a boss drawn at the new size has every shape measured from its centre grown by its
+radius increase (fam_fx_bosses.RADIUS: the rule sent to sim with T-140), the width of its dash
+grown by twice that, and each delver pushed out by the same amount so it stays as far from the
+edge. Effects drawn with a radius_px are fitted to their telegraph as the game does.
 """
 
 from __future__ import annotations
@@ -39,12 +38,12 @@ OUT = HERE / "previews"
 sys.path.insert(0, str(HERE))
 import style  # noqa: E402  (palette)
 
-W, H = 240, 160  # the arena at the design scale; a zoomed preview is W * G x H * G
+W, H = 336, 240
 SCALE = 3
 TICK = 30
 FOLLOW = 15
-OX, OY = 120, 92  # default boss body centre
-FLOOR = (16, 32, 224, 144)  # x0, y0, x1, y1 of the walkable floor
+OX, OY = 168, 136  # default boss body centre
+FLOOR = (16, 32, 320, 224)  # x0, y0, x1, y1 of the walkable floor
 MANIFEST = json.load(open(SPR / "manifest.json"))["sheets"]
 MAP_B = json.load(open(SPR / "fx" / "map_bosses.json"))
 SIG = tuple(style.SIGNAL[:3])
@@ -121,7 +120,7 @@ def paste(canvas: Image.Image, img: Image.Image, anchor, off, alpha: float = 1.0
 
 
 # ------------------------------------------------------------------ arena
-def build_floor(atlas: str, w: int = W, h: int = H) -> Image.Image:
+def build_floor(atlas: str) -> Image.Image:
     info = json.load(open(SPR / "tiles" / f"{atlas}_atlas.json"))
     sheet = png(f"tiles/{atlas}_atlas")
     cells = info["cells"]
@@ -131,11 +130,11 @@ def build_floor(atlas: str, w: int = W, h: int = H) -> Image.Image:
         c = cells[name]
         return sheet.crop((c["col"] * 16, c["row"] * 16, c["col"] * 16 + 16, c["row"] * 16 + 16))
 
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     floors = ["floor_0", "floor_0", "floor_1", "floor_2", "floor_3", "floor_0", "floor_detail_0", "floor_rubble_0"]
-    for ty in range(h // 16):
-        for tx in range(w // 16):
-            if ty == 0 or ty == h // 16 - 1 or tx == 0 or tx == w // 16 - 1:
+    for ty in range(H // 16):
+        for tx in range(W // 16):
+            if ty == 0 or ty == H // 16 - 1 or tx == 0 or tx == W // 16 - 1:
                 name = f"wall_top_{rnd.randrange(3)}"
             elif ty == 1:
                 name = rnd.choice(["wall_face_0", "wall_face_0", "wall_face_1"])
@@ -275,7 +274,7 @@ def rect(w, h, at, aim=0):
 atk("hoarfang", "cleave", "Cleave", 20, cone(90, 72), [(8, 46), (-66, -2), (62, -34)],
     "Walk behind him or out of the cone.", el="cut", aim="d0")
 atk("hoarfang", "charge", "Charge", 30, line(32), [(92, 8), (70, -44), (-26, 36)],
-    "Step 20 px off the line, or put a pillar on it.", el="blunt", aim="d0", origin=(46, 92), dash=8,
+    "Step 20 px off the line, or put a pillar on it.", el="blunt", aim="d0", origin=(OX - 74, OY), dash=8,
     status=("stun", 0))
 atk("hoarfang", "icefall", "Icefall", 36, circ(32), [(-60, 18), (62, 14), (4, 46)],
     "Keep walking and never double back.", el="cold", aim="down",
@@ -283,7 +282,7 @@ atk("hoarfang", "icefall", "Icefall", 36, circ(32), [(-60, 18), (62, 14), (4, 46
                               2: [(0, 4, 46), (36, 4, 46), (72, -70, 46), (84, -70, 46)]}, cold_edge=True)
 atk("hoarfang", "howl", "Winter Howl", 48, whole(), [(-70, 10), (95, 8), (8, 44)],
     "Shelter behind a pillar: a pillar between his centre and yours stops the stun.", el="cold", aim="down",
-    pillar=(150, 92), status=("stun", 60), cold_edge=True)
+    pillar=(OX + 30, OY), status=("stun", 60), cold_edge=True)
 
 # ===================== ORC WARCHIEF (shale_waste) =====================
 atk("orc_warchief", "cleave", "Cleave", 24, cone(150, 48), [(6, 38), (-56, 6), (58, -30)],
@@ -323,7 +322,7 @@ atk("ocul", "lash", "Lash", 12, cone(90, 56), [(8, 40), (-56, 10), (60, -22)],
 atk("morrowgrim", "rake", "Rake", 24, cone(120, 56), [(6, 42), (-62, 6), (64, -28)],
     "Roll through it or step behind.", el="cut", aim="d0")
 atk("morrowgrim", "lope", "Lope", 30, line(24, 160), [(88, 8), (64, -42), (-26, 40)],
-    "Sidestep with a wall behind you.", el="blunt", aim="d0", origin=(64, 92), dash=13, trail_fx="fx/morrowgrim_lope",
+    "Sidestep with a wall behind you.", el="blunt", aim="d0", origin=(OX - 56, OY), dash=13, trail_fx="fx/morrowgrim_lope",
     status=None)
 atk("morrowgrim", "dread_howl", "Dread Howl", 36, circ(136, "boss"), [(-34, 54), (76, 24), (-82, -14)],
     "Stand in a lantern's light, which the howl cannot enter, or roll on its last tick.", el="dark", aim="down",
@@ -334,7 +333,7 @@ atk("morrowgrim", "shroud", "Shroud of Doubt", 60, whole(), [(-62, 46), (72, 16)
 
 # ===================== LEAGUESWALLOW (saltdeep) =====================
 atk("leagueswallow", "tail_sweep", "Tail Sweep", 36, line(32, 192), [(78, 8), (-60, -26), (-24, 44)],
-    "Cross to the far rail.", el="blunt", aim="d0", origin=(66, 92))
+    "Cross to the far rail.", el="blunt", aim="d0", origin=(OX - 54, OY))
 atk("leagueswallow", "spout", "Spout", 30, circ(24, "targets"), [(-62, 42), (62, 38), (4, -32)],
     "Step off, step back (the drenched station is out of use for 90 ticks).", el="cold", aim="down")
 atk("leagueswallow", "boarding_coil", "Boarding Coil", 45, rect(64, 16, (OX, OY + 36)), [(-18, 38), (70, -22), (-66, 14)],
@@ -345,7 +344,7 @@ atk("leagueswallow", "ram", "Ram", 120, whole(), [(-62, 38), (66, 28), (8, -30)]
 atk("leagueswallow", "undertow", "Undertow", 45, whole(), [(-62, 38), (66, 28), (8, -30)],
     "Steer back out.", el="cold", aim="down", hits=False, cast_at="arena")
 atk("leagueswallow", "swallow", "Swallow", 150, whole(), [(-62, -28), (66, -22), (8, 48)],
-    "Be in the outer lane.", el="cold", aim="down", cast_at="arena", minus_rect=(0, 118, 240, 150),
+    "Be in the outer lane.", el="cold", aim="down", cast_at="arena", minus_rect=(OX - 120, OY + 26, OX + 120, OY + 58),
     warn_cap=90, impact_boss=False)
 
 # ===================== DAWNKEEPER (first_light) =====================
@@ -376,7 +375,7 @@ atk("ferrun", "forge_brand", "Forge Brand", 24, ring(48, 112), [(0, 26), (-72, 2
 atk("foreman", "pick_swing", "Pick Swing", 24, cone(90, 64), [(6, 40), (-60, 6), (62, -28)],
     "Behind him or out.", el="pierce", aim="d0")
 atk("halrec", "lunge", "Perjury Lunge", 30, line(32, 160), [(88, 8), (62, -42), (-26, 40)],
-    "Step off after the lock.", el="pierce", aim="d0", origin=(64, 92), dash=10, trail_fx="fx/halrec_lunge")
+    "Step off after the lock.", el="pierce", aim="d0", origin=(OX - 56, OY), dash=10, trail_fx="fx/halrec_lunge")
 atk("halrec", "shackle_ring", "Shackle Ring", 24, ring(40, 104), [(0, 24), (-74, 24), (70, -34)],
     "Hug him or go beyond 104.", el="blunt", aim="down")
 atk("hael", "lance", "Echo Lance", 30, line(24), [(40, 44), (-64, 8), (66, -36)],
@@ -397,27 +396,60 @@ atk("likeness", "shatterglass", "Shatterglass", 24, ring(40, 120), [(0, 24), (-7
     "Within 40 px or beyond 120 px.", el="cut", aim="down")
 
 # ------------------------------------------------------------------ timeline builders
-BOSS_FOOT = {64: 16, 128: 32}  # body centre to feet at the design scale, by design frame height
-BOSS_G = {128: 2.0, 192: 1.5}  # drawn frame -> its zoom over the design stage (wardens and lords)
-BOSS_DESIGN = {64: 64, 128: 64, 192: 128}  # drawn frame -> design frame
+BOSS_FOOT = {64: 16, 128: 32, 192: 48}  # body centre to feet, by frame height
+NEW_FRAME = {128: "warden", 192: "lord"}  # frames of the bosses drawn at the new sizes
+
+
+def grown(a: dict, d: float) -> dict:
+    """The attack at the new size: shapes measured from the boss's centre grow by d (his radius increase), a
+    dash's width by 2d, and the delvers (offsets from the centre) move out by d."""
+    import copy
+    a = copy.deepcopy(a)
+    s = a["shape"]
+    k = s["kind"]
+    if k == "cone":
+        s["r"] += d
+    elif k == "circle" and s.get("at") == "boss":
+        s["r"] += d
+    elif k == "ring" and a.get("ring_at") != "dest":
+        s["r0"] += d
+        s["r1"] += d
+    elif k == "line":
+        if s.get("L") is not None:
+            s["L"] += d
+        if a.get("dash"):
+            s["w"] += 2 * d
+
+    def out(dx, dy):
+        n = math.hypot(dx, dy)
+        return (dx, dy) if n < 1e-6 else (dx + dx / n * d, dy + dy / n * d)
+    a["dl"] = [out(dx, dy) for dx, dy in a["dl"]]
+    if a.get("moves"):
+        a["moves"] = {i: [(t,) + out(x, y) for t, x, y in mv] for i, mv in a["moves"].items()}
+    if a.get("lantern_safe"):
+        pass
+    return a
 
 
 class Timeline:
     """Everything that happens in one attack, resolved tick by tick."""
 
     def __init__(self, a: dict):
+        fh = sheet_info(f"boss/{a['boss']}_idle")["frame"][1]
+        if fh in NEW_FRAME:
+            from fam_fx_bosses import RADIUS
+            old, new = RADIUS[a["boss"]]
+            a = grown(a, float(new - old))
         self.a = a
         self.boss = a["boss"]
         self.O = a.get("origin", (OX, OY))
         self.warn = a.get("warn_cap", a["warn"])
         self.atlas = a.get("atlas", BOSS_ATLAS[self.boss])
+        self.floor = build_floor(self.atlas)
         self.skey = f"boss/{self.boss}_{a['strip']}"
         self.sm = sheet_info(self.skey)
         self.idle = sheet_info(f"boss/{self.boss}_idle")
-        fh = self.idle["frame"][1]
-        self.G = BOSS_G.get(fh, 1.0) if (a.get("boss") not in ZOOM_OFF) else 1.0
-        self.bfoot = BOSS_FOOT.get(BOSS_DESIGN.get(fh, fh), 16)
-        self.floor = build_floor(self.atlas, int(round(W * self.G / 16)) * 16, int(round(H * self.G / 16)) * 16)
+        self.bfoot = BOSS_FOOT.get(self.sm["frame"][1], 16)
         self.dpos0 = [(self.O[0] + dx, self.O[1] + dy) for dx, dy in a["dl"]]
         self.moves = a.get("moves", {})
         self.fxlist: list[dict] = []
@@ -684,7 +716,7 @@ class Timeline:
         if a.get("flash"):
             self.add("fx/world_noonfall_close", R0 + 10, o, scale=2.0)
         if a.get("ram"):
-            self.add("fx/hit_heavy", R0, (OX, 150), scale=6.0)
+            self.add("fx/hit_heavy", R0, (OX, OY + 58), scale=6.0)
         if self.boss == "hoarfang" and a["strip"] == "charge":
             pass
         # lanterns drawn for the whole run
@@ -785,19 +817,6 @@ def telegraph_layer(tl: Timeline, t: int) -> np.ndarray:
     return fill
 
 
-ZOOM_OFF: set = set()
-
-
-def up(arr: np.ndarray, G: float, shape) -> np.ndarray:
-    """Nearest-neighbour zoom of a design-scale layer to the preview's size."""
-    if G == 1.0:
-        return arr
-    h, w = shape
-    ys = np.minimum((np.arange(h) / G).astype(int), arr.shape[0] - 1)
-    xs = np.minimum((np.arange(w) / G).astype(int), arr.shape[1] - 1)
-    return arr[np.ix_(ys, xs)]
-
-
 def fx_frame_idx(d, t):
     m = MANIFEST[d["key"]]
     if "frameidx" in d:
@@ -816,15 +835,10 @@ def render(tl: Timeline) -> list[Image.Image]:
     hitflash = {i: [] for i in range(3)}
     for i, t, e in tl.hits:
         hitflash[i] += [t, t + 1]
-    G = tl.G
-
-    def P(q):  # a design-scale point on the zoomed canvas
-        return (q[0] * G, q[1] * G)
-
     for t in range(tl.total):
         canvas = tl.floor.copy()
         # telegraph under the actors
-        layer = up(telegraph_layer(tl, t), G, (canvas.height, canvas.width))
+        layer = telegraph_layer(tl, t)
         base = np.array(canvas).astype(np.float32)
         al = layer[..., 3:4]
         base[..., :3] = base[..., :3] * (1 - al) + layer[..., :3] * 255 * al
@@ -833,8 +847,7 @@ def render(tl: Timeline) -> list[Image.Image]:
         if a.get("pillar"):
             px, py = a["pillar"]
             sprite = frame("tiles/rimehollow_pillar", 0)
-            sp2, off = placed(sprite, (8, 31), None, G)
-            paste(canvas, sp2, P((px, py + 16)), off)
+            paste(canvas, sprite, (px, py + 16), (8, 31))
             pimg = sprite
         actors = []
         key, idx, bpos = tl.boss_state(t)
@@ -854,10 +867,10 @@ def render(tl: Timeline) -> list[Image.Image]:
                     pass
                 img = frame(key, idx, row)
                 px, py = m["pivot"]
-                foot = P((bpos[0], bpos[1] + tl.bfoot))
-                # shadow, as wide as the game draws it (30% of the frame each side)
-                rx = max(14.0, m["frame"][0] * 0.3)
-                ImageDraw.Draw(canvas, "RGBA").ellipse((foot[0] - rx, foot[1] - rx * 0.22, foot[0] + rx, foot[1] + rx * 0.22),
+                foot = (bpos[0], bpos[1] + tl.bfoot)
+                # shadow
+                rx = max(14.0, m["frame"][0] * 0.3)  # as wide as the game draws it
+                ImageDraw.Draw(canvas, "RGBA").ellipse((foot[0] - rx, foot[1] - rx * 0.2, foot[0] + rx, foot[1] + rx * 0.2),
                                                        fill=tuple(style.SHADOW))
                 im2, off = placed(img, (px, py), flip=flip)
                 paste(canvas, im2, foot, off)
@@ -878,7 +891,6 @@ def render(tl: Timeline) -> list[Image.Image]:
                 img = frame(f"{dsheet[i]}_{anim}", fi, row, look0=True)
                 if t in hitflash[i]:
                     img = white(img)
-                x, y = P((x, y))
                 ImageDraw.Draw(canvas, "RGBA").ellipse((x - 8, y - 2, x + 8, y + 2), fill=tuple(style.SHADOW))
                 im2, off = placed(img, m["pivot"], flip=flip)
                 paste(canvas, im2, (x, y), off)
@@ -887,7 +899,7 @@ def render(tl: Timeline) -> list[Image.Image]:
             for gx, gy in a["ghosts"]:
                 g = frame(tl.skey, 0, 0)
                 m = sheet_info(tl.skey)
-                paste(canvas, g, P((tl.O[0] + gx, tl.O[1] + gy + tl.bfoot)), m["pivot"], alpha=0.55)
+                paste(canvas, g, (tl.O[0] + gx, tl.O[1] + gy + tl.bfoot), m["pivot"], alpha=0.55)
         # effects
         for d in tl.fxlist:
             life = d.get("loop_for")
@@ -901,39 +913,39 @@ def render(tl: Timeline) -> list[Image.Image]:
             if fi >= m["frames"]:
                 continue
             fimg = frame(d["key"], fi)
-            fa = 0.6 if max(m["frame"]) >= 150 * m.get("body_scale", 1.0) else 1.0  # the big glare/ring sheets: see-through
+            fa = 0.6 if max(m["frame"]) >= 150 else 1.0  # the big glare/ring sheets are opaque art: drawn see-through
             anc = d["anchor"]
-            scale = d.get("scale", 1.0)
-            if isinstance(anc, tuple) and anc and anc[0] == "d":  # on a delver: the delver's own scale
+            if isinstance(anc, tuple) and anc and anc[0] == "d":
                 _, i, ox_, oy_ = anc
                 x, y, _ = tl.dpos(i, t)
-                anc = (x * G + ox_, y * G + oy_)
-            else:  # on the zoomed arena: drawn at the body's scale, or zoomed to stay on its telegraph
-                anc = P(anc)
-                scale *= G / float(m.get("body_scale", 1.0))
+                anc = (x + ox_, y + oy_)
             ang = d.get("angle")
+            scale = d.get("scale", 1.0)
+            if m.get("radius_px") and "scale" not in d:
+                sh = a["shape"]
+                want = sh.get("r", sh.get("r1"))
+                if want:
+                    scale = max(0.25, min(6.0, float(want) / float(m["radius_px"])))
             if d.get("turn"):
                 ang = tl.aim + d["turn"] * (t - tl.waves[0]["start"])
             if d.get("tile"):
-                L = d["length"] * G
-                if scale != 1.0:
-                    fimg = fimg.resize((max(1, round(fimg.width * scale)), max(1, round(fimg.height * scale))), Image.NEAREST)
-                fw, fh = fimg.width, fimg.height
+                L = d["length"]
+                fw, fh = m["frame"]
                 strip = Image.new("RGBA", (int(L) + fw, fh), (0, 0, 0, 0))
                 x = 0
                 while x < L:
                     strip.paste(fimg, (x, 0))
                     x += fw
                 strip = strip.crop((0, 0, int(L), fh))
-                im2, off = placed(strip, (round(m["pivot"][0] * scale), round(m["pivot"][1] * scale)), ang)
+                im2, off = placed(strip, m["pivot"], ang)
                 paste(canvas, im2, anc, off, fa)
                 continue
             if d.get("trail"):
                 key2, idx2, bpos = tl.boss_state(t)
-                anc = P((bpos[0], bpos[1]))
+                anc = (bpos[0], bpos[1])
             if d.get("drop"):
                 prog = (t - d["start"]) / 6
-                anc = (anc[0], anc[1] - 90 * G * (1 - prog))
+                anc = (anc[0], anc[1] - 90 * (1 - prog))
             fl = False
             im2, off = placed(fimg, m["pivot"], ang, scale, fl)
             paste(canvas, im2, anc, off, fa)
@@ -946,10 +958,9 @@ def render(tl: Timeline) -> list[Image.Image]:
 def make_palette(frames: list[Image.Image]) -> Image.Image:
     step = max(1, len(frames) // 16)
     sample = frames[::step][:16]
-    fw, fh = frames[0].size
-    mosaic = Image.new("RGB", (fw * 4, fh * ((len(sample) + 3) // 4)))
+    mosaic = Image.new("RGB", (W * 4, H * ((len(sample) + 3) // 4)))
     for n, f in enumerate(sample):
-        mosaic.paste(f, ((n % 4) * fw, (n // 4) * fh))
+        mosaic.paste(f, ((n % 4) * W, (n // 4) * H))
     return mosaic.quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
@@ -970,8 +981,7 @@ def save_gif(frames, path: Path, every: int = 1):
         prev = cur
         im = Image.fromarray(arr.astype(np.uint8), "P")
         im.putpalette(out_pal.getpalette())
-        k = max(1, int(round(SCALE * W / f.width))) if f.width > W else SCALE
-        im = im.resize((f.width * k, f.height * k), Image.NEAREST)
+        im = im.resize((W * SCALE, H * SCALE), Image.NEAREST)
         im.info["transparency"] = 255
         q.append(im)
     durs, acc = [], 0.0
@@ -988,13 +998,12 @@ def save_strip(frames, path: Path):
     pick = frames[::3]
     cols = 6
     rows = (len(pick) + cols - 1) // cols
-    fw, fh = frames[0].size
-    sheet = Image.new("RGB", (cols * fw, rows * fh), (18, 18, 28))
+    sheet = Image.new("RGB", (cols * W, rows * H), (18, 18, 28))
     dr = ImageDraw.Draw(sheet)
     for n, f in enumerate(pick):
-        x, y = (n % cols) * fw, (n // cols) * fh
+        x, y = (n % cols) * W, (n // cols) * H
         sheet.paste(f, (x, y))
-        dr.rectangle((x, y, x + fw - 1, y + fh - 1), outline=(60, 60, 90))
+        dr.rectangle((x, y, x + W - 1, y + H - 1), outline=(60, 60, 90))
         dr.text((x + 3, y + 2), f"t{n * 3}", fill=(255, 255, 255))
     sheet.save(path)
 
