@@ -103,6 +103,12 @@ func _ready() -> void:
 	_cursor.visible = false
 	_set_pos(_pos)
 	_mute_music()
+	# The floors' own dark (the Darkness setting at its default) and the screen shake on.
+	DarkLayer.darkness_setting = 1.0
+	WorldView.shake_enabled = true
+	# No first-time hints over the footage (read once, switched off for this session, never saved).
+	Hints._load()
+	Hints._enabled = _args.has("--hints")
 	print("DEMO take ", take)
 	_play.call_deferred()
 
