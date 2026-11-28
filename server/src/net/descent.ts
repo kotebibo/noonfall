@@ -18,7 +18,12 @@ export interface VoidRun {
   room: string;
   practice: boolean;
   poolId?: string;
+  /** The rift of a rift run; 0 for a Bell descent. */
   rift: number;
+  /** The Bell of a Bell descent (C5 as amended for M2); 0 or absent for a rift run. */
+  bell?: number;
+  /** The entry floor of a Bell descent; absent for a rift run. */
+  floor?: number;
   players: { slot: number; character: string; wallet: string }[];
   reason: string;
 }
@@ -31,7 +36,14 @@ export interface VerifiedRun {
   ranks: boolean;
   practice: boolean;
   poolId?: string;
+  /** The rift of a rift run; 0 for a Bell descent. */
   rift: number;
+  /** The Bell entered (C5 as amended for M2): 0 for a rift run. */
+  bell: number;
+  /** The Bell tick at which the relay sent `start`; 0 for a rift run. */
+  bellOffset: number;
+  /** The deepest floor reached (the result's `floor`), or 0 for a rift run. */
+  floor: number;
   players: { slot: number; name: string; character: string; wallet: string }[];
   sheets: Sheet[];
   outcome: string;
@@ -61,7 +73,10 @@ export interface CharacterView {
 /** The lock the relay places on every character before it sends `start` (contract C5). */
 export interface DescentLock {
   runId: string;
-  rift: number;
+  /** A rift run's rift; absent for a Bell descent, which passes `bell` and `floor` (C5 as amended for M2). */
+  rift?: number;
+  bell?: number;
+  floor?: number;
   poolId?: string;
   practice: boolean;
   characters: string[];

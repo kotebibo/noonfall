@@ -5,8 +5,13 @@
 // After the 2026-11-27 redesign a room row carries a wallet and a character asset instead of
 // a kit. The character's C9 sheet is fetched through the chain seam (server/src/chain/hooks.ts)
 // when the player joins; a "practice" room reads the sheet unlocked and skips the chain lock.
+//
+// A Bell room (C4 and C5 as amended for M2) is a party post for one Bell: it has no rift, its
+// party enters the Bell's entry floor, and its `start` goes ahead only while that Bell's gate is
+// open. The relay checks the gate; the room only remembers which Bell it is bound to.
 
 import { randomBytes, randomInt } from "node:crypto";
+import { gate } from "./bell.ts";
 import { riftNumbers } from "./content.ts";
 import type { LobbyPlayer } from "./protocol.ts";
 import type { Sheet } from "./sheets.ts";
@@ -38,7 +43,12 @@ export interface Player {
 export interface Room {
   code: string;
   state: RoomState;
+  /** The rift of a rift room; 0 for a Bell room, which has none. */
   rift: number;
+  /** The Bell a party post is bound to, or null for a rift room (C4, C12). */
+  bell: number | null;
+  /** The entry floor of a Bell room (floors.json number); 0 for a rift room. */
+  floor: number;
   /** True for a room whose descents do not lock the characters and do not write on chain. */
   practice: boolean;
   /** In slot order. */
@@ -82,11 +92,17 @@ export function roomView(room: Room) {
     code: room.code,
     state: room.state,
     rift: room.rift,
+    bell: room.bell,
     practice: room.practice,
     players: lobbyPlayers(room),
     host: room.host.slot,
     runId: room.runId,
   };
+}
+
+/** The `lobby` message's Bell keys (C4): the Bell and its gate, or null for a rift room. */
+export function lobbyBell(room: Room): { bell: number | null; gate: { opens: number; closes: number } | null } {
+  return room.bell === null ? { bell: null, gate: null } : { bell: room.bell, gate: gate(room.bell) };
 }
 
 export interface JoinRequest {
@@ -112,8 +128,14 @@ export class Rooms {
     return this.#rooms.get(code.toUpperCase());
   }
 
-  create(join: JoinRequest, rift: unknown = 0, practice: boolean = false): { room: Room; player: Player } {
-    if (typeof rift !== "number" || !riftNumbers().includes(rift)) throw new RoomError(400, "unknown rift");
+  /**
+   * Opens a room with its creator in slot 0: a rift room, or with `bell` a party post for that
+   * Bell's entry floor (whether the Bell may be posted for is the caller's check, C5).
+   */
+  create(join: JoinRequest, rift: unknown = 0, practice: boolean = false, bell: { bell: number; floor: number } | null = null): { room: Room; player: Player } {
+    if (bell) {
+      if (practice) throw new RoomError(400, "a Bell room is never practice");
+    } else if (typeof rift !== "number" || !riftNumbers().includes(rift)) throw new RoomError(400, "unknown rift");
     if (this.#rooms.size >= MAX_ROOMS) throw new RoomError(503, "the server has no free rooms");
     let code: string;
     do {
@@ -123,7 +145,9 @@ export class Rooms {
     const room: Room = {
       code,
       state: "lobby",
-      rift,
+      rift: bell ? 0 : (rift as number),
+      bell: bell ? bell.bell : null,
+      floor: bell ? bell.floor : 0,
       practice,
       players: [player],
       host: player,
@@ -175,6 +199,13 @@ export class Rooms {
     room.touched = this.#now();
     if (room.players.length === 0) this.#rooms.delete(room.code);
     else if (room.host === player) room.host = room.players[0];
+  }
+
+  /** Binds a lobby to another Bell: a party that missed its gate carries over (C4 `refused` "gate"). */
+  rebind(room: Room, bell: number): void {
+    if (room.state !== "lobby" || room.bell === null) return;
+    room.bell = bell;
+    room.touched = this.#now();
   }
 
   /** Lobby to running. From here on nobody can join. */

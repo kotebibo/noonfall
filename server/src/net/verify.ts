@@ -7,6 +7,11 @@
 //   void      - the re-run could not replay the log (a bad log, a sim version or input hash
 //               mismatch, a crash, a timeout, a relay fault): nothing changes on chain
 //
+// A Bell descent (C5 and C12 as amended for M2) is re-run with `--bell-seed`, the seed the
+// server derives from its secret. Before the re-run its header is checked against the run's own
+// record (the Bell, the offset, the rift cooldown, the floor seed and the party seed); a mismatch
+// is void, because the fault is ours.
+//
 // The verdict is handed to the durable chain queue, which calls the seam's `onRunVerified` /
 // `onRunVoid` and retries with backoff so a chain outage shows `writing` and recovers rather
 // than losing the record.
@@ -20,9 +25,11 @@ import { promisify } from "node:util";
 import { config } from "../config.ts";
 import type { ChainQueue } from "./chainQueue.ts";
 import type { VerifiedRun, VoidRun } from "./descent.ts";
-import { checkAttemptBound, type DecodedLog, type LiveSpan, type RiftBound } from "./attempt.ts";
+import { checkAttemptBound, checkLiveSpan, type DecodedLog, type LiveSpan, type RiftBound } from "./attempt.ts";
+import { closeTick } from "./bell.ts";
 import { riftByNumber } from "./content.ts";
-import { decode, MAX_TICKS, NflError, RECORD_SIZE } from "./nfl.ts";
+import { decode, FLAG_BELL, FLAG_SALTED, FLAG_TETHERED, MAX_TICKS, NflError, RECORD_SIZE, type NflLog } from "./nfl.ts";
+import { floorSeed, partySeed, serverBellSeed } from "./seeds.ts";
 import { HASH_EVERY } from "./protocol.ts";
 import { SPOILS_TICKS, type FinishedRun } from "./relay.ts";
 import type { RunRecord, RunStore } from "./runs.ts";
@@ -48,6 +55,13 @@ export interface ResimResult {
   delvers?: unknown[];
   /** Per-item results (contract C11). Optional until T-027. */
   items?: unknown[];
+  /** The Bell keys of the result (C1 as amended for M2). Optional for a re-run of an older build. */
+  bell?: number;
+  floor?: number;
+  opening?: unknown;
+  rifts?: unknown[];
+  idle?: boolean;
+  ignoredStamps?: number;
 }
 
 /** True when the configured Godot binary can be started. */
@@ -58,10 +72,25 @@ export function godotAvailable(): boolean {
 // One re-run at a time keeps the relay's ticks on schedule on a small machine.
 let queue: Promise<unknown> = Promise.resolve();
 
-/** Re-runs a `.nfl` file headless, exactly as contract C5 states. Rejects with the script's own error for a file it cannot replay. */
-export type Resim = (nflPath: string, sheetsPath: string, timeoutMs?: number) => Promise<ResimResult>;
+/**
+ * How long a re-run of `ticks` ticks may take: the base timeout plus a per-tick allowance, so a
+ * whole Floor-1 descent (21,600 ticks, about 50 s on one core) is not cut off (T-061).
+ */
+export function verifyTimeout(ticks: number): number {
+  return config.verifyTimeoutMs + Math.max(0, ticks) * config.verifyMsPerTick;
+}
 
-export const resim: Resim = (nflPath, sheetsPath, timeoutMs = config.verifyTimeoutMs) => {
+export interface ResimOptions {
+  timeoutMs?: number;
+  /** The Bell seed, 64 hex, for a Bell descent (C5 `--bell-seed`). */
+  bellSeed?: string;
+}
+
+/** Re-runs a `.nfl` file headless, exactly as contract C5 states. Rejects with the script's own error for a file it cannot replay. */
+export type Resim = (nflPath: string, sheetsPath: string, options?: ResimOptions) => Promise<ResimResult>;
+
+export const resim: Resim = (nflPath, sheetsPath, options = {}) => {
+  const timeoutMs = options.timeoutMs ?? config.verifyTimeoutMs;
   const task = queue.then(async () => {
     const out = join(tmpdir(), `noonfall-resim-${randomBytes(6).toString("hex")}.json`);
     const read = (): (ResimResult & { error?: string }) | undefined => {
@@ -73,6 +102,7 @@ export const resim: Resim = (nflPath, sheetsPath, timeoutMs = config.verifyTimeo
     };
     try {
       const args = ["--headless", "--path", config.gameDir, "-s", "res://sim/resim.gd", "--", "--in", nflPath, "--sheets", sheetsPath, "--out", out];
+      if (options.bellSeed) args.push("--bell-seed", options.bellSeed);
       await run(config.godotBin, args, { timeout: timeoutMs });
       const result = read();
       if (!result) throw new Error("the re-run wrote no result");
@@ -150,14 +180,52 @@ export interface VerifyOptions {
   resim?: Resim;
 }
 
+/** The Bell seed of a Bell descent, from the server's secret (C12), as 64 hex; undefined for a rift run. */
+export function runBellSeed(finished: FinishedRun): string | undefined {
+  if (!finished.bell) return undefined;
+  return serverBellSeed(finished.bell).toString("hex");
+}
+
+/**
+ * A Bell descent's header against the run's own record (C5 as amended for M2): the Bell, the
+ * offset, the floor, the flags, the rift cooldown, the floor seed and the party seed, then the
+ * live span against the floor's close tick. Any mismatch is ours: the run is void.
+ */
+function bellRefusal(finished: FinishedRun, log: NflLog, decoded: DecodedLog): string | undefined {
+  if (!config.seedSecret) return "the server has no SEED_SECRET to check a Bell descent with";
+  const flags = log.flags ?? 0;
+  if (log.version !== 2 || !(flags & FLAG_BELL)) return "the log is not a Bell descent";
+  const bell = finished.bell ?? 0;
+  const bellOffset = finished.bellOffset ?? 0;
+  const floor = finished.floor ?? 0;
+  if (log.bell !== bell) return `the log's Bell ${log.bell} is not the run's ${bell}`;
+  if (log.bellOffset !== bellOffset) return `the log's Bell offset ${log.bellOffset} is not the run's ${bellOffset}`;
+  if (log.rift !== floor) return `the log's floor ${log.rift} is not the run's ${floor}`;
+  if (log.riftCooldown !== (finished.riftCooldown ?? 0)) return `the log's rift cooldown ${log.riftCooldown} is not the Bell's ${(finished.riftCooldown ?? 0)}`;
+  if (!(flags & FLAG_TETHERED)) return "the log's party is not Tethered";
+  if (Boolean(flags & FLAG_SALTED) !== (finished.salted ?? false)) return "the log's salted flag is not the run's";
+  const seed = serverBellSeed(bell);
+  if (!floorSeed(seed, floor).equals(Buffer.from(log.seed))) return `the log's seed is not floor ${floor} of Bell ${bell}`;
+  const party = finished.players[0]?.character ?? "";
+  if (!partySeed(seed, party).equals(Buffer.from(log.partySeed ?? []))) return "the log's party seed is not the party's";
+  let limit: number;
+  try {
+    limit = closeTick(floor) - bellOffset;
+  } catch (err) {
+    return (err as Error).message;
+  }
+  return checkLiveSpan({ liveTicks: finished.liveTicks ?? 0, elapsedMs: finished.elapsedMs ?? 0, reason: finished.reason }, decoded, limit);
+}
+
 /** Check the NFL header and paced rows before running Godot or recording a descent. */
 export function attemptRefusal(finished: FinishedRun): string | undefined {
   if (finished.practice) return undefined;
-  if (!finished.seedCommit) return "the run record has no seed commitment";
+  if (!finished.bell && !finished.seedCommit) return "the run record has no seed commitment";
   let decoded: DecodedLog;
+  let log: NflLog;
   try {
     const bytes = readFileSync(finished.nflPath);
-    const log = decode(bytes);
+    log = decode(bytes);
     const rowSize = log.sheetHashes.length * RECORD_SIZE;
     decoded = {
       headerSeed: log.seed,
@@ -169,11 +237,13 @@ export function attemptRefusal(finished: FinishedRun): string | undefined {
   } catch (err) {
     return `the log on disk could not be decoded: ${err instanceof NflError ? err.message : (err as Error).message}`;
   }
+  if (finished.bell) return bellRefusal(finished, log, decoded);
+  if ((log.flags ?? 0) !== 0) return "a rift run's log carries Bell flags";
   const info = riftByNumber(finished.rift);
   const riftTicks = info ? info.timeLimit + (info.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS;
   const span: LiveSpan = {
     attemptId: finished.id,
-    seedCommit: finished.seedCommit,
+    seedCommit: finished.seedCommit ?? "",
     liveTicks: finished.liveTicks ?? 0,
     elapsedMs: finished.elapsedMs ?? 0,
     reason: finished.reason,
@@ -193,7 +263,7 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
   let voidReason: string | undefined;
   try {
     voidReason = attemptRefusal(finished);
-    if (!voidReason) result = await doResim(finished.nflPath, finished.sheetsPath);
+    if (!voidReason) result = await doResim(finished.nflPath, finished.sheetsPath, { timeoutMs: verifyTimeout(finished.ticks), bellSeed: runBellSeed(finished) });
   } catch (err) {
     voidReason = (err as Error).message;
   }
@@ -208,7 +278,11 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
 
   const verdict = judge(finished, result);
   const { outcome, ticks, deaths, bossHp, stateHash, clearTick, delvers, items } = result;
-  const resultView = { outcome, ticks, deaths, bossHp, clearTick: clearTick ?? 0, delvers: delvers ?? [], items: items ?? [] };
+  const resultView = {
+    outcome, ticks, deaths, bossHp, clearTick: clearTick ?? 0, delvers: delvers ?? [], items: items ?? [],
+    bell: result.bell ?? finished.bell ?? 0, floor: result.floor ?? finished.floor ?? 0, opening: result.opening ?? null,
+    rifts: result.rifts ?? [], idle: result.idle ?? false, ignoredStamps: result.ignoredStamps ?? 0,
+  };
   const verifyMs = Math.round(performance.now() - started);
 
   if (verdict.kind === "void") {
@@ -229,6 +303,9 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
       practice: finished.practice,
       poolId: finished.poolId,
       rift: finished.rift,
+      bell: finished.bell ?? 0,
+      bellOffset: finished.bellOffset ?? 0,
+      floor: finished.bell ? (result.floor ?? finished.floor ?? 0) : 0,
       players: finished.players,
       sheets: finished.sheets,
       outcome,
@@ -260,6 +337,7 @@ function voidOutbox(finished: FinishedRun, reason: string): { kind: "void"; run:
       practice: finished.practice,
       poolId: finished.poolId,
       rift: finished.rift,
+      ...(finished.bell ? { bell: finished.bell, floor: finished.floor } : {}),
       players: finished.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })),
       reason,
     },

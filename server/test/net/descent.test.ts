@@ -494,7 +494,7 @@ test("ChainQueue: a transient failure retries, then succeeds, and writes the sig
   queue.submit({
     kind: "verified",
     run: {
-      runId: f.id, room: f.room, ranks: true, practice: false, rift: f.rift,
+      runId: f.id, room: f.room, ranks: true, practice: false, rift: f.rift, bell: 0, bellOffset: 0, floor: 0,
       players: f.players, sheets: f.sheets, outcome: "clear", ticks: 60, clearTick: 60,
       deaths: 0, inputHash: f.inputHash, stateHash: "aa".repeat(32), seed: f.seed,
     },

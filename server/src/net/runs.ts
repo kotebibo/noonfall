@@ -25,6 +25,18 @@ export interface RunRecord {
   /** Pending while the run is played and until the headless re-run has judged it. */
   status: RunStatus;
   rift: number;
+  /** The Bell of a Bell descent (C5 as amended for M2); absent for a rift run. */
+  bell?: number;
+  /** The Bell tick at which the relay sent `start`. */
+  bellOffset?: number;
+  /** The entry floor of a Bell descent. */
+  floor?: number;
+  /** The mask of rifts that could not open this Bell, as the relay sent it (C12). */
+  riftCooldown?: number;
+  /** The party seed of a Bell descent, 64 hex (the run's `seed` is its floor's seed). */
+  partySeed?: string;
+  /** True when every TICK frame carried its salt (C3 flag bit 2). */
+  salted?: boolean;
   /** True for a practice run: not locked on chain, not recorded on chain. */
   practice: boolean;
   seed: string;
@@ -55,6 +67,13 @@ export interface RunRecord {
     delvers?: unknown[];
     /** Per-item spoils results (contract C11). */
     items?: unknown[];
+    /** The Bell keys of the result (C1 as amended for M2): 0 and empty for a rift run. */
+    bell?: number;
+    floor?: number;
+    opening?: unknown;
+    rifts?: unknown[];
+    idle?: boolean;
+    ignoredStamps?: number;
   };
   stateHash?: string;
   /** Why the run was rejected or marked void. */
@@ -88,7 +107,8 @@ const RUN_ID = /^[0-9a-f]{16}$/;
 export function runView(record: RunRecord) {
   // The outbox is internal recovery state; API clients never see it.
   const { status, result = null, inputHash = null, stateHash = null, reason = null, tx = null, sheets = [], records = [], chainStatus = null, chainAttempts = 0, chainError = null, outbox: _outbox, ...rest } = record;
-  return { status, result, inputHash, stateHash, reason, tx, sheets, records, chainStatus, chainAttempts, chainError, ...rest };
+  const bell = { bell: record.bell ?? 0, bellOffset: record.bellOffset ?? 0, floor: record.floor ?? 0, salted: record.salted ?? false };
+  return { status, result, inputHash, stateHash, reason, tx, sheets, records, chainStatus, chainAttempts, chainError, ...rest, ...bell };
 }
 
 export class RunStore {
@@ -168,6 +188,7 @@ export class RunStore {
               room: record.room,
               practice: false,
               rift: record.rift,
+              ...(record.bell ? { bell: record.bell, floor: record.floor } : {}),
               players: record.players.map((p) => ({ slot: p.slot, character: p.character, wallet: p.wallet })),
               reason,
             },

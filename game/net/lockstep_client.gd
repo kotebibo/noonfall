@@ -42,6 +42,15 @@ var phase: Phase = Phase.IDLE
 var room_code: String = ""
 var host_slot: int = 0
 var lobby: Array[Dictionary] = []
+## The Bell a party post is bound to (C4 `lobby` as amended for M2), or -1 in a rift room. It
+## changes when a party that missed its gate is carried to the next Bell.
+var room_bell: int = -1
+## That Bell's gate, {"opens": unix s, "closes": unix s}, or {} in a rift room.
+var gate: Dictionary = {}
+## True once a Bell descent's `start` arrived (C4 as amended for M2); its keys are in `sim`.
+var bell_descent: bool = false
+## True when every TICK frame of the run carries its salt (C13).
+var salted: bool = false
 var run_id: String = ""
 ## The input lead the relay announced. Version 1 of the relay ignores it (latest input wins);
 ## it only labels each INPUT with the tick it aims at.
@@ -211,6 +220,8 @@ func _on_message(message: Dictionary) -> void:
 		"lobby":
 			lobby = NetProtocol.lobby_players(message)
 			host_slot = int(message.get("host", 0))
+			room_bell = NetProtocol.lobby_bell(message)
+			gate = NetProtocol.lobby_gate(message)
 			lobby_changed.emit(lobby, host_slot)
 		"start":
 			_start(message)
@@ -240,6 +251,8 @@ func _start(message: Dictionary) -> void:
 		return
 	run_id = str(message.get("runId", ""))
 	lead = int(message.get("lead", 0))
+	bell_descent = NetProtocol.is_bell_start(message)
+	salted = bell_descent and message.get("salted") == true
 	_players = (config["party"] as Array).size()
 	_received = 0
 	_rows.clear()

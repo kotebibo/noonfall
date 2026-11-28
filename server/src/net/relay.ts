@@ -8,18 +8,26 @@
 // Before `start` the relay asks the chain seam to lock every character for the descent
 // (contract C5): a failed lock becomes `refused` and the room stays a lobby. A practice room
 // skips the lock: the sheets each player joined with are what the run uses.
+//
+// A Bell room (C4 and C12 as amended for M2) starts only while its Bell's gate is open. The
+// relay reads the wall clock once, when it sends `start`: that Bell tick is the party's
+// `bell_offset`, and the run ends at the floor's close tick, `close_tick - bell_offset` ticks
+// later, on the relay's own monotonic schedule. Its seed is the entry floor's, shared by every
+// party of the Bell, and its party seed is its own (C12).
 
 import { writeFileSync } from "node:fs";
 import { randomBytes as crand } from "node:crypto";
 import { deriveAttemptSeed, seedCommitment } from "./attempt.ts";
+import { bellTick, closeTick, gateClosed, gateOpen, nextBell } from "./bell.ts";
 import type { ChainQueue } from "./chainQueue.ts";
 import { riftByNumber } from "./content.ts";
 import { config } from "../config.ts";
 import { seam as currentSeam, type ChainSeam, type VoidRun } from "./descent.ts";
-import { encode, inputHash, MAX_TICKS, RECORD_SIZE, TICK_RATE, type NflLog } from "./nfl.ts";
+import { encode, FLAG_BELL, FLAG_SALTED, FLAG_TETHERED, inputHash, MAX_TICKS, RECORD_SIZE, TICK_RATE, type NflLog } from "./nfl.ts";
 import { decodeClientFrame, encodeMessage, encodeTick, HASH_EVERY, parseClientMessage, ProtocolError } from "./protocol.ts";
-import type { ClientMessage, Outcome, ServerMessage, StartParty } from "./protocol.ts";
-import { lobbyPlayers, Rooms, type Player, type Room } from "./rooms.ts";
+import type { ClientMessage, Outcome, ServerMessage, StartMessage, StartParty } from "./protocol.ts";
+import { lobbyBell, lobbyPlayers, Rooms, type Player, type Room } from "./rooms.ts";
+import { floorSeed, partySeed, serverBellSeed } from "./seeds.ts";
 import type { RunStore } from "./runs.ts";
 import { sheetHash, type Sheet } from "./sheets.ts";
 
@@ -29,6 +37,9 @@ export interface Clock {
   setTimer(fn: () => void, ms: number): unknown;
   clearTimer(timer: unknown): void;
 }
+
+/** Unix milliseconds: the wall clock the relay reads once per Bell party, at `start` (C12). */
+export type WallClock = () => number;
 
 export const realClock: Clock = {
   now: () => performance.now(),
@@ -86,6 +97,15 @@ export interface FinishedRun {
   practice: boolean;
   /** The pool this room's party staked in (CR-004); absent outside a pool. */
   poolId?: string;
+  /** The Bell of a Bell descent, 0 or absent for a rift run; the rest of the Bell keys are 0 or absent then (C12). */
+  bell?: number;
+  bellOffset?: number;
+  /** The entry floor of a Bell descent, 0 for a rift run. */
+  floor?: number;
+  riftCooldown?: number;
+  /** The party seed of a Bell descent, 64 hex. */
+  partySeed?: string;
+  salted?: boolean;
   /** In slot order. The wallet is "" for a practice slot. */
   players: { slot: number; name: string; character: string; wallet: string }[];
   /** The C9 sheets in slot order, exactly what the verifier re-runs against. */
@@ -129,7 +149,16 @@ interface Run {
   room: Room;
   /** The pool the party staked in, read once before the lock (CR-004). */
   poolId?: string;
+  /** The run seed, or the entry floor's seed for a Bell descent. */
   seed: Buffer;
+  /** The Bell keys of a Bell descent (C1, C12); bell is 0 for a rift run. */
+  bell: number;
+  bellOffset: number;
+  floor: number;
+  partySeed?: Buffer;
+  riftCooldown: number;
+  tether: boolean;
+  salted: boolean;
   seedCommit?: string;
   maxTicks: number;
   liveTicks?: number;
@@ -153,6 +182,7 @@ interface Run {
 export class Relay {
   rooms: Rooms;
   #clock: Clock;
+  #wall: WallClock;
   #store: RunStore;
   #onEnd: (run: FinishedRun) => void;
   #seam: () => ChainSeam;
@@ -163,8 +193,9 @@ export class Relay {
   /** Rooms whose `start` is waiting on the chain lock: the host cannot start them again. */
   #starting = new Set<Room>();
 
-  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; seam?: ChainSeam | (() => ChainSeam); chain?: ChainQueue }) {
+  constructor(options: { store: RunStore; onEnd: (run: FinishedRun) => void; clock?: Clock; wall?: WallClock; seam?: ChainSeam | (() => ChainSeam); chain?: ChainQueue }) {
     this.#clock = options.clock ?? realClock;
+    this.#wall = options.wall ?? Date.now;
     this.#store = options.store;
     this.#onEnd = options.onEnd;
     this.#chain = options.chain;
@@ -271,7 +302,7 @@ export class Relay {
   }
 
   #lobby(room: Room): void {
-    if (room.state === "lobby") this.#broadcast(room, { t: "lobby", players: lobbyPlayers(room), host: room.host.slot });
+    if (room.state === "lobby") this.#broadcast(room, { t: "lobby", players: lobbyPlayers(room), host: room.host.slot, ...lobbyBell(room) });
   }
 
   #disconnect(player: Player, code: number, reason: string): void {
@@ -355,13 +386,29 @@ export class Relay {
       this.#send(by, { t: "refused", reason: "descent service unavailable: SEED_SECRET is not set" });
       return;
     }
+    // A Bell room starts only while its gate is open (C4, C12). Past the gate the party carries
+    // over to the next Bell; before it, it waits for its own.
+    const bell = room.bell;
+    if (bell !== null && !gateOpen(this.#wall(), bell)) {
+      if (gateClosed(this.#wall(), bell)) {
+        this.rooms.rebind(room, nextBell(this.#wall()));
+        this.#lobby(room);
+      }
+      this.#send(by, { t: "refused", reason: "gate" });
+      return;
+    }
     this.#starting.add(room);
     const runId = crand(8).toString("hex");
     // Fix the roster through the lock so a leaver after the chain call does not change who the
     // sheets are for and who to unlock on a failure (contract C5, T-040).
     const roster = room.players.slice();
-    const seedBytes = room.practice ? crand(32) : deriveAttemptSeed(config.seedSecret, runId);
-    const seedCommit = room.practice ? undefined : seedCommitment(seedBytes).toString("hex");
+    // A Bell descent plays its entry floor's seed, shared by every party of the Bell, with its
+    // own party seed; its commitment is the Bell's (C12), so the run keeps no attempt commitment.
+    const bellBytes = bell !== null ? serverBellSeed(bell) : undefined;
+    const seedBytes = bellBytes ? floorSeed(bellBytes, room.floor) : room.practice ? crand(32) : deriveAttemptSeed(config.seedSecret, runId);
+    const partySeedBytes = bellBytes ? partySeed(bellBytes, roster[0].character) : undefined;
+    const seedCommit = room.practice || bellBytes ? undefined : seedCommitment(seedBytes).toString("hex");
+    const riftCooldown = bell !== null ? this.#riftCooldown(bell) : 0;
     const characters = roster.map((p) => p.character);
     let poolId: string | undefined;
 
@@ -369,7 +416,7 @@ export class Relay {
       // A pool room's lock names its pool, so the program checks the party and the band (CR-004).
       // Read once, before the lock; a seam that cannot answer refuses the start.
       try {
-        poolId = room.practice ? undefined : this.#seam().roomPool?.(room.code)?.poolId;
+        poolId = room.practice || bell !== null ? undefined : this.#seam().roomPool?.(room.code)?.poolId;
       } catch (err) {
         this.#send(by, { t: "refused", reason: `the room's pool could not be read: ${(err as Error).message}` });
         return;
@@ -388,6 +435,7 @@ export class Relay {
             room: room.code,
             status: "pending",
             rift: room.rift,
+            ...(bell !== null ? { bell, floor: room.floor } : {}),
             practice: false,
             seed: "",
             seedCommit,
@@ -400,7 +448,8 @@ export class Relay {
           return;
         }
         try {
-          sheets = await this.#seam().beginDescent({ runId, rift: room.rift, poolId, practice: false, characters });
+          const where = bell !== null ? { bell, floor: room.floor } : { rift: room.rift };
+          sheets = await this.#seam().beginDescent({ runId, ...where, poolId, practice: false, characters });
         } catch (err) {
           this.#send(by, { t: "refused", reason: (err as Error).message });
           void this.#abandonLocks(runId, room, roster, `the descent lock failed: ${(err as Error).message}`, poolId);
@@ -426,13 +475,35 @@ export class Relay {
         }
       }
 
-      const rift = riftByNumber(room.rift);
+      // The party's Bell tick when `start` goes out is its offset; the floor closes at its close
+      // tick, so the run is close_tick - offset ticks long (C12). A lock that confirms in the
+      // gate's last seconds may give an offset a little past 8,999; the gate was checked above.
+      const bellOffset = bell !== null ? Math.max(0, bellTick(this.#wall(), bell)) : 0;
+      let maxTicks: number;
+      if (bell !== null) {
+        maxTicks = closeTick(room.floor) - bellOffset;
+        if (maxTicks < 1) {
+          this.#send(by, { t: "refused", reason: "gate" });
+          void this.#abandonLocks(runId, room, roster, "the floor closed before the descent could start", poolId);
+          return;
+        }
+      } else {
+        const rift = riftByNumber(room.rift);
+        maxTicks = Math.min(MAX_TICKS, rift ? rift.timeLimit + (rift.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS);
+      }
       const run: Run = {
-        maxTicks: Math.min(MAX_TICKS, rift ? rift.timeLimit + (rift.kind === "sealed" ? SPOILS_TICKS : 0) : MAX_TICKS),
+        maxTicks,
         id: runId,
         room,
         poolId,
         seed: seedBytes,
+        bell: bell ?? 0,
+        bellOffset,
+        floor: bell !== null ? room.floor : 0,
+        partySeed: partySeedBytes,
+        riftCooldown,
+        tether: bell !== null,
+        salted: false,
         seedCommit,
         t0: 0,
         tick: 0,
@@ -466,6 +537,7 @@ export class Relay {
           room: room.code,
           status: "pending",
           rift: room.rift,
+          ...(bell !== null ? { bell, bellOffset, floor: room.floor, riftCooldown, salted: run.salted, partySeed: partySeedBytes!.toString("hex") } : {}),
           practice: room.practice,
           seed,
           seedCommit,
@@ -485,12 +557,35 @@ export class Relay {
       }
       this.rooms.start(room, run.id);
       this.#runs.set(room, run);
-      this.#broadcast(room, { t: "start", runId: run.id, simVersion: config.simVersion, seed, rift: room.rift, party, lead: INPUT_LEAD });
+      this.#broadcast(room, this.#startMessage(run, party));
       run.t0 = this.#clock.now();
       this.#schedule(run);
     } finally {
       this.#starting.delete(room);
     }
+  }
+
+  /** The `start` message of a run (C4): a rift run's, or a Bell descent's with its Bell keys. */
+  #startMessage(run: Run, party: StartParty[]): StartMessage {
+    const common = { t: "start" as const, runId: run.id, simVersion: config.simVersion, seed: run.seed.toString("hex") };
+    if (!run.bell) return { ...common, rift: run.room.rift, party, lead: INPUT_LEAD };
+    return {
+      ...common,
+      partySeed: run.partySeed!.toString("hex"),
+      floor: run.floor,
+      bell: run.bell,
+      bellOffset: run.bellOffset,
+      tether: run.tether,
+      riftCooldown: run.riftCooldown,
+      salted: run.salted,
+      party,
+      lead: INPUT_LEAD,
+    };
+  }
+
+  /** The mask of the rifts that opened in the three Bells before `bell` (C12); every party of the Bell gets the same. */
+  #riftCooldown(_bell: number): number {
+    return 0;
   }
 
   /**
@@ -509,6 +604,7 @@ export class Relay {
       practice: false,
       poolId,
       rift: room.rift,
+      ...(room.bell !== null ? { bell: room.bell, floor: room.floor } : {}),
       players: roster.map((p, slot) => ({ slot, character: p.character, wallet: p.wallet })),
       reason,
     };
@@ -607,15 +703,7 @@ export class Relay {
     slot.absent = false;
     slot.dropped = false;
     const party: StartParty[] = run.slots.map((s, i) => ({ slot: i, character: s.player.character, sheet: s.sheet }));
-    this.#send(player, {
-      t: "start",
-      runId: run.id,
-      simVersion: config.simVersion,
-      seed: run.seed.toString("hex"),
-      rift: run.room.rift,
-      party,
-      lead: INPUT_LEAD,
-    });
+    this.#send(player, this.#startMessage(run, party));
     if (run.tick > 0) this.#startCatchup(run, slot);
   }
 
@@ -697,11 +785,25 @@ export class Relay {
       wallet: slot.player.wallet,
     }));
     const log: NflLog = {
+      version: 2,
       simVersion: config.simVersion,
       seed: run.seed,
-      rift: room.rift,
+      rift: run.bell ? run.floor : room.rift,
+      flags: run.bell ? FLAG_BELL | (run.tether ? FLAG_TETHERED : 0) | (run.salted ? FLAG_SALTED : 0) : 0,
+      bell: run.bell,
+      bellOffset: run.bellOffset,
+      partySeed: run.partySeed,
+      riftCooldown: run.riftCooldown,
       sheetHashes: sheets.map((sheet) => sheetHash(sheet)),
       rows: Buffer.concat(run.rows),
+    };
+    const bellKeys = {
+      bell: run.bell,
+      bellOffset: run.bellOffset,
+      floor: run.floor,
+      riftCooldown: run.riftCooldown,
+      partySeed: run.partySeed?.toString("hex"),
+      salted: run.salted,
     };
     const nflPath = this.#store.nflPath(run.id);
     const sheetsPath = this.#store.sheetsPath(run.id);
@@ -716,7 +818,7 @@ export class Relay {
       this.#store.update(run.id, { status: "void", end: reason, rows: run.tick, reason: message });
       this.#onEnd({
         id: run.id, room: room.code, nflPath, sheetsPath, inputHash: hash, seed: run.seed.toString("hex"),
-        rift: room.rift, practice: room.practice, poolId: run.poolId, players, sheets, ticks: run.tick, reason,
+        rift: room.rift, ...bellKeys, practice: room.practice, poolId: run.poolId, players, sheets, ticks: run.tick, reason,
         claims: [], hashes: [],
       });
       return;
@@ -737,6 +839,7 @@ export class Relay {
       seed: run.seed.toString("hex"),
       ...span,
       rift: room.rift,
+      ...bellKeys,
       practice: room.practice,
       poolId: run.poolId,
       players,

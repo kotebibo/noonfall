@@ -7,12 +7,14 @@ import { extname, join, resolve, sep } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { handlePoolRequest } from "./chain/hooks.ts";
 import { config } from "./config.ts";
+import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
 import { ChainQueue } from "./net/chainQueue.ts";
 import { routeCharacterRequest, routeDevRequest, seam } from "./net/descent.ts";
 import { RateLimit } from "./net/ratelimit.ts";
 import { Relay, type Conn } from "./net/relay.ts";
 import { roomView, type JoinRequest } from "./net/rooms.ts";
 import { RunStore, runView } from "./net/runs.ts";
+import { commitment, serverBellSeed } from "./net/seeds.ts";
 import type { Sheet } from "./net/sheets.ts";
 import { verifyRun } from "./net/verify.ts";
 
@@ -138,6 +140,8 @@ export interface AppOptions {
   dataDir?: string;
   webDir?: string;
   roomsPerMinute?: number;
+  /** Unix milliseconds; tests pick the instant a Bell route or a Bell start sees (C12). */
+  wall?: () => number;
 }
 
 /** Builds the server without listening, so tests and the end-to-end script can pick their own port and directories. */
@@ -150,7 +154,8 @@ export function createApp(options: AppOptions = {}): App {
   // very gap is covered by the same scan (contract C5, T-040).
   store.recoverPending();
   chainQueue.resume();
-  const relay = new Relay({ store, chain: chainQueue, onEnd: (run) => void verifyRun(run, store, { chain: chainQueue }).catch((err) => console.error(`run ${run.id}: verification failed:`, err)) });
+  const wall = options.wall ?? Date.now;
+  const relay = new Relay({ store, chain: chainQueue, wall, onEnd: (run) => void verifyRun(run, store, { chain: chainQueue }).catch((err) => console.error(`run ${run.id}: verification failed:`, err)) });
   const roomLimit = new RateLimit(options.roomsPerMinute ?? config.roomsPerMinute, 60_000);
   const webRoot = resolve(options.webDir ?? config.webDir);
 
@@ -180,6 +185,11 @@ export function createApp(options: AppOptions = {}): App {
     return { wallet, character, sheet };
   }
 
+  /** SHA-256 of a Bell's seed (C12), or null while the server has no secret to seed Bells with. */
+  function bellCommitment(bell: number): string | null {
+    return config.seedSecret ? commitment(serverBellSeed(bell)).toString("hex") : null;
+  }
+
   async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     const parts = url.pathname.split("/").filter(Boolean);
     const [, resource, id, action] = parts;
@@ -199,13 +209,29 @@ export function createApp(options: AppOptions = {}): App {
     if (req.method === "GET" && resource === "health" && parts.length === 2) {
       return json(res, 200, { ok: true, simVersion: config.simVersion });
     }
+    // C5 as amended for M2: the Bell whose gate is open, else the next, with its gate, its
+    // commitment and the close of each floor it rebuilds.
+    if (req.method === "GET" && resource === "bells" && id === "next" && parts.length === 3) {
+      const bell = nextBell(wall());
+      return json(res, 200, { ...bellSchedule(bell), commitment: bellCommitment(bell) });
+    }
     if (req.method === "POST" && resource === "rooms" && parts.length === 2) {
       const wait = roomLimit.take(clientAddress(req));
       if (wait > 0) throw new HttpError(429, `too many rooms from this address; try again in ${wait} s`, { "retry-after": String(wait) });
       const body = await readBody(req);
       if (body.practice !== undefined && typeof body.practice !== "boolean") throw new HttpError(400, "practice must be boolean");
+      // A party post for a Bell (C5 as amended for M2): the current Bell while its gate is open,
+      // or the next; any other Bell is 409 "gate". A Bell room has no rift and is never practice.
+      let bell: { bell: number; floor: number } | null = null;
+      if (body.bell !== undefined) {
+        if (!validBellId(body.bell)) throw new HttpError(400, "bell is a bell id");
+        if (body.rift !== undefined) throw new HttpError(400, "a Bell room has no rift");
+        if (body.practice === true) throw new HttpError(400, "a Bell room is never practice");
+        if (!postableBells(wall()).includes(body.bell)) throw new HttpError(409, "gate");
+        bell = { bell: body.bell, floor: ENTRY_FLOOR };
+      }
       const joinReq = await resolveJoin(req, body);
-      const { room, player } = relay.rooms.create(joinReq, body.rift, body.practice === true);
+      const { room, player } = relay.rooms.create(joinReq, body.rift, body.practice === true, bell);
       return json(res, 201, { code: room.code, slot: player.slot, token: player.token });
     }
     if (req.method === "POST" && resource === "rooms" && action === "join" && parts.length === 4) {

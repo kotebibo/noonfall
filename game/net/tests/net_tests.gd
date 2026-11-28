@@ -18,6 +18,7 @@ var _current := ""
 func _init() -> void:
 	for test: String in [
 		"input_frame", "hash_frame", "tick_frame", "control_messages", "start_config",
+		"bell_lobby", "bell_start_config", "client_plays_a_bell_start",
 		"client_steps_rows_in_order", "client_catches_up_eight_a_frame", "client_ignores_rows_after_the_end",
 		"client_fails_on_a_gap", "client_latches_taps", "client_reconnect_replays_from_start",
 		"client_reports_sends_and_masks", "input_lag_from_the_echo", "input_lag_ignores_what_it_cannot_tell",
@@ -129,6 +130,70 @@ func _test_start_config() -> void:
 	bad = start.duplicate(true)
 	bad["party"] = [_member(1, "vanguard")]
 	_check(NetProtocol.sim_config(bad).is_empty(), "slots not dense from 0")
+
+
+## The Bell vector's floor and party seeds (docs/vectors/bell.json, Bell 987654).
+const BELL_FLOOR1 := "f1488778c6dd180be2c021047c9141d60399d81cfc93becba2b3e4d1ed1caabf"
+const BELL_PARTY := "34c3c816dadf7a6eb94a73f089b143348577fddc462e4f05db6f1e3eec4141f4"
+
+
+static func _bell_start(members: Array) -> Dictionary:
+	return {"t": "start", "runId": "00000000000000bb", "simVersion": Sim.SIM_VERSION, "seed": BELL_FLOOR1,
+			"partySeed": BELL_PARTY, "floor": 1, "bell": 987654, "bellOffset": 7200, "tether": true,
+			"riftCooldown": 0, "salted": false, "party": members, "lead": 3}
+
+
+func _test_bell_lobby() -> void:
+	var bell := NetProtocol.parse_message('{"t":"lobby","players":[],"host":0,"bell":987654,"gate":{"opens":1777777200,"closes":1777777500}}')
+	_eq(NetProtocol.lobby_bell(bell), 987654, "lobby bell")
+	_eq(typeof(NetProtocol.lobby_bell(bell)), TYPE_INT, "the bell is an int")
+	_eq(NetProtocol.lobby_gate(bell), {"opens": 1777777200, "closes": 1777777500}, "lobby gate")
+	var rift := NetProtocol.parse_message('{"t":"lobby","players":[],"host":0,"bell":null,"gate":null}')
+	_eq(NetProtocol.lobby_bell(rift), -1, "a rift room has no Bell")
+	_check(NetProtocol.lobby_gate(rift).is_empty(), "a rift room has no gate")
+	var client := LockstepClient.new()
+	client._receive('{"t":"hello","room":"ABCD","slot":0}'.to_utf8_buffer(), true)
+	client._receive(JSON.stringify(bell).to_utf8_buffer(), true)
+	_eq(client.room_bell, 987654, "the client keeps the room's Bell")
+	_eq(int(client.gate.get("closes", 0)), 1777777500, "and its gate")
+	client.free()
+
+
+func _test_bell_start_config() -> void:
+	var start := NetProtocol.parse_message(JSON.stringify(_bell_start([_member(0, "vanguard"), _member(1, "ranger")])))
+	_check(NetProtocol.is_bell_start(start), "a start with a floor and no rift is a Bell start")
+	var config := NetProtocol.sim_config(start)
+	_eq(config.keys().size(), 8, "the Bell config holds seed, party and the six Bell keys")
+	_check(not config.has("rift"), "a Bell config has no rift")
+	_eq((config["seed"] as PackedByteArray).hex_encode(), BELL_FLOOR1, "floor seed")
+	_eq((config["party_seed"] as PackedByteArray).hex_encode(), BELL_PARTY, "party seed")
+	_eq(typeof(config["bell"]), TYPE_INT, "bell is an int")
+	_eq(config["bell_offset"], 7200, "bell offset")
+	_eq(config["floor"], 1, "floor")
+	_eq(config["tether"], true, "tether")
+	_eq(config["rift_cooldown"], 0, "rift cooldown")
+	_eq(Sim.config_error(config), "", "the sim accepts the Bell config")
+	var bad := start.duplicate(true)
+	bad["partySeed"] = "ab"
+	_check(NetProtocol.sim_config(bad).is_empty(), "a short party seed")
+	bad = start.duplicate(true)
+	bad.erase("tether")
+	_check(NetProtocol.sim_config(bad).is_empty(), "no tether")
+	bad = start.duplicate(true)
+	bad["bellOffset"] = -1
+	_check(NetProtocol.sim_config(bad).is_empty(), "a negative offset")
+
+
+func _test_client_plays_a_bell_start() -> void:
+	var client := LockstepClient.new()
+	client._receive('{"t":"hello","room":"ABCD","slot":0}'.to_utf8_buffer(), true)
+	client._receive(JSON.stringify(_bell_start([_member(0, "striker")])).to_utf8_buffer(), true)
+	_eq(client.phase, LockstepClient.Phase.RUNNING, "the client runs a Bell start")
+	_check(client.bell_descent, "the client knows it is a Bell descent")
+	_eq(client.sim.bell, 987654, "the sim's Bell")
+	_eq(client.sim.bell_offset, 7200, "the sim's offset")
+	_eq(client.sim.close_tick - client.sim.bell_offset, 14400, "floor 1 closes 14,400 ticks later")
+	client.free()
 
 
 func _test_client_steps_rows_in_order() -> void:

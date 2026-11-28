@@ -27,7 +27,7 @@ test("TICK round trip", () => {
   const row = Uint8Array.of(1, 2, 3, 4, 16, 255, 255, 15);
   const frame = encodeTick(7, row, 0b10);
   assert.equal(frame.toString("hex"), TICK_HEX);
-  assert.deepEqual(decodeTick(frame, 2), { tick: 7, row: Buffer.from(row), mask: 0b10 });
+  assert.deepEqual(decodeTick(frame, 2), { tick: 7, row: Buffer.from(row), mask: 0b10, salt: undefined, stamps: Buffer.alloc(0) });
   assert.equal(encodeTick(1, new Uint8Array(20), 0).length, 6 + 4 * 5);
 });
 

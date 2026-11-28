@@ -45,10 +45,21 @@ export const config = {
   /** A headless re-run that takes longer than this is abandoned and the run rejected. */
   verifyTimeoutMs: Number(process.env.VERIFY_TIMEOUT_MS ?? 60_000),
   /**
+   * Added to the timeout for each tick of the log (T-061): a five-player Floor 1 costs about
+   * 2.3 ms a tick on average and 12.5 ms at worst, so 8 ms leaves room on a slower machine.
+   */
+  verifyMsPerTick: Number(process.env.VERIFY_MS_PER_TICK ?? 8),
+  /**
    * Shared secret the relay HMACs the attempt id with to derive every non-practice seed (T-013).
    * Non-practice `start` refuses when this is empty, in every environment: a dev machine that
    * wants descents sets it explicitly (tests inject their own). Practice rooms are free to run
    * without one because they never lock a character and never record on chain.
    */
   seedSecret: process.env.SEED_SECRET ?? "",
+  /**
+   * The next season's secret and the first Bell it seeds (C12, T-058). Set both well before that
+   * Bell so its commitment, made two Bells ahead, already comes from the new secret.
+   */
+  seedSecretNext: process.env.SEED_SECRET_NEXT ?? "",
+  seedSecretFrom: Number(process.env.SEED_SECRET_FROM ?? 0),
 };
