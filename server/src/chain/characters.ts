@@ -13,10 +13,14 @@ import {
   abandonDescentIx,
   beginDescentIx,
   chooseClassIx,
+  condemnCharacterIx,
+  cureCursesIx,
+  deleteEssenceIx,
   nameHeirIx,
   postClearIx,
   recommitCharacterIx,
   recordDescentIx,
+  recordTitheIx,
   revealCharacterIx,
   rollCharacterIx,
   setMaxClassIx,
@@ -50,7 +54,7 @@ import {
   type ProgramFeatures,
 } from "./layout.ts";
 import { buildDescentRecord, type DelverResult } from "./records.ts";
-import { characterView, decodeCharacter, decodeWalletRecord, sheetOf, stateName, type CharacterAccount } from "./sheet.ts";
+import { characterView, decodeCharacter, decodeWalletRecord, nameOf, sheetOf, stateName, type CharacterAccount } from "./sheet.ts";
 
 /** A refusal with its HTTP status; the net lane reads `status` (ChainError has the same shape). */
 export class ChainRefusal extends Error {
@@ -149,6 +153,9 @@ export class CharacterService {
   #sweeping = false;
   #crank?: ReturnType<typeof setInterval>;
   #features?: ProgramFeatures;
+  #templeKeys = new Map<string, { payload: string; result: Promise<string> }>();
+  #templePending = new Map<string, Promise<unknown>>();
+  #titheSignatures = new Map<string, string>();
 
   constructor(adapter: ChainAdapter, options: CharacterServiceOptions = {}) {
     this.adapter = adapter;
@@ -307,6 +314,127 @@ export class CharacterService {
     if (account.state === STATE.descent) throw new ChainRefusal(409, "this character is in a descent");
     if (account.state !== STATE.alive) throw new ChainRefusal(409, "only a living character can name an heir");
     return { transaction: await this.#unsigned(wallet, nameHeirIx(this.programId, wallet, asset, heir)) };
+  }
+
+  async #requireM3(): Promise<void> {
+    if (!(await this.features()).m3) throw new ChainRefusal(409, "this build of the program has no M3 instructions");
+  }
+
+  /** Serialise writes to a character so concurrent retries observe the preceding write. */
+  #templeWrite(asset: string, run: () => Promise<string>): Promise<string> {
+    const before = this.#templePending.get(asset) ?? Promise.resolve();
+    const result = before.catch(() => undefined).then(run);
+    this.#templePending.set(asset, result);
+    void result.finally(() => {
+      if (this.#templePending.get(asset) === result) this.#templePending.delete(asset);
+    }).catch(() => undefined);
+    return result;
+  }
+
+  /**
+   * A temple write keyed by the city's request key: a retry with the same key gets the same
+   * signature. The city's `once` already makes a request run once across restarts (C14), so the
+   * key only guards concurrent and in-process retries here.
+   */
+  #keyedTempleWrite(asset: string, operationKey: string, payload: string, run: () => Promise<string>): Promise<string> {
+    if (typeof operationKey !== "string" || !operationKey) return Promise.reject(new ChainRefusal(400, "an idempotency key is required"));
+    const existing = this.#templeKeys.get(operationKey);
+    if (existing) {
+      if (existing.payload !== payload) return Promise.reject(new ChainRefusal(409, "the idempotency key was used for another operation"));
+      return existing.result;
+    }
+    const result = this.#templeWrite(asset, run);
+    this.#templeKeys.set(operationKey, { payload, result });
+    // A failed write may be retried under the same key.
+    result.catch(() => {
+      if (this.#templeKeys.get(operationKey)?.result === result) this.#templeKeys.delete(operationKey);
+    });
+    return result;
+  }
+
+  async #lastCharacterSignature(asset: PublicKey): Promise<string> {
+    const signatures = await this.adapter.signatures(characterAddress(this.programId, asset), { limit: 1000 });
+    const found = signatures.find((entry) => !entry.failed);
+    if (!found) throw new ChainRefusal(503, "the character was written but its transaction signature is unavailable");
+    return found.signature;
+  }
+
+  deleteEssence(assetText: string, slot: number, operationKey: string): Promise<string> {
+    if (!Number.isInteger(slot) || slot < 0 || slot > 255) return Promise.reject(new ChainRefusal(400, "slot must be a u8"));
+    return this.#keyedTempleWrite(assetText, operationKey, JSON.stringify(["delete", assetText, slot]), async () => {
+      await this.#requireM3();
+      const asset = key(assetText, "the asset");
+      try {
+        return await this.adapter.send([deleteEssenceIx(this.programId, this.adapter.authority, asset, slot)]);
+      } catch (err) {
+        throw refusalOf(err, "delete_essence");
+      }
+    });
+  }
+
+  cureCurses(assetText: string, stacks: number, operationKey: string): Promise<string> {
+    if (!Number.isInteger(stacks) || stacks < 1 || stacks > 255) return Promise.reject(new ChainRefusal(400, "stacks must be a positive u8"));
+    return this.#keyedTempleWrite(assetText, operationKey, JSON.stringify(["cure", assetText, stacks]), async () => {
+      await this.#requireM3();
+      const asset = key(assetText, "the asset");
+      try {
+        return await this.adapter.send([cureCursesIx(this.programId, this.adapter.authority, asset, stacks)]);
+      } catch (err) {
+        throw refusalOf(err, "cure_curses");
+      }
+    });
+  }
+
+  recordTithe(assetText: string, year: number, amount: number, deferred: boolean): Promise<string> {
+    if (!Number.isInteger(year) || year < 1 || year > 65535 || !Number.isInteger(amount) || amount < 0 || amount > 0xffffffff || typeof deferred !== "boolean") {
+      return Promise.reject(new ChainRefusal(400, "invalid Tithe year, amount or deferral"));
+    }
+    return this.#templeWrite(assetText, async () => {
+      await this.#requireM3();
+      const asset = key(assetText, "the asset");
+      const account = await this.mustAccount(asset);
+      const receiptKey = `${assetText}:${year}`;
+      if ((account.tithe_year ?? 0) >= year) return this.#titheSignatures.get(receiptKey) ?? this.#lastCharacterSignature(asset);
+      try {
+        const signature = await this.adapter.send([recordTitheIx(this.programId, this.adapter.authority, asset, year, amount, deferred)]);
+        this.#titheSignatures.set(receiptKey, signature);
+        return signature;
+      } catch (err) {
+        const after = await this.account(asset).catch(() => null);
+        if (after && (after.tithe_year ?? 0) >= year) return this.#lastCharacterSignature(asset);
+        throw refusalOf(err, "record_tithe");
+      }
+    });
+  }
+
+  condemn(assetText: string): Promise<string> {
+    return this.#templeWrite(assetText, async () => {
+      await this.#requireM3();
+      const asset = key(assetText, "the asset");
+      const account = await this.mustAccount(asset);
+      if (account.state === STATE.dead && account.death_cause === 65281) return this.#lastCharacterSignature(asset);
+      try {
+        return await this.adapter.send([condemnCharacterIx(this.programId, this.adapter.authority, asset, account.owner, 1)]);
+      } catch (err) {
+        const after = await this.account(asset).catch(() => null);
+        if (after?.state === STATE.dead && after.death_cause === 65281) return this.#lastCharacterSignature(asset);
+        throw refusalOf(err, "condemn_character");
+      }
+    });
+  }
+
+  async surrenderTransaction(assetText: string, walletText: string, name: unknown): Promise<{ transaction: string }> {
+    await this.#requireM3();
+    const asset = key(assetText, "the asset");
+    const wallet = key(walletText, "the wallet");
+    const account = await this.mustAccount(asset);
+    if (!account.owner.equals(wallet)) throw new ChainRefusal(403, "this wallet does not own that character");
+    if (account.state !== STATE.alive) throw new ChainRefusal(409, "only a living character outside a descent can surrender");
+    if (name !== nameOf(account)) throw new ChainRefusal(400, "the name does not match the character's name");
+    const ix = condemnCharacterIx(this.programId, this.adapter.authority, asset, wallet, 2, wallet);
+    const tx = new Transaction({ feePayer: wallet, recentBlockhash: await this.adapter.recentBlockhash() }).add(ix);
+    this.adapter.cosign(tx);
+    return { transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") };
   }
 
   /** `POST /api/characters/:asset/class`: `choose_class` for the owner to sign. */

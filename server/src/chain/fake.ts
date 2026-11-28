@@ -267,7 +267,7 @@ export class FakeChain implements ChainAdapter {
   /** Decodes one of the program's accounts (tests). */
   read(name: AccountName, address: PublicKey): Decoded | undefined {
     const a = this.#accounts.get(address.toBase58());
-    return a && a.owner.equals(this.programId) ? decodeAccount(name, a.data) : undefined;
+    return a && a.owner.equals(this.programId) ? this.#decode(name, a.data) : undefined;
   }
 
   /** Writes one of the program's accounts directly (tests that need a state the rules take long to reach). */
@@ -354,7 +354,18 @@ export class FakeChain implements ChainAdapter {
     if (!address) throw new Fault(`${name}: missing account`);
     const a = this.#accounts.get(address.toBase58());
     if (!a || !a.owner.equals(this.programId)) throw new Fault(`${name} ${address.toBase58()} does not exist (Anchor 3012)`);
-    return decodeAccount(name, a.data);
+    return this.#decode(name, a.data);
+  }
+
+  #decode(name: AccountName, data: Buffer): Decoded {
+    const value = decodeAccount(name, data);
+    if (name === "Character" && data.length === CHARACTER_V2_SIZE) {
+      Object.assign(value, {
+        curse_stacks: data[443], deletions: data[576], tithe_year: data.readUInt16LE(577),
+        tithe_flags: data[579], tithe_deferrals: data[580],
+      });
+    }
+    return value;
   }
 
   #exists(address: PublicKey): boolean {
@@ -367,6 +378,11 @@ export class FakeChain implements ChainAdapter {
     let data = encodeAccount(name, value, this.features);
     if (name === "Character" && a?.data.length === CHARACTER_V2_SIZE) {
       data = Buffer.concat([data, a.data.subarray(data.length)]);
+      if (value.curse_stacks !== undefined) data[443] = value.curse_stacks;
+      if (value.deletions !== undefined) data[576] = value.deletions;
+      if (value.tithe_year !== undefined) data.writeUInt16LE(value.tithe_year, 577);
+      if (value.tithe_flags !== undefined) data[579] = value.tithe_flags;
+      if (value.tithe_deferrals !== undefined) data[580] = value.tithe_deferrals;
     }
     if (name === "WalletRecord" && a && a.data.length < data.length) data = data.subarray(0, a.data.length);
     if (a) {
@@ -514,6 +530,71 @@ export class FakeChain implements ChainAdapter {
     c.reserved = args.heir.equals(c.owner) ? Buffer.alloc(32) : args.heir.toBuffer();
     this.#put(k.character!, "Character", c);
     this.#emit("HeirNamed", { asset: c.asset, heir: args.heir });
+  }
+
+  h_delete_essence(k: Keys, args: Decoded): void {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#authorityOf(k.authority);
+    const c = this.#get("Character", k.character);
+    this.#playable(c);
+    const essence = c.essences[args.slot] as Decoded | undefined;
+    require_(!!essence && essence.id !== 0, "SlotEmpty");
+    require_(c.deletions < 255, "MathOverflow");
+    const id = essence!.id;
+    c.essences[args.slot] = { id: 0, grade: 0, rated: 0, colour: 0 };
+    c.deletions += 1;
+    this.#put(k.character!, "Character", c);
+    this.#emit("EssenceDeleted", { asset: c.asset, slot: args.slot, id, deletions: c.deletions });
+  }
+
+  h_cure_curses(k: Keys, args: Decoded): void {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#authorityOf(k.authority);
+    const c = this.#get("Character", k.character);
+    this.#playable(c);
+    require_(args.stacks >= 1 && args.stacks <= c.curse_stacks, "InvalidCurses");
+    const remainder = c.curse_stacks - args.stacks;
+    c.curse_stacks = remainder < 15 ? 0 : remainder;
+    this.#put(k.character!, "Character", c);
+    this.#emit("CursesCured", { asset: c.asset, stacks: args.stacks, left: c.curse_stacks });
+  }
+
+  h_record_tithe(k: Keys, args: Decoded): void {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#authorityOf(k.authority);
+    const c = this.#get("Character", k.character);
+    require_(c.state === 2 || c.state === 3, "NotAlive");
+    require_(args.year === c.tithe_year + 1, "TitheOutOfOrder");
+    require_(c.bells_entered >= 12 * args.year, "TitheNotDue");
+    // TITHE_DEFERRALS by race number (races.json numbers from 1: Human 1 … Beastfolk 4, Elf 5).
+    const deferrals = [0, 0, 0, 2, 3, 0];
+    if (args.deferred) require_((deferrals[c.race - 1] ?? 0) > c.tithe_deferrals, "NoDeferral");
+    c.tithe_year = args.year;
+    c.tithe_flags = (c.tithe_flags & ~1) | (args.deferred ? 1 : 0);
+    if (args.deferred) c.tithe_deferrals += 1;
+    this.#put(k.character!, "Character", c);
+    this.#emit("TitheRecorded", { asset: c.asset, year: args.year, amount: args.amount, deferred: args.deferred });
+  }
+
+  h_condemn_character(k: Keys, args: Decoded): void {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#authorityOf(k.authority);
+    const c = this.#get("Character", k.character);
+    this.#playable(c);
+    require_(args.cause === 1 || args.cause === 2, "InvalidCause");
+    if (args.cause === 1) require_(c.bells_entered >= 12 * (c.tithe_year + 1) + 2, "TitheNotOverdue");
+    else require_(!!k.owner && c.owner.equals(k.owner), "NotOwner");
+    this.#seeds(k.wallet_record, walletRecordAddress(this.programId, c.owner), "wallet_record");
+    const wallet = this.#get("WalletRecord", k.wallet_record);
+    require_(wallet.deaths < 0xffffffff, "MathOverflow");
+    const inputHash = Buffer.alloc(32);
+    const cause = args.cause === 1 ? 65281 : 65282;
+    Object.assign(c, { state: 4, died_slot: BigInt(this.slot), death_input_hash: inputHash, death_tick: 0, death_cause: cause });
+    wallet.living = PublicKey.default;
+    wallet.deaths += 1;
+    this.#put(k.wallet_record!, "WalletRecord", wallet);
+    this.#put(k.character!, "Character", c);
+    this.#emit("CharacterDied", { asset: c.asset, slot: BigInt(this.slot), input_hash: inputHash, tick: 0, cause, level: c.level });
   }
 
   h_reveal_character(k: Keys): void {

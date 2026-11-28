@@ -228,6 +228,12 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
     const body = await readJson(req);
     return sendJson(res, 200, await ctx.service().nameHeirTransaction(id, wallet, body.heir));
   }
+  if (action === "surrender" && method === "POST") {
+    const wallet = ctx.sessions.walletOf(req);
+    if (!wallet) throw new ChainRefusal(401, "a session is required");
+    const body = await readJson(req);
+    return sendJson(res, 200, await ctx.service().surrenderTransaction(id, wallet, body.name));
+  }
   if (action === "metadata.json" && method === "GET") {
     const service = ctx.service();
     const asset = parseKey(id);

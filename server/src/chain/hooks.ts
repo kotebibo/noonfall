@@ -170,5 +170,21 @@ export async function revealBell(bellId: number, seed: Uint8Array): Promise<stri
   return bells().reveal(bellId, seed);
 }
 
+export async function deleteEssence(asset: string, slot: number, key: string): Promise<string> {
+  return chain().deleteEssence(asset, slot, key);
+}
+
+export async function cureCurses(asset: string, stacks: number, key: string): Promise<string> {
+  return chain().cureCurses(asset, stacks, key);
+}
+
+export async function recordTithe(asset: string, year: number, amount: number, deferred: boolean): Promise<string> {
+  return chain().recordTithe(asset, year, amount, deferred);
+}
+
+export async function condemn(asset: string): Promise<string> {
+  return chain().condemn(asset);
+}
+
 // A configured server starts its reveal sweep with the process.
 if (process.env.NOONFALL_RPC_URL) boot();
