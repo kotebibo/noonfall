@@ -32,7 +32,7 @@ jobs:
       - name: Import the project (builds the class cache)
         run: godot --headless --path game --import || true
       - name: Run the simulation tests
-        run: godot --headless --path game -s res://sim/tests/run_all.gd
+        run: GODOT_BIN=godot sh tools/test-sim.sh
       - name: Smoke test the offline run
         run: godot --headless --path game -- --autostart
 
