@@ -12,6 +12,7 @@ var zone: int = 0                # Floorgen.ZONES index
 var cursed: bool = false
 var mimic: int = -1              # the Mimic's entity id, or -1
 var opened: bool = false         # opened, spilt, or woken as a Mimic
+var cache: int = -1              # a rift's cache (the Shaft's seam chest): its shards, 0 a Mimic's; -1 a floor chest
 
 
 func write_state(w: StateWriter) -> void:
@@ -22,3 +23,4 @@ func write_state(w: StateWriter) -> void:
 	w.b(cursed)
 	w.i(mimic)
 	w.b(opened)
+	w.i(cache)

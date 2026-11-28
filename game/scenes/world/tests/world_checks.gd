@@ -95,7 +95,8 @@ func _monsters() -> void:
 		if prefix.begins_with("monster/"):
 			_check(SpriteBank.has(prefix + "_move") and SpriteBank.has(prefix + "_attack"), kind + " moves and attacks")
 		else:
-			_check(SpriteBank.has(prefix + "_walk") and SpriteBank.has(prefix + "_cleave"), kind + " walks and cleaves")
+			# A boss's attack strips are its moves' (checked with their effects below); every boss walks and staggers.
+			_check(SpriteBank.has(prefix + "_walk") and SpriteBank.has(prefix + "_stagger"), kind + " walks and staggers")
 	# T-074: every monster the art draws renders from the manifest alone (no per-monster code).
 	var fam: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/families.json"))
 	if fam is Dictionary:

@@ -1,0 +1,21 @@
+---
+id: T-147
+title: "The wallet rail now: SOL and USDC prices in the market screen, and the purse top-up prompt"
+lane: client
+status: open
+owner: ""
+claimed: 
+touches: []
+depends: [T-094]
+---
+
+## Goal
+
+Owner decision 12 (2026-11-29, docs/ROADMAP.md 'Decided by the owner'): items may sell for SOL or USDC in the in-game market alongside shards; see also decisions 5 and the Bell account reaping. Contract changes go through a request to the lead (C14, C16, C17).
+
+## Definition of done
+
+- [ ] Works on the fake chain and LiteSVM end to end; local suites pass
+
+## Notes
+

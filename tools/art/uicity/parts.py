@@ -199,6 +199,11 @@ def general() -> None:
         "training": ["....hh......", "...hhhh.....", "....hh......", "wwwwwwwwwwww", "....ww......", "....ww......", "....ww......", "...wwww.....", "..dddddd...."],
         "library": ["ww.rr.gg.vv..", "ww.rr.gg.vv..", "ww.rr.gg.vv..", "ww.rr.gg.vv..", "ww.rr.gg.vv..", "wwwwwwwwwwww.", "dddddddddddd."],
         "spire": ["....ll......", "....ss......", "...ssss.....", "...ssss.....", "..zzzzzz....", "..zzzzzz....", "..zzdzzz....", "..zzdzzz....", ".dddddddd..."],
+        # M4's race halls (C15 M4, T-137): the Barbarians' mark-house (a marked fist), the Beastfolk's pact-ring
+        # (standing stones round a green), the Dragonkin's brood-house (a horned, soul-scaled hall)
+        "mark_house": ["...wwww.....", "..wwwwww....", "..wrwrww....", "..wwwwww....", "...wrrw.....", "...wwww.....", "...wwww.....", "..dddddd....", ".dddddddd..."],
+        "pact_ring": ["....zz......", ".zz....zz...", "z........z..", "z...gg...z..", "z..gggg..z..", "z...gg...z..", ".zz....zz...", "....zz......", "............"],
+        "brood_house": ["..h......h..", "..hh....hh..", "...vvvvvv...", "..vvvvvvvv..", ".vvvoovvvvv.", ".vvvoovvvvv.", ".vvvvvvvvvv.", "..dddddddd..", ".dddddddddd."],
     }
     for k, rows in fac.items():
         add(g, f"city_facility_{k}", draw(rows))

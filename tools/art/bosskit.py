@@ -26,6 +26,7 @@ import numpy as np
 
 import monsters
 import pixel
+import simids
 import style
 from monsters import M, Mat, Rig, spine_blade
 from style import (BARK, BRICK, DEEP, EMBER, FAIR, FLAME, GOBLIN, ICE, INK, IRON, LEATHER, MAROON, PINE, RIME,
@@ -690,13 +691,15 @@ def build_boss(b: Boss, fam: style.Family, category="boss", sheet_width=1600, k=
     global FX_K
     built = {}
     OW, OH = b.OW, b.OH
+    bid = simids.sim_id(b.id)        # the strips the game looks up carry the simulation's names
     for anim, nrows, fps, loop in b.anims:
         img = b.strip(anim, nrows)
         n = img.shape[1] // OW
         monsters.check_reserved(img, f"{b.id}_{anim}")
         monsters.check_edges(img, OW, OH, f"{b.id}_{anim}")
-        fam.sheet(img, category, f"{b.id}_{anim}", (OW, OH), n, rows=nrows, fps=fps, loop=loop,
-                  pivot=b.pivot_out())
+        for name in simids.moves(b.id, anim):
+            fam.sheet(img, category, f"{bid}_{name}", (OW, OH), n, rows=nrows, fps=fps, loop=loop,
+                      pivot=b.pivot_out())
         built[anim] = img
     fxs = []
     FX_K = b.render_k()
@@ -715,10 +718,10 @@ def build_boss(b: Boss, fam: style.Family, category="boss", sheet_width=1600, k=
         fam.sheet(img, "fx", f"{b.id}_{name}", (ow, oh), frames, rows=rows_, fps=fps, loop=loop, pivot=pivot,
                   extra=extra)
         fxs.append((name, img))
-    sheet = Sheet(f"boss_{b.id}", width=sheet_width)
+    sheet = Sheet(f"boss_{bid}", width=sheet_width)
     sheet.title(f"{b.title}  {OW}x{OH}")
     for anim, nrows, _, _ in b.anims:
-        sheet.add(built[anim], f"{b.id}_{anim}", k=k)
+        sheet.add(built[anim], f"{bid}_" + " / ".join(simids.moves(b.id, anim)), k=k)
         sheet.add(built[anim], f"on {b.home_name}", k=k, bg=b.home)
     sheet.title("every strip at 1x")
     for anim, _, _, _ in b.anims:
@@ -795,8 +798,10 @@ def run_group(name: str, bosses: list, only: list[str] | None = None, sheet_widt
         frag = style.MANIFESTS / f"{name}.json"
         old = json.loads(frag.read_text(encoding="utf-8")) if frag.exists() else {}
         ids = [b.id for b in todo]
+        sims = [simids.sim_id(i) for i in ids]
         keep = {k_: v for k_, v in old.items()
-                if not any(k_.startswith(f"boss/{i}_") or k_.startswith(f"fx/{i}_") for i in ids)}
+                if not any(k_.startswith(f"boss/{i}_") or k_.startswith(f"fx/{i}_") for i in ids)
+                and not any(k_.startswith(f"boss/{i}_") for i in sims)}
         keep.update(fam.entries)
         fam.entries = keep
     fam.write()
