@@ -576,8 +576,10 @@ func _shade(a: ActorSprite, at: Vector2, shaded: bool) -> void:
 		return
 	if not _on_screen.has_point(at):
 		return                       # off screen: it is shaded again when it comes into view
+	var t0 := Time.get_ticks_usec()
 	a.shade = dark.body_shade(at)
 	a.rim = dark.rim_at(at, a.shade)
+	DarkLayer.prepare_usec += Time.get_ticks_usec() - t0
 
 
 ## A hidden ambusher shows as an outline inside a living party delver's trap detection
