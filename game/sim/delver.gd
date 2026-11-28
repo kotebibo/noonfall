@@ -188,6 +188,9 @@ var open_chest: int = -1         # the chest being opened (its entity id), or -1
 var open_ticks: int = 0          # Interact held still on it so far
 var found_grams: int = 0         # the weight of the pieces and filled phials carried as items
 var use_orb: int = -1            # the orb a phial is bottling (its entity id), or -1
+var stash: Array[Dictionary] = []    # Hidden Hold (Mimic Essence): stacks that weigh nothing, {id, count}
+var stash_ticks: int = 0         # its channel left
+var stash_def: Dictionary = {}   # the active being channelled
 var buttons: Array[String] = ["", ""]   # the stacks on ITEM_1 and ITEM_2 (C9 button)
 var torch_lit: bool = false
 var torch_burning: bool = false  # a torch has been lit this run (it burns for the Bell)
@@ -699,6 +702,11 @@ func write_state(w: StateWriter) -> void:
 	w.i(open_ticks)
 	w.i(found_grams)
 	w.i(use_orb)
+	w.i(stash_ticks)
+	w.i(stash.size())
+	for g in stash:
+		w.i(Content.code(String(g["id"])))
+		w.i(int(g["count"]))
 	w.i(worn.size())
 	for piece in worn:
 		w.i(Content.code(String(piece["id"])))
@@ -787,12 +795,16 @@ func descent_result() -> Dictionary:
 	}
 
 
-## C11 M3 goods: the stacks carried out (consumables, tools), by ascending id, none empty.
+## C11 M3 goods: the stacks carried out (consumables, tools; the Hidden Hold's with them), by
+## ascending id, none empty.
 func goods() -> Array:
-	var out: Array = []
-	for it in pack:
+	var by := {}
+	for it in pack + stash:
 		if int(it["count"]) > 0:
-			out.append({"id": String(it["id"]), "count": int(it["count"])})
+			by[String(it["id"])] = int(by.get(String(it["id"]), 0)) + int(it["count"])
+	var out: Array = []
+	for id: String in by:
+		out.append({"id": id, "count": int(by[id])})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["id"]) < String(b["id"]))
 	return out
 
