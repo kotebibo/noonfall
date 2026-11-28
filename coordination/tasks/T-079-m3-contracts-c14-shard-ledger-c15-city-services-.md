@@ -2,9 +2,9 @@
 id: T-079
 title: "M3 contracts: C14 shard ledger, C15 city services, C16 item assets, C17 market, C18 calendar and Tithe, C19 heirs and the vault, and the M3 amendments"
 lane: lead
-status: open
-owner: ""
-claimed: 
+status: done
+owner: "Konstantine+claude"
+claimed: 2026-11-28 02:00 UTC
 touches: [docs/CONTRACTS.md]
 depends: [T-047]
 ---
@@ -15,9 +15,10 @@ Write the M3 contracts ahead of the code with Code that must change lists. C14: 
 
 ## Definition of done
 
-- [ ] CONTRACTS.md holds C14 to C19 and the amendments; every Code that must change line names one of T-080 to T-108
-- [ ] Market and Fees, The Tithe, Death and Inheritance and Equipment Tiers carry the decisions in the vault
+- [x] CONTRACTS.md holds C14 to C19 and the amendments; every Code that must change line names one of T-080 to T-108
+- [ ] Market and Fees, The Tithe, Death and Inheritance and Equipment Tiers carry the decisions in the vault (the decision lines are in CONTRACTS.md as *Choice:* lines; the vault lies outside the repository and is copied by the lead)
 
 ## Notes
 
 Milestone M3 (docs/ROADMAP.md). Write C14, C15 and C16 first: they unblock net and chain.
+- 2026-11-28 02:34 UTC: C14 to C19 new; dated M3 blocks on C1, C4 to C7 and C9 to C13; CR-009 folded into C16 as the accepted M1 part (owed finds minted only by a later record_descent); M2 errors renumbered 6057 to 6067 after CR-006 and CR-009; vault copy of the Choice lines left to the lead

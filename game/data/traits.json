@@ -1,0 +1,48 @@
+{
+  "ethereal": {
+    "name": "Ethereal",
+    "affinity": {
+      "slashing": 0,
+      "blunt": 0,
+      "piercing": 0,
+      "holy": 150
+    }
+  },
+  "rime": {
+    "name": "Rime",
+    "affinity": {
+      "lightning": 150,
+      "cold": 50
+    },
+    "hypothermia_immune": 1
+  },
+  "shade": {
+    "name": "Shade",
+    "affinity": {
+      "holy": 150,
+      "dark": 0
+    }
+  },
+  "undead_core": {
+    "name": "Core",
+    "collapse": 90,
+    "core_pct": 20,
+    "rise_pct": 50,
+    "core_affinity": {
+      "fire": 150
+    },
+    "skipped_by": "holy"
+  },
+  "glimmer": {
+    "name": "Glimmer",
+    "blink": 48,
+    "wall_gap": 8,
+    "every": 150
+  },
+  "split": {
+    "name": "Split",
+    "into": "slime_copy",
+    "count": 2,
+    "hp_pct": 25
+  }
+}

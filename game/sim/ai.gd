@@ -31,6 +31,8 @@ static func thinks(sim: Sim, m: Monster) -> bool:
 static func step(sim: Sim, m: Monster) -> void:
 	if not m.alive():
 		return
+	if m.blink_at == sim.tick:
+		sim.blink(m)
 	var behaviour := String(m.def.get("behaviour", "none"))
 	if behaviour == "warden":
 		Warden.step(sim, m)
@@ -40,6 +42,14 @@ static func step(sim: Sim, m: Monster) -> void:
 
 
 static func _step(sim: Sim, m: Monster, think: bool) -> void:
+	if m.state == Monster.ST_COLLAPSED:
+		# A core (Family - Undead): it lies still for 90 ticks, then rises or stays down.
+		m.state_ticks += 1
+		if m.state_ticks >= int(m.trait_def("undead_core").get("collapse", 90)):
+			sim.rise(m)
+		return
+	if think and m.opening == false and String(m.def.get("behaviour", "")) == "ambusher" and not m.hidden:
+		_try_rehide(sim, m)
 	if m.quiet_ticks > 0:
 		m.quiet_ticks -= 1
 	if m.back_off_cd > 0:
@@ -60,7 +70,14 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 			elif think and m.quiet_ticks == 0:
 				var seen := _detect(sim, m)
 				if seen >= 0:
-					alert(sim, m, seen)
+					if m.hidden:
+						_ambush(sim, m, seen)
+					else:
+						alert(sim, m, seen)
+				elif m.roam >= 0:
+					_roam_walk(sim, m, think)
+			elif m.roam >= 0 and m.alert_from < 0:
+				_roam_walk(sim, m, think)
 		Monster.ST_ALERT:
 			m.state_ticks += 1
 			_face_target(sim, m)
@@ -164,6 +181,17 @@ static func alert(sim: Sim, m: Monster, slot: int) -> void:
 ## Called when a delver's hit lands: it enters the table; IDLE alerts; RETURN fights again.
 static func on_damaged(sim: Sim, m: Monster, slot: int) -> void:
 	_add_to_table(m, slot)
+	if m.hidden:
+		# Struck first (Monster Behaviours): it loses the Opening Strike and starts in STAGGER.
+		m.hidden = false
+		m.opening = false
+		m.target = slot
+		sim.free_slot_of(m)
+		m.state = Monster.ST_STAGGER
+		m.state_ticks = 0
+		m.stagger_len = int(m.def.get("struck_stagger", STAGGER_SKILL))
+		sim.emit({"type": "revealed", "monster": m.id, "slot": slot, "struck": true})
+		return
 	if m.state == Monster.ST_IDLE:
 		alert(sim, m, slot)
 	elif m.state == Monster.ST_RETURN or m.state == Monster.ST_SEARCH:
@@ -230,6 +258,106 @@ static func rechoose(sim: Sim, m: Monster) -> int:
 			best_threat = counted
 			best_d2 = d2
 	return best
+
+
+# ------------------------------------------------------------------ ambushers and roaming packs
+
+## The reveal is the warning (Monster Behaviours): an ambusher that notices a delver within its
+## 40 px shows itself and goes straight into its Opening Strike, with no intent.
+static func _ambush(sim: Sim, m: Monster, slot: int) -> void:
+	m.hidden = false
+	_add_to_table(m, slot)
+	m.target = slot
+	_face_target(sim, m)
+	sim.emit({"type": "revealed", "monster": m.id, "slot": slot, "struck": false})
+	if m.opening:
+		m.opening = false
+		m.attack_index = Monster.ATTACK_OPENING
+		_begin_windup(sim, m)
+	else:
+		alert(sim, m, slot)
+
+
+## Family - Fey: 300 ticks after it last took damage, an ambusher within 32 px of a wall with no
+## delver within 64 px hides again and regains its Opening Strike.
+static func _try_rehide(sim: Sim, m: Monster) -> void:
+	if m.state != Monster.ST_ENGAGE and m.state != Monster.ST_SEARCH and m.state != Monster.ST_IDLE and m.state != Monster.ST_RETURN:
+		return
+	if sim.tick - m.last_hurt < int(m.def.get("hide_after", 300)):
+		return
+	var clear := int(m.def.get("hide_clear", 64))
+	for d in sim.delvers:
+		if d.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) <= clear * clear:
+			return
+	if not _near_wall(sim, m, int(m.def.get("hide_wall", 32))):
+		return
+	sim.free_slot_of(m)
+	m.hidden = true
+	m.opening = true
+	m.state = Monster.ST_IDLE
+	m.state_ticks = 0
+	m.target = -1
+	m.table = 0
+	sim.emit({"type": "hidden", "monster": m.id})
+
+
+## True when a wall tile lies within `px` of the monster's centre.
+static func _near_wall(sim: Sim, m: Monster, px: int) -> bool:
+	return _near_wall_at(sim, m.x, m.y, px)
+
+
+## True when a wall tile lies within `px` of a point (16.16).
+static func _near_wall_at(sim: Sim, x: int, y: int, px: int) -> bool:
+	var tx := Grid.tile_of(x)
+	var ty := Grid.tile_of(y)
+	var reach := px / Grid.TILE + 1
+	for dy in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			if sim.grid.blocked(tx + dx, ty + dy):
+				var cx := ((tx + dx) * Grid.TILE + Grid.TILE / 2) << 16
+				var cy := ((ty + dy) * Grid.TILE + Grid.TILE / 2) << 16
+				var edge := px + Grid.TILE / 2
+				if Geo.dist2_px(x, y, cx, cy) <= edge * edge:
+					return true
+	return false
+
+
+## A roaming member walks its route at half speed (Monster Behaviours), in id order 24 px apart.
+## The leader finds its way to the waypoint once per leg (A* on the tile grid) and follows that
+## path, which the sim clears when the leg changes; each other member walks at the one ahead of it
+## and holds while that one is within 24 px.
+static func _roam_walk(sim: Sim, m: Monster, _think: bool) -> void:
+	if m.rooted():
+		return
+	var goal := sim.roam_waypoint(m.roam)
+	var gx := goal[0] << 16
+	var gy := goal[1] << 16
+	if Geo.dist2_px(m.x, m.y, gx, gy) <= Sim.ROAM_AT_PX * Sim.ROAM_AT_PX:
+		return
+	var ahead := sim.roam_ahead(m)
+	var speed := m.move_speed() / 2
+	if ahead != null:
+		# A follower walks at the member ahead of it, which keeps to the leader's path.
+		if Geo.dist2_px(m.x, m.y, ahead.x, ahead.y) > Sim.ROAM_FOLLOW_PX * Sim.ROAM_FOLLOW_PX:
+			_step_dir(sim, m, Geo.heading(m.x, m.y, ahead.x, ahead.y), speed)
+		return
+	if m.path.is_empty():
+		m.path = sim.grid.find_path(Grid.tile_of(m.x), Grid.tile_of(m.y), Grid.tile_of(gx), Grid.tile_of(gy))
+	while not m.path.is_empty():
+		var c := sim.grid.centre(m.path[0])
+		if Geo.dist2_px(m.x, m.y, c[0], c[1]) > AT_PLACE_PX * AT_PLACE_PX:
+			gx = c[0]
+			gy = c[1]
+			break
+		m.path.remove_at(0)
+	var step := (speed << 16) / Fx.TICKS
+	var dist := Fx.isqrt(Geo.dist2_px(m.x, m.y, gx, gy)) << 16
+	if dist <= step:
+		if sim.body_fits(gx, gy, m.radius):
+			m.x = gx
+			m.y = gy
+		return
+	_step_dir(sim, m, Geo.heading(m.x, m.y, gx, gy), speed)
 
 
 # ------------------------------------------------------------------ engaging
@@ -406,6 +534,8 @@ static func _begin_windup(sim: Sim, m: Monster) -> void:
 static func _active_tick(sim: Sim, m: Monster) -> void:
 	m.state_ticks += 1
 	var atk := m.attack()
+	if m.state_ticks == 1:
+		sim.emit({"type": "strike", "monster": m.id, "attack": String(atk.get("id", "")), "x": m.lock_x >> 16, "y": m.lock_y >> 16, "aim": m.aim})
 	var shape := String(atk.get("shape", "cone"))
 	if shape == "projectile":
 		if m.state_ticks == 1:

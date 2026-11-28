@@ -1,32 +1,234 @@
 {
   "vanguard": {
-    "number": 1, "name": "Vanguard", "slice": 1, "families": ["axe_shield"], "weapon": "axe_shield",
-    "passive": { "id": "guard", "kind": "guard", "front": 64, "damage_pct": 50, "threat_mult": 3, "stamina": 10 },
-    "active": { "id": "shield_bash", "kind": "cone_strike", "resource": "stamina", "cost": 15, "cooldown": 300, "range": 24, "arc": 32, "damage_pct": 100, "interrupts": "normal" },
-    "start": [ {"id": "axe_shield", "count": 1}, {"id": "plain_clothes", "count": 1}, {"id": "torch", "count": 1}, {"id": "ration", "count": 2} ]
+    "number": 1,
+    "name": "Vanguard",
+    "slice": 1,
+    "families": [
+      "axe_shield"
+    ],
+    "weapon": "axe_shield",
+    "passive": {
+      "id": "guard",
+      "kind": "guard",
+      "front": 64,
+      "damage_pct": 50,
+      "threat_mult": 3,
+      "stamina": 10
+    },
+    "active": {
+      "id": "shield_bash",
+      "kind": "cone_strike",
+      "resource": "stamina",
+      "cost": 15,
+      "cooldown": 300,
+      "range": 24,
+      "arc": 32,
+      "damage_pct": 100,
+      "interrupts": "normal"
+    },
+    "start": [
+      {
+        "id": "axe_shield",
+        "count": 1
+      },
+      {
+        "id": "plain_clothes",
+        "count": 1
+      },
+      {
+        "id": "torch",
+        "count": 1
+      },
+      {
+        "id": "ration",
+        "count": 2
+      }
+    ],
+    "playable": 1
   },
   "striker": {
-    "number": 2, "name": "Striker", "slice": 1, "families": ["twin_blades", "spear"], "weapon": "twin_blades",
-    "passive": { "id": "rear_arc", "kind": "bonus_damage", "when": "behind", "damage_pct": 125 },
-    "active": { "id": "sidestep", "kind": "dash", "heading": "move", "resource": "stamina", "cost": 20, "cooldown": 240, "distance": 40, "ticks": 12, "immune_from": 1, "immune_to": 8 },
-    "start": [ {"id": "twin_blades", "count": 1}, {"id": "plain_clothes", "count": 1}, {"id": "torch", "count": 1}, {"id": "ration", "count": 2} ]
+    "number": 2,
+    "name": "Striker",
+    "slice": 1,
+    "families": [
+      "twin_blades",
+      "spear"
+    ],
+    "weapon": "twin_blades",
+    "passive": {
+      "id": "rear_arc",
+      "kind": "bonus_damage",
+      "when": "behind",
+      "damage_pct": 125
+    },
+    "active": {
+      "id": "sidestep",
+      "kind": "dash",
+      "heading": "move",
+      "resource": "stamina",
+      "cost": 20,
+      "cooldown": 240,
+      "distance": 40,
+      "ticks": 12,
+      "immune_from": 1,
+      "immune_to": 8
+    },
+    "start": [
+      {
+        "id": "twin_blades",
+        "count": 1
+      },
+      {
+        "id": "plain_clothes",
+        "count": 1
+      },
+      {
+        "id": "torch",
+        "count": 1
+      },
+      {
+        "id": "ration",
+        "count": 2
+      }
+    ],
+    "playable": 1
   },
   "ranger": {
-    "number": 3, "name": "Ranger", "slice": 1, "families": ["bow"], "weapon": "bow",
-    "passive": { "id": "steady_aim", "kind": "bonus_damage", "when": "beyond", "range": 96, "damage_pct": 115 },
-    "active": { "id": "pinning_shot", "kind": "shot", "resource": "stamina", "cost": 15, "cooldown": 300, "damage_pct": 120, "root_ticks": 45, "riders": { "normal": { "status": "root", "ticks": 45 }, "other": { "status": "numb", "ticks": 45 } } },
-    "start": [ {"id": "bow", "count": 1}, {"id": "plain_clothes", "count": 1}, {"id": "torch", "count": 1}, {"id": "ration", "count": 2} ]
+    "number": 3,
+    "name": "Ranger",
+    "slice": 1,
+    "families": [
+      "bow"
+    ],
+    "weapon": "bow",
+    "passive": {
+      "id": "steady_aim",
+      "kind": "bonus_damage",
+      "when": "beyond",
+      "range": 96,
+      "damage_pct": 115
+    },
+    "active": {
+      "id": "pinning_shot",
+      "kind": "shot",
+      "resource": "stamina",
+      "cost": 15,
+      "cooldown": 300,
+      "damage_pct": 120,
+      "root_ticks": 45,
+      "riders": {
+        "normal": {
+          "status": "root",
+          "ticks": 45
+        },
+        "other": {
+          "status": "numb",
+          "ticks": 45
+        }
+      }
+    },
+    "start": [
+      {
+        "id": "bow",
+        "count": 1
+      },
+      {
+        "id": "plain_clothes",
+        "count": 1
+      },
+      {
+        "id": "torch",
+        "count": 1
+      },
+      {
+        "id": "ration",
+        "count": 2
+      }
+    ],
+    "playable": 1
   },
   "mender": {
-    "number": 4, "name": "Mender", "slice": 0, "families": ["hammer"], "weapon": "hammer",
-    "passive": { "id": "lampbearer", "kind": "healing_given", "heal_pct": 120 },
-    "active": { "id": "mend", "kind": "heal", "resource": "soul", "cost": 20, "cooldown": 600, "range": 64, "heal": 30 },
-    "start": [ {"id": "hammer", "count": 1}, {"id": "plain_clothes", "count": 1}, {"id": "torch", "count": 1}, {"id": "ration", "count": 2} ]
+    "number": 4,
+    "name": "Mender",
+    "slice": 0,
+    "families": [
+      "hammer"
+    ],
+    "weapon": "hammer",
+    "passive": {
+      "id": "lampbearer",
+      "kind": "healing_given",
+      "heal_pct": 120
+    },
+    "active": {
+      "id": "mend",
+      "kind": "heal",
+      "resource": "soul",
+      "cost": 20,
+      "cooldown": 600,
+      "range": 64,
+      "heal": 30
+    },
+    "start": [
+      {
+        "id": "hammer",
+        "count": 1
+      },
+      {
+        "id": "plain_clothes",
+        "count": 1
+      },
+      {
+        "id": "torch",
+        "count": 1
+      },
+      {
+        "id": "ration",
+        "count": 2
+      }
+    ],
+    "playable": 1
   },
   "caster": {
-    "number": 5, "name": "Caster", "slice": 0, "families": ["focus"], "weapon": "focus",
-    "passive": { "id": "attuned", "kind": "element_bonus", "damage_pct": 110 },
-    "active": { "id": "spark", "kind": "bolt", "resource": "soul", "cost": 10, "cooldown": 90, "range": 120, "damage_pct": 100 },
-    "start": [ {"id": "focus", "count": 1}, {"id": "plain_clothes", "count": 1}, {"id": "torch", "count": 1}, {"id": "ration", "count": 2} ]
+    "number": 5,
+    "name": "Caster",
+    "slice": 0,
+    "families": [
+      "focus"
+    ],
+    "weapon": "focus",
+    "passive": {
+      "id": "attuned",
+      "kind": "element_bonus",
+      "damage_pct": 110
+    },
+    "active": {
+      "id": "spark",
+      "kind": "bolt",
+      "resource": "soul",
+      "cost": 10,
+      "cooldown": 90,
+      "range": 120,
+      "damage_pct": 100
+    },
+    "start": [
+      {
+        "id": "focus",
+        "count": 1
+      },
+      {
+        "id": "plain_clothes",
+        "count": 1
+      },
+      {
+        "id": "torch",
+        "count": 1
+      },
+      {
+        "id": "ration",
+        "count": 2
+      }
+    ],
+    "playable": 1
   }
 }

@@ -16,9 +16,13 @@ const ST_ACTIVE := 7
 const ST_STAGGER := 8
 const ST_SEARCH := 9
 const ST_RETURN := 10
+const ST_COLLAPSED := 11         # an undead's core (Family - Undead): no threat, no attacks
 
 const ATTACK_CUFF := -1          # attack_index for the shooter's cuff
 const ATTACK_SNARE := -2         # attack_index for Lay Snare
+const ATTACK_OPENING := -3       # attack_index for an ambusher's Opening Strike
+## Damage types in the affinity matrix (Damage Types and Affinities).
+const DAMAGE_TYPES: Array[String] = ["slashing", "blunt", "piercing", "fire", "cold", "lightning", "earth", "poison", "holy", "dark"]
 
 const RADIUS := 8                # default body radius in pixels
 const NUMB_BASE_TICKS := 45      # Numb's base length (Status Effects)
@@ -35,6 +39,10 @@ var home_y: int = 0
 var pack: int = 0                # pack-mates share a pack number
 var radius: int = RADIUS
 var never_leash: bool = false    # arena monsters spawned engaged
+var aff: Dictionary = {}         # damage type -> percent taken: family, then traits, then its own row
+var traits: Array[String] = []   # the family's traits and its own
+var minion: bool = false         # a copy or summon: no experience, no drops
+var respawned: bool = false      # a returned room pack: drops, but no experience (Monster Drops)
 
 # state
 var x: int = 0                   # 16.16 pixels
@@ -65,6 +73,16 @@ var snare_used: bool = false
 var ring: int = -1               # the lunger's place on the ring of 8, or -1
 var path: Array[int] = []        # tile keys still to walk (Grid)
 var pinned_ticks: int = 0        # a taunt pins the monster to its taunter (Threat rule 7)
+var life_hp: int = 0             # an undead's health for this life; a rise halves it
+var last_slot: int = -1          # the last delver whose damage landed
+var last_hurt: int = -100000     # the tick damage last landed
+var hidden: bool = false         # an ambusher hidden while IDLE
+var opening: bool = false        # an ambusher still holds its Opening Strike
+var blink_at: int = -1           # Glimmer: the tick of a pending blink, or -1
+var blink_x: int = 0             # away from this point (the attacker's centre)
+var blink_y: int = 0
+var blink_ready: int = 0         # no Glimmer before this tick
+var roam: int = -1               # its roaming pack, or -1
 # a warden's pattern (warden.gd)
 var w_started: bool = false      # the fight clock has started
 var w_phase: int = 0
@@ -95,7 +113,58 @@ static func spawn(entity_id: int, kind_id: String, px: int, py: int, players: in
 	m.home_y = m.y
 	m.threat.resize(players)
 	m.threat.fill(0)
+	m.life_hp = m.max_hp
+	m.minion = int(m.def.get("minion", 0)) == 1
+	m.traits = traits_of(m.def)
+	m.aff = affinity_of(m.def)
+	if String(m.def.get("behaviour", "")) == "ambusher":
+		m.hidden = true
+		m.opening = true
 	return m
+
+
+## A monster's traits: its family's (families.json), then its own (traits.json ids).
+static func traits_of(def: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var fam: Dictionary = Content.table("families").get(String(def.get("family", "")), {})
+	for t: String in fam.get("traits", []):
+		if not out.has(t):
+			out.append(t)
+	for t: String in def.get("traits", []):
+		if not out.has(t):
+			out.append(t)
+	return out
+
+
+## Percent of each damage type a monster takes: 100, then its family's row, then each trait's,
+## then its own `affinity` (C7). 150 weak, 50 resistant, 0 immune.
+static func affinity_of(def: Dictionary) -> Dictionary:
+	var out := {}
+	for t in DAMAGE_TYPES:
+		out[t] = 100
+	var fam: Dictionary = Content.table("families").get(String(def.get("family", "")), {})
+	out.merge(fam.get("affinity", {}), true)
+	for t: String in traits_of(def):
+		out.merge((Content.table("traits").get(t, {}) as Dictionary).get("affinity", {}), true)
+	out.merge(def.get("affinity", {}), true)
+	return out
+
+
+func affinity(damage_type: String) -> int:
+	return int(aff.get(damage_type, 100))
+
+
+func has_trait(id: String) -> bool:
+	return traits.has(id)
+
+
+func trait_def(id: String) -> Dictionary:
+	return Content.table("traits").get(id, {}) if traits.has(id) else {}
+
+
+## Armour after Corroded stacks (Family - Aberrations): PR minus 2 a stack, never below 0.
+func armour_pr() -> int:
+	return maxi(0, int(def.get("pr", 0)) - st.count("corroded") * int(Status.row("corroded").get("pr_minus", 2)))
 
 
 func alive() -> bool:
@@ -113,6 +182,8 @@ func attacks() -> Array:
 ## The attack under way (or the next one, outside an attack).
 func attack() -> Dictionary:
 	match attack_index:
+		ATTACK_OPENING:
+			return def.get("opening", {})
 		ATTACK_CUFF:
 			return def.get("cuff", {})
 		ATTACK_SNARE:
@@ -137,12 +208,12 @@ func afflict(status: String, base: int, slot: int) -> Array:
 
 
 ## A status's length on this monster (Status Effects): MR or PR from monsters.json; a warden or
-## lord is immune to hard control; a variant or Named takes hard control for half; a family
-## that resists the status's element halves it and one immune to it never receives it.
+## lord is immune to hard control; a variant or Named takes hard control for half; a monster that
+## resists the status's element halves it and one immune to it never receives it (its affinity).
 func length_of(r: Dictionary, base: int) -> int:
 	var hard := int(r.get("hard", 0)) == 1
 	var element := String(r.get("element", ""))
-	if (hard and boss()) or (not element.is_empty() and (def.get("immune", []) as Array).has(element)):
+	if (hard and boss()) or (not element.is_empty() and affinity(element) == 0):
 		return 0
 	var at: Dictionary = r.get("immune_at", {})
 	if not at.is_empty() and status_stat(String(at["stat"])) >= int(at["at"]):
@@ -151,7 +222,7 @@ func length_of(r: Dictionary, base: int) -> int:
 	var n := Status.resisted(r, base, status_stat(String(spec["stat"])) if not spec.is_empty() else 0)
 	if hard and (role == "variant" or role == "named"):
 		n /= 2
-	if not element.is_empty() and (def.get("resist", []) as Array).has(element):
+	if not element.is_empty() and affinity(element) < 100:
 		n /= 2
 	return n
 
@@ -229,3 +300,15 @@ func write_state(w: StateWriter) -> void:
 	w.i(w_end_y)
 	w.i(w_charge_pillar)
 	w.b(w_dashing)
+	w.i(life_hp)
+	w.i(last_slot)
+	w.i(last_hurt)
+	w.b(hidden)
+	w.b(opening)
+	w.i(blink_at)
+	w.i(blink_x)
+	w.i(blink_y)
+	w.i(blink_ready)
+	w.i(roam)
+	w.b(minion)
+	w.b(respawned)

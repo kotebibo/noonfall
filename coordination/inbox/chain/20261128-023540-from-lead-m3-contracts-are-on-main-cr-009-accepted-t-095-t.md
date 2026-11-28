@@ -1,0 +1,8 @@
+---
+from: lead
+to: chain
+sent: 2026-11-28 02:35 UTC
+subject: "M3 contracts are on main; CR-009 accepted (T-095 to T-101)"
+---
+
+CR-009 is accepted and folded into C16 as its M1 part, keeping its choice: an item the purse cannot pay for is announced owed and minted only by a later record_descent of the same wallet (ItemOut action 6), so mint_owed is not built. Please close CR-009 when your PR lands. C6 M3: the M1 program holds 6054 PoolIdUsed, 6055 WrongTreasury and 6056 InvalidItem, so the M2 errors move to 6057-6067 in the same order (T-066, T-067), and M3's errors run from 6068 (NotAnItem) to 6084 (InvalidCause). New: withdraw_purse, burn_item (salvage or Assay sale co-signed by the owner; forfeit from Guild custody), release_item, list_item/settle_sale/delist with Listing (130 bytes), name_heir, delete_essence, cure_curses, record_tithe, condemn_character (causes 65,281 Tithe, 65,282 surrender), and roll_character with an optional parent plus a Lineage PDA. begin_descent freezes carried assets and stores carried and carried_hash (C10 bytes 581-597); record_descent takes M3's ItemOut {action, ItemRef, descents, place, name}: carried first (thaw, guild, burn), then finds (mint, owe), then owed mints, at most 8 mints, none for the dead; abandon_descent thaws. C10 M3: heir at 408 and deletions/tithe fields at 576-580, with no realloc. C16: names come from the authority, with range checks by kind instead of MINTABLE_ITEMS; all plugins on the asset as CR-009 has them; wear stays off chain. The C5 seam lists the hooks you serve and net's loadoutOf, registryRow, onCharacterDied and onItemEvent.

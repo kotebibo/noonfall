@@ -74,6 +74,7 @@ var asset: String = ""
 var name: String = ""
 var race_id: String = ""
 var class_id: String = ""
+var attuned: String = ""         # the attuned element (C9): a focus bolt's element, Attuned's bonus
 var base_stats: Dictionary = {}  # the sheet's sub-stats: dealt plus trained
 var stats: Dictionary = {}       # base_stats plus every held essence's stat line
 var weapon: Dictionary = {}      # the class weapon's items.json entry
@@ -124,6 +125,10 @@ var bar: Array[Dictionary] = []  # {essence, active}: the hotbar's bound actives
 var bar_cd: Array[int] = []      # ticks of cooldown left, one per bar place
 var melee_hits: int = 0          # Numbing Edge counts every 4th melee hit, never reset
 var unseen_ticks: int = 0        # Soft Step: unseen, cannot be noticed or chosen
+var cloaked: bool = false        # the unseen time is a Stonecloak: moving or damage also ends it
+var cloak_opener: bool = false   # and the attack that ends it is a critical hit
+var opener: bool = false         # the attack under way broke a cloak: its hits are critical
+var still_ticks: int = 0         # ticks without moving (Tremor Sense)
 var dash_dir: int = 0            # Lunge and Glacier Charge
 var dash_from_x: int = 0
 var dash_from_y: int = 0
@@ -152,6 +157,7 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	d.asset = String(s["asset"])
 	d.name = String(s["name"])
 	d.race_id = String(s["race"])
+	d.attuned = String(s.get("attuned", ""))
 	d.class_id = String(s["class"])
 	d.base_stats = s["stats"]
 	d.weapon = Content.item(String(cls.get("weapon", "")))
@@ -396,6 +402,10 @@ func write_state(w: StateWriter) -> void:
 		w.i(bar_cd[k])
 	w.i(melee_hits)
 	w.i(unseen_ticks)
+	w.b(cloaked)
+	w.b(cloak_opener)
+	w.b(opener)
+	w.i(still_ticks)
 	w.i(dash_dir)
 	w.i(dash_from_x)
 	w.i(dash_from_y)
@@ -438,8 +448,14 @@ func status_stat(code: String) -> int:
 
 
 ## Walking speed after slows (Status Effects): they add, after Adaptability, to -50% at most.
-func slowed(speed_px_s: int) -> int:
-	return speed_px_s * (100 - mini(st.slow_pct(stat("ADP"), false), Status.SLOW_CAP_PCT)) / 100
+## `extra` is a ground slow that adds with them (a slime trail, Hazards).
+func slowed(speed_px_s: int, extra: int = 0) -> int:
+	return speed_px_s * (100 - mini(st.slow_pct(stat("ADP"), false) + extra, Status.SLOW_CAP_PCT)) / 100
+
+
+## Armour after Corroded stacks (Family - Aberrations): PR minus 2 a stack, never below 0.
+func armour_pr() -> int:
+	return maxi(0, stat("PR") - st.count("corroded") * int(Status.row("corroded").get("pr_minus", 2)))
 
 
 ## This delver's C11 descent result at the end of the run.
