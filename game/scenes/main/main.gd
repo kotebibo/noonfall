@@ -20,6 +20,8 @@ extends Node
 ##                                (its lord_wake stamp; a stand-in fight until sim T-122, LordPreview)
 ##   --party <race:class,...> [--blood]   with --bell: a party of those races (PartyPreview), and each
 ##                                race's mechanic shown (BloodLayer.preview) until the sim takes `blood`
+##   --record <path>              with --bell or --rift: keep the run as <path>.nfl and <path>.json
+##   --replay <path>              with --screen run: play a recorded run on screen again (ReplayDriver)
 ##   --bell <offset>              with --screen run: an offline Bell descent of Floor 1 entered <offset> Bell
 ##                                ticks after the ring (practice only: the real Bell is started by the relay)
 ##   --floor <n>                  with --bell: the floor to descend on (1, or 2: the False Sky)
@@ -90,7 +92,10 @@ func _ready() -> void:
 		"run":
 			var bell := args.find("--bell")
 			var rift_at := args.find("--rift")
-			if rift_at >= 0 and rift_at + 1 < args.size():
+			var replay_at := args.find("--replay")
+			if replay_at >= 0 and replay_at + 1 < args.size():
+				_start_replay(args[replay_at + 1])
+			elif rift_at >= 0 and rift_at + 1 < args.size():
 				_start_rift(int(args[rift_at + 1]), args.has("--bots"))
 			elif bell >= 0 and bell + 1 < args.size():
 				var cls_at := args.find("--class")
@@ -426,6 +431,7 @@ func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: Str
 					BloodLayer.preview[i] = (PartyPreview.SHOWCASE[race] as Dictionary).duplicate(true)
 	var driver := SheetDriver.new()
 	driver.autopilot = autopilot
+	_record_into(driver)
 	_begin_run(driver, false, true, false)
 	var args := OS.get_cmdline_user_args()
 	var seed := PackedByteArray()
@@ -441,8 +447,11 @@ func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: Str
 		LordPreview.install(lord, null)
 	if not driver.start_bell(sheets, offset, 0, seed, int(args[floor_at + 1]) if floor_at >= 0 and floor_at + 1 < args.size() else 1):
 		return
-	if not lord.is_empty() and LordPreview.install(lord, driver.sim, int(args[args.find("--lord-east") + 1]) if args.find("--lord-east") >= 0 else 150):
+	var east := int(args[args.find("--lord-east") + 1]) if args.find("--lord-east") >= 0 else 150
+	if not lord.is_empty() and LordPreview.install(lord, driver.sim, east):
 		driver.first_stamps = LordPreview.stamp(lord, not args.has("--no-writ"))
+		driver.record_extra["lord"] = lord
+		driver.record_extra["lord_east"] = east
 
 
 ## A rift run of Baseline sheets (main's --rift <number>: 1 is the Rimehollow and Hoarfang), for
@@ -457,8 +466,38 @@ func _start_rift(rift: int, with_bots: bool) -> void:
 				sheets.append(Content.baseline(cls + "_b1"))
 	var driver := SheetDriver.new()
 	driver.autopilot = OS.get_cmdline_user_args().has("--autopilot")
+	_record_into(driver)
 	_begin_run(driver, false, true, false)
 	driver.start_sheets(sheets, 0, rift)
+
+
+## main.gd --record <path>: the offline run is kept for ReplayDriver (<path>.nfl and .json).
+func _record_into(driver: SheetDriver) -> void:
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--record")
+	if at < 0 or at + 1 >= args.size():
+		return
+	driver.record_path = args[at + 1]
+	var shown := {}
+	for slot: int in BloodLayer.preview:
+		shown[str(slot)] = BloodLayer.preview[slot]
+	if not shown.is_empty():
+		driver.record_extra["blood"] = shown
+
+
+## main.gd --replay <path>: a recorded run played on screen again, tick for tick (T-135, T-136).
+func _start_replay(path: String) -> void:
+	_again = func() -> void: _start_replay(path)
+	_clear_screen()
+	var driver := ReplayDriver.new()
+	var why := driver.open(path)
+	if not why.is_empty():
+		push_error("--replay: " + why)
+		print("REPLAY REFUSED: ", why)
+		_quit(1)
+		return
+	_begin_run(driver, false, true, false)
+	driver.begin()
 
 
 ## A canned GET /api/runs/:id answer for the screenshot harness (never used in a real run).
