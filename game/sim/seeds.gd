@@ -88,6 +88,21 @@ static func warden_draws(bell: PackedByteArray, rift_number: int, opening: int, 
 	return [w.decode_u32(0) % 100, w.decode_u32(4) % 100, w.decode_u32(8) % 100]
 
 
+## A hidden boss's draws (C13 M4, the chief's roll): w = child(bell, "chief:<floor>:<party>"),
+## [essence, relic, unused], and its pick from bytes 12 to 15. A chief's warden_roll names rift
+## 32,768 + floor.
+const CHIEF_RIFT := 32768
+
+
+static func chief_draws(bell: PackedByteArray, floor_n: int, party_id: String) -> Array[int]:
+	var w := child(bell, "chief:%d:%s" % [floor_n, party_id])
+	return [w.decode_u32(0) % 100, w.decode_u32(4) % 100, w.decode_u32(8) % 100]
+
+
+static func chief_pick(bell: PackedByteArray, floor_n: int, party_id: String) -> int:
+	return child(bell, "chief:%d:%s" % [floor_n, party_id]).decode_u32(12)
+
+
 ## The relic pick of the same warden draws (C13 M3 relic_pick): u32le(w[12..16]).
 static func relic_pick(bell: PackedByteArray, rift_number: int, opening: int, party_id: String) -> int:
 	return child(bell, "warden:%d:%d:%s" % [rift_number, opening, party_id]).decode_u32(12)

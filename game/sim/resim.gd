@@ -153,7 +153,8 @@ static func _forged_roll(records: PackedByteArray, bell_seed: PackedByteArray, p
 		if kind == Sim.STAMP_WARDEN_ROLL and at + 8 <= records.size():
 			rift = records.decode_u16(at + 2)
 			opening = records[at + 4]
-			var want := Seeds.warden_draws(bell_seed, rift, opening, party_id)
+			var want := Seeds.chief_draws(bell_seed, rift - Seeds.CHIEF_RIFT, party_id) if rift >= Seeds.CHIEF_RIFT \
+					else Seeds.warden_draws(bell_seed, rift, opening, party_id)
 			if bell_seed.size() != 32 or [records[at + 5], records[at + 6], records[at + 7]] != [want[0], want[1], want[2]]:
 				return "a warden_roll for rift %d is not its derivation" % rift
 		elif kind == Sim.STAMP_LORD_WAKE and at + 4 <= records.size():
@@ -162,7 +163,9 @@ static func _forged_roll(records: PackedByteArray, bell_seed: PackedByteArray, p
 			if meta.is_empty() or bell < 0 or bell % maxi(1, int(meta.get("interval", 1))) != int(meta.get("phase", 0)):
 				return "a lord_wake for lord %d off its schedule" % records[at + 2]
 		elif kind == Sim.STAMP_RELIC_PICK and rift >= 0 and at + 6 <= records.size():
-			if bell_seed.size() != 32 or records.decode_u32(at + 2) != Seeds.relic_pick(bell_seed, rift, opening, party_id):
+			var want_pick := Seeds.chief_pick(bell_seed, rift - Seeds.CHIEF_RIFT, party_id) if rift >= Seeds.CHIEF_RIFT \
+					else Seeds.relic_pick(bell_seed, rift, opening, party_id)
+			if bell_seed.size() != 32 or records.decode_u32(at + 2) != want_pick:
 				return "a relic_pick for rift %d is not its derivation" % rift
 		at += 2 + size
 	return ""

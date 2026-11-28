@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "78aa161aa51157447a5cb1b6ce1031098c168e88441ecac57d1d334fd6890ced"
+const GOLDEN_HASH := "dc5ecc6d7e6c7bbb616963733a25e27d876b4e0deb31f370d19816266fa62b6b"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -5842,7 +5842,7 @@ static func _lord_run(writ: int) -> Sim:
 	Content.table("lords")["test_lord"] = {"number": 200, "monster": "test_lord", "name": "Test Lord", "floor": 1, "grade": 6, "interval": 1,
 		"phase": 0, "writ": 3000, "enrage": 600, "leash": 300, "tolls": {"slam": 15, "cap": 40},
 		"regalia": {"id": "test_regalia", "name": "Test Regalia", "slot": "trinket", "effects": [], "audit": {"offence": 0, "survival": 0}, "life": 600},
-		"lordstone": {"id": "lordstone", "floor": 1}}
+		"lordstone": {"id": "lordstone_1", "floor": 1}}
 	var sim := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1")], 0))
 	monsters["test_lord"]["place"] = {"x": (sim.delvers[0].x >> 16) + 60, "y": sim.delvers[0].y >> 16}
 	sim.monsters.clear()
@@ -5926,7 +5926,7 @@ func _test_lord_frame() -> void:
 	sim._hit_monster(sim.delvers[0], m, 100)
 	var xp := _of(sim.events, "xp").filter(func(e: Dictionary) -> bool: return String(e.get("why", "")) == "lord")
 	_eq(xp.size(), 2, "+15 to each delver within 240 px on a first kill")
-	var trophies: Array = sim.items.filter(func(it: ItemDrop) -> bool: return it.item == "test_regalia" or it.item == "lordstone")
+	var trophies: Array = sim.items.filter(func(it: ItemDrop) -> bool: return it.item == "test_regalia" or it.item == "lordstone_1")
 	_check(trophies.size() == 2 and trophies.all(func(it: ItemDrop) -> bool: return not it.seized), "a writ kill: regalia and lordstone, not seized")
 	_eq(sim.result()["lords"], [{"lord": "test_lord", "riseTick": 0, "killTick": sim.tick, "writ": true, "tolls": 40}], "the result's lords")
 	var poach := _lord_run(0)
@@ -5944,7 +5944,7 @@ func _test_lord_frame() -> void:
 ## stays the copy's own draw.
 func _test_keyed_opening() -> void:
 	var holder := _bare("vanguard_b1")
-	holder["items"].append({"id": "lordstone", "count": 1, "rift": "rimehollow", "asset": "StoneAsset"})
+	holder["items"].append({"id": "lordstone_1", "count": 1, "rift": "rimehollow", "asset": "StoneAsset"})
 	var barred := _bare("striker_b1")
 	barred["riftBells"] = {"rimehollow": EXAMPLE_BELL}
 	var sim := Sim.create(_bell_config([holder, barred], 0))
@@ -5965,7 +5965,7 @@ func _test_keyed_opening() -> void:
 	_check(keyed.size() == 1 and int(keyed[0]["opening"]) == 1 and sim.mouth_open and String(sim.opening["rift"]) == "rimehollow",
 			"30 ticks at an anchor open the lordstone's rift there, keyed opening 1")
 	_eq(sim.result()["opening"], drawn, "the result's opening stays the copy's own draw")
-	var stone: Array = (sim.result()["items"] as Array).filter(func(e: Dictionary) -> bool: return String(e["id"]) == "lordstone")
+	var stone: Array = (sim.result()["items"] as Array).filter(func(e: Dictionary) -> bool: return String(e["id"]) == "lordstone_1")
 	_check(stone.size() == 1 and int(stone[0]["holder"]) == -1 and String(stone[0]["asset"]) == "StoneAsset", "the lordstone is spent: C11 holder -1")
 	_channel(sim)
 	_eq([sim.rift_now, int(sim.rift_runs[0]["opening"]), sim.rift_runs[0]["keyed"]], [1, 1, "lordstone"], "the barred member goes in too: a keyed opening ignores riftBells")
@@ -5975,7 +5975,7 @@ func _test_keyed_opening() -> void:
 	_check(claim.size() == 1 and int(claim[0]["opening"]) == 1, "its claim names opening 1")
 	_eq(sim.result()["rifts"][0]["keyed"], "lordstone", "and rifts[] says keyed")
 	var other := _bare("vanguard_b1")
-	other["items"].append({"id": "lordstone", "count": 1, "rift": "training"})
+	other["items"].append({"id": "lordstone_1", "count": 1, "rift": "training"})
 	var s2 := Sim.create(_bell_config([other], 0))
 	s2.delvers[0].x = int(a["x"]) << 16
 	s2.delvers[0].y = int(a["y"]) << 16
@@ -6354,6 +6354,24 @@ func _test_grusk() -> void:
 	_eq(Budget.audit(fox, 1), "", "Rimefox Essence nets 100 bp")
 	_eq(String(Content.monster("grusk")["essence"]), "troll", "Grusk's roll gives a normal Troll Essence")
 	_check(not Margin.legal_essences(Margin.band(1)).has("troll"), "a grade-5 Troll Essence rates band II")
+
+
+## A chief's roll (C13 M4): a warden_roll with rift 32,768 + floor is checked against
+## child(bell seed, "chief:<floor>:<party>"), and its relic_pick against the same draws.
+func _test_chief_resim() -> void:
+	var bs := Seeds.bell_seed(EXAMPLE_SECRET, EXAMPLE_BELL)
+	var d := Seeds.chief_draws(bs, 2, "p")
+	var roll := PackedByteArray([Sim.STAMP_WARDEN_ROLL, 6, 0, 0, 0, d[0], d[1], d[2]])
+	roll.encode_u16(2, Seeds.CHIEF_RIFT + 2)
+	var pick := PackedByteArray([Sim.STAMP_RELIC_PICK, 6, 0, 0, 0, 0, 0, 0])
+	pick.encode_u32(2, Seeds.chief_pick(bs, 2, "p"))
+	_eq(Resim._forged_roll(roll + pick, bs, "p"), "", "a chief's roll and pick from chief:<floor>:<party> pass")
+	var bad := roll.duplicate()
+	bad[5] = (d[0] + 1) % 100
+	_check(Resim._forged_roll(bad, bs, "p").contains("warden_roll"), "a forged chief roll is refused")
+	_eq(Seeds.chief_draws(bs, 2, "p"), [Seeds.child(bs, "chief:2:p").decode_u32(0) % 100, Seeds.child(bs, "chief:2:p").decode_u32(4) % 100,
+			Seeds.child(bs, "chief:2:p").decode_u32(8) % 100], "the chief draws are bytes 0-4, 4-8, 8-12 mod 100")
+	_eq([int(Content.item("lordstone_1")["floor"]), String(Content.item("lordstone_1")["kind"])], [1, "lordstone"], "lordstone_1 names its floor")
 
 
 func _test_taunt() -> void:
