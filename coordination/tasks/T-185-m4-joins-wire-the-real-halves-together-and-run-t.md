@@ -5,7 +5,7 @@ lane: lead
 status: open
 owner: ""
 claimed: 
-touches: [docs/, coordination/]
+touches: [docs/, coordination/tasks/]
 depends: [T-115, T-116, T-119, T-120, T-122, T-123, T-124, T-125, T-126, T-162, T-163, T-164, T-165, T-166, T-167, T-168, T-169, T-170, T-171, T-135, T-136, T-137, T-181]
 ---
 
