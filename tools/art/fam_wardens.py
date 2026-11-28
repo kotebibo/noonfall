@@ -1,4 +1,5 @@
-"""The wardens: every rift warden and the floor 2 hidden boss, except Hoarfang (boss.py). 64 x 64 frames.
+"""The wardens: every rift warden and the floor 2 hidden boss, except Hoarfang (boss.py). 128 x 128 frames
+(designed on a 64 px stage and drawn at K = 2; see Warden).
 
     python tools/art/build_all.py fam_wardens
     python tools/art/fam_wardens.py orc_warchief grusk     # some bosses only (merges the manifest fragment)
@@ -866,7 +867,7 @@ class LastVigil(Warden):
         frames = []
         lance = Mat([INK, SOUL_DARK, SOUL_LIGHT, WHITE], 1, lit=0.5, mid=-0.2)
         for i in range(3):
-            F = Fr(_Mini(32, 16, base=8.0, cx=0.0), "down", {})
+            F = Fr(_Mini(32, 16, base=8.0, cx=0.0, world=True), "down", {})
             w = (1.6, 2.8, 2.2)[i]
             F.r.capsule(lance, 1.0, 8.0, 30.0, 8.0, w, w * 0.8, 0.0)
             for k in range(4):
@@ -1259,7 +1260,7 @@ class Halrec(Warden):
         frames = []
         bolt = Mat([INK, SOUL_DARK, SOUL_LIGHT, WHITE], 1, lit=0.4, mid=-0.3)
         for i in range(4):
-            F = Fr(_Mini(16, 32, base=30.0), "down", {})
+            F = Fr(_Mini(16, 32, base=30.0, world=True), "down", {})
             if i < 3:
                 xs = [8.0, 6.0, 10.0, 7.0, 9.0][: 3 + i]
                 pts = [(8.0 + (k % 2) * 2.0 - 1.0, 2.0 + k * (24.0 * (i + 1) / 3) / 4) for k in range(5)]
@@ -1481,7 +1482,7 @@ class Veyran(Warden):
         out.append(("heart", style.strip(frames), (16, 16), 4, 1, 6, True, (8, 8)))
         frames = []
         for i in range(4):
-            F = Fr(_Mini(24, 24), "down", {})
+            F = Fr(_Mini(24, 24, world=True), "down", {})
             for j in range(3 + i):
                 a = j * 2.1 + i * 0.7
                 F.r.ellipse(MIST, 12.0 + (3.0 + i * 1.5) * math.cos(a), 12.0 + (2.0 + i) * math.sin(a),
@@ -1677,7 +1678,7 @@ class Ferrun(Warden):
     def fx(self):
         frames = []
         for i in range(2):
-            F = Fr(_Mini(10, 10), "down", {})
+            F = Fr(_Mini(10, 10, world=True), "down", {})
             F.r.ellipse(CAST, 5.0, 5.0, 3.2, 2.4 + 0.6 * i, 0.0, a=0.6 * i)
             F.r.dot(WHITE, 4.0, 4.0, 1.0)
             frames.append(F.r.render())
@@ -1868,7 +1869,7 @@ class Foreman(Warden):
         out = []
         frames = []
         for i in range(4):
-            F = Fr(_Mini(32, 24), "down", {})
+            F = Fr(_Mini(32, 24, world=True), "down", {})
             k = 0.5 + 0.5 * min(i, 2) / 2
             for j in range(6):
                 a = j * 1.05 + i * 0.3
@@ -1880,7 +1881,7 @@ class Foreman(Warden):
         out.append(("blackdamp", style.strip(frames), (32, 24), 4, 1, 6, True, (16, 13)))
         frames = []
         for i in range(3):
-            F = Fr(_Mini(16, 24), "down", {})
+            F = Fr(_Mini(16, 24, world=True), "down", {})
             for j, (x, y0) in enumerate(((5.0, 2.0), (10.0, 6.0), (7.0, 11.0))):
                 y = y0 + i * 5.0
                 F.r.ellipse(CAST, x, y, 2.2 - 0.3 * j, 1.8, 0.0, a=j)
@@ -2052,7 +2053,7 @@ class Hael(Warden):
     def fx(self):
         frames = []
         for i in range(3):
-            F = Fr(_Mini(16, 16), "down", {})
+            F = Fr(_Mini(16, 16, world=True), "down", {})
             k = (0.6, 1.0, 0.85)[i]
             for a3, b3 in (((-5, -5), (5, 5)), ((-5, 5), (5, -5)), ((0, -6), (0, 6))):
                 F.r.line(SOUL_LIGHT, 8 + a3[0] * k, 8 + a3[1] * k, 8 + b3[0] * k, 8 + b3[1] * k, 1.0)
@@ -2257,7 +2258,7 @@ class Ocul(Warden):
         frames = []
         beam = Mat([MAROON, EMBER, FLAME, FAIR, WHITE], 2, lit=0.4, mid=-0.3)
         for i in range(3):
-            F = Fr(_Mini(32, 16, base=8.0, cx=0.0), "down", {})
+            F = Fr(_Mini(32, 16, base=8.0, cx=0.0, world=True), "down", {})
             w = (2.0, 3.4, 2.8)[i]
             F.r.capsule(beam, 1.0, 8.0, 30.0, 8.0, w, w, 0.0)
             F.r.line(WHITE, 2.0, 8.0, 29.0, 8.0, 1.0)
@@ -2267,9 +2268,13 @@ class Ocul(Warden):
 
 
 class _Mini(Boss):
-    """A small stage for effects drawn with the boss's own parts."""
+    """A small stage for effects drawn with the boss's own parts. It takes the scale of the boss being built
+    (a thing he holds, throws or breathes grows with him); world=True keeps it at the delvers' scale (a
+    projectile, a beam laid along a line, a mark or a cloud on the floor)."""
 
-    def __init__(self, w, h, base=None, cx=None):
+    def __init__(self, w, h, base=None, cx=None, world=False):
+        if world:
+            self.K = 1.0
         self.W, self.H = w, h
         self.base = base if base is not None else h - 2.0
         self.cx = cx if cx is not None else w / 2

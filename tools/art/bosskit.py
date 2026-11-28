@@ -707,9 +707,13 @@ def build_boss(b: Boss, fam: style.Family, category="boss", sheet_width=1600, k=
     for name, img, (fw, fh), frames, rows_, fps, loop, pivot in fx_list:
         # effects drawn on a stage of the boss's scale come out K times their design size
         ow, oh = img.shape[1] // frames, img.shape[0] // rows_
-        if pivot is not None and (ow, oh) != (fw, fh):
-            pivot = (int(round(pivot[0] * ow / fw)), int(round(pivot[1] * oh / fh)))
-        fam.sheet(img, "fx", f"{b.id}_{name}", (ow, oh), frames, rows=rows_, fps=fps, loop=loop, pivot=pivot)
+        extra = None
+        if (ow, oh) != (fw, fh):
+            if pivot is not None:
+                pivot = (int(round(pivot[0] * ow / fw)), int(round(pivot[1] * oh / fh)))
+            extra = {"body_scale": round(ow / fw, 3)}  # drawn at the boss's scale (tools: the attack previews)
+        fam.sheet(img, "fx", f"{b.id}_{name}", (ow, oh), frames, rows=rows_, fps=fps, loop=loop, pivot=pivot,
+                  extra=extra)
         fxs.append((name, img))
     sheet = Sheet(f"boss_{b.id}", width=sheet_width)
     sheet.title(f"{b.title}  {OW}x{OH}")

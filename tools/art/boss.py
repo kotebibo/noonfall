@@ -1,4 +1,5 @@
-"""Hoarfang the Tyrant, the band I warden of the Rimehollow: 64 x 64 frames.
+"""Hoarfang the Tyrant, the band I warden of the Rimehollow: 128 x 128 frames
+(posed on a 64 px design stage and drawn at K = 2).
 
     python tools/art/build_all.py boss
 

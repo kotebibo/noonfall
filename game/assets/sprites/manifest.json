@@ -4,266 +4,266 @@
   "boss/curator_death": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 10,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 1
   },
   "boss/curator_frost_slam": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/curator_idle": {
    "fps": 4,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/curator_index": {
    "fps": 10,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/curator_lunge": {
    "fps": 12,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/curator_shelve": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/curator_snare_trap": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/curator_stagger": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 1
   },
   "boss/curator_walk": {
    "fps": 7,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/curator_winter_howl": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/dawnkeeper_death": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 12,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 1
   },
   "boss/dawnkeeper_gloria": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/dawnkeeper_idle": {
    "fps": 4,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/dawnkeeper_lance_of_morning": {
    "fps": 10,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/dawnkeeper_mercy": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/dawnkeeper_noonfall": {
    "fps": 5,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 8,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/dawnkeeper_second_sun": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/dawnkeeper_stagger": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 1
   },
   "boss/dawnkeeper_walk": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
@@ -1026,126 +1026,126 @@
   "boss/hollowmaw_death": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 10,
    "loop": false,
    "pivot": [
-    64,
-    69
+    96,
+    104
    ],
    "rows": 1
   },
   "boss/hollowmaw_disgorge": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    69
+    96,
+    104
    ],
    "rows": 1
   },
   "boss/hollowmaw_idle": {
    "fps": 5,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    69
+    96,
+    104
    ],
    "rows": 3
   },
   "boss/hollowmaw_inhale": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 8,
    "loop": false,
    "pivot": [
-    64,
-    69
+    96,
+    104
    ],
    "rows": 1
   },
   "boss/hollowmaw_rim_snap": {
    "fps": 10,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    69
+    96,
+    104
    ],
    "rows": 1
   },
   "boss/hollowmaw_shelf_break": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    69
+    96,
+    104
    ],
    "rows": 1
   },
   "boss/hollowmaw_stagger": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    69
+    96,
+    104
    ],
    "rows": 1
   },
   "boss/hollowmaw_tongue_lash": {
    "fps": 10,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    69
+    96,
+    104
    ],
    "rows": 3
   },
   "boss/hollowmaw_walk": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": true,
    "pivot": [
-    64,
-    69
+    96,
+    104
    ],
    "rows": 3
   },
@@ -1292,140 +1292,140 @@
   "boss/leagueswallow_boarding_coil": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    83
+    96,
+    125
    ],
    "rows": 3
   },
   "boss/leagueswallow_death": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 12,
    "loop": false,
    "pivot": [
-    64,
-    83
+    96,
+    125
    ],
    "rows": 1
   },
   "boss/leagueswallow_idle": {
    "fps": 4,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    83
+    96,
+    125
    ],
    "rows": 3
   },
   "boss/leagueswallow_ram": {
    "fps": 10,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    83
+    96,
+    125
    ],
    "rows": 3
   },
   "boss/leagueswallow_spout": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    83
+    96,
+    125
    ],
    "rows": 3
   },
   "boss/leagueswallow_stagger": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    83
+    96,
+    125
    ],
    "rows": 1
   },
   "boss/leagueswallow_swallow": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 8,
    "loop": false,
    "pivot": [
-    64,
-    83
+    96,
+    125
    ],
    "rows": 3
   },
   "boss/leagueswallow_tail_sweep": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    83
+    96,
+    125
    ],
    "rows": 3
   },
   "boss/leagueswallow_undertow": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    83
+    96,
+    125
    ],
    "rows": 1
   },
   "boss/leagueswallow_walk": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": true,
    "pivot": [
-    64,
-    83
+    96,
+    125
    ],
    "rows": 3
   },
@@ -1628,392 +1628,392 @@
   "boss/morrowgrim_death": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 10,
    "loop": false,
    "pivot": [
-    64,
-    105
+    96,
+    158
    ],
    "rows": 1
   },
   "boss/morrowgrim_dread_howl": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    105
+    96,
+    158
    ],
    "rows": 3
   },
   "boss/morrowgrim_idle": {
    "fps": 5,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    105
+    96,
+    158
    ],
    "rows": 3
   },
   "boss/morrowgrim_lope": {
    "fps": 10,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    105
+    96,
+    158
    ],
    "rows": 3
   },
   "boss/morrowgrim_rake": {
    "fps": 10,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    105
+    96,
+    158
    ],
    "rows": 3
   },
   "boss/morrowgrim_rise": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    105
+    96,
+    158
    ],
    "rows": 1
   },
   "boss/morrowgrim_shroud": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    105
+    96,
+    158
    ],
    "rows": 3
   },
   "boss/morrowgrim_stagger": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    105
+    96,
+    158
    ],
    "rows": 1
   },
   "boss/morrowgrim_walk": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": true,
    "pivot": [
-    64,
-    105
+    96,
+    158
    ],
    "rows": 3
   },
   "boss/mute_sovereign_breath": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/mute_sovereign_court_of_ash": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/mute_sovereign_death": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 10,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 1
   },
   "boss/mute_sovereign_decree": {
    "fps": 5,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/mute_sovereign_edict": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/mute_sovereign_idle": {
    "fps": 4,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/mute_sovereign_sceptre_arc": {
    "fps": 10,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/mute_sovereign_stagger": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 1
   },
   "boss/mute_sovereign_walk": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/nightfather_death": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 12,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 1
   },
   "boss/nightfather_discord": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/nightfather_grasp": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/nightfather_idle": {
    "fps": 4,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/nightfather_long_dark": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/nightfather_reaping_arm": {
    "fps": 10,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/nightfather_snuff": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/nightfather_stagger": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 1
   },
   "boss/nightfather_total_night": {
    "fps": 5,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/nightfather_walk": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
@@ -2440,126 +2440,126 @@
   "boss/vhal_censer_swing": {
    "fps": 10,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/vhal_death": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 10,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 1
   },
   "boss/vhal_idle": {
    "fps": 4,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/vhal_last_rite": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 8,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 1
   },
   "boss/vhal_litany": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/vhal_procession": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/vhal_staff_fall": {
    "fps": 8,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 6,
    "loop": false,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
   "boss/vhal_stagger": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 1
   },
   "boss/vhal_walk": {
    "fps": 6,
    "frame": [
-    128,
-    128
+    192,
+    192
    ],
    "frames": 8,
    "loop": true,
    "pivot": [
-    64,
-    113
+    96,
+    170
    ],
    "rows": 3
   },
@@ -9037,17 +9037,19 @@
    "rows": 1
   },
   "fx/curator_index": {
+   "body_scale": 1.5,
    "fps": 16,
    "frame": [
-    81,
-    113
+    122,
+    170
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    56
+    4,
+    84
    ],
+   "radius_px": 108,
    "rows": 1
   },
   "fx/curator_plinth": {
@@ -9221,44 +9223,47 @@
    "rows": 1
   },
   "fx/ferrun_hammer": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    73,
-    102
+    146,
+    204
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    51
+    6,
+    102
    ],
+   "radius_px": 128,
    "rows": 1
   },
   "fx/ferrun_lodestar": {
+   "body_scale": 2.0,
    "fps": 12,
    "frame": [
-    140,
-    140
+    280,
+    280
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    70,
-    70
+    140,
+    140
    ],
    "rows": 1
   },
   "fx/ferrun_rivet": {
    "fps": 12,
    "frame": [
-    20,
-    20
+    10,
+    10
    ],
    "frames": 2,
    "loop": true,
    "pivot": [
-    10,
-    10
+    5,
+    5
    ],
    "rows": 1
   },
@@ -9307,14 +9312,14 @@
   "fx/foreman_blackdamp": {
    "fps": 6,
    "frame": [
-    64,
-    48
+    32,
+    24
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    32,
-    26
+    16,
+    13
    ],
    "rows": 1
   },
@@ -9347,30 +9352,32 @@
    "rows": 1
   },
   "fx/foreman_pick_swing": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    73,
-    102
+    146,
+    204
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    51
+    6,
+    102
    ],
+   "radius_px": 128,
    "rows": 1
   },
   "fx/foreman_rubble": {
    "fps": 10,
    "frame": [
-    32,
-    48
+    16,
+    24
    ],
    "frames": 3,
    "loop": false,
    "pivot": [
-    16,
-    46
+    8,
+    23
    ],
    "rows": 1
   },
@@ -9526,6 +9533,7 @@
    "rows": 1
   },
   "fx/grusk_breath": {
+   "body_scale": 2.0,
    "fps": 10,
    "frame": [
     64,
@@ -9554,6 +9562,7 @@
    "rows": 1
   },
   "fx/grusk_floe": {
+   "body_scale": 2.0,
    "fps": 12,
    "frame": [
     48,
@@ -9596,17 +9605,19 @@
    "rows": 1
   },
   "fx/grusk_sweep": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    73,
-    122
+    146,
+    244
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    61
+    6,
+    122
    ],
+   "radius_px": 128,
    "rows": 1
   },
   "fx/hael_lance": {
@@ -9626,14 +9637,14 @@
   "fx/hael_mark": {
    "fps": 6,
    "frame": [
-    32,
-    32
+    16,
+    16
    ],
    "frames": 3,
    "loop": true,
    "pivot": [
-    16,
-    16
+    8,
+    8
    ],
    "rows": 1
   },
@@ -9652,17 +9663,19 @@
    "rows": 1
   },
   "fx/hael_strike": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    81,
-    113
+    162,
+    226
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    56
+    6,
+    112
    ],
+   "radius_px": 144,
    "rows": 1
   },
   "fx/hael_toll": {
@@ -9709,30 +9722,33 @@
    "rows": 1
   },
   "fx/halrec_cut": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    73,
-    102
+    146,
+    204
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    51
+    6,
+    102
    ],
+   "radius_px": 128,
    "rows": 1
   },
   "fx/halrec_lunge": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    96,
-    44
+    192,
+    88
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    95,
-    22
+    190,
+    44
    ],
    "rows": 1
   },
@@ -9753,14 +9769,14 @@
   "fx/halrec_oath_strike": {
    "fps": 12,
    "frame": [
-    32,
-    64
+    16,
+    32
    ],
    "frames": 4,
    "loop": false,
    "pivot": [
-    16,
-    58
+    8,
+    29
    ],
    "rows": 1
   },
@@ -9948,31 +9964,34 @@
    "rows": 1
   },
   "fx/hoarfang_charge_dust": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    72,
-    44
+    144,
+    88
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    71,
-    22
+    142,
+    44
    ],
    "rows": 1
   },
   "fx/hoarfang_cleave": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    81,
-    113
+    162,
+    226
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    56
+    6,
+    112
    ],
+   "radius_px": 144,
    "rows": 1
   },
   "fx/hoarfang_pillar_shatter": {
@@ -10032,16 +10051,17 @@
    "rows": 1
   },
   "fx/hollowmaw_rim_snap": {
+   "body_scale": 1.5,
    "fps": 14,
    "frame": [
-    48,
-    52
+    72,
+    78
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    24,
-    26
+    36,
+    39
    ],
    "rows": 1
   },
@@ -10582,34 +10602,37 @@
    "rows": 1
   },
   "fx/landing_dust": {
+   "body_scale": 2.0,
    "fps": 14,
    "frame": [
-    70,
-    70
+    140,
+    140
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    35,
-    35
+    70,
+    70
    ],
    "rows": 1
   },
   "fx/landing_dust_cold": {
+   "body_scale": 2.0,
    "fps": 14,
    "frame": [
-    70,
-    70
+    140,
+    140
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    35,
-    35
+    70,
+    70
    ],
    "rows": 1
   },
   "fx/last_vigil_candle": {
+   "body_scale": 2.0,
    "fps": 6,
    "frame": [
     24,
@@ -10624,58 +10647,63 @@
    "rows": 1
   },
   "fx/last_vigil_cut": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    81,
-    113
+    162,
+    226
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    56
+    6,
+    112
    ],
+   "radius_px": 144,
    "rows": 1
   },
   "fx/last_vigil_hilt": {
+   "body_scale": 2.0,
    "fps": 14,
    "frame": [
-    74,
-    74
+    148,
+    148
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    37,
-    37
+    74,
+    74
    ],
+   "radius_px": 64,
    "rows": 1
   },
   "fx/last_vigil_lance": {
    "fps": 12,
    "frame": [
-    64,
-    32
+    32,
+    16
    ],
    "frames": 3,
    "loop": true,
    "pivot": [
     0,
-    16
+    8
    ],
    "rows": 1
   },
   "fx/last_vigil_lunge": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    80,
-    40
+    160,
+    80
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    79,
-    20
+    158,
+    40
    ],
    "rows": 1
   },
@@ -10764,34 +10792,38 @@
    "rows": 1
   },
   "fx/likeness_crystallise": {
+   "body_scale": 2.0,
    "fps": 12,
    "frame": [
-    76,
-    76
+    152,
+    152
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    38,
-    38
+    76,
+    76
    ],
    "rows": 1
   },
   "fx/likeness_face_turn": {
+   "body_scale": 2.0,
    "fps": 14,
    "frame": [
-    74,
-    74
+    148,
+    148
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    37,
-    37
+    74,
+    74
    ],
+   "radius_px": 64,
    "rows": 1
   },
   "fx/likeness_mask": {
+   "body_scale": 2.0,
    "fps": 1,
    "frame": [
     28,
@@ -10820,6 +10852,7 @@
    "rows": 1
   },
   "fx/likeness_shell": {
+   "body_scale": 2.0,
    "fps": 6,
    "frame": [
     128,
@@ -11025,31 +11058,34 @@
    "rows": 1
   },
   "fx/morrowgrim_lope": {
+   "body_scale": 1.5,
    "fps": 16,
    "frame": [
-    100,
-    40
+    150,
+    60
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    99,
-    20
+    148,
+    30
    ],
    "rows": 1
   },
   "fx/morrowgrim_rake": {
+   "body_scale": 1.5,
    "fps": 16,
    "frame": [
-    65,
-    108
+    98,
+    162
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    54
+    4,
+    81
    ],
+   "radius_px": 84,
    "rows": 1
   },
   "fx/morrowgrim_shroud": {
@@ -11137,17 +11173,19 @@
    "rows": 1
   },
   "fx/mute_sovereign_sceptre_arc": {
+   "body_scale": 1.5,
    "fps": 16,
    "frame": [
-    73,
-    122
+    110,
+    183
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    61
+    4,
+    92
    ],
+   "radius_px": 96,
    "rows": 1
   },
   "fx/mute_sovereign_seal": {
@@ -11221,17 +11259,19 @@
    "rows": 1
   },
   "fx/nightfather_reaping_arm": {
+   "body_scale": 1.5,
    "fps": 16,
    "frame": [
-    81,
-    147
+    122,
+    220
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    73
+    4,
+    110
    ],
+   "radius_px": 108,
    "rows": 1
   },
   "fx/nightfather_snuff": {
@@ -11291,6 +11331,7 @@
    "rows": 1
   },
   "fx/ocul_brow_shut": {
+   "body_scale": 2.0,
    "fps": 1,
    "frame": [
     24,
@@ -11319,58 +11360,62 @@
    "rows": 1
   },
   "fx/ocul_eyes": {
+   "body_scale": 2.0,
    "fps": 1,
    "frame": [
-    16,
-    12
+    32,
+    24
    ],
    "frames": 8,
    "loop": false,
    "pivot": [
-    8,
-    6
+    16,
+    12
    ],
    "rows": 1
   },
   "fx/ocul_lash": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    65,
-    91
+    130,
+    182
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    45
+    6,
+    90
    ],
+   "radius_px": 112,
    "rows": 1
   },
   "fx/ocul_mirror": {
+   "body_scale": 2.0,
    "fps": 12,
    "frame": [
-    56,
-    56
+    112,
+    112
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    28,
-    28
+    56,
+    56
    ],
    "rows": 1
   },
   "fx/ocul_searing_beam": {
    "fps": 12,
    "frame": [
-    64,
-    32
+    32,
+    16
    ],
    "frames": 3,
    "loop": true,
    "pivot": [
     0,
-    16
+    8
    ],
    "rows": 1
   },
@@ -11417,16 +11462,17 @@
    "rows": 1
   },
   "fx/ocul_warding": {
+   "body_scale": 2.0,
    "fps": 8,
    "frame": [
-    44,
-    76
+    88,
+    152
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    6,
-    38
+    12,
+    76
    ],
    "rows": 1
   },
@@ -11504,30 +11550,33 @@
    "rows": 1
   },
   "fx/orc_warchief_cleave": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    57,
-    104
+    114,
+    208
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    52
+    6,
+    104
    ],
+   "radius_px": 96,
    "rows": 1
   },
   "fx/orc_warchief_loom": {
+   "body_scale": 2.0,
    "fps": 8,
    "frame": [
-    72,
-    72
+    144,
+    144
    ],
    "frames": 4,
    "loop": true,
    "pivot": [
-    36,
-    50
+    72,
+    100
    ],
    "rows": 1
   },
@@ -11546,6 +11595,7 @@
    "rows": 1
   },
   "fx/orc_warchief_war_banner": {
+   "body_scale": 2.0,
    "fps": 6,
    "frame": [
     64,
@@ -16970,30 +17020,33 @@
    "rows": 1
   },
   "fx/veyran_crimson_arc": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    81,
-    136
+    162,
+    272
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    68
+    6,
+    136
    ],
+   "radius_px": 144,
    "rows": 1
   },
   "fx/veyran_feast_heal": {
+   "body_scale": 2.0,
    "fps": 12,
    "frame": [
-    56,
-    56
+    112,
+    112
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    28,
-    28
+    56,
+    56
    ],
    "rows": 1
   },
@@ -17012,6 +17065,7 @@
    "rows": 1
   },
   "fx/veyran_heart": {
+   "body_scale": 2.0,
    "fps": 6,
    "frame": [
     32,
@@ -17028,14 +17082,14 @@
   "fx/veyran_mist": {
    "fps": 10,
    "frame": [
-    48,
-    48
+    24,
+    24
    ],
    "frames": 4,
    "loop": false,
    "pivot": [
-    24,
-    24
+    12,
+    12
    ],
    "rows": 1
   },
@@ -17054,16 +17108,17 @@
    "rows": 1
   },
   "fx/veyran_thrust": {
+   "body_scale": 2.0,
    "fps": 16,
    "frame": [
-    56,
-    20
+    112,
+    40
    ],
    "frames": 4,
    "loop": false,
    "pivot": [
     0,
-    10
+    20
    ],
    "rows": 1
   },
@@ -17082,17 +17137,19 @@
    "rows": 1
   },
   "fx/vhal_censer_swing": {
+   "body_scale": 1.5,
    "fps": 16,
    "frame": [
-    73,
-    140
+    110,
+    210
    ],
    "frames": 5,
    "loop": false,
    "pivot": [
-    3,
-    70
+    4,
+    105
    ],
+   "radius_px": 96,
    "rows": 1
   },
   "fx/vhal_last_rite": {

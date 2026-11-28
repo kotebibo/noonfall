@@ -1402,46 +1402,47 @@
  "fx/ferrun_rivet": {
   "fps": 12,
   "frame": [
-   20,
-   20
+   10,
+   10
   ],
   "frames": 2,
   "loop": true,
   "pivot": [
-   10,
-   10
+   5,
+   5
   ],
   "rows": 1
  },
  "fx/foreman_blackdamp": {
   "fps": 6,
   "frame": [
-   64,
-   48
+   32,
+   24
   ],
   "frames": 4,
   "loop": true,
   "pivot": [
-   32,
-   26
+   16,
+   13
   ],
   "rows": 1
  },
  "fx/foreman_rubble": {
   "fps": 10,
   "frame": [
-   32,
-   48
+   16,
+   24
   ],
   "frames": 3,
   "loop": false,
   "pivot": [
-   16,
-   46
+   8,
+   23
   ],
   "rows": 1
  },
  "fx/grusk_breath": {
+  "body_scale": 2.0,
   "fps": 10,
   "frame": [
    64,
@@ -1456,6 +1457,7 @@
   "rows": 1
  },
  "fx/grusk_floe": {
+  "body_scale": 2.0,
   "fps": 12,
   "frame": [
    48,
@@ -1472,32 +1474,33 @@
  "fx/hael_mark": {
   "fps": 6,
   "frame": [
-   32,
-   32
+   16,
+   16
   ],
   "frames": 3,
   "loop": true,
   "pivot": [
-   16,
-   16
+   8,
+   8
   ],
   "rows": 1
  },
  "fx/halrec_oath_strike": {
   "fps": 12,
   "frame": [
-   32,
-   64
+   16,
+   32
   ],
   "frames": 4,
   "loop": false,
   "pivot": [
-   16,
-   58
+   8,
+   29
   ],
   "rows": 1
  },
  "fx/last_vigil_candle": {
+  "body_scale": 2.0,
   "fps": 6,
   "frame": [
    24,
@@ -1514,18 +1517,19 @@
  "fx/last_vigil_lance": {
   "fps": 12,
   "frame": [
-   64,
-   32
+   32,
+   16
   ],
   "frames": 3,
   "loop": true,
   "pivot": [
    0,
-   16
+   8
   ],
   "rows": 1
  },
  "fx/likeness_mask": {
+  "body_scale": 2.0,
   "fps": 1,
   "frame": [
    28,
@@ -1540,6 +1544,7 @@
   "rows": 1
  },
  "fx/likeness_shell": {
+  "body_scale": 2.0,
   "fps": 6,
   "frame": [
    128,
@@ -1554,6 +1559,7 @@
   "rows": 1
  },
  "fx/ocul_brow_shut": {
+  "body_scale": 2.0,
   "fps": 1,
   "frame": [
    24,
@@ -1570,18 +1576,19 @@
  "fx/ocul_searing_beam": {
   "fps": 12,
   "frame": [
-   64,
-   32
+   32,
+   16
   ],
   "frames": 3,
   "loop": true,
   "pivot": [
    0,
-   16
+   8
   ],
   "rows": 1
  },
  "fx/orc_warchief_war_banner": {
+  "body_scale": 2.0,
   "fps": 6,
   "frame": [
    64,
@@ -1596,6 +1603,7 @@
   "rows": 1
  },
  "fx/veyran_heart": {
+  "body_scale": 2.0,
   "fps": 6,
   "frame": [
    32,
@@ -1612,14 +1620,14 @@
  "fx/veyran_mist": {
   "fps": 10,
   "frame": [
-   48,
-   48
+   24,
+   24
   ],
   "frames": 4,
   "loop": false,
   "pivot": [
-   24,
-   24
+   12,
+   12
   ],
   "rows": 1
  }

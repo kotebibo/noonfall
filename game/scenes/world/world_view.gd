@@ -156,6 +156,15 @@ func monster(id: int) -> Monster:
 	return _monsters.get(id, null)
 
 
+## Where a word over an entity sits: `px` above the feet, or above the head of a warden or lord
+## drawn taller than that (its frame's pivot in the manifest says how tall).
+func over_head(id: int, px: float) -> Vector2:
+	var a := actor(id)
+	if a != null and a.kind == ActorSprite.KIND_BOSS and not a.prefix.is_empty():
+		return Vector2(0, -maxf(px, SpriteBank.pivot(a.prefix + "_idle").y * 0.85))
+	return Vector2(0, -px)
+
+
 ## Where an entity is drawn now: between its last two simulated positions.
 func entity_pos(id: int) -> Vector2:
 	var a: Vector2 = _prev.get(id, _curr.get(id, Vector2.ZERO))
@@ -632,7 +641,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 		"interrupt":
 			var at := latest_pos(int(e["monster"]))
 			_play_row(type, at)
-			fx.text("interrupted", at + Vector2(0, -26), Pal.LANTERN, clock)
+			fx.text("interrupted", at + over_head(int(e["monster"]), 26.0), Pal.LANTERN, clock)
 		"stagger":
 			var m := monster(int(e["monster"]))
 			if m != null and m.boss():
@@ -655,7 +664,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 			if m != null:
 				var db := float(Cues.event(type).get("db", -3.0)) if type == "taunt" else -3.0
 				sound.voice_at(m.kind, "alert", latest_pos(m.id), m.id, db, String(m.def.get("family", "")))
-				fx.text("!", latest_pos(m.id) + Vector2(0, -30), Pal.SIGNAL if type == "alert" else Pal.LANTERN, clock, true, 0.9)
+				fx.text("!", latest_pos(m.id) + over_head(m.id, 30.0), Pal.SIGNAL if type == "alert" else Pal.LANTERN, clock, true, 0.9)
 				if m.boss():
 					_begin_fight(m)
 		"telegraph_start":
@@ -676,7 +685,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 		"phase":
 			var m := monster(int(e["monster"]))
 			if m != null:
-				fx.text("phase %d" % int(e.get("phase", 1)), latest_pos(m.id) + Vector2(0, -56), Pal.SIGNAL, clock, true, 1.6)
+				fx.text("phase %d" % int(e.get("phase", 1)), latest_pos(m.id) + over_head(m.id, 56.0), Pal.SIGNAL, clock, true, 1.6)
 				# The last phase turns the fight theme to its second intensity.
 				if int(e.get("phase", 1)) >= (m.def.get("phases", []) as Array).size():
 					_director_call("intensity", [2])
@@ -687,7 +696,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 			sound.play_at(dazed_sound if not dazed_sound.is_empty() else String(Cues.event(type).get("sound", "")), latest_pos(m),
 					float(Cues.event(type).get("db", -4.0)))
 			_play_status(m, "stun", int(e.get("ticks", 90)))
-			fx.text("dazed", latest_pos(m) + Vector2(0, -48), Pal.LANTERN, clock, true)
+			fx.text("dazed", latest_pos(m) + over_head(m, 48.0), Pal.LANTERN, clock, true)
 		"add":
 			var at := Vector2(Fx.to_float(int(e["x"])), Fx.to_float(int(e["y"])))
 			fx.play("fx/landing_dust_cold" if _surface == "snow" else "fx/landing_dust", {"at": at})

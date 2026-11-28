@@ -1,5 +1,5 @@
 """The floor lords: Morrowgrim, Old Hollowmaw, Vhal, the Curator, the Mute Sovereign, Leagueswallow,
-Nightfather and the Dawnkeeper. 128 x 128 frames.
+Nightfather and the Dawnkeeper. 192 x 192 frames (designed on a 128 px stage, drawn at K = 1.5).
 
     python tools/art/build_all.py fam_lords
     python tools/art/fam_lords.py morrowgrim     # some lords only (merges the manifest fragment)
@@ -8,8 +8,9 @@ Writes game/assets/sprites/boss/<id>_<anim>.png, effects as fx/<id>_<effect>.png
 tools/art/manifests/fam_lords.json and one sheet per lord, tools/art/sheets/boss_<id>.png.
 
 Built with bosskit like the wardens: every lord is posed once in 3D and projected into the down,
-side and up rows. Lords are designed at warden scale and drawn at twice that (scale 2), so their
-outline stays one pixel while their surfaces carry twice the detail. Rows are down, side (facing
+side and up rows. Lords are designed at warden scale and posed at twice that (scale 2) on a 128 px
+stage, then drawn at K = 1.5 into 192 px frames, so their outline stays one pixel (the delvers'
+density) while their surfaces carry three times a warden design's detail. Rows are down, side (facing
 right), up; one-row strips face down. Every attack starts on its held wind-up, and a death ends
 lying down.
 """
@@ -68,8 +69,8 @@ class Lord(Boss):
 
 
 # ================================================================ Morrowgrim
-GRIMFUR = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.74, mid=0.14, hi=0.97, deep=-0.45)
-GRIMFUR_D = Mat([INK, INK, DEEP, SLATE], 2, lit=0.8, mid=0.0)
+GRIMFUR = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.74, mid=0.14, hi=0.97, deep=-0.45, tex="fur")
+GRIMFUR_D = Mat([INK, INK, DEEP, SLATE], 2, lit=0.8, mid=0.0, tex="fur")
 SMOKE_A = Mat([DEEP, SOUL_DARK, SOUL_LIGHT], 1, lit=0.3, mid=-0.4)  # the lit violet tongues
 SMOKE_B = Mat([INK, DEEP, SOUL_DARK], 1, lit=0.3, mid=-0.4)  # the deep ones behind them
 SMOKE = SMOKE_A
@@ -330,7 +331,7 @@ class Morrowgrim(Lord):
         out = []
         frames = []
         for i in range(4):  # the pale lantern it raises for each party slot
-            F = Fr(_Mini(16, 24), "down", {})
+            F = Fr(_Mini(16, 24, world=True), "down", {})
             F.r.capsule(MASK, 8.0, 22.0, 8.0, 10.0, 0.8, 0.8, 0.0)
             F.r.ellipse(Mat([DEEP, SOUL_DARK, SOUL_LIGHT, WHITE], 2, lit=0.3, mid=-0.4), 8.0, 7.0, 3.6, 4.2 + 0.3 * (i % 2),
                         1.0)
@@ -339,7 +340,7 @@ class Morrowgrim(Lord):
         out.append(("lantern", style.strip(frames), (16, 24), 4, 1, 6, True, (8, 22)))
         frames = []
         for i in range(4):  # a Doubt: a false shape of smoke that never telegraphs
-            F = Fr(_Mini(40, 40), "down", {})
+            F = Fr(_Mini(40, 40, world=True), "down", {})
             for j in range(5):
                 x0 = 8.0 + j * 6.0
                 pts = [(x0, 36.0), (x0 + 3.0 * math.sin(i + j), 24.0), (x0 - 2.0 + 4.0 * math.sin(i * 0.7 + j), 10.0 + j)]
@@ -353,8 +354,8 @@ class Morrowgrim(Lord):
 
 
 # ================================================================ Old Hollowmaw
-ROCK = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.7, mid=0.1, hi=0.95)
-LIP = Mat([INK, MAROON, BRICK, EMBER], 1, lit=0.7, mid=-0.05)
+ROCK = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.7, mid=0.1, hi=0.95, tex="stone")
+LIP = Mat([INK, MAROON, BRICK, EMBER], 1, lit=0.7, mid=-0.05, tex="hide")
 GUM = Mat([MAROON, BRICK, EMBER, FAIR], 1, lit=0.65, mid=0.0)
 FANGM = Mat([TAN, FAIR, RIME, WHITE], 2, lit=0.45, mid=-0.2)
 THROAT = Mat([INK, INK, DEEP], 1, lit=0.95, mid=0.5)
@@ -536,7 +537,7 @@ class Hollowmaw(Lord):
         out = []
         frames = []
         for i in range(4):  # one rim fang, for the game to ring a wider pit with in phases 2 and 3
-            F = Fr(_Mini(24, 32), "down", {})
+            F = Fr(_Mini(24, 32, world=True), "down", {})
             lean = 0.55 - 0.3 * math.sin(TAU * i / 4)
             F.ell(ROCK, (0.0, 2.0, -3.0), [((1, 0, 0), 4.6), ((0, 1, 0), 3.4), ((0, 0, 1), 4.0)], -2.0)
             F.ell(LIP, (0.0, 1.4, 1.0), [((1, 0, 0), 3.4), ((0, 1, 0), 2.0), ((0, 0, 1), 2.6)], -1.0)
@@ -545,7 +546,7 @@ class Hollowmaw(Lord):
         out.append(("tooth", style.strip(frames), (24, 32), 4, 1, 8, True, (12, 30)))
         frames = []
         for i in range(2):  # a tongue segment, tiled along the 200 px Tongue Lash
-            F = Fr(_Mini(32, 16, base=9.0, cx=16.0), "down", {})
+            F = Fr(_Mini(32, 16, base=9.0, cx=16.0, world=True), "down", {})
             F.r.capsule(GUM, -2.0, 8.0 + i, 34.0, 8.0 - i, 4.0, 4.0, 0.0)
             for k in range(4):
                 F.r.dot(MAROON, 4.0 + k * 8.0, 5.0 + ((k + i) % 2), 1.0)
@@ -557,7 +558,7 @@ class Hollowmaw(Lord):
         out.append(("tongue", img, (32, 16), 2, 1, 8, True, (0, 8)))
         frames = []
         for i in range(3):  # Disgorge rubble landing
-            F = Fr(_Mini(24, 24), "down", {})
+            F = Fr(_Mini(24, 24, world=True), "down", {})
             for j, (x, y) in enumerate(((8.0, 10.0), (15.0, 13.0), (11.0, 17.0), (17.0, 7.0))[: 2 + i]):
                 F.r.ellipse(ROCK, x, y, 3.0 - 0.3 * j, 2.4, 0.0, a=j)
             frames.append(F.r.render())
@@ -605,9 +606,9 @@ def hood(F: Fr, mat, face_mat=None, eyes=None, deep=True):
 
 
 # ================================================================ Vhal the Blighted Pilgrim
-PILGRIM = Mat([INK, MAROON, BARK, LEATHER, TAN], 2, lit=0.74, mid=0.14, hi=0.97)
-SACK = Mat([INK, BARK, LEATHER, TAN], 2, lit=0.72, mid=0.12)
-PLATE = Mat([DEEP, SLATE, IRON, RIME], 1, lit=0.55, mid=-0.4)
+PILGRIM = Mat([INK, MAROON, BARK, LEATHER, TAN], 2, lit=0.74, mid=0.14, hi=0.97, tex="cloth")
+SACK = Mat([INK, BARK, LEATHER, TAN], 2, lit=0.72, mid=0.12, tex="cloth")
+PLATE = Mat([DEEP, SLATE, IRON, RIME], 1, lit=0.55, mid=-0.4, tex="plate")
 BLIGHT = Mat([PINE, GOBLIN, VENOM], 1, lit=0.5, mid=-0.2)
 RELIQ = Mat([INK, DEEP, SLATE, IRON, RIME], 2, lit=0.72, mid=0.14, hi=0.96)
 
@@ -774,14 +775,14 @@ class Vhal(Lord):
     def fx(self):
         frames = []
         for i in range(4):  # a blight pool's surface, bubbling
-            F = Fr(_Mini(32, 20), "down", {})
+            F = Fr(_Mini(32, 20, world=True), "down", {})
             F.r.ellipse(Mat([PINE, GOBLIN, VENOM], 1, lit=0.7, mid=0.0), 16.0, 10.0, 14.0, 7.0, 0.0)
             for j in range(3):
                 x = 8.0 + j * 8.0 + 2.0 * math.sin(i + j)
                 F.r.dot(VENOM if (i + j) % 2 else WHITE, x, 9.0 + (j % 2) * 2, 1.0)
             frames.append(F.r.render(outline=PINE))
         out = [("blight_pool", style.strip(frames), (32, 20), 4, 1, 4, True, (16, 10))]
-        F = Fr(_Mini(10, 10), "down", {})
+        F = Fr(_Mini(10, 10, world=True), "down", {})
         F.r.poly(Mat([PINE, GOBLIN, VENOM], 1, lit=0.6, mid=-0.2), [(1.5, 1.5), (8.5, 1.5), (8.5, 8.5), (1.5, 8.5)], 0.0,
                  mode="edge")
         F.r.dot(VENOM, 5.0, 5.0, 1.0)
@@ -790,11 +791,11 @@ class Vhal(Lord):
 
 
 # ================================================================ The Curator
-COAT = Mat([INK, DEEP, SLATE, STEEL, ICE], 1, lit=0.72, mid=0.0, hi=0.96)
-VEST = Mat([INK, MAROON, BRICK, EMBER], 1, lit=0.72, mid=0.0)
+COAT = Mat([INK, DEEP, SLATE, STEEL, ICE], 1, lit=0.72, mid=0.0, hi=0.96, tex="cloth")
+VEST = Mat([INK, MAROON, BRICK, EMBER], 1, lit=0.72, mid=0.0, tex="cloth")
 GAUNT = Mat([SLATE, IRON, RIME, WHITE], 1, lit=0.6, mid=-0.1)  # its long bone-pale face and hands
 BRASS = Mat([BARK, LEATHER, TAN, FAIR], 2, lit=0.5, mid=-0.1)
-FURSPL = Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.66, mid=0.1)  # a spliced beast's arm
+FURSPL = Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.66, mid=0.1, tex="fur")  # a spliced beast's arm
 BOOK = Mat([INK, MAROON, BRICK, EMBER], 1, lit=0.6, mid=-0.1)
 
 
@@ -948,7 +949,7 @@ class Curator(Lord):
     def fx(self):
         frames = []
         for i in range(4):  # the plinth display: a glass dome over a specimen, glinting
-            F = Fr(_Mini(24, 32), "down", {})
+            F = Fr(_Mini(24, 32, world=True), "down", {})
             F.r.capsule(BRASS, 12.0, 30.0, 12.0, 22.0, 6.0, 6.0, 0.0)
             F.r.ellipse(Mat([SLATE, ICE, RIME], 1, lit=0.5, mid=-0.3), 12.0, 13.0, 8.0, 10.0, 1.0)
             F.r.dot(WHITE, 8.0 + i, 8.0 + i, 2.0)
@@ -957,11 +958,11 @@ class Curator(Lord):
         return [("plinth", style.strip(frames), (24, 32), 4, 1, 4, True, (12, 30))]
 
 
-ICE_SH = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.55, mid=0.0, hi=0.9)
+ICE_SH = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.55, mid=0.0, hi=0.9, tex="ice")
 
 
 # ================================================================ The Mute Sovereign
-ASH = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.74, mid=0.16, hi=0.97)
+ASH = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.74, mid=0.16, hi=0.97, tex="cloth")
 EMBERTRIM = Mat([MAROON, BRICK, EMBER, FLAME], 2, lit=0.55, mid=0.0)
 PORCELAIN = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.55, mid=-0.05)
 CROWN = Mat([DEEP, SLATE, IRON, RIME, WHITE], 2, lit=0.5, mid=-0.05, hi=0.88)
@@ -1094,7 +1095,7 @@ class Sovereign(Lord):
     def fx(self):
         frames = []
         for i in range(4):  # Court of Ash: burning ground
-            F = Fr(_Mini(32, 20), "down", {})
+            F = Fr(_Mini(32, 20, world=True), "down", {})
             F.r.ellipse(Mat([INK, DEEP, SLATE], 1, lit=0.7, mid=0.0), 16.0, 10.0, 14.0, 7.0, 0.0)
             for j in range(4):
                 F.r.dot(EMBER if (i + j) % 2 else FLAME, 7.0 + j * 6.0, 8.0 + ((i + j) % 3), 1.0)
@@ -1103,8 +1104,8 @@ class Sovereign(Lord):
 
 
 # ================================================================ Leagueswallow
-SEAHIDE = Mat([INK, DEEP, PINE, SLATE, STEEL], 2, lit=0.76, mid=0.12, hi=0.97)
-SEABELLY = Mat([INK, DEEP, SLATE, STEEL], 2, lit=0.7, mid=0.1)
+SEAHIDE = Mat([INK, DEEP, PINE, SLATE, STEEL], 2, lit=0.76, mid=0.12, hi=0.97, tex="scale")
+SEABELLY = Mat([INK, DEEP, SLATE, STEEL], 2, lit=0.7, mid=0.1, tex="hide")
 FOAM = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.45, mid=-0.2)
 GULLET = Mat([INK, MAROON, BRICK, EMBER], 1, lit=0.7, mid=0.0)
 NEEDLE = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.4, mid=-0.4)
@@ -1282,7 +1283,7 @@ class Leagueswallow(Lord):
     def fx(self):
         frames = []
         for i in range(4):  # a Boarding Coil lying across the deck
-            F = Fr(_Mini(64, 32, base=20.0, cx=32.0), "down", {})
+            F = Fr(_Mini(64, 32, base=20.0, cx=32.0, world=True), "down", {})
             F.cap(SEAHIDE, (-28.0, 3.0, 0.0), (28.0, 3.0, 0.0), 6.0, 6.0, 0.0)
             F.cap(SEABELLY, (-26.0, 2.0, 3.6), (26.0, 2.0, 3.6), 3.0, 3.0, 0.5)
             for k in range(6):
@@ -1293,7 +1294,7 @@ class Leagueswallow(Lord):
 
 
 # ================================================================ Nightfather
-NIGHT = Mat([INK, INK, DEEP, SOUL_DARK, SLATE], 2, lit=0.78, mid=0.1, hi=0.97)
+NIGHT = Mat([INK, INK, DEEP, SOUL_DARK, SLATE], 2, lit=0.78, mid=0.1, hi=0.97, tex="cloth")
 NIGHT_T = Mat([INK, DEEP, SOUL_DARK], 1, lit=0.4, mid=-0.4)
 BONEPALE = Mat([SLATE, IRON, RIME, WHITE], 2, lit=0.58, mid=0.0)
 
@@ -1429,7 +1430,7 @@ class Nightfather(Lord):
     def fx(self):
         frames = []
         for i in range(4):  # a Grasp: a shadow hand rising out of the floor
-            F = Fr(_Mini(32, 32), "down", {})
+            F = Fr(_Mini(32, 32, world=True), "down", {})
             h = (0.3, 0.7, 1.0, 0.8)[i]
             base = (0.0, 0.0, 0.0)
             F.ell(NIGHT_T, (0.0, 0.3, 0.0), [((1, 0, 0), 9.0), ((0, 1, 0), 0.5), ((0, 0, 1), 6.0)], 0.0)
@@ -1443,12 +1444,12 @@ class Nightfather(Lord):
 
 
 # ================================================================ The Dawnkeeper
-DAWN = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.62, mid=0.05)  # the robe: rime and white
-DAWN_D = Mat([TAN, FAIR, RIME, WHITE], 1, lit=0.66, mid=0.0)  # the over-robe and sleeves: fair
+DAWN = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.62, mid=0.05, tex="cloth")  # the robe: rime and white
+DAWN_D = Mat([TAN, FAIR, RIME, WHITE], 1, lit=0.66, mid=0.0, tex="cloth")  # the over-robe and sleeves: fair
 RAYS = Mat([TAN, FAIR, WHITE], 1, lit=0.4, mid=-0.3)
 RAYTIP = Mat([EMBER, FLAME, FAIR], 1, lit=0.4, mid=-0.3)
 SUNGOLD = Mat([BRICK, EMBER, FLAME, FAIR, WHITE], 2, lit=0.55, mid=-0.05, hi=0.9)
-GNOMON = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.66, mid=0.1)
+GNOMON = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.66, mid=0.1, tex="stone")
 
 
 class Dawnkeeper(Lord):
@@ -1595,7 +1596,7 @@ class Dawnkeeper(Lord):
     def fx(self):
         frames = []
         for i in range(4):  # a Mercy circle: a ring of dawn light on the dial
-            F = Fr(_Mini(32, 20), "down", {})
+            F = Fr(_Mini(32, 20, world=True), "down", {})
             F.r.ellipse(Mat([FLAME, FAIR, WHITE], 1, lit=0.5, mid=-0.3), 16.0, 10.0, 13.0 + i * 0.3, 6.5, 0.0)
             F.r.ellipse(Mat([TAN, FAIR], 1, lit=0.9, mid=0.5), 16.0, 10.0, 10.0, 4.6, 1.0)
             frames.append(F.r.render(outline=style.LANTERN))

@@ -11,6 +11,13 @@ For each attack it writes tools/art/previews/<boss>_<attack>.gif (3x, nearest ne
 Presentation only: floats and PIL are fine here, nothing in game/sim/ is touched.
 Timeline per attack: telegraph for `warn` ticks (boss holds the first frame of the
 attack strip), then the attack strip plus effects, then 15 ticks of follow-through.
+
+Bosses drawn bigger than their design stage (the wardens at 128 px from 64 px designs, the lords at
+192 px from 128 px: G = 2 and 1.5) are shown in an arena zoomed by G: every position, reach and
+telegraph below (written at the design scale) is multiplied by G, the sprites are pasted at their
+own size, effects drawn at the body's scale (manifest "body_scale") at theirs, and the other
+effects are scaled by G to stay on their telegraphs. So a preview shows the fight with the reaches
+grown with the body (the proposal sent to sim with the bigger bosses).
 """
 
 from __future__ import annotations
@@ -32,7 +39,7 @@ OUT = HERE / "previews"
 sys.path.insert(0, str(HERE))
 import style  # noqa: E402  (palette)
 
-W, H = 240, 160
+W, H = 240, 160  # the arena at the design scale; a zoomed preview is W * G x H * G
 SCALE = 3
 TICK = 30
 FOLLOW = 15
@@ -114,7 +121,7 @@ def paste(canvas: Image.Image, img: Image.Image, anchor, off, alpha: float = 1.0
 
 
 # ------------------------------------------------------------------ arena
-def build_floor(atlas: str) -> Image.Image:
+def build_floor(atlas: str, w: int = W, h: int = H) -> Image.Image:
     info = json.load(open(SPR / "tiles" / f"{atlas}_atlas.json"))
     sheet = png(f"tiles/{atlas}_atlas")
     cells = info["cells"]
@@ -124,11 +131,11 @@ def build_floor(atlas: str) -> Image.Image:
         c = cells[name]
         return sheet.crop((c["col"] * 16, c["row"] * 16, c["col"] * 16 + 16, c["row"] * 16 + 16))
 
-    img = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 255))
     floors = ["floor_0", "floor_0", "floor_1", "floor_2", "floor_3", "floor_0", "floor_detail_0", "floor_rubble_0"]
-    for ty in range(H // 16):
-        for tx in range(W // 16):
-            if ty == 0 or ty == H // 16 - 1 or tx == 0 or tx == W // 16 - 1:
+    for ty in range(h // 16):
+        for tx in range(w // 16):
+            if ty == 0 or ty == h // 16 - 1 or tx == 0 or tx == w // 16 - 1:
                 name = f"wall_top_{rnd.randrange(3)}"
             elif ty == 1:
                 name = rnd.choice(["wall_face_0", "wall_face_0", "wall_face_1"])
@@ -390,7 +397,9 @@ atk("likeness", "shatterglass", "Shatterglass", 24, ring(40, 120), [(0, 24), (-7
     "Within 40 px or beyond 120 px.", el="cut", aim="down")
 
 # ------------------------------------------------------------------ timeline builders
-BOSS_FOOT = {64: 16, 128: 32}
+BOSS_FOOT = {64: 16, 128: 32}  # body centre to feet at the design scale, by design frame height
+BOSS_G = {128: 2.0, 192: 1.5}  # drawn frame -> its zoom over the design stage (wardens and lords)
+BOSS_DESIGN = {64: 64, 128: 64, 192: 128}  # drawn frame -> design frame
 
 
 class Timeline:
@@ -402,11 +411,13 @@ class Timeline:
         self.O = a.get("origin", (OX, OY))
         self.warn = a.get("warn_cap", a["warn"])
         self.atlas = a.get("atlas", BOSS_ATLAS[self.boss])
-        self.floor = build_floor(self.atlas)
         self.skey = f"boss/{self.boss}_{a['strip']}"
         self.sm = sheet_info(self.skey)
         self.idle = sheet_info(f"boss/{self.boss}_idle")
-        self.bfoot = BOSS_FOOT.get(self.sm["frame"][1], 16)
+        fh = self.idle["frame"][1]
+        self.G = BOSS_G.get(fh, 1.0) if (a.get("boss") not in ZOOM_OFF) else 1.0
+        self.bfoot = BOSS_FOOT.get(BOSS_DESIGN.get(fh, fh), 16)
+        self.floor = build_floor(self.atlas, int(round(W * self.G / 16)) * 16, int(round(H * self.G / 16)) * 16)
         self.dpos0 = [(self.O[0] + dx, self.O[1] + dy) for dx, dy in a["dl"]]
         self.moves = a.get("moves", {})
         self.fxlist: list[dict] = []
@@ -774,6 +785,19 @@ def telegraph_layer(tl: Timeline, t: int) -> np.ndarray:
     return fill
 
 
+ZOOM_OFF: set = set()
+
+
+def up(arr: np.ndarray, G: float, shape) -> np.ndarray:
+    """Nearest-neighbour zoom of a design-scale layer to the preview's size."""
+    if G == 1.0:
+        return arr
+    h, w = shape
+    ys = np.minimum((np.arange(h) / G).astype(int), arr.shape[0] - 1)
+    xs = np.minimum((np.arange(w) / G).astype(int), arr.shape[1] - 1)
+    return arr[np.ix_(ys, xs)]
+
+
 def fx_frame_idx(d, t):
     m = MANIFEST[d["key"]]
     if "frameidx" in d:
@@ -792,10 +816,15 @@ def render(tl: Timeline) -> list[Image.Image]:
     hitflash = {i: [] for i in range(3)}
     for i, t, e in tl.hits:
         hitflash[i] += [t, t + 1]
+    G = tl.G
+
+    def P(q):  # a design-scale point on the zoomed canvas
+        return (q[0] * G, q[1] * G)
+
     for t in range(tl.total):
         canvas = tl.floor.copy()
         # telegraph under the actors
-        layer = telegraph_layer(tl, t)
+        layer = up(telegraph_layer(tl, t), G, (canvas.height, canvas.width))
         base = np.array(canvas).astype(np.float32)
         al = layer[..., 3:4]
         base[..., :3] = base[..., :3] * (1 - al) + layer[..., :3] * 255 * al
@@ -804,7 +833,8 @@ def render(tl: Timeline) -> list[Image.Image]:
         if a.get("pillar"):
             px, py = a["pillar"]
             sprite = frame("tiles/rimehollow_pillar", 0)
-            paste(canvas, sprite, (px, py + 16), (8, 31))
+            sp2, off = placed(sprite, (8, 31), None, G)
+            paste(canvas, sp2, P((px, py + 16)), off)
             pimg = sprite
         actors = []
         key, idx, bpos = tl.boss_state(t)
@@ -824,9 +854,11 @@ def render(tl: Timeline) -> list[Image.Image]:
                     pass
                 img = frame(key, idx, row)
                 px, py = m["pivot"]
-                foot = (bpos[0], bpos[1] + tl.bfoot)
-                # shadow
-                ImageDraw.Draw(canvas, "RGBA").ellipse((foot[0] - 14, foot[1] - 3, foot[0] + 14, foot[1] + 3), fill=tuple(style.SHADOW))
+                foot = P((bpos[0], bpos[1] + tl.bfoot))
+                # shadow, as wide as the game draws it (30% of the frame each side)
+                rx = max(14.0, m["frame"][0] * 0.3)
+                ImageDraw.Draw(canvas, "RGBA").ellipse((foot[0] - rx, foot[1] - rx * 0.22, foot[0] + rx, foot[1] + rx * 0.22),
+                                                       fill=tuple(style.SHADOW))
                 im2, off = placed(img, (px, py), flip=flip)
                 paste(canvas, im2, foot, off)
             else:
@@ -846,6 +878,7 @@ def render(tl: Timeline) -> list[Image.Image]:
                 img = frame(f"{dsheet[i]}_{anim}", fi, row, look0=True)
                 if t in hitflash[i]:
                     img = white(img)
+                x, y = P((x, y))
                 ImageDraw.Draw(canvas, "RGBA").ellipse((x - 8, y - 2, x + 8, y + 2), fill=tuple(style.SHADOW))
                 im2, off = placed(img, m["pivot"], flip=flip)
                 paste(canvas, im2, (x, y), off)
@@ -854,7 +887,7 @@ def render(tl: Timeline) -> list[Image.Image]:
             for gx, gy in a["ghosts"]:
                 g = frame(tl.skey, 0, 0)
                 m = sheet_info(tl.skey)
-                paste(canvas, g, (tl.O[0] + gx, tl.O[1] + gy + tl.bfoot), m["pivot"], alpha=0.55)
+                paste(canvas, g, P((tl.O[0] + gx, tl.O[1] + gy + tl.bfoot)), m["pivot"], alpha=0.55)
         # effects
         for d in tl.fxlist:
             life = d.get("loop_for")
@@ -868,34 +901,39 @@ def render(tl: Timeline) -> list[Image.Image]:
             if fi >= m["frames"]:
                 continue
             fimg = frame(d["key"], fi)
-            fa = 0.6 if max(m["frame"]) >= 150 else 1.0  # the big glare/ring sheets are opaque art: drawn see-through
+            fa = 0.6 if max(m["frame"]) >= 150 * m.get("body_scale", 1.0) else 1.0  # the big glare/ring sheets: see-through
             anc = d["anchor"]
-            if isinstance(anc, tuple) and anc and anc[0] == "d":
+            scale = d.get("scale", 1.0)
+            if isinstance(anc, tuple) and anc and anc[0] == "d":  # on a delver: the delver's own scale
                 _, i, ox_, oy_ = anc
                 x, y, _ = tl.dpos(i, t)
-                anc = (x + ox_, y + oy_)
+                anc = (x * G + ox_, y * G + oy_)
+            else:  # on the zoomed arena: drawn at the body's scale, or zoomed to stay on its telegraph
+                anc = P(anc)
+                scale *= G / float(m.get("body_scale", 1.0))
             ang = d.get("angle")
-            scale = d.get("scale", 1.0)
             if d.get("turn"):
                 ang = tl.aim + d["turn"] * (t - tl.waves[0]["start"])
             if d.get("tile"):
-                L = d["length"]
-                fw, fh = m["frame"]
+                L = d["length"] * G
+                if scale != 1.0:
+                    fimg = fimg.resize((max(1, round(fimg.width * scale)), max(1, round(fimg.height * scale))), Image.NEAREST)
+                fw, fh = fimg.width, fimg.height
                 strip = Image.new("RGBA", (int(L) + fw, fh), (0, 0, 0, 0))
                 x = 0
                 while x < L:
                     strip.paste(fimg, (x, 0))
                     x += fw
                 strip = strip.crop((0, 0, int(L), fh))
-                im2, off = placed(strip, m["pivot"], ang)
+                im2, off = placed(strip, (round(m["pivot"][0] * scale), round(m["pivot"][1] * scale)), ang)
                 paste(canvas, im2, anc, off, fa)
                 continue
             if d.get("trail"):
                 key2, idx2, bpos = tl.boss_state(t)
-                anc = (bpos[0], bpos[1])
+                anc = P((bpos[0], bpos[1]))
             if d.get("drop"):
                 prog = (t - d["start"]) / 6
-                anc = (anc[0], anc[1] - 90 * (1 - prog))
+                anc = (anc[0], anc[1] - 90 * G * (1 - prog))
             fl = False
             im2, off = placed(fimg, m["pivot"], ang, scale, fl)
             paste(canvas, im2, anc, off, fa)
@@ -908,9 +946,10 @@ def render(tl: Timeline) -> list[Image.Image]:
 def make_palette(frames: list[Image.Image]) -> Image.Image:
     step = max(1, len(frames) // 16)
     sample = frames[::step][:16]
-    mosaic = Image.new("RGB", (W * 4, H * ((len(sample) + 3) // 4)))
+    fw, fh = frames[0].size
+    mosaic = Image.new("RGB", (fw * 4, fh * ((len(sample) + 3) // 4)))
     for n, f in enumerate(sample):
-        mosaic.paste(f, ((n % 4) * W, (n // 4) * H))
+        mosaic.paste(f, ((n % 4) * fw, (n // 4) * fh))
     return mosaic.quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
@@ -931,7 +970,8 @@ def save_gif(frames, path: Path, every: int = 1):
         prev = cur
         im = Image.fromarray(arr.astype(np.uint8), "P")
         im.putpalette(out_pal.getpalette())
-        im = im.resize((W * SCALE, H * SCALE), Image.NEAREST)
+        k = max(1, int(round(SCALE * W / f.width))) if f.width > W else SCALE
+        im = im.resize((f.width * k, f.height * k), Image.NEAREST)
         im.info["transparency"] = 255
         q.append(im)
     durs, acc = [], 0.0
@@ -948,12 +988,13 @@ def save_strip(frames, path: Path):
     pick = frames[::3]
     cols = 6
     rows = (len(pick) + cols - 1) // cols
-    sheet = Image.new("RGB", (cols * W, rows * H), (18, 18, 28))
+    fw, fh = frames[0].size
+    sheet = Image.new("RGB", (cols * fw, rows * fh), (18, 18, 28))
     dr = ImageDraw.Draw(sheet)
     for n, f in enumerate(pick):
-        x, y = (n % cols) * W, (n // cols) * H
+        x, y = (n % cols) * fw, (n // cols) * fh
         sheet.paste(f, (x, y))
-        dr.rectangle((x, y, x + W - 1, y + H - 1), outline=(60, 60, 90))
+        dr.rectangle((x, y, x + fw - 1, y + fh - 1), outline=(60, 60, 90))
         dr.text((x + 3, y + 2), f"t{n * 3}", fill=(255, 255, 255))
     sheet.save(path)
 
