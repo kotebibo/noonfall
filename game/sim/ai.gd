@@ -48,6 +48,8 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 	if not mend.is_empty() and sim.tick % int(mend.get("every", 30)) == 0 and sim.tick >= m.mend_stop and m.hp < m.max_hp \
 			and m.state != Monster.ST_COLLAPSED:
 		m.hp = mini(m.max_hp, m.hp + int(mend.get("hp", 2)))   # Grave Mending
+	if m.st.stops("input"):
+		return                     # Pinned (Cairn Golem Essence) or stunned: nothing until it ends
 	if m.state == Monster.ST_COLLAPSED:
 		# A core (Family - Undead): it lies still for 90 ticks, then rises or stays down.
 		m.state_ticks += 1
@@ -60,6 +62,8 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 		m.quiet_ticks -= 1
 	if m.back_off_cd > 0:
 		m.back_off_cd -= 1
+	if m.sealed_ticks > 0:
+		m.sealed_ticks -= 1
 	if m.target >= 0 and sim.delvers[m.target].alive():
 		m.last_x = sim.delvers[m.target].x
 		m.last_y = sim.delvers[m.target].y
@@ -154,7 +158,7 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 static func _detect(sim: Sim, m: Monster) -> int:
 	var best := -1
 	var best_d2 := 0
-	var heat := not m.trait_def("heat_sight").is_empty()
+	var heat := not m.trait_def("sees_heat").is_empty()
 	for d in sim.delvers:
 		if not d.alive() or (d.unseen_ticks > 0 and not heat):
 			continue
@@ -163,6 +167,7 @@ static func _detect(sim: Sim, m: Monster) -> int:
 			aggro = int(m.def["aggro_wounded"])
 		if d.torch_lit:
 			aggro += TORCH_NOTICE_PX        # a lit torch is noticed 32 px sooner
+		aggro += int((d.relic_def("far_light").get("drawback", {}) as Dictionary).get("notice", 0))   # №4471
 		var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
 		var near := d2 <= CLOSE_NOTICE_PX * CLOSE_NOTICE_PX
 		if not near and (d2 > aggro * aggro or not sim.grid.clear_line(m.x, m.y, d.x, d.y)):
@@ -210,7 +215,7 @@ static func on_damaged(sim: Sim, m: Monster, slot: int) -> void:
 		m.state = Monster.ST_STAGGER
 		m.state_ticks = 0
 		m.stagger_len = int(m.def.get("struck_stagger", STAGGER_SKILL))
-		sim.emit({"type": "revealed", "monster": m.id, "slot": slot, "struck": true})
+		sim.emit({"type": "reveal", "monster": m.id, "slot": slot, "struck": true})
 		return
 	if m.state == Monster.ST_IDLE:
 		alert(sim, m, slot)
@@ -232,19 +237,38 @@ static func counted_threat(sim: Sim, m: Monster, slot: int) -> int:
 static func _retarget(sim: Sim, m: Monster) -> void:
 	if m.target < 0 or m.table == 0 or m.pinned_ticks > 0:
 		return
-	var current := counted_threat(sim, m, m.target)
+	if m.target_summon >= 0 and sim.summon_by_id(m.target_summon).is_empty():
+		m.target_summon = -1
+	var on_summon := m.target_summon >= 0
+	var current := int(m.summon_threat.get(m.target_summon, 0)) if on_summon else counted_threat(sim, m, m.target)
 	var pick := m.target
+	var pick_summon := m.target_summon
 	var pick_threat := current
 	for d in sim.delvers:
-		if not d.alive() or d.slot == m.target or not m.in_table(d.slot) or d.unseen_ticks > 0:
+		if not d.alive() or (d.slot == m.target and not on_summon) or not m.in_table(d.slot) or d.unseen_ticks > 0:
 			continue
 		var near := Geo.dist2_px(m.x, m.y, d.x, d.y) <= NEAR_PX * NEAR_PX
 		var needed := current * (SWITCH_NEAR_PCT if near else SWITCH_FAR_PCT)
 		var counted := counted_threat(sim, m, d.slot)
 		if counted * 100 >= needed and counted > pick_threat:
 			pick = d.slot
+			pick_summon = -1
 			pick_threat = counted
+	# C1 M3: each living summon is its own entry, after the delvers (ties go to the delvers, then to
+	# summons by id); wardens and floor lords skip summons.
+	if not m.boss():
+		for z: Dictionary in sim.summons:
+			var id := int(z["id"])
+			if int(z["hp"]) <= 0 or id == m.target_summon or not m.summon_threat.has(id):
+				continue
+			var near := Geo.dist2_px(m.x, m.y, int(z["x"]), int(z["y"])) <= NEAR_PX * NEAR_PX
+			var needed := current * (SWITCH_NEAR_PCT if near else SWITCH_FAR_PCT)
+			var counted := int(m.summon_threat[id])
+			if counted * 100 >= needed and counted > pick_threat:
+				pick_summon = id
+				pick_threat = counted
 	m.target = pick
+	m.target_summon = pick_summon
 
 
 ## Threat rule 7, a taunt: the taunter's stored threat rises to the highest stored on the monster,
@@ -277,6 +301,14 @@ static func rechoose(sim: Sim, m: Monster) -> int:
 			best = d.slot
 			best_threat = counted
 			best_d2 = d2
+	# A summon with more threat than every delver is chosen (ties to the delvers; C1 M3).
+	m.target_summon = -1
+	if best >= 0 and not m.boss():
+		for z: Dictionary in sim.summons:
+			var id := int(z["id"])
+			if int(z["hp"]) > 0 and int(m.summon_threat.get(id, 0)) > best_threat:
+				m.target_summon = id
+				best_threat = int(m.summon_threat[id])
 	return best
 
 
@@ -289,7 +321,7 @@ static func _ambush(sim: Sim, m: Monster, slot: int) -> void:
 	_add_to_table(m, slot)
 	m.target = slot
 	_face_target(sim, m)
-	sim.emit({"type": "revealed", "monster": m.id, "slot": slot, "struck": false})
+	sim.emit({"type": "reveal", "monster": m.id, "slot": slot, "struck": false})
 	if m.opening:
 		m.opening = false
 		m.attack_index = Monster.ATTACK_OPENING
@@ -318,7 +350,7 @@ static func _try_rehide(sim: Sim, m: Monster) -> void:
 	m.state_ticks = 0
 	m.target = -1
 	m.table = 0
-	sim.emit({"type": "hidden", "monster": m.id})
+	sim.emit({"type": "hide", "monster": m.id})
 
 
 ## Where an ambusher can hide (monsters.json hide_in): beside rock (the Burrow Gnome: a wall within
@@ -407,6 +439,12 @@ static func _engage(sim: Sim, m: Monster, think: bool) -> void:
 		if Geo.dist2_px(m.home_x, m.home_y, m.x, m.y) > leash * leash:
 			_return(sim, m)
 			return
+	if m.target_summon >= 0:
+		var z := sim.summon_by_id(m.target_summon)
+		if not z.is_empty():
+			_engage_summon(sim, m, z, think)
+			return
+		m.target_summon = -1
 	var d := sim.delvers[m.target]
 	_face_target(sim, m)
 	var d2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
@@ -432,6 +470,19 @@ static func _engage(sim: Sim, m: Monster, think: bool) -> void:
 			_engage_chaser(sim, m, d, d2, think)
 
 
+## A monster fighting a delver's summon (C1 M3) closes on it like a chaser and starts its next
+## attack in reach; the attack strikes every summon in its shape (Sim.monster_hits_summons).
+static func _engage_summon(sim: Sim, m: Monster, z: Dictionary, think: bool) -> void:
+	m.aim = Geo.heading(m.x, m.y, int(z["x"]), int(z["y"]))
+	var atk := m.next_attack()
+	var start := int(atk.get("starts_within", m.def.get("hold", 20)))
+	if not atk.is_empty() and Geo.dist2_px(m.x, m.y, int(z["x"]), int(z["y"])) <= start * start:
+		_begin_intent(sim, m, m.next_index())
+		return
+	if not m.rooted():
+		_walk_to(sim, m, int(z["x"]), int(z["y"]), m.move_speed(), think)
+
+
 ## The Shale Wyrm (Family - Beasts): burrowed it is unseen and undamageable, and travels at the
 ## target underground; after 60 ticks it surfaces into its Burrow Line (24-tick warning, 128 x 16 px),
 ## Bites twice, and dives again for 60.
@@ -445,7 +496,7 @@ static func _engage_burrower(sim: Sim, m: Monster, d: Delver, d2: int, think: bo
 		m.burrowed = false
 		m.hidden = false
 		m.pattern = 0
-		sim.emit({"type": "surface", "monster": m.id})
+		sim.emit({"type": "emerge", "monster": m.id})
 		_face_target(sim, m)
 		_begin_intent(sim, m, 0)
 		return
@@ -455,7 +506,7 @@ static func _engage_burrower(sim: Sim, m: Monster, d: Delver, d2: int, think: bo
 		m.hidden = true
 		m.burrow_ticks = int((m.def.get("burrow", {}) as Dictionary).get("ticks", 60))
 		sim.free_slot_of(m)
-		sim.emit({"type": "dive", "monster": m.id})
+		sim.emit({"type": "burrow", "monster": m.id})
 		return
 	_engage_chaser(sim, m, d, d2, think)
 
@@ -465,8 +516,8 @@ static func _engage_burrower(sim: Sim, m: Monster, d: Delver, d2: int, think: bo
 static func _engage_chaser(sim: Sim, m: Monster, d: Delver, d2: int, think: bool) -> void:
 	var atk := m.next_attack()
 	var start := int(atk.get("starts_within", m.def.get("hold", 20)))
-	if d2 <= start * start and sim.take_slot(m, d, atk):
-		_begin_intent(sim, m, m.pattern % m.attacks().size())
+	if not atk.is_empty() and d2 <= start * start and sim.take_slot(m, d, atk):
+		_begin_intent(sim, m, m.next_index())
 		return
 	var wait := start if d2 > start * start else start + SLOT_WAIT_PX
 	if d2 > wait * wait and not m.rooted():
@@ -497,8 +548,8 @@ static func _engage_kiter(sim: Sim, m: Monster, d: Delver, d2: int, think: bool)
 		return
 	var far := int(m.def.get("hold_max", 144))
 	var sight := sim.grid.clear_line(m.x, m.y, d.x, d.y)
-	if d2 <= far * far and sight and sim.take_slot(m, d, m.next_attack()):
-		_begin_intent(sim, m, m.pattern % m.attacks().size())
+	if d2 <= far * far and sight and not m.next_attack().is_empty() and sim.take_slot(m, d, m.next_attack()):
+		_begin_intent(sim, m, m.next_index())
 		return
 	if (d2 > far * far or not sight) and not m.rooted():
 		_walk_to(sim, m, d.x, d.y, m.move_speed(), think)
@@ -534,7 +585,7 @@ static func _engage_lunger(sim: Sim, m: Monster, d: Delver, d2: int, think: bool
 	var at := Geo.dist2_px(m.x, m.y, place[0], place[1]) <= AT_PLACE_PX * AT_PLACE_PX
 	if at and sim.take_slot(m, d, atk):
 		_face_target(sim, m)
-		_begin_intent(sim, m, m.pattern % m.attacks().size())
+		_begin_intent(sim, m, m.next_index())
 		return
 	if at and think:
 		m.ring = (m.ring + 1) % RING_PLACES       # circling: one place clockwise per think tick
@@ -572,7 +623,7 @@ static func _free_place(sim: Sim, m: Monster, d: Delver, ring_px: int) -> int:
 static func _begin_intent(sim: Sim, m: Monster, index: int) -> void:
 	m.attack_index = index
 	if index >= 0:
-		m.pattern = (m.pattern + 1) % m.attacks().size()
+		m.pattern = (index + 1) % m.attacks().size()
 	m.state = Monster.ST_INTENT
 	m.state_ticks = 0
 	if int(m.attack().get("intent", 6)) == 0:
@@ -628,6 +679,8 @@ static func _active_tick(sim: Sim, m: Monster) -> void:
 			if d.alive() and (m.hit_mask >> d.slot) & 1 == 0 and in_shape(m, atk, d.x, d.y):
 				m.hit_mask |= 1 << d.slot
 				sim.monster_hits(d, m, atk)
+		if m.state_ticks == 1 and not sim.summons.is_empty():
+			sim.monster_hits_summons(m, atk)
 	if m.state_ticks >= int(atk.get("active", 2)) and m.state == Monster.ST_ACTIVE:
 		_begin_recovery(sim, m)
 

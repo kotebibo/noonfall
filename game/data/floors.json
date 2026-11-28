@@ -97,6 +97,40 @@
       "ticks": 90,
       "xp": 2,
       "xp_px": 240
+    },
+    "chest": {
+      "grade": 9,
+      "shards": 60,
+      "goods": [
+        {
+          "id": "ration",
+          "count": 1
+        }
+      ],
+      "draws": [],
+      "piece": {
+        "chance": 25,
+        "tier": 1,
+        "higher": 0,
+        "from": [
+          "axe_shield",
+          "twin_blades",
+          "bow",
+          "spear",
+          "hammer",
+          "focus",
+          "offhand",
+          "body",
+          "head",
+          "hands",
+          "feet",
+          "trinket"
+        ]
+      },
+      "mimic": 2,
+      "open_ticks": 30,
+      "reach": 16,
+      "strain": "mimic"
     }
   },
   "false_sky": {
@@ -190,7 +224,11 @@
         ],
         "traps": [
           "curse_rune"
-        ]
+        ],
+        "cursed_chest": {
+          "curse": 5,
+          "shards_pct": 200
+        }
       }
     },
     "respawn": {
@@ -210,6 +248,41 @@
       "horn": 90,
       "join_clear": 320,
       "respawn": 5400
+    },
+    "chest": {
+      "grade": 8,
+      "shards": 300,
+      "goods": [],
+      "draws": [
+        "ration",
+        "bandage",
+        "antidote",
+        "flare",
+        "small_draught"
+      ],
+      "piece": {
+        "chance": 30,
+        "tier": 1,
+        "higher": 25,
+        "from": [
+          "axe_shield",
+          "twin_blades",
+          "bow",
+          "spear",
+          "hammer",
+          "focus",
+          "offhand",
+          "body",
+          "head",
+          "hands",
+          "feet",
+          "trinket"
+        ]
+      },
+      "mimic": 2,
+      "open_ticks": 30,
+      "reach": 16,
+      "strain": "mimic"
     }
   }
 }

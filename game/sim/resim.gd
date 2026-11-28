@@ -96,6 +96,7 @@ static func replay(log: Nfl, sheets: Array, bell_seed: PackedByteArray = PackedB
 			return {"error": "sheet hash mismatch in slot %d" % slot}
 	var hashes: Array[String] = []
 	var ignored := 0
+	var reactions := Reactions.new(sim.delvers.size())
 	for t in log.ticks():
 		if sim.is_over():
 			ignored += 1
@@ -110,9 +111,13 @@ static func replay(log: Nfl, sheets: Array, bell_seed: PackedByteArray = PackedB
 			return {"error": bad}
 		stamps.append_array(written)
 		sim.step(log.row(t), stamps)
+		reactions.observe(sim)
 		if sim.tick % HASH_EVERY == 0 or sim.is_over():
 			hashes.append(sim.state_hash().slice(0, 8).hex_encode())
 	var res := sim.result()
+	# Each delver's reaction history (Reactions): read by net's flags, never part of the result.
+	for k in (res["delvers"] as Array).size():
+		res["delvers"][k]["reactions"] = reactions.out[k]
 	return {
 		"simVersion": Sim.SIM_VERSION,
 		"ticks": int(res["ticks"]),
@@ -135,17 +140,24 @@ static func replay(log: Nfl, sheets: Array, bell_seed: PackedByteArray = PackedB
 	}
 
 
-## "" unless a warden_roll among `records` differs from its derivation (C13), else the reason.
+## "" unless a warden_roll among `records` differs from its derivation (C13), or a relic_pick's pick
+## from that of the warden_roll before it (C13 M3: the mask is the relay's observation and stands),
+## else the reason.
 static func _forged_roll(records: PackedByteArray, bell_seed: PackedByteArray, party_id: String) -> String:
 	var at := 0
+	var rift := -1
+	var opening := 0
 	while at + 2 <= records.size():
 		var kind := records[at]
 		var size := records[at + 1]
-		if kind == Sim.STAMP_WARDEN_ROLL:
-			var rift := records.decode_u16(at + 2)
-			var opening := records[at + 4]
+		if kind == Sim.STAMP_WARDEN_ROLL and at + 8 <= records.size():
+			rift = records.decode_u16(at + 2)
+			opening = records[at + 4]
 			var want := Seeds.warden_draws(bell_seed, rift, opening, party_id)
 			if bell_seed.size() != 32 or [records[at + 5], records[at + 6], records[at + 7]] != [want[0], want[1], want[2]]:
 				return "a warden_roll for rift %d is not its derivation" % rift
+		elif kind == Sim.STAMP_RELIC_PICK and rift >= 0 and at + 6 <= records.size():
+			if bell_seed.size() != 32 or records.decode_u32(at + 2) != Seeds.relic_pick(bell_seed, rift, opening, party_id):
+				return "a relic_pick for rift %d is not its derivation" % rift
 		at += 2 + size
 	return ""

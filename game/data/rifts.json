@@ -346,6 +346,12 @@
       "first": 10,
       "step": 10,
       "every": 30
-    }
+    },
+    "relics": [
+      {
+        "relic": "rimeseal_ring",
+        "weight": 100
+      }
+    ]
   }
 }

@@ -88,6 +88,11 @@ static func warden_draws(bell: PackedByteArray, rift_number: int, opening: int, 
 	return [w.decode_u32(0) % 100, w.decode_u32(4) % 100, w.decode_u32(8) % 100]
 
 
+## The relic pick of the same warden draws (C13 M3 relic_pick): u32le(w[12..16]).
+static func relic_pick(bell: PackedByteArray, rift_number: int, opening: int, party_id: String) -> int:
+	return child(bell, "warden:%d:%d:%s" % [rift_number, opening, party_id]).decode_u32(12)
+
+
 ## The floor's scheduled rift opening (C12, Rift Rules) from o = child(floor seed, "rifts"), with
 ## u(i) = bytes 4i to 4i + 3 of o as a u32 LE:
 ## 1. a rift opens when u(0) mod 100 < the floor's rift_chance;

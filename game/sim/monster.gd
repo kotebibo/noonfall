@@ -53,6 +53,8 @@ var state: int = ST_IDLE
 var state_ticks: int = 0
 var target: int = -1             # slot of the delver it is fighting, or -1
 var threat: Array[int] = []      # one entry per party slot: damage removed
+var summon_threat: Dictionary = {}   # a delver's summon (entity id) -> the damage it removed (C1 M3)
+var target_summon: int = -1      # the summon it is fighting instead of its delver target, or -1
 var st := Status.new()           # Status Effects (status.gd): the same table as a delver's
 var table: int = 0               # bit per slot: delvers in its threat table
 var pattern: int = 0             # index of the next attack of the pattern
@@ -87,7 +89,9 @@ var dark_extra: int = 0          # ticks the dark rule added to the wind-up unde
 var owner: int = -1              # a summoned monster's summoner (its entity id), or -1
 var burrowed: bool = false       # a Shale Wyrm underground: unseen and undamageable
 var burrow_ticks: int = 0
+var chest: int = -1              # a Mimic's chest (its entity id), or -1
 var mend_stop: int = 0           # Grave Mending is stopped until this tick (a holy hit)
+var sealed_ticks: int = 0        # №9311 Rimeseal Ring: only light and heavy attacks while above 0
 # a warden's pattern (warden.gd)
 var w_started: bool = false      # the fight clock has started
 var w_phase: int = 0
@@ -201,8 +205,23 @@ func attack() -> Dictionary:
 
 
 func next_attack() -> Dictionary:
+	var k := next_index()
+	return attacks()[k] if k >= 0 else {}
+
+
+## The index of the next attack in its pattern: a sealed monster passes over every attack but
+## light and heavy ones (Relic Catalogue №9311), and has none (-1) when nothing else is left.
+func next_index() -> int:
 	var list := attacks()
-	return list[pattern % list.size()] if not list.is_empty() else {}
+	if list.is_empty():
+		return -1
+	if sealed_ticks <= 0:
+		return pattern % list.size()
+	for step in list.size():
+		var k := (pattern + step) % list.size()
+		if ["light", "heavy"].has(String(list[k].get("hit", "light"))):
+			return k
+	return -1
 
 
 func in_table(slot: int) -> bool:
@@ -275,6 +294,12 @@ func write_state(w: StateWriter) -> void:
 	w.i(target)
 	for t in threat:
 		w.i(t)
+	w.i(target_summon)
+	var ids := summon_threat.keys()
+	ids.sort()
+	for k: int in ids:
+		w.i(k)
+		w.i(int(summon_threat[k]))
 	st.write_state(w)
 	w.i(table)
 	w.i(pattern)
@@ -322,6 +347,8 @@ func write_state(w: StateWriter) -> void:
 	w.i(owner)
 	w.b(burrowed)
 	w.i(burrow_ticks)
+	w.i(chest)
 	w.i(mend_stop)
+	w.i(sealed_ticks)
 	w.b(minion)
 	w.b(respawned)

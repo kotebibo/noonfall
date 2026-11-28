@@ -2,9 +2,9 @@
 id: T-086
 title: "Wear and remains in the sim: wear counters, the dead's goods on the ground, the 60-tick take and each item's holder at the end"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: done
+owner: "Andria+Claude"
+claimed: 2026-11-28 07:51 UTC
 touches: [game/sim/sim.gd, game/sim/remains.gd, game/sim/delver.gd, game/sim/resim.gd]
 depends: [T-084, T-055]
 ---
@@ -15,8 +15,8 @@ Meets C9 (wear in the sheet) and C11 (wear spent, items with holder, remains). W
 
 ## Definition of done
 
-- [ ] A party run in which one delver dies and another carries out its relic reports the right holders and wear
-- [ ] SIM_VERSION bumped; resim.gd writes the new fields
+- [x] A party run in which one delver dies and another carries out its relic reports the right holders and wear
+- [x] SIM_VERSION bumped; resim.gd writes the new fields
 
 ## Notes
 

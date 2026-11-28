@@ -43,8 +43,17 @@ static func legal_essences(b: Dictionary) -> Array[String]:
 	return out
 
 
-## A sheet for a dealt roll: class, level, training spent and essences.
-static func sheet_of(roll: Dictionary, cls: String, level: int, trained: Dictionary, essences: Array, name: String) -> Dictionary:
+## The consumables a band's benchmark rift issues to every member (C7 M3 `issue`): a legal
+## character carries them and nothing from its own pack (The Margin Rule, rule 6).
+static func issue_of(b: Dictionary) -> Array:
+	var out: Array = []
+	for e: Dictionary in Content.rift_by_number(int(b.get("rift", 0))).get("issue", []):
+		out.append({"id": String(e["id"]), "count": int(e["count"])})
+	return out
+
+
+## A sheet for a dealt roll: class, level, training spent, essences and the band's issue.
+static func sheet_of(roll: Dictionary, cls: String, level: int, trained: Dictionary, essences: Array, name: String, issue: Array = []) -> Dictionary:
 	var stats: Dictionary = (roll["stats"] as Dictionary).duplicate()
 	for code: String in trained:
 		stats[code] = int(stats.get(code, 0)) + int(trained[code])
@@ -57,7 +66,7 @@ static func sheet_of(roll: Dictionary, cls: String, level: int, trained: Diction
 	return {"asset": name, "name": name, "race": roll["race"], "class": cls, "look": 0, "level": level,
 			"xp": Delver.XP_TABLE[level - 2] if level >= 2 else 0, "stats": stats, "attuned": roll["attuned"],
 			"warded": roll["warded"], "zone": roll["zone"], "firstKills": [], "essences": list,
-			"items": [{"id": weapon, "count": 1}]}
+			"items": [{"id": weapon, "count": 1}] + issue.duplicate(true)}
 
 
 ## Spends `budget` bp of training on sub-stats chosen by `rng`, in whole points, inside the race's
@@ -105,7 +114,7 @@ static func random_set(b: Dictionary, count: int) -> Array[Dictionary]:
 		var left := pool.duplicate()
 		while picks.size() < n and not left.is_empty():
 			picks.append(left.pop_at(rng.below(left.size())))
-		out.append(sheet_of(roll, cls[rng.below(cls.size())], level, trained, picks, "margin_%d" % k))
+		out.append(sheet_of(roll, cls[rng.below(cls.size())], level, trained, picks, "margin_%d" % k, issue_of(b)))
 	return out
 
 
@@ -125,10 +134,10 @@ static func corners(b: Dictionary, cls: String) -> Dictionary:
 	var str_lines := pool.filter(func(id: String) -> bool: return int((Content.essence(id).get("line", {}) as Dictionary).get("STR", 0)) > 0)
 	var agi_lines := pool.filter(func(id: String) -> bool: return int((Content.essence(id).get("line", {}) as Dictionary).get("AGI", 0)) > 0)
 	return {
-		"health": sheet_of(health, cls, cap, {"PR": training / 30}, bon_lines.slice(0, cap), cls + "_health"),
-		"floor": sheet_of(floor, cls, int(b["entry_level"]), {"COG": 30 * (int(b["entry_level"]) - 1) / 10}, [], cls + "_floor"),
-		"damage": sheet_of(damage, cls, cap, {"STR": training / 10}, str_lines.slice(0, cap), cls + "_damage"),
-		"speed": sheet_of(speed, cls, cap, {"AGI": training / 10}, agi_lines.slice(0, cap), cls + "_speed"),
+		"health": sheet_of(health, cls, cap, {"PR": training / 30}, bon_lines.slice(0, cap), cls + "_health", issue_of(b)),
+		"floor": sheet_of(floor, cls, int(b["entry_level"]), {"COG": 30 * (int(b["entry_level"]) - 1) / 10}, [], cls + "_floor", issue_of(b)),
+		"damage": sheet_of(damage, cls, cap, {"STR": training / 10}, str_lines.slice(0, cap), cls + "_damage", issue_of(b)),
+		"speed": sheet_of(speed, cls, cap, {"AGI": training / 10}, agi_lines.slice(0, cap), cls + "_speed", issue_of(b)),
 	}
 
 

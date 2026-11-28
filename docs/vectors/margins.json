@@ -69,14 +69,15 @@
   },
   "clearTimes": null,
   "heavy": 52,
-  "measuredMs": 331,
+  "measuredMs": 341,
   "random": {
     "count": 200,
     "hits": {
-      "2": 60,
-      "3": 140
+      "2": 45,
+      "3": 137,
+      "4": 18
     },
-    "max": 3,
+    "max": 4,
     "min": 2
   },
   "window": [
