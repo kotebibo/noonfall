@@ -118,4 +118,7 @@ pub enum NoonfallError {
     PoolIdUsed,
     #[msg("The rake goes only to the treasury named in Config")]
     WrongTreasury,
+    // Item assets (T-037), from 6056.
+    #[msg("An item must be a mintable item carried out by a living delver, at most 8, each with its asset account in order")]
+    InvalidItem,
 }

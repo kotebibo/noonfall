@@ -2,9 +2,9 @@
 id: T-037
 title: "Stretch: Hoarfang's relic minted as an item asset"
 lane: chain
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude (loan for Nutsa)"
+claimed: 2026-11-28 01:50 UTC
 touches: [programs/, server/src/chain/]
 depends: [T-036, T-009]
 ---

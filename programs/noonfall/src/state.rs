@@ -607,3 +607,36 @@ pub struct DescentAbandoned {
     pub descent_id: u64,
     pub by: Pubkey,
 }
+
+/// An item asset minted by `record_descent` (T-037, feature `core-asset`).
+#[cfg(feature = "core-asset")]
+#[event]
+pub struct ItemMinted {
+    /// The item asset's address.
+    pub item: Pubkey,
+    /// The finder's character, its descent number and the item's place in the record.
+    pub character: Pubkey,
+    pub descent: u16,
+    pub place: u8,
+    /// The `items.json` number.
+    pub number: u16,
+    /// The holder's wallet.
+    pub owner: Pubkey,
+}
+
+/// A mintable item carried out while the holder's purse could not pay its mint: nothing is
+/// minted, and the item is owed off chain until the purse is funded (C10).
+#[cfg(feature = "core-asset")]
+#[event]
+pub struct ItemOwed {
+    pub item: Pubkey,
+    pub character: Pubkey,
+    pub descent: u16,
+    pub place: u8,
+    pub number: u16,
+    pub owner: Pubkey,
+    /// What the purse must hold to pay one mint.
+    pub needed: u64,
+    /// What it held.
+    pub purse: u64,
+}

@@ -104,8 +104,18 @@ pub mod noonfall {
     }
 
     /// Writes a verified run's result (C11) and unlocks the character, alive or dead for ever.
-    pub fn record_descent(ctx: Context<RecordDescent>, record: DescentRecord) -> Result<()> {
+    /// With `core-asset`, mints each mintable item a living delver carried out, from its purse.
+    pub fn record_descent<'info>(
+        ctx: Context<'info, RecordDescent<'info>>,
+        record: DescentRecord,
+    ) -> Result<()> {
         instructions::record_descent::handle_record_descent(ctx, record)
+    }
+
+    /// Creates the Noonfall items collection, once (feature `core-asset`). The authority's alone.
+    #[cfg(feature = "core-asset")]
+    pub fn create_item_collection(ctx: Context<CreateItemCollection>) -> Result<()> {
+        instructions::create_item_collection::handle_create_item_collection(ctx)
     }
 
     /// Unlocks a character with nothing changed: the authority at once, anyone after 7,200 s.

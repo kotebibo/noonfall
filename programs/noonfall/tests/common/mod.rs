@@ -83,6 +83,16 @@ pub fn asset_pda(wallet: &Pubkey, index: u32) -> Pubkey {
 pub fn character_pda(asset: &Pubkey) -> Pubkey {
     pda(&[CHARACTER_SEED, asset.as_ref()])
 }
+/// An item asset: the finder's character asset, its descent number (from 1), the item's place.
+pub fn item_pda(asset: &Pubkey, descent: u16, place: u8) -> Pubkey {
+    pda(&[ITEM_SEED, asset.as_ref(), &descent.to_le_bytes(), &[place]])
+}
+pub fn purse_pda(wallet: &Pubkey) -> Pubkey {
+    pda(&[PURSE_SEED, wallet.as_ref()])
+}
+pub fn items_pda() -> Pubkey {
+    pda(&[ITEMS_SEED])
+}
 pub fn commitment(seed: &[u8; 32]) -> [u8; 32] {
     solana_sha256_hasher::hash(seed).to_bytes()
 }
@@ -752,20 +762,35 @@ impl World {
         self.begin_as(&authority, asset, None, descent_id)
     }
 
+    /// With `core-asset` the item accounts follow, and each item's asset address (the character's
+    /// next descent number, the item's place) is appended as a remaining account.
     pub fn record_ix(&self, signer: &Pubkey, asset: &Pubkey, record: DescentRecord, membership: Option<Pubkey>) -> Instruction {
-        let owner = self.character(asset).owner;
-        Instruction::new_with_bytes(
-            noonfall::id(),
-            &ix::RecordDescent { record }.data(),
-            noonfall::accounts::RecordDescent {
-                authority: *signer,
-                config: self.config,
-                character: character_pda(asset),
-                wallet_record: wallet_pda(&owner),
-                membership,
-            }
-            .to_account_metas(None),
-        )
+        let c = self.character(asset);
+        let owner = c.owner;
+        let items: Vec<Pubkey> = (0..record.items.len()).map(|place| item_pda(asset, c.descents + 1, place as u8)).collect();
+        #[allow(unused_mut)]
+        let mut accounts = noonfall::accounts::RecordDescent {
+            authority: *signer,
+            config: self.config,
+            character: character_pda(asset),
+            wallet_record: wallet_pda(&owner),
+            membership,
+            #[cfg(feature = "core-asset")]
+            owner,
+            #[cfg(feature = "core-asset")]
+            purse: purse_pda(&owner),
+            #[cfg(feature = "core-asset")]
+            items: items_pda(),
+            #[cfg(feature = "core-asset")]
+            core_program: mpl_core::ID,
+            #[cfg(feature = "core-asset")]
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None);
+        if cfg!(feature = "core-asset") {
+            accounts.extend(items.into_iter().map(|item| AccountMeta::new(item, false)));
+        }
+        Instruction { program_id: noonfall::id(), accounts, data: ix::RecordDescent { record }.data() }
     }
 
     pub fn record_as(&mut self, signer: &Keypair, asset: &Pubkey, record: DescentRecord) -> Sent {

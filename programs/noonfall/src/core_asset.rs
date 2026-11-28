@@ -8,11 +8,19 @@
 //! permanent transfer or burn delegate that would overrule the freeze. The program holds the
 //! freeze authority and has no instruction that thaws it: alive or dead, the asset stays in the
 //! wallet that rolled it, and a dead character's frozen asset is its epitaph.
+//!
+//! Item assets (T-037, C10) are the opposite: tradeable. `record_descent` mints each one a
+//! living delver carries out into the Noonfall items collection, unfrozen, with permanent
+//! freeze, burn and transfer delegates held by `Config` (so a later descent can lock an item and
+//! its record can settle it), a royalty to the treasury and its attributes.
 
 use anchor_lang::prelude::*;
 use mpl_core::{
-    instructions::{CreateV2CpiBuilder, UpdateV1CpiBuilder},
-    types::{DataState, PermanentFreezeDelegate, Plugin, PluginAuthority, PluginAuthorityPair},
+    instructions::{CreateCollectionV2CpiBuilder, CreateV2CpiBuilder, UpdateV1CpiBuilder},
+    types::{
+        Attribute, Attributes, Creator, DataState, PermanentBurnDelegate, PermanentFreezeDelegate,
+        PermanentTransferDelegate, Plugin, PluginAuthority, PluginAuthorityPair, Royalties, RuleSet,
+    },
 };
 
 use crate::constants::*;
@@ -69,5 +77,121 @@ pub fn rename_character_asset(accounts: &CoreAccounts, name: &str, config_seeds:
         .system_program(accounts.system_program)
         .new_name(name.to_string())
         .invoke_signed(&[config_seeds])?;
+    Ok(())
+}
+
+// ------------------------------------------------------------------------------------------------
+// Item assets (T-037)
+
+/// An item asset's `uri`: `ITEM_METADATA_BASE` + the item's address + `/metadata.json`.
+pub fn item_uri(item: &Pubkey) -> String {
+    let mut uri = String::with_capacity(ITEM_METADATA_BASE.len() + 44 + METADATA_FILE.len());
+    uri.push_str(ITEM_METADATA_BASE);
+    uri.push_str(&item.to_string());
+    uri.push_str(METADATA_FILE);
+    uri
+}
+
+/// `create_item_collection`: the one Noonfall items collection at its PDA, signed by that
+/// address, its update authority `Config`, paid by the authority.
+pub fn create_items_collection<'info>(
+    core_program: &AccountInfo<'info>,
+    collection: &AccountInfo<'info>,
+    config: &AccountInfo<'info>,
+    payer: &AccountInfo<'info>,
+    system_program: &AccountInfo<'info>,
+    collection_seeds: &[&[u8]],
+) -> Result<()> {
+    let mut uri = String::with_capacity(ITEM_METADATA_BASE.len() + ITEMS_COLLECTION_FILE.len());
+    uri.push_str(ITEM_METADATA_BASE);
+    uri.push_str(ITEMS_COLLECTION_FILE);
+    CreateCollectionV2CpiBuilder::new(core_program)
+        .collection(collection)
+        .update_authority(Some(config))
+        .payer(payer)
+        .system_program(system_program)
+        .name(ITEMS_COLLECTION_NAME.to_string())
+        .uri(uri)
+        .invoke_signed(&[collection_seeds])?;
+    Ok(())
+}
+
+/// The accounts an item mint needs.
+pub struct ItemAccounts<'a, 'info> {
+    pub core_program: &'a AccountInfo<'info>,
+    /// The items collection.
+    pub collection: &'a AccountInfo<'info>,
+    /// The `Config` PDA: the collection's update authority, and every permanent delegate's.
+    pub config: &'a AccountInfo<'info>,
+    /// The holder's wallet: the new asset's owner.
+    pub owner: &'a AccountInfo<'info>,
+    /// The holder's purse: pays the asset's rent and Core's fee.
+    pub purse: &'a AccountInfo<'info>,
+    pub system_program: &'a AccountInfo<'info>,
+}
+
+/// Where an item came from, written into its attributes.
+pub struct ItemOrigin {
+    pub character: Pubkey,
+    /// The finder's descent count after this record: the descent's number, from 1.
+    pub descent: u16,
+}
+
+/// What a purse must hold to pay one mint and keep its own rent-exempt minimum.
+pub fn item_mint_cost() -> Result<u64> {
+    let rent = Rent::get()?;
+    Ok(rent.minimum_balance(ITEM_ASSET_MAX_BYTES) + CORE_CREATE_FEE + rent.minimum_balance(0))
+}
+
+/// Mints one item asset at `asset` (its PDA, which signs), owned by the holder, in the items
+/// collection, unfrozen. `signers` are the asset's, the purse's and `Config`'s seeds.
+pub fn mint_item_asset<'info>(
+    accounts: &ItemAccounts<'_, 'info>,
+    asset: &AccountInfo<'info>,
+    item: &MintableItem,
+    origin: &ItemOrigin,
+    treasury: Pubkey,
+    signers: &[&[&[u8]]],
+) -> Result<()> {
+    let config = accounts.config.key();
+    let held_by_config = || Some(PluginAuthority::Address { address: config });
+    let attributes = vec![
+        Attribute { key: "number".to_string(), value: item.number.to_string() },
+        Attribute { key: "tier".to_string(), value: item.tier.to_string() },
+        Attribute { key: "wear".to_string(), value: "0".to_string() },
+        Attribute { key: "character".to_string(), value: origin.character.to_string() },
+        Attribute { key: "descent".to_string(), value: origin.descent.to_string() },
+    ];
+    CreateV2CpiBuilder::new(accounts.core_program)
+        .asset(asset)
+        .collection(Some(accounts.collection))
+        .authority(Some(accounts.config))
+        .payer(accounts.purse)
+        .owner(Some(accounts.owner))
+        .system_program(accounts.system_program)
+        .data_state(DataState::AccountState)
+        .name(item.name.to_string())
+        .uri(item_uri(&asset.key()))
+        .plugins(vec![
+            PluginAuthorityPair {
+                plugin: Plugin::PermanentFreezeDelegate(PermanentFreezeDelegate { frozen: false }),
+                authority: held_by_config(),
+            },
+            PluginAuthorityPair { plugin: Plugin::PermanentBurnDelegate(PermanentBurnDelegate {}), authority: held_by_config() },
+            PluginAuthorityPair {
+                plugin: Plugin::PermanentTransferDelegate(PermanentTransferDelegate {}),
+                authority: held_by_config(),
+            },
+            PluginAuthorityPair {
+                plugin: Plugin::Royalties(Royalties {
+                    basis_points: ITEM_ROYALTY_BPS,
+                    creators: vec![Creator { address: treasury, percentage: 100 }],
+                    rule_set: RuleSet::None,
+                }),
+                authority: held_by_config(),
+            },
+            PluginAuthorityPair { plugin: Plugin::Attributes(Attributes { attribute_list: attributes }), authority: held_by_config() },
+        ])
+        .invoke_signed(signers)?;
     Ok(())
 }

@@ -1152,7 +1152,8 @@
     {
       "name": "record_descent",
       "docs": [
-        "Writes a verified run's result (C11) and unlocks the character, alive or dead for ever."
+        "Writes a verified run's result (C11) and unlocks the character, alive or dead for ever.",
+        "With `core-asset`, mints each mintable item a living delver carried out, from its purse."
       ],
       "discriminator": [
         48,
@@ -2124,6 +2125,11 @@
       "code": 6055,
       "name": "WrongTreasury",
       "msg": "The rake goes only to the treasury named in Config"
+    },
+    {
+      "code": 6056,
+      "name": "InvalidItem",
+      "msg": "An item must be a mintable item carried out by a living delver, at most 8, each with its asset account in order"
     }
   ],
   "types": [
@@ -3015,7 +3021,9 @@
     {
       "name": "ItemOut",
       "docs": [
-        "An item asset carried out by this delver (C11); refused until item assets ship."
+        "A mintable item carried out by this delver (C11): `id` its `items.json` number, `asset` set",
+        "for an item asset carried in (refused: not yet) and `None` for a new find, which is minted",
+        "with `core-asset` (T-037) and refused without it."
       ],
       "type": {
         "kind": "struct",
