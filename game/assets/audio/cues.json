@@ -2,6 +2,7 @@
  "about": "What the client plays (python tools/audio/write_cues.py; read by scenes/world/cues.gd). voices: monster id -> creature set and pitch_scale (+-3% per instance on top); families: the set a monster with no row speaks with; bosses: sound prefix, fight theme and move -> sound; places: music and ambience by floor number, rift id and screen; fights: intensity 1 and 2 of each theme (one bar grid, crossfaded by playhead); events: every Sim.events type with its sound and visual twin.",
  "actives": {
   "heat_sight": "essence_orb_appear",
+  "hidden_hold": "essence_absorb",
   "pin": "pinning_shot",
   "raise_ghouls": "ghoul_alert",
   "snare_trap": "snare_trap_arm",
@@ -746,6 +747,12 @@
    "sound": null,
    "twin": null,
    "why": "a server fact the state refused: nothing happened"
+  },
+  "stash": {
+   "at": "slot",
+   "db": -8,
+   "sound": "essence_absorb",
+   "twin": "'stowed' or 'unpacked' over the delver"
   },
   "status": {
    "sound": null,
