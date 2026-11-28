@@ -88,6 +88,7 @@ var owner: int = -1              # a summoned monster's summoner (its entity id)
 var burrowed: bool = false       # a Shale Wyrm underground: unseen and undamageable
 var burrow_ticks: int = 0
 var mend_stop: int = 0           # Grave Mending is stopped until this tick (a holy hit)
+var sealed_ticks: int = 0        # №9311 Rimeseal Ring: only light and heavy attacks while above 0
 # a warden's pattern (warden.gd)
 var w_started: bool = false      # the fight clock has started
 var w_phase: int = 0
@@ -201,8 +202,23 @@ func attack() -> Dictionary:
 
 
 func next_attack() -> Dictionary:
+	var k := next_index()
+	return attacks()[k] if k >= 0 else {}
+
+
+## The index of the next attack in its pattern: a sealed monster passes over every attack but
+## light and heavy ones (Relic Catalogue №9311), and has none (-1) when nothing else is left.
+func next_index() -> int:
 	var list := attacks()
-	return list[pattern % list.size()] if not list.is_empty() else {}
+	if list.is_empty():
+		return -1
+	if sealed_ticks <= 0:
+		return pattern % list.size()
+	for step in list.size():
+		var k := (pattern + step) % list.size()
+		if ["light", "heavy"].has(String(list[k].get("hit", "light"))):
+			return k
+	return -1
 
 
 func in_table(slot: int) -> bool:
@@ -323,5 +339,6 @@ func write_state(w: StateWriter) -> void:
 	w.b(burrowed)
 	w.i(burrow_ticks)
 	w.i(mend_stop)
+	w.i(sealed_ticks)
 	w.b(minion)
 	w.b(respawned)

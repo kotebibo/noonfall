@@ -171,6 +171,14 @@ var pack: Array[Dictionary] = [] # carried stacks {id, count}, in the sheet's or
 var worn: Array[Dictionary] = [] # worn pieces {id, slot, pattern, tier} (Budget.worn_pieces)
 var gear_ticks: int = 0          # a gear change's channel left (150 standing still)
 var gear_piece: int = -1         # the sheet index of the piece going on
+# Reckoned relics (Relic Catalogue): an active relic sits on a button
+var relic_cd: Array[int] = [0, 0]    # each button's relic cooldown left
+var seal_window: int = 0         # №9311: the next landed hit within these ticks seals
+var brace_ticks: int = 0         # №8142: PR and MR +40, half speed, no roll
+var steady_relic_ticks: int = 0  # №2907: no knockback and no new statuses
+var quicken_ticks: int = 0       # №1648: essence cooldowns -30%; Lethargy when it ends
+var reprieve_spent: bool = false # the one reprieve of the descent, from all sources
+var cheat_charges: int = 0       # №7350's charges left (its wear)
 var buttons: Array[String] = ["", ""]   # the stacks on ITEM_1 and ITEM_2 (C9 button)
 var torch_lit: bool = false
 var torch_burning: bool = false  # a torch has been lit this run (it burns for the Bell)
@@ -227,6 +235,10 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 		worn_ids[String(piece["id"]) + ":" + String(piece["slot"])] = true
 	for it: Dictionary in s.get("items", []):
 		var id := String(it["id"])
+		if it.has("slot") and it.has("button"):
+			d.buttons[int(it["button"]) - 1] = id     # an active relic on its button (C9 M3)
+		if it.has("slot") and int(Content.relic(id).get("reprieve", 0)) == 1:
+			d.cheat_charges = int(it.get("wear", Content.relic(id).get("uses", 0)))
 		if it.has("slot") or ((id == String(cls.get("weapon", "")) and worn_ids.has(id + ":weapon")) or (id == "plain_clothes" and worn_ids.has(id + ":body"))):
 			continue
 		d.pack.append({"id": id, "count": int(it["count"])})
@@ -271,9 +283,20 @@ func recompute() -> void:
 			var code := String(row["code"])
 			if String(row.get("group", "")) == "body" and stats.has(code):
 				stats[code] = int(stats[code]) * int(curse.get("body_pct", 90)) / 100
+	# A relic's drawback (Relic Catalogue): its sub-stat terms while worn (№9311's fire resistance).
+	var codes := Content.stat_order()
+	for piece in worn:
+		var drawback: Dictionary = Content.relic(String(piece["id"])).get("drawback", {})
+		for code: String in drawback:
+			if codes.has(code):
+				stats[code] = int(stats.get(code, 0)) + int(drawback[code])
 	var agi := clampi(stat("AGI"), 0, AGI_CAP)
 	max_hp = BASE_HP + HP_PER_BON * maxi(0, stat("BON"))
 	max_stamina = BASE_STAMINA + STAMINA_PER_END * maxi(0, stat("END"))
+	for piece in worn:
+		var drawback: Dictionary = Content.relic(String(piece["id"])).get("drawback", {})
+		max_hp = max_hp * int(drawback.get("max_hp_pct", 100)) / 100          # №7350
+		max_stamina = maxi(1, max_stamina + int(drawback.get("max_stamina", 0)))   # №2907
 	max_soul = BASE_SOUL + maxi(0, stat("SOUL")) + level_soul(level)
 	speed = BASE_SPEED * (200 + agi) / 200
 	recovery = int(weapon.get("recovery", 10)) * (200 - agi) / 200
@@ -363,7 +386,27 @@ func has_killed(kind: String) -> bool:
 
 
 func stat(code: String) -> int:
-	return int(stats.get(code, 0))
+	var v := int(stats.get(code, 0))
+	if brace_ticks > 0 and (code == "PR" or code == "MR"):
+		# №8142 Bulwark Greaves: PR +40 and MR +40, each capped at 100.
+		var brace := relic_def("brace")
+		v = mini(int(brace.get("cap", 100)), v + int(brace.get(code.to_lower(), 0)))
+	return v
+
+
+## The worn relic whose effect is `effect` (relics.json), or {}.
+func relic_def(effect: String) -> Dictionary:
+	for piece in worn:
+		var r := Content.relic(String(piece["id"]))
+		if String(r.get("effect", "")) == effect:
+			return r
+	return {}
+
+
+## True while the delver holds an unspent reprieve (Reckoned Relics rule 7): a reprieve relic worn
+## with a charge left, and none spent this descent.
+func reprieve_ready() -> bool:
+	return not reprieve_spent and cheat_charges > 0 and not relic_def("cheat_death").is_empty()
 
 
 func alive() -> bool:
@@ -399,7 +442,10 @@ func spend_item(id: String) -> void:
 ## The radius this delver sees by (Light and Hunger): 96 px with a lit torch, 32 without, plus VIS
 ## to +48.
 func light_px() -> int:
-	return (TORCH_PX if torch_lit else UNLIT_PX) + clampi(stat("VIS"), 0, VIS_CAP)
+	if not torch_lit:
+		return UNLIT_PX + clampi(stat("VIS"), 0, VIS_CAP)
+	# №4471 Moth-Glass Lantern: the torch lights farther, counted with Vision inside the cap.
+	return TORCH_PX + clampi(stat("VIS") + int(relic_def("far_light").get("light", 0)), 0, VIS_CAP)
 
 
 ## Load (Equipment Tiers, Noonshards): everything carried, in grams rounded down to kilograms,
@@ -407,7 +453,8 @@ func light_px() -> int:
 func load_state() -> int:
 	# Everything carried: every piece of equipment on the sheet, worn or packed, at its pattern's
 	# weight; the pack's consumables and tools as many as are left; and the shards.
-	var grams := shard_grams
+	# №6120 Lodestone Charm: shards carried weigh 25% more.
+	var grams := shard_grams * int((relic_def("draw_in").get("drawback", {}) as Dictionary).get("shard_weight_pct", 100)) / 100
 	for it: Dictionary in sheet.get("items", []):
 		if not CARRIED_KINDS.has(String(Content.item(String(it["id"])).get("kind", ""))):
 			grams += Budget.piece_grams(it) * int(it.get("count", 1))
@@ -564,6 +611,14 @@ func write_state(w: StateWriter) -> void:
 	w.i(rummage_ticks)
 	w.i(gear_ticks)
 	w.i(gear_piece)
+	for cd in relic_cd:
+		w.i(cd)
+	w.i(seal_window)
+	w.i(brace_ticks)
+	w.i(steady_relic_ticks)
+	w.i(quicken_ticks)
+	w.b(reprieve_spent)
+	w.i(cheat_charges)
 	w.i(worn.size())
 	for piece in worn:
 		w.i(Content.code(String(piece["id"])))
@@ -592,6 +647,8 @@ func write_state(w: StateWriter) -> void:
 ## A status on this delver (Status Effects) from `base` ticks, by `by` (content id). Returns
 ## [the status that took hold, its ticks], or ["", 0].
 func afflict(status: String, base: int, by: String) -> Array:
+	if steady_relic_ticks > 0:
+		return ["", 0]               # №2907 Warder's Vambrace: no new status effects
 	return st.afflict(self, status, base, by, -1)
 
 
