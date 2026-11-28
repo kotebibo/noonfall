@@ -1552,5 +1552,81 @@
       "type": "blunt",
       "within": 24
     }
+  },
+  "mimic": {
+    "number": 22,
+    "name": "Mimic",
+    "grade": 7,
+    "family": "constructs",
+    "behaviour": "ambusher",
+    "archetype": "ambusher",
+    "rare": 1,
+    "hp": 160,
+    "speed": 48,
+    "aggro": 16,
+    "leash": 160,
+    "hold": 20,
+    "hide_in": "always",
+    "hide_after": 0,
+    "struck_stagger": 10,
+    "opening": {
+      "id": "snapping_lid",
+      "hit": "heavy",
+      "intent": 0,
+      "windup": 15,
+      "active": 3,
+      "recovery": 30,
+      "shape": "cone",
+      "range": 24,
+      "arc": 32,
+      "damage": 60,
+      "type": "piercing"
+    },
+    "attacks": [
+      {
+        "id": "bite",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "piercing"
+      },
+      {
+        "id": "bite",
+        "hit": "light",
+        "intent": 6,
+        "windup": 12,
+        "active": 2,
+        "recovery": 18,
+        "shape": "cone",
+        "range": 20,
+        "arc": 21,
+        "damage": 19,
+        "type": "piercing"
+      },
+      {
+        "id": "tongue",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 18,
+        "active": 3,
+        "recovery": 30,
+        "shape": "line",
+        "length": 64,
+        "width": 12,
+        "damage": 60,
+        "type": "piercing",
+        "pull": 32
+      }
+    ],
+    "pr": 0,
+    "mr": 0,
+    "radius": 7,
+    "traits": []
   }
 }

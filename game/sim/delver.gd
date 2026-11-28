@@ -179,6 +179,9 @@ var steady_relic_ticks: int = 0  # №2907: no knockback and no new statuses
 var quicken_ticks: int = 0       # №1648: essence cooldowns -30%; Lethargy when it ends
 var reprieve_spent: bool = false # the one reprieve of the descent, from all sources
 var cheat_charges: int = 0       # №7350's charges left (its wear)
+var open_chest: int = -1         # the chest being opened (its entity id), or -1
+var open_ticks: int = 0          # Interact held still on it so far
+var found_grams: int = 0         # the weight of the pieces picked up in this run
 var buttons: Array[String] = ["", ""]   # the stacks on ITEM_1 and ITEM_2 (C9 button)
 var torch_lit: bool = false
 var torch_burning: bool = false  # a torch has been lit this run (it burns for the Bell)
@@ -432,6 +435,15 @@ func held_count(id: String) -> int:
 
 
 ## Spends one of `id` from the pack; an emptied stack leaves its button empty-handed but named.
+## A good into the pack: onto its stack, or a new stack at the end.
+func add_item(id: String, n: int) -> void:
+	for it in pack:
+		if String(it["id"]) == id:
+			it["count"] = int(it["count"]) + n
+			return
+	pack.append({"id": id, "count": n})
+
+
 func spend_item(id: String) -> void:
 	for it in pack:
 		if String(it["id"]) == id:
@@ -454,7 +466,7 @@ func load_state() -> int:
 	# Everything carried: every piece of equipment on the sheet, worn or packed, at its pattern's
 	# weight; the pack's consumables and tools as many as are left; and the shards.
 	# №6120 Lodestone Charm: shards carried weigh 25% more.
-	var grams := shard_grams * int((relic_def("draw_in").get("drawback", {}) as Dictionary).get("shard_weight_pct", 100)) / 100
+	var grams := shard_grams * int((relic_def("draw_in").get("drawback", {}) as Dictionary).get("shard_weight_pct", 100)) / 100 + found_grams
 	for it: Dictionary in sheet.get("items", []):
 		if not CARRIED_KINDS.has(String(Content.item(String(it["id"])).get("kind", ""))):
 			grams += Budget.piece_grams(it) * int(it.get("count", 1))
@@ -619,6 +631,9 @@ func write_state(w: StateWriter) -> void:
 	w.i(quicken_ticks)
 	w.b(reprieve_spent)
 	w.i(cheat_charges)
+	w.i(open_chest)
+	w.i(open_ticks)
+	w.i(found_grams)
 	w.i(worn.size())
 	for piece in worn:
 		w.i(Content.code(String(piece["id"])))

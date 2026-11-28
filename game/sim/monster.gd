@@ -87,6 +87,7 @@ var dark_extra: int = 0          # ticks the dark rule added to the wind-up unde
 var owner: int = -1              # a summoned monster's summoner (its entity id), or -1
 var burrowed: bool = false       # a Shale Wyrm underground: unseen and undamageable
 var burrow_ticks: int = 0
+var chest: int = -1              # a Mimic's chest (its entity id), or -1
 var mend_stop: int = 0           # Grave Mending is stopped until this tick (a holy hit)
 var sealed_ticks: int = 0        # №9311 Rimeseal Ring: only light and heavy attacks while above 0
 # a warden's pattern (warden.gd)
@@ -338,6 +339,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(owner)
 	w.b(burrowed)
 	w.i(burrow_ticks)
+	w.i(chest)
 	w.i(mend_stop)
 	w.i(sealed_ticks)
 	w.b(minion)
