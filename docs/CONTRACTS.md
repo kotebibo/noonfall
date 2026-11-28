@@ -1550,7 +1550,7 @@ Each `delvers` entry gains:
 | `curses` | Its persistent stacks after the run: 0 if it held under 15 at the end, else 15 to 30; for the dead, the stacks at death |
 | `rifts` | Open rifts it entered in this run, in order of entry |
 | `contribution` | HP of damage dealt, of healing given and of damage blocked under Guard |
-| `idle` | It held the neutral record for 900 consecutive ticks while alive (Anti-bot and Anti-collusion) |
+| `idle` | It held the neutral record for 900 consecutive ticks while alive (Anti-bot and Anti-collusion). *Amended 2026-11-29 (lead, after nutsa's local validator rehearsal):* ticks inside a spoils window never count and the run of neutral ticks starts again after it, so a delver who stands by while the party loots after a kill is not idle (two Hoarfang clears were rejected this way, runs e739652c95b03206 and 23d4139f96ec86f7) |
 
 The result gains `bell`, `floor`, `opening`, `rifts`, `idle` and `ignoredStamps` (C1). A warden's three rolls are reported in the result's `rifts[].rolls`; the relic and the riftkey become items in M3 (C16), so `items` stays as in M1.
 
