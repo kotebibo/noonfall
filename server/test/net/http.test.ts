@@ -36,6 +36,12 @@ before(async () => {
   writeFileSync(join(webDir, "index.html"), "<!doctype html><title>Noonfall</title>");
   writeFileSync(join(webDir, "index.wasm"), WASM);
   writeFileSync(join(webDir, "index.wasm.gz"), gzipSync(WASM));
+  // The art packs and streams of tools/art/web_packs.py live in subfolders, each .gz beside its file.
+  mkdirSync(join(webDir, "packs"));
+  mkdirSync(join(webDir, "stream"));
+  writeFileSync(join(webDir, "packs", "fam_beasts.pck"), WASM);
+  writeFileSync(join(webDir, "packs", "fam_beasts.pck.gz"), gzipSync(WASM));
+  writeFileSync(join(webDir, "stream", "caves.ogg"), "OggS pretend music");
   base = await serve({ webDir, roomsPerMinute: 0 });
 });
 
@@ -178,6 +184,22 @@ test("the web build is served from its directory, gzipped when the browser accep
   assert.equal(await rawGet(base, "/../package.json"), 404);
   assert.equal(await rawGet(base, "/%2e%2e/%2e%2e/package.json"), 404);
   assert.equal(await rawGet(base, "/missing.js"), 404);
+});
+
+test("a pack in a subfolder is served gzipped from the .gz beside it, and a stream as audio/ogg", async () => {
+  const pack = await new Promise<{ encoding?: string; length: number }>((done, fail) => {
+    request(`${base}/packs/fam_beasts.pck`, { headers: { "accept-encoding": "gzip" } }, (res) => {
+      let length = 0;
+      res.on("data", (chunk: Buffer) => (length += chunk.length));
+      res.on("end", () => done({ encoding: res.headers["content-encoding"], length }));
+    })
+      .on("error", fail)
+      .end();
+  });
+  assert.deepEqual(pack, { encoding: "gzip", length: gzipSync(WASM).length });
+  const music = await fetch(`${base}/stream/caves.ogg`);
+  assert.equal(music.status, 200);
+  assert.equal(music.headers.get("content-type"), "audio/ogg");
 });
 
 function frames(ws: WebSocket) {
