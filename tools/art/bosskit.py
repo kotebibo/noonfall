@@ -44,21 +44,21 @@ MAT = {
     "steel": Mat([INK, DEEP, SLATE, STEEL, ICE], 3, lit=0.55, mid=0.02, hi=0.9),
     "dark": Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.55, mid=-0.05, hi=0.92),
     "blade": Mat([DEEP, SLATE, IRON, RIME, WHITE], 2, lit=0.45, mid=-0.05, hi=0.85),
-    "leather": Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.6, mid=0.05),
-    "bark": Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.6, mid=0.0),
-    "haft": Mat([MAROON, BARK, LEATHER, TAN], 1, lit=0.5, mid=-0.1),
-    "cloth_red": Mat([MAROON, BRICK, EMBER, FLAME], 1, lit=0.62, mid=0.02),
-    "wine": Mat([INK, MAROON, BRICK, EMBER], 1, lit=0.6, mid=0.0),
+    "leather": Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.6, mid=0.05, tex="hide"),
+    "bark": Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.6, mid=0.0, tex="bark"),
+    "haft": Mat([MAROON, BARK, LEATHER, TAN], 1, lit=0.5, mid=-0.1, tex="bark"),
+    "cloth_red": Mat([MAROON, BRICK, EMBER, FLAME], 1, lit=0.62, mid=0.02, tex="cloth"),
+    "wine": Mat([INK, MAROON, BRICK, EMBER], 1, lit=0.6, mid=0.0, tex="cloth"),
     "ivory": Mat([LEATHER, TAN, FAIR, WHITE], 2, lit=0.4, mid=-0.4),
     "bone": Mat([SLATE, IRON, RIME, WHITE], 2, lit=0.5, mid=-0.1, hi=0.9),
     "mouth": Mat([MAROON, MAROON, BRICK, EMBER], 1, lit=0.9, mid=-0.2),
-    "ice": Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.5, mid=0.0, hi=0.85),
-    "hair_dark": Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.6, mid=0.0),
+    "ice": Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.5, mid=0.0, hi=0.85, tex="ice"),
+    "hair_dark": Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.6, mid=0.0, tex="fur_fine"),
     "soul": Mat([DEEP, SOUL_DARK, SOUL_LIGHT, WHITE], 1, lit=0.55, mid=-0.1, hi=0.9),
-    "green": Mat([DEEP, PINE, GOBLIN, VENOM], 2, lit=0.62, mid=0.12),
+    "green": Mat([DEEP, PINE, GOBLIN, VENOM], 2, lit=0.62, mid=0.12, tex="hide"),
     "gold": Mat([BARK, LEATHER, TAN, FAIR, WHITE], 2, lit=0.5, mid=-0.05, hi=0.88),
     "copper": Mat([MAROON, BRICK, EMBER, FLAME, FAIR], 2, lit=0.5, mid=-0.05, hi=0.9),
-    "stone": Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.55, mid=0.0, hi=0.9),
+    "stone": Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.55, mid=0.0, hi=0.9, tex="stone"),
     "pale": Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.55, mid=0.0),
 }
 
@@ -397,6 +397,39 @@ class Fr:
             return
         x, y = self.xy(q)
         self.r.dot(colour, x, y, self.z(q) + bias if z is None else z)
+
+    def eye(self, colour, q, bias=0.0, n=None, th=0.0, centre=None, brow=INK, angry=True, glint=WHITE, z=None):
+        """An eye. At render scale 1 it is the one pixel it always was; drawn at K > 1 it is a 2 x 2 eye in
+        a socket of Ink under a brow that slants down to the nose (angry) or lies flat, with a 1 px glint on
+        its upper inner corner. `centre` (the head) tells the inner side from the outer."""
+        if n is not None and not self.sees(n, th):
+            return
+        zz = self.z(q) + bias if z is None else z
+        x, y = self.xy(q)
+        if self.r.k <= 1.0:
+            self.r.dot(colour, x, y, zz)
+            return
+        side = 0
+        if centre is not None:
+            cx = self.xy(centre)[0]
+            side = -1 if x < cx - 0.4 else (1 if x > cx + 0.4 else 0)  # -1: the viewer's left eye
+        ix = 1 if side <= 0 else 0  # the inner column of the 2 x 2 block
+        ox = 0 if side <= 0 else 1
+        if side == 1:
+            ix, ox = 0, 1
+        offs_socket = [(-1, 2), (0, 2), (1, 2), (2, 2)]
+        if side:
+            offs_socket += [((-1 if side < 0 else 2), 0), ((-1 if side < 0 else 2), 1)]
+        self.r.pix(INK, x, y, zz - 0.002, [(dx - 1, dy - 1) for dx, dy in offs_socket])
+        if brow is not None:
+            if angry and side:
+                bro = [((-1 if side < 0 else 2), -2), (ox, -2), (ix, -1), ((2 if side < 0 else -1), -1)]
+            else:
+                bro = [(-1, -1), (0, -1), (1, -1), (2, -1)]
+            self.r.pix(brow, x, y, zz - 0.001, [(dx - 1, dy - 1) for dx, dy in bro])
+        self.r.pix(colour, x, y, zz, [(-1, -1), (0, -1), (-1, 0), (0, 0)])
+        if glint is not None and glint != colour:
+            self.r.pix(glint, x, y, zz + 0.001, [(ix - 1, -1)])
 
     def line(self, colour, a, b, bias=0.0, n=None, th=0.0, z=None):
         if n is not None and not self.sees(n, th):

@@ -75,8 +75,10 @@ class Warden(Boss):
 
 
 # ================================================================ The Orc Warchief
-SKIN_O = Mat([DEEP, PINE, GOBLIN, VENOM], 2, lit=0.74, mid=0.16)
-SKIN_O_D = Mat([DEEP, PINE, GOBLIN, VENOM], 1, lit=0.8, mid=0.0)
+SKIN_O = Mat([DEEP, PINE, GOBLIN, VENOM], 2, lit=0.74, mid=0.16, tex="hide")
+SKIN_O_D = Mat([DEEP, PINE, GOBLIN, VENOM], 1, lit=0.8, mid=0.0, tex="hide")
+TROUSERS = MAT["bark"].textured("cloth")
+MANTLE = MAT["leather"].textured("fur")
 
 
 class OrcWarchief(Warden):
@@ -101,7 +103,7 @@ class OrcWarchief(Warden):
         ph = P.get("ph", 0.0)
         # legs: dark trousers, iron-shod boots
         for side in ("r", "l"):
-            F.leg(side, "bark", boot="dark")
+            F.leg(side, TROUSERS, boot="dark")
         # torso: a barrel chest over a heavy gut
         F.ell(SKIN_O, F.pp((0, 1.0, 0)), F.axes("p", 7.6, 5.0, 6.4), B_TORSO - 0.2)
         F.ell(SKIN_O, F.tp((0, 6.4, 1.8)), F.axes("t", 9.4, 6.6, 8.8), B_TORSO - 0.1)
@@ -135,7 +137,7 @@ class OrcWarchief(Warden):
             F.cap("leather", lerp3(el, ha, 0.3), lerp3(el, ha, 0.8), sp.r_elbow * 1.06, sp.r_wrist * 1.1,
                   B_ARM + 0.05, grp=g)
         # a fur mantle on the shoulders and the spiked pauldrons
-        F.shag("leather", F.tp((0, 17.6, -3.6)), F.axes("t", 9.0, 2.6, 3.4), B_TORSO + 0.4, tufts=8, depth=0.22,
+        F.shag(MANTLE, F.tp((0, 17.6, -3.6)), F.axes("t", 9.0, 2.6, 3.4), B_TORSO + 0.4, tufts=8, depth=0.22,
                a0=0.3, a1=2.84, phase=ph)
         for side, sx in (("r", 1), ("l", -1)):
             c = add(sk["sh_" + side], F.tn((sx * 2.0, 0.8, -1.0)))
@@ -164,7 +166,7 @@ class OrcWarchief(Warden):
             for sx in (-1, 1):
                 e = F.hp((sx * 2.0, 0.6, 4.8))
                 col = {"open": FLAME, "daze": TAN}.get(eyes, PINE)
-                F.dot(col, e, B_HEAD + 0.3, n=nf, th=-0.25)
+                F.eye(col, e, B_HEAD + 0.3, n=nf, th=-0.25, centre=F.hp((0, 0.6, 4.8)), brow=DEEP)
             F.dot(PINE, F.hp((0, -0.8, 5.2)), B_HEAD + 0.3, n=nf)  # nose
         for sx in (-1, 1):  # tusks over the upper lip
             F.blade("ivory", F.hp((sx * 2.6, -3.0 - jaw * 1.6, 4.0)), F.hn((sx * 0.25, 1.0, 0.3)), 4.6, 1.1,
@@ -350,11 +352,11 @@ class OrcWarchief(Warden):
 
 
 # ================================================================ Grusk the Unthawed
-SKIN_T = Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.68, mid=0.14)
+SKIN_T = Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.68, mid=0.14, tex="hide")
 SKIN_T_L = Mat([BARK, LEATHER, TAN, FAIR], 1, lit=0.6, mid=0.0)
-MOSS = Mat([INK, PINE, GOBLIN, VENOM], 1, lit=0.72, mid=0.0)
-FURLOIN = Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.7, mid=0.1)
-ICE_T = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.62, mid=0.08, hi=0.93)
+MOSS = Mat([INK, PINE, GOBLIN, VENOM], 1, lit=0.72, mid=0.0, tex="fur_fine")
+FURLOIN = Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.7, mid=0.1, tex="fur")
+ICE_T = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.62, mid=0.08, hi=0.93, tex="ice")
 PUFF = Mat([ICE, RIME, WHITE], 1, lit=0.4, mid=-0.4)
 
 
@@ -456,7 +458,8 @@ class Grusk(Warden):
             F.blade(SKIN_T, F.hp((sx * 5.0, 0.0, 0.0)), F.hn((sx * 1.0, -0.3, -0.5)), 3.4, 1.4, B_HEAD - 0.05)
         col = {"open": RIME, "daze": STEEL}.get(eyes, BARK)
         for sx in (-1, 1):
-            F.dot(col, F.hp((sx * 2.4, 0.8, 4.8)), B_HEAD + 0.3, n=nf, th=-0.2)
+            F.eye(col, F.hp((sx * 2.4, 0.8, 4.8)), B_HEAD + 0.3, n=nf, th=-0.2, centre=F.hp((0, 0.8, 4.8)), brow=MAROON,
+                  glint=WHITE if eyes == "open" else None)
         F.shag(MOSS, F.hp((0.6, 3.4, -2.4)), F.axes("h", 3.2, 1.9, 3.2), B_HEAD + 0.05, tufts=5, depth=0.35,
                a0=3.3, a1=6.1)
         F.ell(ICE_T, F.hp((-4.0, 1.6, -0.6)), F.axes("h", 2.4, 3.2, 3.4), B_HEAD + 0.1)  # ice on his left temple
@@ -654,7 +657,7 @@ def greathelm(F: Fr, metal, eye=SOUL_LIGHT, plume=None, ph=0.0, crest=True):
         F.line(INK, F.hp((-3.6, 0.8, 4.6)), F.hp((3.6, 0.8, 4.6)), B_HEAD + 0.2, n=nf, th=-0.3)
         F.line(INK, F.hp((0, 0.8, 5.0)), F.hp((0, -3.6, 5.2)), B_HEAD + 0.2, n=nf, th=-0.3)
         for sx in (-1, 1):
-            F.dot(eye, F.hp((sx * 1.8, 0.8, 4.9)), B_HEAD + 0.3, n=nf, th=-0.3)
+            F.eye(eye, F.hp((sx * 1.8, 0.8, 4.9)), B_HEAD + 0.3, n=nf, th=-0.3, brow=None)
         for k in range(3):
             F.dot(SLATE, F.hp((2.2, -1.6 - k * 1.1, 4.6)), B_HEAD + 0.25, n=nf, th=-0.2)  # breaths
     F.ell(metal, F.hp((0, 4.6, 0)), F.axes("h", 4.0, 1.0, 4.1), B_HEAD + 0.1)  # the flat crown
@@ -699,12 +702,12 @@ def plate_body(F: Fr, metal, under, cloth=None, ph=0.0, pauldron=5.0, gut=0.0):
 
 
 # ================================================================ The Last Vigil
-PALE = Mat([DEEP, SLATE, IRON, RIME, WHITE], 2, lit=0.72, mid=0.18, hi=0.96)
-MAIL = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.75, mid=0.0)
-VIOLET = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT], 2, lit=0.72, mid=0.08)
-SHROUD = Mat([INK, DEEP, SLATE, STEEL], 2, lit=0.66, mid=0.1)
+PALE = Mat([DEEP, SLATE, IRON, RIME, WHITE], 2, lit=0.72, mid=0.18, hi=0.96, tex="plate")
+MAIL = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.75, mid=0.0, tex="scale")
+VIOLET = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT], 2, lit=0.72, mid=0.08, tex="cloth")
+SHROUD = Mat([INK, DEEP, SLATE, STEEL], 2, lit=0.66, mid=0.1, tex="cloth")
 WAX = Mat([TAN, FAIR, RIME, WHITE], 2, lit=0.5, mid=-0.1)
-GRAVE = Mat([DEEP, SLATE, STEEL, ICE, WHITE], 2, lit=0.45, mid=-0.1, hi=0.92)
+GRAVE = Mat([DEEP, SLATE, STEEL, ICE, WHITE], 2, lit=0.45, mid=-0.1, hi=0.92, tex="stone")
 
 
 class LastVigil(Warden):
@@ -880,7 +883,7 @@ def sp_hip(b):
 # ================================================================ The Likeness
 GOLD = Mat([BARK, LEATHER, TAN, FAIR, WHITE], 2, lit=0.6, mid=0.05, hi=0.9)
 GOLD_D = Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.7, mid=0.1)
-MIRROR = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.35, mid=-0.25, hi=0.75)
+MIRROR = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.35, mid=-0.25, hi=0.75, tex="ice")
 
 
 def dissolve(img: np.ndarray, t: float) -> np.ndarray:
@@ -1104,8 +1107,8 @@ class Likeness(Warden):
 
 
 # ================================================================ Ser Halrec the Forsworn
-BLACKPLATE = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.66, mid=0.12, hi=0.95)
-WINE = Mat([INK, MAROON, BRICK, EMBER], 2, lit=0.72, mid=0.1)
+BLACKPLATE = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.66, mid=0.12, hi=0.95, tex="plate")
+WINE = Mat([INK, MAROON, BRICK, EMBER], 2, lit=0.72, mid=0.1, tex="cloth")
 CHAIN_C = IRON
 
 
@@ -1271,8 +1274,8 @@ class Halrec(Warden):
 
 # ================================================================ Duke Veyran
 PALLOR = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.7, mid=0.1)
-DOUBLET = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.72, mid=0.0)
-CAPE_OUT = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.75, mid=0.05)
+DOUBLET = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.72, mid=0.0, tex="cloth")
+CAPE_OUT = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.75, mid=0.05, tex="cloth")
 HEART = Mat([MAROON, BRICK, EMBER, FAIR], 1, lit=0.45, mid=-0.2)
 MIST = Mat([DEEP, MAROON, BRICK, EMBER], 2, lit=0.55, mid=-0.1)
 
@@ -1364,7 +1367,7 @@ class Veyran(Warden):
         eyes = P.get("eyes", "open")
         col = {"open": EMBER, "daze": BRICK}.get(eyes, SLATE)
         for sx in (-1, 1):
-            F.dot(col, F.hp((sx * 1.6, 0.4, 3.9)), B_HEAD + 0.3, n=nf, th=-0.2)
+            F.eye(col, F.hp((sx * 1.6, 0.4, 3.9)), B_HEAD + 0.3, n=nf, th=-0.2, centre=F.hp((0, 0.4, 3.9)), brow=DEEP)
         if jaw > 0.05:
             F.ell("mouth", F.hp((0, -2.4, 3.6)), F.axes("h", 1.8, 0.5 + jaw * 1.2, 1.0), B_HEAD + 0.2)
             for sx in (-1, 1):
@@ -1489,8 +1492,8 @@ class Veyran(Warden):
 
 
 # ================================================================ Ferrun the Rivet Saint
-CAST = Mat([INK, DEEP, SLATE, IRON, RIME], 3, lit=0.72, mid=0.12, deep=-0.35)
-CAST_D = Mat([INK, DEEP, SLATE, IRON], 2, lit=0.75, mid=0.12)
+CAST = Mat([INK, DEEP, SLATE, IRON, RIME], 3, lit=0.72, mid=0.12, deep=-0.35, tex="plate")
+CAST_D = Mat([INK, DEEP, SLATE, IRON], 2, lit=0.75, mid=0.12, tex="hide")
 FORGE = Mat([MAROON, BRICK, EMBER, FLAME], 2, lit=0.4, mid=-0.3)
 
 
@@ -1683,11 +1686,11 @@ class Ferrun(Warden):
 
 # ================================================================ The Foreman
 SKIN_G = Mat([BARK, LEATHER, TAN, FAIR], 2, lit=0.7, mid=0.12)
-BEARD = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.66, mid=0.05)
+BEARD = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.66, mid=0.05, tex="fur_fine")
 COPPER = Mat([MAROON, BRICK, EMBER, FLAME, FAIR], 2, lit=0.6, mid=0.05, hi=0.92)
 VERDI = Mat([PINE, GOBLIN, VENOM], 1, lit=0.6, mid=0.0)
-APRON = Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.7, mid=0.1)
-SHIRT = Mat([INK, DEEP, SLATE, STEEL], 2, lit=0.7, mid=0.12)
+APRON = Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.7, mid=0.1, tex="hide")
+SHIRT = Mat([INK, DEEP, SLATE, STEEL], 2, lit=0.7, mid=0.12, tex="cloth")
 GAS = Mat([INK, DEEP, PINE, GOBLIN], 2, lit=0.6, mid=0.0)
 
 
@@ -1774,7 +1777,8 @@ class Foreman(Warden):
         for sx in (-1, 1):
             F.blade(SKIN_G, F.hp((sx * 5.4, 0.4, -0.6)), F.hn((sx * 1.0, 0.7, -0.4)), 3.6, 1.4, B_HEAD - 0.05)
             F.ell(BEARD, F.hp((sx * 2.4, 2.2, 4.6)), F.axes("h", 1.8, 0.8, 1.0), B_HEAD + 0.2)  # bushy brows
-            F.dot(INK, F.hp((sx * 2.2, 1.1, 5.0)), B_HEAD + 0.3, n=nf, th=-0.2)
+            F.eye(INK, F.hp((sx * 2.2, 1.1, 5.0)), B_HEAD + 0.3, n=nf, th=-0.2, centre=F.hp((0, 1.1, 5.0)), brow=None,
+                  glint=RIME)
         # copper helmet with verdigris and a dead lamp
         F.ell(COPPER, F.hp((0, 2.6, -0.4)), F.axes("h", 6.2, 4.2, 6.2), B_HEAD + 0.25)
         F.ell(COPPER, F.hp((0, 1.0, 0.0)), F.axes("h", 7.4, 1.0, 7.2), B_HEAD + 0.22)
@@ -1886,9 +1890,9 @@ class Foreman(Warden):
 
 
 # ================================================================ Hael the Mazewright
-GRANITE = Mat([INK, DEEP, SLATE, STEEL, ICE], 3, lit=0.74, mid=0.14, deep=-0.4)
-HOOD = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.72, mid=0.0)
-ROBE = Mat([INK, BARK, LEATHER, TAN], 1, lit=0.7, mid=0.0)
+GRANITE = Mat([INK, DEEP, SLATE, STEEL, ICE], 3, lit=0.74, mid=0.14, deep=-0.4, tex="stone")
+HOOD = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.72, mid=0.0, tex="cloth")
+ROBE = Mat([INK, BARK, LEATHER, TAN], 1, lit=0.7, mid=0.0, tex="cloth")
 
 
 def mallet(F: Fr, grip, d, L=15.0, bias=B_WEAP):
@@ -2058,8 +2062,8 @@ class Hael(Warden):
 
 
 # ================================================================ Ocul the Seven-Eyed
-FLESH = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT, RIME], 2, lit=0.72, mid=0.12, hi=0.97)
-FLESH_D = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT], 1, lit=0.75, mid=0.0)
+FLESH = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT, RIME], 2, lit=0.72, mid=0.12, hi=0.97, tex="hide")
+FLESH_D = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT], 1, lit=0.75, mid=0.0, tex="hide")
 SCLERA = Mat([STEEL, RIME, WHITE], 1, lit=0.4, mid=-0.3)
 EYES = {  # name: (direction on the body, iris colour)
     "brow": ((0.0, 0.92, 0.38), BRICK),

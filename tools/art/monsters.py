@@ -189,7 +189,7 @@ class Rig:
         m = M[mat] if isinstance(mat, str) else mat
         kind = m.tex if tex is None else tex
         if kind and self.k > 1.0 and uv is not None:
-            lvl = texture(kind, uv[0] * self.k, uv[1] * self.k, mask, lvl, m.base, len(m.ramp))
+            lvl = texture(kind, uv[0] * self.k, uv[1] * self.k, mask, lvl, m.base, len(m.ramp), uv[2] if len(uv) > 2 else "ell")
         self.prims.append(Prim(mask, lvl + bias, m, z, cast, sep, grp if grp is not None else len(self.prims), recv))
 
     def _dome(self, mat, nx, ny, nz, turn=True):
@@ -268,7 +268,7 @@ class Rig:
         uv = None
         if self.k > 1.0:
             L = math.sqrt(l2)
-            uv = (((self.X - x0) * -dy + (self.Y - y0) * dx) / L, ((self.X - x0) * dx + (self.Y - y0) * dy) / L)
+            uv = (((self.X - x0) * -dy + (self.Y - y0) * dx) / L, ((self.X - x0) * dx + (self.Y - y0) * dy) / L, "cap")
         self._add(mask, self._dome(mat, ex / r, ey / r, nz), mat, z, uv=uv, **kw)
 
     def limb(self, mat, pts, radii, z, **kw):
@@ -301,7 +301,10 @@ class Rig:
                 gy, gx = np.gradient(hgt)
                 gx, gy = gx * self.k, gy * self.k
             lvl = self._dome(mat, -gx * 1.6, -gy * 1.6, np.full(mask.shape, 0.55), turn=False)
-        self._add(mask, lvl, mat, z, **kw)
+        uv = None
+        if self.k > 1.0:  # a polygon's texture hangs from its own top-left corner
+            uv = (self.X - min(p[0] for p in pts), self.Y - min(p[1] for p in pts), "poly")
+        self._add(mask, lvl, mat, z, uv=uv, **kw)
 
     def blade(self, mat, pts, base, n, width, z, **kw):
         """A flat sliver (blade, spike, shard) banded across its width by the light."""
@@ -336,6 +339,14 @@ class Rig:
         for yy in range(y0, y0 + n):
             for xx in range(x0, x0 + n):
                 self.decals.append((xx, yy, colour, z, force))
+
+    def pix(self, colour, x, y, z, offs, force=False):
+        """Output pixels at integer offsets (dx, dy) from the output pixel holding the posed point (x, y):
+        the fine marks of a feature drawn at k > 1 (a socket, a brow, a glint)."""
+        tx, ty = self.tf(x, y)
+        X, Y = int(math.floor(tx * self.k)), int(math.floor(ty * self.k))
+        for dx, dy in offs:
+            self.decals.append((X + dx, Y + dy, colour, z, force))
 
     def line(self, colour, x0, y0, x1, y1, z, force=False):
         tx0, ty0 = self.tf(x0, y0)
@@ -420,7 +431,7 @@ def _h(a, b, salt=0):
     return ((x ^ (x >> 16)) & 0xFFFF) / 65536.0
 
 
-def texture(kind, U, V, mask, lvl, base, nlev):
+def texture(kind, U, V, mask, lvl, base, nlev, prim="ell"):
     """Surface detail in a part's own coordinates (U across, V along, in output pixels), so it moves
     with the part from frame to frame. Returns the part's levels with the texture marked in: a strand,
     crack or fold is one ramp step darker; a glint one lighter. Only where the part is drawn."""
@@ -506,6 +517,11 @@ def texture(kind, U, V, mask, lvl, base, nlev):
             seg = np.floor((V + hc * 7) / 7)
             dark = (xin == fx) & (_h(col, seg.astype(np.int64), 14) < 0.7) & ((V + hc * 7) - seg * 7 < 5.5)
             dark &= L >= base - 1
+    elif kind == "plate":  # articulated plate: lames across a limb, a lit lip under each seam
+        if prim == "cap":
+            ph = np.mod(Vi, 6)
+            dark = (ph == 0) & (L >= base - 1)
+            light = (ph == 1) & (L >= base)
     elif kind == "feather":
         row = np.floor_divide(Vi, 5)
         sh = (row % 2) * 4
