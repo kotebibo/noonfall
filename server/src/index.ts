@@ -8,9 +8,10 @@ import { gunzipSync } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 import { handlePoolRequest } from "./chain/hooks.ts";
 import { config } from "./config.ts";
-import { City } from "./city/city.ts";
+import { City, setCity, unsetCity } from "./city/city.ts";
 import { isCityPath } from "./city/http.ts";
 import { Ledger } from "./city/ledger.ts";
+import { installShops } from "./city/shops.ts";
 import { backup, ship } from "./db/backup.ts";
 import { openDatabase, type Database } from "./db/db.ts";
 import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
@@ -185,9 +186,11 @@ export function createApp(options: AppOptions = {}): App {
   const ledger = new Ledger(db, wall);
   // The city's services, writing through the ledger (C14, C15 to C19).
   const city = new City({ db, ledger, wall, readBody });
+  installShops(city);
+  setCity(city);
   // The pools' anti-bot checks and flags (T-064).
   const flags = new Flags(db);
-  const verifier = new VerifyQueue(store, { chain: chainQueue, bells: config.seedSecret ? bells : undefined, ledger, flags, resim: options.resim ?? pool?.resim });
+  const verifier = new VerifyQueue(store, { chain: chainQueue, bells: config.seedSecret ? bells : undefined, ledger, flags, settle: (run) => city.settleRun(run), resim: options.resim ?? pool?.resim });
   // Any run left `pending` from a previous process is voided (with its outbox set) so the
   // chain queue's `resume()` picks it up through `pendingChainOutbox` below, unless its log was
   // closed and only its re-run was waiting. A crash in that very gap is covered by the same
@@ -471,6 +474,7 @@ export function createApp(options: AppOptions = {}): App {
       // Work already under way finishes before the database closes under it.
       await Promise.allSettled([verifier.close(), chainQueue.drain(), bellSweeping]);
       await pool?.close();
+      unsetCity(city);
       db.close();
     },
   };

@@ -29,6 +29,7 @@ import type { VerifiedRun, VoidRun } from "./descent.ts";
 import { checkAttemptBound, checkLiveSpan, type DecodedLog, type LiveSpan, type RiftBound } from "./attempt.ts";
 import { closeTick } from "./bell.ts";
 import type { BellBook } from "./bells.ts";
+import type { ItemActions, SettleRun } from "../city/city.ts";
 import type { Ledger } from "../city/ledger.ts";
 import { belowFloor, rowsOf, sharedRows, SHARED_ROWS, type Flags } from "./flags.ts";
 import { riftByNumber } from "./content.ts";
@@ -188,6 +189,12 @@ export interface VerifyOptions {
   ledger?: Ledger;
   /** The anti-bot checks of staked runs and the reaction histograms (T-064). */
   flags?: Flags;
+  /**
+   * The city's settlement at the verdict (C5 M3 `settleRun`): the ledger's drop and board, the
+   * pack, the registry, the Tithe and the deaths. It returns the item actions onRunVerified
+   * writes. Without it only the drop is credited (T-063).
+   */
+  settle?: (run: SettleRun) => ItemActions;
 }
 
 /** The Bell seed of a Bell descent, from the server's secret (C12), as 64 hex; undefined for a rift run. */
@@ -346,10 +353,16 @@ export async function verifyRun(finished: FinishedRun, store: RunStore, options:
     };
     outbox = { kind: "verified", run: verifiedRun };
   }
-  // The shards each living delver carried out are banked before the verdict is stored (C14
-  // rule 4, T-063): keyed by run and asset, so a verdict written again credits nothing more,
-  // and a failure here leaves the verify job queued, to be judged again.
-  if (!finished.practice) options.ledger?.creditDrops(finished.id, delvers);
+  // The city settles the verdict before it is stored (C5 M3, C14 rule 4): the shards each living
+  // delver carried out are banked, its board paid and its goods returned, keyed by run, so a
+  // verdict written again settles nothing more, and a failure here leaves the verify job queued,
+  // to be judged again. Its item actions ride on the outbox to onRunVerified (C16).
+  if (!finished.practice) {
+    if (options.settle) {
+      const actions = options.settle({ runId: finished.id, status, bell: finished.bell ?? 0, rift: finished.rift, poolId: finished.poolId, players: finished.players, sheets: finished.sheets, delvers, items });
+      if (outbox && Object.keys(actions).length) outbox.run.actions = actions;
+    } else options.ledger?.creditDrops(finished.id, delvers);
+  }
   // The terminal verdict and its outbox are written in one atomic update: a crash before the
   // next `queue.submit` leaves the record settled WITH an outstanding job the queue picks up
   // on the next startup via `pendingChainOutbox`.

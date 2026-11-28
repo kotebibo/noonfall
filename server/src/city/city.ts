@@ -4,11 +4,17 @@
 // services together and answers the city's routes, which index.ts hands it (C5 as amended for M3).
 
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Database } from "../db/db.ts";
-import { CityError } from "./errors.ts";
-import { replayed, reply, replyError, remember } from "./http.ts";
+import { transaction, type Database } from "../db/db.ts";
+import type { Sheet } from "../net/sheets.ts";
+import type { SheetItem } from "./audit.ts";
+import { CityError, refuse } from "./errors.ts";
+import { cityHooks, type CityCharacter } from "./hooks.ts";
+import { actor, replayed, reply, replyError, remember, type ActOptions, type Actor } from "./http.ts";
 import { Ledger, shardsView, WEEK_BELLS } from "./ledger.ts";
-import { LEVER_ORDER, LEVERS_PULLED } from "./prices.ts";
+import { sheetItems } from "./loadout.ts";
+import { LEVER_ORDER, LEVERS_PULLED, modified, priceAt } from "./prices.ts";
+import { Registry, rowView } from "./registry.ts";
+import { CityStore, keyOf, type CityRow } from "./state.ts";
 
 export interface CityOptions {
   db: Database;
@@ -27,22 +33,63 @@ export interface Reply {
 
 export type Handler = (req: IncomingMessage, url: URL, parts: string[]) => Promise<Reply | undefined>;
 
+/** What settleRun receives from the verifier: a judged run that is not practice (C15 "at the verdict"). */
+export interface SettleRun {
+  runId: string;
+  status: "verified" | "rejected";
+  bell: number;
+  rift: number;
+  poolId?: string;
+  players: { slot: number; character: string; wallet: string }[];
+  sheets: Sheet[];
+  delvers?: unknown[];
+  items?: unknown[];
+}
+
+/** One delver's C11 entry as the city reads it. */
+export interface DelverOut {
+  slot: number;
+  asset: string;
+  alive: boolean;
+  shards?: number;
+  goods?: { id: string; count: number }[];
+  death?: { tick: number; cause: string } | null;
+}
+
+/** The item actions settleRun hands to onRunVerified, by character asset (C11, C16; T-093). */
+export type ItemActions = Record<string, unknown[]>;
+
+/** One step of the settlement, run in order inside the settlement's transaction. */
+export type Settler = (run: SettleRun, delvers: DelverOut[], actions: ItemActions) => void;
+
+/** A part of the city state another service adds (heir, finds, inheritance, the Tithe). */
+export type StatePart = (row: CityRow) => Record<string, unknown>;
+
 export class City {
   db: Database;
   ledger: Ledger;
+  store: CityStore;
+  registry: Registry;
   wall: () => number;
   readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>;
   /** Route handlers, tried in order; each answers undefined for a path that is not its own. */
   #handlers: Handler[] = [];
   /** Requests under way, by key: a duplicate sent before the first finishes waits for its answer. */
   #inflight = new Map<string, Promise<Reply>>();
+  #settlers: Settler[] = [];
+  #parts: StatePart[] = [];
+  /** A kind's last 20 sales and the board's lowest asks, for the Assay House's search (C15, C17); the market sets it. */
+  searchOf: (id: string) => { sales: unknown[]; asks: unknown[] } = () => ({ sales: [], asks: [] });
 
   constructor(options: CityOptions) {
     this.db = options.db;
     this.ledger = options.ledger;
     this.wall = options.wall ?? Date.now;
     this.readBody = options.readBody;
+    this.store = new CityStore(this.db, this.wall);
+    this.registry = new Registry(this.db, this.wall);
     this.route(async (req, url, parts) => this.#ledgerRoutes(req, url, parts));
+    this.settler((run, delvers) => this.#settleShards(run, delvers));
   }
 
   /** The current Bell. */
@@ -53,6 +100,16 @@ export class City {
   /** Adds a route handler (each service registers its own). */
   route(handler: Handler): void {
     this.#handlers.push(handler);
+  }
+
+  /** Adds a step to the settlement at the verdict (in the order of C15: drop, board, goods, items, the Tithe, deaths). */
+  settler(step: Settler): void {
+    this.#settlers.push(step);
+  }
+
+  /** Adds a part to the city state. */
+  part(fn: StatePart): void {
+    this.#parts.push(fn);
   }
 
   /** Answers a city path; false when no service owns it. */
@@ -81,13 +138,46 @@ export class City {
     }
   }
 
+  /** The character's row, made on first sight from its C5 view; undefined before its class. */
+  async row(asset: string): Promise<CityRow | undefined> {
+    const existing = this.store.get(asset);
+    if (existing) return existing;
+    const character = await cityHooks().character(asset);
+    if (!character || !character.class) return undefined;
+    return transaction(this.db, () => this.store.ensure(character));
+  }
+
+  /** The common checks of a POST (C15), with the body read. */
+  async actor(req: IncomingMessage, asset: string, options: ActOptions = {}): Promise<{ a: Actor; body: Record<string, unknown> }> {
+    const body = await this.readBody(req);
+    const a = await actor(req, asset, body, options);
+    return { a, body };
+  }
+
   /**
-   * Runs a client action once per request key (C14 rule 1): a replay returns the first answer, a
-   * duplicate arriving while the first is under way waits for it, and only a success is kept.
-   * `fn` writes its entries and tables itself, in its own transactions, and returns the answer;
-   * the answer is recorded with `remember` once it is final.
+   * Runs a client action once per request key, atomically: the replay check, the action's
+   * entries and tables, and the remembered answer commit together (C14 rules 1 and 2). A refusal
+   * thrown inside writes nothing. The answer is the city state plus what `fn` returns.
    */
-  async once(key: string, fn: () => Promise<Reply> | Reply): Promise<Reply> {
+  act(a: Actor, fn: (row: CityRow) => Record<string, unknown> | void): Reply {
+    return transaction(this.db, () => {
+      const done = replayed(this.db, a.key);
+      if (done) return done;
+      const row = this.store.ensure(a.character);
+      if (row.dead) throw refuse.dead();
+      const extra = fn(row) ?? {};
+      const body = { ...this.stateOf(a.character.asset), ...extra };
+      remember(this.db, a.key, 200, body, this.wall());
+      return { status: 200, body };
+    });
+  }
+
+  /**
+   * Runs an action that also writes the chain once per request key (C14 rule 5): `fn` debits
+   * first and calls the chain, reversing its debit on a definitive failure. A replay returns the
+   * first answer; a duplicate arriving while the first is under way waits for it.
+   */
+  async once(key: string, fn: () => Promise<Reply>): Promise<Reply> {
     const done = replayed(this.db, key);
     if (done) return done;
     const running = this.#inflight.get(key);
@@ -102,6 +192,98 @@ export class City {
       return await job;
     } finally {
       this.#inflight.delete(key);
+    }
+  }
+
+  /** The city state of C15 (`GET /api/characters/:asset/city`). */
+  stateOf(asset: string): Record<string, unknown> {
+    const row = this.store.get(asset);
+    if (!row) throw refuse.unknown("the city has not seen this character");
+    const { balance, earned, marked } = this.ledger.balance(asset);
+    const pieces: Record<string, unknown> = {};
+    const note = (key: string | undefined) => {
+      if (!key || pieces[key]) return;
+      const r = this.registry.get(key);
+      if (!r) return;
+      const v = rowView(r);
+      pieces[key] = {
+        id: v.id,
+        ...(v.pattern ? { pattern: v.pattern } : {}),
+        tier: v.tier,
+        wear: v.wear,
+        durability: v.durability,
+        repairs: v.repairs,
+        ...(r.asset ? { state: v.state } : {}),
+        heirloom: v.heirloom,
+        appraised: v.appraised,
+      };
+    };
+    for (const w of Object.values(row.worn)) note("id" in w ? undefined : "ref" in w ? w.ref : w.asset);
+    for (const h of [...row.pack, ...row.vault]) note(keyOf(h));
+    const state: Record<string, unknown> = {
+      asset,
+      balance,
+      earned,
+      marked,
+      worn: row.worn,
+      pack: row.pack,
+      buttons: row.buttons,
+      vault: { slots: row.vaultSlots, goods: row.vault },
+      pieces,
+      heir: row.wallet,
+      heirloom: row.heirloom,
+      finds: [],
+      inheritance: [],
+      tithe: {},
+      board: modified(priceAt("board", this.bell()), row.race, "board"),
+    };
+    for (const part of this.#parts) Object.assign(state, part(row));
+    return state;
+  }
+
+  /** `loadoutOf` (C5 M3): the C9 items of the next descent and the item assets to freeze, in sheet order. */
+  async loadoutOf(asset: string, options: { pool?: string | number } = {}): Promise<{ items: SheetItem[]; assets: string[] }> {
+    const row = await this.row(asset);
+    if (!row) throw refuse.unknown("no such character");
+    return sheetItems(row, this.registry, options);
+  }
+
+  /**
+   * The city's settlement of a judged run (C15 "at the verdict"), after the verdict and before
+   * onRunVerified: the ledger's drop, each living delver's board and goods, then each later step.
+   * Once per run: a verdict judged again settles nothing more and returns the same actions.
+   */
+  settleRun(run: SettleRun): ItemActions {
+    return transaction(this.db, () => {
+      const done = this.db.prepare("SELECT actions FROM city_settled WHERE run_id = ?").get(run.runId) as { actions: string } | undefined;
+      if (done) return JSON.parse(done.actions) as ItemActions;
+      const delvers = (run.delvers ?? []).map((d) => d as DelverOut).filter((d) => typeof d?.asset === "string");
+      const actions: ItemActions = {};
+      for (const step of this.#settlers) step(run, delvers, actions);
+      this.db.prepare("INSERT INTO city_settled (run_id, actions, ts) VALUES (?, ?, ?)").run(run.runId, JSON.stringify(actions), Math.floor(this.wall() / 1000));
+      return actions;
+    });
+  }
+
+  /** The city row of a delver at settlement, made from its sheet when the city never saw it. */
+  settlementRow(run: SettleRun, d: DelverOut): CityRow {
+    const existing = this.store.get(d.asset);
+    if (existing) return existing;
+    const player = run.players.find((p) => p.slot === d.slot);
+    const sheet = run.sheets[d.slot] as { race?: string; class?: string } | undefined;
+    const character: CityCharacter = { asset: d.asset, owner: player?.wallet ?? "", state: "alive", race: sheet?.race ?? null, class: sheet?.class ?? null };
+    return this.store.ensure(character);
+  }
+
+  /** Drop and board (C14 rule 4, C15): a living delver's carried shards are banked, then it pays its board for the Bell. */
+  #settleShards(run: SettleRun, delvers: DelverOut[]): void {
+    this.ledger.creditDrops(run.runId, delvers);
+    if (!run.bell) return;
+    for (const d of delvers) {
+      if (d.alive !== true) continue;
+      const sheet = run.sheets[d.slot] as { race?: string } | undefined;
+      const board = modified(priceAt("board", run.bell), sheet?.race ?? this.store.get(d.asset)?.race ?? null, "board");
+      this.ledger.write({ asset: d.asset, delta: -board, name: "board", key: `board:${run.runId}:${d.asset}`, ref: run.runId });
     }
   }
 
@@ -128,4 +310,32 @@ export class City {
     }
     return undefined;
   }
+}
+
+let current: City | undefined;
+
+/** The city the server runs (set by createApp); the chain's calls below reach it. */
+export function setCity(city: City | undefined): void {
+  current = city;
+}
+
+function city(): City {
+  if (!current) throw new CityError(503, "unavailable", "the city is not running");
+  return current;
+}
+
+/** C5 M3 seam, called by the chain's sheetOf and beginDescent (T-096). */
+export function loadoutOf(asset: string, options: { pool?: string | number } = {}): Promise<{ items: SheetItem[]; assets: string[] }> {
+  return city().loadoutOf(asset, options);
+}
+
+/** C5 M3 seam, called by the chain's item view (T-100): the registry row (C16), or null. */
+export function registryRow(asset: string): ReturnType<typeof rowView> | null {
+  const row = city().registry.get(asset);
+  return row ? rowView(row) : null;
+}
+
+/** Forgets the city if it is this one (an app that closes). */
+export function unsetCity(c: City): void {
+  if (current === c) current = undefined;
 }
