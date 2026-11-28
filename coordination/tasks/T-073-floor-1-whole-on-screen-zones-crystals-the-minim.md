@@ -2,9 +2,9 @@
 id: T-073
 title: "Floor 1 whole on screen: zones, crystals, the minimap, traps, hazards and curses"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 02:57 UTC
 touches: [game/scenes/world/, game/scenes/hud/]
 depends: [T-049, T-051, T-015]
 ---

@@ -110,6 +110,10 @@ def plan() -> dict:
     # actives, statuses and impacts, and every strip the client names in code.
     kinds = set(monsters)
     atlases = {_atlas_for(r) for r in rifts.values()}
+    # A floor's atlas and its zones' ("<floor id>_<zone>", scenes/world/world_view.gd floor_look).
+    floor_ids = set(_json(GAME / "data/floors.json"))
+    atlases |= {k[len("tiles/"):-len("_atlas")] for k in sheets if k.startswith("tiles/") and k.endswith("_atlas")
+                and any(k[len("tiles/"):].startswith(f + "_") for f in floor_ids)}
     core_entries = {k for k in maps if k.startswith(("impact:", "status:"))}
     core_entries |= {k for k in maps if k.split(":")[0] in ("monster", "boss") and k.split(":")[1] in kinds}
     families_of_items = {v.get("family") for v in items.values() if v.get("family")}

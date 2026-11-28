@@ -2,7 +2,8 @@ class_name OverLayer
 extends Node2D
 ## Drawn above the actors: health bars, the party's slot markers, a monster's alert mark and
 ## stagger, status effects, Bloodscent, the orb and snare hints for the local delver, the
-## character-moment toasts, the spoils window, and the screen-edge flash of a lethal warning.
+## character-moment toasts, the spoils window, the screen-edge flash of a lethal warning, and an
+## arrow at the screen's edge for each ally off screen (T-073), in its slot colour and marker.
 
 const TOAST_SECONDS := 1.8
 const EDGE_FLASH_SECONDS := 0.6
@@ -42,6 +43,7 @@ func _draw() -> void:
 	_draw_hints(sim)
 	_draw_toasts()
 	_draw_spoils(sim)
+	_draw_ally_arrows(sim)
 	_draw_edge_flash()
 
 
@@ -204,6 +206,36 @@ func _draw_edge_flash() -> void:
 	draw_rect(Rect2(top_left + Vector2(0, size.y - 4), Vector2(size.x, 4)), c)
 	draw_rect(Rect2(top_left, Vector2(4, size.y)), c)
 	draw_rect(Rect2(top_left + Vector2(size.x - 4, 0), Vector2(4, size.y)), c)
+
+
+## Allies outside the view: an arrow on the screen's edge pointing at each, with its marker.
+func _draw_ally_arrows(sim: Sim) -> void:
+	var screen := get_viewport_rect()
+	var inv := get_global_transform_with_canvas().affine_inverse()
+	var view_rect := Rect2(inv * screen.position, screen.size)
+	var inner := view_rect.grow(-12.0)
+	var centre := view_rect.get_center()
+	for d in sim.delvers:
+		if d.slot == view.local_slot() or not d.alive():
+			continue
+		var at := view.entity_pos(d.slot)
+		if view_rect.grow(-4.0).has_point(at):
+			continue
+		var dir := (at - centre).normalized()
+		if dir == Vector2.ZERO:
+			continue
+		# Where the line from the centre to the ally leaves the inner rectangle.
+		var tx := (inner.size.x / 2.0) / maxf(0.001, absf(dir.x))
+		var ty := (inner.size.y / 2.0) / maxf(0.001, absf(dir.y))
+		var tip := centre + dir * minf(tx, ty)
+		var colour := Pal.SLOT_COLOURS[d.slot % Pal.SLOT_COLOURS.size()]
+		var side := dir.orthogonal()
+		var head := PackedVector2Array([tip + dir * 5.0, tip - dir * 3.0 + side * 4.0, tip - dir * 3.0 - side * 4.0])
+		var outline := head.duplicate()
+		outline.append(head[0])
+		draw_colored_polygon(head, colour)
+		draw_polyline(outline, Pal.INK, 1.0)
+		_marker(tip - dir * 9.0, Pal.SLOT_MARKERS[d.slot % Pal.SLOT_MARKERS.size()], colour)
 
 
 func _bar(at: Vector2, width: float, fraction: float, colour: Color) -> void:

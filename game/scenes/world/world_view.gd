@@ -21,6 +21,10 @@ const LARGE_HIT_PCT := 15              # a hit of 15% of the target's health use
 const FALL_LEAD_TICKS := 7             # a ground travel (a shard) starts falling this many ticks before it lands
 const BOSS_LOW_PCT := 20                # a warden under 20% health: the fight theme's intensity 2
 const SWING: Dictionary = {"vanguard": "axe_swing", "striker": "twinblade_swing", "ranger": "bow_release"}
+## A floor zone's crystal light (T-073): the glow under its clusters, by the zone's stone.
+const ZONE_GLOW: Dictionary = {"north": Color("ee8a34"), "east": Color("9bcf5a"), "south": Color("a57be0"),
+		"west": Color("8fb0c8"), "centre": Color("f9d25c")}
+const SEEN_PX := 160.0                 # a room within this of a living delver is seen (the floor's light)
 ## The body strip a delver plays for an active, when it is not the cast (dashes play none).
 const ACTIVE_BODY: Dictionary = {
 	"shield_bash": "attack", "pinning_shot": "heavy", "sidestep": "", "lunge": "", "glacier_charge": "",
@@ -77,6 +81,9 @@ var _skill_now: Dictionary = {}        # slot -> the active used this tick (its 
 var _place: Dictionary = {}            # where the party is (cues.json places): music, ambience, surface
 var _floor_place: Dictionary = {}      # the floor's own place, for a party leaving a rift
 var _fighting: int = -1                # the boss whose theme plays, or -1
+## Rooms and corridors of a generated floor seen this Bell (by index), for the minimap (T-073).
+var seen_rooms: Dictionary = {}
+var seen_corridors: Dictionary = {}
 
 
 func _ready() -> void:
@@ -211,7 +218,7 @@ func _on_started(started_sim: Sim) -> void:
 	_snapshot(started_sim)
 	_prev = _curr.duplicate()
 	_sync_actors(started_sim)
-	var atlas := TileLayer.atlas_for(started_sim.rift)
+	var atlas := atlas_of(started_sim)
 	# On the web, fetch the run's packs at once: its monsters, its atlas, its delvers' gear.
 	var kinds: Array = []
 	for m in started_sim.monsters:
@@ -223,6 +230,10 @@ func _on_started(started_sim: Sim) -> void:
 	AssetPacks.prefetch(kinds, atlas, gear)
 	tiles.configure(started_sim.arena_w, started_sim.arena_h, wall_tiles(started_sim), atlas)
 	tiles.set_doors(started_sim.doors)
+	tiles.set_floor(floor_look(started_sim, atlas))
+	seen_rooms.clear()
+	seen_corridors.clear()
+	_see(started_sim)
 	_make_props(started_sim, atlas)
 	_fighting = -1
 	_floor_place = Cues.place_of(started_sim)
@@ -252,6 +263,7 @@ func _on_ticked(ticked_sim: Sim) -> void:
 	for e: Dictionary in ticked_sim.events:
 		_event(e, ticked_sim)
 	_diff_telegraphs(ticked_sim)
+	_see(ticked_sim)
 
 
 func _index(s: Sim) -> void:
@@ -309,6 +321,106 @@ func _make_props(s: Sim, atlas: String) -> void:
 		# The sheet is one tile wide; a pillar stands on 2 x 2 tiles, so it is drawn at twice the size.
 		var footprint: Array = SpriteBank.info(key).get("solid_footprint_px", [16, 16])
 		_add_prop(key, foot, "pillar", k, float(footprint[0]) / float(SpriteBank.frame_size(key).x))
+
+
+## The tile atlas of a run: a Bell descent's floor by its floors.json id ("lantern_caves"), when
+## the art has it; a rift by TileLayer.atlas_for.
+static func atlas_of(s: Sim) -> String:
+	if s.bell_descent():
+		var table := Content.table("floors")
+		for id: String in table:
+			if int((table[id] as Dictionary).get("number", 0)) == s.floor and SpriteBank.has("tiles/%s_atlas" % id):
+				return id
+	return TileLayer.atlas_for(s.rift)
+
+
+## A generated floor's look for the tile layer (T-073), from Sim.layout: each floor cell's zone
+## atlas ("<atlas>_<zone>" when the art has it; a cell with no room takes its nearest room's zone),
+## the unlit cells of the outer edge, a crystal cluster in each lit room of a zone (its
+## crystal_points: five in the portal's zone, three elsewhere), the Stele and the portal.
+static func floor_look(s: Sim, atlas: String) -> Dictionary:
+	var layout := s.layout
+	var rooms: Array = layout.get("rooms", [])
+	if not layout.has("zones") or rooms.is_empty():
+		return {}
+	var cols := 0
+	var rows := 0
+	for r: Dictionary in rooms:
+		var c: Array = r.get("cell", [0, 0])
+		cols = maxi(cols, int(c[0]) + 1)
+		rows = maxi(rows, int(c[1]) + 1)
+	var cell_px := Vector2i(s.arena_w / maxi(1, cols), s.arena_h / maxi(1, rows))
+	var zone_of: Dictionary = {}
+	var dark: Dictionary = {}
+	var queue: Array[Vector2i] = []
+	for r: Dictionary in rooms:
+		var c: Array = r.get("cell", [0, 0])
+		var cell := Vector2i(int(c[0]), int(c[1]))
+		zone_of[cell] = String(r.get("zone", ""))
+		if not bool(r.get("lit", true)):
+			dark[cell] = true
+		queue.append(cell)
+	# Every other cell takes the zone of its nearest room cell (breadth first, in a fixed order).
+	var head := 0
+	while head < queue.size():
+		var at := queue[head]
+		head += 1
+		for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n := at + step
+			if n.x < 0 or n.y < 0 or n.x >= cols or n.y >= rows or zone_of.has(n):
+				continue
+			zone_of[n] = zone_of[at]
+			if dark.has(at):
+				dark[n] = true
+			queue.append(n)
+	var zone_atlas: Dictionary = {}
+	for cell: Vector2i in zone_of:
+		var name := "%s_%s" % [atlas, String(zone_of[cell])]
+		zone_atlas[cell] = name if SpriteBank.has("tiles/%s_atlas" % name) else atlas
+	var props: Array[Dictionary] = []
+	var zones: Dictionary = layout["zones"]
+	for zone: String in zones:
+		var z: Dictionary = zones[zone]
+		var kind := "crystal_5" if int(z.get("crystal_points", 3)) >= 5 else "crystal_3"
+		for room_id: int in z.get("rooms", []):
+			if room_id < 0 or room_id >= rooms.size():
+				continue
+			var r: Dictionary = rooms[room_id]
+			if not bool(r.get("lit", true)):
+				continue
+			props.append({"kind": kind, "x": int(r["x"]) + int(r["w"]) / 2, "y": int(r["y"]) + 22,
+					"glow": ZONE_GLOW.get(zone, Pal.LANTERN)})
+	var stele: Variant = layout.get("stele")
+	if stele is Dictionary:
+		props.append({"kind": "stele", "x": int((stele as Dictionary)["x"]), "y": int((stele as Dictionary)["y"])})
+	var portal: Variant = layout.get("portal")
+	if portal is Dictionary:
+		props.append({"kind": "portal", "x": int((portal as Dictionary)["x"]), "y": int((portal as Dictionary)["y"])})
+	return {"zone_atlas": zone_atlas, "cell_px": cell_px, "dark": dark, "props": props}
+
+
+## Rooms and corridors of a generated floor within the light of a living delver are seen.
+func _see(s: Sim) -> void:
+	var rooms: Array = s.layout.get("rooms", [])
+	if rooms.is_empty() or not s.layout.has("zones"):
+		return
+	var corridors: Array = s.layout.get("corridors", [])
+	for d in s.delvers:
+		if not d.alive():
+			continue
+		var p := Vector2(Fx.to_float(d.x), Fx.to_float(d.y))
+		for i in rooms.size():
+			if seen_rooms.has(i):
+				continue
+			var r: Dictionary = rooms[i]
+			if Rect2(float(r["x"]), float(r["y"]), float(r["w"]), float(r["h"])).grow(SEEN_PX).has_point(p):
+				seen_rooms[i] = true
+		for i in corridors.size():
+			if seen_corridors.has(i):
+				continue
+			var c: Array = corridors[i]
+			if Rect2(float(c[0]), float(c[1]), float(c[2]), float(c[3])).grow(SEEN_PX).has_point(p):
+				seen_corridors[i] = true
 
 
 ## The grid's walls without the tiles the props stand on: a brazier or a standing pillar is

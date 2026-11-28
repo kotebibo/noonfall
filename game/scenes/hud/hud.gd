@@ -67,6 +67,7 @@ var _last_hit: Dictionary = {}           # the last hit on the local delver: amo
 var _telegraph_at: Dictionary = {}       # monster id -> tick its last telegraph started
 var _moments: Array[Dictionary] = []     # WorldView moments not yet shown: {kind, info}
 var _world: WorldView = null
+var _minimap: Minimap = null
 
 
 func bind(run_driver: RunDriver) -> void:
@@ -86,6 +87,12 @@ func bind(run_driver: RunDriver) -> void:
 func bind_world(world: WorldView) -> void:
 	_world = world
 	world.world_toasts = false
+	_minimap = Minimap.new()
+	_minimap.world = world
+	_minimap.local_slot = driver.local_slot if driver != null else 0
+	_minimap.big = OS.get_cmdline_user_args().has("--map")     # screenshots: the whole map open
+	_root.add_child(_minimap)
+	_layout()
 	world.moment.connect(func(kind: String, info: Dictionary) -> void: _moments.append({"kind": kind, "info": info}))
 
 
@@ -118,6 +125,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and _after == null:
 		get_viewport().set_input_as_handled()
 		OptionsPanel.open(_root)
+	elif key != null and key.pressed and not key.echo and key.keycode == KEY_M and _minimap != null and _minimap.visible:
+		# M: the whole map of the rooms seen this Bell, across the middle; M again closes it.
+		get_viewport().set_input_as_handled()
+		_minimap.big = not _minimap.big
+		_layout()
 
 
 # ---------------------------------------------------------------- building
@@ -232,6 +244,10 @@ func _layout() -> void:
 	_xp_text.position = Vector2(floorf(w / 2.0 + 80), h - 12)
 	_boss.position = Vector2(floorf(w / 2.0 - 120), 8)
 	_clock.position = Vector2(w - 38, 6)
+	if _minimap != null:
+		var box := _minimap.area()
+		_minimap.size = box
+		_minimap.position = Vector2(floorf((w - box.x) / 2.0), floorf((h - box.y) / 2.0) - 10) if _minimap.big 				else Vector2(w - box.x - 5, 62)
 	_cold.position = Vector2(w - 92, h - 20)
 	_toasts.position = Vector2(floorf(w / 2.0 - 70), 46)
 	_toasts.size = Vector2(140, 0)
@@ -589,6 +605,9 @@ func _open_after_run(result: Dictionary, failure: String) -> void:
 		return
 	if _death != null:
 		_death.visible = false
+	if _minimap != null:
+		_minimap.queue_free()
+		_minimap = null
 	_after = AfterRun.new()
 	_after.setup(driver, result, failure, online, practice, mock_write, _last_hit, _telegraph_at)
 	_after.closed.connect(func(target: String) -> void: after_run_closed.emit(target))
