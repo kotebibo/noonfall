@@ -597,12 +597,243 @@
   },
   "verdigris_shaft": {
     "number": 4,
+    "weight": 0,
+    "offering": 1,
     "name": "The Verdigris Shaft",
     "kind": "sealed",
     "floor": 1,
     "band": 1,
-    "weight": 0,
-    "offering": 1,
+    "time_limit": 14400,
+    "room_budget": 3600,
+    "enrage": 10800,
+    "map": {
+      "w": 32,
+      "h": 74,
+      "rooms": [
+        {
+          "id": "adit",
+          "x": 12,
+          "y": 55,
+          "w": 8,
+          "h": 18
+        },
+        {
+          "id": "sorting_floor",
+          "x": 5,
+          "y": 39,
+          "w": 22,
+          "h": 14
+        },
+        {
+          "id": "pump_room",
+          "x": 7,
+          "y": 21,
+          "w": 18,
+          "h": 16
+        },
+        {
+          "id": "lift_hall",
+          "x": 3,
+          "y": 1,
+          "w": 26,
+          "h": 18
+        }
+      ],
+      "doors": [
+        {
+          "id": "adit_sorting",
+          "x": 15,
+          "y": 53,
+          "w": 2,
+          "h": 2,
+          "opens": {
+            "clear": "adit"
+          }
+        },
+        {
+          "id": "sorting_pump",
+          "x": 15,
+          "y": 37,
+          "w": 2,
+          "h": 2,
+          "opens": {
+            "clear": "sorting_floor"
+          }
+        },
+        {
+          "id": "pump_hall",
+          "x": 15,
+          "y": 19,
+          "w": 2,
+          "h": 2,
+          "opens": {
+            "clear": "pump_room"
+          }
+        }
+      ],
+      "braziers": [],
+      "pillars": [],
+      "solids": [
+        [
+          15,
+          9,
+          2,
+          2
+        ]
+      ],
+      "spawn_row": 71,
+      "points": {
+        "adit": [
+          [
+            14,
+            58
+          ],
+          [
+            17,
+            58
+          ],
+          [
+            14,
+            63
+          ],
+          [
+            17,
+            63
+          ]
+        ],
+        "sorting_floor": [
+          [
+            8,
+            42
+          ],
+          [
+            23,
+            42
+          ],
+          [
+            8,
+            49
+          ],
+          [
+            23,
+            49
+          ],
+          [
+            15,
+            45
+          ]
+        ],
+        "pump_room": [
+          [
+            10,
+            24
+          ],
+          [
+            21,
+            24
+          ],
+          [
+            10,
+            33
+          ],
+          [
+            21,
+            33
+          ]
+        ]
+      },
+      "packs": {
+        "adit": [
+          {
+            "kind": "burrow_gnome",
+            "count": 2,
+            "hide_in": "dark"
+          }
+        ],
+        "sorting_floor": [
+          {
+            "kind": "cairn_golem",
+            "count": 1
+          },
+          {
+            "kind": "burrow_gnome",
+            "count": 2,
+            "hide_in": "dark"
+          }
+        ],
+        "pump_room": [
+          {
+            "kind": "cairn_golem",
+            "count": 2
+          }
+        ]
+      },
+      "devices": [
+        {
+          "id": "rack",
+          "kind": "lamp_rack",
+          "room": "adit",
+          "x": 16,
+          "y": 69
+        },
+        {
+          "id": "sorting_keg",
+          "kind": "oil_keg",
+          "room": "sorting_floor",
+          "x": 8,
+          "y": 45
+        },
+        {
+          "id": "pump_keg",
+          "kind": "oil_keg",
+          "room": "pump_room",
+          "x": 10,
+          "y": 28
+        }
+      ]
+    },
+    "seal": {
+      "room": "lift_hall",
+      "after": 90,
+      "shuts": "pump_hall"
+    },
+    "fields": [
+      "dark"
+    ],
+    "devices": {
+      "lamp_rack": {},
+      "oil_keg": {}
+    },
+    "rule": "arena_seal",
+    "rule_args": {},
+    "monsters": [
+      "burrow_gnome",
+      "cairn_golem",
+      "mimic"
+    ],
+    "warden": {
+      "kind": "the_foreman",
+      "x": 256,
+      "y": 120
+    },
+    "tell": "verdigris",
+    "rites": [],
+    "marks": [],
+    "collapse": {
+      "first": 10,
+      "step": 10,
+      "every": 30
+    },
+    "relics": [
+      {
+        "relic": "gamblers_torc",
+        "weight": 50
+      },
+      {
+        "relic": "lodestone_charm",
+        "weight": 50
+      }
+    ],
     "lesson": "Carry your own light, and share it."
   },
   "iron_barrow": {

@@ -143,5 +143,13 @@
     "near": 16,
     "damage": 20,
     "type": "blunt"
+  },
+  "dark": {
+    "number": 4,
+    "name": "The Dark",
+    "lamp_px": 96,
+    "unlit_px": 32,
+    "oil": 5400,
+    "shutter": 10
   }
 }

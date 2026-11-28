@@ -197,6 +197,11 @@ var gear_log: Array[Dictionary] = []   # Rewind (Hollow Mail Essence): {wears, r
 var leech_ticks: int = 0         # Leech Strike left
 var leech_left: int = 0          # its healing left this cast
 var ward_until: int = 0          # Bone Ward: the next hit before this tick is cut by 30%
+var lamp_oil: int = -1           # a miner's lamp's oil (Rift - The Verdigris Shaft); -1: no lamp
+var lamp_open: bool = true       # unshuttered
+var lamp_out: int = 0            # put out by Blackdamp: relit after 30 ticks outside every cloud
+var shutter_ticks: int = 0       # Interact held still to shutter or open it (10)
+var keg_ticks: int = 0           # Interact held still at a keg (30 refill it)
 var rites_run: Array[String] = []    # rites taken in this run (C11 M4 rites)
 var rite_visit: bool = false     # a rite taken on this visit: the other is closed until the delver leaves
 var basin_ticks: int = 0         # Interact held still at the basin
@@ -474,6 +479,11 @@ func stat(code: String) -> int:
 	return v
 
 
+## True while the delver's lamp gives light: carried, open, oiled and not put out.
+func lamp_lit() -> bool:
+	return lamp_oil > 0 and lamp_open and lamp_out == 0
+
+
 ## The worn relic whose effect is `effect` (relics.json), its primary number faded, or {} when
 ## none is worn or it is broken (Wear and Repair).
 func relic_def(effect: String) -> Dictionary:
@@ -558,6 +568,8 @@ func spend_item(id: String) -> void:
 ## The radius this delver sees by (Light and Hunger): 96 px with a lit torch, 32 without, plus VIS
 ## to +48.
 func light_px() -> int:
+	if lamp_lit():
+		return TORCH_PX + clampi(stat("VIS"), 0, VIS_CAP)   # a lit lamp lights as a torch (96 px)
 	if not torch_lit:
 		return UNLIT_PX + clampi(stat("VIS"), 0, VIS_CAP)
 	# №4471 Moth-Glass Lantern: the torch lights farther, counted with Vision inside the cap.
@@ -748,6 +760,11 @@ func write_state(w: StateWriter) -> void:
 	w.i(stele_ticks)
 	w.i(forsworn)
 	w.i(rites_run.size())
+	w.i(lamp_oil)
+	w.b(lamp_open)
+	w.i(lamp_out)
+	w.i(shutter_ticks)
+	w.i(keg_ticks)
 	w.b(rite_visit)
 	w.i(basin_ticks)
 	w.i(gear_log.size())

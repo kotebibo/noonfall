@@ -26,5 +26,13 @@
     "damage": 52,
     "type": "blunt",
     "rite": "anvil_rite"
+  },
+  "lamp_rack": {
+    "oil": 5400
+  },
+  "oil_keg": {
+    "channel": 30,
+    "reach": 24,
+    "oil": 5400
   }
 }

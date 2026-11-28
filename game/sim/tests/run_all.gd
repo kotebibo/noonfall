@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "f16498da318e7a84c6c34d51881a9ca875398cb4cb68e56e02b5ea87d57eec65"
+const GOLDEN_HASH := "b9bc353ec038243c3c125daefd1f8022055f7bc84608e36684e9ac9bffe913a1"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -5995,7 +5995,7 @@ func _test_rift_sheet() -> void:
 			"the Rimehollow keeps every limit but one: its Rimefoxes were cut from the slice (the lead's call)")
 	_eq([int(rifts["sanguine_bastion"]["number"]), int(rifts["verdigris_shaft"]["number"]), int(rifts["iron_barrow"]["number"]),
 			int(rifts["sanguine_bastion_veyran"]["number"])], [3, 4, 5, 6], "the Floor-1 rifts keep their C7 M4 numbers")
-	_check(String(Sim.config_error({"seed": _seed(1), "rift": 4, "party": _party(["vanguard_b1"] as Array[String])})).contains("draft"),
+	_check(String(Sim.config_error({"seed": _seed(1), "rift": 6, "party": _party(["vanguard_b1"] as Array[String])})).contains("draft"),
 			"a run on a draft sheet is refused")
 	_eq(Sim.create({"seed": _seed(1), "rift": RIME, "party": _party(["vanguard_b1"] as Array[String])}).device("brazier")["burn"], 1800,
 			"the brazier's integers come from devices.json")
@@ -6520,6 +6520,60 @@ func _test_iron_barrow() -> void:
 	both["rites"] = ["quicksilver_draught", "anvil_rite", "test_rite"]
 	_eq(Budget.audit(both, 1), "ERR_RITES", "over 180 bp: ERR_RITES")
 	Content.table("rites").erase("test_rite")
+
+
+## The Verdigris Shaft (Rift - The Verdigris Shaft, Boss - The Foreman): the dark (96 px round a lit
+## lamp, 32 without), a lamp from the rack for each delver with 5,400 ticks of oil, the keg's refill,
+## the arena's 10-tick shutter (no light, no oil burnt), Blackdamp's cloud (the lamp out, 600 ticks of
+## oil, relit 30 ticks outside), and Firedamp consuming its cycle's clouds.
+func _test_verdigris_shaft() -> void:
+	_eq(RiftSheet.check(Content.table("rifts")["verdigris_shaft"]), [] as Array[String], "the Verdigris Shaft keeps every limit of the rift sheet")
+	var sim := Sim.create({"seed": _seed(90), "rift": 4, "party": _party(["vanguard_b1"] as Array[String])})
+	var d := sim.delvers[0]
+	_eq([d.lamp_oil, d.lamp_lit(), d.light_px()], [5400, true, 96 + clampi(d.stat("VIS"), 0, Delver.VIS_CAP)], "a lamp from the rack: 5,400 ticks, 96 px")
+	_check(not sim.is_lit(d.x + (200 << 16), d.y), "the Shaft is dark beyond the lamps")
+	var w: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	_eq([w.kind, w.radius, w.affinity("fire"), w.affinity("earth"), w.traits.has("glimmer")], ["the_foreman", 22, 150, 50, false], "the Foreman: the fey row, no Glimmer")
+	for m in sim.monsters.duplicate():
+		sim.monsters.erase(m)
+	sim.step(SimInput.neutral())
+	_eq(d.lamp_oil, 5399, "an open lamp burns a tick of oil a tick")
+	# The keg.
+	var keg := Sim._device_xy({"x": 8, "y": 45})
+	d.x = keg[0]
+	d.y = keg[1] + (12 << 16)
+	d.lamp_oil = 100
+	for _k in 30:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq(d.lamp_oil, 5400, "30 ticks at a keg refill it")
+	# The shutter, in the lift hall.
+	d.x = (3 * Grid.TILE + 60) << 16
+	d.y = (1 * Grid.TILE + 200) << 16
+	for _k in 10:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_eq([d.lamp_open, d.lamp_lit(), d.light_px()], [false, false, 32 + clampi(d.stat("VIS"), 0, Delver.VIS_CAP)], "10 ticks shutter it: no light")
+	var oil := d.lamp_oil
+	sim.step(SimInput.neutral())
+	_eq(d.lamp_oil, oil, "and no oil burnt")
+	for _k in 10:
+		sim.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+	_check(d.lamp_open, "10 more open it")
+	# Blackdamp: inside a cloud the lamp goes out and loses 600; outside 30 ticks it relights.
+	oil = d.lamp_oil
+	sim.blackdamp_cloud(d.x, d.y, {"radius": 32, "cloud": 300})
+	sim.step(SimInput.neutral())
+	_check(not d.lamp_lit() and d.lamp_oil <= oil - 600, "Blackdamp puts the lamp out and costs 600 ticks of oil")
+	d.x += 100 << 16
+	for _k in 31:
+		sim.step(SimInput.neutral())
+	_check(d.lamp_lit(), "30 ticks outside every cloud it relights")
+	# Firedamp consumes the clouds and lights the hall.
+	sim.blackdamp_cloud(d.x - (300 << 16), d.y, {"radius": 32, "cloud": 300})
+	var fire := Warden._move(w, "firedamp")
+	sim.monsters.append(w)
+	Warden._begin(sim, w, fire)
+	Warden._tick_move(sim, w, fire, int(fire["telegraph"]))
+	_check(sim.clouds.is_empty() and sim.is_lit(d.x + (300 << 16), d.y), "Firedamp consumes its clouds and lights the hall for 60 ticks")
 
 
 func _test_taunt() -> void:

@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 47          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun)
+const SIM_VERSION := 48          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -55,6 +55,8 @@ var first_in: int = -1           # the tick the first delver stepped into the ar
 var seal_tick: int = -1          # the tick the arena sealed
 var first_fire: int = -1         # the arena brazier lit at the seal, by the seed
 var pillars: Array[Dictionary] = []   # {tx, ty, standing}: 2 x 2 tiles each
+var clouds: Array[Dictionary] = []    # Blackdamp's clouds: {id, x, y, radius, until}
+var lit_until: int = 0                # Firedamp lights the whole hall until this tick
 var marks: Array[Dictionary] = []     # a warden's ground circles: {x, y, radius, land, damage, type, snuff, by, kind}
 var items: Array[ItemDrop] = []       # dropped items, kept for C11 once picked up
 var trails: Dictionary = {}           # slime tiles (Hazards): tile key -> the tick they dry
@@ -169,6 +171,7 @@ static func create(config: Dictionary) -> Sim:
 		s._fill_rooms(players)
 	elif s.rift.has("map"):
 		s._fill_map(players)
+		s._issue_lamps()
 	# A test arena lists its spawns as monsters; a rift sheet's monsters are ids (C7 M4) and its map spawns.
 	var spawns: Array = s.rift.get("monsters", []) if not s.rift.has("map") else []
 	for index in spawns.size():
@@ -715,6 +718,7 @@ func _enter_rift() -> void:
 		d.rifts_entered.append(String(opening["rift"]))
 		k += 1
 	_fill_map(entering)
+	_issue_lamps()
 	rift_now = int(opening["number"])
 	rift_runs.append({"rift": String(opening["rift"]), "number": rift_now, "opening": int(opening.get("opening", 0)),
 			"keyed": "lordstone" if int(opening.get("opening", 0)) > 0 else null, "enterTick": tick, "clearTick": 0,
@@ -768,6 +772,8 @@ func _leave_rift() -> void:
 	for d in delvers:
 		_forsworn_leave(d)
 		d.rite_visit = false
+		d.lamp_oil = -1                    # the lamp stays at the rack
+	clouds = []
 	for it in items:
 		if it.on_ground and not it.held and it.place == rift_now:
 			it.on_ground = false             # what is left in the rift is gone (Rift Loot Rolls)
@@ -1352,6 +1358,8 @@ func _fill_map(players: int) -> void:
 				m.pack = k + 1
 				m.def = m.def.duplicate()
 				m.def["room"] = room
+				if pack.has("hide_in"):
+					m.def["hide_in"] = String(pack["hide_in"])   # the Shaft's gnomes blend outside lamp light
 				var orders: Dictionary = m.def.get("orders", {})
 				if not orders.is_empty():
 					var names := orders.keys()
@@ -2758,6 +2766,8 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 			for m in monsters:
 				if not m.alive() or Geo.dist2_px(d.x, d.y, m.x, m.y) > rr * rr:
 					continue
+				if int(m.def.get("stonecloak", 0)) == 1 and not is_lit(m.x, m.y):
+					continue                 # Stonecloak: unseen outside every light, not a target
 				var diff := Geo.angle_diff(aim, Geo.heading(d.x, d.y, m.x, m.y))
 				if best == null or diff < best_diff:
 					best = m
@@ -4251,6 +4261,9 @@ func _step_barrow(inputs: PackedByteArray) -> void:
 	var pull: Dictionary = Content.table("fields").get("lodestone_pull", {}) if (rift.get("fields", []) as Array).has("lodestone_pull") else {}
 	if not pull.is_empty():
 		_step_pull(pull)
+	if (rift.get("fields", []) as Array).has("dark"):
+		_step_lamps(inputs)
+		_step_clouds()
 	var map: Dictionary = rift.get("map", {})
 	for dv: Dictionary in map.get("devices", []):
 		match String(dv.get("kind", "")):
@@ -4258,6 +4271,8 @@ func _step_barrow(inputs: PackedByteArray) -> void:
 				_step_basin(dv, inputs)
 			"anvil":
 				_step_anvil(dv)
+			"oil_keg":
+				_step_keg(dv, inputs)
 
 
 ## The device's centre, 16.16.
@@ -4407,6 +4422,110 @@ func devices_view() -> Array[Dictionary]:
 		out.append({"id": String(dv.get("id", "")), "kind": String(dv.get("kind", "")), "x": int(dv["x"]) * Grid.TILE + Grid.TILE / 2,
 				"y": int(dv["y"]) * Grid.TILE + Grid.TILE / 2, "state": ""})
 	return out
+
+
+## The Shaft's lamps (Rift - The Verdigris Shaft): one from the rack for each delver as the party
+## comes in, 5,400 ticks of oil; refilled at a keg (30 ticks still); in the arena shuttered or opened
+## with 10 ticks of Interact (a shuttered lamp gives no light and burns no oil).
+func _issue_lamps() -> void:
+	if not (rift.get("fields", []) as Array).has("dark"):
+		return
+	var f: Dictionary = Content.table("fields").get("dark", {})
+	for d in delvers:
+		if d.alive():
+			d.lamp_oil = int(f.get("oil", 5400))
+			d.lamp_open = true
+			d.lamp_out = 0
+
+
+func _step_lamps(inputs: PackedByteArray) -> void:
+	var f: Dictionary = Content.table("fields").get("dark", {})
+	var arena := String((rift.get("seal", {}) as Dictionary).get("room", ""))
+	for d in delvers:
+		if not d.alive() or d.lamp_oil < 0:
+			continue
+		if d.lamp_lit():
+			d.lamp_oil -= 1
+			if d.lamp_oil == 0:
+				emit({"type": "lamp", "slot": d.slot, "what": "out", "oil": 0})
+		if d.lamp_out > 0:
+			var in_cloud := clouds.any(func(c: Dictionary) -> bool: return Geo.dist2_px(d.x, d.y, int(c["x"]) << 16, int(c["y"]) << 16) <= int(c["radius"]) * int(c["radius"]))
+			d.lamp_out = 1 if in_cloud else d.lamp_out + 1
+			if d.lamp_out > RELIGHT_TICKS:
+				d.lamp_out = 0             # relit, 30 ticks outside every cloud
+				emit({"type": "lamp", "slot": d.slot, "what": "lit", "oil": d.lamp_oil})
+		var low := inputs[d.slot * SimInput.SIZE + 2] if d.slot * SimInput.SIZE + 2 < inputs.size() else 0
+		var move := inputs[d.slot * SimInput.SIZE] if d.slot * SimInput.SIZE < inputs.size() else 0
+		if (low & SimInput.INTERACT) != 0 and move == 0 and _in_room(d.x, d.y, arena) and _keg_beside(d) < 0:
+			d.shutter_ticks += 1
+			if d.shutter_ticks == int(f.get("shutter", 10)):
+				d.lamp_open = not d.lamp_open
+				emit({"type": "lamp", "slot": d.slot, "what": "open" if d.lamp_open else "shut", "oil": d.lamp_oil})
+		else:
+			d.shutter_ticks = 0
+	var kept: Array[Dictionary] = []
+	for c in clouds:
+		if tick < int(c["until"]):
+			kept.append(c)
+	clouds = kept
+
+
+func _keg_beside(d: Delver) -> int:
+	var map: Dictionary = rift.get("map", {})
+	var devs: Array = map.get("devices", [])
+	for k in devs.size():
+		var dv: Dictionary = devs[k]
+		if String(dv.get("kind", "")) == "oil_keg":
+			var at := _device_xy(dv)
+			var reach := int(device("oil_keg").get("reach", 24))
+			if Geo.dist2_px(d.x, d.y, at[0], at[1]) <= reach * reach:
+				return k
+	return -1
+
+
+func _step_keg(dv: Dictionary, inputs: PackedByteArray) -> void:
+	var conf := device("oil_keg")
+	var at := _device_xy(dv)
+	var reach := int(conf.get("reach", 24))
+	for d in delvers:
+		var low := inputs[d.slot * SimInput.SIZE + 2] if d.slot * SimInput.SIZE + 2 < inputs.size() else 0
+		var move := inputs[d.slot * SimInput.SIZE] if d.slot * SimInput.SIZE < inputs.size() else 0
+		if not d.alive() or d.lamp_oil < 0 or (low & SimInput.INTERACT) == 0 or move != 0 or Geo.dist2_px(d.x, d.y, at[0], at[1]) > reach * reach:
+			continue
+		d.keg_ticks += 1
+		if d.keg_ticks >= int(conf.get("channel", 30)):
+			d.keg_ticks = 0
+			d.lamp_oil = int(conf.get("oil", 5400))
+			emit({"type": "lamp", "slot": d.slot, "what": "filled", "oil": d.lamp_oil})
+
+
+## A Blackdamp cloud: inside it a lamp goes out and loses 600 ticks of oil, and the delver takes light
+## poison; it relights 30 ticks after leaving every cloud.
+func blackdamp_cloud(x: int, y: int, mv: Dictionary) -> void:
+	clouds.append({"id": _next_id, "x": x >> 16, "y": y >> 16, "radius": int(mv.get("radius", 32)), "until": tick + int(mv.get("cloud", 300))})
+	emit({"type": "cloud", "id": _next_id, "x": x >> 16, "y": y >> 16, "radius": int(mv.get("radius", 32)), "ticks": int(mv.get("cloud", 300))})
+	_next_id += 1
+
+
+func _step_clouds() -> void:
+	if clouds.is_empty():
+		return
+	for d in delvers:
+		if not d.alive():
+			continue
+		for c in clouds:
+			if Geo.dist2_px(d.x, d.y, int(c["x"]) << 16, int(c["y"]) << 16) <= int(c["radius"]) * int(c["radius"]):
+				if d.lamp_oil > 0 and d.lamp_out == 0:
+					d.lamp_oil = maxi(0, d.lamp_oil - BLACKDAMP_OIL)
+					d.lamp_out = 1
+					emit({"type": "lamp", "slot": d.slot, "what": "out", "oil": d.lamp_oil})
+				if not d.st.has("poison") and not d.st.has("heavy_poison"):
+					_afflict(d, "poison", 60, String(c.get("kind", "")))
+				break
+
+
+const BLACKDAMP_OIL := 600
+const RELIGHT_TICKS := 30
 
 
 ## Hunger (Light and Hunger): 1 satiety a 30 ticks; Hungry at 250 or less, Starving at 0 (1 fixed
@@ -4563,6 +4682,8 @@ func _beside_interactable(d: Delver) -> bool:
 			return true
 	if mouth_open and rift_now == 0 and Geo.dist2_px(d.x, d.y, int(opening["x"]) << 16, int(opening["y"]) << 16) <= MOUTH_PX * MOUTH_PX:
 		return true
+	if d.lamp_oil >= 0 or _keg_beside(d) >= 0:
+		return true                        # in the Shaft the lamp replaces the torch
 	return _chest_beside(d) != null or _remains_beside(d) != null or _font_beside(d) >= 0 or (_offering_of(d) != "" and _stele_beside(d)) or (_lordstone_of(d) != null and _anchor_beside(d) >= 0)
 
 
@@ -4609,6 +4730,13 @@ const BRAZIER_LIGHT_PX := 96
 ## True when a point (16.16) is lit (Light and Hunger, distance only): every rift and practice space
 ## is lit; on a Bell floor, inside a lit room or within any light source's radius.
 func is_lit(x: int, y: int) -> bool:
+	if (rift.get("fields", []) as Array).has("dark"):
+		if tick < lit_until:
+			return true                   # Firedamp's blast lights the hall
+		for l in lights():
+			if Geo.dist2_px(x, y, int(l["x"]) << 16, int(l["y"]) << 16) <= int(l["radius"]) * int(l["radius"]):
+				return true
+		return false
 	if not bell_descent() or rift_now != 0:
 		return true
 	var px := x >> 16
@@ -5423,6 +5551,11 @@ func _warden_telegraph(m: Monster) -> void:
 	var t := {"monster": m.id, "x": m.lock_x, "y": m.lock_y, "aim": m.aim, "hit": String(mv.get("hit", "heavy")),
 			"elapsed": m.w_clock - int(entry["at"]), "total": int(mv.get("telegraph", 0))}
 	match String(mv.get("kind", "")):
+		"blackdamp":
+			t["shape"] = "circle"
+			t["radius"] = int(mv.get("radius", 32))
+		"adds", "firedamp":
+			t["shape"] = "all"
 		"verdict":
 			t["shape"] = "circle"
 			t["radius"] = int(mv.get("radius", 56))
