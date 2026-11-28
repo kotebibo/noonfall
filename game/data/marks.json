@@ -1,0 +1,11 @@
+{
+  "forsworn": {
+    "number": 1,
+    "name": "The Forsworn Mark",
+    "stats": {
+      "STR": -3,
+      "BON": -3
+    },
+    "lift": 2000
+  }
+}

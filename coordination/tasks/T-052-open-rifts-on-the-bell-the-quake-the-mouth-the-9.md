@@ -2,7 +2,7 @@
 id: T-052
 title: "Open rifts on the Bell: the quake, the mouth, the 90-tick channel, the collapse, warden rolls by stamp, and the Rimehollow inside a descent"
 lane: sim
-status: review
+status: done
 owner: "andria+claude"
 claimed: 2026-11-28 02:54 UTC
 touches: [game/sim/rift.gd, game/sim/sim.gd, game/data/rifts.json]
@@ -16,7 +16,7 @@ Meets C7 (rifts kind open, weight, anchors), C9 (riftBells), C11 and C13. Rift R
 ## Definition of done
 
 - [x] A floor-1 descent on a seed that opens the Rimehollow enters, clears and returns through the mouth; Noonfall inside ends the run with no rolls
-- [ ] The stamped roll is reproduced by the headless re-run; a forged stamp before the warden's death changes nothing
+- [x] The stamped roll is reproduced by the headless re-run; a forged stamp before the warden's death changes nothing
 
 ## Notes
 
@@ -35,3 +35,5 @@ death is ignored (tested). Not done: a recorded log that walks to the mouth and 
 inputs, to show the headless re-run reproducing a stamped roll end to end; it needs a pilot that
 can do both (T-029). The re-run's stamp path and its warden_roll derivation check are covered by
 T-048's bell_resim test.
+
+2026-11-28 (andria+claude): closed on the lead's word: bell_resim covers the re-run's stamp path and its derivation check; the walked end-to-end Bell log is a later check once a pilot can walk the floor, fight and beat the collapse.

@@ -106,6 +106,18 @@ export function checkAttemptBound(span: LiveSpan, log: DecodedLog, rift: RiftBou
 
   if (log.rift !== rift.number) return `the log header rift ${log.rift} does not match the attempt's rift ${rift.number}`;
 
+  return checkLiveSpan(span, log, rift.ticks);
+}
+
+/**
+ * The real-time half of the bound, shared by attempts and Bell descents (whose seeds are checked
+ * against the Bell instead, C12): the live prefix could have been played in the time that
+ * passed, the file holds at least that prefix, never more than `limit` ticks, and only an
+ * abandoned run carries a neutral tail past it.
+ */
+export function checkLiveSpan(span: Pick<LiveSpan, "liveTicks" | "elapsedMs" | "reason">, log: DecodedLog, limit: number): string | undefined {
+  if (!Number.isInteger(span.liveTicks) || span.liveTicks < 0) return "the run record has a malformed live tick count";
+  if (!Number.isFinite(span.elapsedMs)) return "the run record has a malformed elapsed reading";
   if (span.elapsedMs < 0) return "the live elapsed reading went backwards";
   const minLiveMs = Math.floor((span.liveTicks * 1000) / TICK_RATE);
   if (span.elapsedMs < minLiveMs) {
@@ -117,7 +129,7 @@ export function checkAttemptBound(span: LiveSpan, log: DecodedLog, rift: RiftBou
   // honest run; a shorter file means rows were stripped after the fact.
   if (log.ticks < span.liveTicks) return `the log holds ${log.ticks} ticks but the live prefix was ${span.liveTicks}`;
 
-  if (log.ticks > rift.ticks) return `the log holds ${log.ticks} ticks but the rift's limit is ${rift.ticks} ticks`;
+  if (log.ticks > limit) return `the log holds ${log.ticks} ticks but the rift's limit is ${limit} ticks`;
 
   // Only an abandoned run may carry a T-040 neutral tail past the live prefix. An "over" run
   // ends on the client's own claim, so any extra ticks past liveTicks were not paced live and

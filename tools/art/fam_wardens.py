@@ -1,4 +1,5 @@
-"""The wardens: every rift warden and the floor 2 hidden boss, except Hoarfang (boss.py). 64 x 64 frames.
+"""The wardens: every rift warden and the floor 2 hidden boss, except Hoarfang (boss.py). 128 x 128 frames
+(designed on a 64 px stage and drawn at K = 2; see Warden).
 
     python tools/art/build_all.py fam_wardens
     python tools/art/fam_wardens.py orc_warchief grusk     # some bosses only (merges the manifest fragment)
@@ -67,12 +68,21 @@ def axe(F: Fr, grip, d, L=21.0, pommel=3.5, ab=None, bias=B_WEAP, big=1.12):
     return b
 
 
+# ================================================================ the scale of a warden
+class Warden(Boss):
+    """A rift warden: designed on a 64 px stage, drawn at K = 2 into 128 px frames (about three delvers
+    tall), so the outline and every fixed pixel keep the delvers' density while the body gains detail."""
+    K = 2.0
+
+
 # ================================================================ The Orc Warchief
-SKIN_O = Mat([DEEP, PINE, GOBLIN, VENOM], 2, lit=0.74, mid=0.16)
-SKIN_O_D = Mat([DEEP, PINE, GOBLIN, VENOM], 1, lit=0.8, mid=0.0)
+SKIN_O = Mat([DEEP, PINE, GOBLIN, VENOM], 2, lit=0.74, mid=0.16, tex="hide")
+SKIN_O_D = Mat([DEEP, PINE, GOBLIN, VENOM], 1, lit=0.8, mid=0.0, tex="hide")
+TROUSERS = MAT["bark"].textured("cloth")
+MANTLE = MAT["leather"].textured("fur")
 
 
-class OrcWarchief(Boss):
+class OrcWarchief(Warden):
     id = "orc_warchief"
     title = "The Orc Warchief (floor 2, hidden)"
     base = 58.0
@@ -94,7 +104,7 @@ class OrcWarchief(Boss):
         ph = P.get("ph", 0.0)
         # legs: dark trousers, iron-shod boots
         for side in ("r", "l"):
-            F.leg(side, "bark", boot="dark")
+            F.leg(side, TROUSERS, boot="dark")
         # torso: a barrel chest over a heavy gut
         F.ell(SKIN_O, F.pp((0, 1.0, 0)), F.axes("p", 7.6, 5.0, 6.4), B_TORSO - 0.2)
         F.ell(SKIN_O, F.tp((0, 6.4, 1.8)), F.axes("t", 9.4, 6.6, 8.8), B_TORSO - 0.1)
@@ -128,7 +138,7 @@ class OrcWarchief(Boss):
             F.cap("leather", lerp3(el, ha, 0.3), lerp3(el, ha, 0.8), sp.r_elbow * 1.06, sp.r_wrist * 1.1,
                   B_ARM + 0.05, grp=g)
         # a fur mantle on the shoulders and the spiked pauldrons
-        F.shag("leather", F.tp((0, 17.6, -3.6)), F.axes("t", 9.0, 2.6, 3.4), B_TORSO + 0.4, tufts=8, depth=0.22,
+        F.shag(MANTLE, F.tp((0, 17.6, -3.6)), F.axes("t", 9.0, 2.6, 3.4), B_TORSO + 0.4, tufts=8, depth=0.22,
                a0=0.3, a1=2.84, phase=ph)
         for side, sx in (("r", 1), ("l", -1)):
             c = add(sk["sh_" + side], F.tn((sx * 2.0, 0.8, -1.0)))
@@ -157,7 +167,7 @@ class OrcWarchief(Boss):
             for sx in (-1, 1):
                 e = F.hp((sx * 2.0, 0.6, 4.8))
                 col = {"open": FLAME, "daze": TAN}.get(eyes, PINE)
-                F.dot(col, e, B_HEAD + 0.3, n=nf, th=-0.25)
+                F.eye(col, e, B_HEAD + 0.3, n=nf, th=-0.25, centre=F.hp((0, 0.6, 4.8)), brow=DEEP)
             F.dot(PINE, F.hp((0, -0.8, 5.2)), B_HEAD + 0.3, n=nf)  # nose
         for sx in (-1, 1):  # tusks over the upper lip
             F.blade("ivory", F.hp((sx * 2.6, -3.0 - jaw * 1.6, 4.0)), F.hn((sx * 0.25, 1.0, 0.3)), 4.6, 1.1,
@@ -343,11 +353,11 @@ class OrcWarchief(Boss):
 
 
 # ================================================================ Grusk the Unthawed
-SKIN_T = Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.68, mid=0.14)
+SKIN_T = Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.68, mid=0.14, tex="hide")
 SKIN_T_L = Mat([BARK, LEATHER, TAN, FAIR], 1, lit=0.6, mid=0.0)
-MOSS = Mat([INK, PINE, GOBLIN, VENOM], 1, lit=0.72, mid=0.0)
-FURLOIN = Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.7, mid=0.1)
-ICE_T = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.62, mid=0.08, hi=0.93)
+MOSS = Mat([INK, PINE, GOBLIN, VENOM], 1, lit=0.72, mid=0.0, tex="fur_fine")
+FURLOIN = Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.7, mid=0.1, tex="fur")
+ICE_T = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.62, mid=0.08, hi=0.93, tex="ice")
 PUFF = Mat([ICE, RIME, WHITE], 1, lit=0.4, mid=-0.4)
 
 
@@ -368,7 +378,7 @@ def club(F: Fr, grip, d, L=19.0, bias=B_WEAP):
         F.blade(ICE_T, add(add(grip, mul(d, L * 0.8 + k)), mul(n, 3.0)), add(n, mul(d, 0.4)), 3.4, 1.2, bias + 0.12)
 
 
-class Grusk(Boss):
+class Grusk(Warden):
     id = "grusk"
     title = "Grusk the Unthawed (Rimehollow variant warden)"
     base = 57.0
@@ -449,7 +459,8 @@ class Grusk(Boss):
             F.blade(SKIN_T, F.hp((sx * 5.0, 0.0, 0.0)), F.hn((sx * 1.0, -0.3, -0.5)), 3.4, 1.4, B_HEAD - 0.05)
         col = {"open": RIME, "daze": STEEL}.get(eyes, BARK)
         for sx in (-1, 1):
-            F.dot(col, F.hp((sx * 2.4, 0.8, 4.8)), B_HEAD + 0.3, n=nf, th=-0.2)
+            F.eye(col, F.hp((sx * 2.4, 0.8, 4.8)), B_HEAD + 0.3, n=nf, th=-0.2, centre=F.hp((0, 0.8, 4.8)), brow=MAROON,
+                  glint=WHITE if eyes == "open" else None)
         F.shag(MOSS, F.hp((0.6, 3.4, -2.4)), F.axes("h", 3.2, 1.9, 3.2), B_HEAD + 0.05, tufts=5, depth=0.35,
                a0=3.3, a1=6.1)
         F.ell(ICE_T, F.hp((-4.0, 1.6, -0.6)), F.axes("h", 2.4, 3.2, 3.4), B_HEAD + 0.1)  # ice on his left temple
@@ -647,7 +658,7 @@ def greathelm(F: Fr, metal, eye=SOUL_LIGHT, plume=None, ph=0.0, crest=True):
         F.line(INK, F.hp((-3.6, 0.8, 4.6)), F.hp((3.6, 0.8, 4.6)), B_HEAD + 0.2, n=nf, th=-0.3)
         F.line(INK, F.hp((0, 0.8, 5.0)), F.hp((0, -3.6, 5.2)), B_HEAD + 0.2, n=nf, th=-0.3)
         for sx in (-1, 1):
-            F.dot(eye, F.hp((sx * 1.8, 0.8, 4.9)), B_HEAD + 0.3, n=nf, th=-0.3)
+            F.eye(eye, F.hp((sx * 1.8, 0.8, 4.9)), B_HEAD + 0.3, n=nf, th=-0.3, brow=None)
         for k in range(3):
             F.dot(SLATE, F.hp((2.2, -1.6 - k * 1.1, 4.6)), B_HEAD + 0.25, n=nf, th=-0.2)  # breaths
     F.ell(metal, F.hp((0, 4.6, 0)), F.axes("h", 4.0, 1.0, 4.1), B_HEAD + 0.1)  # the flat crown
@@ -692,15 +703,15 @@ def plate_body(F: Fr, metal, under, cloth=None, ph=0.0, pauldron=5.0, gut=0.0):
 
 
 # ================================================================ The Last Vigil
-PALE = Mat([DEEP, SLATE, IRON, RIME, WHITE], 2, lit=0.72, mid=0.18, hi=0.96)
-MAIL = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.75, mid=0.0)
-VIOLET = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT], 2, lit=0.72, mid=0.08)
-SHROUD = Mat([INK, DEEP, SLATE, STEEL], 2, lit=0.66, mid=0.1)
+PALE = Mat([DEEP, SLATE, IRON, RIME, WHITE], 2, lit=0.72, mid=0.18, hi=0.96, tex="plate")
+MAIL = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.75, mid=0.0, tex="scale")
+VIOLET = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT], 2, lit=0.72, mid=0.08, tex="cloth")
+SHROUD = Mat([INK, DEEP, SLATE, STEEL], 2, lit=0.66, mid=0.1, tex="cloth")
 WAX = Mat([TAN, FAIR, RIME, WHITE], 2, lit=0.5, mid=-0.1)
-GRAVE = Mat([DEEP, SLATE, STEEL, ICE, WHITE], 2, lit=0.45, mid=-0.1, hi=0.92)
+GRAVE = Mat([DEEP, SLATE, STEEL, ICE, WHITE], 2, lit=0.45, mid=-0.1, hi=0.92, tex="stone")
 
 
-class LastVigil(Boss):
+class LastVigil(Warden):
     id = "last_vigil"
     title = "The Last Vigil (Pale Sanctum warden, band II)"
     base = 57.0
@@ -856,7 +867,7 @@ class LastVigil(Boss):
         frames = []
         lance = Mat([INK, SOUL_DARK, SOUL_LIGHT, WHITE], 1, lit=0.5, mid=-0.2)
         for i in range(3):
-            F = Fr(_Mini(32, 16, base=8.0, cx=0.0), "down", {})
+            F = Fr(_Mini(32, 16, base=8.0, cx=0.0, world=True), "down", {})
             w = (1.6, 2.8, 2.2)[i]
             F.r.capsule(lance, 1.0, 8.0, 30.0, 8.0, w, w * 0.8, 0.0)
             for k in range(4):
@@ -873,7 +884,7 @@ def sp_hip(b):
 # ================================================================ The Likeness
 GOLD = Mat([BARK, LEATHER, TAN, FAIR, WHITE], 2, lit=0.6, mid=0.05, hi=0.9)
 GOLD_D = Mat([MAROON, BARK, LEATHER, TAN], 2, lit=0.7, mid=0.1)
-MIRROR = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.35, mid=-0.25, hi=0.75)
+MIRROR = Mat([SLATE, STEEL, ICE, RIME, WHITE], 2, lit=0.35, mid=-0.25, hi=0.75, tex="ice")
 
 
 def dissolve(img: np.ndarray, t: float) -> np.ndarray:
@@ -885,7 +896,7 @@ def dissolve(img: np.ndarray, t: float) -> np.ndarray:
     return out
 
 
-class Likeness(Boss):
+class Likeness(Warden):
     id = "likeness"
     title = "The Likeness (Gilded Ruin warden, band II)"
     base = 58.0
@@ -1097,8 +1108,8 @@ class Likeness(Boss):
 
 
 # ================================================================ Ser Halrec the Forsworn
-BLACKPLATE = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.66, mid=0.12, hi=0.95)
-WINE = Mat([INK, MAROON, BRICK, EMBER], 2, lit=0.72, mid=0.1)
+BLACKPLATE = Mat([INK, DEEP, SLATE, STEEL, ICE], 2, lit=0.66, mid=0.12, hi=0.95, tex="plate")
+WINE = Mat([INK, MAROON, BRICK, EMBER], 2, lit=0.72, mid=0.1, tex="cloth")
 CHAIN_C = IRON
 
 
@@ -1114,7 +1125,7 @@ def chain(F: Fr, a, b, n=6, bias=B_ARM + 0.3, sag=0.0):
         F.dot(RIME if i % 2 == 0 else SLATE, pts[i], z=F.z(pts[i]) + bias + 0.05)
 
 
-class Halrec(Boss):
+class Halrec(Warden):
     id = "halrec"
     title = "Ser Halrec the Forsworn (Sanguine Bastion warden, band I)"
     base = 57.0
@@ -1249,7 +1260,7 @@ class Halrec(Boss):
         frames = []
         bolt = Mat([INK, SOUL_DARK, SOUL_LIGHT, WHITE], 1, lit=0.4, mid=-0.3)
         for i in range(4):
-            F = Fr(_Mini(16, 32, base=30.0), "down", {})
+            F = Fr(_Mini(16, 32, base=30.0, world=True), "down", {})
             if i < 3:
                 xs = [8.0, 6.0, 10.0, 7.0, 9.0][: 3 + i]
                 pts = [(8.0 + (k % 2) * 2.0 - 1.0, 2.0 + k * (24.0 * (i + 1) / 3) / 4) for k in range(5)]
@@ -1264,8 +1275,8 @@ class Halrec(Boss):
 
 # ================================================================ Duke Veyran
 PALLOR = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.7, mid=0.1)
-DOUBLET = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.72, mid=0.0)
-CAPE_OUT = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.75, mid=0.05)
+DOUBLET = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.72, mid=0.0, tex="cloth")
+CAPE_OUT = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.75, mid=0.05, tex="cloth")
 HEART = Mat([MAROON, BRICK, EMBER, FAIR], 1, lit=0.45, mid=-0.2)
 MIST = Mat([DEEP, MAROON, BRICK, EMBER], 2, lit=0.55, mid=-0.1)
 
@@ -1281,7 +1292,7 @@ def rapier(F: Fr, grip, d, L=21.0, bias=B_WEAP):
     F.line(WHITE, add(grip, mul(d, 4.0)), add(grip, mul(d, L * 0.8)), bias + 0.01)
 
 
-class Veyran(Boss):
+class Veyran(Warden):
     id = "veyran"
     title = "Duke Veyran (Sanguine Bastion variant warden)"
     base = 57.0
@@ -1357,7 +1368,7 @@ class Veyran(Boss):
         eyes = P.get("eyes", "open")
         col = {"open": EMBER, "daze": BRICK}.get(eyes, SLATE)
         for sx in (-1, 1):
-            F.dot(col, F.hp((sx * 1.6, 0.4, 3.9)), B_HEAD + 0.3, n=nf, th=-0.2)
+            F.eye(col, F.hp((sx * 1.6, 0.4, 3.9)), B_HEAD + 0.3, n=nf, th=-0.2, centre=F.hp((0, 0.4, 3.9)), brow=DEEP)
         if jaw > 0.05:
             F.ell("mouth", F.hp((0, -2.4, 3.6)), F.axes("h", 1.8, 0.5 + jaw * 1.2, 1.0), B_HEAD + 0.2)
             for sx in (-1, 1):
@@ -1471,7 +1482,7 @@ class Veyran(Boss):
         out.append(("heart", style.strip(frames), (16, 16), 4, 1, 6, True, (8, 8)))
         frames = []
         for i in range(4):
-            F = Fr(_Mini(24, 24), "down", {})
+            F = Fr(_Mini(24, 24, world=True), "down", {})
             for j in range(3 + i):
                 a = j * 2.1 + i * 0.7
                 F.r.ellipse(MIST, 12.0 + (3.0 + i * 1.5) * math.cos(a), 12.0 + (2.0 + i) * math.sin(a),
@@ -1482,8 +1493,8 @@ class Veyran(Boss):
 
 
 # ================================================================ Ferrun the Rivet Saint
-CAST = Mat([INK, DEEP, SLATE, IRON, RIME], 3, lit=0.72, mid=0.12, deep=-0.35)
-CAST_D = Mat([INK, DEEP, SLATE, IRON], 2, lit=0.75, mid=0.12)
+CAST = Mat([INK, DEEP, SLATE, IRON, RIME], 3, lit=0.72, mid=0.12, deep=-0.35, tex="plate")
+CAST_D = Mat([INK, DEEP, SLATE, IRON], 2, lit=0.75, mid=0.12, tex="hide")
 FORGE = Mat([MAROON, BRICK, EMBER, FLAME], 2, lit=0.4, mid=-0.3)
 
 
@@ -1507,7 +1518,7 @@ def hammer(F: Fr, grip, d, L=18.0, bias=B_WEAP, head=1.35):
     F.dot(RIME, add(c, add(mul(d, -1.6), mul(b, -1.6))), z=F.z(c) + bias + 0.2)
 
 
-class Ferrun(Boss):
+class Ferrun(Warden):
     id = "ferrun"
     title = "Ferrun the Rivet Saint (Iron Barrow warden, band I)"
     base = 57.0
@@ -1667,7 +1678,7 @@ class Ferrun(Boss):
     def fx(self):
         frames = []
         for i in range(2):
-            F = Fr(_Mini(10, 10), "down", {})
+            F = Fr(_Mini(10, 10, world=True), "down", {})
             F.r.ellipse(CAST, 5.0, 5.0, 3.2, 2.4 + 0.6 * i, 0.0, a=0.6 * i)
             F.r.dot(WHITE, 4.0, 4.0, 1.0)
             frames.append(F.r.render())
@@ -1676,11 +1687,11 @@ class Ferrun(Boss):
 
 # ================================================================ The Foreman
 SKIN_G = Mat([BARK, LEATHER, TAN, FAIR], 2, lit=0.7, mid=0.12)
-BEARD = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.66, mid=0.05)
+BEARD = Mat([STEEL, ICE, RIME, WHITE], 2, lit=0.66, mid=0.05, tex="fur_fine")
 COPPER = Mat([MAROON, BRICK, EMBER, FLAME, FAIR], 2, lit=0.6, mid=0.05, hi=0.92)
 VERDI = Mat([PINE, GOBLIN, VENOM], 1, lit=0.6, mid=0.0)
-APRON = Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.7, mid=0.1)
-SHIRT = Mat([INK, DEEP, SLATE, STEEL], 2, lit=0.7, mid=0.12)
+APRON = Mat([INK, MAROON, BARK, LEATHER], 2, lit=0.7, mid=0.1, tex="hide")
+SHIRT = Mat([INK, DEEP, SLATE, STEEL], 2, lit=0.7, mid=0.12, tex="cloth")
 GAS = Mat([INK, DEEP, PINE, GOBLIN], 2, lit=0.6, mid=0.0)
 
 
@@ -1699,7 +1710,7 @@ def pick(F: Fr, grip, d, L=17.0, bias=B_WEAP, pb=None):
                bias + 0.06, mode="edge", cast=False)
 
 
-class Foreman(Boss):
+class Foreman(Warden):
     id = "foreman"
     title = "The Foreman (Verdigris Shaft warden, band I)"
     base = 57.0
@@ -1767,7 +1778,8 @@ class Foreman(Boss):
         for sx in (-1, 1):
             F.blade(SKIN_G, F.hp((sx * 5.4, 0.4, -0.6)), F.hn((sx * 1.0, 0.7, -0.4)), 3.6, 1.4, B_HEAD - 0.05)
             F.ell(BEARD, F.hp((sx * 2.4, 2.2, 4.6)), F.axes("h", 1.8, 0.8, 1.0), B_HEAD + 0.2)  # bushy brows
-            F.dot(INK, F.hp((sx * 2.2, 1.1, 5.0)), B_HEAD + 0.3, n=nf, th=-0.2)
+            F.eye(INK, F.hp((sx * 2.2, 1.1, 5.0)), B_HEAD + 0.3, n=nf, th=-0.2, centre=F.hp((0, 1.1, 5.0)), brow=None,
+                  glint=RIME)
         # copper helmet with verdigris and a dead lamp
         F.ell(COPPER, F.hp((0, 2.6, -0.4)), F.axes("h", 6.2, 4.2, 6.2), B_HEAD + 0.25)
         F.ell(COPPER, F.hp((0, 1.0, 0.0)), F.axes("h", 7.4, 1.0, 7.2), B_HEAD + 0.22)
@@ -1857,7 +1869,7 @@ class Foreman(Boss):
         out = []
         frames = []
         for i in range(4):
-            F = Fr(_Mini(32, 24), "down", {})
+            F = Fr(_Mini(32, 24, world=True), "down", {})
             k = 0.5 + 0.5 * min(i, 2) / 2
             for j in range(6):
                 a = j * 1.05 + i * 0.3
@@ -1869,7 +1881,7 @@ class Foreman(Boss):
         out.append(("blackdamp", style.strip(frames), (32, 24), 4, 1, 6, True, (16, 13)))
         frames = []
         for i in range(3):
-            F = Fr(_Mini(16, 24), "down", {})
+            F = Fr(_Mini(16, 24, world=True), "down", {})
             for j, (x, y0) in enumerate(((5.0, 2.0), (10.0, 6.0), (7.0, 11.0))):
                 y = y0 + i * 5.0
                 F.r.ellipse(CAST, x, y, 2.2 - 0.3 * j, 1.8, 0.0, a=j)
@@ -1879,9 +1891,9 @@ class Foreman(Boss):
 
 
 # ================================================================ Hael the Mazewright
-GRANITE = Mat([INK, DEEP, SLATE, STEEL, ICE], 3, lit=0.74, mid=0.14, deep=-0.4)
-HOOD = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.72, mid=0.0)
-ROBE = Mat([INK, BARK, LEATHER, TAN], 1, lit=0.7, mid=0.0)
+GRANITE = Mat([INK, DEEP, SLATE, STEEL, ICE], 3, lit=0.74, mid=0.14, deep=-0.4, tex="stone")
+HOOD = Mat([INK, DEEP, SLATE, STEEL], 1, lit=0.72, mid=0.0, tex="cloth")
+ROBE = Mat([INK, BARK, LEATHER, TAN], 1, lit=0.7, mid=0.0, tex="cloth")
 
 
 def mallet(F: Fr, grip, d, L=15.0, bias=B_WEAP):
@@ -1902,7 +1914,7 @@ def chisel(F: Fr, grip, d, bias=B_WEAP):
     F.dot(WHITE, add(grip, mul(d, 7.0 * F.fit)), z=F.z(grip) + bias + 0.1)
 
 
-class Hael(Boss):
+class Hael(Warden):
     id = "hael"
     title = "Hael the Mazewright (Bastion of Echoes warden, band III)"
     base = 57.0
@@ -2041,7 +2053,7 @@ class Hael(Boss):
     def fx(self):
         frames = []
         for i in range(3):
-            F = Fr(_Mini(16, 16), "down", {})
+            F = Fr(_Mini(16, 16, world=True), "down", {})
             k = (0.6, 1.0, 0.85)[i]
             for a3, b3 in (((-5, -5), (5, 5)), ((-5, 5), (5, -5)), ((0, -6), (0, 6))):
                 F.r.line(SOUL_LIGHT, 8 + a3[0] * k, 8 + a3[1] * k, 8 + b3[0] * k, 8 + b3[1] * k, 1.0)
@@ -2051,8 +2063,8 @@ class Hael(Boss):
 
 
 # ================================================================ Ocul the Seven-Eyed
-FLESH = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT, RIME], 2, lit=0.72, mid=0.12, hi=0.97)
-FLESH_D = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT], 1, lit=0.75, mid=0.0)
+FLESH = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT, RIME], 2, lit=0.72, mid=0.12, hi=0.97, tex="hide")
+FLESH_D = Mat([INK, DEEP, SOUL_DARK, SOUL_LIGHT], 1, lit=0.75, mid=0.0, tex="hide")
 SCLERA = Mat([STEEL, RIME, WHITE], 1, lit=0.4, mid=-0.3)
 EYES = {  # name: (direction on the body, iris colour)
     "brow": ((0.0, 0.92, 0.38), BRICK),
@@ -2066,7 +2078,7 @@ EYES = {  # name: (direction on the body, iris colour)
 }
 
 
-class Ocul(Boss):
+class Ocul(Warden):
     id = "ocul"
     title = "Ocul the Seven-Eyed (Burning Court warden, band V)"
     base = 58.0
@@ -2246,7 +2258,7 @@ class Ocul(Boss):
         frames = []
         beam = Mat([MAROON, EMBER, FLAME, FAIR, WHITE], 2, lit=0.4, mid=-0.3)
         for i in range(3):
-            F = Fr(_Mini(32, 16, base=8.0, cx=0.0), "down", {})
+            F = Fr(_Mini(32, 16, base=8.0, cx=0.0, world=True), "down", {})
             w = (2.0, 3.4, 2.8)[i]
             F.r.capsule(beam, 1.0, 8.0, 30.0, 8.0, w, w, 0.0)
             F.r.line(WHITE, 2.0, 8.0, 29.0, 8.0, 1.0)
@@ -2256,9 +2268,13 @@ class Ocul(Boss):
 
 
 class _Mini(Boss):
-    """A small stage for effects drawn with the boss's own parts."""
+    """A small stage for effects drawn with the boss's own parts. It takes the scale of the boss being built
+    (a thing he holds, throws or breathes grows with him); world=True keeps it at the delvers' scale (a
+    projectile, a beam laid along a line, a mark or a cloud on the floor)."""
 
-    def __init__(self, w, h, base=None, cx=None):
+    def __init__(self, w, h, base=None, cx=None, world=False):
+        if world:
+            self.K = 1.0
         self.W, self.H = w, h
         self.base = base if base is not None else h - 2.0
         self.cx = cx if cx is not None else w / 2
@@ -2269,7 +2285,7 @@ WARDENS = [OrcWarchief(), Grusk(), LastVigil(), Likeness(), Halrec(), Veyran(), 
 
 
 def build(only=None) -> None:
-    run_group("fam_wardens", WARDENS, only=only)
+    run_group("fam_wardens", WARDENS, only=only, sheet_width=2200, k=2)
 
 
 if __name__ == "__main__":

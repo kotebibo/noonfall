@@ -20,7 +20,33 @@
     "heavy_range": 32,
     "weight": 5000,
     "price": 0,
-    "carry": 0
+    "carry": 0,
+    "slot": "weapon",
+    "units": 2,
+    "share": 100,
+    "hands": 1,
+    "patterns": {
+      "edge": {
+        "number": 1,
+        "line": {
+          "CUT": 1
+        }
+      },
+      "brute": {
+        "number": 2,
+        "line": {
+          "STR": 2,
+          "FLX": -2
+        }
+      },
+      "balance": {
+        "number": 3,
+        "line": {
+          "AGI": 1
+        }
+      }
+    },
+    "sold": "smithy"
   },
   "twin_blades": {
     "number": 2,
@@ -43,7 +69,33 @@
     "heavy_range": 26,
     "weight": 2000,
     "price": 0,
-    "carry": 0
+    "carry": 0,
+    "slot": "weapon",
+    "units": 2,
+    "share": 70,
+    "hands": 2,
+    "patterns": {
+      "edge": {
+        "number": 1,
+        "line": {
+          "CUT": 1
+        }
+      },
+      "brute": {
+        "number": 2,
+        "line": {
+          "STR": 2,
+          "FLX": -2
+        }
+      },
+      "balance": {
+        "number": 3,
+        "line": {
+          "AGI": 1
+        }
+      }
+    },
+    "sold": "smithy"
   },
   "bow": {
     "number": 3,
@@ -67,7 +119,33 @@
     "heavy_range": 160,
     "weight": 1000,
     "price": 0,
-    "carry": 0
+    "carry": 0,
+    "slot": "weapon",
+    "units": 2,
+    "share": 100,
+    "hands": 2,
+    "patterns": {
+      "edge": {
+        "number": 1,
+        "line": {
+          "CUT": 1
+        }
+      },
+      "brute": {
+        "number": 2,
+        "line": {
+          "STR": 2,
+          "FLX": -2
+        }
+      },
+      "balance": {
+        "number": 3,
+        "line": {
+          "AGI": 1
+        }
+      }
+    },
+    "sold": "smithy"
   },
   "spear": {
     "number": 4,
@@ -88,7 +166,33 @@
     "heavy_range": 56,
     "weight": 3000,
     "price": 0,
-    "carry": 0
+    "carry": 0,
+    "slot": "weapon",
+    "units": 2,
+    "share": 100,
+    "hands": 2,
+    "patterns": {
+      "edge": {
+        "number": 1,
+        "line": {
+          "CUT": 1
+        }
+      },
+      "brute": {
+        "number": 2,
+        "line": {
+          "STR": 2,
+          "FLX": -2
+        }
+      },
+      "balance": {
+        "number": 3,
+        "line": {
+          "AGI": 1
+        }
+      }
+    },
+    "sold": "smithy"
   },
   "hammer": {
     "number": 5,
@@ -107,7 +211,33 @@
     "guard": 0,
     "weight": 5000,
     "price": 0,
-    "carry": 0
+    "carry": 0,
+    "slot": "weapon",
+    "units": 2,
+    "share": 140,
+    "hands": 2,
+    "patterns": {
+      "edge": {
+        "number": 1,
+        "line": {
+          "CUT": 1
+        }
+      },
+      "brute": {
+        "number": 2,
+        "line": {
+          "STR": 2,
+          "FLX": -2
+        }
+      },
+      "balance": {
+        "number": 3,
+        "line": {
+          "AGI": 1
+        }
+      }
+    },
+    "sold": "smithy"
   },
   "focus": {
     "number": 6,
@@ -131,7 +261,33 @@
     "heavy_recovery": 28,
     "heavy_range": 96,
     "price": 0,
-    "carry": 0
+    "carry": 0,
+    "slot": "weapon",
+    "units": 2,
+    "share": 100,
+    "hands": 1,
+    "patterns": {
+      "edge": {
+        "number": 1,
+        "line": {
+          "CUT": 1
+        }
+      },
+      "brute": {
+        "number": 2,
+        "line": {
+          "STR": 2,
+          "FLX": -2
+        }
+      },
+      "balance": {
+        "number": 3,
+        "line": {
+          "AGI": 1
+        }
+      }
+    },
+    "sold": "smithy"
   },
   "plain_clothes": {
     "number": 7,
@@ -141,7 +297,9 @@
     "asset": 0,
     "price": 0,
     "weight": 0,
-    "carry": 0
+    "carry": 0,
+    "slot": "body",
+    "units": 3
   },
   "torch": {
     "number": 8,
@@ -170,24 +328,6 @@
     "use_ticks": 60,
     "still": 1,
     "breaks_on_damage": 1
-  },
-  "rimeseal_ring": {
-    "number": 9311,
-    "name": "Rimeseal Ring",
-    "kind": "relic",
-    "tier": 4,
-    "asset": 1,
-    "slot": "trinket",
-    "cooldown": 1800,
-    "seal_ticks": 300,
-    "within": 150,
-    "drawback": {
-      "RES_FIRE": -10
-    },
-    "life": 80,
-    "price": 0,
-    "weight": 0,
-    "carry": 0
   },
   "flare": {
     "number": 10,
@@ -336,5 +476,448 @@
     "cures": [
       "lethargy"
     ]
+  },
+  "offhand": {
+    "number": 44,
+    "name": "Off-hand",
+    "kind": "armour",
+    "tier": 1,
+    "asset": 0,
+    "price": 0,
+    "weight": 0,
+    "carry": 0,
+    "sold": "smithy",
+    "slot": "offhand",
+    "units": 2,
+    "patterns": {
+      "round": {
+        "number": 1,
+        "line": {
+          "BON": 1
+        },
+        "weight": 3000,
+        "guard": 1
+      },
+      "tower": {
+        "number": 2,
+        "line": {
+          "BON": 2,
+          "AGI": -1
+        },
+        "weight": 5000,
+        "guard": 1
+      }
+    }
+  },
+  "body": {
+    "number": 40,
+    "name": "Body",
+    "kind": "armour",
+    "tier": 1,
+    "asset": 0,
+    "price": 0,
+    "weight": 0,
+    "carry": 0,
+    "sold": "smithy",
+    "slot": "body",
+    "units": 3,
+    "patterns": {
+      "plate": {
+        "number": 1,
+        "line": {
+          "PR": 1,
+          "AGI": -1,
+          "FLX": -1
+        },
+        "weight": 10000
+      },
+      "mail": {
+        "number": 2,
+        "line": {
+          "BON": 1,
+          "END": 1
+        },
+        "weight": 6000
+      },
+      "leather": {
+        "number": 3,
+        "line": {
+          "FLX": 1,
+          "END": 1,
+          "VIS": 1
+        },
+        "weight": 3000
+      },
+      "robe": {
+        "number": 4,
+        "line": {
+          "MEN": 1,
+          "MSN": 1
+        },
+        "weight": 2000
+      }
+    }
+  },
+  "head": {
+    "number": 41,
+    "name": "Head",
+    "kind": "armour",
+    "tier": 1,
+    "asset": 0,
+    "price": 0,
+    "weight": 0,
+    "carry": 0,
+    "sold": "smithy",
+    "slot": "head",
+    "units": 1,
+    "patterns": {
+      "helm": {
+        "number": 1,
+        "line": {
+          "PAIN": 2,
+          "FLX": -1
+        },
+        "weight": 2000
+      },
+      "hood": {
+        "number": 2,
+        "line": {
+          "SIX": 1
+        },
+        "weight": 1000
+      }
+    }
+  },
+  "hands": {
+    "number": 42,
+    "name": "Hands",
+    "kind": "armour",
+    "tier": 1,
+    "asset": 0,
+    "price": 0,
+    "weight": 0,
+    "carry": 0,
+    "sold": "smithy",
+    "slot": "hands",
+    "units": 1,
+    "patterns": {
+      "gauntlets": {
+        "number": 1,
+        "line": {
+          "END": 2,
+          "FLX": -1
+        },
+        "weight": 1000
+      },
+      "gloves": {
+        "number": 2,
+        "line": {
+          "FLX": 1
+        },
+        "weight": 500
+      }
+    }
+  },
+  "feet": {
+    "number": 43,
+    "name": "Feet",
+    "kind": "armour",
+    "tier": 1,
+    "asset": 0,
+    "price": 0,
+    "weight": 0,
+    "carry": 0,
+    "sold": "smithy",
+    "slot": "feet",
+    "units": 1,
+    "patterns": {
+      "sabatons": {
+        "number": 1,
+        "line": {
+          "FSP": 2,
+          "FLX": -1
+        },
+        "weight": 2000
+      },
+      "boots": {
+        "number": 2,
+        "line": {
+          "END": 1
+        },
+        "weight": 1000
+      }
+    }
+  },
+  "trinket": {
+    "number": 45,
+    "name": "Trinket",
+    "kind": "armour",
+    "tier": 1,
+    "asset": 0,
+    "price": 0,
+    "weight": 0,
+    "carry": 0,
+    "sold": "smithy",
+    "slot": "trinket",
+    "units": 1,
+    "patterns": {
+      "charm_fire": {
+        "number": 1,
+        "line": {
+          "RES_FIRE": 1
+        },
+        "weight": 100
+      },
+      "charm_cold": {
+        "number": 2,
+        "line": {
+          "RES_COLD": 1
+        },
+        "weight": 100
+      },
+      "charm_lightning": {
+        "number": 3,
+        "line": {
+          "RES_LIGHTNING": 1
+        },
+        "weight": 100
+      },
+      "charm_earth": {
+        "number": 4,
+        "line": {
+          "RES_EARTH": 1
+        },
+        "weight": 100
+      },
+      "charm_poison": {
+        "number": 5,
+        "line": {
+          "RES_POISON": 1
+        },
+        "weight": 100
+      },
+      "charm_holy": {
+        "number": 6,
+        "line": {
+          "RES_HOLY": 1
+        },
+        "weight": 100
+      },
+      "charm_dark": {
+        "number": 7,
+        "line": {
+          "RES_DARK": 1
+        },
+        "weight": 100
+      },
+      "lens": {
+        "number": 8,
+        "line": {
+          "VIS": 1
+        },
+        "weight": 100
+      }
+    }
+  },
+  "grip": {
+    "number": 46,
+    "name": "Grip",
+    "kind": "armour",
+    "tier": 1,
+    "asset": 0,
+    "price": 0,
+    "weight": 0,
+    "carry": 0,
+    "slot": "offhand",
+    "units": 2,
+    "patterns": {
+      "grip": {
+        "number": 1,
+        "line": {
+          "END": 2
+        },
+        "weight": 0
+      }
+    },
+    "note": "the off-hand half of a two-handed weapon"
+  },
+  "riftkey": {
+    "number": 19,
+    "name": "Riftkey",
+    "kind": "riftkey",
+    "tier": 0,
+    "asset": 1,
+    "price": 0,
+    "weight": 100,
+    "carry": 0
+  },
+  "phial": {
+    "number": 20,
+    "name": "Essence Phial",
+    "kind": "phial",
+    "tier": 0,
+    "asset": 1,
+    "price": 150000,
+    "weight": 200,
+    "carry": 0,
+    "sold": "stall",
+    "use_ticks": 30,
+    "still": 1,
+    "reach": 24
+  },
+  "lordstone": {
+    "number": 21,
+    "name": "Lordstone",
+    "kind": "lordstone",
+    "tier": 0,
+    "asset": 1,
+    "price": 0,
+    "weight": 500,
+    "carry": 0,
+    "use_ticks": 30,
+    "still": 1
+  },
+  "material_1": {
+    "number": 30,
+    "name": "Grade-1 material",
+    "kind": "material",
+    "grade": 1,
+    "tier": 0,
+    "asset": 0,
+    "price": 1000000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_2": {
+    "number": 31,
+    "name": "Grade-2 material",
+    "kind": "material",
+    "grade": 2,
+    "tier": 0,
+    "asset": 0,
+    "price": 300000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_3": {
+    "number": 32,
+    "name": "Grade-3 material",
+    "kind": "material",
+    "grade": 3,
+    "tier": 0,
+    "asset": 0,
+    "price": 100000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_4": {
+    "number": 33,
+    "name": "Grade-4 material",
+    "kind": "material",
+    "grade": 4,
+    "tier": 0,
+    "asset": 0,
+    "price": 30000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_5": {
+    "number": 34,
+    "name": "Grade-5 material",
+    "kind": "material",
+    "grade": 5,
+    "tier": 0,
+    "asset": 0,
+    "price": 10000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_6": {
+    "number": 35,
+    "name": "Grade-6 material",
+    "kind": "material",
+    "grade": 6,
+    "tier": 0,
+    "asset": 0,
+    "price": 3000,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_7": {
+    "number": 36,
+    "name": "Grade-7 material",
+    "kind": "material",
+    "grade": 7,
+    "tier": 0,
+    "asset": 0,
+    "price": 800,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_8": {
+    "number": 37,
+    "name": "Grade-8 material",
+    "kind": "material",
+    "grade": 8,
+    "tier": 0,
+    "asset": 0,
+    "price": 200,
+    "weight": 100,
+    "carry": 0
+  },
+  "material_9": {
+    "number": 38,
+    "name": "Grade-9 material",
+    "kind": "material",
+    "grade": 9,
+    "tier": 0,
+    "asset": 0,
+    "price": 40,
+    "weight": 100,
+    "carry": 0
+  },
+  "offering_rimehollow": {
+    "number": 39,
+    "name": "Offering for the Rimehollow",
+    "kind": "offering",
+    "favours": "rimehollow",
+    "tier": 0,
+    "asset": 0,
+    "price": 0,
+    "weight": 50,
+    "carry": 0
+  },
+  "offering_sanguine_bastion": {
+    "number": 40,
+    "name": "Offering for Sanguine Bastion",
+    "kind": "offering",
+    "favours": "sanguine_bastion",
+    "tier": 0,
+    "asset": 0,
+    "price": 0,
+    "weight": 50,
+    "carry": 0
+  },
+  "offering_verdigris_shaft": {
+    "number": 41,
+    "name": "Offering for the Verdigris Shaft",
+    "kind": "offering",
+    "favours": "verdigris_shaft",
+    "tier": 0,
+    "asset": 0,
+    "price": 0,
+    "weight": 50,
+    "carry": 0
+  },
+  "offering_iron_barrow": {
+    "number": 42,
+    "name": "Offering for the Iron Barrow",
+    "kind": "offering",
+    "favours": "iron_barrow",
+    "tier": 0,
+    "asset": 0,
+    "price": 0,
+    "weight": 50,
+    "carry": 0
   }
 }

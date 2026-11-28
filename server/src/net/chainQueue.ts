@@ -1,6 +1,7 @@
 // The durable chain recording queue of contract C5. The verifier hands every finished run to it;
 // it calls `onRunVerified` or `onRunVoid` on the chain seam, retries with backoff when the chain
 // is unreachable, and survives a server restart so a run written before the crash is not lost.
+// Jobs live in the server database's chain_jobs table (T-060), the run store's database.
 //
 // Idempotency is the seam's: every chain call carries the runId as its descent id (C6
 // `begin_descent(descent_id)`, `record_descent(record)`; `abandon_descent` is unconditional), so
@@ -10,9 +11,9 @@
 // the queue is retrying, "written" once every transaction has gone through), the attempt count
 // and the last error. Callers read `writing` to show the "writing" state to a client.
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { randomBytes } from "node:crypto";
+import type { Database } from "../db/db.ts";
 import type { ChainSeam, VerifiedRun, VoidRun } from "./descent.ts";
 import type { RunStore } from "./runs.ts";
 
@@ -46,7 +47,8 @@ export function backoffMs(attempts: number): number {
 }
 
 export interface ChainQueueOptions {
-  dir: string;
+  /** Where the slice kept one `.chain.json` per job; any left there are moved into the database once. */
+  dir?: string;
   seam: ChainSeam;
   store: RunStore;
   clock?: QueueClock;
@@ -55,7 +57,8 @@ export interface ChainQueueOptions {
 }
 
 export class ChainQueue {
-  #dir: string;
+  #dir?: string;
+  #db: Database;
   #seam: ChainSeam;
   #store: RunStore;
   #clock: QueueClock;
@@ -63,6 +66,7 @@ export class ChainQueue {
   #jobs = new Map<string, Persisted>();
   #timers = new Map<string, unknown>();
   #running = new Set<string>();
+  #inFlight = new Set<Promise<void>>();
   #stopped = false;
 
   constructor(options: ChainQueueOptions) {
@@ -71,7 +75,7 @@ export class ChainQueue {
     this.#store = options.store;
     this.#clock = options.clock ?? realQueueClock;
     this.#onFail = options.onFail;
-    mkdirSync(this.#dir, { recursive: true });
+    this.#db = options.store.db;
   }
 
   /**
@@ -81,19 +85,26 @@ export class ChainQueue {
    * v1 records (practice undefined) and anything already written.
    */
   resume(): void {
-    for (const name of readdirSync(this.#dir)) {
-      if (!name.endsWith(".chain.json")) continue;
+    this.#importLegacy();
+    const rows = this.#db.prepare("SELECT run_id, kind, run, attempts, last_error FROM chain_jobs ORDER BY updated_at, run_id").all() as {
+      run_id: string;
+      kind: "verified" | "void";
+      run: string;
+      attempts: number;
+      last_error: string | null;
+    }[];
+    for (const row of rows) {
       try {
-        const job = JSON.parse(readFileSync(join(this.#dir, name), "utf8")) as Persisted;
-        // A crash after recording the receipt can leave the already delivered job on disk.
+        const job: Persisted = { runId: row.run_id, kind: row.kind, run: JSON.parse(row.run), attempts: row.attempts, ...(row.last_error ? { lastError: row.last_error } : {}) };
+        // A crash after recording the receipt can leave the already delivered job behind.
         if (this.#store.get(job.runId)?.chainStatus === "written") {
-          rmSync(join(this.#dir, name), { force: true });
+          this.#delete(job.runId);
           continue;
         }
         this.#jobs.set(job.runId, job);
         this.#schedule(job.runId, 0);
       } catch (err) {
-        console.error(`chainQueue: cannot read ${name}:`, err);
+        console.error(`chainQueue: cannot read the job of ${row.run_id}:`, err);
       }
     }
     for (const outbox of this.#store.pendingChainOutbox()) {
@@ -114,6 +125,11 @@ export class ChainQueue {
     this.#schedule(runId, 0);
   }
 
+  /** Resolves once every attempt already under way has finished (after `stop()`, before the database closes). */
+  async drain(): Promise<void> {
+    while (this.#inFlight.size > 0) await Promise.allSettled([...this.#inFlight]);
+  }
+
   /** Queue size, for tests and health checks. */
   get size(): number {
     return this.#jobs.size;
@@ -127,7 +143,7 @@ export class ChainQueue {
   /**
    * Cancels every scheduled timer so the process can exit. Any job already inside `#run` finishes
    * its current attempt (so an in-flight chain call is not torn down mid-write), but on return it
-   * will not reschedule a retry and `submit` refuses new work. The persisted files stay, so the
+   * will not reschedule a retry and `submit` refuses new work. The persisted jobs stay, so the
    * next process resumes them cleanly.
    */
   stop(): void {
@@ -136,16 +152,41 @@ export class ChainQueue {
     this.#timers.clear();
   }
 
+  /** Jobs the slice left as files in `dir`: into the table, then off the disk. */
+  #importLegacy(): void {
+    if (!this.#dir || !existsSync(this.#dir)) return;
+    for (const name of readdirSync(this.#dir)) {
+      if (!name.endsWith(".chain.json")) continue;
+      try {
+        this.#persist(JSON.parse(readFileSync(join(this.#dir, name), "utf8")) as Persisted);
+        rmSync(join(this.#dir, name), { force: true });
+      } catch (err) {
+        console.error(`chainQueue: cannot import ${name}:`, err);
+      }
+    }
+  }
+
   #persist(job: Persisted): void {
-    const path = join(this.#dir, `${job.runId}.chain.json`);
-    const tmp = `${path}.${randomBytes(6).toString("hex")}.tmp`;
-    writeFileSync(tmp, JSON.stringify(job));
-    renameSync(tmp, path);
+    this.#db
+      .prepare(
+        `INSERT INTO chain_jobs (run_id, kind, run, attempts, last_error, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (run_id) DO UPDATE SET kind = excluded.kind, run = excluded.run, attempts = excluded.attempts,
+           last_error = excluded.last_error, updated_at = excluded.updated_at`,
+      )
+      .run(job.runId, job.kind, JSON.stringify(job.run), job.attempts, job.lastError ?? null, new Date().toISOString());
+  }
+
+  #delete(runId: string): void {
+    this.#db.prepare("DELETE FROM chain_jobs WHERE run_id = ?").run(runId);
+  }
+
+  /** The jobs waiting in the database, for tests and the health view. */
+  persisted(): string[] {
+    return (this.#db.prepare("SELECT run_id FROM chain_jobs ORDER BY run_id").all() as { run_id: string }[]).map((r) => r.run_id);
   }
 
   #remove(runId: string): void {
-    const path = join(this.#dir, `${runId}.chain.json`);
-    if (existsSync(path)) rmSync(path, { force: true });
+    this.#delete(runId);
     this.#jobs.delete(runId);
     const timer = this.#timers.get(runId);
     if (timer !== undefined) {
@@ -160,7 +201,9 @@ export class ChainQueue {
     if (existing !== undefined) this.#clock.clearTimer(existing);
     const timer = this.#clock.setTimer(() => {
       this.#timers.delete(runId);
-      void this.#run(runId);
+      const attempt = this.#run(runId);
+      this.#inFlight.add(attempt);
+      void attempt.finally(() => this.#inFlight.delete(attempt));
     }, ms);
     this.#timers.set(runId, timer);
   }
@@ -171,7 +214,7 @@ export class ChainQueue {
     if (!job) return;
     this.#running.add(runId);
     try {
-      const records = job.kind === "verified" ? await this.#seam.onRunVerified(job.run as VerifiedRun) : await this.#seam.onRunVoid(job.run as VoidRun);
+      const records = job.kind === "verified" ? await this.#seam.onRunVerified(job.run as VerifiedRun, (job.run as VerifiedRun).actions ?? {}) : await this.#seam.onRunVoid(job.run as VoidRun);
       // The outbox is cleared in the same atomic write that marks the record `written`.
       this.#store.update(runId, { records: records ?? [], tx: records?.[0], chainStatus: "written", chainAttempts: job.attempts + 1, chainError: undefined, outbox: undefined });
       this.#remove(runId);

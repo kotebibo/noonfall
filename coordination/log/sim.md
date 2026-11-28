@@ -28,7 +28,21 @@ Newest at the bottom. Only the sim lane writes here.
 - 2026-11-28 02:27 UTC [sim] T-054: the Caster (focus, Attuned, Spark), all five classes playable, mender_b1 and caster_b1 Baselines. SIM_VERSION 18.
 - 2026-11-28 02:44 UTC [sim] T-051: hazards: field frame (fields.json), six traps (traps.json) with detection and disarm, curses with Withered, C11 curses. SIM_VERSION 19.
 - 2026-11-28 02:54 UTC [sim] T-052: open rifts on the Bell: opening, quake, mouth, channel and riftBells, the Rimehollow inside a descent with the floor kept aside, collapse, claim, stamped rolls, return. A clear-by-inputs vector waits on T-029. SIM_VERSION 20.
+- 2026-11-28 03:36 UTC [Konstantine+claude (loan for Alex)] T-029: Rimehollow reference pilot (threat timing, formation by the home fire, howl shelters) clears all 10 seeds at patience 0 with no deaths; caves 10/10; never-dodges fails 10/10; Pilot.decide gains lead_ticks (default 0, golden unchanged); patience 0/6/12 spacing not met (1/10), PR for Andria.
 - 2026-11-28 03:03 UTC [sim] T-055: the haul: noonshards on every kill, the split with its remainder, carry weight (Laden, Overloaded), C11 shards, portals, contribution and idle. SIM_VERSION 21.
 - 2026-11-28 03:08 UTC [sim] T-056 (half): margins for five classes at party sizes 1, 3, 5; docs/vectors/margins.json. Clear-time bounds and pilots for Mend and Spark wait on T-029.
 - 2026-11-28 03:21 UTC [sim] T-080: light and hunger (satiety, the dark rule and glints, torches, flares), consumables (rations, draughts, antidote, bandage, soul draught), the two item buttons and the rummage. SIM_VERSION 22.
 - 2026-11-28 03:34 UTC [sim] T-081: portals and the False Sky: next_seeds, the descent ring, first-portal XP, Floor 2 (21 glades, dark, bogs, star pools). SIM_VERSION 23.
+- 2026-11-28 04:05 UTC [sim] T-082 part one: Floor 2's cats, wolves, golems, scouts and orcs (Howl, Pin, Heat Sight, Blood-up). SIM_VERSION 24.
+- 2026-11-28 04:17 UTC [sim] T-082: Floor 2 roster complete: Gravefiend summons and mending, Shale Wyrm burrow, Orc Shaman ward and Hex Bolt. 5-player Floor 2: 2.4 ms/tick. SIM_VERSION 25.
+- 2026-11-28 06:12 UTC [sim] T-083: the False Sky's essences (Cairn Hide, Pin, Grave Mending, Raise Ghouls, Spirit Drum, Warding Chant, Marshfoot, Heat Sight). Summon threat entries deferred. SIM_VERSION 26.
+- 2026-11-28 06:37 UTC [sim] T-084: equipment: patterns and tiers, slots and refusals, Budget.audit, worn lines and weapon bases, the 150-tick gear change, docs/vectors/audit.json. SIM_VERSION 27.
+- 2026-11-28 07:45 UTC [sim] T-085 done in three PRs (#59/#60 relics.json, grades.json, the riftkey, relic_pick, finds in items, the relic audit; #61 the eight relic rules and the reprieve; this one chests and the Mimic). SIM_VERSION 30. Waiting on net: the Rimehollow issue (their pool test).
+- 2026-11-28 08:02 UTC [sim] T-086 done: wear by time, blows and use, fade and break; carried-in items as entities; remains with the purse, items and goods; the 60-tick take; C11 items from/index/holder/taken/wear/wearSpent and delvers goods. SIM_VERSION 31.
+- 2026-11-28 12:28 UTC [sim] T-087 done: essence phials (bottle within 24 px over a 30-tick still channel from the item button, open anywhere, C11 finds with essence and colour, in remains like any item). SIM_VERSION 32.
+- 2026-11-28 12:52 UTC [sim] Summons in the threat table (the deferred C1 M3 choice): a summon's damage is threat on its own entry; monsters choose it by the threat rule, ties to the delvers; its death removes its entry; wardens and lords skip summons. SIM_VERSION 33.
+- 2026-11-28 13:04 UTC [sim] The Mimic Essence (grade 7, gold, SIX +14 LCK +5 FSP -4) with Glint (30% of the holder's own share from kills within 240 px, never in a sealed rift); the Mimic drops it. Hidden Hold waits. SIM_VERSION 34.
+- 2026-11-28 17:26 UTC [sim] T-052 closed on bell_resim's coverage (lead). Hidden Hold in, by the lead's rule. SIM_VERSION 35.
+- 2026-11-28 18:49 UTC [sim] T-121 done: the floor-lord frame and the lordstone's keyed opening. SIM_VERSION 37.
+- 2026-11-28 18:58 UTC [sim] T-113 done: devices.json, the rift sheet and RiftSheet.check; the Rimehollow bit for bit; drafts 3 to 6.
+- 2026-11-28 19:04 UTC [sim] T-114 done: the Stele, offerings and the 70-to-10 redraw. SIM_VERSION 39.

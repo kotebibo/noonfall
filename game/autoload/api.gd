@@ -7,6 +7,11 @@ var base_url: String = ""
 
 
 func _ready() -> void:
+	# `-- --server <url>`: another server than the local one (the city's live check runs its own).
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--server")
+	if at >= 0 and at + 1 < args.size():
+		base_url = args[at + 1].trim_suffix("/")
 	if base_url.is_empty() and not OS.has_feature("web"):
 		base_url = "http://localhost:8787"
 

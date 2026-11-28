@@ -1,7 +1,12 @@
 {
  "about": "What the client plays (python tools/audio/write_cues.py; read by scenes/world/cues.gd). voices: monster id -> creature set and pitch_scale (+-3% per instance on top); families: the set a monster with no row speaks with; bosses: sound prefix, fight theme and move -> sound; places: music and ambience by floor number, rift id and screen; fights: intensity 1 and 2 of each theme (one bar grid, crossfaded by playhead); events: every Sim.events type with its sound and visual twin.",
  "actives": {
-  "snare_trap": "snare_trap_arm"
+  "heat_sight": "essence_orb_appear",
+  "hidden_hold": "essence_absorb",
+  "pin": "pinning_shot",
+  "raise_ghouls": "ghoul_alert",
+  "snare_trap": "snare_trap_arm",
+  "warding_chant": "mend"
  },
  "bosses": {
   "curator": {
@@ -356,10 +361,28 @@
    "twin": "a puff of smoke",
    "why": "a brazier going out is quiet; the cold returns"
   },
+  "burrow": {
+   "at": "monster",
+   "db": -6,
+   "sound": "sidestep",
+   "twin": "dust, and 'burrows'"
+  },
+  "channel": {
+   "at": "flat",
+   "db": -4,
+   "sound": "rift_channel",
+   "twin": "the ring filling round the mouth"
+  },
   "channel_refused": {
    "at": "flat",
    "sound": "ui_error",
    "twin": "the names of the barred, over the mouth"
+  },
+  "chest": {
+   "at": "xy",
+   "db": -4,
+   "sound": "spoils_open",
+   "twin": "the chest, or the Mimic's teeth"
   },
   "claim": {
    "sound": null,
@@ -400,6 +423,17 @@
    "sound": "voice:death",
    "twin": "death strip and puff; 'fallen' over a delver"
   },
+  "descend": {
+   "at": "flat",
+   "sound": "rift_pass",
+   "twin": "the new floor, its name on the HUD, and +XP for a first opening"
+  },
+  "dive": {
+   "at": "monster",
+   "db": -6,
+   "sound": "sidestep",
+   "twin": "dust, and the ripple while it is under"
+  },
   "dodge": {
    "at": "slot",
    "sound": "dodge_roll",
@@ -415,10 +449,35 @@
    "sound": "ui_click",
    "twin": "landing dust at the door"
   },
+  "drop": {
+   "at": "xy",
+   "db": -6,
+   "sound": "footstep_stone_1",
+   "twin": "the item on the ground"
+  },
+  "emerge": {
+   "at": "monster",
+   "db": -6,
+   "sound": "quake_rumble",
+   "twin": "dust where it comes up, and '!'"
+  },
   "first_kill": {
    "at": "flat",
    "sound": "first_kill",
    "twin": "the first-kill toast"
+  },
+  "gear_change": {
+   "at": "slot",
+   "db": -6,
+   "sound": "ui_confirm",
+   "twin": "the HUD's gear change bar and its toast"
+  },
+  "glint": {
+   "at": "xy",
+   "code": "placed at the attacker, so it is heard from its side",
+   "db": 0,
+   "sound": "trap_tell",
+   "twin": "the glint at the attack's origin, and an arrow at the screen's edge when it is off screen"
   },
   "guard_down": {
    "sound": null,
@@ -440,6 +499,11 @@
    "twin": "only an outline, inside a delver's detection",
    "why": "an ambusher hides in silence: that is the point"
   },
+  "hide": {
+   "sound": null,
+   "twin": "only an outline, inside a delver's detection",
+   "why": "an ambusher hides in silence: that is the point"
+  },
   "hit": {
    "at": "target",
    "code": "armour, arrow and voice by target",
@@ -451,6 +515,17 @@
    "db": -8,
    "sound": "goblin_hornblower_alert",
    "twin": "the HUD's toast: a pack gathers in that zone"
+  },
+  "hunger": {
+   "at": "slot",
+   "db": -6,
+   "sound": "ui_error",
+   "twin": "the hunger bar's word: hungry or starving"
+  },
+  "idle": {
+   "sound": null,
+   "twin": "the HUD's idle warning",
+   "why": "a verdict for the server, not a moment in play"
   },
   "interrupt": {
    "at": "monster",
@@ -468,6 +543,13 @@
    "at": "flat",
    "sound": "level_up",
    "twin": "the level-up effect and toast"
+  },
+  "light": {
+   "at": "xy",
+   "code": "torch_lit, torch_out or flare",
+   "db": -8,
+   "sound": "essence_orb_appear",
+   "twin": "the torch's flame on its bearer, or the flare's burst"
   },
   "loot": {
    "sound": null,
@@ -505,6 +587,12 @@
    "twin": "the words 'phase n'",
    "why": "the roar at the phase start sounds"
   },
+  "phial": {
+   "at": "slot",
+   "db": -6,
+   "sound": "essence_orb_appear",
+   "twin": "the phial filling or opening"
+  },
   "pickup": {
    "at": "slot",
    "db": -6,
@@ -516,15 +604,36 @@
    "sound": "frost_slam",
    "twin": "pillar shards and a shake"
   },
+  "portal_ring": {
+   "at": "flat",
+   "sound": "rift_channel",
+   "twin": "the ring's glow and the HUD's 'hold the ring'"
+  },
   "quake": {
    "at": "flat",
    "sound": "quake_rumble",
    "twin": "a shake (if allowed) and 'the ground shakes'"
   },
+  "remains": {
+   "sound": null,
+   "twin": "the remains where the delver fell",
+   "why": "the death sounded"
+  },
+  "reprieve": {
+   "at": "slot",
+   "db": -4,
+   "sound": "level_up",
+   "twin": "'reprieve!' over the delver"
+  },
   "respawn": {
    "sound": null,
    "twin": null,
    "why": "packs return out of sight"
+  },
+  "reveal": {
+   "at": "monster",
+   "sound": "voice:attack",
+   "twin": "the ambusher appearing, '!' and 'ambush!' when it strikes"
   },
   "revealed": {
    "at": "monster",
@@ -543,6 +652,11 @@
    "sound": "rift_pass",
    "twin": "the HUD's floor name"
   },
+  "rise": {
+   "at": "monster",
+   "sound": "voice:alert",
+   "twin": "the body getting up, and 'risen'"
+  },
   "roam_join": {
    "sound": null,
    "twin": "the HUD's toast: the roaming pack grows",
@@ -558,6 +672,12 @@
    "sound": "voice:alert",
    "twin": "the body getting up, and 'risen'"
   },
+  "rummage": {
+   "at": "slot",
+   "db": -4,
+   "sound": "ui_click",
+   "twin": "the item button's new icon"
+  },
   "sealed": {
    "at": "flat",
    "db": -6,
@@ -568,6 +688,24 @@
    "sound": null,
    "twin": "the word 'seen'",
    "why": "the monster's alert sounds"
+  },
+  "shard": {
+   "at": "xy",
+   "db": -10,
+   "sound": "payout_coins",
+   "twin": "the noonshard on the ground, glinting"
+  },
+  "shard_pickup": {
+   "at": "slot",
+   "db": -10,
+   "sound": "essence_absorb",
+   "twin": "+n shards over the taker"
+  },
+  "shards_lost": {
+   "at": "slot",
+   "db": -6,
+   "sound": "ui_error",
+   "twin": "-n shards over the delver"
   },
   "snare": {
    "at": "xy",
@@ -610,6 +748,12 @@
    "twin": null,
    "why": "a server fact the state refused: nothing happened"
   },
+  "stash": {
+   "at": "slot",
+   "db": -8,
+   "sound": "essence_absorb",
+   "twin": "'stowed' or 'unpacked' over the delver"
+  },
   "status": {
    "sound": null,
    "twin": "the status overlay and its word",
@@ -619,6 +763,24 @@
    "sound": null,
    "twin": "the attack's effect at the locked shape",
    "why": "the attack voiced on its telegraph"
+  },
+  "summon": {
+   "at": "monster",
+   "db": -4,
+   "sound": "voice:alert",
+   "twin": "the summon rising"
+  },
+  "surface": {
+   "at": "monster",
+   "db": -4,
+   "sound": "quake_rumble",
+   "twin": "dust where it breaks the ground, and 'surfaces!'"
+  },
+  "take": {
+   "at": "slot",
+   "db": -8,
+   "sound": "essence_absorb",
+   "twin": "'taken' over the taker"
   },
   "taunt": {
    "at": "monster",
@@ -648,10 +810,38 @@
    "sound": "ui_hover",
    "twin": "the trap's icon where it lies, and 'trap'"
   },
+  "unsummon": {
+   "sound": null,
+   "twin": "a puff where the summon stood",
+   "why": "its death or end is enough"
+  },
+  "use": {
+   "at": "slot",
+   "db": -8,
+   "sound": "mend",
+   "twin": "the item button's flash and the item's name"
+  },
+  "use_refused": {
+   "at": "slot",
+   "db": -8,
+   "sound": "ui_error",
+   "twin": "the reason over the item button"
+  },
+  "vanish": {
+   "sound": null,
+   "twin": "the item is gone from the ground",
+   "why": "an item fading after its time is quiet"
+  },
   "warden_roll": {
    "at": "flat",
    "sound": "warden_roll",
    "twin": "the three rolls as icons"
+  },
+  "wear": {
+   "at": "slot",
+   "db": -8,
+   "sound": "hit_armour",
+   "twin": "the HUD's 'fading' or 'broken' toast"
   },
   "xp": {
    "sound": null,

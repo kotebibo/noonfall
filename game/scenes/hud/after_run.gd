@@ -7,7 +7,7 @@ extends Control
 ## A practice run says that nothing is written; OFFLINE MOCK runs write to the mock character
 ## and say so. A local death hands over to the epitaph on the character screen.
 
-signal closed(target: String)       ## "character" or "menu"
+signal closed(target: String)       ## "again", "character", "city" or "menu"
 
 const POLL_S := 1.0
 const VERIFY_TIMEOUT_S := 60
@@ -16,6 +16,9 @@ const WRITE_TIMEOUT_S := 90
 ## Screenshot harness only (main's --run-fixture): a canned GET /api/runs/:id answer, so the
 ## verdict and write states can be looked at without a relay. Empty in every real run.
 static var fixture: Dictionary = {}
+
+## An offline run that can be played again at once: an Again button, first in line for a practice run.
+var again: bool = false
 
 var _driver: RunDriver
 var _result: Dictionary = {}
@@ -33,6 +36,7 @@ var _verdict_box: VBoxContainer
 var _written_box: VBoxContainer
 var _buttons: HBoxContainer
 var _primary: Button
+var _city: Button
 var _anims: Array[Dictionary] = []   # {rect, key, frame, time}
 
 
@@ -93,11 +97,24 @@ func _ready() -> void:
 	menu.text = "Menu"
 	menu.pressed.connect(func() -> void: closed.emit("menu"))
 	_buttons.add_child(menu)
+	_city = Button.new()
+	_city.text = "Dunmarrow"
+	_city.tooltip_text = "The city between Bells: the stalls, the Assay House, the bank, the temple and the Guild"
+	_city.pressed.connect(func() -> void: closed.emit("city"))
+	_buttons.add_child(_city)
 	_primary = Button.new()
 	_primary.text = "Character"
 	_primary.pressed.connect(func() -> void: closed.emit("character"))
 	_buttons.add_child(_primary)
 	_primary.grab_focus()
+	if again:
+		var more := Button.new()
+		more.text = "Again"
+		more.tooltip_text = "The same kind of run, on a new floor"
+		more.pressed.connect(func() -> void: closed.emit("again"))
+		_buttons.add_child(more)
+		if _practice and not _mock_write:
+			more.grab_focus()
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.4)
 	_run_verdict()
@@ -218,6 +235,11 @@ func _party_row(d: Delver, r: Dictionary) -> Control:
 		var death: Dictionary = r.get("death", {}) if r.get("death") is Dictionary else {}
 		var cause := String(Content.monster(String(death.get("cause", ""))).get("name", death.get("cause", "?")))
 		line.add_child(UiKit.label("FELL TO %s AT TICK %d" % [cause.to_upper(), int(death.get("tick", 0))], UiKit.SIGNAL, true))
+		if d.slot == _local and not _last_hit.is_empty() and _driver != null and _driver.sim != null:
+			# The fair-death line (Death and Inheritance): the last hit, from what health, with what warning.
+			var why := Hud.death_lines(_driver.sim, death, _last_hit, _telegraph_at)
+			var said := UiKit.label("  /  ".join(why), UiKit.RIME, true)
+			v.add_child(said)
 	# The haul (C11 as amended for M2, T-077): Noonshards carried out; the dead's are lost.
 	if r.has("shards"):
 		var shards := int(r.get("shards", 0))
@@ -489,6 +511,7 @@ func _show_written(view: Dictionary, mine: Dictionary) -> void:
 	if String(view.get("state", "")) == "dead":
 		_say(_written_box, "Dead for ever. Its epitaph is on the character screen.", UiKit.SIGNAL)
 		_primary.text = "Read the epitaph"
+		_city.visible = false
 		_primary.grab_focus()
 	elif int(view.get("trainingUnspent", 0)) > 0:
 		_primary.text = "Train"

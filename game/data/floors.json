@@ -97,6 +97,40 @@
       "ticks": 90,
       "xp": 2,
       "xp_px": 240
+    },
+    "chest": {
+      "grade": 9,
+      "shards": 60,
+      "goods": [
+        {
+          "id": "ration",
+          "count": 1
+        }
+      ],
+      "draws": [],
+      "piece": {
+        "chance": 25,
+        "tier": 1,
+        "higher": 0,
+        "from": [
+          "axe_shield",
+          "twin_blades",
+          "bow",
+          "spear",
+          "hammer",
+          "focus",
+          "offhand",
+          "body",
+          "head",
+          "hands",
+          "feet",
+          "trinket"
+        ]
+      },
+      "mimic": 2,
+      "open_ticks": 30,
+      "reach": 16,
+      "strain": "mimic"
     }
   },
   "false_sky": {
@@ -150,14 +184,20 @@
       "north": {
         "region": "sump",
         "family": "",
-        "monsters": [],
+        "monsters": [
+          "saurian_scout",
+          "slime"
+        ],
         "traps": [],
         "bog": 1
       },
       "east": {
         "region": "kennel_wilds",
         "family": "beasts",
-        "monsters": [],
+        "monsters": [
+          "sabre_cat",
+          "werewolf"
+        ],
         "traps": [
           "alarm"
         ]
@@ -165,16 +205,30 @@
       "south": {
         "region": "shale_waste",
         "family": "constructs",
-        "monsters": [],
+        "monsters": [
+          "cairn_golem",
+          "shale_wyrm",
+          "orc_raider",
+          "orc_bonebreaker",
+          "orc_javelineer",
+          "orc_shaman"
+        ],
         "traps": []
       },
       "west": {
         "region": "barrowfields",
         "family": "undead",
-        "monsters": [],
+        "monsters": [
+          "gravefiend",
+          "ghoul"
+        ],
         "traps": [
           "curse_rune"
-        ]
+        ],
+        "cursed_chest": {
+          "curse": 5,
+          "shards_pct": 200
+        }
       }
     },
     "respawn": {
@@ -185,6 +239,50 @@
     "bog": {
       "slow": 30,
       "roll_pct": 50
+    },
+    "roaming": {
+      "base": 4,
+      "most": 3,
+      "cap": 20,
+      "pause": 90,
+      "horn": 90,
+      "join_clear": 320,
+      "respawn": 5400
+    },
+    "chest": {
+      "grade": 8,
+      "shards": 300,
+      "goods": [],
+      "draws": [
+        "ration",
+        "bandage",
+        "antidote",
+        "flare",
+        "small_draught"
+      ],
+      "piece": {
+        "chance": 30,
+        "tier": 1,
+        "higher": 25,
+        "from": [
+          "axe_shield",
+          "twin_blades",
+          "bow",
+          "spear",
+          "hammer",
+          "focus",
+          "offhand",
+          "body",
+          "head",
+          "hands",
+          "feet",
+          "trinket"
+        ]
+      },
+      "mimic": 2,
+      "open_ticks": 30,
+      "reach": 16,
+      "strain": "mimic"
     }
   }
 }

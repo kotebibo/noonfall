@@ -2,8 +2,14 @@ class_name TitleScreen
 extends Control
 ## The title: the logo, the wallet's character (or the word that there is none), the ways in,
 ## the controls card and the build stamp. Emits `chosen` with what the player picked.
+## The first way in is Floor 1 offline: a practice Bell descent of the Lantern Caves (nothing is
+## locked or written), alone or with a party of Baseline bots, as the class chosen beside it.
+## With the playtest log on (--playtest) it says so and has the focus.
 
-signal chosen(what: String)   ## character, training, training_bots, host, join
+signal chosen(what: String)   ## floor1, floor1_bots, character, training, training_bots, city, host, join
+
+## The class a Floor 1 practice descent plays (a Baseline sheet of it), kept between title visits.
+static var floor_class: String = "vanguard"
 
 var _chip_face: TextureRect
 var _chip_name: Label
@@ -63,17 +69,46 @@ func _ready() -> void:
 	_chip_line = UiKit.label("READING THE WALLET...", UiKit.ICE, true)
 	chip_text.add_child(_chip_line)
 
+	var floor_row := HBoxContainer.new()
+	floor_row.add_theme_constant_override("separation", 4)
+	col.add_child(floor_row)
+	var floor1 := Button.new()
+	floor1.text = "Floor 1: the Lantern Caves"
+	floor1.tooltip_text = "A practice Bell descent, offline: find the portal before Noonfall. Nothing is written."
+	floor1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	floor1.pressed.connect(func() -> void: chosen.emit("floor1"))
+	floor_row.add_child(floor1)
+	var cls := Button.new()
+	cls.custom_minimum_size = Vector2(62, 0)
+	cls.tooltip_text = "The class you play on Floor 1 (click for the next)"
+	cls.text = _class_word(floor_class)
+	cls.pressed.connect(func() -> void:
+		var classes := CharacterScreen.playable_classes()
+		var at := classes.find(floor_class)
+		floor_class = classes[(at + 1) % classes.size()] if not classes.is_empty() else "vanguard"
+		cls.text = _class_word(floor_class))
+	floor_row.add_child(cls)
+	_button(col, "Floor 1 with a party of bots", "floor1_bots")
 	_training = _button(col, "Training yard", "training")
 	_training_bots = _button(col, "Training yard, party of three", "training_bots")
+	_button(col, "Dunmarrow, between Bells", "city")
 	_button(col, "Host online room", "host")
 	_button(col, "Join by room code", "join")
 	var options := Button.new()
-	options.text = "Sound and screen"
+	options.text = "Sound, screen and controls"
 	options.pressed.connect(func() -> void: OptionsPanel.open(self))
 	col.add_child(options)
-	_training.grab_focus()
+	floor1.grab_focus()
 
 	row.add_child(controls_card())
+
+	if PlaytestLog.is_on():
+		var play := UiKit.label("PLAYTEST: THE LOG IS ON.  START WITH FLOOR 1.", UiKit.VENOM, true)
+		play.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		play.offset_top = -24
+		play.offset_bottom = -16
+		play.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(play)
 
 	if Characters.is_mock():
 		# The offline mock in plain sight: what is in use and why, at the top of the screen.
@@ -122,6 +157,10 @@ static func controls_card() -> Control:
 		keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(keys)
 	return card
+
+
+static func _class_word(id: String) -> String:
+	return String(Content.class_def(id).get("name", id.capitalize()))
 
 
 func _footer() -> String:

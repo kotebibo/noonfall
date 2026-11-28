@@ -74,6 +74,7 @@ const OVERLOADED := 2            # exhausted: no roll, no sprint
 const LADEN_SPEED_PCT := 90
 const LADEN_ROLL_RECOVERY := 6
 const IDLE_AFTER := 900          # neutral records in a row that make a slot idle
+const CARRIED_KINDS: Array[String] = ["consumable", "draught", "tool", "phial", "material", "offering"]   # stacks, weighed by count (a filled phial is an item)
 const TORCH_PX := 96
 const UNLIT_PX := 32
 const SATIETY_MAX := 1000
@@ -146,6 +147,9 @@ var cloaked: bool = false        # the unseen time is a Stonecloak: moving or da
 var cloak_opener: bool = false   # and the attack that ends it is a critical hit
 var opener: bool = false         # the attack under way broke a cloak: its hits are critical
 var still_ticks: int = 0         # ticks without moving (Tremor Sense)
+var heat_until: int = 0          # Heat Sight shows warm creatures until this tick
+var last_target: int = -1        # the monster this delver last damaged (a summon's target)
+var mend_target: int = -1        # the slot Mend would heal this tick, or -1 (a view, T-075)
 var dash_dir: int = 0            # Lunge and Glacier Charge
 var dash_from_x: int = 0
 var dash_from_y: int = 0
@@ -164,6 +168,39 @@ var blocked_hp: int = 0          # and of damage blocked under Guard
 var satiety: int = 1000          # Light and Hunger: 1,000 at every start, 1 less every 30 ticks
 var hunger: int = 0              # 0 fed, 1 hungry (250 or less), 2 starving (0)
 var pack: Array[Dictionary] = [] # carried stacks {id, count}, in the sheet's order
+var worn: Array[Dictionary] = [] # worn pieces {id, slot, pattern, tier} (Budget.worn_pieces)
+var gear_ticks: int = 0          # a gear change's channel left (150 standing still)
+var gear_piece: int = -1         # the sheet index of the piece going on
+# Reckoned relics (Relic Catalogue): an active relic sits on a button
+var relic_cd: Array[int] = [0, 0]    # each button's relic cooldown left
+var seal_window: int = 0         # №9311: the next landed hit within these ticks seals
+var brace_ticks: int = 0         # №8142: PR and MR +40, half speed, no roll
+var steady_relic_ticks: int = 0  # №2907: no knockback and no new statuses
+var quicken_ticks: int = 0       # №1648: essence cooldowns -30%; Lethargy when it ends
+var reprieve_spent: bool = false # the one reprieve of the descent, from all sources
+var take_remains: int = -1       # the remains being taken from (its entity id), or -1
+var take_ticks: int = 0
+var weapon_base: int = 0         # a tiered weapon's base before breaking (half when broken)
+var wears: Dictionary = {}       # sheet index -> durability left, for every piece and relic that wears
+var wear_start: Dictionary = {}  # sheet index -> durability at the start (C11 wearSpent)
+var _relics: Dictionary = {}     # effect -> the worn relic's entry, faded, none broken (recompute)
+var open_chest: int = -1         # the chest being opened (its entity id), or -1
+var open_ticks: int = 0          # Interact held still on it so far
+var gear_log: Array[Dictionary] = []   # Rewind (Hollow Mail Essence): {wears, relic_cd} every 300 ticks, the last 4
+var leech_ticks: int = 0         # Leech Strike left
+var leech_left: int = 0          # its healing left this cast
+var ward_until: int = 0          # Bone Ward: the next hit before this tick is cut by 30%
+var forsworn: int = 0            # the Forsworn Curse's stacks (Rift - Sanguine Bastion), 0 to 15
+var fonts_drunk: int = 0         # bit k: the rift's k-th font served this delver
+var font_ticks: int = 0          # Interact held still at a font
+var marks_run: Array[String] = []    # lasting marks earned in this run (C11 M4 marks)
+var stele_ticks: int = 0        # Interact held still at the Stele with an offering (30 lay it)
+var key_ticks: int = 0          # Interact held still at a rift anchor with a lordstone (30 open it)
+var found_grams: int = 0         # the weight of the pieces and filled phials carried as items
+var use_orb: int = -1            # the orb a phial is bottling (its entity id), or -1
+var stash: Array[Dictionary] = []    # Hidden Hold (Mimic Essence): stacks that weigh nothing, {id, count}
+var stash_ticks: int = 0         # its channel left
+var stash_def: Dictionary = {}   # the active being channelled
 var buttons: Array[String] = ["", ""]   # the stacks on ITEM_1 and ITEM_2 (C9 button)
 var torch_lit: bool = false
 var torch_burning: bool = false  # a torch has been lit this run (it burns for the Bell)
@@ -207,11 +244,34 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	d.xp = int(s["xp"])
 	d.start_xp = d.xp
 	d.curses = int(s.get("curses", 0))   # C9: persistent stacks, 15 to 30, or absent
-	# The pack: every sheet entry but the worn kit (the class weapon and the plain clothes), and
-	# the two buttons as the sheet sets them (C9 M3).
+	# Worn pieces (C9 M3): a tiered weapon's base is its tier's (bands.json gear) times its family's
+	# share; the pack: every entry not worn, and the two buttons as the sheet sets them.
+	# Wear (C9 M3 wear, Wear and Repair): the sheet's, or full for a new piece, for everything that wears.
+	var sheet_items: Array = s.get("items", [])
+	for k in sheet_items.size():
+		var entry: Dictionary = sheet_items[k]
+		var most := Budget.wear_max(entry)
+		if most > 0:
+			d.wears[k] = int(entry.get("wear", most))
+			d.wear_start[k] = int(d.wears[k])
+	d.set_worn(Budget.worn_pieces(s))
+	for piece in d.worn:
+		if String(piece["slot"]) == "weapon" and int(piece["tier"]) > 0:
+			var tier_base := int((Content.table("bands").get(str(int(piece["tier"])), {}).get("gear", {}) as Dictionary).get("base", 10))
+			d.weapon = d.weapon.duplicate()
+			d.weapon_base = tier_base * int(d.weapon.get("share", 100)) / 100
+			d.weapon["base"] = d.weapon_base
+	var worn_ids := {}
+	for piece in d.worn:
+		worn_ids[String(piece["id"]) + ":" + String(piece["slot"])] = true
 	for it: Dictionary in s.get("items", []):
 		var id := String(it["id"])
-		if id == String(cls.get("weapon", "")) or id == "plain_clothes":
+		if it.has("slot") and it.has("button"):
+			d.buttons[int(it["button"]) - 1] = id     # an active relic on its button (C9 M3)
+		if it.has("slot") or ((id == String(cls.get("weapon", "")) and worn_ids.has(id + ":weapon")) or (id == "plain_clothes" and worn_ids.has(id + ":body"))):
+			continue
+		if it.has("essence"):
+			d.found_grams += int(Content.item(id).get("weight", 0))   # a filled phial is an item, not a stack
 			continue
 		d.pack.append({"id": id, "count": int(it["count"])})
 		if it.has("button"):
@@ -243,6 +303,35 @@ func recompute() -> void:
 		var line: Dictionary = Content.essence(String(e["id"])).get("line", {})
 		for code: String in line:
 			stats[code] = int(stats.get(code, 0)) + int(line[code])
+	# Lasting marks (C9 M4): each held mark's packet applies, the sheet's and this run's.
+	var marks: Array = (sheet.get("marks", []) as Array).duplicate()
+	for mk in marks_run:
+		if not marks.has(mk):
+			marks.append(mk)
+	for mk: Variant in marks:
+		var packet: Dictionary = Content.table("marks").get(String(mk), {}).get("stats", {})
+		for code: String in packet:
+			stats[code] = int(stats.get(code, 0)) + int(packet[code])
+	# Worn gear (Equipment Tiers): each piece's pattern line at its tier; below 30% of its durability
+	# each positive counts at its fade (never below 1), and a broken piece has no line (Wear and Repair).
+	_relics = {}
+	if weapon_base > 0:
+		weapon["base"] = weapon_base
+	for piece in worn:
+		var pct := Budget.fade_pct(piece_wear(piece), int(piece.get("max", 0)))
+		var relic := Content.relic(String(piece["id"]))
+		if not relic.is_empty():
+			if pct > 0:
+				_relics[String(relic.get("effect", ""))] = _faded(relic, pct)
+			continue
+		if pct == 0:
+			if String(piece["slot"]) == "weapon" and weapon_base > 0:
+				weapon["base"] = weapon_base / 2     # a broken weapon strikes for half its base
+			continue
+		var gl := Budget.piece_line(piece)
+		for code: String in gl:
+			var v := int(gl[code])
+			stats[code] = int(stats.get(code, 0)) + (maxi(1, v * pct / 100) if v > 0 else v)
 	# Withered (Hazards): from 15 curse stacks every Body sub-stat counts as 90%, rounded down.
 	var curse := Status.row("curse")
 	if curses >= int(curse.get("withered_at", 15)):
@@ -250,9 +339,25 @@ func recompute() -> void:
 			var code := String(row["code"])
 			if String(row.get("group", "")) == "body" and stats.has(code):
 				stats[code] = int(stats[code]) * int(curse.get("body_pct", 90)) / 100
+	# A relic's drawback (Relic Catalogue): its sub-stat terms while worn (№9311's fire resistance);
+	# a broken relic has none.
+	var codes := Content.stat_order()
+	for piece in worn:
+		if Budget.fade_pct(piece_wear(piece), int(piece.get("max", 0))) == 0:
+			continue
+		var drawback: Dictionary = Content.relic(String(piece["id"])).get("drawback", {})
+		for code: String in drawback:
+			if codes.has(code):
+				stats[code] = int(stats.get(code, 0)) + int(drawback[code])
 	var agi := clampi(stat("AGI"), 0, AGI_CAP)
 	max_hp = BASE_HP + HP_PER_BON * maxi(0, stat("BON"))
 	max_stamina = BASE_STAMINA + STAMINA_PER_END * maxi(0, stat("END"))
+	for piece in worn:
+		if Budget.fade_pct(piece_wear(piece), int(piece.get("max", 0))) == 0:
+			continue
+		var drawback: Dictionary = Content.relic(String(piece["id"])).get("drawback", {})
+		max_hp = max_hp * int(drawback.get("max_hp_pct", 100)) / 100          # №7350
+		max_stamina = maxi(1, max_stamina + int(drawback.get("max_stamina", 0)))   # №2907
 	max_soul = BASE_SOUL + maxi(0, stat("SOUL")) + level_soul(level)
 	speed = BASE_SPEED * (200 + agi) / 200
 	recovery = int(weapon.get("recovery", 10)) * (200 - agi) / 200
@@ -342,7 +447,54 @@ func has_killed(kind: String) -> bool:
 
 
 func stat(code: String) -> int:
-	return int(stats.get(code, 0))
+	var v := int(stats.get(code, 0))
+	if brace_ticks > 0 and (code == "PR" or code == "MR"):
+		# №8142 Bulwark Greaves: PR +40 and MR +40, each capped at 100.
+		var brace := relic_def("brace")
+		v = mini(int(brace.get("cap", 100)), v + int(brace.get(code.to_lower(), 0)))
+	return v
+
+
+## The worn relic whose effect is `effect` (relics.json), its primary number faded, or {} when
+## none is worn or it is broken (Wear and Repair).
+func relic_def(effect: String) -> Dictionary:
+	return _relics.get(effect, {})
+
+
+## A relic's entry with its primary number at a fade percentage (rounded down, never below 1).
+static func _faded(relic: Dictionary, pct: int) -> Dictionary:
+	var key := String(relic.get("primary", ""))
+	if pct >= 100 or key.is_empty() or not relic.get(key) is int or int(relic[key]) <= 0:
+		return relic
+	var out := relic.duplicate()
+	out[key] = maxi(1, int(relic[key]) * pct / 100)
+	return out
+
+
+## True while the delver holds an unspent reprieve (Reckoned Relics rule 7): a reprieve relic worn
+## with a charge left, and none spent this descent.
+func reprieve_ready() -> bool:
+	return not reprieve_spent and not relic_def("cheat_death").is_empty()
+
+
+## The charges of a worn reprieve relic (its wear), or 0.
+func charges() -> int:
+	for piece in worn:
+		if int(Content.relic(String(piece["id"])).get("reprieve", 0)) == 1:
+			return piece_wear(piece)
+	return 0
+
+
+## The worn list, each piece with its maximum durability.
+func set_worn(list: Array[Dictionary]) -> void:
+	worn = list
+	for piece in worn:
+		piece["max"] = Budget.wear_max(piece)
+
+
+## A worn piece's durability left (its sheet index's), or 0 for what never wears.
+func piece_wear(piece: Dictionary) -> int:
+	return int(wears.get(int(piece.get("index", -1)), 0))
 
 
 func alive() -> bool:
@@ -368,6 +520,15 @@ func held_count(id: String) -> int:
 
 
 ## Spends one of `id` from the pack; an emptied stack leaves its button empty-handed but named.
+## A good into the pack: onto its stack, or a new stack at the end.
+func add_item(id: String, n: int) -> void:
+	for it in pack:
+		if String(it["id"]) == id:
+			it["count"] = int(it["count"]) + n
+			return
+	pack.append({"id": id, "count": n})
+
+
 func spend_item(id: String) -> void:
 	for it in pack:
 		if String(it["id"]) == id:
@@ -378,15 +539,25 @@ func spend_item(id: String) -> void:
 ## The radius this delver sees by (Light and Hunger): 96 px with a lit torch, 32 without, plus VIS
 ## to +48.
 func light_px() -> int:
-	return (TORCH_PX if torch_lit else UNLIT_PX) + clampi(stat("VIS"), 0, VIS_CAP)
+	if not torch_lit:
+		return UNLIT_PX + clampi(stat("VIS"), 0, VIS_CAP)
+	# №4471 Moth-Glass Lantern: the torch lights farther, counted with Vision inside the cap.
+	return TORCH_PX + clampi(stat("VIS") + int(relic_def("far_light").get("light", 0)), 0, VIS_CAP)
 
 
 ## Load (Equipment Tiers, Noonshards): everything carried, in grams rounded down to kilograms,
 ## against 30 kg + 1 kg per STR. LIGHT up to 60%, LADEN to 100%, OVERLOADED beyond.
 func load_state() -> int:
-	var grams := shard_grams + int(weapon.get("weight", 0))
+	# Everything carried: every piece of equipment on the sheet, worn or packed, at its pattern's
+	# weight; the pack's consumables and tools as many as are left; and the shards.
+	# №6120 Lodestone Charm: shards carried weigh 25% more.
+	var grams := shard_grams * int((relic_def("draw_in").get("drawback", {}) as Dictionary).get("shard_weight_pct", 100)) / 100 + found_grams
+	for it: Dictionary in sheet.get("items", []):
+		if not CARRIED_KINDS.has(String(Content.item(String(it["id"])).get("kind", ""))):
+			grams += Budget.piece_grams(it) * int(it.get("count", 1))
 	for it in pack:
-		grams += int(Content.item(String(it["id"])).get("weight", 0)) * int(it["count"])
+		if CARRIED_KINDS.has(String(Content.item(String(it["id"])).get("kind", ""))):
+			grams += int(Content.item(String(it["id"])).get("weight", 0)) * int(it["count"])
 	var cap := CARRY_BASE_KG + maxi(0, stat("STR"))
 	var kg := grams / 1000
 	if kg * 100 > cap * 100:
@@ -501,6 +672,8 @@ func write_state(w: StateWriter) -> void:
 	w.b(cloak_opener)
 	w.b(opener)
 	w.i(still_ticks)
+	w.i(heat_until)
+	w.i(last_target)
 	w.i(dash_dir)
 	w.i(dash_from_x)
 	w.i(dash_from_y)
@@ -520,19 +693,62 @@ func write_state(w: StateWriter) -> void:
 	w.i(hunger)
 	w.i(pack.size())
 	for it in pack:
-		w.i(int(Content.item(String(it["id"])).get("number", 0)))
+		w.i(Content.code(String(it["id"])))
 		w.i(int(it["count"]))
 	for b in buttons:
-		w.i(int(Content.item(b).get("number", 0)) if not b.is_empty() else 0)
+		w.i(Content.code(b))
 	w.b(torch_lit)
 	w.b(torch_burning)
 	w.i(torch_hold)
-	w.i(int(Content.item(using).get("number", 0)) if not using.is_empty() else 0)
+	w.i(Content.code(using))
 	w.i(use_ticks)
 	w.i(use_button)
 	w.i(draught_ready)
 	w.i(rummage_button)
 	w.i(rummage_ticks)
+	w.i(gear_ticks)
+	w.i(gear_piece)
+	for cd in relic_cd:
+		w.i(cd)
+	w.i(seal_window)
+	w.i(brace_ticks)
+	w.i(steady_relic_ticks)
+	w.i(quicken_ticks)
+	w.b(reprieve_spent)
+	w.i(take_remains)
+	w.i(take_ticks)
+	w.i(open_chest)
+	w.i(open_ticks)
+	w.i(found_grams)
+	w.i(key_ticks)
+	w.i(stele_ticks)
+	w.i(forsworn)
+	w.i(gear_log.size())
+	w.i(leech_ticks)
+	w.i(leech_left)
+	w.i(ward_until)
+	w.i(fonts_drunk)
+	w.i(font_ticks)
+	w.i(marks_run.size())
+	for mk in marks_run:
+		w.i(int(Content.table("marks").get(mk, {}).get("number", 0)))
+	w.i(use_orb)
+	w.i(stash_ticks)
+	w.i(stash.size())
+	for g in stash:
+		w.i(Content.code(String(g["id"])))
+		w.i(int(g["count"]))
+	w.i(worn.size())
+	for piece in worn:
+		w.i(Content.code(String(piece["id"])))
+		w.i(Sheet.SLOTS.find(String(piece["slot"])))
+		w.i(int(piece["tier"]))
+		w.i(int(piece.get("index", -1)))
+	var keys := wears.keys()
+	keys.sort()
+	for k: int in keys:
+		w.i(k)
+		w.i(int(wears[k]))
 	w.b(idle)
 	w.i(portals_run.size())
 	for n in portals_run:
@@ -556,6 +772,8 @@ func write_state(w: StateWriter) -> void:
 ## A status on this delver (Status Effects) from `base` ticks, by `by` (content id). Returns
 ## [the status that took hold, its ticks], or ["", 0].
 func afflict(status: String, base: int, by: String) -> Array:
+	if steady_relic_ticks > 0:
+		return ["", 0]               # №2907 Warder's Vambrace: no new status effects
 	return st.afflict(self, status, base, by, -1)
 
 
@@ -581,7 +799,12 @@ func slowed(speed_px_s: int, extra: int = 0) -> int:
 
 ## Armour after Corroded stacks (Family - Aberrations): PR minus 2 a stack, never below 0.
 func armour_pr() -> int:
-	return maxi(0, stat("PR") - st.count("corroded") * int(Status.row("corroded").get("pr_minus", 2)))
+	var pr := maxi(0, stat("PR") - st.count("corroded") * int(Status.row("corroded").get("pr_minus", 2)))
+	if st.has("warded"):
+		# The Orc Shaman Essence's Warding Chant: PR x 3, at least +15, never above 100.
+		var w := Status.row("warded")
+		pr = mini(int(w.get("pr_cap", 100)), maxi(pr * int(w.get("pr_mult", 3)), pr + int(w.get("pr_min_gain", 15))))
+	return pr
 
 
 ## This delver's C11 descent result at the end of the run.
@@ -599,7 +822,25 @@ func descent_result() -> Dictionary:
 		"portals": portals_run.duplicate(),
 		"contribution": {"damage": dealt, "healing": healed_given, "blocked": blocked_hp},
 		"idle": idle,
+		"goods": goods() if alive() else [],
+		"marks": marks_run.duplicate(),
+		"rites": [],
+		"rawServed": 0,
 	}
+
+
+## C11 M3 goods: the stacks carried out (consumables, tools; the Hidden Hold's with them), by
+## ascending id, none empty.
+func goods() -> Array:
+	var by := {}
+	for it in pack + stash:
+		if int(it["count"]) > 0:
+			by[String(it["id"])] = int(by.get(String(it["id"]), 0)) + int(it["count"])
+	var out: Array = []
+	for id: String in by:
+		out.append({"id": id, "count": int(by[id])})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["id"]) < String(b["id"]))
+	return out
 
 
 ## C11 `curses`: the living keep their stacks only from 15 (the rest fade at Noonfall); the dead

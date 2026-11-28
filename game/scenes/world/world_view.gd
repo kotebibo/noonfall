@@ -57,6 +57,7 @@ var tiles: TileLayer = null
 var ground: GroundLayer = null
 var actors: Node2D = null
 var fx: FxLayer = null
+var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107)
 var over: OverLayer = null
 var sound: SoundBoard = null
 
@@ -105,6 +106,9 @@ func _build() -> void:
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
 	add_child(actors)
+	dark = DarkLayer.new()
+	dark.view = self
+	add_child(dark)
 	fx = FxLayer.new()
 	fx.view = self
 	add_child(fx)
@@ -150,6 +154,15 @@ func actor(id: int) -> ActorSprite:
 
 func monster(id: int) -> Monster:
 	return _monsters.get(id, null)
+
+
+## Where a word over an entity sits: `px` above the feet, or above the head of a warden or lord
+## drawn taller than that (its frame's pivot in the manifest says how tall).
+func over_head(id: int, px: float) -> Vector2:
+	var a := actor(id)
+	if a != null and a.kind == ActorSprite.KIND_BOSS and not a.prefix.is_empty():
+		return Vector2(0, -maxf(px, SpriteBank.pivot(a.prefix + "_idle").y * 0.85))
+	return Vector2(0, -px)
 
 
 ## Where an entity is drawn now: between its last two simulated positions.
@@ -216,6 +229,7 @@ func _on_started(started_sim: Sim) -> void:
 	_actors.clear()
 	_props.clear()
 	fx.clear()
+	dark.clear()
 	ground.ghosts.clear()
 	over.toasts.clear()
 	_index(started_sim)
@@ -335,9 +349,19 @@ static func atlas_of(s: Sim) -> String:
 	if s.bell_descent():
 		var table := Content.table("floors")
 		for id: String in table:
-			if int((table[id] as Dictionary).get("number", 0)) == s.floor and SpriteBank.has("tiles/%s_atlas" % id):
-				return id
+			if int((table[id] as Dictionary).get("number", 0)) == s.floor:
+				if SpriteBank.has("tiles/%s_atlas" % id):
+					return id
+				# A floor drawn by its regions keeps a base atlas for its crossroads (T-107).
+				if FLOOR_BASE.has(id) and SpriteBank.has("tiles/%s_atlas" % String(FLOOR_BASE[id])):
+					return String(FLOOR_BASE[id])
 	return TileLayer.atlas_for(s.rift)
+
+
+## Floors with no atlas of their own: the base their crossroads is drawn in. The False Sky's
+## regions (the Kennel Wilds, the Barrowfields, the Shale Waste, the Sump) take their own atlases
+## by zone (floors.json zones' `region`), and its single crossroads stands among the star cairns.
+const FLOOR_BASE := {"false_sky": "star_cairns"}
 
 
 ## A generated floor's look for the tile layer (T-073), from Sim.layout: each floor cell's zone
@@ -380,8 +404,13 @@ static func floor_look(s: Sim, atlas: String) -> Dictionary:
 				dark[n] = true
 			queue.append(n)
 	var zone_atlas: Dictionary = {}
+	var zone_defs: Dictionary = Content.floor_by_number(s.floor).get("zones", {})
 	for cell: Vector2i in zone_of:
-		var name := "%s_%s" % [atlas, String(zone_of[cell])]
+		var zone := String(zone_of[cell])
+		var name := "%s_%s" % [atlas, zone]
+		var region := String((zone_defs.get(zone, {}) as Dictionary).get("region", ""))
+		if not region.is_empty() and SpriteBank.has("tiles/%s_atlas" % region):
+			name = region
 		zone_atlas[cell] = name if SpriteBank.has("tiles/%s_atlas" % name) else atlas
 	var props: Array[Dictionary] = []
 	var zones: Dictionary = layout["zones"]
@@ -504,6 +533,8 @@ func _process(delta: float) -> void:
 	for m in _sim.monsters:
 		var a := actor(m.id)
 		a.position = entity_pos(m.id).round()
+		# A Shale Wyrm underground is unseen (T-082): the ground layer draws its ripple instead.
+		a.visible = not m.burrowed
 		a.animate_monster(m, _moved(m.id), clock, alpha, m.hidden and _sees_hidden(_sim, me, m))
 	_animate_props(_sim)
 	_place_view(_sim)
@@ -610,7 +641,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 		"interrupt":
 			var at := latest_pos(int(e["monster"]))
 			_play_row(type, at)
-			fx.text("interrupted", at + Vector2(0, -26), Pal.LANTERN, clock)
+			fx.text("interrupted", at + over_head(int(e["monster"]), 26.0), Pal.LANTERN, clock)
 		"stagger":
 			var m := monster(int(e["monster"]))
 			if m != null and m.boss():
@@ -633,7 +664,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 			if m != null:
 				var db := float(Cues.event(type).get("db", -3.0)) if type == "taunt" else -3.0
 				sound.voice_at(m.kind, "alert", latest_pos(m.id), m.id, db, String(m.def.get("family", "")))
-				fx.text("!", latest_pos(m.id) + Vector2(0, -30), Pal.SIGNAL if type == "alert" else Pal.LANTERN, clock, true, 0.9)
+				fx.text("!", latest_pos(m.id) + over_head(m.id, 30.0), Pal.SIGNAL if type == "alert" else Pal.LANTERN, clock, true, 0.9)
 				if m.boss():
 					_begin_fight(m)
 		"telegraph_start":
@@ -654,7 +685,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 		"phase":
 			var m := monster(int(e["monster"]))
 			if m != null:
-				fx.text("phase %d" % int(e.get("phase", 1)), latest_pos(m.id) + Vector2(0, -56), Pal.SIGNAL, clock, true, 1.6)
+				fx.text("phase %d" % int(e.get("phase", 1)), latest_pos(m.id) + over_head(m.id, 56.0), Pal.SIGNAL, clock, true, 1.6)
 				# The last phase turns the fight theme to its second intensity.
 				if int(e.get("phase", 1)) >= (m.def.get("phases", []) as Array).size():
 					_director_call("intensity", [2])
@@ -665,7 +696,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 			sound.play_at(dazed_sound if not dazed_sound.is_empty() else String(Cues.event(type).get("sound", "")), latest_pos(m),
 					float(Cues.event(type).get("db", -4.0)))
 			_play_status(m, "stun", int(e.get("ticks", 90)))
-			fx.text("dazed", latest_pos(m) + Vector2(0, -48), Pal.LANTERN, clock, true)
+			fx.text("dazed", latest_pos(m) + over_head(m, 48.0), Pal.LANTERN, clock, true)
 		"add":
 			var at := Vector2(Fx.to_float(int(e["x"])), Fx.to_float(int(e["y"])))
 			fx.play("fx/landing_dust_cold" if _surface == "snow" else "fx/landing_dust", {"at": at})
@@ -752,8 +783,19 @@ func _event(e: Dictionary, s: Sim) -> void:
 			_on_over(e)
 		"noonfall", "quake", "mouth", "rift_enter", "rift_leave", "collapse", "channel_refused", "warden_roll":
 			_on_bell_event(type, e, s)
-		"collapsed", "rose", "revealed", "split", "blink":
+		"collapsed", "rise", "reveal", "hide", "split", "blink", "burrow", "emerge":
 			_on_monster_event(type, e)
+		"channel":
+			# The leader's channel at the mouth begins (the ground layer fills its ring).
+			_play_row(type, latest_pos(local_slot()))
+		"reprieve":
+			var slot := int(e.get("slot", -1))
+			_play_row(type, latest_pos(slot))
+			fx.text("reprieve!", latest_pos(slot) + Vector2(0, -34), Pal.LANTERN, clock, true, 1.6)
+		"shards_lost":
+			var slot := int(e.get("slot", -1))
+			_play_row(type, latest_pos(slot))
+			fx.text("-%d shards" % int(e.get("amount", 0)), latest_pos(slot) + Vector2(0, -30), Pal.SIGNAL, clock)
 		"horn", "alarm", "roam_join":
 			_play_row(type, Vector2.ZERO)
 			moment.emit(type, e)
@@ -772,11 +814,104 @@ func _event(e: Dictionary, s: Sim) -> void:
 			_play_row(type, latest_pos(slot))
 			absorbing.erase(slot)
 			fx.text(String(e.get("why", "")).replace("_", " "), latest_pos(slot) + Vector2(0, -30), Pal.IRON, clock)
+		"glint", "light", "hunger", "use", "use_refused", "rummage", "portal_ring", "descend", "shard", "shard_pickup":
+			_on_false_sky(type, e, s)
+		"chest", "drop", "remains", "take", "phial", "stash", "summon", "unsummon":
+			_on_find(type, e)
+		"surface", "dive":
+			var id := int(e.get("monster", -1))
+			var at := latest_pos(id)
+			_play_row(type, at)
+			fx.play("fx/landing_dust", {"at": at})
+			fx.text("surfaces!" if type == "surface" else "dives", at + Vector2(0, -24), Pal.SIGNAL if type == "surface" else Pal.IRON, clock, type == "surface")
 	# A family's extra strip for an event that names a monster (T-074): art, not code.
 	if e.has("monster") and type in ActorSprite.EXTRA_EVENTS:
 		var a := actor(int(e["monster"]))
 		if a != null:
 			a.play_extra(type, clock)
+
+
+# ------------------------------------------------------------------ light, hunger and the False Sky (T-107)
+
+## Light and Hunger's events and the portal (C1 M3): a glint shows at its attacker above the dark
+## and sounds from its side; a torch or a flare flares up; a delver's hunger, its items and its
+## rummage get their words; the ring and the descent; the haul's shards on the ground.
+func _on_false_sky(type: String, e: Dictionary, s: Sim) -> void:
+	var slot := int(e.get("slot", -1))
+	match type:
+		"glint":
+			dark.add_glint(e)
+			var id := int(e.get("monster", -1))
+			_play_row(type, latest_pos(id) if monster(id) != null else Vector2(float(int(e.get("x", 0))), float(int(e.get("y", 0)))))
+		"light":
+			var at := Vector2(float(int(e.get("x", 0))), float(int(e.get("y", 0))))
+			_play_row(type, at)
+			match String(e.get("what", "")):
+				"torch_lit":
+					fx.text("torch lit", at + Vector2(0, -30), Pal.LANTERN, clock)
+				"torch_out":
+					fx.text("torch out", at + Vector2(0, -30), Pal.IRON, clock)
+				"flare":
+					fx.play("fx/landing_dust", {"at": at})
+					fx.text("flare", at + Vector2(0, -16), Pal.FLAME, clock)
+			moment.emit(type, e)
+		"hunger":
+			if slot >= 0:
+				var state := String(e.get("state", "fed"))
+				if state != "fed":
+					_play_row(type, latest_pos(slot))
+				fx.text(state, latest_pos(slot) + Vector2(0, -30), Pal.SIGNAL if state == "starving" else (Pal.FLAME if state == "hungry" else Pal.VENOM), clock)
+				moment.emit(type, e)
+		"use", "use_refused", "rummage":
+			if slot >= 0:
+				_play_row(type, latest_pos(slot))
+				var name := String(Content.item(String(e.get("item", ""))).get("name", String(e.get("item", "")))).to_lower()
+				var words := name
+				if type == "use_refused":
+					# An empty button is not "none left": the HUD's line says how to fill it.
+					words = "empty button" if String(e.get("item", "")).is_empty() else String(e.get("why", "")).replace("_", " ")
+				elif type == "rummage":
+					words = "%s on %d" % [name, int(e.get("button", 0))]
+				fx.text(words, latest_pos(slot) + Vector2(0, -30), Pal.IRON if type == "use_refused" else Pal.RIME, clock)
+				moment.emit(type, e)
+		"portal_ring":
+			_play_row(type, Vector2.ZERO)
+			moment.emit(type, e)
+		"descend":
+			_play_row(type, Vector2.ZERO)
+			# A new floor under the same simulation: its tiles, props, music and dark.
+			_on_started(s)
+			moment.emit(type, e)
+		"shard":
+			_play_row(type, Vector2(float(int(e.get("x", 0))), float(int(e.get("y", 0)))))
+		"shard_pickup":
+			if slot >= 0:
+				_play_row(type, latest_pos(slot))
+				fx.text("+%d" % int(e.get("share", e.get("value", 0))), latest_pos(slot) + Vector2(0, -30), Pal.LANTERN, clock)
+
+
+## Finds, remains, phials and summons (C1 M3, T-085 to T-087, T-082): their sound and words,
+## ready for the sim's events (the ground layer draws `ground` and `remains` when the sim has them).
+func _on_find(type: String, e: Dictionary) -> void:
+	var at := Vector2(float(int(e.get("x", 0))), float(int(e.get("y", 0))))
+	if e.has("slot") and not e.has("x"):
+		at = latest_pos(int(e["slot"]))
+	elif e.has("id") and not e.has("x"):
+		at = latest_pos(int(e["id"]))
+	_play_row(type, at)
+	match type:
+		"chest":
+			fx.play("fx/landing_dust", {"at": at})
+			fx.text("mimic!" if bool(e.get("mimic", false)) else "chest", at + Vector2(0, -20), Pal.SIGNAL if bool(e.get("mimic", false)) else Pal.LANTERN, clock, bool(e.get("mimic", false)))
+		"take":
+			fx.text("taken", at + Vector2(0, -30), Pal.RIME, clock)
+		"phial":
+			fx.text("phial %s" % ("filled" if String(e.get("what", "")) == "fill" else "opened"), at + Vector2(0, -30), Pal.SOUL_LIGHT, clock)
+		"stash":
+			# The Hidden Hold: the pack's stacks drawn into the Hold, or let out again.
+			fx.text("stowed" if String(e.get("what", "")) == "in" else "unpacked", at + Vector2(0, -30), Pal.SOUL_LIGHT, clock)
+		"unsummon":
+			fx.play("fx/death_puff", {"at": at + Vector2(0, -4), "scale": 0.6})
 
 
 func _delver(s: Sim, slot: int) -> Delver:
@@ -1235,8 +1370,9 @@ func _on_over(e: Dictionary) -> void:
 
 # ------------------------------------------------------------------ Floor 1's monsters and hazards
 
-## Floor 1's monster events (T-050): the undead core's collapse and rise, an ambusher revealed,
-## the Slime's split and a blink, each with its voice (cues.json) and words.
+## Floor 1's monster events (T-050, T-082): the undead core's collapse and rise, an ambusher
+## revealed (and hiding again, in silence), the Slime's split, a blink, and a burrower going under
+## and coming up, each with its voice (cues.json) and words.
 func _on_monster_event(type: String, e: Dictionary) -> void:
 	var id := int(e.get("monster", -1))
 	var m := monster(id)
@@ -1251,11 +1387,17 @@ func _on_monster_event(type: String, e: Dictionary) -> void:
 		"collapsed":
 			fx.text("collapsed", at + Vector2(0, -20), Pal.IRON, clock)
 			fx.play("fx/death_puff", {"at": at + Vector2(0, -4), "scale": 0.7})
-		"rose":
+		"rise":
 			fx.text("risen", at + Vector2(0, -28), Pal.SIGNAL, clock, true)
-		"revealed":
+		"reveal":
 			fx.text("ambush!" if bool(e.get("struck", false)) else "!", at + Vector2(0, -28), Pal.SIGNAL, clock, true, 1.2)
 			fx.play("fx/landing_dust", {"at": at})
+		"burrow":
+			fx.play("fx/landing_dust", {"at": at})
+			fx.text("burrows", at + Vector2(0, -20), Pal.IRON, clock)
+		"emerge":
+			fx.play("fx/landing_dust", {"at": at})
+			fx.text("!", at + Vector2(0, -28), Pal.SIGNAL, clock, true, 0.9)
 		"split":
 			fx.text("split", at + Vector2(0, -24), Pal.VENOM, clock)
 		"blink":

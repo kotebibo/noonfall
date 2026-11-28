@@ -11,6 +11,9 @@ const TRAP_RING := Color("e02f4f")
 const GHOST_SECONDS := 0.16
 
 var view: WorldView = null
+## True on a dark floor: the telegraphs are drawn by the DarkLayer, above the mask.
+var telegraphs_above: bool = false
+var _ci: CanvasItem = self
 ## Telegraphs that just resolved or were cut off: {shape, origin, aim, dims, colour, t0, hit}.
 var ghosts: Array[Dictionary] = []
 
@@ -23,13 +26,150 @@ func _draw() -> void:
 	_draw_zones(sim)
 	_draw_mouth(sim)
 	_draw_traps(sim)
+	_draw_bogs(sim)
+	_draw_shards(sim)
+	_draw_finds(sim)
+	_draw_wards(sim)
+	_draw_burrows(sim)
 	_draw_shadows(sim)
 	_draw_items(sim)
 	_draw_snares(sim)
-	for t: Dictionary in sim.telegraphs:
+	if not telegraphs_above:
+		draw_telegraphs(self)
+	_draw_orb_shadows(sim)
+
+
+## The Sump's bog (Floor 2, Hazards): murky water over its tiles, slow to wade and half a roll.
+func _draw_bogs(sim: Sim) -> void:
+	for b: Array in sim.layout.get("bogs", []):
+		var r := Rect2(float(int(b[0]) * Grid.TILE), float(int(b[1]) * Grid.TILE), float(int(b[2]) * Grid.TILE), float(int(b[3]) * Grid.TILE))
+		draw_rect(r, Color(Pal.PINE, 0.55))
+		draw_rect(r, Color(Pal.GOBLIN, 0.5), false, 1.0)
+		var step := 11
+		for y in range(int(r.position.y) + 5, int(r.end.y) - 2, step):
+			for x in range(int(r.position.x) + 4 + (y / step % 2) * 5, int(r.end.x) - 2, step):
+				draw_rect(Rect2(x, y, 2, 1), Color(Pal.VENOM, 0.35))
+
+
+## The haul's noonshards lying where they fell (T-055), until a delver takes them.
+func _draw_shards(sim: Sim) -> void:
+	var tex := UiKit.tex("icons/noonshard")
+	if tex == null:
+		return
+	for sh in sim.shards:
+		var at := Vector2(Fx.to_float(sh.x), Fx.to_float(sh.y))
+		var bob := floorf(sin(view.clock * 3.0 + float(sh.id)) * 1.5)
+		draw_texture_rect(tex, Rect2(at + Vector2(-5, -10 + bob), Vector2(10, 10)), false)
+
+
+## An Orc Shaman's Warding Chant (T-082): while it is active its family within the radius takes
+## less; the circle shows who stands inside it.
+func _draw_wards(sim: Sim) -> void:
+	for m in sim.monsters:
+		if not m.alive() or m.state != Monster.ST_ACTIVE:
+			continue
+		var atk := m.attack()
+		if String(atk.get("shape", "")) != "ward":
+			continue
+		var at := view.entity_pos(m.id)
+		var r := float(int(atk.get("radius", 96)))
+		var pulse := 0.5 + 0.5 * sin(view.clock * 4.0)
+		draw_circle(at, r, Color(Pal.SOUL_DARK, 0.12 + 0.05 * pulse))
+		draw_arc(at, r, 0.0, TAU, 64, Color(Pal.SOUL_LIGHT, 0.55), 1.0)
+
+
+## A burrowed Shale Wyrm (T-082): unseen and unhittable, but a delver who would spot a trap there
+## (24 + 2 x SIX px) sees the ground ripple over it.
+func _draw_burrows(sim: Sim) -> void:
+	for m in sim.monsters:
+		if not m.alive() or not m.burrowed:
+			continue
+		var near := false
+		for d in sim.delvers:
+			var sight := 24 + 2 * maxi(0, d.stat("SIX"))
+			if d.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) <= sight * sight:
+				near = true
+		if not near:
+			continue
+		var at := view.entity_pos(m.id)
+		for k in 3:
+			var t := fposmod(view.clock * 1.2 + float(k) / 3.0, 1.0)
+			_ellipse(at, 4.0 + 12.0 * t, Color(Pal.TAN, 0.45 * (1.0 - t)))
+
+
+## The finds of a Bell floor (T-085, T-086): every shut chest (Sim.chest_view, the first frame of
+## the opening strip), a cursed one breathing soul violet, a Mimic's lid lifting a pixel every 90
+## ticks (a hidden Mimic stands where its chest is); the remains of the fallen (Sim.remains_view,
+## the marker strip); and the hold bars of a chest being opened and of remains being taken.
+const CHEST_KEY := "fx/world_chest_open"
+const REMAINS_KEY := "fx/world_remains_marker"
+const MIMIC_TELL_EVERY := 90
+const LID_SEAM := 27.0           # the row of the chest strip's first frame where the lid meets the box
+
+
+func _draw_finds(sim: Sim) -> void:
+	var mimics := {}
+	for m in sim.monsters:
+		if m.kind == "mimic" and m.hidden and m.alive():
+			mimics[Vector2i(m.x >> 16, m.y >> 16)] = true
+	var chest_tex := SpriteBank.texture(CHEST_KEY)
+	for c: Dictionary in sim.chest_view():
+		var at := Vector2(float(int(c["x"])), float(int(c["y"])))
+		_ellipse(at, 8.0, Pal.SHADOW)
+		if bool(c.get("cursed", false)):
+			var breathe := 0.25 + 0.15 * sin(view.clock * 2.0 + float(int(c["id"])))
+			_ellipse(at, 13.0, Color(Pal.SOUL_LIGHT, breathe))
+		if chest_tex == null:
+			draw_rect(Rect2(at - Vector2(7, 10), Vector2(14, 10)), Pal.TAN)
+			continue
+		var size := Vector2(SpriteBank.frame_size(CHEST_KEY))
+		var top := at - SpriteBank.pivot(CHEST_KEY)
+		var region := SpriteBank.region(CHEST_KEY, 0, 0)
+		if mimics.has(Vector2i(int(c["x"]), int(c["y"]))) and (view.sim().tick % MIMIC_TELL_EVERY) < 6:
+			# The Mimic's tell: its lid lifts one pixel off the box for a moment.
+			var seam := LID_SEAM
+			draw_texture_rect_region(chest_tex, Rect2(top + Vector2(0, seam), Vector2(size.x, size.y - seam)),
+					Rect2(region.position + Vector2(0, seam), Vector2(region.size.x, region.size.y - seam)))
+			draw_texture_rect_region(chest_tex, Rect2(top - Vector2(0, 1), Vector2(size.x, seam)),
+					Rect2(region.position, Vector2(region.size.x, seam)))
+		else:
+			draw_texture_rect_region(chest_tex, Rect2(top, size), region)
+	var marker_tex := SpriteBank.texture(REMAINS_KEY)
+	for r: Dictionary in sim.remains_view():
+		var at := Vector2(float(int(r["x"])), float(int(r["y"])))
+		_ellipse(at, 7.0, Color(Pal.IRON, 0.5))
+		if marker_tex != null:
+			var size := Vector2(SpriteBank.frame_size(REMAINS_KEY))
+			draw_texture_rect_region(marker_tex, Rect2(at - SpriteBank.pivot(REMAINS_KEY), size),
+					SpriteBank.region(REMAINS_KEY, 0, SpriteBank.loop_frame(REMAINS_KEY, view.clock + float(int(r["id"])) * 0.2)))
+		var slot := int(r.get("slot", -1))
+		if slot >= 0 and slot < sim.delvers.size():
+			WorldView.outlined_text(self, WorldView.small_font(), sim.delvers[slot].name, at + Vector2(0, 9), Pal.IRON, true)
+	# The holds under way: a chest's opening (its open ticks) and a take from remains (60 ticks).
+	var open_ticks := float(int((Content.floor_by_number(sim.floor).get("chest", {}) as Dictionary).get("open_ticks", 30))) if sim.floor > 0 else 30.0
+	for d in sim.delvers:
+		if not d.alive():
+			continue
+		var me := view.entity_pos(d.slot)
+		if d.open_chest >= 0 and d.open_ticks > 0:
+			_hold_bar(me + Vector2(-10, -40), float(d.open_ticks) / open_ticks, Pal.LANTERN)
+		if d.take_ticks > 0:
+			_hold_bar(me + Vector2(-10, -40), float(d.take_ticks) / float(Remains.TAKE_TICKS), Pal.RIME)
+
+
+func _hold_bar(at: Vector2, fraction: float, colour: Color) -> void:
+	draw_rect(Rect2(at - Vector2(1, 1), Vector2(22, 4)), Pal.INK)
+	draw_rect(Rect2(at, Vector2(20.0 * clampf(fraction, 0.0, 1.0), 2)), colour)
+
+
+## Every telegraph and its resolve flash on a canvas item: here, or above the dark mask on a dark
+## floor (T-107: the mask never hides a danger the sim shows the player).
+func draw_telegraphs(ci: CanvasItem) -> void:
+	_ci = ci
+	for t: Dictionary in view.sim().telegraphs:
 		_draw_telegraph(t)
 	_draw_ghosts()
-	_draw_orb_shadows(sim)
+	_ci = self
 
 
 func _draw_shadows(sim: Sim) -> void:
@@ -144,9 +284,9 @@ func _draw_telegraph(t: Dictionary) -> void:
 	if shape == "hall":
 		# The whole hall (Hoarfang's Winter Howl): everywhere is struck but the lee of a pillar.
 		var colour := Pal.element(String(atk.get("type", ""))) if atk.has("type") else Pal.SOUL_LIGHT
-		TelegraphPainter.paint_hall(self, hall_rect(m), origin, shelters(view.sim()), fill, colour, hit, view.clock)
+		TelegraphPainter.paint_hall(_ci, hall_rect(m), origin, shelters(view.sim()), fill, colour, hit, view.clock)
 		return
-	TelegraphPainter.paint(self, shape, origin, int(t.get("aim", 0)), _dims(t, atk), fill,
+	TelegraphPainter.paint(_ci, shape, origin, int(t.get("aim", 0)), _dims(t, atk), fill,
 			Pal.element(String(atk.get("type", "slashing"))), hit, field_of(shape, atk), view.clock)
 
 
@@ -215,14 +355,14 @@ func _draw_ghosts() -> void:
 			if bool(g["resolved"]):
 				var sh: Array[Rect2] = []
 				sh.assign(g["shelters"])
-				TelegraphPainter.paint_hall(self, g["hall"], g["origin"], sh, 1.0, g["colour"], String(g["hit"]), view.clock, k)
+				TelegraphPainter.paint_hall(_ci, g["hall"], g["origin"], sh, 1.0, g["colour"], String(g["hit"]), view.clock, k)
 			continue
 		if bool(g["resolved"]):
-			TelegraphPainter.paint(self, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 1.0,
+			TelegraphPainter.paint(_ci, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 1.0,
 					g["colour"], String(g["hit"]), false, view.clock, k)
 		else:
 			var c: Color = g["colour"]
-			TelegraphPainter.paint(self, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 0.0,
+			TelegraphPainter.paint(_ci, String(g["shape"]), g["origin"], int(g["aim"]), g["dims"], 0.0,
 					Color(c.lerp(Pal.IRON, 0.6), k), "light", false, view.clock)
 	ghosts = keep
 
@@ -258,7 +398,7 @@ func _draw_snares(sim: Sim) -> void:
 func _draw_items(sim: Sim) -> void:
 	var sparkle := String(FxBook.entry(FxBook.world_key("item_drop_sparkle")).get("cast", "fx/world_item_sparkle"))
 	for it in sim.items:
-		if not it.on_ground:
+		if not it.on_ground or it.held or it.place != sim.rift_now:
 			continue
 		var at := Vector2(Fx.to_float(it.x), Fx.to_float(it.y)).round()
 		var bob := roundf(sin(view.clock * 2.5 + float(it.id)) * 1.0)

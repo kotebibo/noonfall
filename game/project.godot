@@ -26,7 +26,9 @@ general/default_playback_type.web=0
 Api="*res://autoload/api.gd"
 Wallet="*res://autoload/wallet.gd"
 Characters="*res://autoload/characters.gd"
+CityService="*res://autoload/city_service.gd"
 Sound="*res://autoload/sound.gd"
+Playtest="*res://autoload/playtest_log.gd"
 
 [debug]
 

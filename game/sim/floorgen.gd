@@ -41,6 +41,7 @@ const ROWS := 15
 const CLUSTER: Array = [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]]
 const SINGLE_PACK := 1000        # pack numbers of singles; room packs use their room's id
 const ROAM_PACK := 2000          # pack numbers of roaming packs
+const CHEST_PACK := 3000         # pack numbers of Mimics, by zone
 
 
 ## The rose of a floors.json row: cells, zone grid, room rule, pass width, centre and ring, and
@@ -105,6 +106,12 @@ static func build(f: Dictionary, floor_seed: PackedByteArray) -> Dictionary:
 			corridors.append([int(k[0]) + off[0] * cw, int(k[1]) + off[1] * ch, int(k[2]), int(k[3])])
 		info["entry"] = ids[built["entry"]]
 		info["far"] = ids[built["far"]]
+		# The Cache (Floor 1): the lowest-index spare dead end, or the deepest room but the far room.
+		var roles := Rooms.roles(built)
+		info["cache"] = -1
+		for c: int in cells:
+			if String(roles.get(c, "")) == "cache":
+				info["cache"] = ids[c]
 		info["inner"] = ids[inner]
 		info["outer"] = ids[outer]
 		for c: int in cells:
@@ -413,6 +420,27 @@ static func traps(built: Dictionary, f: Dictionary, floor_seed: PackedByteArray)
 			var kind := String(kinds[rng.below(kinds.size())])
 			out.append({"kind": kind, "room": int(room["id"]), "tx": int(room["x"]) + 2 + rng.below(int(room["w"]) - 4),
 					"ty": int(room["y"]) + 2 + rng.below(int(room["h"]) - 4)})
+	return out
+
+
+## The floor's chests (floors.json chest): one in each zone's Cache room, at its centre, cursed in a
+## zone whose row has cursed_chest (Floor 2's barrow chests); each a Mimic when
+## below(100) < chest.mimic on child(zone seed, "chest") (Monster Classes and Variants: rare
+## strains), the same for every party of the Bell. Returns [{zone, room, x, y, cursed, mimic}].
+static func chests(built: Dictionary, f: Dictionary, floor_seed: PackedByteArray) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var spec: Dictionary = f.get("chest", {})
+	if spec.is_empty():
+		return out
+	for z in ZONES:
+		var room := int((built["zones"][z] as Dictionary).get("cache", -1))
+		if room < 0:
+			continue
+		var at := room_centre(built["rooms"][room])
+		var rng := Rng.stream(Seeds.child(Seeds.child(floor_seed, "zone:" + z), "chest"), Rng.STREAM_SPAWNS)
+		out.append({"zone": z, "room": room, "x": at[0], "y": at[1],
+				"cursed": (f.get("zones", {}).get(z, {}) as Dictionary).has("cursed_chest"),
+				"mimic": rng.below(100) < int(spec.get("mimic", 2))})
 	return out
 
 

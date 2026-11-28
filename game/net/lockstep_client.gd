@@ -42,6 +42,15 @@ var phase: Phase = Phase.IDLE
 var room_code: String = ""
 var host_slot: int = 0
 var lobby: Array[Dictionary] = []
+## The Bell a party post is bound to (C4 `lobby` as amended for M2), or -1 in a rift room. It
+## changes when a party that missed its gate is carried to the next Bell.
+var room_bell: int = -1
+## That Bell's gate, {"opens": unix s, "closes": unix s}, or {} in a rift room.
+var gate: Dictionary = {}
+## True once a Bell descent's `start` arrived (C4 as amended for M2); its keys are in `sim`.
+var bell_descent: bool = false
+## True when every TICK frame of the run carries its salt (C13).
+var salted: bool = false
 var run_id: String = ""
 ## The input lead the relay announced. Version 1 of the relay ignores it (latest input wins);
 ## it only labels each INPUT with the tick it aims at.
@@ -51,9 +60,11 @@ var _socket: WebSocketPeer = null
 var _players: int = 0
 ## The newest TICK received. Rows arrive numbered 1, 2, 3...; any other number is a broken stream.
 var _received: int = 0
-## Rows received and not yet applied, oldest first, with each row's substituted mask beside it.
+## Rows received and not yet applied, oldest first, with each row's substituted mask and its
+## stamps for Sim.step (the salt record first, then the written ones, C13) beside it.
 var _rows: Array[PackedByteArray] = []
 var _masks: Array[int] = []
+var _stamps: Array[PackedByteArray] = []
 ## The row of the tick applied last and its substituted mask (a set bit: the relay filled that
 ## slot's record in). Read them in `ticked`: an unset bit means the slot's own INPUT landed there.
 var last_row: PackedByteArray = PackedByteArray()
@@ -189,6 +200,11 @@ func _receive(packet: PackedByteArray, is_text: bool) -> void:
 	if frame.is_empty() or int(frame["tick"]) != _received + 1:
 		_fail("the relay sent a malformed or out-of-order TICK after tick %d" % _received)
 		return
+	# A salted run's every frame carries its tick's salt (C12); without it this copy would roll
+	# other dice than the re-run.
+	if salted != ((frame["salt"] as PackedByteArray).size() == 4):
+		_fail("the relay sent TICK %d %s a salt" % [int(frame["tick"]), "without" if salted else "with"])
+		return
 	_received += 1
 	# A long hidden-tab stall can queue a lot of rows before _apply_rows gets a chance to drain
 	# them. The relay caps a run at MAX_TICKS (54,000); past that something is very wrong.
@@ -197,6 +213,7 @@ func _receive(packet: PackedByteArray, is_text: bool) -> void:
 		return
 	_rows.append(frame["row"])
 	_masks.append(int(frame["mask"]))
+	_stamps.append(NetProtocol.step_stamps(frame["salt"], frame["stamps"]))
 	_tick_arrived = true
 
 
@@ -211,6 +228,8 @@ func _on_message(message: Dictionary) -> void:
 		"lobby":
 			lobby = NetProtocol.lobby_players(message)
 			host_slot = int(message.get("host", 0))
+			room_bell = NetProtocol.lobby_bell(message)
+			gate = NetProtocol.lobby_gate(message)
 			lobby_changed.emit(lobby, host_slot)
 		"start":
 			_start(message)
@@ -240,10 +259,13 @@ func _start(message: Dictionary) -> void:
 		return
 	run_id = str(message.get("runId", ""))
 	lead = int(message.get("lead", 0))
+	bell_descent = NetProtocol.is_bell_start(message)
+	salted = bell_descent and message.get("salted") == true
 	_players = (config["party"] as Array).size()
 	_received = 0
 	_rows.clear()
 	_masks.clear()
+	_stamps.clear()
 	_tick_arrived = false
 	_latched_low = 0
 	_latched_high = 0
@@ -263,13 +285,15 @@ func _apply_rows() -> void:
 	for _k in steps:
 		var row: PackedByteArray = _rows.pop_front()
 		var mask: int = _masks.pop_front()
+		var stamps: PackedByteArray = _stamps.pop_front()
 		# The relay keeps closing ticks until every client has reported `over`; past our own
 		# end those rows change nothing, exactly as in the server's re-run.
 		if sim.is_over():
 			continue
-		sim.step(row)
+		sim.step(row, stamps)
 		last_row = row
 		last_mask = mask
+		_send_claims()
 		ticked.emit(sim)
 		if sim.tick % NetProtocol.HASH_EVERY == 0 or sim.is_over():
 			_send_binary(NetProtocol.encode_hash(sim.tick, sim.state_hash()))
@@ -277,6 +301,20 @@ func _apply_rows() -> void:
 			var result := sim.result()
 			_send_text(NetProtocol.over_message(sim.tick, str(result["outcome"])))
 			ended.emit(result)
+
+
+## C1 `claim` events of the tick just stepped become C4 `claim` messages: the relay stamps the
+## warden's rolls on its next tick. A practice room or a pool attempt ignores them (C4). A
+## hidden boss's claim (kind `chief`, C4 M4) names its floor instead of a rift.
+func _send_claims() -> void:
+	for event: Dictionary in sim.events:
+		if str(event.get("type", "")) != "claim":
+			continue
+		var kind := str(event.get("kind", "warden"))
+		if kind == "chief":
+			_send_text(NetProtocol.chief_claim_message(int(event.get("floor", 0)), sim.tick))
+		else:
+			_send_text(NetProtocol.claim_message(kind, int(event.get("rift", 0)), int(event.get("opening", 0)), sim.tick))
 
 
 func _send_input() -> void:
@@ -305,5 +343,6 @@ func _fail(reason: String) -> void:
 		_socket = null
 	_rows.clear()
 	_masks.clear()
+	_stamps.clear()
 	phase = Phase.FAILED
 	failed.emit(reason)

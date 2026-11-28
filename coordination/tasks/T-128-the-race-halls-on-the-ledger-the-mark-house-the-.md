@@ -1,0 +1,23 @@
+---
+id: T-128
+title: "The race halls on the ledger: the mark-house, the pact-ring and the brood-house checking level and Bells, the Last Gift desk, and the temple's lift"
+lane: net
+status: open
+owner: ""
+claimed: 
+touches: [server/src/city/, server/test/city/]
+depends: [T-112, T-088, T-091]
+---
+
+## Goal
+
+Meets C15 M4 and C14 M4. GET race and POST race/mark, race/pact, race/feed and race/word: each checks race, level, Bells since the last stage and the Raw Mark from the character view, debits its price from prices.ts (marks 15,000 doubling to 480,000; the pact rite 5,000; feeding 10,000, 40,000, 150,000 and 500,000; Words 20,000, 60,000, 150,000 and 400,000) under the sinks `marks`, `pact`, `feed` and `words`, then calls writeBloodline through the durable queue and reverses on a definitive failure. POST race/gift checks a Last Gift's conditions (a Barbarian of level 4 or more, a Tithe paid and none deferred, not a floor-lord or a gifted essence, the typed name and a second confirmation) and returns the authority-signed last_gift for the owner; onCharacterDied then settles the estate under the city cause 65,283. POST temple/lift lifts the Forsworn Mark (2,000 x the modifier, sink `mark_lift`, then liftMark).
+
+## Definition of done
+
+- [ ] Server tests for every route, refusal and reversal
+- [ ] The ledger property test still holds with the new sinks; G4 lists them
+
+## Notes
+
+Milestone M4. Design: Barbarians, Beastfolk, Dragonkin, City Facilities, Dunmarrow, C20. Owner: race-hall prices are shard sinks to accept in Sinks and Faucets (T-112).

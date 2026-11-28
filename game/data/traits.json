@@ -44,5 +44,32 @@
     "into": "slime_copy",
     "count": 2,
     "hp_pct": 25
+  },
+  "blood_up": {
+    "name": "Blood-up",
+    "steps": [
+      [
+        50,
+        90
+      ],
+      [
+        20,
+        80
+      ]
+    ]
+  },
+  "sees_heat": {
+    "name": "Heat Sight",
+    "sees_unseen": 1
+  },
+  "health_rewind": {
+    "below_pct": 30,
+    "back": 300,
+    "gain_pct": 25,
+    "every": 10
+  },
+  "acid_splash": {
+    "damage": 3,
+    "every": 60
   }
 }

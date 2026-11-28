@@ -18,6 +18,8 @@ var y: int = 0
 var ticks_left: int = LIFETIME
 var place: int = 0               # 0 the floor, else the open rift's number
 var alive: bool = true
+var offering: String = ""       # a Stele monster's grade-8 shard: picked up whole as this rift's offering
+var glint: int = 0               # slots holding Glint within its radius when the monster died
 
 
 static func drop(entity_id: int, grade_n: int, worth: int, px: int, py: int, where: int) -> Shard:
@@ -46,3 +48,5 @@ func write_state(w: StateWriter) -> void:
 	w.i(ticks_left)
 	w.i(place)
 	w.b(alive)
+	w.i(glint)
+	w.i(int(Content.table("rifts").get(offering, {}).get("number", -1)))

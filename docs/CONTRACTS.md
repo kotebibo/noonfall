@@ -10,27 +10,30 @@ These are the only places where the four lanes touch. Code on both sides of a co
 
 **The amendments of 2026-11-28 (milestone 3, task T-079)** add the city between Bells and items that outlive a run: one off-chain shard ledger (C14), the city's services (C15), item assets on chain (C16, built on CR-009, accepted), the market on the shard rail (C17), the calendar and the Tithe (C18), and heirs and the vault (C19), with what they change in C1, C4 to C7 and C9 to C13. As in M2, each is a dated block or a new contract ending with **Code that must change** by lane and task (T-080 to T-108), and each *Choice:* line is a decision for the vault note it names. Decisions only the owner can take (money, law, custody) are never written here as facts: the contract names the default or the server switch that waits for them.
 
+**The amendments of 2026-11-28 (milestone 4, task T-112)** finish band I: every Floor-1 rift on one rift sheet, the floor lords under writ, the war camp's hidden bosses, and the race mechanics of Barbarians, Beastfolk and Dragonkin. New C20 keeps race-mechanic state in a `Bloodline` account and in the sheet, bounded by the band caps, with the Last Gift. Dated M4 blocks on C1, C4 to C7 and C9 to C16 add the deal v2, the rift sheet and `lords.json`, rites and lasting marks, regalia and lordstones, the `lord_wake` stamp, the Stele, writs and the race halls, each ending with **Code that must change** by lane and task (T-113 to T-137). As in M3, money and policy stay the owner's: writ, race-hall and assay prices are defaults in `prices.ts`, and every *Choice:* line is a lead decision written in the vault note it names.
+
 | # | Contract | Owner | Consumers | Status |
 |---|---|---|---|---|
-| C1 | Simulation API | sim | net, client, verifier | frozen (amended 2026-11-27, 2026-11-28 for M2 and M3) |
+| C1 | Simulation API | sim | net, client, verifier | frozen (amended 2026-11-27, 2026-11-28 for M2, M3 and M4) |
 | C2 | Input record | sim | net, client | frozen |
 | C3 | Merged input log (`.nfl`) and input hash | sim | net, chain | frozen (amended 2026-11-27, 2026-11-28 for M2) |
-| C4 | Relay protocol (WebSocket) | net | client | frozen (amended 2026-11-27, 2026-11-28 for M2 and M3) |
-| C5 | Server HTTP API and the headless verifier | net | client, chain | draft: fields may be added, not removed (amended 2026-11-27, 2026-11-28 for M2 and M3) |
-| C6 | Program instructions | chain | net (server), client | draft until the first devnet deploy (amended 2026-11-27, 2026-11-28 for M2 and M3) |
-| C7 | Content data (`game/data/*.json`) | sim | client, chain, net | draft: fields may be added, not removed (amended 2026-11-27, 2026-11-28 for M2 and M3) |
+| C4 | Relay protocol (WebSocket) | net | client | frozen (amended 2026-11-27, 2026-11-28 for M2, M3 and M4) |
+| C5 | Server HTTP API and the headless verifier | net | client, chain | draft: fields may be added, not removed (amended 2026-11-27, 2026-11-28 for M2, M3 and M4) |
+| C6 | Program instructions | chain | net (server), client | draft until the first devnet deploy (amended 2026-11-27, 2026-11-28 for M2, M3 and M4) |
+| C7 | Content data (`game/data/*.json`) | sim | client, chain, net | draft: fields may be added, not removed (amended 2026-11-27, 2026-11-28 for M2, M3 and M4) |
 | C8 | Asset naming | client | sim (ids only), chain (portraits) | frozen (amended 2026-11-27) |
-| C9 | Character sheet | sim | net, chain, client | draft: fields may be added, not removed (new 2026-11-27, amended 2026-11-28 for M2 and M3) |
-| C10 | Character account and asset | chain | sim, net, client | draft until the first devnet deploy (new 2026-11-27, amended 2026-11-28 for M2 and M3) |
-| C11 | Descent result | sim | net, chain | draft: fields may be added, not removed (new 2026-11-27, amended 2026-11-28 for M2 and M3) |
-| C12 | Bell schedule and seeds | net | sim, chain, client | frozen (new 2026-11-28, amended 2026-11-28 for M3) |
-| C13 | Stamped events | net | sim, client, verifier | frozen (new 2026-11-28, amended 2026-11-28 for M3) |
-| C14 | Shard ledger | net | chain, client | frozen (new 2026-11-28, M3) |
-| C15 | City services | net | client, chain | draft: routes and fields may be added, not removed (new 2026-11-28, M3) |
-| C16 | Item assets | chain | sim, net, client | draft until the M3 items deploy on devnet (new 2026-11-28, M3; its M1 part is CR-009) |
+| C9 | Character sheet | sim | net, chain, client | draft: fields may be added, not removed (new 2026-11-27, amended 2026-11-28 for M2, M3 and M4) |
+| C10 | Character account and asset | chain | sim, net, client | draft until the first devnet deploy (new 2026-11-27, amended 2026-11-28 for M2, M3 and M4) |
+| C11 | Descent result | sim | net, chain | draft: fields may be added, not removed (new 2026-11-27, amended 2026-11-28 for M2, M3 and M4) |
+| C12 | Bell schedule and seeds | net | sim, chain, client | frozen (new 2026-11-28, amended 2026-11-28 for M3 and M4) |
+| C13 | Stamped events | net | sim, client, verifier | frozen (new 2026-11-28, amended 2026-11-28 for M3 and M4) |
+| C14 | Shard ledger | net | chain, client | frozen (new 2026-11-28, M3; amended for M4) |
+| C15 | City services | net | client, chain | draft: routes and fields may be added, not removed (new 2026-11-28, M3; amended for M4) |
+| C16 | Item assets | chain | sim, net, client | draft until the M3 items deploy on devnet (new 2026-11-28, M3; its M1 part is CR-009; amended for M4) |
 | C17 | Market | net (chain settles) | client | draft: fields may be added, not removed (new 2026-11-28, M3) |
 | C18 | Calendar and Tithe | net | chain, client | frozen (new 2026-11-28, M3) |
 | C19 | Heirs and the vault | net | chain, client | draft: fields may be added, not removed (new 2026-11-28, M3) |
+| C20 | Bloodlines | chain | sim, net, client | draft until the M4 deploy on devnet (new 2026-11-28, M4) |
 
 Units used everywhere: **ticks** (30 per second), **pixels** (16 px tiles), **16.16 fixed point** inside the simulation (`Fx.ONE` = 65536 = 1.0), **angle units** 0 to 255 (0 = east, 64 = south, 128 = west, 192 = north; the screen's y axis points down), integers only.
 
@@ -188,6 +191,48 @@ Every delver starts every run, rift runs included, at 1,000 satiety, with its to
 - sim: T-080 satiety, light, consumables, buttons and the rummage, with `glint`, `light`, `hunger`, `use`, `use_refused` and `rummage`; T-081 the portal ring and `descend`; T-082 and T-083 summons in the threat table, with `summon` and `unsummon`; T-084 the gear change and `gear_change`; T-085 chests and the ground, with `chest`, `drop` and `pickup`; T-086 remains, `take` and `wear`; T-087 `phial`. Each bumps `SIM_VERSION`.
 - client: T-107 the dark mask from `light` and `lights`, glints with their direction, the hunger bar, the portal ring and the descent, chests, ground items and remains; T-104 the gear change channel and the wear states.
 - net: T-091 `tether` from the party's Tether in the config `game/net/` builds.
+
+### C1 amendment of 2026-11-28 (M4): rifts, lords, the Stele and bloodlines
+
+The config keeps its keys. What is new arrives in the sheet (C9 M4: `blood`, `rites`, `marks`) and as stamps (C13 M4: `lord_wake`).
+
+**Read-only views** gain `lords` (`{id, lord, x, y, hp, max, phase, reeling}` for each lord in this copy) and `devices` (`{id, kind, x, y, state}` for every device of the rift or floor the party is in), and per delver `curse_stage` (the Forsworn stage, 0 to 3), `raw` (Raw Mark ticks still to serve) and `beast` (its pact beast's summon id, or −1).
+
+**Events** gain:
+
+| Event | Fields |
+|---|---|
+| `device` | `id`, `kind`, `state` (`lit`, `out`, `spent`, `filled`, `shut`, `open`, `broken`, `used`), `slot` (or −1) |
+| `stele` | `slot`, `favours` (rift id): an offering was laid and this copy's opening redrawn (C12 M4) |
+| `stele_refused` | `slot`, `why` (`late`, `offered`, `ineligible`) |
+| `rite` | `slot`, `rite`: a rite taken |
+| `rite_refused` | `slot`, `rite`, `why` (`held`, `visit`, `cap`) |
+| `lasting_mark` | `slot`, `mark`: earned on leaving the rift |
+| `break` | `monster`, `points`, `needed`, `broken` (bool): a warden's break window (Ser Halrec's Oath) |
+| `boss_state` | `monster`, `state` (`exposed`, `hallowed`, `thawing`, `cold`, `heart`, `loom`, `banner`), `ticks` |
+| `lord_wake` | `lord`, `writ` (bool): the stamp was applied |
+| `lord_rise`, `lord_leave` | `lord`, `id`, `x`, `y`; `lord_leave` has `lord` and `why` (`leash`, `scatter`, `noonfall`) |
+| `toll` | `lord`, `amount`, `pct` (the fight's tolls so far, in percent of maximum health) |
+| `reeling` | `lord`, `ticks` |
+| `drum` | `id`, `left` (drums still standing), `window` (ticks left of the 2,700) |
+| `raw_mark` | `slot`, `left`; with `left` 0 the stage has set |
+| `word` | `slot`, `word` |
+| `beast` | `slot`, `what` (`call`, `death`, `empower`, `sense`), `id` |
+| `upgrade` | `slot`, `essence`, `index`: a rainbow orb replaced its normal version in place (C11 M4) |
+
+The `claim` event gains `kind` `"chief"` with `floor`, when a hidden boss dies in a Bell descent (C13 M4). The Rimehollow's `brazier_lit` and `brazier_out` stay as they are, since the client plays them; every new device kind uses `device`.
+
+**Result** gains `stele` (`{"slot", "tick", "favours"}` or null) and `lords` (`[{"lord": "morrowgrim", "riseTick": 6000, "killTick": 18400, "writ": true, "tolls": 25}]`, `killTick` 0 when it lived). `opening` is the opening as this copy drew it after any offering, and each `rifts[]` entry gains `"keyed": "lordstone"` or null. Each delver gains `rites`, `marks` and `rawServed`, and `items` gains regalia and lordstones (C11 M4).
+
+**Canonical state** gains every field the M4 tasks add (device states, curse stacks, rites taken and the visit's rite, Raw Mark served, lords and their tolls, the Stele's use, beasts), written by the lane that adds it.
+
+*Choice:* devices share one view and one event, told apart by `kind`, so each new rift adds data and no new event.
+
+**Code that must change**
+
+- sim: T-113 `devices` and `device`; T-114 `stele`, `stele_refused` and the result's `stele`; T-115 `curse_stage`, `break` and `lasting_mark`; T-116, T-117 and T-119 `boss_state`; T-117 `upgrade`; T-118 `rite`, `rite_refused` and `boss_state`; T-120 `drum` and the `chief` claim; T-121 `lords`, `lord_wake`, `lord_rise`, `lord_leave`, `toll`, `reeling`, the result's `lords` and `keyed`; T-122 the two lords; T-123 `raw` and `raw_mark`; T-124 `beast`; T-125 `word`. Each bumps `SIM_VERSION`.
+- client: T-135, T-136 and T-137 draw and sound every new event.
+- net: T-127 sends the `chief` claim from `game/net/` (C4 M4).
 
 ## C2. Input record
 
@@ -349,6 +394,20 @@ A rift run's `start` is unchanged. A pool attempt is Tethered (the party starts 
 
 - net: T-091 `lobby` and `start` with `tether` and `nextSeeds`.
 - client: T-105 the Tether on the party board and in the lobby.
+
+### C4 amendment of 2026-11-28 (M4): writs and the chief's claim
+
+| Direction | Message |
+|---|---|
+| server → client | `lobby` gains `"writs": ["morrowgrim"]`: the lords the room holds a writ for on its Bell (C15 M4); `[]` for a rift room |
+| client → server | `{"t":"claim","kind":"chief","floor":2,"tick":13020}` when the client's simulation emits the C1 `claim` event with kind `chief` |
+
+Rules: the relay stamps each `lord_wake` on the first tick it closes, after the salt and before any other written stamp (C13 M4). One chief roll per floor per run: later chief claims are ignored, and so is a chief claim in a rift room.
+
+**Code that must change**
+
+- net: T-127 `writs` in `lobby`, the `lord_wake` stamps on the first tick, and the `chief` claim (the relay, and `game/net/` sending it).
+- client: T-136 the writs in the lobby.
 
 ## C5. Server HTTP API and the headless verifier (amended 2026-11-27)
 
@@ -565,6 +624,40 @@ and the net lane's `server/src/city/` exports (called by chain):
 - net: T-088 the dispatch of the city paths and the ledger half of `settleRun`; T-093 `registryRow`, `onItemEvent` and the item actions; T-089 `loadoutOf`; T-090 `onCharacterDied`.
 - client: T-106 the wallet's items and purse; T-102 the heir; T-108 a surrender and its epitaph.
 
+### C5 amendment of 2026-11-28 (M4): bloodlines, gifts, lords and the ladder
+
+| Method and path | Body | Response | Lane |
+|---|---|---|---|
+| `POST /api/characters/:asset/bloodline` | | `{"transaction"}` of `open_bloodline` (C20) for the owner to sign; 409 when the account exists | chain (T-130) |
+| `POST /api/characters/:asset/heart` | `{"set": "body" \| "mind" \| "spirit"}` | `{"transaction"}` of `set_heart`, preceded in the same transaction by `open_bloodline` when the account is missing; 400 for another race or a v1 deal; 409 in a descent | chain (T-130) |
+| `GET /api/characters/:asset` | | the view gains `"blood"` (C9 M4's form, plus `"rawTicks"` and `"beastBells"`), `"rites"` and `"marks"` (ids), and `"gift"` (`{"giver", "id", "colour"}` when it was born holding a Last Gift, else null) | chain (T-130, T-132, T-133) |
+| `GET /api/wallets/:wallet` | | gains `"gift"`: the unclaimed `Gift` waiting for the wallet's next roll, `{"giver", "id", "colour", "index"}`, or null. `POST /api/characters/roll` then builds the roll with it | chain (T-132) |
+| `GET /api/lords/:id/first` | | the `LordFirst` record, `{"lord", "bell", "inputHash", "characters", "ts", "tx"}`, or 404 | chain (T-134) |
+| `GET /api/lords` | | C15 M4 | net (T-127) |
+| `GET /api/rifts/:id/practice`, `GET /api/ladder/:rift` | | C15 M4 | net (T-129) |
+| `POST /api/rooms` | gains `"ladder": true` with `rift` | a free-ladder room (C15 M4) | net (T-129) |
+
+**The verifier.** `resim.gd` refuses (`{"error"}`, exit 1) a `lord_wake` for a lord whose schedule does not wake it in the header's Bell, and checks a `chief` warden roll against its derivation (C13 M4). The output gains the C1 M4 result keys.
+
+**Verdicts.** For a result with `stele` the server derives the copy's opening from its Bell record and the offering (C12 M4) before comparing; a mismatch is `void`, like any opening mismatch.
+
+**The seam** in `server/src/chain/hooks.ts` gains (called by net):
+
+| Function | Called by | Does |
+|---|---|---|
+| `writeBloodline(asset, op, arg, key)` | the race halls (T-128) | `write_bloodline` (C20); resolves with the signature or rejects with the program's error |
+| `liftMark(asset, mark, key)` | the temple (T-128) | `lift_mark` |
+| `lastGiftTx(owner, asset, slot)` | the Last Gift desk (T-128) | builds `last_gift`, signed by the authority, for the owner to sign |
+| `recordLordFirst(lord, bell, inputHash, characters)` | `settleRun` (T-127) | `record_lord_first` when no record exists; a retry that meets the account reads as done |
+| `onRunVerified(run, actions)` | as before | DescentRecord v3 (C11 M4) with `rites`, `marks`, `raw_served` and `rifts_lordstone`, and the `Bloodline` account when `raw_served` is above 0 |
+
+**Code that must change**
+
+- chain: T-130 the bloodline and heart routes, the view's `blood` and `writeBloodline`; T-132 the gift in both views and the roll, and `lastGiftTx`; T-133 the view's `rites` and `marks`, `liftMark` and DescentRecord v3; T-134 `recordLordFirst` and the first-kill route.
+- net: T-127 `/api/lords` and `recordLordFirst` from `settleRun`; T-128 the halls' calls; T-129 the ladder and practice routes and the Stele's record check.
+- sim: T-120 and T-121 `resim.gd`'s checks.
+- client: T-137 the bloodline and heart signing and the gift on the roll screen; T-136 the lords.
+
 ## C6. Program instructions (amended 2026-11-27)
 
 Anchor program `noonfall` in `programs/noonfall`. Seeds are byte strings; numbers are little-endian. Account layouts of the characters are in C10.
@@ -776,6 +869,57 @@ This `ItemOut` replaces M1's `{id, asset}` (CR-009) at the M3 upgrade, and the s
 - chain: T-095 the M1 base of CR-009 carried into M3 (`ItemRef`, names passed in, the owe and owed-mint actions, the purse and `withdraw_purse`) and the G9 check; T-096 the carried assets in `begin_descent`, `record_descent` (thaw, guild, burn) and `abandon_descent`, the pool check, `release_item` and `burn_item`; T-097 `Listing`, `list_item`, `settle_sale` and `delist`; T-098 `delete_essence`, `cure_curses`, `record_tithe` and `condemn_character`, with G5's test extended; T-099 `name_heir`, `Lineage` and the roll's parent; T-101 the compute of a record with eight carried assets and eight mints, with owed finds carried into the next record where one transaction cannot hold it; T-066 and T-067 the M2 errors at their new numbers; LiteSVM tests for every refusal above.
 - net: the chain queue carries the new hooks (T-090 to T-094, each as it needs them).
 
+### C6 amendment of 2026-11-28 (M4): bloodlines, gifts, rites, marks, lords and record_descent v3
+
+**New instructions** (C20 gives the bloodline and gift instructions' accounts, checks and effects in full)
+
+| Instruction | Signer | Arguments | Effect |
+|---|---|---|---|
+| `open_bloodline()` | owner (pays) | none | Creates the character's `Bloodline` (C20) |
+| `set_heart(set)` | owner | `set: u8`: 1 Body, 2 Mind, 3 Spirit | Writes a Dragonkin's heart set (C20) |
+| `write_bloodline(op, arg)` | authority | `op: u8`, `arg: u8` | A paid race-hall step: a mark stage, the pact rite, a feeding, a Word (C20) |
+| `last_gift(slot)` | the owner **and** the authority | `slot: u8` | A Barbarian's death by choice, leaving a `Gift` for the wallet's next character (C20) |
+| `lift_mark(mark)` | authority | `mark: u8`, a `marks.json` number | Alive and not in a descent (`NotAlive`, `InDescent`); the mark's bit is set (`NoMark`). Clears it. Emits `MarkLifted {asset, mark}` |
+| `record_lord_first(lord, bell_id, input_hash, characters)` | authority (pays) | `lord: u8` (1 to 255), `bell_id: u32`, `input_hash: [u8; 32]`, `characters: Vec<Pubkey>` (1 to 5) | Creates `LordFirst` at `["lord", lord u8]`: refused when it exists (`LordAlreadyFirst`), or for `lord` 0 or a list of 0 or more than 5 (`InvalidLord`). Emits `LordFirstKill {lord, bell_id, input_hash, characters}` |
+
+**`LordFirst`, 216 bytes:** discriminator 8, `version` u8 at 8 (1), `lord` u8 at 9, `bell_id` u32 at 10, `input_hash` [u8; 32] at 14, `count` u8 at 46, `characters` [Pubkey; 5] at 47 (unused entries zero), `ts` i64 at 207, `bump` u8 at 215. Rent 2,394,240 lamports, paid by the authority; at most one per lord, never closed.
+
+**Changes to the M1 to M3 instructions**
+
+- `reveal_character` deals by the deal v2 (C10 M4) when `hash_slot` ≥ `DEAL_V2_SLOT`. `CharacterDealt` gains `clan: u8` and `called: bool` (0 and false for the other races and for v1 deals).
+- `roll_character` takes, after `parent` and `lineage`, an optional `gift` (C20).
+- `record_descent` takes DescentRecord v3 (C11 M4) and, after the item accounts, the character's `Bloodline` when `raw_served` is above 0 (`BloodlineMissing` without it). After the M3 steps and before the death, in order:
+  1. An essence into a filled slot is accepted only as an upgrade: the same `id`, the slot's colour not 13, the new colour 13. It replaces `grade`, `rated` and `colour` (`SlotTaken` otherwise). An essence whose `id` ≥ `LORD_ESSENCE_MIN` is refused when the character already holds one (`LordEssenceHeld`).
+  2. `rites` sets no bit already in `Character.rites` (`RiteTwice`) and is OR-ed in; `marks` is OR-ed into `Character.marks`, so a held mark stays one mark.
+  3. `raw_served` is taken off `Bloodline.raw_ticks`, never below 0.
+  4. For each `rifts[i]` whose bit is set in `rifts_lordstone`, `RiftTooSoon` is not checked and `rift_bells` is left unchanged.
+- `delete_essence` refuses a slot whose `id` ≥ `LORD_ESSENCE_MIN` (`LordEssence`): the program now enforces what M3 left to the authority's signature.
+- `begin_descent`'s pool check refuses any regalia (kind 5) or lordstone (kind 6) asset (`ItemAboveBand`, C16 M4).
+
+**Constants:** `BLOODLINE_SEED` `"bloodline"`, `GIFT_SEED` `"gift"`, `LORD_SEED` `"lord"`; `BLOODLINE_SIZE` 128, `GIFT_SIZE` 115, `LORD_FIRST_SIZE` 216; `DEAL_V2_SLOT` (u64, set at build time from `NOONFALL_DEAL_V2_SLOT`; 0 on a new cluster); `LORD_ESSENCE_MIN` 1,000; `CAUSE_LAST_GIFT` 65,283 (kept by C10 M3); `MARK_STAGES` 6, `BRANCH_STAGE` 3, `RAW_MARK_TICKS` 18,000, 27,000, 36,000, 54,000, 72,000, 108,000 (stages 1 to 6); `PACT_LEVEL` 2, `BEAST_STAGES` 5, `BEAST_STAGE_BELLS` 3; `WORD_LEVELS` 3, 5, 7, 9; `GIFT_LEVEL` 4; `CLAN_PACKETS` VIS +4, BON +2, SIX +4, END +4 (clans 1 to 4); `CALLED_BELOW` 40, `CALLED_CHIPS` 4, `HEART_CHIPS` 9. As for the deal tables, a `cargo test` reads `races.json` and fails if they differ.
+
+**Errors,** appended after `InvalidCause` (6084). If the program as built holds errors past 6084 when T-130 starts, these move up in the same order and this table is renumbered, as M3 did for M2's.
+
+| Code | Error | Code | Error |
+|---|---|---|---|
+| 6085 | `WrongRace` | 6095 | `NoMark` |
+| 6086 | `StageMax` | 6096 | `TitheUnpaid` |
+| 6087 | `RawMark` | 6097 | `LordEssence` |
+| 6088 | `NotCalled` | 6098 | `LordEssenceHeld` |
+| 6089 | `PactTaken` | 6099 | `RiteTwice` |
+| 6090 | `NoPact` | 6100 | `BloodlineMissing` |
+| 6091 | `TooSoonToGrow` | 6101 | `NotGiftee` |
+| 6092 | `LevelTooLow` | 6102 | `GiftClaimed` |
+| 6093 | `WordKnown` | 6103 | `LordAlreadyFirst` |
+| 6094 | `NoHeart` | 6104 | `InvalidLord` |
+
+**Guards.** G9 holds: regalia and lordstones are minted only by `record_descent`. G5: `condemn_character` and `last_gift` are the two writers of a death without a run, and nothing writes a dead character.
+
+**Code that must change**
+
+- chain: T-130 `open_bloodline`, `set_heart`, `write_bloodline`, `Bloodline` and `raw_served`; T-131 the deal v2 in `reveal_character`, `DEAL_V2_SLOT` and `CharacterDealt`; T-132 `last_gift`, `Gift`, the roll's `gift` and G5's test; T-133 DescentRecord v3, the upgrade in place, `rites`, `marks`, `lift_mark`, and `LORD_ESSENCE_MIN` in `record_descent` and `delete_essence`; T-134 kinds 5 and 6, the pool refusal, `record_lord_first` and `LordFirst`; LiteSVM tests for every refusal above.
+- net: the chain queue carries `writeBloodline`, `liftMark` and `recordLordFirst` (T-127, T-128).
+
 ## C7. Content data (amended 2026-11-27)
 
 `game/data/*.json`, read by the simulation through `game/sim/content.gd` and by the server through `server/src/net/content.ts`. Integers and strings only; no floats. Ids are lowercase snake case and never change once shipped. **A `number` never changes and is never reused either**: the program stores numbers, not ids (C10).
@@ -869,6 +1013,64 @@ Ids are unique across `items.json` and `relics.json`, so a sheet item's `id` nam
 - net: T-089 `price`, `carry`, `limit`, `sold`, `grades.json` and the tier prices for the stalls and the Assay House; T-093 `durability`, `units` and `relics.json` for repairs and salvage.
 - chain: T-095 the kinds and number ranges of `ItemRef`; T-096 the band tables for the pool check; T-100 the names in the metadata.
 - client: T-103 prices and carry limits; T-104 slots, patterns and lines.
+
+### C7 amendment of 2026-11-28 (M4): the rift sheet, lords.json, rites, marks and devices
+
+**The rift sheet.** Every `rifts.json` rift other than training and `lantern_caves` is one sheet with these keys; the Rimehollow's entry already holds most of them. A new rift adds a sheet and no rule, and `Content` refuses a sheet that breaks a limit (Rift Rules).
+
+| Key | Meaning | Limit |
+|---|---|---|
+| `number`, `name`, `kind`, `floor`, `band` | As before. `kind` `sealed` for a rift that opens by quake and hosts pools, `open` for one that only opens by quake | `band` is its floor's, except a sealed form that names an over-band variant |
+| `weight` | Its weight in its floor's quake draw | 0 to 10 |
+| `offering` | 1 when a Stele offering may open it (C12 M4) | |
+| `map` | Rooms, doors with their `opens` conditions, device places, spawn points, packs and the warden's place, in the Rimehollow's form | 3 to 5 rooms of 4 to 40 tiles a side, then an arena 24 to 32 tiles wide and 18 to 24 deep |
+| `fields` | The field effect: an array of one `fields.json` id | exactly one |
+| `devices` | `{kind: {integers}}` for each kind the map places, every kind a `devices.json` id | 0 to 3 kinds |
+| `rule`, `rule_args` | The special rule's id in the sim's rule library, and its integers | exactly one |
+| `monsters` | The room monsters' ids | 2 or 3 types from at most 2 families; their solo health in total at most 25% of the warden's |
+| `warden`, `tell` | `{"kind", "x", "y"}`, and the portal rim's colour id | one warden: grade 8 in band I, 6 or 5 in II, 4 in III, 3 in IV, 2 or 1 in V |
+| `variant` | `{"kind", "chance", "tell", "band"}` or absent: drawn when the rift opens, `chance` in 100, never in a sealed rift. A variant above the rift's band shows its `tell` before entry | `chance` 10 |
+| `rites`, `marks` | The `rites.json` and `marks.json` ids the rift can give | rites: one per delver per visit, none in a sealed rift |
+| `room_budget`, `enrage`, `collapse`, `seal`, `time_limit` | As M2 | band defaults unless stated |
+| `relics`, `issue` | As M3 | |
+| `lesson` | One sentence: what the rift teaches, for the Codex and the client | |
+
+*Choice:* `fields` stays an array (of one) so the Rimehollow's entry keeps its key; its `braziers` block moves into `devices.brazier` (T-113).
+
+**Rift numbers,** fixed now so every lane agrees: 3 `sanguine_bastion` (sealed, weight 0, offering 1, band I), 4 `verdigris_shaft` (sealed, weight 10, offering 1, band I), 5 `iron_barrow` (sealed, weight 10, offering 1, band I) and 6 `sanguine_bastion_veyran` (sealed, weight 0, offering 0, band II: Duke Veyran's sealed form, named by a band II pool and never opened on a Bell). The Rimehollow (1) gains `offering` 1 and its variant Grusk. A Bell's open rifts stay numbers 1 to 31 (C10 M2).
+
+*Choice:* a sealed form that names its variant warden is its own sheet, with its own number and band. Pools and the program name rifts, not wardens, so the Duke's band II pool needs no new field anywhere.
+
+**New files**
+
+| File | Holds |
+|---|---|
+| `devices.json` | Device kinds keyed by id, Rift Rules' shared library: `brazier` (moved from `rifts.json`), `font`, `lamp_rack`, `oil_keg`, `cracked_wall`, `lodestone`, `basin`, `anvil`, `war_drum`, `lantern` and `anchor`, each with its integers (channel ticks, radius, uses, health). Read by the sim; the client draws them by id |
+| `lords.json` | Floor lords keyed by id: `number` (1 to 255: the `lord_wake` stamp's lord, the regalia's `ItemRef` number and `LordFirst`'s seed), `monster` (its `monsters.json` id: the first-kill bit and the death cause), `name`, `floor`, `grade`, `interval` and `phase` (awake in Bell b when b mod `interval` = `phase`), `writ` (the default price: 2 × its grade's shard, 3,000 for Morrowgrim and 10,000 for Old Hollowmaw), `enrage` (12,600 for both), `leash` (300), `tolls` (`{pattern id: percent}` and `cap` 40), `essence` (its floor-lord essence's id), `regalia` (`{"id", "name", "slot", "effects", "audit", "life"}`), and the sim's own fight fields (T-121, T-122). Read by the sim, net (the schedule, the writ's default price, the stamps), chain (numbers) and client. M4: `morrowgrim` 1 (interval 12), `old_hollowmaw` 2 (interval 50) |
+| `rites.json` | Rites keyed by id: `number` (1 to 8: bit n − 1 of `Character.rites`), `name`, `stats` (the packet, for example `{"MR": 3}`), `bp`, `where` (a rift or floor id). A character's rites total at most 180 bp (Hidden Pieces), which the sim checks (ERR_RITES). M4: `quicksilver_draught` 1 (MR +3, 90 bp) and `anvil_rite` 2 (PR +3, 90 bp); M5 adds the other rites of Hidden Pieces up to number 8 |
+| `marks.json` | Lasting marks keyed by id: `number` (1 to 8: bit n − 1 of `Character.marks`), `name`, `stats` (the packet), `lift` (the temple's price, 2,000). M4: `forsworn` 1 (STR −3, BON −3) |
+
+**New fields**
+
+| File | Gains |
+|---|---|
+| `races.json` | Each race's mechanic as data (T-123 to T-125): the Barbarian's `marks` (per stage its packet, `raw` ticks and band) and `branches` (each step's packet and the passive); the Beastfolk's `clans` (per clan `number` 1 to 4, `packet`, `sense`) and `pact` (`called_below` 40, `chips` 4, the type bounds 0 to 33, 34 to 66, 67 to 99, the stage table); the Dragonkin's `heart` (`chips` 9 and the three sets' packets) and `words` (per Word `number` 1 to 4 and its skill, `levels` 3, 5, 7, 9); and the race actives' skill ids, which join the skill pages after the essence actives. The program's constants (C6 M4) must equal it |
+| `bands.json` | `blood`: the dormancy caps of a pool attempt per band, `marks` 2, 3, 4, 5, 6; `beast` 1, 2, 3, 4, 5; `words` 1, 2, 2, 3, 4 (beside `race_mechanic_cap` 40 to 200) |
+| `monsters.json` | `stele` on the grade-8 kinds whose noonshard favours a rift: `sabre_cat` and `werewolf` → `rimehollow`, `gravefiend` → `sanguine_bastion`, `cairn_golem` → `verdigris_shaft`, `shale_wyrm` → `iron_barrow`. The M4 monsters: Hollow Mail, Charnel Golem, Ossuary Knight, Ridge Stalker, Ramhorn and the Rimefox; Ser Halrec, the Foreman, Ferrun, Grusk, Duke Veyran and his Thralls; the Orc Warchief and the Orc Overlord; Morrowgrim and Old Hollowmaw |
+| `essences.json` | The M4 essences. **Floor-lord essences take numbers from 1,000** (the Dread Essence 1,000, the Abyss Essence 1,001); every other essence stays below 1,000, so the program tells a lord's essence by its number (C6 M4). An essence a warden drops in its warden form gains `warden` (`{"line": {...}}`, the line × 3 ÷ 2 with Endurance making up the net, Warden and Floor-Lord Essences); its orb is rainbow, the sheet's colour `rainbow` selects that line and every active, it keeps the essence's number, and the chain rates it two grades better than printed, never better than 1 |
+| `items.json` | Kind `offering`: `offering_rimehollow`, `offering_sanguine_bastion`, `offering_verdigris_shaft`, `offering_iron_barrow`, each with `rift`, `grade` 8, `weight` 50, `price` 0 (never sold by the city); its assay is its grade's shard, 100. Kind `lordstone`: `lordstone_1` with `floor` 1 and `asset` 1. A regalia's id is its `lords.json` entry's and is unique across `items.json`, `relics.json` and `lords.json` |
+| `floors.json` | Floor 1: `stele` (the Stele's place in its chamber, which T-049 placed) and `lords` (the lords whose places the generator makes: Old Hollowmaw's shelf, drawn from `child(floor seed, "lord:old_hollowmaw")`). Floor 2: `camp` (the war camp's yard and tent, its three drums' places, `relics`, and the chief and the Overlord) (T-120) |
+
+*Choice (the Verdigris Shaft's roster):* the rift keeps its note's Burrow Gnomes, Cairn Golems and Mimic. Family - Goblins' proposal to put the Goblin Hornblower and Sapper there would make three families, past the sheet's limit of two; the Sapper waits for Floor 5 (M6) and the Hornblower for a home.
+
+*Choice (lord waking):* Floor Lords' "Bells numbered from launch" becomes a `phase` per lord, so the schedule needs no launch constant and reads the same on every cluster. The Guild posts it from `lords.json` (C15 M4).
+
+**Code that must change**
+
+- sim: T-113 the sheet and its check, `devices.json` and the four new rift numbers; T-114 `stele` and the offering items; T-115 `marks.json` and the Bastion's sheet; T-116 rift 6 and the Duke; T-117 the Shaft and the warden form's `warden` line; T-118 `rites.json` and the Barrow; T-119 Grusk and the Rimefox; T-120 floors.json `camp`; T-121 and T-122 `lords.json`, the lordstone and regalia entries and essences 1,000 and 1,001; T-123 to T-125 `races.json` and bands.json `blood`.
+- net: `content.ts` reads `lords.json` (T-127), the names and lift prices of `rites.json` and `marks.json` (T-128), and the offering items and new rift numbers (T-129).
+- chain: the hook reads essence numbers against `LORD_ESSENCE_MIN`, the rainbow rule for warden forms, and the numbers of `rites.json`, `marks.json` and `lords.json` (T-133, T-134); `races.json` for the deal and bloodline constants (T-130, T-131).
+- client: T-135 to T-137 ids, names, tells and devices.
 
 ## C8. Asset naming (amended 2026-11-27)
 
@@ -984,6 +1186,44 @@ A mouth refuses the 90-tick channel while any living member is barred by its `ri
 - sim: T-084 the keys, slots, refusals and the audit, with `docs/vectors/audit.json` for the server's port (C15); T-080 `button`; T-085 relic entries; T-086 `wear` at the start; T-087 `essence` and `colour`.
 - chain: T-096 `sheetOf` takes `items` from `loadoutOf`.
 - net: T-089 `loadoutOf` builds them, a pool's `issue` included; T-093 `wear` from the registry.
+
+### C9 amendment of 2026-11-28 (M4): blood, rites and marks
+
+| Key | Type | From | Meaning |
+|---|---|---|---|
+| `blood` | object | the `Bloodline` account, or the deal when it has none (C20) | The race mechanic, below. Absent for the races with none in M4 (Humans, Dwarves, Elves) and when every field is empty |
+| `rites` | array of strings | each set bit n − 1 of `Character.rites` → the `rites.json` id numbered n | Rites held, ascending number. Their packets add to the stats outside the race ceilings, as essence lines do |
+| `marks` | array of strings | each set bit of `Character.marks` → its `marks.json` id | Lasting marks held, ascending number; their packets apply |
+
+`blood` holds only these keys, each omitted when 0, false or empty:
+
+| Race | Keys |
+|---|---|
+| Barbarian | `marks` (stages 1 to 6), `branch` (`ember`, `iron` or `feral`, from stage 3), `raw` (Raw Mark ticks still to serve on the newest stage) |
+| Beastfolk | `clan` (`ember_lynx`, `tar_bear`, `snow_hare`, `slate_wolf`), `called` (true for a Called roll), `pact` (`summon`, `empower`, `sense`), `beast` (stage 1 to 5) |
+| Dragonkin | `heart` (`body`, `mind` or `spirit`), `words` (`stay`, `fall`, `burn`, `mend`, in the order learned) |
+
+```json
+"blood": {"marks": 3, "branch": "iron", "raw": 21400}
+"blood": {"clan": "snow_hare", "called": true, "pact": "summon", "beast": 1}
+"blood": {"heart": "body", "words": ["burn"]}
+"rites": ["anvil_rite"], "marks": ["forsworn"]
+```
+
+The three keys are optional (`Sheet.OPTIONAL_KEYS`), so every M1 to M3 sheet stays valid and keeps its hash. `words` keeps the order learned; every other array keeps its stated order.
+
+**A pool attempt's sheet** carries `blood` at the pool's band: a Barbarian's `marks` is its last set stage, at most the band's `blood.marks`, and `raw` is never written; `beast` is at most the band's `blood.beast`; `words` is cut to the first `blood.words` learned (`bands.json`). Dormant stages are not written, so the sim receives the sheet the pool admits. `rites` and `marks` are written whole.
+
+**`Sheet.check` refuses** a `blood` key that is not its race's, a value out of range, `branch` before stage 3 or missing from it, `beast` without `pact`, `pact` without `called`, and an unknown rite or mark. `Budget.audit` then refuses, in a sealed rift, blood above the race-mechanic cap of that rift's band (ERR_BLOOD), and anywhere rites above 180 bp (ERR_RITES).
+
+*Choice:* a gifted essence (C20) is an ordinary entry of `essences`. The sheet does not say it was a gift: the chain knows, and the sim needs nothing.
+
+*Choice (Raw Mark):* a stage's pain is served only in Bell descents, one tick for each tick alive (Barbarians' open question). Practice writes nothing, and a pool attempt measures the pool's own fight with the stage dormant, so neither serves it.
+
+**Code that must change**
+
+- chain: T-130 `sheetOf` writes `blood`, band-capped for a pool attempt; T-133 `rites` and `marks`.
+- sim: T-123 to T-125 `blood` and ERR_BLOOD; T-118 `rites` and ERR_RITES; T-115 `marks`. (Sheets pass through the net lane unchanged.)
 
 ## C10. Character account and asset (new 2026-11-27)
 
@@ -1184,6 +1424,56 @@ func surrender(asset: String, typed_name: String) -> bool
 - chain: T-098 `deletions`, the Tithe fields, the city causes and `surrender`; T-099 `heir`, `Lineage` and `name_heir`; T-096 `carried` and `carried_hash`; T-095 the purse and item addresses; T-097 `Listing`; T-100 the autoload's `items`, `purse`, `fund_purse`, `withdraw_purse`, `list_item`, `delist_item` and `sign_burn`.
 - client: T-102 the purse and the heir on the bank panel; T-106 the wallet's items and the owner's own delist; T-108 the condemned and surrendered epitaphs.
 
+### C10 amendment of 2026-11-28 (M4): rites, lasting marks, the deal v2 and the new accounts
+
+There is no realloc. The two bytes of `reserved_v3` take the rites and the marks, so every existing v2 account reads as none held, and `version` stays 2. **Character v2 now has no reserved byte left:** the next per-character field goes into the `Bloodline`'s 65 reserved bytes (C20) or a v3 realloc.
+
+| Offset | Size | Field | Type | Meaning |
+|---|---|---|---|---|
+| 598 | 1 | `rites` | u8 | Bit n − 1 set: rite n of `rites.json` taken, for life |
+| 599 | 1 | `marks` | u8 | Bit n − 1 set: lasting mark n of `marks.json` held until lifted |
+
+**The deal v2** (`reveal_character`, for `hash_slot` ≥ `DEAL_V2_SLOT`). The streams `race`, `deal` and `zone` as before, and a fourth, **`bloodline`**: d = SHA-256(creation_seed ‖ "bloodline"), seeded the same way. Humans, Barbarians, Dwarves and Elves are dealt exactly as by v1, draw for draw.
+
+1. **Race**, as before.
+2. **A Beastfolk only:** `clan = bloodline.rand(100) ÷ 25 + 1` (1 Ember Lynx, 2 Tar Bear, 3 Snow Hare, 4 Slate Wolf), then `called = bloodline.rand(100) < 40`.
+3. **Floors**, as before; then a Beastfolk's clan packet is **added on top of them**, from the same chips: 2 chips, VIS +4, BON +2, SIX +4 or END +4.
+4. **Marks and talents**, as before.
+5. **The rest of the chips**, as before, less 4 for a Called Beastfolk (the pact seed, shown as "Pact 4") and less 9 for a Dragonkin (the heart reserve).
+6. **Zone**, as before.
+
+A Beastfolk's third `bloodline` draw, `rand(100)`, is its pact's type, which the program reads at the pact rite (C20): 0 to 33 summon, 34 to 66 empower, 67 to 99 sense. Nothing stores clan, called or type at the deal: anyone recomputes them from `creation_seed`, and `open_bloodline` copies the first two. A character dealt below `DEAL_V2_SLOT` (devnet only) keeps its v1 deal: a Beastfolk has its clan's sense but no clan packet and is Uncalled, and a Dragonkin has no heart reserve.
+
+*Choice:* the new draws have their own stream, so the deal of the other four races and every one of their vectors is unchanged. The clan packet is added on top, so it is worth exactly its 20 bp; as a floor, an existing floor could swallow it (VIS 4 against the common VIS 2 would be worth 10). Races Overview's Spirit range describes the same split, so the pact seed is simply 4 fewer chips. Beastfolk and Character Creation now say so.
+
+**Addresses**
+
+| Account | Seeds | Created by | Paid by | Closed |
+|---|---|---|---|---|
+| `Bloodline` | `["bloodline", asset]` | `open_bloodline` | the owner | never |
+| `Gift` | `["gift", giver asset]` | `last_gift` | the giver's owner | never |
+| `LordFirst` | `["lord", lord u8]` | `record_lord_first` | the authority | never |
+
+**Rent** at (128 + bytes) × 6,960: `Bloodline` 1,781,760; `Gift` 1,691,280; `LordFirst` 2,394,240.
+
+**States:** an alive character may also `open_bloodline`, `set_heart`, be written by `write_bloodline` and `lift_mark`, and make a `last_gift`, which leaves it dead with cause 65,283.
+
+The character view (C5) gains `"blood"`, `"rites"`, `"marks"` and `"gift"`.
+
+**The Wallet autoload** gains:
+
+```gdscript
+func open_bloodline(asset: String) -> bool
+func set_heart(asset: String, heart_set: String) -> bool          # "body", "mind" or "spirit"
+func last_gift(asset: String, slot: int, typed_name: String) -> bool
+```
+
+**Code that must change**
+
+- chain: T-131 the deal v2 and `DEAL_V2_SLOT`; T-133 `rites` and `marks`; T-130 `Bloodline` and the autoload's `open_bloodline` and `set_heart`; T-132 `Gift` and `last_gift`; T-134 `LordFirst`.
+- sim: T-124 `deal.gd` v2 against the new vectors.
+- client: T-137 the bloodline and gift screens; T-135 the Mark on the character card.
+
 ## C11. Descent result (new 2026-11-27)
 
 What the simulation reports per delver when a run ends, how the verifier hands it to the chain hook, and what `record_descent` receives.
@@ -1332,6 +1622,60 @@ Each `delvers` entry gains `goods`: `[{"id", "count"}]`, the stacks a living del
 - chain: T-095 mint, owe and the owed mints; T-096 thaw, guild and burn.
 - client: T-104 the wear and goods after a run.
 
+### C11 amendment of 2026-11-28 (M4): rites, marks, Raw Mark, lords, upgrades and keyed rifts
+
+Each `delvers` entry gains:
+
+| Key | Meaning |
+|---|---|
+| `rites` | `rites.json` ids taken in this run, ascending number |
+| `marks` | `marks.json` ids earned in this run (the Forsworn Mark: it left the Bastion with 15 stacks) |
+| `rawServed` | Raw Mark ticks served in this run (a Bell descent, alive); 0 otherwise |
+
+An `essences` entry may name a slot the sheet already fills: that is an upgrade, a rainbow orb of the essence the slot holds (Warden and Floor-Lord Essences), with colour `rainbow`. The result gains `stele` and `lords` (C1 M4), and `rifts[]` entries gain `keyed`. `items` gains regalia and lordstones, found or carried, with `seized` (true when the kill had no writ: carried out, then taken by the Guild at the gate). A carried lordstone spent on a rift has `holder` −1. Offerings are goods and come back in `goods`.
+
+**What each new entry becomes** (the server decides, T-127 and T-093; the chain writes it, C16 M4):
+
+| In the result | Becomes |
+|---|---|
+| a regalia or lordstone find, `holder` ≥ 0, `seized` false | minted to the holder's wallet, or owed |
+| the same with `seized` true | nothing: a registry row `seized` only |
+| a carried lordstone spent on a rift (`holder` −1) | burnt |
+| an offering in `goods` | a good in the pack |
+
+**DescentRecord v3**
+
+```rust
+pub struct DescentRecord {
+    pub descent_id: u64,
+    pub input_hash: [u8; 32],
+    pub xp_gained: u32,                // includes +15 for each lord first killed
+    pub level: u8,
+    pub first_kills: Vec<u16>,         // a lord's first kill is its monster number, as any monster's
+    pub essences: Vec<EssenceIn>,      // an upgrade names a filled slot with colour 13; a lord's essence has id >= 1,000
+    pub bell_id: u32,
+    pub floor: u8,
+    pub portals: u16,
+    pub curses: u8,
+    pub rifts: Vec<u8>,
+    pub rifts_lordstone: u8,           // bit i: rifts[i] was opened by a lordstone (no three-Bell check, rift_bells unchanged)
+    pub rites: u8,                     // C11 rites as bits of their rites.json numbers; none already held
+    pub marks: u8,                     // C11 marks as bits of their marks.json numbers
+    pub raw_served: u32,               // C11 rawServed
+    pub death: Option<DeathIn>,
+    pub items: Vec<ItemOut>,           // M3's, with ItemRef kinds 5 and 6 (C16 M4)
+}
+```
+
+*Choice:* lord first kills need nothing new per character. A lord is a monster with a number, so its first kill is a `first_kills` bit and its +15 is in `xp_gained` (the sim's `xp` with why `lord`). The world's first kill of each lord is the `LordFirst` record (C6 M4), sent after the verdict of a writ kill.
+
+**Code that must change**
+
+- sim: T-118 `rites`; T-115 `marks`; T-117 the upgrade; T-123 `rawServed`; T-121 the trophies, `seized`, `keyed` and `lords`; T-114 `stele`; each in `resim.gd`'s output.
+- net: T-127 seized trophies in the registry and `recordLordFirst`; T-129 offerings back into the pack.
+- chain: T-133 DescentRecord v3 and the upgrade; T-134 kinds 5 and 6.
+- client: T-136 trophies and seizure after a run; T-137 Raw Mark served.
+
 ## C12. Bell schedule and seeds (new 2026-11-28)
 
 The Hollow opens every 30 minutes on one seed. This contract fixes the clock and the gate, the floors' close ticks, the seed tree, what each party receives, the rift opening, the salt, and when a seed is committed and revealed. Owner: net (the relay and the seed scheduler). The simulation, the chain (the `Bell` account, C6) and the client read it.
@@ -1417,6 +1761,27 @@ A Bell descent's `start` (C4) and config (C1) carry the seeds of the floors belo
 - sim: T-081 `next_seeds`, the floor swap at the descent and `resim.gd`'s derivation.
 - net: T-091 `nextSeeds` in `start`, and `next_seeds` in the config `game/net/` builds.
 
+### C12 amendment of 2026-11-28 (M4): the Stele and keyed openings
+
+**The Stele offering.** A party's copy may change its opening once, by an offering laid at the Cartographer's Stele (C1 M4, T-114). Laid before the copy's quake tick and before any mouth has opened, an offering that favours rift F redraws the copy's opening from the same `o = child(floor seed, "rifts")`:
+
+1. Step 1 is skipped: a rift opens in this copy.
+2. The eligible rifts are this floor's rifts with `offering` 1 and their bit clear in `rift_cooldown`. F weighs 70 and every other eligible rift 10. With r = u(1) mod W, walking them in ascending `number`, the first whose running total exceeds r opens.
+3. and 4. The quake tick and the anchor are the scheduled ones, from u(2) and u(3), whether or not the schedule opened a rift.
+
+The Stele refuses an offering, and the party keeps it, when F's bit is set in `rift_cooldown`, once the copy's quake tick has passed or a mouth has opened, and when the copy has already taken one. A member's own `riftBells` are not the Stele's business: the mouth still refuses a barred party (C9 M2). The Bell's record and `rift_cooldown` never change: the offering changes only this copy, and the result's `stele` and `opening` let the server derive it again (C5 M4).
+
+*Worked example* (Hidden Pieces): the Rimehollow opened last Bell, so its bit is set, and a Shale Wyrm's offering favours the Iron Barrow. Eligible: Sanguine Bastion (3) 10, the Verdigris Shaft (4) 10, the Iron Barrow (5) 70; W = 90. With u(1) = 1,234,567, r = 37; the running totals are 10, 20 and 90, so the Iron Barrow opens, as it would for any r from 20 to 89: 70 in 90.
+
+*Choice (the Stele's weights):* Hidden Pieces' 70 for the favoured rift and 10 for each other wins over Rift Rules' +30 and Noonshards' 3 to 1 tickets. Without an offering the schedule's own weights stand (Sanguine Bastion 0). The offering is tied to the monster that dropped the shard (C7 M4 `stele`), whose region is the one Rift Rules names. Rift Rules, Noonshards and Hidden Pieces now say so.
+
+**Keyed openings.** A lordstone (C16 M4) carried by a living member opens the rift its sheet entry names (C9 M3 `rift`, chosen in the city) when that member holds Interact still for 30 ticks within 24 px of any rift anchor of the lordstone's floor. The rift opens there at once, whatever `rift_cooldown`, the members' `riftBells` and the copy's own opening say, and the lordstone is spent. A run's keyed openings count up from 1 in the order they open, and that number is the `opening` of its claim and warden draws (C13). A riftkey keys an opening only with №23 Riftwright's Key (Rift Loot Rolls), a two-digit relic that waits for band II (M5).
+
+**Code that must change**
+
+- sim: T-114 the redraw and its refusals; T-121 the lordstone's keyed opening.
+- net: T-129 the record check of a redrawn opening; T-127 the warden roll of a keyed opening (the relay already keys rolls by opening).
+
 ## C13. Stamped events (new 2026-11-28)
 
 Some facts come from the server, not from the players' inputs: the per-tick salt, a warden's rolls, a slot gone silent. The relay stamps each onto an exact tick; the stamp travels in the TICK frame (C4) and is written to the log (C3), so each run still re-runs alone. Owner: net (the relay is the only writer). The simulation applies stamps, the client steps them and the verifier re-runs them.
@@ -1464,6 +1829,28 @@ The relay derives the pick from the committed seed as it does the warden draws, 
 
 - sim: T-085 applies `relic_pick`, and `resim.gd` checks it.
 - net: T-093 the relay stamps it, with the pick from the warden derivation and the mask from the registry.
+
+### C13 amendment of 2026-11-28 (M4): the lord's waking, its writ, and the chief's roll
+
+| Kind | Name | Payload | Stamped | Written to the body | The simulation |
+|---|---|---|---|---|---|
+| 5 | `lord_wake` | 2: lord number u8 (`lords.json`), then writ u8 (1 when the party holds a writ for this lord this Bell, else 0) | on the run's first tick, for each lord of the entry floor and of every floor in `next_seeds` that wakes this Bell, in lord-number order, after the salt | yes | puts the lord in its place in this copy (Morrowgrim's checks, Old Hollowmaw's shelf); with writ 0 its regalia and lordstone drop `seized` (C11 M4). A lord with no stamp sleeps in this copy |
+
+- **The schedule bounds the relay.** `resim.gd` refuses (exit 1) a `lord_wake` for a lord whose `lords.json` schedule does not wake it in the header's Bell (b mod `interval` ≠ `phase`), so the server can never wake a lord off schedule. It may keep one asleep for a whole Bell (a switch per lord, for a fault found live), and then no party of that Bell gets its stamp.
+- **Every party of a Bell gets the same wakings;** the writ byte is the party's own (C15 M4). After the reveal anyone can compare the stamps of a Bell's logs.
+- **The chief's roll.** A hidden boss (the war camp's chief, C7 M4) is rolled like a warden: its `chief` claim (C4 M4) gets one `warden_roll` per floor per run, with rift field 32,768 + the floor number (never a rift's number) and opening 0, drawn from `w = child(bell seed, "chief:<floor>:<party>")`. The essence drops below 33 and the relic below 33 (66 each for the Overlord); the third draw is unused, since a chief drops no riftkey. A `relic_pick` follows as for a warden, over the camp's `relics`. A sealed run never has a chief.
+
+*Choice:* the writ rides in the waking stamp. The sim never reads a writ to decide a fight, but a poached lord's trophies are seized (Floor Lords), and with the writ in the log the seizure is part of the verified result rather than a server decision taken on trust.
+
+*Choice:* waking by stamp, not by the sim reading the schedule alone, gives the server one safe lever, keeping a lord asleep, with no content change; the schedule check in the re-run stops the lever from ever waking one.
+
+Kinds 6 to 255 stay reserved.
+
+**Code that must change**
+
+- net: T-127 `lord_wake` with the room's writ bytes, the switch per lord, and the `chief` claim's roll and pick.
+- sim: T-121 applies `lord_wake` and `resim.gd` checks it; T-120 applies the chief's roll and `resim.gd` checks its derivation.
+- client: T-136 the waking and the writ.
 
 ## C14. Shard ledger (new 2026-11-28)
 
@@ -1523,6 +1910,18 @@ Noonshards are one off-chain currency (canon section 11, and option (a) of the s
 
 - net: T-088 the ledger and its tables, the names and keys, G4's `test_ledger_sources` and G7's `test_tithe_sources`, the property test (balances equal the sum of entries under random traffic, and a replayed request writes once), the report and the route, with T-063's `drop` entries carried over.
 - client: T-102 the balance on the character card. (The chain reads no balance.)
+
+### C14 amendment of 2026-11-28 (M4): the new sinks
+
+| Class | Names added |
+|---|---|
+| sink | `writ` (a lord's writ, C15 M4), `marks` (the mark-house), `pact` (the pact rite), `feed` (a beast's feeding: the noonshards it eats), `words` (the brood-house), `mark_lift` (the temple lifting a lasting mark) |
+
+Keys: `writ:<bell>:<lord>:<room code>:<asset>` for each member's share; the halls and the lift use `req:<asset>:<request>`. An offering laid on the Stele is a good spent in the Hollow and writes no entry. No faucet is added: an offering sold to the Assay House is `assay`, and seized trophies never reach the ledger.
+
+**Code that must change**
+
+- net: T-127 `writ`; T-128 `marks`, `pact`, `feed`, `words` and `mark_lift`; G4's `test_ledger_sources` lists them.
 
 ## C15. City services (new 2026-11-28)
 
@@ -1611,6 +2010,39 @@ A good piece is a registry `ref` (`g:<n>`, C16), a stack is an `id` and `count`,
 - client: T-102 the ward pages and the character card; T-103 the stalls, the Assay House, the loadout and the two buttons; T-104 equipment, the audit preview (`Budget.audit` read from the sim, never written) and repair at the forge; T-105 the temple, the grade card and the Tether.
 - chain: T-096 `sheetOf` reads `loadoutOf`.
 
+### C15 amendment of 2026-11-28 (M4): writs, the race halls, the Last Gift, the lift and the Stele's goods
+
+**Refusals** beyond C15's, all 409: `race` (not this race's route), `level` (with `need`), `bells` (with `bellsLeft`), `raw` (the newest mark is still raw, with `left`), `uncalled`, `taken`, `no_pact`, `known`, `complete`, `bloodline` (the `Bloodline` is missing: open it first, C5 M4), `not_awake`, `filed`, `tithe`, `lord`, `gifted`.
+
+**Routes** (paths are under `/api/characters/:asset/` unless whole)
+
+| Method and path | Body | Does | Task |
+|---|---|---|---|
+| `GET /api/lords` | | `[{"lord", "name", "floor", "grade", "interval", "phase", "awake": true, "asleep": false, "next": [<three bell ids>], "writ": 3000}]`: the Guild's posted schedule; `asleep` when the server holds the lord asleep this Bell | T-127 |
+| `POST /api/rooms/:code/writ` | `{"lord", "request"}`, with the leader's session | A writ for the room's Bell: the lord's writ price ÷ n from each of the n members, the leader paying any remainder; sink `writ`; no refund. Refused when the lord does not wake on that Bell or is held asleep (`not_awake`), for an untethered party of two or more (`tether`), a started room (`started`), a writ already filed (`filed`) and a short member (`short`, with `slot`). The lobby's `writs` gains it (C4 M4) | T-127 |
+| `GET race` | | `{"hall": "mark-house" \| "pact-ring" \| "brood-house" \| null, "blood": {C20}, "next": {"step", "price", "needs": {"level", "bells", "raw"}} \| null}` | T-128 |
+| `POST race/mark` | `{"branch"}` (at stage 3 only) | A Barbarian's next mark stage at 15,000, 30,000, 60,000, 120,000, 240,000 or 480,000; sink `marks`; then `writeBloodline(1, branch)`. Refused `race`, `raw`, `complete`, `bloodline` | T-128 |
+| `POST race/pact` | | A Called Beastfolk's pact rite at level 2 or more, 5,000; sink `pact`; then `writeBloodline(2)`. Refused `race`, `uncalled`, `level`, `taken`, `bloodline` | T-128 |
+| `POST race/feed` | | The beast's next stage at 10,000, 40,000, 150,000 or 500,000, 3 entered Bells after the last; sink `feed`; then `writeBloodline(3)`. Refused `race`, `no_pact`, `bells`, `complete` | T-128 |
+| `POST race/word` | `{"word": "stay" \| "fall" \| "burn" \| "mend"}` | A Dragonkin's next Word at 20,000, 60,000, 150,000 or 400,000 by its place in the order learned, at level 3, 5, 7 or 9; sink `words`; then `writeBloodline(4, word)`. Refused `race`, `level`, `known`, `complete`, `bloodline` | T-128 |
+| `POST race/gift` | `{"slot", "name", "again": true}` | The Last Gift (C20): a Barbarian of level 4 or more, with a Tithe year settled and none deferred, giving an essence that is neither a floor lord's nor itself a gift. `name` is the character's own name as typed and `again` the second confirmation (`confirm`). Returns `{"transaction"}` of `last_gift` (C5 M4) for the owner to sign; once it confirms, `onCharacterDied` settles the estate. Refused `race`, `level`, `tithe`, `lord`, `gifted` | T-128 |
+| `POST temple/lift` | `{"mark": "forsworn"}` | Lifts a lasting mark at its `marks.json` `lift` × the modifier; sink `mark_lift`; then `liftMark`. `unknown` when it is not held | T-128 |
+| `GET /api/rifts/:id/practice` | | `{"rift", "week", "seed"}`: the rift's public practice seed this week, SHA-256 of `"noonfall-practice:<rift number>:<week>"` in ASCII, the week being floor(bell ÷ 336), for every rift whose `kind` is `sealed` | T-129 |
+| `POST /api/rooms` | `{"rift", "character", "ladder": true}` | A free-ladder room: a real descent of a sealed rift (locked, recorded, deaths stand) on a fresh per-attempt seed (T-013's), with no stake | T-129 |
+| `GET /api/ladder/:rift` | `?band=1&week=` | `{"rift", "band", "week", "clears": [{"party", "clearTick", "deaths", "runId"}]}`, fewest ticks first. A character's verified ladder clears count for C26's entry gate (M9) | T-129 |
+
+**Prices.** Writs, the halls and the lift live in `server/src/city/prices.ts`, each with the Bell from which it applies, defaulting to the figures above (`lords.json` and the race notes). They are shard sinks the owner accepts (ROADMAP 9). *Choice:* the writ is a party's good, like the Tether, with no race modifier, and the halls sell their race's own rites at their notes' prices with none; the lift is a temple service and takes the Barbarian's 125%.
+
+**The Stele's goods.** An offering is a good: it comes back in `goods`, banks in the vault, is carried by `PUT loadout`, lists as a stack of up to 20 and sells to the Assay House for its grade's shard, 100. Regalia and lordstones are assets, and the Assay House does not buy them (`not_sold`) until the owner prices them.
+
+**At the verdict** (`settleRun`): a seized trophy writes a registry row `seized` and nothing else; the world's first writ kill of a lord sends `recordLordFirst` (C5 M4).
+
+**Code that must change**
+
+- net: T-127 `/api/lords`, the writ route and the room's `writs`, seized trophies and `recordLordFirst`; T-128 the halls, the gift desk and the lift; T-129 the offering goods, practice seeds and the ladder.
+- client: T-136 the schedule and the writ; T-137 the halls and the gift desk; T-135 the lift and the offerings.
+- chain: T-130 the bloodline transactions the halls need first.
+
 ## C16. Item assets (new 2026-11-28)
 
 C10's item design, made a contract: what becomes an asset, its identity and address, the one collection, the purse, the freeze at `begin_descent`, the settlement in `record_descent`, owed finds, and the off-chain registry of wear and repairs. Owner: chain (the program and its hooks). The sim reports items (C11), the net lane keeps the registry and decides each settlement, and the client shows them.
@@ -1690,6 +2122,27 @@ Wear changes only through a verified result (C11 `wear`), a repair (C15) or a re
 - sim: T-085, T-086 and T-087 report every piece as C11 says.
 - client: T-104 wear, fade and repairs; T-106 the wallet's assets, its owed finds and the purse.
 
+### C16 amendment of 2026-11-28 (M4): regalia and lordstones
+
+| kind | What | number | pattern | tier |
+|---|---|---|---|---|
+| 5 | regalia | its lord's `lords.json` `number`, 1 to 255 | 0 | 0 |
+| 6 | lordstone | its floor's number, 1 to 10 | 0 | 0 |
+
+- **Names** are passed by the authority, for example "Grimlight, regalia of Morrowgrim" and "Lordstone of the Lantern Caves"; the attributes are M3's with `kind` 5 or 6.
+- **Mints** happen only in `record_descent`, from a writ kill (C11 M4). A seized trophy never mints, so G9 is unchanged.
+- **Wear.** A regalia wears like a relic, by its `life` in `lords.json`. A lordstone never wears; it is spent by its one use, and `record_descent` burns it.
+- **Worn.** A regalia takes a `trinket` slot and counts as one relic worn against the band's `relics.worn`, its `audit` against the allowance (C9 M3), so a character wears one (Floor Lords).
+- **Pools** admit neither (C6 M4, `ItemAboveBand`). *Choice:* until the Margin Rule measures regalia, a lord's trophy stays out of every staked event, as lords themselves do (Rift Passes).
+- **The registry** (T-093) gains the state `seized` for a trophy taken at the gate.
+
+**Code that must change**
+
+- chain: T-134 kinds 5 and 6, their names and attributes, the burn of a spent lordstone and the pool refusal.
+- net: T-127 the registry's new kinds and its `seized` rows.
+- sim: T-121 the trophies as finds with `seized`, and the spent lordstone.
+- client: T-136 the trophies in the wallet's items and after a run.
+
 ## C17. Market (new 2026-11-28)
 
 Player trade in Dunmarrow, for shards only: the program, not trust, moves an item asset, and the ledger moves the shards. Owner: net (`server/src/city/market.ts`). The chain settles (C6, T-097) and the client trades. The wallet rail (USDC between wallets) stays out until the owner decides (ROADMAP 12). Outside the game an unlisted asset trades on any Core marketplace with its royalty, and the program never interferes.
@@ -1754,7 +2207,7 @@ The tax that kills, counted on a calendar the chain already keeps. Owner: net (`
 
 *Choice:* "at each grace Noonfall all earned shards go to the debt" is read with rule 3 and the worked example: the debt is taken whole when earned shards cover it, else nothing is taken, and spending during grace is not restricted.
 
-**Deferral.** A Beastfolk (2 in its life) or an Elf (3) may defer year y with `POST tithe/defer` before entering its 12y-th Bell. At the due Noonfall the year is recorded deferred (`recordTithe(asset, y, 0, true)`), and T(y) falls due with T(y + 1) at the 12(y + 1)-th Bell, paid together as one `tithe` entry, with grace and its surcharge on the sum. A deferred year cannot be deferred again; year y + 1 may be, which leaves T(y) due alone.
+**Deferral.** A Beastfolk (2 in its life) or an Elf (3) may defer year y with `POST tithe/defer` before entering its 12y-th Bell. At the due Noonfall the year is recorded deferred (`recordTithe(asset, y, 0, true)`), and T(y) falls due with T(y + 1) at the 12(y + 1)-th Bell, paid together as one `tithe` entry, with grace and its surcharge on the sum. A deferred year cannot be deferred again; year y + 1 may be, which leaves T(y) due alone. *Clarified 2026-11-28 (lead, T-092):* the character account holds one owed year (`tithe_flags` bit 0), so deferring y + 1 while T(y) is carried is recorded only if T(y) is paid from earned shards at that Noonfall; if they do not cover it, the deferral lapses and T(y) and T(y + 1) fall due together as one entry, with grace and its surcharge on the sum. `tithe_year` never runs ahead of an unpaid year.
 
 **Condemned.** `condemn(asset)` sends `condemn_character` with the Tithe as its cause, which the program refuses until the two grace Bells are spent (C6), and the epitaph names the Tithe. The estate pays the open debt first (C19). **Condemnation waits for the owner** (ROADMAP 8): the service sends it only while the server setting `TITHE_CONDEMN` is on. While it is off, the default, a character at the end of grace is barred from Bells (409 `tithe` on `POST /api/rooms` and on joining) until it pays, and nothing else changes.
 
@@ -1826,3 +2279,99 @@ Not in M3: the quarter of renown (M6), the Codex, the grave-walk and strangers' 
 - net: T-090 the vault, the heir's character, the death steps, the duty, sealing, redemption, forfeits, finds and returned goods.
 - chain: T-099 `name_heir`, the heir route and `Lineage`; T-096 Guild custody in `record_descent`, `release_item` and the forfeit's `burn_item`; T-098 `onCharacterDied` from the indexer, for condemnations and surrenders.
 - client: T-102 the bank panel (the vault and its slots, the heirloom seal, the heir), the finder's choice and the heir's redemptions; T-108 lineages on the epitaph wall.
+
+## C20. Bloodlines (new 2026-11-28)
+
+A race mechanic is dealt in part, bought in part with shards and time alive in the Hollow, and chosen in part. This contract fixes where each part lives, what the simulation receives, how the band caps bind it in staked play, and the Barbarian's Last Gift. Owner: chain (the program and `server/src/chain/`). The sim applies it (C9 M4), the net lane sells it (C15 M4) and the client shows it. M4 covers Barbarians, Beastfolk and Dragonkin; Humans, Elves and Dwarves join in M5 (Bloodline v2, in the reserved bytes).
+
+**Where each part lives**
+
+| Part | Race | Where | Written by |
+|---|---|---|---|
+| Clan, Called or Uncalled, the pact's type | Beastfolk | the `bloodline` stream of `creation_seed` (C10 M4) | nobody: anyone recomputes them; `open_bloodline` copies clan and called |
+| The clan packet, the pact seed, the heart reserve | Beastfolk, Dragonkin | the deal v2's chips (C10 M4) | `reveal_character` |
+| Mark stage, branch, Raw Mark | Barbarian | `Bloodline` | `write_bloodline` after the ledger's debit; `record_descent` serves Raw Mark |
+| Pact, beast stage, its last Bell | Beastfolk | `Bloodline` | `write_bloodline` |
+| Words, in the order learned | Dragonkin | `Bloodline` | `write_bloodline` |
+| Heart set | Dragonkin | `Bloodline` (the Body set until it exists) | `set_heart`, the owner's, free |
+| A Last Gift | a Barbarian giver, a receiver of any race | `Gift`, then slot 0 of the next character | `last_gift`, then `roll_character` |
+
+*Choice:* the owner's free choice, the heart set, is signed by the owner as `train` is, and every step that costs shards is written by the authority after the ledger's debit, as `delete_essence` is. The server cannot move a heart set, and a player cannot skip a price.
+
+*Choice:* a second account rather than a third realloc of `Character`. Only three races need it in M4 and six in M5, the roll's cost stays the canon's "about 0.0065 SOL" for everyone, and the account has room for M5's Keen, wisps and attuned relics.
+
+**`Bloodline`, 128 bytes** (Borsh, no padding; PDA `["bloodline", asset]`)
+
+| Offset | Size | Field | Type | Meaning |
+|---|---|---|---|---|
+| 0 | 8 | discriminator | | |
+| 8 | 1 | `version` | u8 | 1 |
+| 9 | 32 | `asset` | Pubkey | The character |
+| 41 | 1 | `race` | u8 | Copied from the character at the open |
+| 42 | 1 | `deal` | u8 | 1 or 2: the deal that dealt it (`DEAL_V2_SLOT`) |
+| 43 | 1 | `clan` | u8 | Beastfolk: 1 Ember Lynx, 2 Tar Bear, 3 Snow Hare, 4 Slate Wolf; else 0 |
+| 44 | 1 | `called` | u8 | Beastfolk: 1 Called (v2 deals only); else 0 |
+| 45 | 1 | `marks` | u8 | Barbarian: stages bought, 0 to 6 |
+| 46 | 1 | `branch` | u8 | 0 none, 1 ember, 2 iron, 3 feral (from stage 3) |
+| 47 | 4 | `raw_ticks` | u32 | Raw Mark ticks still to serve on the newest stage; 0 = set |
+| 51 | 1 | `pact` | u8 | Beastfolk: 0 none, 1 summon, 2 empower, 3 sense |
+| 52 | 1 | `beast` | u8 | The beast's stage, 0 to 5 |
+| 53 | 2 | `beast_bells` | u16 | `bells_entered` when the last stage was reached |
+| 55 | 1 | `heart` | u8 | Dragonkin: 1 body, 2 mind, 3 spirit; 0 for a v1 deal (no reserve) |
+| 56 | 1 | `words` | u8 | Two bits per Word learned, the first at bits 0 and 1: 0 Stay, 1 Fall, 2 Burn, 3 Mend |
+| 57 | 1 | `words_learned` | u8 | 0 to 4 |
+| 58 | 2 | `heart_silent_until` | u16 | Skysteel (later): the `bells_entered` before which the reserve is missing; 0 |
+| 60 | 2 | `skysteel_year` | u16 | Skysteel (later): the last Tithe year an ingot was forged; 0 |
+| 62 | 1 | `bump` | u8 | |
+| 63 | 65 | `reserved` | [u8; 65] | Zero: M5's Keen ranks and proving hits, the wisp, the attuned relic and its waking Bell |
+
+Rent 1,781,760 lamports, paid once by the owner (the payer is listed for the owner: ROADMAP 9).
+
+**Instructions** (C6 M4 lists signers and errors)
+
+- **`open_bloodline()`**: accounts owner (pays), character, bloodline (created), system program. The owner's character (`NotOwner`), alive and not in a descent (`NotAlive`, `InDescent`). Writes `race`; `deal` 2 when `hash_slot` ≥ `DEAL_V2_SLOT`, else 1; for a Beastfolk `clan` and, for a v2 deal, `called`, from the `bloodline` stream; for a v2 Dragonkin `heart` 1. Emits `BloodlineOpened {asset, race, deal, clan, called}`.
+- **`set_heart(set)`**: accounts owner, character, bloodline. A Dragonkin (`WrongRace`) of a v2 deal (`NoHeart`), alive and not in a descent; `set` 1 to 3 (`InvalidChoice`). Writes `heart`. Emits `HeartSet {asset, set}`. The set locks at the gate because the sheet is read when `begin_descent` confirms (C4).
+- **`write_bloodline(op, arg)`**: accounts authority, config, character, bloodline. The authority (`Unauthorized`); alive and not in a descent. Emits `BloodlineWritten {asset, op, arg, value}`.
+
+| op | Race (`WrongRace`) | Checks, in order | Writes |
+|---|---|---|---|
+| 1 mark | Barbarian | `marks` < 6 (`StageMax`); `raw_ticks` = 0 (`RawMark`); `arg` 1 to 3 when the new stage is 3, else 0 (`InvalidChoice`) | `marks` + 1; `branch` = `arg` at stage 3; `raw_ticks` = `RAW_MARK_TICKS` of the new stage |
+| 2 pact | Beastfolk | `called` = 1 (`NotCalled`); `pact` = 0 (`PactTaken`); `level` ≥ 2 (`LevelTooLow`) | `pact` = the type of the third `bloodline` draw (1 summon, 2 empower, 3 sense); `beast` 1; `beast_bells` = `bells_entered` |
+| 3 feed | Beastfolk | `pact` > 0 (`NoPact`); `beast` < 5 (`StageMax`); `bells_entered` ≥ `beast_bells` + 3 (`TooSoonToGrow`) | `beast` + 1; `beast_bells` = `bells_entered` |
+| 4 word | Dragonkin | `arg` 1 to 4 (`InvalidChoice`); not already learned (`WordKnown`); `words_learned` < 4 (`StageMax`); `level` ≥ `WORD_LEVELS[words_learned]` (`LevelTooLow`) | its two bits at position `words_learned`; `words_learned` + 1 |
+
+The program computes the pact's type and the Raw Mark's length itself, so the server chooses neither, and prices never reach the chain (C15 M4).
+
+- **`record_descent`** takes `raw_served` off `raw_ticks` (C6 M4), so the pain is served only by verified time in the Hollow.
+
+**The sheet** (C9 M4) is built by `sheetOf` from the `Bloodline`, or, when there is none, from the deal: a v2 Beastfolk's `clan` and `called`, and a v2 Dragonkin's `heart` `body`.
+
+**Band caps.** A race mechanic is priced in bp-equivalents and capped per band (Races Overview), and `test_margin.gd` adds it at the cap to every corner loadout:
+
+| Band | I | II | III | IV | V |
+|---|---|---|---|---|---|
+| Cap (bp-equivalent) | 40 | 80 | 120 | 160 | 200 |
+| Barbarian: mark stages (20, 20, then 30 each) | 2 | 3 | 4 | 5 | 6 |
+| Beastfolk: beast stage (40 each) | 1 | 2 | 3 | 4 | 5 |
+| Dragonkin: Words known (40 each) | 1 | 2 | 2 | 3 | 4 |
+
+The open Hollow applies the whole mechanic. A pool attempt's sheet carries it at the pool's band with the dormant stages left out (C9 M4), and `Budget.audit` refuses more in a sealed rift (ERR_BLOOD). Effects that only inform, such as the clan senses, are bounded by their radius and duration and not priced. The heart reserve is part of the 900 bp, not a mechanic.
+
+**The Last Gift** (Barbarians rule 7)
+
+- **`last_gift(slot)`**: signed by the owner (pays) and the authority; accounts owner, authority, config, character, wallet record, gift (created at `["gift", asset]`), system program. Checks, in order: the owner (`NotOwner`); alive and not in a descent (`NotAlive`, `InDescent`); a Barbarian (`WrongRace`); `level` ≥ 4 (`LevelTooLow`); `tithe_year` ≥ 1 with bit 0 of `tithe_flags` clear (`TitheUnpaid`); the slot filled (`SlotEmpty`) with an `id` below `LORD_ESSENCE_MIN` (`LordEssence`). The authority signs only after refusing an essence that itself arrived by a Last Gift (the `Gift` whose `child` is this character names it) and a request without the typed name and the second confirmation (C15 M4). Effects: the `Gift` below, with `next_index` = the wallet record's `characters`; the death as `condemn_character` writes one, with cause `CAUSE_LAST_GIFT` (65,283); `living` emptied and `deaths` + 1. Emits `LastGiftMade {asset, slot, id, colour}` and `CharacterDied` with a zero input hash.
+- **`Gift`, 115 bytes:** discriminator 8, `version` u8 at 8 (1), `giver` Pubkey at 9, `wallet` Pubkey at 41, `next_index` u32 at 73, `essence` [u8; 5] at 77 (the giver's `EssenceSlot`, its rated grade and colour kept), `child` Pubkey at 82 (zero until claimed), `bump` u8 at 114. Rent 1,691,280 lamports, paid by the giver's wallet; never closed.
+- **`roll_character`** takes an optional `gift` after `parent` and `lineage`: its `wallet` must be the roller and its `next_index` this roll's index (`NotGiftee`), and its `child` zero (`GiftClaimed`). It writes slot 0 of the new `Character` from `essence` and sets the gift's `child`; `CharacterRolled` gains `gift` (the giver, default when none). A roll made without it loses the gift for ever, since the wallet's next character is that roll's; the server builds every roll of a waiting wallet with it (C5 M4).
+- The new character is revealed holding the essence in its one slot, with the same active. It earns every level by first kills and absorbs nothing before level 2, because its one slot is full. A gifted essence above a pool's best grade bars it from that pool, since its rated grade is kept.
+- The estate passes by C19 to the heir, as for any death in the city. The gift goes only to the giver's own wallet ("the Last Gift goes only to the giver's own next character, once").
+
+*Choice:* the gift is written into the child at `roll_character`, which the wallet signs, not at `reveal_character`, which anyone may send, so nobody but the owner can make a roll without its gift. To the player it appears at the reveal, as the note has it.
+
+**Vectors.** `docs/vectors/deal.json` v2 (T-131, committed by sim): every case of the other four races unchanged; Beastfolk cases for each clan, Called and Uncalled, with `clan`, `called` and the pact type; Dragonkin cases with the reserve. The Rust program, its TypeScript port and `deal.gd` (T-124) must all reproduce it.
+
+**Code that must change**
+
+- chain: T-130 `Bloodline`, `open_bloodline`, `set_heart`, `write_bloodline`, the view and `sheetOf`; T-131 the deal v2 and its vectors; T-132 the Last Gift and `Gift`; T-133 `raw_served` in `record_descent`.
+- sim: T-123 Barbarians, T-124 Beastfolk and `deal.gd` v2, T-125 Dragonkin, T-126 the band I caps in the Margin Rule.
+- net: T-128 the halls and the gift desk; the sheet passes through unchanged.
+- client: T-137 the halls, the heart set and the gift.
