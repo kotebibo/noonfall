@@ -2,7 +2,7 @@
 id: T-072
 title: "The Bell on screen: the next Bell, the gate, the floor clock with amber, red and the toll"
 lane: client
-status: in-progress
+status: review
 owner: "Konstantine+claude"
 claimed: 2026-11-28 02:41 UTC
 touches: [game/scenes/hud/, game/scenes/lobby/, game/scenes/main/]
@@ -20,3 +20,4 @@ From Bells and Timers. The lobby shows the next Bell and the gate's countdown (G
 ## Notes
 
 Milestone M2. Audio: the toll and the Noonfall cue from the full audio set.
+- 2026-11-28 02:58 UTC: Floor clock, toll, Noonfall, lobby Bell panel done. The room's own Bell waits on net keeping the lobby message's bell and gate (messaged; T-062); GET /api/bells/next is read when T-057 lands, the C12 schedule by the local clock until then
