@@ -2,7 +2,7 @@
 id: T-076
 title: "Open rifts in a Bell on screen: the quake, the mouth, the channel, the collapse and the warden's rolls"
 lane: client
-status: review
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 03:25 UTC
 touches: [game/scenes/world/, game/scenes/hud/]
@@ -21,3 +21,4 @@ The quake shakes the screen (with a toggle) for 90 ticks, the mouth shows at the
 
 Milestone M2. Design: Rift Rules, World Events.
 - 2026-11-28 03:28 UTC: Quake (shake toggle), mouth and its arrow, channel ring, collapse countdown and pulses, refused channel, warden rolls, the Rimehollow inside a descent redrawn
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #44). The 'reads cleanly, nobody misses the collapse' playtest line moved to T-143.

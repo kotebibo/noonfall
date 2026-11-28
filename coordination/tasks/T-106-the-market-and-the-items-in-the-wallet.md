@@ -2,7 +2,7 @@
 id: T-106
 title: "The market and the items in the wallet"
 lane: client
-status: review
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 04:38 UTC
 touches: [game/scenes/city/]
@@ -27,3 +27,4 @@ Built on the stand-in, ready for review: `market_panel.gd` (the board, cheapest 
 
 Waits on: net T-094 (the board, listing, buying, withdrawal, the gate, the held leg); chain T-097 (`list_item`, `settle_sale`, `delist`) and T-100 (the item view, metadata and the wallet view's `items`, `owed` and `purse`). The DoD's devnet listing, purchase and delisting needs those three.
 - 2026-11-28 04:41 UTC: On the stand-in: listing board, selling with the fee preview and list_item, my listings, wallet items; waits on net T-094, chain T-097/T-100
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #53). The devnet listing, purchase and delisting need chain T-097 and T-100 and the deploy: moved to T-011.

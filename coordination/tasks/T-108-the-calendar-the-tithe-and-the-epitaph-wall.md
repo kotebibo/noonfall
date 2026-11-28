@@ -2,7 +2,7 @@
 id: T-108
 title: "The calendar, the Tithe and the epitaph wall"
 lane: client
-status: review
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 04:41 UTC
 touches: [game/scenes/city/, game/scenes/]
@@ -27,3 +27,4 @@ Built on the stand-in, ready for review: the year, the month and the Bells left 
 
 Waits on: net T-092 (`GET tithe`, `POST tithe/pay`, `POST tithe/defer`, the due year and grace at settlement); chain T-069 (`GET /api/epitaphs`), T-098 (`record_tithe`, `condemn_character`, the surrender route). Lineage on the wall needs an epitaph's `parent` (or the heir's) in the epitaph rows: C5 M2 does not list it, so the wall shows arrows only where the rows carry `parent`.
 - 2026-11-28 04:44 UTC: On the stand-in: calendar on the card, the Tithe desk, the Noon Wall, condemned and surrendered epitaphs; waits on net T-092, chain T-069/T-098
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #53); the Tithe desk passes live. Condemnation on chain and the Noon Wall's live rows are chain T-098's and T-069's (noted there).

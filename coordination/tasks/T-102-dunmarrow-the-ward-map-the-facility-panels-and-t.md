@@ -2,7 +2,7 @@
 id: T-102
 title: "Dunmarrow: the ward map, the facility panels and the bank"
 lane: client
-status: review
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 03:34 UTC
 touches: [game/scenes/city/, game/scenes/main/]
@@ -27,3 +27,4 @@ Built on the stand-in, ready for review: `game/scenes/city/` (CityScreen: the Du
 
 Waits on: net T-088 (the ledger and `GET shards`), T-089 (`GET city`, `GET /api/city/prices`), T-090 (vault slots, the heirloom, finds, inheritance and redemption); chain T-099 (the heir route and `name_heir`) and T-095 (the purse and its transfer). Nothing else changes when they land: CityService switches to them at boot.
 - 2026-11-28 04:31 UTC: On the stand-in: city screen, ward map and pages, bank panel; waits on net T-088/T-089/T-090 and chain T-095/T-099 routes
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #53); T-139 (PR #69) walked every city screen and refusal on the live routes (tools/test-city-live.cmd).

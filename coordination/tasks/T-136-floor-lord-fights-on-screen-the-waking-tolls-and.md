@@ -21,3 +21,4 @@ The crystals dimming and Morrowgrim's rising, the lanterns and the Shroud's wedg
 ## Notes
 
 Milestone M4. Design: Floor Lords, Boss - Morrowgrim, Boss - Old Hollowmaw, Boss - The Orc Warchief.
+- Review sweep (lead): cues.json has placeholder rows (marked "placeholder": "T-136", borrowed sounds) for lord_wake, lord_rise, lord_leave, toll, reeling, keyed and monster_sealed so the world checks pass; give them their own sounds and effects (tools/audio/write_cues.py).

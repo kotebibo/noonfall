@@ -43,7 +43,7 @@ FAMILY_SETS = {
 }
 
 # Boss ids of the art -> the prefix of their sounds (voices_full.ATTACKS keys; Hoarfang's are in sfx.py).
-BOSS_PREFIX = {"veyran": "duke_veyran"}
+BOSS_PREFIX = {"veyran": "duke_veyran", "ser_halrec": "halrec", "the_foreman": "foreman"}  # sim ids that speak with the art's shorter names
 # Moves a boss borrows from other sounds, and sim move ids whose sound has a longer name.
 BOSS_MOVES = {
     "hoarfang": {"howl": "hoarfang_winter_howl"},
@@ -71,6 +71,9 @@ RIFT_PLACES = {
     "rimehollow": {"music": "", "ambience": "rimehollow_wind", "fight": {"tracks": ["music_rimehollow"], "bpm": 140}, "surface": "snow"},
     "lantern_caves": {"music": "music_caves", "ambience": "cave_ambience", "surface": "stone"},
     "training": {"music": "music_caves", "ambience": "cave_ambience", "surface": "stone"},
+    # rifts.json's draft 6, the Duke Veyran variant of the Sanguine Bastion (T-113): its rift's place until
+    # T-116 and T-135 give it its own (placeholder, lead review sweep 2026-11-28)
+    "sanguine_bastion_veyran": {"music": "music_rift_sanguine_bastion", "ambience": "ambience_rift_sanguine_bastion", "surface": "stone"},
 }
 NAMED_RIFTS = ["bastion_of_echoes", "burning_court", "gilded_ruin", "iron_barrow", "pale_sanctum",
                "sanguine_bastion", "verdigris_shaft", "winter_court"]
@@ -99,7 +102,14 @@ ACTIVES = {"snare_trap": "snare_trap_arm",
            # Floor 2's essence actives (T-083) with no sound of their own yet
            "pin": "pinning_shot", "raise_ghouls": "ghoul_alert", "warding_chant": "mend", "heat_sight": "essence_orb_appear",
            # the Mimic Essence's Hidden Hold (sim SIM_VERSION 35): the pack's stacks drawn in or let out
-           "hidden_hold": "essence_absorb"}
+           "hidden_hold": "essence_absorb",
+           # Sanguine Bastion's essence actives (sim SIM_VERSION 41), placeholders for T-135 (lead review sweep)
+           "rewind": "mend", "flesh_burst": "frost_slam", "leech_strike": "hit_flesh", "marrow_lance": "lunge",
+           "bone_ward": "guard_block",
+           # T-119's essence actives (SIM_VERSION 43): the Rimefox, the Troll and Grusk, placeholders for T-135
+           "frenzy": "enrage", "frost_fangs": "hit_flesh", "knit_flesh": "mend", "snowveil_skill": "essence_orb_appear",
+           # T-117 and T-118's essence actives (the Shaft and the Barrow), placeholders for T-135
+           "rooted_stance": "guard_block", "scree_burst": "frost_slam", "skewer_shot": "pinning_shot", "weak_point": "hit_armour"}
 
 # Every event the simulation emits (C1 and its amendments): the sound it plays, where (`at`: the slot
 # or monster named by `by`, the event's own x and y, or flat on the Cues bus), and its visual twin
@@ -223,6 +233,33 @@ EVENTS = {
     "reprieve": {"sound": "level_up", "at": "slot", "db": -4, "twin": "'reprieve!' over the delver"},
     "shards_lost": {"sound": "ui_error", "at": "slot", "db": -6, "twin": "-n shards over the delver"},
     "dive": {"sound": "sidestep", "at": "monster", "db": -6, "twin": "dust, and the ripple while it is under"},
+    # Placeholders (lead review sweep, 2026-11-28): M4 events the sim emits that had no row (T-114,
+    # T-115, T-121). Each borrows the nearest sound already in the first load; T-136 gives the
+    # floor-lord rows their own sounds and effects, T-135 the Stele, curse, font and mark rows.
+    "lord_wake": {"sound": "quake_rumble", "at": "flat", "db": -4, "twin": "the HUD's toast: the floor lord wakes, and whether a writ holds it", "placeholder": "T-136"},
+    "lord_rise": {"sound": "enrage", "at": "xy", "db": -2, "twin": "the lord rising where it stands, and its name", "placeholder": "T-136"},
+    "lord_leave": {"sound": "rift_pass", "at": "flat", "db": -4, "twin": "the lord gone from sight, and 'leashed' or 'Noonfall'", "placeholder": "T-136"},
+    "toll": {"sound": "bell_toll", "at": "flat", "db": -4, "twin": "-n% on the lord's health bar, and the fight's tolls so far", "placeholder": "T-136"},
+    "reeling": {"sound": "hoarfang_stagger", "at": "flat", "db": -4, "twin": "'reeling' on the lord's bar for its ticks", "placeholder": "T-136"},
+    "keyed": {"sound": "rift_channel", "at": "slot", "db": -4, "twin": "the lordstone's glow at the anchor, and 'keyed'", "placeholder": "T-136"},
+    "monster_sealed": {"sound": "guard_block", "at": "monster", "db": -4, "twin": "the Rimeseal Ring's seal over the monster for its ticks", "placeholder": "T-136"},
+    "stele": {"sound": "essence_orb_appear", "at": "slot", "db": -4, "twin": "the Stele lit, and the favoured rift's name", "placeholder": "T-135"},
+    "stele_refused": {"sound": "ui_error", "at": "slot", "db": -6, "twin": "the reason over the Stele", "placeholder": "T-135"},
+    "curse_stage": {"sound": "ui_error", "at": "slot", "db": -2, "twin": "the curse meter's new stage on the delver's frame", "placeholder": "T-135"},
+    "device": {"sound": "mend", "at": "slot", "db": -6, "twin": "the font's glow and the stacks it took off", "code": "kind font (T-115)", "placeholder": "T-135"},
+    "lasting_mark": {"sound": "enrage", "at": "slot", "db": -6, "twin": "the mark's sigil over the delver, and its line on the character card", "placeholder": "T-135"},
+    "break": {"sound": "hoarfang_stagger", "at": "monster", "db": -2, "twin": "Ser Halrec's Oath brand shatters, and 'broken!'", "placeholder": "T-135"},
+    "health_rewind": {"sound": "mend", "at": "monster", "db": -6, "twin": "the monster's health bar winding back to its hp", "placeholder": "T-135"},
+    "smother": {"sound": "frost_slam", "at": "monster", "db": -4, "twin": "the brazier snuffed under frost, and 'smothered'", "placeholder": "T-135"},
+    "rimeblood": {"sound": "mend", "at": "monster", "db": -6, "twin": "frost knitting over Grusk as his bar rises", "placeholder": "T-135"},
+    # The Verdigris Shaft and the Iron Barrow (T-117, T-118), placeholders for T-135
+    "lamp": {"sound": "essence_orb_appear", "at": "slot", "db": -8, "twin": "the lamp's flame on its bearer, and its oil on the HUD", "code": "what: lit, out, open, shut or filled", "placeholder": "T-135"},
+    "cloud": {"sound": "quake_rumble", "at": "xy", "db": -8, "twin": "the damp cloud's edge for its ticks", "placeholder": "T-135"},
+    "firedamp": {"sound": "foreman_firedamp", "at": "monster", "db": -2, "twin": "the Foreman's firedamp burst", "placeholder": "T-135"},
+    "boss_state": {"sound": "enrage", "at": "monster", "db": -6, "twin": "'exposed' or 'hallowed' over the warden for its ticks", "placeholder": "T-135"},
+    "hum": {"sound": "rift_channel", "at": "xy", "db": -8, "twin": "the lodestone's ripple toward its pull", "placeholder": "T-135"},
+    "rite": {"sound": "level_up", "at": "slot", "db": -4, "twin": "the rite's sigil over the delver", "placeholder": "T-135"},
+    "rite_refused": {"sound": "ui_error", "at": "slot", "db": -6, "twin": "the reason over the rite's altar", "placeholder": "T-135"},
 }
 
 # The floor clock (T-072): a toll each second of the last `toll` ticks, amber and red thresholds.
