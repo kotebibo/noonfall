@@ -44,6 +44,10 @@ static func step(sim: Sim, m: Monster) -> void:
 
 
 static func _step(sim: Sim, m: Monster, think: bool) -> void:
+	var mend: Dictionary = m.def.get("mending", {})
+	if not mend.is_empty() and sim.tick % int(mend.get("every", 30)) == 0 and sim.tick >= m.mend_stop and m.hp < m.max_hp \
+			and m.state != Monster.ST_COLLAPSED:
+		m.hp = mini(m.max_hp, m.hp + int(mend.get("hp", 2)))   # Grave Mending
 	if m.state == Monster.ST_COLLAPSED:
 		# A core (Family - Undead): it lies still for 90 ticks, then rises or stays down.
 		m.state_ticks += 1
@@ -72,7 +76,12 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 			elif think and m.quiet_ticks == 0:
 				var seen := _detect(sim, m)
 				if seen >= 0:
-					if m.hidden:
+					if m.burrowed:
+						_add_to_table(m, seen)
+						m.target = seen
+						m.burrow_ticks = int((m.def.get("burrow", {}) as Dictionary).get("ticks", 60))
+						m.state = Monster.ST_ENGAGE
+					elif m.hidden:
 						_ambush(sim, m, seen)
 					else:
 						alert(sim, m, seen)
@@ -145,8 +154,9 @@ static func _step(sim: Sim, m: Monster, think: bool) -> void:
 static func _detect(sim: Sim, m: Monster) -> int:
 	var best := -1
 	var best_d2 := 0
+	var heat := not m.trait_def("heat_sight").is_empty()
 	for d in sim.delvers:
-		if not d.alive() or d.unseen_ticks > 0:
+		if not d.alive() or (d.unseen_ticks > 0 and not heat):
 			continue
 		var aggro := int(m.def.get("aggro", 112))
 		if d.hp * 2 < d.max_hp and m.def.has("aggro_wounded"):
@@ -175,9 +185,15 @@ static func alert(sim: Sim, m: Monster, slot: int) -> void:
 	m.state_ticks = 0
 	_face_target(sim, m)
 	sim.emit({"type": "alert", "monster": m.id, "slot": slot})
+	# A Werewolf's Howl (Family - Beasts): its ALERT wakes every beast within 320 px, any pack.
+	var howl := int(m.def.get("howl_px", 0))
 	for other in sim.monsters:
-		if other != m and other.alive() and other.pack == m.pack and other.state == Monster.ST_IDLE \
-				and Geo.dist2_px(m.x, m.y, other.x, other.y) <= PACK_ALERT_PX * PACK_ALERT_PX:
+		if other == m or not other.alive() or other.state != Monster.ST_IDLE or other.hidden:
+			continue
+		var d2 := Geo.dist2_px(m.x, m.y, other.x, other.y)
+		var pack_mate := other.pack == m.pack and d2 <= PACK_ALERT_PX * PACK_ALERT_PX
+		var howled := howl > 0 and String(other.def.get("family", "")) == String(m.def.get("family", "")) and d2 <= howl * howl
+		if pack_mate or howled:
 			other.alert_from = slot
 			other.alert_at = sim.tick
 
@@ -287,13 +303,13 @@ static func _ambush(sim: Sim, m: Monster, slot: int) -> void:
 static func _try_rehide(sim: Sim, m: Monster) -> void:
 	if m.state != Monster.ST_ENGAGE and m.state != Monster.ST_SEARCH and m.state != Monster.ST_IDLE and m.state != Monster.ST_RETURN:
 		return
-	if sim.tick - m.last_hurt < int(m.def.get("hide_after", 300)):
+	if int(m.def.get("hide_after", 300)) <= 0 or sim.tick - m.last_hurt < int(m.def.get("hide_after", 300)):
 		return
 	var clear := int(m.def.get("hide_clear", 64))
 	for d in sim.delvers:
 		if d.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) <= clear * clear:
 			return
-	if not _near_wall(sim, m, int(m.def.get("hide_wall", 32))):
+	if not can_hide(sim, m):
 		return
 	sim.free_slot_of(m)
 	m.hidden = true
@@ -303,6 +319,17 @@ static func _try_rehide(sim: Sim, m: Monster) -> void:
 	m.target = -1
 	m.table = 0
 	sim.emit({"type": "hidden", "monster": m.id})
+
+
+## Where an ambusher can hide (monsters.json hide_in): beside rock (the Burrow Gnome: a wall within
+## 32 px), in the dark (the Sabre Cat: outside every light), or always (the Cairn Golem, a cairn).
+static func can_hide(sim: Sim, m: Monster) -> bool:
+	match String(m.def.get("hide_in", "rock")):
+		"dark":
+			return not sim.is_lit(m.x, m.y)
+		"always":
+			return true
+	return _near_wall(sim, m, int(m.def.get("hide_wall", 32)))
 
 
 ## True when a wall tile lies within `px` of the monster's centre.
@@ -395,12 +422,42 @@ static func _engage(sim: Sim, m: Monster, think: bool) -> void:
 		sim.emit({"type": "telegraph_start", "monster": m.id, "shape": "snare", "ticks": int(snare.get("windup", 30))})
 		return
 	match String(m.def.get("behaviour", "chaser")):
+		"burrower":
+			_engage_burrower(sim, m, d, d2, think)
 		"kiter":
 			_engage_kiter(sim, m, d, d2, think)
 		"lunger":
 			_engage_lunger(sim, m, d, d2, think)
 		_:
 			_engage_chaser(sim, m, d, d2, think)
+
+
+## The Shale Wyrm (Family - Beasts): burrowed it is unseen and undamageable, and travels at the
+## target underground; after 60 ticks it surfaces into its Burrow Line (24-tick warning, 128 x 16 px),
+## Bites twice, and dives again for 60.
+static func _engage_burrower(sim: Sim, m: Monster, d: Delver, d2: int, think: bool) -> void:
+	if m.burrowed:
+		if m.burrow_ticks > 0:
+			m.burrow_ticks -= 1
+			if d2 > 32 * 32:
+				_step_dir(sim, m, Geo.heading(m.x, m.y, d.x, d.y), m.move_speed())
+			return
+		m.burrowed = false
+		m.hidden = false
+		m.pattern = 0
+		sim.emit({"type": "surface", "monster": m.id})
+		_face_target(sim, m)
+		_begin_intent(sim, m, 0)
+		return
+	if m.pattern == 0 and m.attack_index >= 0:
+		# The pattern has come round: it dives.
+		m.burrowed = true
+		m.hidden = true
+		m.burrow_ticks = int((m.def.get("burrow", {}) as Dictionary).get("ticks", 60))
+		sim.free_slot_of(m)
+		sim.emit({"type": "dive", "monster": m.id})
+		return
+	_engage_chaser(sim, m, d, d2, think)
 
 
 ## Closes to its hold distance (the attack's own start distance where it has one) and attacks
@@ -529,6 +586,13 @@ static func _begin_windup(sim: Sim, m: Monster) -> void:
 	m.lock_x = m.x
 	m.lock_y = m.y
 	var atk := m.attack()
+	# A caster's spell (Monster Behaviours): a circle on the target's position at the lock.
+	var reach := int(atk.get("on_target", 0))
+	if reach > 0 and m.target >= 0 and sim.delvers[m.target].alive():
+		var t := sim.delvers[m.target]
+		if Geo.dist2_px(m.x, m.y, t.x, t.y) <= reach * reach:
+			m.lock_x = t.x
+			m.lock_y = t.y
 	# The dark rule (Light and Hunger): an attack whose origin lies outside every light when its
 	# wind-up begins warns for at least 24 ticks, and its origin glints.
 	var windup := int(atk.get("windup", 12))
@@ -548,7 +612,12 @@ static func _active_tick(sim: Sim, m: Monster) -> void:
 	if m.state_ticks == 1:
 		sim.emit({"type": "strike", "monster": m.id, "attack": String(atk.get("id", "")), "x": m.lock_x >> 16, "y": m.lock_y >> 16, "aim": m.aim})
 	var shape := String(atk.get("shape", "cone"))
-	if shape == "projectile":
+	if shape == "summon":
+		if m.state_ticks == 1:
+			sim.summon(m, atk.get("minions", {}))
+	elif shape == "ward":
+		pass                       # the Warding Chant: its channel is the active ticks (Sim.warded)
+	elif shape == "projectile":
 		if m.state_ticks == 1:
 			sim.loose_monster_shot(m, atk)
 	else:
@@ -597,7 +666,8 @@ static func in_shape(m: Monster, atk: Dictionary, px: int, py: int) -> bool:
 static func stagger(sim: Sim, m: Monster, from_skill: bool) -> bool:
 	if not m.alive() or m.boss():
 		return false
-	if m.state != Monster.ST_INTENT and m.state != Monster.ST_WINDUP:
+	var channel := m.state == Monster.ST_ACTIVE and String(m.attack().get("shape", "")) == "ward"
+	if m.state != Monster.ST_INTENT and m.state != Monster.ST_WINDUP and not channel:
 		return false
 	var ticks := 0
 	if from_skill:
