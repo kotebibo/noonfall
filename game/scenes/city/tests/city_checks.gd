@@ -251,3 +251,17 @@ func _market() -> void:
 	_check(String((listed["data"] as Dictionary).get("error", "")) == "stack", "a listing holds at most 20")
 	var ok := m.handle("POST", "/api/characters/%s/market" % asset, {"id": "small_draught", "count": 1, "price": 900, "request": "m-2"})
 	_check(int(ok["status"]) == 200 and (ok["data"] as Dictionary).has("listing"), "goods are listed at once")
+	# T-106: an asset is listed by the owner signing list_item; the listing opens once it confirms.
+	var ring := ""
+	for a: String in m.items:
+		if String((m.items[a] as Dictionary).get("owner", "")) == m.wallet and String((m.items[a] as Dictionary).get("kind", "")) == "relic":
+			ring = a
+	var tx := m.handle("POST", "/api/characters/%s/market" % asset, {"asset": ring, "price": 40000, "request": "m-3"})
+	var tx_data: Dictionary = tx["data"]
+	_check(tx_data.has("transaction") and tx_data.has("listing"), "an asset's listing hands back list_item to sign")
+	var lid := String(tx_data["listing"])
+	_check(int((m.listings[lid] as Dictionary)["fee"]) == 2000, "the ring at 40,000 pays a 2,000 fee")
+	m.confirm(String(tx_data["transaction"]))
+	_check(String((m.listings[lid] as Dictionary)["state"]) == "open" and String((m.items[ring] as Dictionary)["state"]) == "listed", "the listing opens and the asset is frozen")
+	var gone := m.handle("DELETE", "/api/market/" + lid, {"request": "m-4"})
+	_check(int(gone["status"]) == 200 and String((m.items[ring] as Dictionary)["state"]) == "free", "a withdrawn asset is delisted and free")
