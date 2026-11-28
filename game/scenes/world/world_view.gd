@@ -60,6 +60,7 @@ var fx: FxLayer = null
 var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107)
 var over: OverLayer = null
 var rift: RiftLayer = null              # the M4 rifts' devices, rims, clouds, lamps and holds (T-135)
+var blood: BloodLayer = null            # the race mechanics on the delvers (T-137)
 var sound: SoundBoard = null
 
 var _sim: Sim = null
@@ -107,6 +108,9 @@ func _build() -> void:
 	rift = RiftLayer.new()
 	rift.view = self
 	add_child(rift)
+	blood = BloodLayer.new()
+	blood.view = self
+	add_child(blood)
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
 	add_child(actors)
@@ -120,6 +124,7 @@ func _build() -> void:
 	over.view = self
 	add_child(over)
 	add_child(rift.top())
+	add_child(blood.top())
 	sound = SoundBoard.new()
 	add_child(sound)
 
@@ -259,6 +264,7 @@ func _on_started(started_sim: Sim) -> void:
 	_see(started_sim)
 	_make_props(started_sim, atlas)
 	rift.rebuild(started_sim)
+	blood.clear()
 	_fighting = -1
 	_floor_place = Cues.place_of(started_sim)
 	_enter_place(_floor_place)
@@ -832,6 +838,8 @@ func _event(e: Dictionary, s: Sim) -> void:
 			fx.text("surfaces!" if type == "surface" else "dives", at + Vector2(0, -24), Pal.SIGNAL if type == "surface" else Pal.IRON, clock, type == "surface")
 		_:
 			rift.on_event(type, e, s)
+			if type == "lord_rise":
+				_on_lord_rise(e, s)
 			_on_m4_event(type, e, s)
 			if type in MOMENTS_M4:
 				moment.emit(type, e)
@@ -899,6 +907,26 @@ func _on_m4_event(type: String, e: Dictionary, s: Sim) -> void:
 		fx.play(key, {"at": ground, "caster": who, "target": who, "large": who == id and id >= 0})
 		if type == "hum" and who >= 0 and FxBook.has("event:hum:slide"):
 			fx.play("event:hum:slide", {"caster": who, "aim": (ground - at).angle()})
+
+
+## A floor lord rises in its place (C1 M4, T-136): its rising strip, the ground shaking under it,
+## its roar, and its fight's theme.
+func _on_lord_rise(e: Dictionary, s: Sim) -> void:
+	var id := int(e.get("id", -1))
+	_index(s)
+	_sync_actors(s)
+	_snapshot(s)
+	var m := monster(id)
+	var a := actor(id)
+	if a != null:
+		a.play_once("rise", clock)
+	shake(2.0, 1.2)
+	if m != null:
+		var roar := Cues.boss_sound(m.kind, "roar")
+		if not roar.is_empty():
+			sound.play_at(roar, latest_pos(id))
+		fx.text(String(m.def.get("name", m.kind)).to_lower() + " wakes", latest_pos(id) + over_head(id, 40.0), Pal.SIGNAL, clock, true, 2.4)
+		_begin_fight(m)
 
 
 # ------------------------------------------------------------------ light, hunger and the False Sky (T-107)
@@ -1527,6 +1555,7 @@ func _rebuild_arena(s: Sim) -> void:
 	tiles.set_floor(floor_look(s, atlas) if s.rift_now == 0 else {})
 	_make_props(s, atlas)
 	rift.rebuild(s)
+	blood.clear()
 	_sync_actors(s)
 	_snapshot(s)
 	_prev = _curr.duplicate()
