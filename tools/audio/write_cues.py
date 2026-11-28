@@ -246,6 +246,8 @@ EVENTS = {
     "lasting_mark": {"sound": "enrage", "at": "slot", "db": -6, "twin": "the mark's sigil over the delver, and its line on the character card", "placeholder": "T-135"},
     "break": {"sound": "hoarfang_stagger", "at": "monster", "db": -2, "twin": "Ser Halrec's Oath brand shatters, and 'broken!'", "placeholder": "T-135"},
     "health_rewind": {"sound": "mend", "at": "monster", "db": -6, "twin": "the monster's health bar winding back to its hp", "placeholder": "T-135"},
+    "smother": {"sound": "frost_slam", "at": "monster", "db": -4, "twin": "the brazier snuffed under frost, and 'smothered'", "placeholder": "T-135"},
+    "rimeblood": {"sound": "mend", "at": "monster", "db": -6, "twin": "frost knitting over Grusk as his bar rises", "placeholder": "T-135"},
 }
 
 # The floor clock (T-072): a toll each second of the last `toll` ticks, amber and red thresholds.

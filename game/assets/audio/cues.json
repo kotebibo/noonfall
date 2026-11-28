@@ -747,6 +747,13 @@
    "sound": "rift_pass",
    "twin": "the HUD's floor name"
   },
+  "rimeblood": {
+   "at": "monster",
+   "db": -6,
+   "placeholder": "T-135",
+   "sound": "mend",
+   "twin": "frost knitting over Grusk as his bar rises"
+  },
   "rise": {
    "at": "monster",
    "sound": "voice:alert",
@@ -801,6 +808,13 @@
    "db": -6,
    "sound": "ui_error",
    "twin": "-n shards over the delver"
+  },
+  "smother": {
+   "at": "monster",
+   "db": -4,
+   "placeholder": "T-135",
+   "sound": "frost_slam",
+   "twin": "the brazier snuffed under frost, and 'smothered'"
   },
   "snare": {
    "at": "xy",
