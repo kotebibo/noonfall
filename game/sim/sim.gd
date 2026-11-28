@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 33          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table)
+const SIM_VERSION := 34          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -3846,7 +3846,15 @@ func _drop_shard(m: Monster) -> void:
 			worth += same * base * shard_pct / pack_pct - same * worth
 	if worth <= 0:
 		return
-	shards.append(Shard.drop(_next_id, grade, worth, m.x, m.y, rift_now))
+	var sh := Shard.drop(_next_id, grade, worth, m.x, m.y, rift_now)
+	# Glint (Mimic Essence): who holds it within its radius of the death, never in a sealed rift.
+	if not sealed():
+		for d in delvers:
+			for p in d.passives_of("shard_glint"):
+				var r := int(p.get("radius", 240))
+				if d.alive() and Geo.dist2_px(d.x, d.y, m.x, m.y) <= r * r:
+					sh.glint |= 1 << d.slot
+	shards.append(sh)
 	emit({"type": "shard", "id": _next_id, "grade": grade, "value": worth, "x": m.x >> 16, "y": m.y >> 16})
 	_next_id += 1
 
@@ -3881,6 +3889,9 @@ func _step_shards() -> void:
 		for d in eligible:
 			# №7007 Gambler's Torc: the wearer's share is raised by 20%.
 			var got := share * (100 + int(d.relic_def("shard_bet").get("share_pct", 0))) / 100
+			if (sh.glint >> d.slot) & 1 == 1:
+				for p in d.passives_of("shard_glint"):
+					got += share * int(p.get("share_pct", 30)) / 100   # Glint: 30% of the holder's own share
 			d.shards += got
 			d.shard_grams += Shard.grams_of(sh.grade, got)
 		emit({"type": "shard_pickup", "id": sh.id, "slot": taker, "value": sh.value, "share": share, "members": eligible.size()})
