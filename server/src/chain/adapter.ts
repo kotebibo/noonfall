@@ -1,0 +1,218 @@
+// The server's one door to a Solana cluster. Everything in server/src/chain/ talks to the chain
+// through this interface, so the routes and hooks run the same against a real cluster
+// (Web3Adapter, @solana/web3.js) and against the in-memory program of the tests (fake.ts).
+
+import {
+  ComputeBudgetProgram,
+  Connection,
+  Keypair,
+  PublicKey,
+  SendTransactionError,
+  SYSVAR_CLOCK_PUBKEY,
+  Transaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import { errorName } from "./layout.ts";
+
+/** A transaction the cluster refused, with the program's error code when there was one. */
+export class ChainTxError extends Error {
+  code?: number;
+  errorName?: string;
+  logs: string[];
+  constructor(message: string, code?: number, logs: string[] = []) {
+    super(code === undefined ? message : `${errorName(code) ?? `error ${code}`}: ${message}`);
+    this.code = code;
+    this.errorName = code === undefined ? undefined : errorName(code);
+    this.logs = logs;
+  }
+}
+
+/** True when `err` is the program refusing with the named error. */
+export function isProgramError(err: unknown, ...names: string[]): boolean {
+  return err instanceof ChainTxError && err.errorName !== undefined && names.includes(err.errorName);
+}
+
+export interface ProgramAccount {
+  address: PublicKey;
+  data: Buffer;
+}
+
+export interface Memcmp {
+  offset: number;
+  bytes: Buffer;
+}
+
+export interface SendOptions {
+  /** A compute budget for the transaction (the reveal asks for 400,000). */
+  computeUnits?: number;
+}
+
+export interface ChainAdapter {
+  readonly programId: PublicKey;
+  /** The server key named in `Config`: it pays for and signs what the server sends. */
+  readonly authority: PublicKey;
+  /** "devnet", "localnet", "fake", ... for logs and the guest-fund guard. */
+  readonly cluster: string;
+  getAccount(address: PublicKey): Promise<Buffer | null>;
+  getAccounts(addresses: PublicKey[]): Promise<(Buffer | null)[]>;
+  /** The program's accounts whose bytes match every filter, of one size when `dataSize` is given. */
+  programAccounts(dataSize: number | undefined, filters: Memcmp[]): Promise<ProgramAccount[]>;
+  balance(address: PublicKey): Promise<bigint>;
+  /** A blockhash for a transaction someone else signs. */
+  recentBlockhash(): Promise<string>;
+  /** Signs with the authority (the fee payer), sends, and resolves with the signature once confirmed. */
+  send(instructions: TransactionInstruction[], options?: SendOptions): Promise<string>;
+  /** Adds the authority's signature to a transaction a wallet pays for (pool entries are co-signed). */
+  cosign(tx: Transaction): void;
+  /** The cluster's clock, unix seconds. */
+  now(): Promise<number>;
+}
+
+/** Reads the program error code out of whatever web3.js threw or a confirmation returned. */
+export function programErrorCode(source: unknown): number | undefined {
+  if (source && typeof source === "object") {
+    const ie = (source as { InstructionError?: [number, unknown] }).InstructionError;
+    if (ie && ie[1] && typeof ie[1] === "object" && "Custom" in (ie[1] as object)) return Number((ie[1] as { Custom: number }).Custom);
+  }
+  const text = source instanceof Error ? source.message : typeof source === "string" ? source : JSON.stringify(source ?? "");
+  const hex = /custom program error: 0x([0-9a-f]+)/i.exec(text);
+  if (hex) return parseInt(hex[1], 16);
+  const custom = /"Custom":\s*(\d+)/.exec(text);
+  if (custom) return Number(custom[1]);
+  const anchor = /Error Number: (\d+)/.exec(text);
+  return anchor ? Number(anchor[1]) : undefined;
+}
+
+/** A real cluster through @solana/web3.js. */
+export class Web3Adapter implements ChainAdapter {
+  readonly programId: PublicKey;
+  readonly cluster: string;
+  readonly connection: Connection;
+  #authority: Keypair;
+
+  constructor(options: { rpcUrl: string; programId: PublicKey; authority: Keypair; cluster?: string }) {
+    this.connection = new Connection(options.rpcUrl, "confirmed");
+    this.programId = options.programId;
+    this.#authority = options.authority;
+    this.cluster = options.cluster ?? clusterOf(options.rpcUrl);
+  }
+
+  get authority(): PublicKey {
+    return this.#authority.publicKey;
+  }
+
+  async getAccount(address: PublicKey): Promise<Buffer | null> {
+    const info = await this.connection.getAccountInfo(address, "confirmed");
+    // An account the program does not own is not one of its accounts, whatever its address.
+    return info && info.owner.equals(this.programId) ? Buffer.from(info.data) : null;
+  }
+
+  async getAccounts(addresses: PublicKey[]): Promise<(Buffer | null)[]> {
+    const out: (Buffer | null)[] = [];
+    for (let i = 0; i < addresses.length; i += 100) {
+      const infos = await this.connection.getMultipleAccountsInfo(addresses.slice(i, i + 100), "confirmed");
+      for (const info of infos) out.push(info && info.owner.equals(this.programId) ? Buffer.from(info.data) : null);
+    }
+    return out;
+  }
+
+  async programAccounts(dataSize: number | undefined, filters: Memcmp[]): Promise<ProgramAccount[]> {
+    const memcmps = filters.map((f) => ({ memcmp: { offset: f.offset, bytes: base58(f.bytes) } }));
+    const found = await this.connection.getProgramAccounts(this.programId, {
+      commitment: "confirmed",
+      filters: dataSize === undefined ? memcmps : [{ dataSize }, ...memcmps],
+    });
+    return found.map((a) => ({ address: a.pubkey, data: Buffer.from(a.account.data) }));
+  }
+
+  async balance(address: PublicKey): Promise<bigint> {
+    return BigInt(await this.connection.getBalance(address, "confirmed"));
+  }
+
+  async recentBlockhash(): Promise<string> {
+    return (await this.connection.getLatestBlockhash("confirmed")).blockhash;
+  }
+
+  async send(instructions: TransactionInstruction[], options: SendOptions = {}): Promise<string> {
+    const tx = new Transaction();
+    if (options.computeUnits) tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: options.computeUnits }));
+    tx.add(...instructions);
+    const { blockhash, lastValidBlockHeight } = await this.connection.getLatestBlockhash("confirmed");
+    tx.recentBlockhash = blockhash;
+    tx.feePayer = this.#authority.publicKey;
+    tx.sign(this.#authority);
+    let signature: string;
+    try {
+      signature = await this.connection.sendRawTransaction(tx.serialize(), { preflightCommitment: "confirmed" });
+    } catch (err) {
+      let logs: string[] = [];
+      if (err instanceof SendTransactionError) logs = (await err.getLogs(this.connection).catch(() => [])) ?? [];
+      throw new ChainTxError((err as Error).message, programErrorCode(err) ?? programErrorCode(logs.join("\n")), logs);
+    }
+    const confirmed = await this.connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+    if (confirmed.value.err) throw new ChainTxError(`transaction ${signature} failed: ${JSON.stringify(confirmed.value.err)}`, programErrorCode(confirmed.value.err));
+    return signature;
+  }
+
+  cosign(tx: Transaction): void {
+    tx.partialSign(this.#authority);
+  }
+
+  async now(): Promise<number> {
+    const info = await this.connection.getAccountInfo(SYSVAR_CLOCK_PUBKEY, "confirmed");
+    if (!info) return Math.floor(Date.now() / 1000);
+    return Number(Buffer.from(info.data).readBigInt64LE(32));
+  }
+}
+
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+/** Base58 of any byte string (the memcmp filter of getProgramAccounts takes base58). */
+export function base58(bytes: Uint8Array): string {
+  let zeroes = 0;
+  while (zeroes < bytes.length && bytes[zeroes] === 0) zeroes++;
+  const digits: number[] = [];
+  for (let i = zeroes; i < bytes.length; i++) {
+    let carry = bytes[i];
+    for (let j = 0; j < digits.length; j++) {
+      carry += digits[j] << 8;
+      digits[j] = carry % 58;
+      carry = (carry / 58) | 0;
+    }
+    while (carry > 0) {
+      digits.push(carry % 58);
+      carry = (carry / 58) | 0;
+    }
+  }
+  return B58[0].repeat(zeroes) + digits.reverse().map((d) => B58[d]).join("");
+}
+
+/** Decodes base58, or undefined when the text is not base58. */
+export function fromBase58(text: string): Buffer | undefined {
+  let zeroes = 0;
+  while (zeroes < text.length && text[zeroes] === B58[0]) zeroes++;
+  const bytes: number[] = [];
+  for (let i = zeroes; i < text.length; i++) {
+    let carry = B58.indexOf(text[i]);
+    if (carry < 0) return undefined;
+    for (let j = 0; j < bytes.length; j++) {
+      carry += bytes[j] * 58;
+      bytes[j] = carry & 0xff;
+      carry >>= 8;
+    }
+    while (carry > 0) {
+      bytes.push(carry & 0xff);
+      carry >>= 8;
+    }
+  }
+  return Buffer.from([...new Array(zeroes).fill(0), ...bytes.reverse()]);
+}
+
+/** The cluster an RPC URL points at, by its host. */
+export function clusterOf(rpcUrl: string): string {
+  if (/devnet/i.test(rpcUrl)) return "devnet";
+  if (/testnet/i.test(rpcUrl)) return "testnet";
+  if (/localhost|127\.0\.0\.1|\[::1\]/i.test(rpcUrl)) return "localnet";
+  if (/mainnet/i.test(rpcUrl)) return "mainnet";
+  return "unknown";
+}

@@ -1,0 +1,401 @@
+// Instruction builders for the noonfall program (contract C6). Each instruction is declared as
+// data (its accounts in order, with their writable and signer flags, and its arguments) in the
+// IDL's shape; `server/test/chain/idl.test.ts` checks every declaration against
+// `target/idl/noonfall.json`. The fake chain decodes instructions with the same declarations.
+
+import { PublicKey, SystemProgram, SYSVAR_SLOT_HASHES_PUBKEY, TransactionInstruction } from "@solana/web3.js";
+import {
+  ALL_FEATURES,
+  CORE_PROGRAM_ID,
+  IDL_FEATURES,
+  assetAddress,
+  characterAddress,
+  itemAddress,
+  itemsCollectionAddress,
+  purseAddress,
+  configAddress,
+  decodeFields,
+  encodeFields,
+  instructionDiscriminator,
+  memberAddress,
+  partyAddress,
+  poolAddress,
+  typesFor,
+  walletRecordAddress,
+  type Decoded,
+  type Field,
+  type ProgramFeatures,
+} from "./layout.ts";
+
+export interface AccountDef {
+  name: string;
+  writable: boolean;
+  signer: boolean;
+  /** An Anchor `Option<Account>`: the program id stands in for an absent one. */
+  optional?: boolean;
+}
+
+export interface InstructionDef {
+  name: string;
+  accounts: AccountDef[];
+  args: Field[];
+}
+
+const acc = (name: string, writable = false, signer = false, optional = false): AccountDef => ({ name, writable, signer, optional });
+
+/**
+ * The instructions of one build of the program (see ProgramFeatures in layout.ts): what a C6
+ * amendment adds is appended to the accounts and arguments that were there, except the Core
+ * program of the core-asset build's roll_character, which comes before the system program.
+ */
+export function instructionsFor(f: ProgramFeatures): Record<string, InstructionDef> {
+  const defs: InstructionDef[] = [
+    {
+      name: "initialize",
+      accounts: [acc("payer", true, true), acc("config", true), acc("system_program")],
+      // CR-006: the treasury that receives the rake signs nothing.
+      args: [{ name: "authority", type: "pubkey" }, ...(f.treasury ? [{ name: "treasury", type: "pubkey" } as Field] : [])],
+    },
+    {
+      name: "create_pool",
+      // CR-006: the config is written (last_pool_id), so pool ids only rise.
+      accounts: [acc("authority", true, true), acc("config", f.treasury), acc("pool", true), acc("system_program")],
+      args: [{ name: "pool_id", type: "u64" }, { name: "params", type: { defined: "PoolParams" } }],
+    },
+    {
+      name: "enter_party",
+      accounts: [
+        acc("member", true, true), acc("authority", false, true), acc("config"), acc("pool", true),
+        acc("party", true), acc("membership", true), acc("system_program"), acc("character"),
+      ],
+      args: [{ name: "party_id", type: "u64" }],
+    },
+    {
+      name: "join_party",
+      accounts: [
+        acc("member", true, true), acc("authority", false, true), acc("config"), acc("pool", true),
+        acc("party", true), acc("membership", true), acc("system_program"), acc("character"),
+      ],
+      args: [],
+    },
+    {
+      name: "post_clear",
+      accounts: [acc("authority", false, true), acc("config"), acc("pool", true), acc("party", true)],
+      args: [{ name: "clear", type: { defined: "ClearParams" } }],
+    },
+    {
+      name: "pay_out",
+      // CR-006, the way out: the authority as before, or anyone a week after a refunded pool's close.
+      accounts: [acc(f.treasury ? "signer" : "authority", false, true), acc("config"), acc("pool", true), acc("party", true), acc("member", true)],
+      args: [{ name: "amount", type: "u64" }],
+    },
+    {
+      name: "close_pool",
+      // CR-006: the rake goes to Config.treasury.
+      accounts: [acc("authority", true, true), acc("config"), acc("pool", true), ...(f.treasury ? [acc("treasury", true)] : [])],
+      args: [
+        { name: "results_hash", type: { array: ["u8", 32] } },
+        { name: "seed", type: { array: ["u8", 32] } },
+        { name: "refund", type: "bool" },
+      ],
+    },
+    {
+      name: "roll_character",
+      accounts: f.coreAsset
+        ? // CR-008: Core creates the asset (signed by the asset PDA), frozen to the owner.
+          [acc("owner", true, true), acc("config"), acc("wallet_record", true), acc("asset", true), acc("character", true), acc("core_program"), acc("system_program")]
+        : // Without the core-asset feature the asset is read-only: nothing is created there.
+          [acc("owner", true, true), acc("config"), acc("wallet_record", true), acc("asset"), acc("character", true), acc("system_program")],
+      args: [],
+    },
+    {
+      name: "reveal_character",
+      // The payer is the fee payer, writable as the transaction's first key; the program does not mark it mut.
+      accounts: [acc("payer", false, true), acc("character", true), acc("slot_hashes")],
+      args: [],
+    },
+    {
+      name: "recommit_character",
+      accounts: [acc("authority", false, true), acc("config"), acc("character", true), acc("slot_hashes")],
+      args: [],
+    },
+    {
+      name: "choose_class",
+      accounts: f.coreAsset
+        ? // CR-008: the owner pays the longer name's rent; Core's UpdateV1 renames the asset.
+          [acc("owner", true, true), acc("character", true), acc("config"), acc("asset", true), acc("core_program"), acc("system_program")]
+        : // CR-003: the config holds the class gate (max_class).
+          [acc("owner", false, true), acc("character", true), ...(f.classGate ? [acc("config")] : [])],
+      args: [
+        { name: "class", type: "u8" },
+        { name: "name", type: { array: ["u8", 24] } },
+        { name: "look", type: "u8" },
+      ],
+    },
+    {
+      name: "train",
+      accounts: [acc("owner", false, true), acc("character", true)],
+      args: [{ name: "spend", type: { vec: { defined: "TrainPoint" } } }],
+    },
+    {
+      name: "begin_descent",
+      accounts: [
+        acc("authority", false, true), acc("config"), acc("character", true),
+        acc("pool", false, false, true), acc("party", false, false, true), acc("membership", false, false, true),
+      ],
+      args: [{ name: "descent_id", type: "u64" }],
+    },
+    {
+      name: "record_descent",
+      accounts: [
+        acc("authority", false, true), acc("config"), acc("character", true), acc("wallet_record", true),
+        acc("membership", true, false, true),
+        // CR-009 (T-037): the holder, its purse that pays each mint, the items collection, Core;
+        // then one writable remaining account per item, at its itemAddress.
+        ...(f.coreAsset ? [acc("owner"), acc("purse", true), acc("items", true), acc("core_program"), acc("system_program")] : []),
+      ],
+      args: [{ name: "record", type: { defined: "DescentRecord" } }],
+    },
+    {
+      name: "abandon_descent",
+      accounts: [acc("signer", false, true), acc("config"), acc("character", true)],
+      args: [],
+    },
+  ];
+  if (f.coreAsset) {
+    defs.push({
+      name: "create_item_collection",
+      // CR-009: once per deploy, the collection every item asset goes into (update authority Config).
+      accounts: [acc("authority", true, true), acc("config"), acc("items", true), acc("core_program"), acc("system_program")],
+      args: [],
+    });
+  }
+  if (f.classGate) {
+    defs.push({
+      name: "set_max_class",
+      // CR-003: the authority opens classes up to MAX_CLASS with no upgrade (3 in M1, 5 in M2).
+      accounts: [acc("authority", false, true), acc("config", true)],
+      args: [{ name: "max_class", type: "u8" }],
+    });
+  }
+  return Object.fromEntries(defs.map((d) => [d.name, d]));
+}
+
+/** The instructions of the build the committed IDL describes. */
+export const INSTRUCTIONS: Record<string, InstructionDef> = instructionsFor(IDL_FEATURES);
+
+/** Builds one instruction from its declaration, the named accounts and the named arguments (nested structs as `features` lays them out). */
+export function buildInstruction(programId: PublicKey, def: InstructionDef, accounts: Record<string, PublicKey | undefined>, args: Decoded = {}, features: ProgramFeatures = IDL_FEATURES): TransactionInstruction {
+  const keys = def.accounts.map((a) => {
+    const key = accounts[a.name];
+    if (!key && !a.optional) throw new Error(`${def.name}: the account ${a.name} is missing`);
+    // An absent optional account is passed as the program id, read-only (Anchor's convention).
+    if (!key) return { pubkey: programId, isWritable: false, isSigner: false };
+    return { pubkey: key, isWritable: a.writable, isSigner: a.signer };
+  });
+  const data = Buffer.concat([instructionDiscriminator(def.name), encodeFields(def.args, args, typesFor(features))]);
+  return new TransactionInstruction({ programId, keys, data });
+}
+
+/** Finds the declaration an instruction's data belongs to (in the given build) and decodes its arguments. */
+export function decodeInstruction(data: Buffer, features: ProgramFeatures = IDL_FEATURES): { def: InstructionDef; args: Decoded } | undefined {
+  const disc = data.subarray(0, 8);
+  for (const def of Object.values(instructionsFor(features))) {
+    if (instructionDiscriminator(def.name).equals(disc)) {
+      const { value, end } = decodeFields(def.args, data, 8, typesFor(features));
+      if (end !== data.length) throw new Error(`${def.name}: ${data.length - end} trailing bytes`);
+      return { def, args: value };
+    }
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------- the builders the server uses
+
+const system = SystemProgram.programId;
+const core = new PublicKey(CORE_PROGRAM_ID);
+
+export function rollCharacterIx(programId: PublicKey, owner: PublicKey, index: number, features: ProgramFeatures = IDL_FEATURES): { ix: TransactionInstruction; asset: PublicKey } {
+  const asset = assetAddress(programId, owner, index);
+  const ix = buildInstruction(programId, instructionsFor(features).roll_character, {
+    owner,
+    config: configAddress(programId),
+    wallet_record: walletRecordAddress(programId, owner),
+    asset,
+    character: characterAddress(programId, asset),
+    core_program: core,
+    system_program: system,
+  });
+  return { ix, asset };
+}
+
+export function revealCharacterIx(programId: PublicKey, payer: PublicKey, asset: PublicKey): TransactionInstruction {
+  return buildInstruction(programId, INSTRUCTIONS.reveal_character, {
+    payer,
+    character: characterAddress(programId, asset),
+    slot_hashes: SYSVAR_SLOT_HASHES_PUBKEY,
+  });
+}
+
+export function recommitCharacterIx(programId: PublicKey, authority: PublicKey, asset: PublicKey): TransactionInstruction {
+  return buildInstruction(programId, INSTRUCTIONS.recommit_character, {
+    authority,
+    config: configAddress(programId),
+    character: characterAddress(programId, asset),
+    slot_hashes: SYSVAR_SLOT_HASHES_PUBKEY,
+  });
+}
+
+export function chooseClassIx(programId: PublicKey, owner: PublicKey, asset: PublicKey, classNumber: number, name: Buffer, look: number, features: ProgramFeatures = IDL_FEATURES): TransactionInstruction {
+  return buildInstruction(
+    programId,
+    instructionsFor(features).choose_class,
+    { owner, character: characterAddress(programId, asset), config: configAddress(programId), asset, core_program: core, system_program: system },
+    { class: classNumber, name, look },
+  );
+}
+
+/** `set_max_class` (CR-003): choose_class takes classes 1 to `maxClass` from now on (3 to 5). */
+export function setMaxClassIx(programId: PublicKey, authority: PublicKey, maxClass: number): TransactionInstruction {
+  return buildInstruction(programId, instructionsFor({ ...IDL_FEATURES, classGate: true }).set_max_class, { authority, config: configAddress(programId) }, { max_class: maxClass });
+}
+
+export function trainIx(programId: PublicKey, owner: PublicKey, asset: PublicKey, spend: { stat: number; points: number }[]): TransactionInstruction {
+  return buildInstruction(programId, INSTRUCTIONS.train, { owner, character: characterAddress(programId, asset) }, { spend });
+}
+
+export function beginDescentIx(
+  programId: PublicKey,
+  authority: PublicKey,
+  asset: PublicKey,
+  descentId: bigint,
+  attempt?: { pool: PublicKey; party: PublicKey; membership: PublicKey },
+): TransactionInstruction {
+  return buildInstruction(
+    programId,
+    INSTRUCTIONS.begin_descent,
+    { authority, config: configAddress(programId), character: characterAddress(programId, asset), ...attempt },
+    { descent_id: descentId },
+  );
+}
+
+/**
+ * `record_descent`. In the core-asset build it also names the holder, its purse, the items
+ * collection and Core, and each item of `record.items` follows as a writable account at its
+ * address (CR-009): `descents` is the character's count before this record.
+ */
+export function recordDescentIx(
+  programId: PublicKey,
+  authority: PublicKey,
+  asset: PublicKey,
+  owner: PublicKey,
+  record: Decoded,
+  membership?: PublicKey,
+  features: ProgramFeatures = IDL_FEATURES,
+  descents = 0,
+): TransactionInstruction {
+  const ix = buildInstruction(
+    programId,
+    instructionsFor(features).record_descent,
+    {
+      authority, config: configAddress(programId), character: characterAddress(programId, asset), wallet_record: walletRecordAddress(programId, owner), membership,
+      owner, purse: purseAddress(programId, owner), items: itemsCollectionAddress(programId), core_program: core, system_program: system,
+    },
+    { record },
+  );
+  if (features.coreAsset) {
+    (record.items as unknown[]).forEach((_, place) => ix.keys.push({ pubkey: itemAddress(programId, asset, descents + 1, place), isWritable: true, isSigner: false }));
+  }
+  return ix;
+}
+
+/** `create_item_collection` (CR-009, core-asset build): the items collection, once per deploy. */
+export function createItemCollectionIx(programId: PublicKey, authority: PublicKey): TransactionInstruction {
+  return buildInstruction(programId, instructionsFor(ALL_FEATURES).create_item_collection, {
+    authority, config: configAddress(programId), items: itemsCollectionAddress(programId), core_program: core, system_program: system,
+  });
+}
+
+export function abandonDescentIx(programId: PublicKey, signer: PublicKey, asset: PublicKey): TransactionInstruction {
+  return buildInstruction(programId, INSTRUCTIONS.abandon_descent, { signer, config: configAddress(programId), character: characterAddress(programId, asset) });
+}
+
+/** `initialize`; a build with the treasury (CR-006) also names the key that receives the rake. */
+export function initializeIx(programId: PublicKey, payer: PublicKey, authority: PublicKey, treasury?: PublicKey, features: ProgramFeatures = IDL_FEATURES): TransactionInstruction {
+  if (features.treasury && !treasury) throw new Error("initialize: this build names a treasury");
+  return buildInstruction(programId, instructionsFor(features).initialize, { payer, config: configAddress(programId), system_program: system }, { authority, treasury }, features);
+}
+
+/** `create_pool`; with the treasury build (CR-006) `params` carries `sim_version` and the id must be above Config.last_pool_id. */
+export function createPoolIx(programId: PublicKey, authority: PublicKey, poolId: bigint, params: Decoded, features: ProgramFeatures = IDL_FEATURES): TransactionInstruction {
+  return buildInstruction(
+    programId,
+    instructionsFor(features).create_pool,
+    { authority, config: configAddress(programId), pool: poolAddress(programId, poolId), system_program: system },
+    { pool_id: poolId, params },
+    features,
+  );
+}
+
+/** `enter_party` (a new party, slot 0) or `join_party` (a later slot), with the member's character. */
+export function entryIx(programId: PublicKey, kind: "enter" | "join", authority: PublicKey, poolId: bigint, partyId: bigint, member: PublicKey, asset: PublicKey): TransactionInstruction {
+  const pool = poolAddress(programId, poolId);
+  const accounts = {
+    member,
+    authority,
+    config: configAddress(programId),
+    pool,
+    party: partyAddress(programId, pool, partyId),
+    membership: memberAddress(programId, pool, member),
+    character: characterAddress(programId, asset),
+    system_program: system,
+  };
+  return kind === "enter"
+    ? buildInstruction(programId, INSTRUCTIONS.enter_party, accounts, { party_id: partyId })
+    : buildInstruction(programId, INSTRUCTIONS.join_party, accounts);
+}
+
+export function postClearIx(programId: PublicKey, authority: PublicKey, poolId: bigint, partyId: bigint, clear: Decoded): TransactionInstruction {
+  const pool = poolAddress(programId, poolId);
+  return buildInstruction(
+    programId,
+    INSTRUCTIONS.post_clear,
+    { authority, config: configAddress(programId), pool, party: partyAddress(programId, pool, partyId) },
+    { clear },
+  );
+}
+
+/**
+ * `pay_out` of one member. The signer is the authority; with the treasury build (CR-006) it may
+ * be anyone at all from a week after the close of a pool that paid no prize (the way out), and
+ * then the amount must be the member's exact stake: see wayOutIx.
+ */
+export function payOutIx(programId: PublicKey, signer: PublicKey, poolId: bigint, partyId: bigint, member: PublicKey, amount: bigint, features: ProgramFeatures = IDL_FEATURES): TransactionInstruction {
+  const pool = poolAddress(programId, poolId);
+  return buildInstruction(
+    programId,
+    instructionsFor(features).pay_out,
+    { authority: signer, signer, config: configAddress(programId), pool, party: partyAddress(programId, pool, partyId), member },
+    { amount },
+  );
+}
+
+/**
+ * The way out (CR-006): a member (or anyone) gets a stake back from a pool the authority left
+ * unpaid, once `closes_ts + WAY_OUT_SECONDS` has passed and while no prize has been paid. Its
+ * first use makes the pool a refund for good.
+ */
+export function wayOutIx(programId: PublicKey, signer: PublicKey, poolId: bigint, partyId: bigint, member: PublicKey, entryLamports: bigint): TransactionInstruction {
+  return payOutIx(programId, signer, poolId, partyId, member, entryLamports, { ...IDL_FEATURES, treasury: true });
+}
+
+/** `close_pool`; with the treasury build (CR-006) the rake goes to `treasury`, which must be Config.treasury. */
+export function closePoolIx(programId: PublicKey, authority: PublicKey, poolId: bigint, resultsHash: Buffer, seed: Buffer, refund: boolean, treasury?: PublicKey, features: ProgramFeatures = IDL_FEATURES): TransactionInstruction {
+  if (features.treasury && !treasury) throw new Error("close_pool: this build pays the rake to Config.treasury");
+  return buildInstruction(
+    programId,
+    instructionsFor(features).close_pool,
+    { authority, config: configAddress(programId), pool: poolAddress(programId, poolId), treasury },
+    { results_hash: resultsHash, seed, refund },
+  );
+}

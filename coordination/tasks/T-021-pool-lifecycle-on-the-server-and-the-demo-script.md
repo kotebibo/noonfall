@@ -2,9 +2,9 @@
 id: T-021
 title: "Demo scripts: a stock of level-2 bot characters, funding, rival parties and reset"
 lane: chain
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "Konstantine+claude (loan for Nutsa)"
+claimed: 2026-11-28 01:08 UTC
 touches: [server/scripts/]
 depends: [T-018, T-041, T-028]
 ---
@@ -20,3 +20,5 @@ Meets C5 and C6. demo-bots.ts keeps at least 12 living level-2 bot characters (f
 ## Notes
 
 - 2026-11-27 19:21 UTC: Rewritten by the lead for the change order of 2026-11-27 (SPEC cut; levelling and setup are the core; characters on chain from the roll; contracts C1, C3 to C8 amended and C9 to C11 added). Old title: Pool lifecycle on the server and the demo script with rival parties. Bots now need characters that earned level 2; the lifecycle half went to T-018.
+- 2026-11-28 02:21 UTC: Konstantine+claude (loan for Nutsa), chain/T-021-demo-scripts, PR into chain/T-035-server-hooks. server/scripts/demo-fund.ts, demo-bots.ts, demo-parties.ts, demo-reset.ts and the shared server/scripts/demo/ (stock, world, flow, godot, cli). They run the server in-process on --fake (kept in <dir>/fake-chain.json) or --url <local validator> --authority <keypair>, and net's bot_client.gd plays every slot (the first with --create). On the fake, for real: demo-bots took three fresh characters through a full verified Lantern Caves run to level 2. demo-parties seated and staked one party of three, played the Rimehollow (a wipe at tick 12,373, verified and written) and refunded and closed the pool (paid + rake = stakes). The DoD's four-party pool with a clear needs nine ready bots and a pilot that beats Hoarfang, and that has not been run. Not run on a validator: none may run on this PC now. Also on the branch: the server builders for chain/m1-program-finish (class gate, T-022, T-036, T-037 accounts). Tests: server/test/chain/demo.test.ts (8) and builds.test.ts (6).
+- 2026-11-28 03:00 UTC: Konstantine+claude (integration for Nutsa): scripts on main with PR #27 (c13796f, via PR #35); server 284/284 on main. Stays in review: the DoD's four-party pool with a clear has not been run (it needs nine ready bots and a pilot that beats Hoarfang), and nothing has run on a validator.

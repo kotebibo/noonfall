@@ -28,24 +28,39 @@
         "monsters": [
           "goblin",
           "goblin_slinger"
+        ],
+        "traps": [
+          "goblin_snare"
         ]
       },
       "east": {
         "family": "beasts",
         "monsters": [
           "razorhound"
+        ],
+        "traps": [
+          "spike_plate",
+          "alarm"
         ]
       },
       "south": {
         "family": "fey",
         "monsters": [
           "burrow_gnome"
+        ],
+        "traps": [
+          "spike_plate",
+          "dart_wall"
         ]
       },
       "west": {
         "family": "undead",
         "monsters": [
           "ghoul"
+        ],
+        "traps": [
+          "curse_rune",
+          "spike_plate"
         ]
       }
     },
@@ -73,6 +88,9 @@
       "after": 3600,
       "clear": 480,
       "every": 150
-    }
+    },
+    "edge_traps": [
+      "pitfall"
+    ]
   }
 }

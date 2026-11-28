@@ -534,6 +534,8 @@ static func _begin_windup(sim: Sim, m: Monster) -> void:
 static func _active_tick(sim: Sim, m: Monster) -> void:
 	m.state_ticks += 1
 	var atk := m.attack()
+	if m.state_ticks == 1:
+		sim.emit({"type": "strike", "monster": m.id, "attack": String(atk.get("id", "")), "x": m.lock_x >> 16, "y": m.lock_y >> 16, "aim": m.aim})
 	var shape := String(atk.get("shape", "cone"))
 	if shape == "projectile":
 		if m.state_ticks == 1:

@@ -1,0 +1,104 @@
+{
+  "hypothermia": {
+    "number": 1,
+    "name": "Hypothermia",
+    "counter": "cold",
+    "max": 1200,
+    "gain": 2,
+    "gain_every": 1,
+    "loss": 6,
+    "loss_every": 1,
+    "shelter": "lit_brazier",
+    "shelter_px": 64,
+    "stages": [
+      {
+        "name": "warm",
+        "from": 0,
+        "speed": 100,
+        "recovery": 0,
+        "cold_taken": 100,
+        "dodge": 25
+      },
+      {
+        "name": "shivering",
+        "from": 300,
+        "speed": 90,
+        "recovery": 0,
+        "cold_taken": 100,
+        "dodge": 25
+      },
+      {
+        "name": "stiff",
+        "from": 600,
+        "speed": 80,
+        "recovery": 2,
+        "cold_taken": 125,
+        "dodge": 25
+      },
+      {
+        "name": "frostbitten",
+        "from": 900,
+        "speed": 70,
+        "recovery": 4,
+        "cold_taken": 150,
+        "dodge": 35
+      },
+      {
+        "name": "frozen",
+        "from": 1200,
+        "speed": 70,
+        "recovery": 4,
+        "cold_taken": 150,
+        "dodge": 35,
+        "fixed": 3,
+        "every": 30
+      }
+    ]
+  },
+  "heat": {
+    "number": 2,
+    "name": "Heat",
+    "max": 10,
+    "gain": 1,
+    "gain_every": 120,
+    "loss": 1,
+    "loss_every": 30,
+    "exposure": "open",
+    "shelter": "shade",
+    "per_stack": {
+      "stamina_pct": -2,
+      "fire_taken_pct": 5
+    },
+    "at_max": {
+      "stamina_pct": -20,
+      "fire_taken_pct": 50
+    }
+  },
+  "blight": {
+    "number": 3,
+    "name": "Blight",
+    "max": 10,
+    "gain": 1,
+    "gain_every": 60,
+    "loss": 1,
+    "loss_every": 90,
+    "exposure": "corrupted",
+    "per_stack": {
+      "healing_pct": -3
+    },
+    "at_max": {
+      "healing_pct": -30,
+      "curse": 1,
+      "drop_to": 5
+    }
+  },
+  "gloom": {
+    "number": 4,
+    "name": "Gloom",
+    "max": 0,
+    "exposure": "gloom_zone",
+    "light_pct": 50,
+    "torch_px": 48,
+    "dark_px": 16
+  }
+}
