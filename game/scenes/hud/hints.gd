@@ -9,6 +9,8 @@ extends Control
 ## Presentation only: it reads the Sim's views and the tick's events and never writes to the Sim.
 
 const PATH := "user://hints.cfg"
+## Where shown hints are kept (a check points it elsewhere and sets `loaded` false to read it again).
+static var path: String = PATH
 const HOLD_S := 7.0              # how long a hint stays when its action is never used
 const LEAST_S := 2.0             # a hint stays at least this long, even when its action comes at once
 const GAP_S := 0.6               # a pause between two hints
@@ -19,7 +21,7 @@ const STALE_MS := 12000          # a hint that waited longer than this has misse
 static var shown_log: Array[Dictionary] = []
 static var _enabled: bool = true
 static var _seen: Dictionary = {}
-static var _loaded: bool = false
+static var loaded: bool = false
 
 var _queue: Array[Dictionary] = []      # {id, keys, text, done}
 var _current: Dictionary = {}
@@ -35,11 +37,11 @@ var _t_start: int = 0                    # the first tick watched, for "after a 
 # ---------------------------------------------------------------- what is kept between sessions
 
 static func _load() -> void:
-	if _loaded:
+	if loaded:
 		return
-	_loaded = true
+	loaded = true
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
+	if cfg.load(path) != OK:
 		return
 	_enabled = bool(cfg.get_value("hints", "enabled", true))
 	for id: String in (cfg.get_section_keys("seen") if cfg.has_section("seen") else PackedStringArray()):
@@ -51,7 +53,7 @@ static func _save() -> void:
 	cfg.set_value("hints", "enabled", _enabled)
 	for id: String in _seen:
 		cfg.set_value("seen", id, true)
-	cfg.save(PATH)
+	cfg.save(path)
 
 
 static func enabled() -> bool:

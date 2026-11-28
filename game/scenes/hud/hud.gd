@@ -92,6 +92,7 @@ var _world: WorldView = null
 var _minimap: Minimap = null
 var _hints: Hints
 var _feedback: Feedback
+var _plates: Array[Panel] = []           # dark backings under the vitals and the hotbar: readable on snow
 var _pending: Array[Dictionary] = []     # presses waiting for their answer: {action, tick, page}
 var _keys_version: int = -1
 var _tick: int = 0
@@ -132,6 +133,12 @@ func _ready() -> void:
 	add_child(_root)
 	_feedback = Feedback.new()
 	_root.add_child(_feedback)
+	for k in 2:
+		var plate := Panel.new()
+		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		plate.add_theme_stylebox_override("panel", UiKit.flat(Color(UiKit.INK, 0.55), Color(0, 0, 0, 0), 0, 0))
+		_root.add_child(plate)
+		_plates.append(plate)
 	_build_party()
 	_build_vitals()
 	_build_hotbar()
@@ -408,6 +415,13 @@ func _layout() -> void:
 	var bar_end := x0 + _slots.size() * (HotbarSlot.SIZE + 2) + 6 + HotbarSlot.SIZE + 8
 	for b in _items.size():
 		_items[b].position = Vector2(bar_end + b * (HotbarSlot.SIZE + 2), h - 52)
+	# The backings: the vitals at the left, the hotbar, items and XP in the middle.
+	_plates[0].position = Vector2(4, h - 66)
+	_plates[0].size = Vector2(176, 62)
+	var mid_left := minf(x0, floorf(w / 2.0 - 75)) - 4.0
+	var mid_right := maxf(bar_end + _items.size() * (HotbarSlot.SIZE + 2), floorf(w / 2.0 + 80) + 64.0) + 2.0
+	_plates[1].position = Vector2(mid_left, h - 54)
+	_plates[1].size = Vector2(mid_right - mid_left, 52)
 	_toasts.position = Vector2(floorf(w / 2.0 - 70), 46)
 	_toasts.size = Vector2(140, 0)
 	_flags.position = Vector2(floorf(w / 2.0 - 100), h - 70)
@@ -478,8 +492,10 @@ func _show_local(sim: Sim, d: Delver) -> void:
 	_stamina.modulate = Color(1.0, beat, beat) if d.winded else Color.WHITE
 	_soul.set_value(d.soul, d.max_soul)
 	_hp_text.text = "%d/%d" % [d.hp, d.max_hp]
-	_stamina_text.text = "%d/%d" % [d.stamina(), d.max_stamina] + ("  WINDED" if d.winded else "")
-	_stamina_text.add_theme_color_override("font_color", UiKit.SIGNAL if d.winded else UiKit.ICE)
+	# Short of a roll's stamina before winded: said in lantern, so the empty roll is no surprise.
+	var short := not d.winded and d.stamina() < sim.dodge_cost(d)
+	_stamina_text.text = "%d/%d" % [d.stamina(), d.max_stamina] + ("  WINDED" if d.winded else ("  NO ROLL" if short else ""))
+	_stamina_text.add_theme_color_override("font_color", UiKit.SIGNAL if d.winded else (UiKit.LANTERN if short else UiKit.ICE))
 	_soul_text.text = "SOUL %d/%d" % [d.soul, d.max_soul]
 	# XP towards the next level
 	var lvl := d.level

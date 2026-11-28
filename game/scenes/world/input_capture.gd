@@ -58,8 +58,9 @@ const MOUSE_NAMES := {
 	MOUSE_BUTTON_LEFT: "LEFT CLICK", MOUSE_BUTTON_RIGHT: "RIGHT CLICK", MOUSE_BUTTON_MIDDLE: "MIDDLE CLICK",
 }
 
-## Where rebound keys and buttons are kept between sessions.
+## Where rebound keys and buttons are kept between sessions (a check points it elsewhere).
 const CONTROLS_PATH := "user://controls.cfg"
+static var controls_path: String = CONTROLS_PATH
 ## The actions a player may rebind, in the order the Controls page lists them, with their names.
 const REBINDABLE: Array = [
 	["move_up", "Move up"], ["move_left", "Move left"], ["move_down", "Move down"], ["move_right", "Move right"],
@@ -190,12 +191,12 @@ static func save_bindings() -> void:
 			elif ev is InputEventMouseButton:
 				list.append("mouse:%d" % int((ev as InputEventMouseButton).button_index))
 		cfg.set_value("bindings", action, list)
-	cfg.save(CONTROLS_PATH)
+	cfg.save(controls_path)
 
 
 static func _load_saved() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(CONTROLS_PATH) != OK or not cfg.has_section("bindings"):
+	if cfg.load(controls_path) != OK or not cfg.has_section("bindings"):
 		return
 	for action: String in cfg.get_section_keys("bindings"):
 		if not BINDINGS.has(action):

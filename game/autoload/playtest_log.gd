@@ -1,5 +1,5 @@
 extends Node
-## The playtest log (T-112): with --playtest on the command line, one JSON file per session in
+## The playtest log (T-138): with --playtest on the command line, one JSON file per session in
 ## user://playtest/ (on Windows %APPDATA%\Godot\app_userdata\Noonfall\playtest\) with what a
 ## designer wants to know after someone plays: how long each control took to be first used, every
 ## death with its cause and tick, how long each zone of the floor took, the hints shown, the keys
