@@ -6,7 +6,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { transaction, type Database } from "../db/db.ts";
 import type { Sheet } from "../net/sheets.ts";
-import type { SheetItem } from "./audit.ts";
+import { audit, type SheetItem } from "./audit.ts";
+import { data } from "./catalog.ts";
 import { CityError, refuse } from "./errors.ts";
 import { cityHooks, type CityCharacter } from "./hooks.ts";
 import { actor, replayed, reply, replyError, remember, type ActOptions, type Actor } from "./http.ts";
@@ -241,6 +242,21 @@ export class City {
     }
   }
 
+  pieceView(r: Parameters<typeof rowView>[0]): Record<string, unknown> {
+    const v = rowView(r);
+    return {
+      id: v.id,
+      ...(v.pattern ? { pattern: v.pattern } : {}),
+      tier: v.tier,
+      wear: v.wear,
+      durability: v.durability,
+      repairs: v.repairs,
+      ...(r.asset ? { state: v.state } : {}),
+      heirloom: v.heirloom,
+      appraised: v.appraised,
+    };
+  }
+
   /** The city state of C15 (`GET /api/characters/:asset/city`). */
   stateOf(asset: string): Record<string, unknown> {
     const row = this.store.get(asset);
@@ -251,18 +267,7 @@ export class City {
       if (!key || pieces[key]) return;
       const r = this.registry.get(key);
       if (!r) return;
-      const v = rowView(r);
-      pieces[key] = {
-        id: v.id,
-        ...(v.pattern ? { pattern: v.pattern } : {}),
-        tier: v.tier,
-        wear: v.wear,
-        durability: v.durability,
-        repairs: v.repairs,
-        ...(r.asset ? { state: v.state } : {}),
-        heirloom: v.heirloom,
-        appraised: v.appraised,
-      };
+      pieces[key] = this.pieceView(r);
     };
     for (const w of Object.values(row.worn)) note("id" in w ? undefined : "ref" in w ? w.ref : w.asset);
     for (const h of [...row.pack, ...row.vault]) note(keyOf(h));
@@ -271,6 +276,7 @@ export class City {
       balance,
       earned,
       marked,
+      bound: row.bound,
       worn: row.worn,
       pack: row.pack,
       buttons: row.buttons,
@@ -284,6 +290,7 @@ export class City {
       board: modified(priceAt("board", this.bell()), row.race, "board"),
     };
     for (const part of this.#parts) Object.assign(state, part(row));
+    for (const find of state.finds as { item: string }[]) note(find.item);
     return state;
   }
 
@@ -291,7 +298,18 @@ export class City {
   async loadoutOf(asset: string, options: { pool?: string | number } = {}): Promise<{ items: SheetItem[]; assets: string[] }> {
     const row = await this.row(asset);
     if (!row) throw refuse.unknown("no such character");
-    return sheetItems(row, this.registry, options);
+    const loadout = sheetItems(row, this.registry, options);
+    if (options.pool !== undefined) {
+      const rifts = data("rifts");
+      const rift = typeof options.pool === "number"
+        ? Object.values(rifts).find((entry) => entry.number === options.pool)
+        : rifts[options.pool];
+      if (rift && typeof rift.band === "number" && rift.band > 0) {
+        const code = audit(loadout.items, rift.band);
+        if (code) throw refuse.audit(code);
+      }
+    }
+    return loadout;
   }
 
   /**

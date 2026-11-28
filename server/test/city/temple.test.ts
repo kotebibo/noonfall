@@ -120,3 +120,19 @@ test("the Tether: 1,500 split equally among a Bell room's members, the room then
   assert.equal((await post(t, `/api/rooms/${solo.body.code}/tether`, {}, "alone")).body.error, "not_sold");
   assert.equal((await post(t, "/api/rooms/ZZZZ/tether", {}, "lead")).body.error, "unknown");
 });
+
+
+test("deletion without its chain hook is unavailable and leaves the balance untouched", async () => {
+  t.characters.set("no-hook", character("no-hook", "w-no-hook", { essences }));
+  fund("no-hook", 60_000);
+  const hook = t.hooks.deleteEssence;
+  delete t.hooks.deleteEssence;
+  try {
+    const before = t.app.ledger.balance("no-hook").balance;
+    const answer = await post(t, "/api/characters/no-hook/temple/delete", { slot: 0, name: "goblin essence" }, "w-no-hook");
+    assert.deepEqual([answer.status, answer.body.error], [503, "unavailable"]);
+    assert.equal(t.app.ledger.balance("no-hook").balance, before);
+  } finally {
+    t.hooks.deleteEssence = hook;
+  }
+});
