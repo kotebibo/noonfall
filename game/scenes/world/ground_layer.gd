@@ -26,12 +26,37 @@ func _draw() -> void:
 	_draw_zones(sim)
 	_draw_mouth(sim)
 	_draw_traps(sim)
+	_draw_bogs(sim)
+	_draw_shards(sim)
 	_draw_shadows(sim)
 	_draw_items(sim)
 	_draw_snares(sim)
 	if not telegraphs_above:
 		draw_telegraphs(self)
 	_draw_orb_shadows(sim)
+
+
+## The Sump's bog (Floor 2, Hazards): murky water over its tiles, slow to wade and half a roll.
+func _draw_bogs(sim: Sim) -> void:
+	for b: Array in sim.layout.get("bogs", []):
+		var r := Rect2(float(int(b[0]) * Grid.TILE), float(int(b[1]) * Grid.TILE), float(int(b[2]) * Grid.TILE), float(int(b[3]) * Grid.TILE))
+		draw_rect(r, Color(Pal.PINE, 0.55))
+		draw_rect(r, Color(Pal.GOBLIN, 0.5), false, 1.0)
+		var step := 11
+		for y in range(int(r.position.y) + 5, int(r.end.y) - 2, step):
+			for x in range(int(r.position.x) + 4 + (y / step % 2) * 5, int(r.end.x) - 2, step):
+				draw_rect(Rect2(x, y, 2, 1), Color(Pal.VENOM, 0.35))
+
+
+## The haul's noonshards lying where they fell (T-055), until a delver takes them.
+func _draw_shards(sim: Sim) -> void:
+	var tex := UiKit.tex("icons/noonshard")
+	if tex == null:
+		return
+	for sh in sim.shards:
+		var at := Vector2(Fx.to_float(sh.x), Fx.to_float(sh.y))
+		var bob := floorf(sin(view.clock * 3.0 + float(sh.id)) * 1.5)
+		draw_texture_rect(tex, Rect2(at + Vector2(-5, -10 + bob), Vector2(10, 10)), false)
 
 
 ## Every telegraph and its resolve flash on a canvas item: here, or above the dark mask on a dark

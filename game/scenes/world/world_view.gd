@@ -57,6 +57,7 @@ var tiles: TileLayer = null
 var ground: GroundLayer = null
 var actors: Node2D = null
 var fx: FxLayer = null
+var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107)
 var over: OverLayer = null
 var sound: SoundBoard = null
 
@@ -105,6 +106,9 @@ func _build() -> void:
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
 	add_child(actors)
+	dark = DarkLayer.new()
+	dark.view = self
+	add_child(dark)
 	fx = FxLayer.new()
 	fx.view = self
 	add_child(fx)
@@ -216,6 +220,7 @@ func _on_started(started_sim: Sim) -> void:
 	_actors.clear()
 	_props.clear()
 	fx.clear()
+	dark.clear()
 	ground.ghosts.clear()
 	over.toasts.clear()
 	_index(started_sim)
@@ -335,9 +340,19 @@ static func atlas_of(s: Sim) -> String:
 	if s.bell_descent():
 		var table := Content.table("floors")
 		for id: String in table:
-			if int((table[id] as Dictionary).get("number", 0)) == s.floor and SpriteBank.has("tiles/%s_atlas" % id):
-				return id
+			if int((table[id] as Dictionary).get("number", 0)) == s.floor:
+				if SpriteBank.has("tiles/%s_atlas" % id):
+					return id
+				# A floor drawn by its regions keeps a base atlas for its crossroads (T-107).
+				if FLOOR_BASE.has(id) and SpriteBank.has("tiles/%s_atlas" % String(FLOOR_BASE[id])):
+					return String(FLOOR_BASE[id])
 	return TileLayer.atlas_for(s.rift)
+
+
+## Floors with no atlas of their own: the base their crossroads is drawn in. The False Sky's
+## regions (the Kennel Wilds, the Barrowfields, the Shale Waste, the Sump) take their own atlases
+## by zone (floors.json zones' `region`), and its single crossroads stands among the star cairns.
+const FLOOR_BASE := {"false_sky": "star_cairns"}
 
 
 ## A generated floor's look for the tile layer (T-073), from Sim.layout: each floor cell's zone
@@ -380,8 +395,13 @@ static func floor_look(s: Sim, atlas: String) -> Dictionary:
 				dark[n] = true
 			queue.append(n)
 	var zone_atlas: Dictionary = {}
+	var zone_defs: Dictionary = Content.floor_by_number(s.floor).get("zones", {})
 	for cell: Vector2i in zone_of:
-		var name := "%s_%s" % [atlas, String(zone_of[cell])]
+		var zone := String(zone_of[cell])
+		var name := "%s_%s" % [atlas, zone]
+		var region := String((zone_defs.get(zone, {}) as Dictionary).get("region", ""))
+		if not region.is_empty() and SpriteBank.has("tiles/%s_atlas" % region):
+			name = region
 		zone_atlas[cell] = name if SpriteBank.has("tiles/%s_atlas" % name) else atlas
 	var props: Array[Dictionary] = []
 	var zones: Dictionary = layout["zones"]
@@ -772,11 +792,71 @@ func _event(e: Dictionary, s: Sim) -> void:
 			_play_row(type, latest_pos(slot))
 			absorbing.erase(slot)
 			fx.text(String(e.get("why", "")).replace("_", " "), latest_pos(slot) + Vector2(0, -30), Pal.IRON, clock)
+		"glint", "light", "hunger", "use", "use_refused", "rummage", "portal_ring", "descend", "shard", "shard_pickup":
+			_on_false_sky(type, e, s)
 	# A family's extra strip for an event that names a monster (T-074): art, not code.
 	if e.has("monster") and type in ActorSprite.EXTRA_EVENTS:
 		var a := actor(int(e["monster"]))
 		if a != null:
 			a.play_extra(type, clock)
+
+
+# ------------------------------------------------------------------ light, hunger and the False Sky (T-107)
+
+## Light and Hunger's events and the portal (C1 M3): a glint shows at its attacker above the dark
+## and sounds from its side; a torch or a flare flares up; a delver's hunger, its items and its
+## rummage get their words; the ring and the descent; the haul's shards on the ground.
+func _on_false_sky(type: String, e: Dictionary, s: Sim) -> void:
+	var slot := int(e.get("slot", -1))
+	match type:
+		"glint":
+			dark.add_glint(e)
+			var id := int(e.get("monster", -1))
+			_play_row(type, latest_pos(id) if monster(id) != null else Vector2(float(int(e.get("x", 0))), float(int(e.get("y", 0)))))
+		"light":
+			var at := Vector2(float(int(e.get("x", 0))), float(int(e.get("y", 0))))
+			_play_row(type, at)
+			match String(e.get("what", "")):
+				"torch_lit":
+					fx.text("torch lit", at + Vector2(0, -30), Pal.LANTERN, clock)
+				"torch_out":
+					fx.text("torch out", at + Vector2(0, -30), Pal.IRON, clock)
+				"flare":
+					fx.play("fx/landing_dust", {"at": at})
+					fx.text("flare", at + Vector2(0, -16), Pal.FLAME, clock)
+			moment.emit(type, e)
+		"hunger":
+			if slot >= 0:
+				var state := String(e.get("state", "fed"))
+				if state != "fed":
+					_play_row(type, latest_pos(slot))
+				fx.text(state, latest_pos(slot) + Vector2(0, -30), Pal.SIGNAL if state == "starving" else (Pal.FLAME if state == "hungry" else Pal.VENOM), clock)
+				moment.emit(type, e)
+		"use", "use_refused", "rummage":
+			if slot >= 0:
+				_play_row(type, latest_pos(slot))
+				var name := String(Content.item(String(e.get("item", ""))).get("name", String(e.get("item", "")))).to_lower()
+				var words := name
+				if type == "use_refused":
+					words = String(e.get("why", "")).replace("_", " ")
+				elif type == "rummage":
+					words = "%s on %d" % [name, int(e.get("button", 0))]
+				fx.text(words, latest_pos(slot) + Vector2(0, -30), Pal.IRON if type == "use_refused" else Pal.RIME, clock)
+				moment.emit(type, e)
+		"portal_ring":
+			_play_row(type, Vector2.ZERO)
+			moment.emit(type, e)
+		"descend":
+			_play_row(type, Vector2.ZERO)
+			# A new floor under the same simulation: its tiles, props, music and dark.
+			_on_started(s)
+			moment.emit(type, e)
+		"shard":
+			_play_row(type, Vector2(float(int(e.get("x", 0))), float(int(e.get("y", 0)))))
+		"shard_pickup":
+			if slot >= 0:
+				_play_row(type, latest_pos(slot))
+				fx.text("+%d" % int(e.get("share", e.get("value", 0))), latest_pos(slot) + Vector2(0, -30), Pal.LANTERN, clock)
 
 
 func _delver(s: Sim, slot: int) -> Delver:

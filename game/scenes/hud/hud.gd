@@ -55,6 +55,10 @@ var _rift_text: Label
 var _floor_name: String = ""
 var _cold: Control
 var _gear: Control                       # the 150-tick gear change channel (T-104)
+var _hunger: Control                     # satiety and its state (T-107)
+var _hunger_fill: HudBar
+var _hunger_text: Label
+var _items: Array[Control] = []          # ITEM_1 and ITEM_2: the button's stack, its count, the use bar
 var _gear_fill: HudBar
 var _gear_text: Label
 var _cold_fill: HudBar
@@ -110,6 +114,8 @@ func _ready() -> void:
 	_build_clock()
 	_build_cold()
 	_build_gear()
+	_build_hunger()
+	_build_items()
 	_toasts = VBoxContainer.new()
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -246,6 +252,90 @@ func _build_gear() -> void:
 	_gear.add_child(_gear_text)
 
 
+## Hunger (Light and Hunger): 1,000 satiety at every start, 1 less each second; Hungry at 250 or
+## less, Starving at 0. The bar sits under the soul bar's words.
+func _build_hunger() -> void:
+	_hunger = Control.new()
+	_hunger.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_hunger)
+	var icon := UiKit.icon("icons/ration", 10)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.size = Vector2(10, 10)
+	icon.position = Vector2(0, -1)
+	_hunger.add_child(icon)
+	_hunger_fill = HudBar.make("ui/hud_fill_xp", 56, 8)
+	_hunger_fill.position = Vector2(12, 0)
+	_hunger.add_child(_hunger_fill)
+	_hunger_text = UiKit.hud_label("FED", UiKit.VENOM)
+	_hunger_text.position = Vector2(71, 0)
+	_hunger.add_child(_hunger_text)
+
+
+## The two item buttons (C9 M3 `button`, T-080): the stack each holds with its count, the key,
+## and the draught's stagger or the ration's channel while it is used.
+func _build_items() -> void:
+	for b in 2:
+		var slot := Control.new()
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.custom_minimum_size = Vector2(HotbarSlot.SIZE, HotbarSlot.SIZE)
+		slot.size = slot.custom_minimum_size
+		var frame := Panel.new()
+		frame.add_theme_stylebox_override("panel", UiKit.nine("ui/hud_hotbar_slot"))
+		frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(frame)
+		var icon := TextureRect.new()
+		icon.name = "Icon"
+		icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		icon.position = Vector2(HotbarSlot.SIZE / 2.0 - 8.0, HotbarSlot.SIZE / 2.0 - 8.0)
+		icon.size = Vector2(16, 16)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(icon)
+		var key := UiKit.hud_label(str(b + 1), UiKit.ICE)
+		key.position = Vector2(2, 1)
+		slot.add_child(key)
+		var count := UiKit.hud_label("", UiKit.WHITE)
+		count.name = "Count"
+		count.position = Vector2(HotbarSlot.SIZE - 9, HotbarSlot.SIZE - 8)
+		slot.add_child(count)
+		var use := ColorRect.new()
+		use.name = "Use"
+		use.color = Color(UiKit.LANTERN, 0.8)
+		use.position = Vector2(2, HotbarSlot.SIZE - 3)
+		use.size = Vector2(0, 2)
+		use.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(use)
+		_root.add_child(slot)
+		_items.append(slot)
+
+
+func _show_items(d: Delver) -> void:
+	for b in 2:
+		var slot := _items[b]
+		var id := d.buttons[b] if b < d.buttons.size() else ""
+		var n := 0
+		for st: Dictionary in d.pack:
+			if String(st.get("id", "")) == id:
+				n += int(st.get("count", 0))
+		var icon := slot.get_node("Icon") as TextureRect
+		icon.texture = UiKit.tex(CityItems.icon_key({"id": id})) if not id.is_empty() else null
+		icon.modulate = Color(1, 1, 1, 1.0 if n > 0 else 0.35)
+		(slot.get_node("Count") as Label).text = str(n) if not id.is_empty() else ""
+		var use := slot.get_node("Use") as ColorRect
+		var busy := not d.using.is_empty() and d.using == id and d.use_ticks > 0
+		use.size = Vector2((HotbarSlot.SIZE - 4) * clampf(float(d.use_ticks) / 60.0, 0.0, 1.0) if busy else 0.0, 2)
+
+
+func _show_hunger(d: Delver) -> void:
+	_hunger_fill.set_value(d.satiety, Delver.SATIETY_MAX)
+	var words: Array[String] = ["FED", "HUNGRY", "STARVING"]
+	var colours: Array[Color] = [UiKit.VENOM, UiKit.FLAME, UiKit.SIGNAL]
+	var h := clampi(d.hunger, 0, 2)
+	_hunger_text.text = words[h]
+	_hunger_text.add_theme_color_override("font_color", colours[h])
+	_hunger.modulate.a = 1.0 if h == 0 else (0.6 + 0.4 * absf(sin(Time.get_ticks_msec() / 250.0)))
+
+
 func _layout() -> void:
 	var w := _root.size.x if _root.size.x > 0 else 640.0
 	var h := _root.size.y if _root.size.y > 0 else 360.0
@@ -271,6 +361,10 @@ func _layout() -> void:
 		_minimap.position = Vector2(floorf((w - box.x) / 2.0), floorf((h - box.y) / 2.0) - 10) if _minimap.big 				else Vector2(w - box.x - 5, 62)
 	_cold.position = Vector2(w - 92, h - 20)
 	_gear.position = Vector2(floorf(w / 2.0 - 50), h - 74)
+	_hunger.position = Vector2(8, h - 62)
+	var bar_end := x0 + _slots.size() * (HotbarSlot.SIZE + 2) + 6 + HotbarSlot.SIZE + 8
+	for b in _items.size():
+		_items[b].position = Vector2(bar_end + b * (HotbarSlot.SIZE + 2), h - 52)
 	_toasts.position = Vector2(floorf(w / 2.0 - 70), 46)
 	_toasts.size = Vector2(140, 0)
 	_flags.position = Vector2(floorf(w / 2.0 - 100), h - 70)
@@ -351,6 +445,8 @@ func _show_local(sim: Sim, d: Delver) -> void:
 	_show_hotbar(d)
 	_show_cold(sim, d)
 	_show_gear(d)
+	_show_hunger(d)
+	_show_items(d)
 
 
 func _show_hotbar(d: Delver) -> void:
@@ -553,6 +649,14 @@ func _piece_name(sim: Sim, slot: int, index: int) -> String:
 func _on_moment(sim: Sim, kind: String, e: Dictionary) -> void:
 	var local := driver.local_slot
 	match kind:
+		"portal_ring":
+			_show_banner("", "THE WHOLE PARTY HOLDS THE RING: %d S TO THE DESCENT" % ceili(int(e.get("ticks", 90)) / 30.0), 3.0, "THE PORTAL")
+		"descend":
+			var f := Content.floor_by_number(int(e.get("floor", sim.floor)))
+			_show_banner("", "FLOOR %d" % int(e.get("floor", sim.floor)) + ("  /  A FIRST OPENING: +XP" if (e.get("first", []) as Array).has(local) else ""), 4.0, String(f.get("name", "")).to_upper())
+		"hunger":
+			if int(e.get("slot", -1)) == local and String(e.get("state", "")) != "fed":
+				_toast("icons/ration", String(e.get("state", "")).to_upper() + (": EAT A RATION" if String(e.get("state", "")) == "hungry" else ": EAT NOW"), UiKit.SIGNAL if String(e.get("state", "")) == "starving" else UiKit.FLAME, 3.0)
 		"first_kill":
 			if int(e.get("slot", -1)) == local:
 				var monster_name := String(Content.monster(String(e.get("monster", ""))).get("name", "")).to_upper()
