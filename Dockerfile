@@ -21,6 +21,8 @@ COPY server/package.json server/
 RUN npm install -g pnpm@11.15.1 && pnpm install --prod --frozen-lockfile
 COPY game game
 COPY tools/build-web.sh tools/gzip_web.py tools/
+COPY tools/art/web_packs.py tools/art/
+COPY tools/art/manifests/fx.json tools/art/manifests/
 ARG REVISION
 RUN echo "$REVISION" | grep -Eq '^[0-9a-f]{40}$' \
     && sed -i "/^\[application\]/a config/version=\"$REVISION\"" game/project.godot \

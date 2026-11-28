@@ -14,4 +14,6 @@ if [ ! -f build/web/index.wasm ]; then
   exit 1
 fi
 PYTHON="$(command -v python3 || command -v python)"
+# The art packs and the music and ambience streams the Web preset leaves out (client lane).
+GODOT_BIN="$GODOT_BIN" "$PYTHON" tools/art/web_packs.py --export
 "$PYTHON" tools/gzip_web.py

@@ -20,5 +20,8 @@ if not exist "build\web\index.wasm" (
   echo build-web: the export wrote no index.wasm 1>&2
   exit /b 1
 )
+rem The art packs and the music and ambience streams the Web preset leaves out (client lane).
+python "%~dp0art\web_packs.py" --export
+if errorlevel 1 exit /b 1
 python "%~dp0gzip_web.py"
 exit /b %ERRORLEVEL%

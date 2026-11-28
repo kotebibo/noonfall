@@ -24,6 +24,7 @@ const MIME: Record<string, string> = {
   ".png": "image/png",
   ".ico": "image/x-icon",
   ".json": "application/json",
+  ".ogg": "audio/ogg",
 };
 /** Control messages and frames are tens of bytes; nothing a client sends comes near this. */
 const WS_MAX_PAYLOAD = 1024;
