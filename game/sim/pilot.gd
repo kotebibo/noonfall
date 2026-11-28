@@ -230,7 +230,14 @@ static func _choose_record(sim: Sim, slot: int, patience: int, lead: int = 0) ->
 			if ally.first_kills_run.size() < 3:
 				learned = false
 		if learned and orb == null:
-			return _retire(sim, d)
+			# Lessons learned: walk out of harm's way, unless something is already fighting one of
+			# the party and no one is near death (a Slinger's shots and poison
+			# reach the retreat and wear a delver down where it stands): then fight it together.
+			var attacker := _attacker(sim, d)
+			if attacker == null:
+				return _retire(sim, d)
+			target = attacker
+			m_d2 = Geo.dist2_px(d.x, d.y, target.x, target.y)
 	if scout != null and scout != d:
 		# Keep the party within first-kill credit range. Let the bow draw each pack.
 		var gap := Geo.dist2_px(d.x, d.y, scout.x, scout.y)
@@ -442,6 +449,29 @@ static func _retire(sim: Sim, d: Delver) -> PackedByteArray:
 		if enemy != null and Geo.dist2_px(d.x, d.y, enemy.x, enemy.y) < 96 * 96:
 			rec[2] = SimInput.DODGE
 	return rec
+
+
+## The awake monster fighting one of the party (aimed at a living delver within 200 px of it),
+## nearest to `d` first; null when there is none or anyone standing is under 20% health.
+static func _attacker(sim: Sim, d: Delver) -> Monster:
+	for ally in sim.delvers:
+		if ally.alive() and ally.hp * 100 < ally.max_hp * 20:
+			return null
+	var pick: Monster = null
+	var best := 0x7FFFFFFF
+	for m in sim.monsters:
+		if not m.alive() or m.target < 0 or not sim.delvers[m.target].alive():
+			continue
+		if m.state == Monster.ST_IDLE or m.state == Monster.ST_RETURN or m.state == Monster.ST_SEARCH:
+			continue
+		var prey := sim.delvers[m.target]
+		if Geo.dist2_px(prey.x, prey.y, m.x, m.y) > 200 * 200:
+			continue
+		var d2 := Geo.dist2_px(d.x, d.y, m.x, m.y)
+		if d2 < best:
+			best = d2
+			pick = m
+	return pick
 
 
 static func _cave_target(sim: Sim, d: Delver) -> Monster:
