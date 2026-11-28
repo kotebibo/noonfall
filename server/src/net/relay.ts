@@ -464,12 +464,13 @@ export class Relay {
         if (!run || !run.bellSeed || run.room.practice) break;
         if (message.kind === "chief") {
           // C4 M4, C13 M4: one chief roll per floor the party can reach; later claims are ignored.
+          // A floor without a war camp (floors.json `camp`, T-120) has no chief to roll for.
           const key = `chief:${message.floor}`;
-          if (!run.floors.includes(message.floor) || run.claimed.has(key)) break;
+          if (!run.floors.includes(message.floor) || run.claimed.has(key) || campRelics(message.floor) === undefined) break;
           run.claimed.add(key);
           const party = run.slots[0].player.character;
           run.pendingStamps.push(chiefRollStamp(run.bellSeed, message.floor, party));
-          if (campRelics(message.floor)?.length) {
+          if (campRelics(message.floor)!.length) {
             const pick = chiefPickStamp(run.bellSeed, message.floor, party, this.#campMask(message.floor));
             if (pick) run.pendingStamps.push(pick);
           }

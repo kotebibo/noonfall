@@ -145,7 +145,7 @@ test("at the verdict: a writless kill's trophies are seized rows, never actions;
     delvers,
     items: [
       { id: "grimlight", asset: null, from: -1, index: 0, holder: 0, taken: -1, seized: true },
-      { id: "lordstone_1", asset: null, from: -1, index: 1, holder: 1, taken: -1, seized: true },
+      { id: "lordstone", asset: null, from: -1, index: 1, holder: 1, taken: -1, seized: true },
     ],
     inputHash: "aa".repeat(32),
     lords: [{ lord: "morrowgrim", riseTick: 6000, killTick: 18_400, writ: false, tolls: 25 }],
@@ -154,7 +154,7 @@ test("at the verdict: a writless kill's trophies are seized rows, never actions;
   const rows = t.app.db.prepare("SELECT kind, id, state, number, character FROM registry WHERE key LIKE 'seized:run-poach:%' ORDER BY key").all();
   assert.deepEqual(rows.map((r) => ({ ...r })), [
     { kind: "regalia", id: "grimlight", state: "seized", number: 1, character: "ka" },
-    { kind: "lordstone", id: "lordstone_1", state: "seized", number: 1, character: "kb" },
+    { kind: "lordstone", id: "lordstone", state: "seized", number: 1, character: "kb" },
   ]);
   assert.ok(!t.app.ledger.entries("ka").some((e) => e.ref === "run-poach" && e.name !== "board"), "seized trophies never reach the ledger");
   await new Promise((done) => setTimeout(done, 20));
@@ -171,7 +171,7 @@ test("at the verdict: a writless kill's trophies are seized rows, never actions;
     delvers,
     items: [
       { id: "grimlight", asset: null, from: -1, index: 0, holder: 0, taken: -1, seized: false },
-      { id: "lordstone_1", asset: null, from: -1, index: 1, holder: 1, taken: -1, seized: false },
+      { id: "lordstone", asset: null, from: -1, index: 1, holder: 1, taken: -1, seized: false },
     ],
     inputHash: "bb".repeat(32),
     lords: [{ lord: "morrowgrim", riseTick: 6000, killTick: 18_400, writ: true, tolls: 25 }],

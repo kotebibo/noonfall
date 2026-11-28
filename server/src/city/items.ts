@@ -94,9 +94,16 @@ export function isAssetKind(e: { id: string; tier?: number }): boolean {
   return isEquipment(e.id) && (e.tier ?? 1) >= 2;
 }
 
-/** The floor a lordstone belongs to (items.json `floor`), and that floor's name. */
+/**
+ * The floor a lordstone belongs to, and that floor's name: items.json `floor`, else the floor of
+ * the lords.json lord whose `lordstone` names it (every M4 lord's stone is Floor 1's `lordstone`).
+ */
 function lordstoneFloor(id: string): { number: number; name: string } | undefined {
-  const floor = Number(entry(id)?.floor ?? 0);
+  let floor = Number(entry(id)?.floor ?? 0);
+  if (!floor) {
+    const lord = Object.values(dataTable("lords")).find((l) => (l.lordstone as { id?: unknown } | undefined)?.id === id);
+    floor = Number((lord?.lordstone as { floor?: unknown } | undefined)?.floor ?? lord?.floor ?? 0);
+  }
   if (!floor) return undefined;
   const f = Object.values(dataTable("floors")).find((x) => Number(x.number) === floor);
   return { number: floor, name: String(f?.name ?? `Floor ${floor}`) };
