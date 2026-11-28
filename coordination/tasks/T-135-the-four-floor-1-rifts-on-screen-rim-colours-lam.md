@@ -2,9 +2,9 @@
 id: T-135
 title: "The four Floor-1 rifts on screen: rim colours, lamps and oil, the lodestone's hum, the curse meter, fonts and rites, Grusk's thaw, and the Stele"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 23:02 UTC
 touches: [game/scenes/, game/assets/]
 depends: [T-114, T-115, T-117, T-118, T-119, T-076]
 ---

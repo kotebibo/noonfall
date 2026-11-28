@@ -2,9 +2,9 @@
 id: T-136
 title: "Floor-lord fights on screen: the waking, tolls and Reeling, the leash warning, the Shroud's hidden allies, the pit and its anchors, the war camp's drums, and the lord schedule and writs"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 23:02 UTC
 touches: [game/scenes/, game/assets/]
 depends: [T-120, T-121, T-122, T-127]
 ---

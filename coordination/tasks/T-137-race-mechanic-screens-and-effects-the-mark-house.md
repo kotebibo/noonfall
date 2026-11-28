@@ -2,9 +2,9 @@
 id: T-137
 title: "Race mechanic screens and effects: the mark-house, the pact-ring, the brood-house, heart sets and Words, Raw Mark, clan senses and the beast, and the Last Gift"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 23:02 UTC
 touches: [game/scenes/, game/assets/]
 depends: [T-130, T-128, T-123, T-124, T-125]
 ---
