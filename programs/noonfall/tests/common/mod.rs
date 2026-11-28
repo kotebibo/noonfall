@@ -32,7 +32,7 @@ pub const SEED: [u8; 32] = [7; 32];
 pub const RESULTS: [u8; 32] = [9; 32];
 pub const OPEN_FOR: i64 = 3_600;
 /// The simulation version the test pools are judged by.
-pub const SIM_VERSION: u16 = 13;
+pub const SIM_VERSION: u16 = 20;
 /// Anchor's own error for an account that does not exist (a refunded pool, once closed).
 pub const ACCOUNT_NOT_INITIALIZED: u32 = 3012;
 /// Anchor's own error for an account that should have signed and did not.

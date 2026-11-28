@@ -295,3 +295,39 @@ fn a_descent_is_abandoned_by_the_authority_at_once_or_by_anyone_after_7200_s() {
     w.abandon_as(&owner, &asset).unwrap();
     assert_eq!(w.character(&asset).state, STATE_ALIVE);
 }
+
+#[test]
+fn a_mender_and_a_caster_descend_are_recorded_and_play_a_band_i_pool() {
+    let mut w = World::new();
+    // Milestone 2 opens the gate to the five classes of classes.json (T-065).
+    w.set_max_class(MAX_CLASS).unwrap();
+    let (mender_owner, caster_owner) = (w.wallet(), w.wallet());
+    let mender = w.roll_and_reveal(&mender_owner);
+    let caster = w.roll_and_reveal(&caster_owner);
+    w.choose(&mender_owner, &mender, 4, name("Ilse"), 0).unwrap();
+    w.choose(&caster_owner, &caster, 5, name("Orrin"), 3).unwrap();
+
+    // A Lantern Caves descent each: level 2, an essence in slot 0, training to spend.
+    w.descend(&mender, XP_FOR_LEVEL[1], vec![essence(0, 1)]);
+    w.descend(&caster, XP_FOR_LEVEL[1], vec![essence(0, 3)]);
+    for (asset, class) in [(&mender, 4), (&caster, 5)] {
+        let c = w.character(asset);
+        assert_eq!((c.state, c.class, c.level, c.descents, c.training_unspent), (STATE_ALIVE, class, 2, 1, TRAINING_BP_PER_LEVEL));
+        assert_ne!(c.essences[0].id, 0);
+    }
+
+    // Both enter one band I party of two and play an attempt: the Caster falls, the Mender lives.
+    w.create_pool(POOL, 2, MIN_PARTIES);
+    w.enter(POOL, 1, &mender_owner).unwrap();
+    w.join(POOL, 1, &caster_owner).unwrap();
+    assert_eq!(&w.party(POOL, 1).characters[..2], &[mender, caster]);
+    w.begin_ix_sent(&mender, Some((POOL, 1)), 50).unwrap();
+    w.begin_ix_sent(&caster, Some((POOL, 1)), 50).unwrap();
+    w.record_pool(&mender, POOL, descent(50, 1, 2)).unwrap();
+    let fell = DescentRecord { death: Some(DeathIn { tick: 4_512, cause: 9 }), ..descent(50, 0, 2) };
+    w.record_pool(&caster, POOL, fell).unwrap();
+    let (m, c) = (w.character(&mender), w.character(&caster));
+    assert_eq!((m.state, m.class, m.descents, m.xp), (STATE_ALIVE, 4, 2, XP_FOR_LEVEL[1] + 1));
+    assert_eq!((c.state, c.class, c.descents, c.death_tick), (STATE_DEAD, 5, 2, 4_512));
+    assert_eq!(w.wallet_record(&caster_owner.pubkey()).living, Pubkey::default());
+}
