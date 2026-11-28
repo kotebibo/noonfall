@@ -139,6 +139,7 @@ var roll_ready: int = 0          # the first tick a new roll may start
 var hitstun_ticks: int = 0       # cannot act
 var steady_ticks: int = 0        # after a hit-stun: no stun and no push
 var sprinting: bool = false
+var absent: bool = false          # stamped absent (C13): earns no XP, takes no shard share
 
 
 ## A delver from a C9 sheet that Sheet.check has passed. Stats come from the sheet;
@@ -411,6 +412,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(hitstun_ticks)
 	w.i(steady_ticks)
 	w.b(sprinting)
+	w.b(absent)
 	for code in Content.stat_order():
 		w.i(stat(code))
 

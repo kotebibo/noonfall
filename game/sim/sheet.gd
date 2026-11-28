@@ -7,9 +7,13 @@ const KEYS: Array[String] = [
 	"asset", "attuned", "class", "essences", "firstKills", "items", "level", "look", "name",
 	"race", "stats", "warded", "xp", "zone",
 ]
-## Optional keys (CR-002): absent means the default; present, they are part of the canonical
-## sheet and so of its hash.
-const OPTIONAL_KEYS: Array[String] = ["bar"]
+## Optional keys (CR-002, C9 as amended for M2): absent means the default; present, they are
+## part of the canonical sheet and so of its hash. A value that would be 0 or empty is omitted,
+## so each character has one canonical sheet.
+const OPTIONAL_KEYS: Array[String] = ["bar", "curses", "portals", "riftBells"]
+const CURSES_MIN := 15            # persistent curse stacks: 15 to 30
+const CURSES_MAX := 30
+const FLOORS := 10
 const BAR_PLACES := 6
 const ESSENCE_KEYS: Array[String] = ["colour", "grade", "id", "slot"]
 const ITEM_KEYS: Array[String] = ["count", "id"]
@@ -56,7 +60,33 @@ static func check(sheet: Dictionary) -> String:
 		why = _check_items(sheet["items"])
 	if why.is_empty() and sheet.has("bar"):
 		why = _check_bar(sheet["bar"], sheet["essences"])
+	if why.is_empty():
+		why = _check_m2(sheet)
 	return why
+
+
+## C9's M2 keys: `curses` 15 to 30; `portals` floors 1 to 10, ascending, at least one;
+## `riftBells` {rift id: bell id above 0}, at least one, each a rift of rifts.json.
+static func _check_m2(sheet: Dictionary) -> String:
+	if sheet.has("curses") and (not sheet["curses"] is int or int(sheet["curses"]) < CURSES_MIN or int(sheet["curses"]) > CURSES_MAX):
+		return "curses is not 15 to 30"
+	if sheet.has("portals"):
+		var p: Variant = sheet["portals"]
+		if not p is Array or (p as Array).is_empty():
+			return "portals is not a list of floors"
+		var last := 0
+		for n: Variant in p:
+			if not n is int or int(n) <= last or int(n) > FLOORS:
+				return "portals is not ascending floors 1 to 10"
+			last = int(n)
+	if sheet.has("riftBells"):
+		var r: Variant = sheet["riftBells"]
+		if not r is Dictionary or (r as Dictionary).is_empty():
+			return "riftBells is not an object of rift ids"
+		for id: Variant in r:
+			if not id is String or not Content.table("rifts").has(id) or not r[id] is int or int(r[id]) <= 0:
+				return "riftBells names an unknown rift or a bell id that is not above 0"
+	return ""
 
 
 ## The hotbar arrangement (CR-002): up to 6 essence slot numbers in place order (Q, E, C, then
