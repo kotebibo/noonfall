@@ -37,7 +37,7 @@ function ensureClassCache(): void {
   } catch {
     // no cache yet
   }
-  if (cache.includes('"LockstepClient"') && cache.includes('"Pilot"')) return;
+  if (cache.includes('"LockstepClient"') && cache.includes('"Pilot"') && cache.includes('"InputLag"')) return;
   spawnSync(config.godotBin, ["--headless", "--path", config.gameDir, "--import"], { stdio: "ignore", timeout: 120_000 });
 }
 
@@ -204,7 +204,7 @@ test("join refusal is reported without leaking the session", { skip: godotSkip }
   }
 });
 
-test("--code and --create, and --party are validated", { skip: godotSkip }, () => {
+test("--code and --create, --party and --lookahead are validated", { skip: godotSkip }, () => {
   const { path } = freshKey();
   const base = ["--url", "http://127.0.0.1:1", "--wallet", path, "--patience", "0"];
   const cases: [string[], RegExp][] = [
@@ -212,6 +212,8 @@ test("--code and --create, and --party are validated", { skip: godotSkip }, () =
     [[...base, "--code", "ABCD", "--create", "0"], /--code to join a room or --create/],
     [[...base, "--create", "caves"], /--create is a rift number/],
     [[...base, "--create", "0", "--party", "9"], /--party is 1 to 5/],
+    [[...base, "--code", "ABCD", "--lookahead", "soon"], /--lookahead is 'auto' or 0 to 30/],
+    [[...base, "--code", "ABCD", "--lookahead", "31"], /--lookahead is 'auto' or 0 to 30/],
   ];
   for (const [args, error] of cases) {
     const run = runBotSync(args, 15_000);

@@ -13,9 +13,13 @@ extends RunDriver
 signal joined(room_code: String, slot: int)
 ## `lobby`: who is in the room, [{"slot", "character", "name", "race", "class", "level", "ready"}], and which slot may start.
 signal lobby_changed(players: Array[Dictionary], host: int)
-## Two clients reported different state hashes. Play continues, but the run will not verify.
+## `refused`: the host's `start` could not go ahead (a character could not be locked); the room stays a lobby.
 signal refused(reason: String)
+## Two clients reported different state hashes. Play continues, but the run will not verify.
 signal desynced(tick: int)
+## An INPUT went to the relay with exactly these 4 bytes (the newest record and every latched tap),
+## decided on the state after `sim.tick`. The bot client measures from it when inputs land.
+signal input_sent(record: PackedByteArray)
 ## `end`: the relay closed the run's log (`reason` is "over" or "abandoned").
 signal run_closed(run_id: String, ticks: int, reason: String)
 
@@ -47,8 +51,13 @@ var _socket: WebSocketPeer = null
 var _players: int = 0
 ## The newest TICK received. Rows arrive numbered 1, 2, 3...; any other number is a broken stream.
 var _received: int = 0
-## Rows received and not yet applied, oldest first.
+## Rows received and not yet applied, oldest first, with each row's substituted mask beside it.
 var _rows: Array[PackedByteArray] = []
+var _masks: Array[int] = []
+## The row of the tick applied last and its substituted mask (a set bit: the relay filled that
+## slot's record in). Read them in `ticked`: an unset bit means the slot's own INPUT landed there.
+var last_row: PackedByteArray = PackedByteArray()
+var last_mask: int = 0
 ## A TICK arrived since the last INPUT was sent.
 var _tick_arrived: bool = false
 ## Buttons seen since the last send, so a tap between two sends still goes out (contract C2).
@@ -187,6 +196,7 @@ func _receive(packet: PackedByteArray, is_text: bool) -> void:
 		_fail("too many rows queued (%d); the client cannot keep up" % _rows.size())
 		return
 	_rows.append(frame["row"])
+	_masks.append(int(frame["mask"]))
 	_tick_arrived = true
 
 
@@ -233,6 +243,7 @@ func _start(message: Dictionary) -> void:
 	_players = (config["party"] as Array).size()
 	_received = 0
 	_rows.clear()
+	_masks.clear()
 	_tick_arrived = false
 	_latched_low = 0
 	_latched_high = 0
@@ -251,11 +262,14 @@ func _apply_rows() -> void:
 	var steps := mini(_rows.size(), MAX_STEPS_PER_FRAME)
 	for _k in steps:
 		var row: PackedByteArray = _rows.pop_front()
+		var mask: int = _masks.pop_front()
 		# The relay keeps closing ticks until every client has reported `over`; past our own
 		# end those rows change nothing, exactly as in the server's re-run.
 		if sim.is_over():
 			continue
 		sim.step(row)
+		last_row = row
+		last_mask = mask
 		ticked.emit(sim)
 		if sim.tick % NetProtocol.HASH_EVERY == 0 or sim.is_over():
 			_send_binary(NetProtocol.encode_hash(sim.tick, sim.state_hash()))
@@ -272,6 +286,7 @@ func _send_input() -> void:
 	_latched_low = 0
 	_latched_high = 0
 	_send_binary(NetProtocol.encode_input(_received + lead, record))
+	input_sent.emit(record)
 
 
 func _send_text(text: String) -> void:
@@ -289,5 +304,6 @@ func _fail(reason: String) -> void:
 		_socket.close(1000, "client error")
 		_socket = null
 	_rows.clear()
+	_masks.clear()
 	phase = Phase.FAILED
 	failed.emit(reason)

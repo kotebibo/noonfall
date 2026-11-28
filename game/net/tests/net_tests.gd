@@ -20,6 +20,8 @@ func _init() -> void:
 		"input_frame", "hash_frame", "tick_frame", "control_messages", "start_config",
 		"client_steps_rows_in_order", "client_catches_up_eight_a_frame", "client_ignores_rows_after_the_end",
 		"client_fails_on_a_gap", "client_latches_taps", "client_reconnect_replays_from_start",
+		"client_reports_sends_and_masks", "input_lag_from_the_echo", "input_lag_ignores_what_it_cannot_tell",
+		"bot_pilot_lookahead_check",
 	]:
 		_current = test
 		var before := _failures.size()
@@ -267,3 +269,104 @@ func _test_client_reconnect_replays_from_start() -> void:
 		c2._on_socket_closed(1006, "still gone")
 	_eq(c2.phase, LockstepClient.Phase.FAILED, "the reconnect budget is bounded")
 	c2.free()
+
+
+# T-041. The bot client measures its input lag from the relay's echo, so LockstepClient tells it
+# what it sent and, for each applied row, whether its own record landed there.
+func _test_client_reports_sends_and_masks() -> void:
+	var client := _running_client(["striker", "ranger"])
+	var sent: Array[PackedByteArray] = []
+	var seen: Array[int] = []
+	client.input_sent.connect(func(r: PackedByteArray) -> void: sent.append(r))
+	client.ticked.connect(func(_s: Sim) -> void: seen.append(client.last_mask))
+	client.set_input(SimInput.pack(3, 64, SimInput.DODGE, 0))
+	client.set_input(SimInput.pack(5, 70, 0, 0))
+	client._send_input()
+	_eq(sent.size(), 1, "input_sent fires once per INPUT")
+	_eq(sent[0], SimInput.pack(5, 70, SimInput.DODGE, 0), "with the bytes sent: newest move and aim, latched taps")
+	var row := SimInput.pack(5, 70, SimInput.DODGE, 0)
+	row.append_array(SimInput.neutral())
+	client._receive(_tick(1, row, 0b10), false)
+	client._receive(_tick(2, row, 0b11), false)
+	client._process(0.0)
+	_eq(seen, [0b10, 0b11] as Array[int], "last_mask is the mask of the row just applied")
+	_eq(client.last_row, row, "last_row is that row")
+	client.free()
+
+
+func _test_input_lag_from_the_echo() -> void:
+	var lag := InputLag.new()
+	_eq(lag.estimate(), 0, "no samples: plan as offline")
+	# Decided after tick t, each record lands 2 ticks later than offline (at t + 3).
+	for t in range(1, 21):
+		lag.sent(t, SimInput.pack(1 + t % 16, t, 0, 0))
+		var landed := t - 2
+		if landed >= 1:
+			lag.applied(landed + 3, SimInput.pack(1 + landed % 16, landed, 0, 0), false)
+	_eq(lag.estimate(), 2, "a steady lag of 2 is measured as 2")
+	_eq(lag.peak, 2, "peak")
+	_check(lag.count >= InputLag.MIN_SAMPLES, "samples were taken")
+	# No lag at all: decided after t, applied at t + 1.
+	var none := InputLag.new()
+	for t in range(1, 20):
+		none.sent(t, SimInput.pack(1 + t % 16, 0, 0, 0))
+		none.applied(t + 1, SimInput.pack(1 + t % 16, 0, 0, 0), false)
+	_eq(none.estimate(), 0, "an input that lands on the next tick has no lag")
+	none.reset()
+	_eq(none.count, 0, "reset forgets every sample")
+
+
+func _test_input_lag_ignores_what_it_cannot_tell() -> void:
+	var lag := InputLag.new()
+	var a := SimInput.pack(1, 0, 0, 0)
+	var b := SimInput.pack(2, 0, 0, 0)
+	lag.sent(1, a)
+	lag.applied(2, a, true)
+	_eq(lag.count, 0, "a substituted record is the relay's, not our INPUT landing")
+	lag.applied(3, a, false)
+	_eq(lag.count, 1, "the first unsubstituted echo is a sample")
+	lag.sent(3, a)
+	lag.sent(4, a)
+	lag.applied(5, a, false)
+	_eq(lag.count, 1, "a record sent again unchanged makes no new sample")
+	lag.sent(5, b)
+	lag.applied(4, b, false)
+	_eq(lag.count, 1, "an echo before its decision tick is not a lag")
+	lag.sent(9, b)
+	lag.applied(60, PackedByteArray([7, 7, 0, 0]), false)
+	_eq(lag.count, 1, "a record we never sent is not a sample")
+	var far := InputLag.new()
+	far.sent(1, a)
+	far.applied(500, a, false)
+	_eq(far.peak, InputLag.MAX_LAG, "a client that fell far behind is clamped")
+
+
+# The bot passes the look-ahead only to a pilot whose decide() has a lead_ticks parameter (the
+# T-029 pilot work adds it with a default of 0); the current pilot is called as before.
+func _test_bot_pilot_lookahead_check() -> void:
+	var bot: Script = load("res://net/bot_client.gd")
+	var current: bool = bot.call("pilot_takes_lead", load("res://sim/pilot.gd"))
+	var decide_args: Array = []
+	for m: Dictionary in (load("res://sim/pilot.gd") as Script).get_script_method_list():
+		if str(m.get("name", "")) == "decide":
+			decide_args = m.get("args", [])
+	_eq(current, decide_args.size() >= 4 and str((decide_args[3] as Dictionary).get("name", "")) == "lead_ticks",
+			"the check agrees with the pilot on this branch")
+	var with_lead := GDScript.new()
+	with_lead.source_code = "\n".join(PackedStringArray([
+		"extends RefCounted",
+		"static func decide(sim: Object, slot: int, patience: int, lead_ticks: int = 0) -> PackedByteArray:",
+		"	return PackedByteArray([lead_ticks, 0, 0, 0])",
+		""]))
+	_eq(with_lead.reload(), OK, "the stand-in pilot compiles")
+	_check(bot.call("pilot_takes_lead", with_lead), "a decide() with lead_ticks takes the look-ahead")
+	_eq((with_lead.call("decide", null, 0, 0, 4) as PackedByteArray)[0], 4, "and a static call through the script passes it")
+	var without := GDScript.new()
+	without.source_code = "\n".join(PackedStringArray([
+		"extends RefCounted",
+		"static func decide(sim: Object, slot: int, patience: int) -> PackedByteArray:",
+		"	return PackedByteArray()",
+		""]))
+	_eq(without.reload(), OK, "the old-shape stand-in compiles")
+	_check(not bot.call("pilot_takes_lead", without), "a three-parameter decide() does not")
+	_check(not bot.call("pilot_takes_lead", null), "no pilot script, no look-ahead")
