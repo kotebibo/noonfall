@@ -11,6 +11,7 @@ import { config } from "./config.ts";
 import { City, setCity, unsetCity } from "./city/city.ts";
 import { isCityPath } from "./city/http.ts";
 import { Ledger } from "./city/ledger.ts";
+import { installBank } from "./city/bank.ts";
 import { installShops } from "./city/shops.ts";
 import { backup, ship } from "./db/backup.ts";
 import { openDatabase, type Database } from "./db/db.ts";
@@ -187,6 +188,7 @@ export function createApp(options: AppOptions = {}): App {
   // The city's services, writing through the ledger (C14, C15 to C19).
   const city = new City({ db, ledger, wall, readBody });
   installShops(city);
+  installBank(city);
   setCity(city);
   // The pools' anti-bot checks and flags (T-064).
   const flags = new Flags(db);

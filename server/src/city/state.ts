@@ -27,6 +27,12 @@ export interface CityRow {
   /** Stacks of the class start still held, by id: never sold, listed or banked. */
   bound: Record<string, number>;
   dead: boolean;
+  /** The wallet its estate passes to (C19): the owner's own until name_heir (C10 M3). */
+  heir: string;
+  /** Bells entered (C10 `bells_entered`): the chain's count, kept current by each settled Bell descent (C18). */
+  bells: number;
+  /** Unix s when the city first saw it. */
+  made: number;
 }
 
 /** The vault starts with 30 slots and grows by 10 to 60 (C19). */
@@ -122,6 +128,9 @@ interface Raw {
   heirloom: string | null;
   bound: string;
   dead: number;
+  heir: string | null;
+  bells: number;
+  made: number;
 }
 
 function fromRaw(r: Raw): CityRow {
@@ -138,12 +147,17 @@ function fromRaw(r: Raw): CityRow {
     heirloom: r.heirloom,
     bound: JSON.parse(r.bound),
     dead: r.dead === 1,
+    heir: r.heir ?? r.wallet,
+    bells: r.bells,
+    made: r.made,
   };
 }
 
 export class CityStore {
   #db: Database;
   #wall: () => number;
+  /** Called inside the transaction that first saves a character (an heir's character claims its estates, C19). */
+  onNew: ((row: CityRow) => void)[] = [];
 
   constructor(db: Database, wall: () => number) {
     this.#db = db;
@@ -163,8 +177,11 @@ export class CityStore {
   ensure(character: CityCharacter): CityRow {
     const existing = this.get(character.asset);
     if (existing) {
-      if (existing.wallet !== character.owner || existing.race !== character.race || existing.class !== character.class) {
-        const row = { ...existing, wallet: character.owner, race: character.race, class: character.class };
+      const heir = character.heir ?? existing.heir;
+      const bells = Math.max(existing.bells, character.bellsEntered ?? 0);
+      if (existing.dead || character.state === "dead") return existing;
+      if (existing.wallet !== character.owner || existing.race !== character.race || existing.class !== character.class || existing.heir !== heir || existing.bells !== bells) {
+        const row = { ...existing, wallet: character.owner, race: character.race, class: character.class, heir, bells };
         this.save(row);
         return row;
       }
@@ -181,19 +198,25 @@ export class CityStore {
         bound[s.id] = (bound[s.id] ?? 0) + s.count;
       }
     }
-    const row: CityRow = { asset: character.asset, wallet: character.owner, race: character.race, class: character.class, worn, pack, buttons: {}, vault: [], vaultSlots: VAULT_SLOTS, heirloom: null, bound, dead: false };
+    const row: CityRow = {
+      asset: character.asset, wallet: character.owner, race: character.race, class: character.class, worn, pack, buttons: {}, vault: [],
+      vaultSlots: VAULT_SLOTS, heirloom: null, bound, dead: character.state === "dead", heir: character.heir ?? character.owner,
+      bells: character.bellsEntered ?? 0, made: Math.floor(this.#wall() / 1000),
+    };
     this.save(row);
+    for (const fn of this.onNew) fn(row);
     return row;
   }
 
   save(row: CityRow): void {
     this.#db
       .prepare(
-        `INSERT INTO city_characters (asset, wallet, race, class, worn, pack, buttons, vault, vault_slots, heirloom, bound, dead, updated)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO city_characters (asset, wallet, race, class, worn, pack, buttons, vault, vault_slots, heirloom, bound, dead, updated, heir, bells, made)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (asset) DO UPDATE SET wallet = excluded.wallet, race = excluded.race, class = excluded.class, worn = excluded.worn,
            pack = excluded.pack, buttons = excluded.buttons, vault = excluded.vault, vault_slots = excluded.vault_slots,
-           heirloom = excluded.heirloom, bound = excluded.bound, dead = excluded.dead, updated = excluded.updated`,
+           heirloom = excluded.heirloom, bound = excluded.bound, dead = excluded.dead, updated = excluded.updated,
+           heir = excluded.heir, bells = excluded.bells`,
       )
       .run(
         row.asset,
@@ -209,6 +232,9 @@ export class CityStore {
         JSON.stringify(row.bound),
         row.dead ? 1 : 0,
         Math.floor(this.#wall() / 1000),
+        row.heir,
+        row.bells,
+        row.made,
       );
   }
 

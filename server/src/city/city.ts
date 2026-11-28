@@ -15,6 +15,7 @@ import { sheetItems } from "./loadout.ts";
 import { LEVER_ORDER, LEVERS_PULLED, modified, priceAt } from "./prices.ts";
 import { Registry, rowView } from "./registry.ts";
 import { CityStore, keyOf, type CityRow } from "./state.ts";
+import type { Bank } from "./bank.ts";
 
 export interface CityOptions {
   db: Database;
@@ -78,6 +79,9 @@ export class City {
   #inflight = new Map<string, Promise<Reply>>();
   #settlers: Settler[] = [];
   #parts: StatePart[] = [];
+  /** The bank (T-090), once installed. */
+  bank?: Bank;
+  #after: (() => Promise<void>)[] = [];
   /** A kind's last 20 sales and the board's lowest asks, for the Assay House's search (C15, C17); the market sets it. */
   searchOf: (id: string) => { sales: unknown[]; asks: unknown[] } = () => ({ sales: [], asks: [] });
 
@@ -97,6 +101,11 @@ export class City {
     return this.ledger.bell();
   }
 
+  /** A service price or lever in force now (prices.ts). */
+  price(name: string): number {
+    return priceAt(name, this.bell());
+  }
+
   /** Adds a route handler (each service registers its own). */
   route(handler: Handler): void {
     this.#handlers.push(handler);
@@ -105,6 +114,16 @@ export class City {
   /** Adds a step to the settlement at the verdict (in the order of C15: drop, board, goods, items, the Tithe, deaths). */
   settler(step: Settler): void {
     this.#settlers.push(step);
+  }
+
+  /** Work to start once the settlement in progress has committed (chain calls such as forfeit burns). */
+  after(fn: () => Promise<void>): void {
+    this.#after.push(fn);
+  }
+
+  #runAfter(): void {
+    const jobs = this.#after.splice(0);
+    for (const job of jobs) void job().catch((err) => console.error("city: after-settlement work failed:", err));
   }
 
   /** Adds a part to the city state. */
@@ -230,7 +249,7 @@ export class City {
       buttons: row.buttons,
       vault: { slots: row.vaultSlots, goods: row.vault },
       pieces,
-      heir: row.wallet,
+      heir: row.heir,
       heirloom: row.heirloom,
       finds: [],
       inheritance: [],
@@ -254,6 +273,12 @@ export class City {
    * Once per run: a verdict judged again settles nothing more and returns the same actions.
    */
   settleRun(run: SettleRun): ItemActions {
+    const actions = this.#settle(run);
+    this.#runAfter();
+    return actions;
+  }
+
+  #settle(run: SettleRun): ItemActions {
     return transaction(this.db, () => {
       const done = this.db.prepare("SELECT actions FROM city_settled WHERE run_id = ?").get(run.runId) as { actions: string } | undefined;
       if (done) return JSON.parse(done.actions) as ItemActions;
@@ -279,6 +304,12 @@ export class City {
   #settleShards(run: SettleRun, delvers: DelverOut[]): void {
     this.ledger.creditDrops(run.runId, delvers);
     if (!run.bell) return;
+    // A Bell descent is a Bell entered (C10 bells_entered, C18's calendar): record_descent counts it too.
+    for (const d of delvers) {
+      const row = this.settlementRow(run, d);
+      row.bells += 1;
+      this.store.save(row);
+    }
     for (const d of delvers) {
       if (d.alive !== true) continue;
       const sheet = run.sheets[d.slot] as { race?: string } | undefined;
@@ -333,6 +364,20 @@ export function loadoutOf(asset: string, options: { pool?: string | number } = {
 export function registryRow(asset: string): ReturnType<typeof rowView> | null {
   const row = city().registry.get(asset);
   return row ? rowView(row) : null;
+}
+
+/** C5 M3 seam, called by the indexer (T-069, T-098) for a death written without a run: a condemnation or a surrender. */
+export async function onCharacterDied(asset: string, cause: string, signature: string): Promise<void> {
+  const c = city();
+  if (!c.bank) throw new CityError(503, "unavailable", "the bank is not running");
+  let row = c.store.get(asset);
+  if (!row) {
+    const view = await cityHooks().character(asset);
+    if (!view) throw refuse.unknown("no such character");
+    row = transaction(c.db, () => c.store.ensure({ ...view, state: "alive" }));
+  }
+  const view = await cityHooks().character(asset).catch(() => null);
+  c.bank.estates.death(asset, cause, { inCity: true, signature, row, name: view?.name });
 }
 
 /** Forgets the city if it is this one (an app that closes). */

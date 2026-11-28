@@ -33,8 +33,9 @@ const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFin
 
 /** An items.json or relics.json entry (ids are unique across the two, C7). */
 export function entry(id: string): Entry | undefined {
-  if (Object.hasOwn(table("items"), id)) return table("items")[id];
+  // A relic moves from items.json to relics.json with T-085; relics.json wins while both hold it.
   if (Object.hasOwn(table("relics"), id)) return { ...table("relics")[id], kind: "relic" };
+  if (Object.hasOwn(table("items"), id)) return table("items")[id];
   return undefined;
 }
 
