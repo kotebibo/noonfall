@@ -30,7 +30,7 @@ func _ready() -> void:
 	_curse_fill.position = Vector2(12, 0)
 	_curse.add_child(_curse_fill)
 	_curse_text = UiKit.hud_label("", UiKit.SIGNAL)
-	_curse_text.position = Vector2(W + 15, 0)
+	_curse_text.position = Vector2(W + 16, 0)
 	_curse.add_child(_curse_text)
 	_lamp = Control.new()
 	_lamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -46,7 +46,7 @@ func _ready() -> void:
 	_lamp_fill.position = Vector2(12, 0)
 	_lamp.add_child(_lamp_fill)
 	_lamp_text = UiKit.hud_label("", UiKit.LANTERN)
-	_lamp_text.position = Vector2(W + 15, 0)
+	_lamp_text.position = Vector2(W + 16, 0)
 	_lamp.add_child(_lamp_text)
 	_curse.visible = false
 	_lamp.visible = false
