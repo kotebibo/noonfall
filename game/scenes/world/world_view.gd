@@ -816,7 +816,7 @@ func _event(e: Dictionary, s: Sim) -> void:
 			fx.text(String(e.get("why", "")).replace("_", " "), latest_pos(slot) + Vector2(0, -30), Pal.IRON, clock)
 		"glint", "light", "hunger", "use", "use_refused", "rummage", "portal_ring", "descend", "shard", "shard_pickup":
 			_on_false_sky(type, e, s)
-		"chest", "drop", "remains", "take", "phial", "summon", "unsummon":
+		"chest", "drop", "remains", "take", "phial", "stash", "summon", "unsummon":
 			_on_find(type, e)
 		"surface", "dive":
 			var id := int(e.get("monster", -1))
@@ -907,6 +907,9 @@ func _on_find(type: String, e: Dictionary) -> void:
 			fx.text("taken", at + Vector2(0, -30), Pal.RIME, clock)
 		"phial":
 			fx.text("phial %s" % ("filled" if String(e.get("what", "")) == "fill" else "opened"), at + Vector2(0, -30), Pal.SOUL_LIGHT, clock)
+		"stash":
+			# The Hidden Hold: the pack's stacks drawn into the Hold, or let out again.
+			fx.text("stowed" if String(e.get("what", "")) == "in" else "unpacked", at + Vector2(0, -30), Pal.SOUL_LIGHT, clock)
 		"unsummon":
 			fx.play("fx/death_puff", {"at": at + Vector2(0, -4), "scale": 0.6})
 
