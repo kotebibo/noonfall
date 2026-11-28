@@ -84,6 +84,10 @@ var blink_y: int = 0
 var blink_ready: int = 0         # no Glimmer before this tick
 var roam: int = -1               # its roaming pack, or -1
 var dark_extra: int = 0          # ticks the dark rule added to the wind-up under way
+var owner: int = -1              # a summoned monster's summoner (its entity id), or -1
+var burrowed: bool = false       # a Shale Wyrm underground: unseen and undamageable
+var burrow_ticks: int = 0
+var mend_stop: int = 0           # Grave Mending is stopped until this tick (a holy hit)
 # a warden's pattern (warden.gd)
 var w_started: bool = false      # the fight clock has started
 var w_phase: int = 0
@@ -121,6 +125,9 @@ static func spawn(entity_id: int, kind_id: String, px: int, py: int, players: in
 	if String(m.def.get("behaviour", "")) == "ambusher":
 		m.hidden = true
 		m.opening = true
+	if String(m.def.get("behaviour", "")) == "burrower":
+		m.hidden = true            # a Shale Wyrm waits under the open ground
+		m.burrowed = true
 	return m
 
 
@@ -312,5 +319,9 @@ func write_state(w: StateWriter) -> void:
 	w.i(blink_ready)
 	w.i(roam)
 	w.i(dark_extra)
+	w.i(owner)
+	w.b(burrowed)
+	w.i(burrow_ticks)
+	w.i(mend_stop)
 	w.b(minion)
 	w.b(respawned)

@@ -20,7 +20,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "210a73dac6747dc176bf2027eab0c1c58aa5b85a36010c49866693183a8aba20"
+const GOLDEN_HASH := "c2499bb92e7e7732299b0e5a8848b75e8dc1faa90f6cc98d2e5b34c2eb25e9b4"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -45,7 +45,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness",
 		"golden_run", "no_forbidden_calls",
@@ -4707,8 +4707,9 @@ func _test_floor_two_packs() -> void:
 	var five := Floorgen.packs(built, f, _sha(["packs two"]), 5)
 	var by := {}
 	for p: Dictionary in solo:
-		by[int(p["pack"])] = int(by.get(int(p["pack"]), 0)) + 1
-	_check(not by.is_empty() and by.values().all(func(n: int) -> bool: return n >= 3 and n <= 5), "a glade's pack is 3 to 5 solo")
+		by[int(p["pack"])] = int(by.get(int(p["pack"]), 0)) + int(Content.monster(String(p["kind"])).get("points", 2))
+	_check(not by.is_empty() and by.values().all(func(n: int) -> bool: return n >= 6 and n <= 10),
+			"a glade's pack spends 6 to 10 points solo (3 to 5 standard monsters; a Gravefiend is 4)")
 	var by5 := {}
 	for p: Dictionary in five:
 		by5[int(p["pack"])] = int(by5.get(int(p["pack"]), 0)) + 1
@@ -4718,6 +4719,58 @@ func _test_floor_two_packs() -> void:
 		var z := String(built["rooms"][int(p["pack"])]["zone"])
 		kinds_ok = kinds_ok and (f["zones"][z]["monsters"] as Array).has(String(p["kind"]))
 	_check(kinds_ok, "each region's packs are its own (cats and wolves east, scouts and slimes north, golems and orcs south, ghouls west)")
+
+
+## Floor 2's roster, part two: the Gravefiend calls 2 thralls by the pack row (4 for three, kept to
+## 8), mends 2 HP a 30 ticks until a holy hit, and its thralls die with it; the Shale Wyrm is
+## undamageable while burrowed and surfaces into a 24-tick Burrow Line; the Orc Shaman's Warding Chant
+## gives other orcs within 96 px 30% less damage until a stagger ends it.
+func _test_floor_two_roster_two() -> void:
+	var sim := _arena(["vanguard_b1", "striker_b1", "ranger_b1"] as Array[String], [{"x": 40, "y": 40}, {"x": 40, "y": 60}, {"x": 40, "y": 80}],
+			[{"kind": "gravefiend", "x": 300, "y": 144, "role": "normal"}])
+	var g := sim.monsters[0]
+	g.table = 7
+	g.target = 0
+	sim.summon(g, g.attacks()[0]["minions"])
+	var thralls := sim.monsters.filter(func(m: Monster) -> bool: return m.owner == g.id)
+	_eq([thralls.size(), thralls[0].max_hp, thralls[0].minion], [4, 35, true], "for three delvers a call is 2 x 200 / 100 = 4 thralls of 35 HP")
+	sim.summon(g, g.attacks()[0]["minions"])
+	sim.summon(g, g.attacks()[0]["minions"])
+	_eq(sim.monsters.filter(func(m: Monster) -> bool: return m.owner == g.id and m.alive()).size(), 8, "and keeps at most 8")
+	g.hp = 50
+	sim.tick = 30 * 10
+	Ai.step(sim, g)
+	_eq(g.hp, 52, "Grave Mending: 2 HP every 30 ticks")
+	sim._hit_monster(sim.delvers[0], g, 10, true, false, "holy")
+	var hp := g.hp
+	sim.tick = 30 * 11
+	Ai.step(sim, g)
+	_eq(g.hp, hp, "stopped for 150 ticks by a holy hit")
+	sim.kill_monster(g, 0)
+	_eq(sim.monsters.filter(func(m: Monster) -> bool: return m.owner == g.id and m.alive()).size(), 0, "its thralls die with it")
+	_eq(sim.delvers[0].first_kills_run.count("ghoul_thrall"), 0, "and give no first kill")
+	var wy := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 144}], [{"kind": "shale_wyrm", "x": 200, "y": 144, "role": "normal"}])
+	var w := wy.monsters[0]
+	_check(w.burrowed and w.hidden, "the Shale Wyrm waits burrowed")
+	_eq(wy._hit_monster(wy.delvers[0], w, 100), 0, "and cannot be struck")
+	var seen := _run_events(wy, 90)
+	var line := _of(seen, "telegraph_start").filter(func(e: Dictionary) -> bool: return int(e.get("monster", -1)) == w.id)
+	_check(not _of(seen, "surface").is_empty() and not line.is_empty() and String(line[0]["attack"]) == "burrow_line" and int(line[0]["ticks"]) == 24,
+			"60 ticks after noticing it surfaces into a 24-tick Burrow Line")
+	var camp := _arena(["vanguard_b1"] as Array[String], [{"x": 40, "y": 40}],
+			[{"kind": "orc_shaman", "x": 300, "y": 144, "role": "normal"}, {"kind": "orc_raider", "x": 340, "y": 144, "role": "normal"}])
+	var sh := camp.monsters[0]
+	var rd := camp.monsters[1]
+	sh.attack_index = 0
+	sh.state = Monster.ST_ACTIVE
+	sh.state_ticks = 1
+	_eq(camp._affine(rd, 100, "slashing"), 70, "a warded orc takes 30% less")
+	rd.hp = rd.max_hp / 5
+	_eq(camp._affine(rd, 100, "slashing"), 56, "and ward and Blood-up multiply: 100 x 70% x 80%")
+	_check(Ai.stagger(camp, sh, true), "a skill's stagger breaks the chant")
+	_eq(camp._affine(rd, 100, "slashing"), 80, "and the ward is gone")
+	var hex: Dictionary = Content.monster("orc_shaman")["attacks"][1]
+	_eq([String(hex["id"]), int(hex["windup"]), int(hex["on_target"]), int(hex["radius"])], ["hex_bolt", 30, 144, 24], "Hex Bolt: a 24 px circle on the target within 144 px, 30 ticks")
 
 
 func _test_taunt() -> void:
