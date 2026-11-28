@@ -204,6 +204,32 @@ test("the sweep reveals every roll, and re-commits one whose window has passed",
   assert.deepEqual(await w.svc.sweep(), { revealed: [], recommitted: [], waiting: [] });
 });
 
+test("a reveal call shares the transaction already started by the sweep", async (t) => {
+  const w = world();
+  const asset = await character(w, funded(w.fake), "rolled");
+  w.fake.advanceSlots(3);
+  const send = w.fake.send.bind(w.fake);
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const submitted = t.mock.method(w.fake, "send", async (...args: Parameters<typeof w.fake.send>) => {
+    started.resolve();
+    await release.promise;
+    return send(...args);
+  });
+
+  const sweep = w.svc.sweep();
+  await started.promise;
+  const reveal = w.svc.reveal(asset);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  release.resolve();
+  const [swept, result] = await Promise.all([sweep, reveal]);
+
+  assert.equal(submitted.mock.callCount(), 1);
+  assert.deepEqual(swept, { revealed: [asset], recommitted: [], waiting: [] });
+  assert.equal(result.state, "dealt");
+  assert.equal(typeof result.tx, "string");
+});
+
 test("a reveal asked for after the window re-commits and then deals", async () => {
   const w = world();
   const owner = funded(w.fake);

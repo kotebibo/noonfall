@@ -105,6 +105,10 @@ export interface CharacterServiceOptions {
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+type RevealAttempt =
+  | { kind: "revealed"; tx: string }
+  | { kind: "recommitted" | "waiting" | "alreadyRevealed" };
+
 function key(text: unknown, what: string): PublicKey {
   const parsed = parseKey(text);
   if (!parsed) throw new ChainRefusal(400, `${what} is not a base58 address`);
@@ -124,6 +128,7 @@ export class CharacterService {
   #revealWaitMs: number;
   #log: (message: string) => void;
   #reveals = new Map<string, Promise<{ state: string; tx: string | null }>>();
+  #revealAttempts = new Map<string, Promise<RevealAttempt>>();
   #sweeping = false;
   #crank?: ReturnType<typeof setInterval>;
 
@@ -266,25 +271,47 @@ export class CharacterService {
     if (account.state !== STATE.rolled) return { state: stateName(account), tx: null };
     const deadline = Date.now() + waitMs;
     for (;;) {
-      try {
-        const tx = await this.adapter.send([revealCharacterIx(this.programId, this.adapter.authority, asset)], { computeUnits: REVEAL_COMPUTE_UNITS });
-        return { state: "dealt", tx };
-      } catch (err) {
-        if (isProgramError(err, "NotRolled")) {
-          const now = await this.account(asset);
-          return { state: now ? stateName(now) : "rolled", tx: null };
-        }
-        if (isProgramError(err, "RevealExpired")) {
-          await this.adapter.send([recommitCharacterIx(this.programId, this.adapter.authority, asset)]).catch((e) => {
-            if (!isProgramError(e, "NotExpired", "NotRolled")) throw e;
-          });
-          this.#log(`re-committed the roll of ${asset.toBase58()}: its reveal window had passed`);
-        } else if (!isProgramError(err, "RevealTooEarly")) {
-          throw refusalOf(err, "the reveal");
-        }
+      const attempt = await this.#attemptReveal(asset);
+      if (attempt.kind === "revealed") return { state: "dealt", tx: attempt.tx };
+      if (attempt.kind === "alreadyRevealed") {
+        const now = await this.account(asset);
+        return { state: now ? stateName(now) : "rolled", tx: null };
       }
       if (Date.now() >= deadline) return { state: "rolled", tx: null };
       await sleep(400);
+    }
+  }
+
+  /** Share the pending transaction work between the HTTP caller and the sweep. */
+  #attemptReveal(asset: PublicKey): Promise<RevealAttempt> {
+    const id = asset.toBase58();
+    const running = this.#revealAttempts.get(id);
+    if (running) return running;
+    const attempt = this.#submitReveal(asset).finally(() => this.#revealAttempts.delete(id));
+    this.#revealAttempts.set(id, attempt);
+    return attempt;
+  }
+
+  async #submitReveal(asset: PublicKey): Promise<RevealAttempt> {
+    const id = asset.toBase58();
+    try {
+      const tx = await this.adapter.send([revealCharacterIx(this.programId, this.adapter.authority, asset)], { computeUnits: REVEAL_COMPUTE_UNITS });
+      this.#log(`revealed ${id} in ${tx}`);
+      return { kind: "revealed", tx };
+    } catch (err) {
+      if (isProgramError(err, "NotRolled")) return { kind: "alreadyRevealed" };
+      if (isProgramError(err, "RevealTooEarly")) return { kind: "waiting" };
+      if (!isProgramError(err, "RevealExpired")) throw refusalOf(err, "the reveal");
+    }
+
+    try {
+      await this.adapter.send([recommitCharacterIx(this.programId, this.adapter.authority, asset)]);
+      this.#log(`re-committed ${id}: its reveal window had passed`);
+      return { kind: "recommitted" };
+    } catch (err) {
+      if (isProgramError(err, "NotRolled")) return { kind: "alreadyRevealed" };
+      if (isProgramError(err, "NotExpired")) return { kind: "waiting" };
+      throw refusalOf(err, "recommitting the roll");
     }
   }
 
@@ -312,23 +339,12 @@ export class CharacterService {
         const id = asset.toBase58();
         if (this.#reveals.has(id)) continue;
         try {
-          const tx = await this.adapter.send([revealCharacterIx(this.programId, this.adapter.authority, asset)], { computeUnits: REVEAL_COMPUTE_UNITS });
-          done.revealed.push(id);
-          this.#log(`revealed ${id} in ${tx}`);
+          const attempt = await this.#attemptReveal(asset);
+          if (attempt.kind === "revealed") done.revealed.push(id);
+          else if (attempt.kind === "recommitted") done.recommitted.push(id);
+          else if (attempt.kind === "waiting") done.waiting.push(id);
         } catch (err) {
-          if (isProgramError(err, "RevealExpired")) {
-            try {
-              await this.adapter.send([recommitCharacterIx(this.programId, this.adapter.authority, asset)]);
-              done.recommitted.push(id);
-              this.#log(`re-committed ${id}: its reveal window had passed`);
-            } catch (e) {
-              this.#log(`could not re-commit ${id}: ${(e as Error).message}`);
-            }
-          } else if (isProgramError(err, "RevealTooEarly")) {
-            done.waiting.push(id);
-          } else if (!isProgramError(err, "NotRolled")) {
-            this.#log(`could not reveal ${id}: ${(err as Error).message}`);
-          }
+          this.#log(`could not reveal ${id}: ${(err as Error).message}`);
         }
       }
     } finally {
