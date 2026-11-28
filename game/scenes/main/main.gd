@@ -15,7 +15,9 @@ extends Node
 ##                                client asks the server at boot and uses the mock when it has no routes)
 ##   --autopilot                  the local slot is played by a pilot too (in an online run as well:
 ##                                the reference pilot, Pilot.decide, for soak runs and screenshots)
-##   --bots                       a party of three in the training yard
+##   --bots                       a party of three in the training yard (or in a Bell descent)
+##   --bell <offset>              with --screen run: an offline Bell descent of Floor 1 entered <offset> Bell
+##                                ticks after the ring (practice only: the real Bell is started by the relay)
 ##   --fast <n>                   steps the simulation n times faster (presentation is unchanged)
 ##   --run-fixture <status>       the after-run screens read a canned run (verified, rejected, void,
 ##                                pending, writing) instead of the relay: to look at every verdict
@@ -62,7 +64,11 @@ func _ready() -> void:
 		"lobby":
 			_open_lobby(OnlineLobby.Mode.HOST)
 		"run":
-			await _start_training(args.has("--bots"), args.has("--autopilot"))
+			var bell := args.find("--bell")
+			if bell >= 0 and bell + 1 < args.size():
+				_start_bell(int(args[bell + 1]), args.has("--bots"), args.has("--autopilot"))
+			else:
+				await _start_training(args.has("--bots"), args.has("--autopilot"))
 		"options":
 			_show_title()
 			OptionsPanel.open(_layer)
@@ -225,6 +231,19 @@ func _start_training(with_bots: bool, autopilot: bool) -> void:
 		kits = KITS.duplicate()
 	_begin_run(local, false, true, false)
 	local.start(kits, 0, 0)
+
+
+## An offline Bell descent of Floor 1 (practice: nothing is locked or written), Baseline sheets.
+func _start_bell(offset: int, with_bots: bool, autopilot: bool) -> void:
+	_clear_screen()
+	var sheets: Array = [Content.baseline("vanguard_b1")]
+	if with_bots:
+		sheets.append(Content.baseline("striker_b1"))
+		sheets.append(Content.baseline("ranger_b1"))
+	var driver := SheetDriver.new()
+	driver.autopilot = autopilot
+	_begin_run(driver, false, true, false)
+	driver.start_bell(sheets, offset)
 
 
 ## A canned GET /api/runs/:id answer for the screenshot harness (never used in a real run).

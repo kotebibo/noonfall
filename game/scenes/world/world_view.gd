@@ -1124,8 +1124,7 @@ func _on_bell_event(type: String, e: Dictionary, s: Sim) -> void:
 	match type:
 		"noonfall":
 			_director_call("stinger", ["noonfall"])
-			_director_call("stop_music", [3.0])
-			fx.text("NOONFALL", me + Vector2(0, -48), Pal.LANTERN, clock, true, 3.0)
+			_director_call("stop_music", [3.0])      # its visual twin is the HUD's Noonfall banner
 		"quake":
 			_play_row(type, me)
 			shake(2.0, float(e.get("ticks", 90)) / 30.0)

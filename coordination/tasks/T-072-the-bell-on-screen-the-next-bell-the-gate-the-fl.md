@@ -2,9 +2,9 @@
 id: T-072
 title: "The Bell on screen: the next Bell, the gate, the floor clock with amber, red and the toll"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 02:41 UTC
 touches: [game/scenes/hud/, game/scenes/lobby/, game/scenes/main/]
 depends: [T-057, T-017]
 ---

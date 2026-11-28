@@ -141,7 +141,10 @@ func _title_for(outcome: String) -> String:
 	if not _failure.is_empty():
 		return "THE RUN STOPPED"
 	match outcome:
-		"timeout": return "RETURNED"
+		"timeout":
+			# A Bell descent's floor closing is Noonfall (C1: the outcome keeps the name "timeout").
+			var sim := _driver.sim if _driver != null else null
+			return "NOONFALL" if sim != null and sim.bell_descent() else "RETURNED"
 	return outcome.to_upper()
 
 
@@ -150,6 +153,8 @@ func _subline(outcome: String) -> String:
 		return _failure.to_upper()
 	var sim := _driver.sim if _driver != null else null
 	var rift := String(sim.rift.get("name", "")).to_upper() if sim != null else ""
+	if sim != null and sim.bell_descent():
+		rift = String(Content.floor_by_number(sim.floor).get("name", "")).to_upper()
 	var ticks := int(_result.get("ticks", 0))
 	var parts: PackedStringArray = []
 	if not rift.is_empty():

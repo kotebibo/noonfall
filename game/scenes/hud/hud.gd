@@ -4,12 +4,17 @@ extends CanvasLayer
 ## (essence slots on Q, E and C, the class active on R) with costs and cooldown sweeps, the rift
 ## clock, the party frames, the warden's bar with its phase marks, the cold meter, the toasts of
 ## the character moments, the death banner, and at the end the after-run screens (AfterRun).
+## In a Bell descent the clock is the floor's (BellClock): the time left until the floor closes,
+## counted from the Bell, amber at two minutes and red at one, a toll each second of the last ten
+## (with the face pulsing as its visual twin), the next floor's close underneath, and Noonfall's
+## banner from the sim's noonfall event.
 ## It reads the Sim through the RunDriver's views and events and never writes to it.
 
 signal after_run_closed(target: String)   ## "character" or "menu"
 
 const ESSENCE_KEYS: Array[String] = ["Q", "E", "C"]
 const COLD_MAX := 1200
+const NOONFALL_HOLD_S := 3.5      # Noonfall's banner holds this long before the after-run screen
 ## Hoarfang's phase thresholds (Boss - Hoarfang the Tyrant: 70% and 35%), used until
 ## monsters.json carries a warden's "phases".
 const DEFAULT_PHASES := {"hoarfang": [70, 35]}
@@ -46,7 +51,10 @@ var _boss_id: int = -1
 var _clock: Control
 var _clock_hand: TextureRect
 var _clock_text: Label
+var _clock_face: TextureRect
+var _next_text: Label
 var _rift_text: Label
+var _floor_name: String = ""
 var _cold: Control
 var _cold_fill: HudBar
 var _cold_text: Label
@@ -58,6 +66,7 @@ var _after: AfterRun = null
 var _last_hit: Dictionary = {}           # the last hit on the local delver: amount, by, hp before
 var _telegraph_at: Dictionary = {}       # monster id -> tick its last telegraph started
 var _moments: Array[Dictionary] = []     # WorldView moments not yet shown: {kind, info}
+var _world: WorldView = null
 
 
 func bind(run_driver: RunDriver) -> void:
@@ -75,6 +84,7 @@ func bind(run_driver: RunDriver) -> void:
 ## The character moments come from the world view (WorldView.moment), which has already picked
 ## the ones the local slot may see; the HUD draws their toasts, so the world's own are switched off.
 func bind_world(world: WorldView) -> void:
+	_world = world
 	world.world_toasts = false
 	world.moment.connect(func(kind: String, info: Dictionary) -> void: _moments.append({"kind": kind, "info": info}))
 
@@ -166,7 +176,8 @@ func _build_clock() -> void:
 	_clock = Control.new()
 	_clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_clock)
-	_clock.add_child(UiKit.icon("ui/hud_rift_clock", 32))
+	_clock_face = UiKit.icon("ui/hud_rift_clock", 32)
+	_clock.add_child(_clock_face)
 	_clock_hand = UiKit.icon("ui/hud_rift_clock_hand", 32)
 	_clock_hand.pivot_offset = Vector2(16, 16)
 	_clock.add_child(_clock_hand)
@@ -174,7 +185,13 @@ func _build_clock() -> void:
 	_clock_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_clock_text.size = Vector2(48, 8)
 	_clock_text.position = Vector2(-8, 34)
+	_clock_text.pivot_offset = Vector2(24, 4)
 	_clock.add_child(_clock_text)
+	_next_text = UiKit.hud_label("", UiKit.ICE)
+	_next_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_next_text.size = Vector2(120, 8)
+	_next_text.position = Vector2(-80, 44)
+	_clock.add_child(_next_text)
 	_rift_text = UiKit.hud_label("", UiKit.ICE)
 	_rift_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_rift_text.size = Vector2(120, 8)
@@ -234,7 +251,10 @@ func _on_started(sim: Sim) -> void:
 		f.setup(d, d.slot == driver.local_slot)
 		_frames.append(f)
 	var rift_name := String(sim.rift.get("name", ""))
-	_rift_text.text = rift_name.to_upper()
+	if sim.bell_descent():
+		rift_name = String(Content.floor_by_number(sim.floor).get("name", "Floor %d" % sim.floor))
+	_floor_name = rift_name.to_upper()
+	_rift_text.text = _floor_name
 	_cold.visible = sim.rift.has("cold")
 	_on_ticked(sim)
 
@@ -256,6 +276,8 @@ func _on_ticked(sim: Sim) -> void:
 		_show_local(sim, sim.delvers[driver.local_slot])
 	_show_boss(sim)
 	_show_clock(sim)
+	if sim.bell_descent() and BellClock.tolls(BellClock.ticks_left(sim)):
+		_toll()
 
 
 func _show_local(sim: Sim, d: Delver) -> void:
@@ -357,6 +379,9 @@ func _show_boss(sim: Sim) -> void:
 
 
 func _show_clock(sim: Sim) -> void:
+	if sim.bell_descent():
+		_show_floor_clock(sim)
+		return
 	var total := sim.time_limit
 	var left := maxi(0, sim.time_limit - sim.tick)
 	if sim.spoils_end > 0:
@@ -365,6 +390,36 @@ func _show_clock(sim: Sim) -> void:
 	_clock_text.text = UiKit.clock(left)
 	_clock_text.add_theme_color_override("font_color", UiKit.SIGNAL if left < 900 and sim.spoils_end == 0 else UiKit.WHITE)
 	_clock_hand.rotation = TAU * (1.0 - float(left) / float(maxi(1, total)))
+
+
+## A Bell descent's clock (C1, C12): the time left on the floor, counted from the Bell; the hand
+## turns with the Bell's own time since the ring.
+func _show_floor_clock(sim: Sim) -> void:
+	var left := BellClock.ticks_left(sim)
+	_clock_text.text = UiKit.clock(left)
+	var colour := UiKit.WHITE
+	match BellClock.stage(left):
+		"amber":
+			colour = UiKit.LANTERN
+		"red":
+			colour = UiKit.SIGNAL
+	_clock_text.add_theme_color_override("font_color", colour)
+	_clock_hand.rotation = TAU * float(sim.bell_offset + sim.tick) / float(maxi(1, sim.close_tick))
+	var next := BellClock.next_ticks_left(sim)
+	_next_text.text = "NEXT FLOOR " + UiKit.clock(next) if next > 0 else ""
+
+
+## One toll of the floor clock (each second of the last ten), and its visual twin: the time
+## swells and the face flashes red.
+func _toll() -> void:
+	if _world != null and _world.sound != null:
+		_world.sound.play_cue(String(Cues.clock().get("toll_sound", "bell_toll")))
+	_clock_text.scale = Vector2(1.5, 1.5)
+	_clock_face.modulate = Color(UiKit.SIGNAL, 1.0).lightened(0.3)
+	var tw := _clock_text.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(_clock_text, "scale", Vector2.ONE, 0.45)
+	tw.tween_property(_clock_face, "modulate", Color.WHITE, 0.6)
 
 
 # ---------------------------------------------------------------- events: the character moments
@@ -406,6 +461,17 @@ func _on_moment(sim: Sim, kind: String, e: Dictionary) -> void:
 				_toast("", "AN ORB FOR YOU ALONE", UiKit.SOUL_LIGHT)
 		"spoils":
 			_show_banner("ui/end_spoils", "NOTHING ATTACKS. TAKE WHAT IS YOURS.", 4.0)
+		"noonfall":
+			var living: Array = e.get("slots", [])
+			_show_banner("", "THE FLOOR CLOSES. %d OF %d RETURN WITH WHAT THEY CARRY." % [living.size(), sim.delvers.size()], 6.0, "NOONFALL")
+		"quake":
+			_toast("", "THE GROUND SHAKES: A RIFT IS OPENING", UiKit.LANTERN, 3.0)
+		"rift_enter":
+			var rid := String(e.get("rift", ""))
+			var rdef: Dictionary = Content.table("rifts").get(rid, {})
+			_rift_text.text = String(rdef.get("name", rid)).to_upper()
+		"rift_leave":
+			_rift_text.text = _floor_name
 		"death":
 			if int(e.get("target", -1)) == local and not e.has("by"):
 				_show_death(sim, e)
@@ -434,7 +500,8 @@ func _toast(art: String, text: String, colour: Color, seconds: float = 2.5) -> v
 	tw.tween_callback(box.queue_free)
 
 
-func _show_banner(art: String, line: String, seconds: float) -> void:
+## A banner across the middle: its art, or a title in words when there is no art for it.
+func _show_banner(art: String, line: String, seconds: float, title: String = "") -> void:
 	if _banner != null:
 		_banner.queue_free()
 	_banner = VBoxContainer.new()
@@ -442,9 +509,14 @@ func _show_banner(art: String, line: String, seconds: float) -> void:
 	_banner.position = Vector2(floorf(_root.size.x / 2.0 - 104), 96)
 	_banner.size = Vector2(208, 0)
 	_root.add_child(_banner)
-	var t := UiKit.icon(art, 32)
-	t.custom_minimum_size = Vector2(208, 32)
-	_banner.add_child(t)
+	if not art.is_empty():
+		var t := UiKit.icon(art, 32)
+		t.custom_minimum_size = Vector2(208, 32)
+		_banner.add_child(t)
+	else:
+		var head := UiKit.hud_label(title, UiKit.LANTERN, false, 2)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_banner.add_child(head)
 	var l := UiKit.hud_label(line, UiKit.RIME)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_child(l)
@@ -504,6 +576,11 @@ func _on_failed(reason: String) -> void:
 
 
 func _on_ended(result: Dictionary) -> void:
+	if driver != null and driver.sim != null and driver.sim.bell_descent() and String(result.get("outcome", "")) == "timeout":
+		# Noonfall's moment first: its banner and stinger over the closing floor, then the haul.
+		await get_tree().create_timer(NOONFALL_HOLD_S).timeout
+		if not is_inside_tree():
+			return
 	_open_after_run(result, "")
 
 

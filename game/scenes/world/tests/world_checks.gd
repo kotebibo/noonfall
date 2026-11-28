@@ -8,6 +8,9 @@ extends SceneTree
 ##    monster the content or the art names, the sounds of every boss, music and ambience for every
 ##    floor and rift, both intensities of each fight theme on one bar grid, a row with a visual twin
 ##    for every event type the sim emits, and volume settings that persist
+##  - the Bell's clock (T-072, C12): the next Bell and its gate from the clock, a Bell descent's
+##    floor clock from the sim's views (the worked example: through the gate at 4:00, the HUD starts
+##    at 8:00), amber and red, and exactly ten tolls in the last 300 ticks
 ##  - the marker is the hitbox: each telegraph outline agrees with the sim's own shape test
 ##    (Ai.in_shape) at every whole pixel more than EDGE_PX from the drawn edge. The sim floors
 ##    to whole pixels, so a line reaches up to 1 px past its listed width and length.
@@ -37,6 +40,7 @@ func _init() -> void:
 	_monsters()
 	_sounds()
 	_cues()
+	_bell_clock()
 	_effects()
 	_gear()
 	_packs()
@@ -217,6 +221,35 @@ func _cues() -> void:
 	WorldView.shake_enabled = true
 	AudioServer.set_bus_mute(0, false)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _bell_clock() -> void:
+	# Bell 987,654 rings at 987,654 x 1,800 s; its gate is open for 300 s, then the next is due.
+	var ring := 987654.0 * 1800.0
+	var at_ring := BellClock.schedule(ring + 10.0)
+	_check(int(at_ring["bell"]) == 987654 and bool(BellClock.gate_state(at_ring, ring + 10.0)["open"]), "the gate is open 10 s after the ring")
+	var late := BellClock.schedule(ring + 400.0)
+	_check(int(late["bell"]) == 987655 and not bool(BellClock.gate_state(late, ring + 400.0)["open"]), "after the gate the next Bell is due")
+	_check(is_equal_approx(float(BellClock.gate_state(late, ring + 400.0)["seconds"]), 1400.0), "the next gate opens 1,400 s later")
+	var floors: Array = at_ring["floors"]
+	_check(not floors.is_empty() and int((floors[0] as Dictionary)["closesTs"]) == int(ring) + 720, "Floor 1 closes 12 minutes after the ring")
+	var api := BellClock.from_api({"bell": 5, "ts": 9000, "gate": {"opens": 9000, "closes": 9300}, "commitment": "00", "floors": []})
+	_check(String(api.get("source", "")) == "server", "GET /api/bells/next's answer is read")
+	_check(BellClock.from_api({"error": "x"}).is_empty(), "an answer without a gate is not")
+	# The worked example of C12: through the gate at 4:00 (offset 7,200), the HUD starts at 8:00.
+	var seed := PackedByteArray()
+	seed.resize(32)
+	var s := Sim.create(SheetDriver.bell_config(seed, [{"slot": 0, "sheet": Content.baseline("vanguard_b1")}], 7200))
+	_check(s != null and s.bell_descent(), "an offline Bell descent is a valid config")
+	if s == null:
+		return
+	_check(BellClock.ticks_left(s) == 14400 and UiKit.clock(BellClock.ticks_left(s)) == "08:00", "the floor clock starts at 8:00")
+	_check(BellClock.stage(3601) == "plain" and BellClock.stage(3600) == "amber" and BellClock.stage(1800) == "red", "amber at 3,600, red at 1,800")
+	var tolls := 0
+	for left in range(0, 3601):
+		if BellClock.tolls(left):
+			tolls += 1
+	_check(tolls == 10, "ten tolls in the last 300 ticks")
 
 
 func _place_loops(what: String, place: Dictionary) -> void:
