@@ -94,9 +94,10 @@ export class Estates {
     return city.ledger.atomic(() => {
       const done = this.get(asset);
       if (done) return done;
-      const row = options.row ?? city.store.get(asset);
-      if (!row) return undefined;
+      // Step 1 first: its listings close, and listed goods come home to the vault the estate counts.
       this.closeListings(asset);
+      const row = city.store.get(asset) ?? options.row;
+      if (!row) return undefined;
       let goods = estateGoods(row, options.inCity);
       const before = goods;
       goods = this.collectTithe(row, goods);

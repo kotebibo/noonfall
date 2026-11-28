@@ -17,6 +17,7 @@ import { installShops } from "./city/shops.ts";
 import { installTithe } from "./city/tithe.ts";
 import { installTemple } from "./city/temple.ts";
 import { installGuild, type GuildRooms } from "./city/guild.ts";
+import { installMarket } from "./city/market.ts";
 import { backup, ship } from "./db/backup.ts";
 import { openDatabase, type Database } from "./db/db.ts";
 import { bellSchedule, ENTRY_FLOOR, nextBell, postableBells, validBellId } from "./net/bell.ts";
@@ -197,6 +198,7 @@ export function createApp(options: AppOptions = {}): App {
   installTithe(city);
   installBank(city);
   installTemple(city);
+  installMarket(city);
   // The Guild's Tether reaches the relay's rooms, which exist once the relay is built below.
   let guildRooms: GuildRooms | undefined;
   installGuild(city, () => guildRooms);
