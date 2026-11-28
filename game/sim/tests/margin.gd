@@ -165,12 +165,44 @@ static func bp_total(sheet: Dictionary) -> int:
 	return total
 
 
+## The measured margins of band `n` (T-056, docs/vectors/margins.json): heavy hits survived by each
+## class's Baseline and corners at party sizes 1, 3 and 5, and the spread over `count` random legal
+## characters. Clear-time bounds (M1, M3) wait for the flawless reference pilot (T-029).
+static func measure(n: int, count: int) -> Dictionary:
+	var b := band(n)
+	var out := {"band": n, "heavy": int(b["heavy"]), "window": [2, 4], "classes": {}, "random": {}, "clearTimes": null}
+	for cls in classes():
+		var row := {"baseline": {}, "corners": {}}
+		var base := Content.baseline("%s_b%d" % [cls, n])
+		for size: int in [1, 3, 5]:
+			row["baseline"][str(size)] = hits_survived(base, b, size) if not base.is_empty() else -1
+		var corners := corners(b, cls)
+		for kind: String in corners:
+			row["corners"][kind] = hits_survived(corners[kind], b)
+		out["classes"][cls] = row
+	var hist := {}
+	var lo := 99
+	var hi := -1
+	for s: Dictionary in random_set(b, count):
+		var h := hits_survived(s, b)
+		hist[str(h)] = int(hist.get(str(h), 0)) + 1
+		lo = mini(lo, h)
+		hi = maxi(hi, h)
+	out["random"] = {"count": count, "min": lo, "max": hi, "hits": hist}
+	return out
+
+
 ## Heavy hits survived (The Margin Rule): the band's heavy hit applied from full health with no
 ## healing, through Damage and Armour, in the band's benchmark rift (sealed: the fifth-hit floor
 ## holds), counting the hits after which the character still stands.
-static func hits_survived(sheet: Dictionary, b: Dictionary) -> int:
+static func hits_survived(sheet: Dictionary, b: Dictionary, party_size: int = 1) -> int:
+	# The sheet stands in slot 0; party sizes 3 and 5 fill the other slots with the same sheet
+	# (Party Scaling: monster damage never scales, so the count must not move).
+	var party: Array = []
+	for slot in party_size:
+		party.append({"slot": slot, "sheet": sheet})
 	var sim := Sim.create({"seed": PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
-			23, 24, 25, 26, 27, 28, 29, 30, 31, 32]), "rift": int(b["rift"]), "party": [{"slot": 0, "sheet": sheet}]})
+			23, 24, 25, 26, 27, 28, 29, 30, 31, 32]), "rift": int(b["rift"]), "party": party})
 	if sim == null:
 		return -1
 	var d := sim.delvers[0]

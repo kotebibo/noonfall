@@ -2,9 +2,9 @@
 id: T-056
 title: "Margin Rule for band I with five classes and party sizes 1, 3 and 5"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "andria+claude"
+claimed: 2026-11-28 03:08 UTC
 touches: [game/sim/test_margin.gd, game/sim/pilot.gd, game/data/baselines.json, docs/vectors/margins.json]
 depends: [T-010, T-053, T-054]
 ---
@@ -21,3 +21,11 @@ Extends T-010's test_margin.gd to the Mender and Caster Baselines and the new ba
 ## Notes
 
 Milestone M2 release gate. Design: The Margin Rule, Party Roles, Party Scaling.
+
+2026-11-28 (andria+claude): the survival half landed. test_margin covers all five classes (classes.json
+playable); every Baseline survives exactly three heavy hits of 52 at party sizes 1, 3 and 5; every
+class's four corners and 200 random legal characters survive 2 to 4. docs/vectors/margins.json holds the
+measured values (written by make_vectors.gd; measuring took 328 ms on an i7-13620H; the whole sim
+suite runs in about 25 s). Waiting on T-029: the clear-time bounds (M1 8%, M3 flawless against
+never-dodges), the pilots learning Mend and Spark (pilot.gd is the lead's branch), and margins.json's
+clearTimes (null until then).
