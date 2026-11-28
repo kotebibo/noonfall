@@ -58,6 +58,7 @@ export interface Room {
   solo: boolean;
   /** True for a room whose descents do not lock the characters and do not write on chain. */
   practice: boolean;
+  ladder?: boolean;
   /** In slot order. */
   players: Player[];
   host: Player;
@@ -122,6 +123,7 @@ export function roomView(room: Room) {
     rift: room.rift,
     bell: room.bell,
     practice: room.practice,
+    ...(room.ladder ? { ladder: true } : {}),
     tether: tethered(room),
     writs: writsOf(room),
     players: lobbyPlayers(room),
@@ -149,6 +151,7 @@ interface StoredRoom {
   floor: number;
   solo?: boolean;
   practice: boolean;
+  ladder?: boolean;
   host: number;
   made: number;
   players: Omit<Player, "ready">[];
@@ -188,6 +191,7 @@ export class Rooms {
           floor: stored.floor,
           solo: stored.solo ?? false,
           practice: stored.practice,
+          ladder: stored.ladder === true,
           players,
           host: players[Math.min(stored.host, players.length - 1)],
           runId: null,
@@ -217,6 +221,7 @@ export class Rooms {
       floor: room.floor,
       solo: room.solo,
       practice: room.practice,
+      ladder: room.ladder === true,
       host: room.host.slot,
       made: room.made,
       players: room.players.map(({ ready: _ready, ...p }) => p),
@@ -260,7 +265,7 @@ export class Rooms {
    * Opens a room with its creator in slot 0: a rift room, or with `bell` a party post for that
    * Bell's entry floor (whether the Bell may be posted for is the caller's check, C5).
    */
-  create(join: JoinRequest, rift: unknown = 0, practice: boolean = false, bell: { bell: number; floor: number; solo?: boolean } | null = null): { room: Room; player: Player } {
+  create(join: JoinRequest, rift: unknown = 0, practice: boolean = false, bell: { bell: number; floor: number; solo?: boolean } | null = null, ladder: boolean = false): { room: Room; player: Player } {
     if (bell) {
       if (practice) throw new RoomError(400, "a Bell room is never practice");
     } else if (typeof rift !== "number" || !riftNumbers().includes(rift)) throw new RoomError(400, "unknown rift");
@@ -278,6 +283,7 @@ export class Rooms {
       floor: bell ? bell.floor : 0,
       solo: bell?.solo === true,
       practice,
+      ladder,
       players: [player],
       host: player,
       runId: null,

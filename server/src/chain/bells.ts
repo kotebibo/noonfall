@@ -70,8 +70,7 @@ export function revealTs(bell: number): number {
 export class BellService {
   readonly adapter: ChainAdapter;
   #log: (message: string) => void;
-  /** One call per Bell at a time, so a sweep and a retry never race each other into a refusal. */
-  #pending = new Map<string, Promise<string>>();
+  #pending = new Map<string, { payload: Buffer; result: Promise<string> }>();
 
   constructor(adapter: ChainAdapter, options: { log?: (message: string) => void } = {}) {
     this.adapter = adapter;
@@ -104,12 +103,16 @@ export class BellService {
     };
   }
 
-  #once(key: string, run: () => Promise<string>): Promise<string> {
+  #once(key: string, payload: Buffer, run: () => Promise<string>): Promise<string> {
     const running = this.#pending.get(key);
-    if (running) return running;
-    const p = run().finally(() => this.#pending.delete(key));
-    this.#pending.set(key, p);
-    return p;
+    if (running) {
+      if (running.payload.equals(payload)) return running.result;
+      // A different request must check the account after the current attempt finishes.
+      return running.result.catch(() => undefined).then(() => this.#once(key, payload, run));
+    }
+    const result = run().finally(() => this.#pending.delete(key));
+    this.#pending.set(key, { payload, result });
+    return result;
   }
 
   /** The signature of the transaction that created (oldest) or last wrote (newest) the Bell account. */
@@ -127,7 +130,7 @@ export class BellService {
   commit(bell: number, commitment: Uint8Array): Promise<string> {
     const b = bellId(bell);
     const hash = bytes32(commitment, "a commitment");
-    return this.#once(`commit:${b}`, async () => {
+    return this.#once(`commit:${b}`, hash, async () => {
       const existing = await this.account(b);
       if (existing) {
         if (!existing.commitment.equals(hash)) throw new ChainRefusal(409, `Bell ${b} already holds another commitment (${existing.commitment.toString("hex")})`);
@@ -156,7 +159,7 @@ export class BellService {
   reveal(bell: number, seed: Uint8Array): Promise<string> {
     const b = bellId(bell);
     const secret = bytes32(seed, "a seed");
-    return this.#once(`reveal:${b}`, async () => {
+    return this.#once(`reveal:${b}`, secret, async () => {
       const existing = await this.account(b);
       if (!existing) throw new ChainRefusal(409, `Bell ${b} has no commitment on chain to reveal against`);
       if (existing.revealed_ts !== 0n) {

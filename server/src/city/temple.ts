@@ -8,7 +8,7 @@
 //   cure      300 × stacks × the modifier, then cureCurses. The screen offers stacks − 14.
 
 import type { IncomingMessage } from "node:http";
-import { essenceInfo } from "./catalog.ts";
+import { data, essenceInfo } from "./catalog.ts";
 import type { City, Reply } from "./city.ts";
 import { refuse } from "./errors.ts";
 import { need, type CityCharacter } from "./hooks.ts";
@@ -44,7 +44,7 @@ export function installTemple(city: City): void {
 }
 
 /** Debits, calls the chain, and reverses the debit when the chain refuses. */
-async function debitThenChain(city: City, key: string, asset: string, name: "deletion" | "cure", price: number, ref: string, call: () => Promise<string>, extra: Record<string, unknown>): Promise<Reply> {
+export async function debitThenChain(city: City, key: string, asset: string, name: "deletion" | "cure" | "marks" | "pact" | "feed" | "words" | "mark_lift", price: number, ref: string, call: () => Promise<string>, extra: Record<string, unknown>): Promise<Reply> {
   return city.once(key, async () => {
     const debit = city.ledger.atomic(() => city.ledger.write({ asset, delta: -price, name, key, ref }));
     try {
@@ -63,6 +63,17 @@ async function routes(city: City, req: IncomingMessage, parts: string[]): Promis
   const { a, body } = await city.actor(req, asset);
   const row = await city.row(asset);
   if (!row) throw refuse.unknown("no such character");
+  if (sub === "lift") {
+    const id = typeof body.mark === "string" ? body.mark : "";
+    const marks = data("marks");
+    const mark = Object.hasOwn(marks, id) ? marks[id] : undefined;
+    if (!mark || !(a.character.marks ?? []).includes(id)) throw refuse.unknown("the mark is not held");
+    if (typeof mark.number !== "number" || typeof mark.lift !== "number") throw refuse.unknown("the mark has no lift price");
+    const hook = need("liftMark");
+    const price = modified(mark.lift, a.character.race, "mark_lift");
+    const number = mark.number;
+    return debitThenChain(city, a.key, asset, "mark_lift", price, id, () => hook(asset, number, a.key), { lifted: id });
+  }
   if (sub === "delete") {
     const slot = int(body.slot, "slot", 0, 10);
     const essence = (a.character.essences ?? []).find((e) => e.slot === slot);

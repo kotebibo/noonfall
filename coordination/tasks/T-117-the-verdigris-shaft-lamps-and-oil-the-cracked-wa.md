@@ -2,9 +2,9 @@
 id: T-117
 title: "The Verdigris Shaft: lamps and oil, the cracked wall and the seam chest, and the Foreman's Stonecloak, Blackdamp and Firedamp"
 lane: sim
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Andria+Claude"
+claimed: 2026-11-28 20:03 UTC
 touches: [game/sim/, game/data/rifts.json, game/data/monsters.json, game/data/essences.json, game/data/devices.json]
 depends: [T-113, T-080, T-085]
 ---
@@ -21,3 +21,5 @@ Meets C7 M4. verdigris_shaft (rift 4): the dark field (96 px round a lit lamp, 3
 ## Notes
 
 Milestone M4. Design: Rift - The Verdigris Shaft, Boss - The Foreman, Burrow Gnome Essence (warden form), Light and Hunger. Builds on T-080's light sets and the dark telegraph rule.
+
+2026-11-28 (andria+claude): part 1 of 2 on main (SIM_VERSION 48): the verdigris_shaft sheet on its main path (adit, sorting floor, pump room, lift hall with its solid cage; 610 solo; gnomes that blend outside lamp light), fields.json dark (96 px round a lit lamp, 32 without; Firedamp lights the hall 60 ticks), the lamp rack (a lamp for each delver as the party comes in: 5,400 ticks), two oil kegs (30-tick refill), the arena shutter (10 ticks, no light and no oil), and the Foreman (monsters 32, radius 22, the fey row without Glimmer) on warden.gd with Pick Swing, Cave-in, Blackdamp (a mark that follows to 12 ticks, 16 poison, a 300-tick cloud: the lamp out and 600 ticks of oil, relit 30 ticks outside), Shift Change (once, in phase 2), Firedamp (every cloud and 16 px round it, consumed), Stonecloak (not a skill target outside every light). Next: the cracked wall, the side tunnel and the seam chest, the warden Burrow Gnome and the upgrade rule. The side tunnel's pilot run is the open pilot question.

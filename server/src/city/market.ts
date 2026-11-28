@@ -64,7 +64,7 @@ export function feeOf(price: number, race: string | null | undefined): number {
 /** Goods that may be listed: a consumable or a material (C17). */
 function listableStack(id: string): boolean {
   const kind = kindOf(id);
-  return isStack(id) && (kind === "consumable" || kind === "draught" || kind === "material" || kind === "tool" || kind === "scroll");
+  return isStack(id) && (kind === "consumable" || kind === "draught" || kind === "material" || kind === "tool" || kind === "scroll" || kind === "offering");
 }
 
 export class Market {
