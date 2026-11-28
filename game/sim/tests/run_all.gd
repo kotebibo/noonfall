@@ -5120,7 +5120,11 @@ func _test_relic_audit() -> void:
 		return Sim.config_error({"seed": _seed(1), "rift": RIME, "party": [{"slot": 0, "sheet": sheet}]})
 	_eq(staked.call(_bare("vanguard_b1")), "", "a pool attempt with the rift's issue starts")
 	_check(staked.call(with.call([{"id": "gravecheat", "count": 1, "slot": "head"}])).contains("reprieve"), "Gravecheat is barred from a staked event")
-	_check(staked.call(with.call([{"id": "small_draught", "count": 1}])).contains("issue"), "and so is anything from the delver's own pack")
+	var rime: Dictionary = Content.table("rifts")["rimehollow"]
+	rime["issue"] = [{"id": "torch", "count": 1}, {"id": "ration", "count": 2}]
+	_eq(staked.call(_bare("vanguard_b1")), "", "a pool attempt carrying exactly its rift's issue starts")
+	_check(staked.call(with.call([{"id": "small_draught", "count": 1}])).contains("issue"), "and nothing from the delver's own pack goes in")
+	rime.erase("issue")
 	_eq(Sim.config_error(_bell_config([with.call([{"id": "gravecheat", "count": 1, "slot": "head"}, {"id": "small_draught", "count": 1}])], 0)), "",
 			"a Bell descent takes both")
 
