@@ -3,14 +3,18 @@
  "actives": {
   "bone_ward": "guard_block",
   "flesh_burst": "frost_slam",
+  "frenzy": "enrage",
+  "frost_fangs": "hit_flesh",
   "heat_sight": "essence_orb_appear",
   "hidden_hold": "essence_absorb",
+  "knit_flesh": "mend",
   "leech_strike": "hit_flesh",
   "marrow_lance": "lunge",
   "pin": "pinning_shot",
   "raise_ghouls": "ghoul_alert",
   "rewind": "mend",
   "snare_trap": "snare_trap_arm",
+  "snowveil_skill": "essence_orb_appear",
   "warding_chant": "mend"
  },
  "bosses": {

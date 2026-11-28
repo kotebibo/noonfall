@@ -105,7 +105,9 @@ ACTIVES = {"snare_trap": "snare_trap_arm",
            "hidden_hold": "essence_absorb",
            # Sanguine Bastion's essence actives (sim SIM_VERSION 41), placeholders for T-135 (lead review sweep)
            "rewind": "mend", "flesh_burst": "frost_slam", "leech_strike": "hit_flesh", "marrow_lance": "lunge",
-           "bone_ward": "guard_block"}
+           "bone_ward": "guard_block",
+           # T-119's essence actives (SIM_VERSION 43): the Rimefox, the Troll and Grusk, placeholders for T-135
+           "frenzy": "enrage", "frost_fangs": "hit_flesh", "knit_flesh": "mend", "snowveil_skill": "essence_orb_appear"}
 
 # Every event the simulation emits (C1 and its amendments): the sound it plays, where (`at`: the slot
 # or monster named by `by`, the event's own x and y, or flat on the Cues bus), and its visual twin
