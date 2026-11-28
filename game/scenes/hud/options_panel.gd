@@ -129,6 +129,7 @@ func _build_sound() -> VBoxContainer:
 				dd.set_volume(group, value / 100.0)
 				if group != "music" and group != "master":
 					dd.ui("click", -4.0))     # hear the level being set
+	_add_darkness(d, grid)
 	_mute = CheckBox.new()
 	_mute.text = "Mute everything"
 	_mute.button_pressed = d.muted if d != null else false
@@ -147,7 +148,6 @@ func _build_sound() -> VBoxContainer:
 		else:
 			WorldView.shake_enabled = on)
 	page.add_child(_shake)
-	page.add_child(_build_darkness(d))
 	var hint_row := HBoxContainer.new()
 	hint_row.add_theme_constant_override("separation", 6)
 	page.add_child(hint_row)
@@ -171,11 +171,8 @@ func _build_sound() -> VBoxContainer:
 	return page
 
 
-## The Darkness row: 100% is the floor's own mood (the default), lower is lighter.
-func _build_darkness(d: SoundDirector) -> GridContainer:
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 6)
+## The Darkness row, in the sliders' grid: 100% is the floor's own mood (the default), lower is lighter.
+func _add_darkness(d: SoundDirector, grid: GridContainer) -> void:
 	grid.add_child(UiKit.label("DARKNESS", UiKit.ICE, true))
 	_darkness = HSlider.new()
 	_darkness.min_value = 0
@@ -198,7 +195,6 @@ func _build_darkness(d: SoundDirector) -> GridContainer:
 		else:
 			DarkLayer.darkness_setting = value / 100.0
 		PlaytestLog.remark("darkness", {"value": int(value)}))
-	return grid
 
 
 func _build_keys() -> VBoxContainer:

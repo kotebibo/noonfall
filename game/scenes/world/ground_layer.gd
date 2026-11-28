@@ -46,7 +46,6 @@ func _draw() -> void:
 	if view == null or view.sim() == null:
 		return
 	var sim := view.sim()
-	decals.queue_redraw()
 	_draw_trails(sim)
 	_draw_zones(sim)
 	_draw_mouth(sim)

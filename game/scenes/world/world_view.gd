@@ -562,6 +562,7 @@ func _process(delta: float) -> void:
 		input.aim_origin = global_position - _shake() + entity_pos(slot)
 		driver.set_input(input.take_record())
 	ground.queue_redraw()
+	ground.decals.queue_redraw()
 	fx.queue_redraw()
 	over.queue_redraw()
 

@@ -59,7 +59,7 @@ func _room(r: Dictionary, base: int, tiles: TileLayer) -> void:
 		if not _face(tiles, tx, fy):
 			openings.append(tx)
 	if braziers:
-		for tx in [tx0, tx0 + tw - 1]:
+		for tx: int in [tx0, tx0 + tw - 1]:
 			if _face(tiles, tx, fy):
 				_put(BRAZIER, tx, fy, draw)
 				taken[tx] = true
@@ -83,9 +83,10 @@ func _room(r: Dictionary, base: int, tiles: TileLayer) -> void:
 		k += 1
 
 
-## A plain stretch of wall face: wall here, floor below, wall on both sides (not a run's rounded end).
+## A plain stretch of wall face: wall here and above it (where the flame rises), floor below, wall on
+## both sides (not a run's rounded end).
 static func _face(tiles: TileLayer, tx: int, fy: int) -> bool:
-	return tiles.solid(tx, fy) and not tiles.solid(tx, fy + 1) and tiles.solid(tx - 1, fy) and tiles.solid(tx + 1, fy)
+	return tiles.solid(tx, fy) and tiles.solid(tx, fy - 1) and not tiles.solid(tx, fy + 1) and tiles.solid(tx - 1, fy) and tiles.solid(tx + 1, fy)
 
 
 static func _near(taken: Dictionary, tx: int) -> bool:
