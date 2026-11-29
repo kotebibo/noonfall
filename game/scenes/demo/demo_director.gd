@@ -880,38 +880,46 @@ func _monsters() -> void:
 	var order: Array[String] = ["goblins", "beasts", "undead", "constructs", "orcs", "fey", "fiends", "giants", "scaled",
 			"seaborn", "aberrations", "machines"]
 	var only := _arg("--family", "")
+	# At 2x a family is shown eight at a time (two rows of four), a page each.
+	var page_size := 99 if zoom == 1 else 8
 	for family in order:
 		if not families.has(family) or (not only.is_empty() and family != only):
 			continue
-		_clear_stage()
-		_set_atlas(String(looks.get(family, "lantern_caves")), 640 / zoom, 368 / zoom)
-		var ids: Array = families[family]
-		var cols := mini(ids.size(), 6 if zoom == 1 else 4)
-		var rows := ceili(float(ids.size()) / cols)
-		var w := 640.0 / zoom
-		var h := 360.0 / zoom
-		var actors: Array[ActorSprite] = []
-		for i in ids.size():
-			var r := i / cols
-			var c := i % cols
-			var in_row := mini(cols, ids.size() - r * cols)
-			var gap := (w - 80.0) / maxf(1.0, float(cols))
-			var x := w / 2.0 + (float(c) - float(in_row - 1) / 2.0) * gap - 16.0
-			var y := 40.0 / zoom + (h - 40.0 / zoom) * (float(r) + 0.62) / float(rows)
-			var s := _monster(String(ids[i]), Vector2(roundf(x), roundf(y)), 0)
-			_show(s, s.prefix + "_idle", 1, false, true)
-			actors.append(s)
-		mark("family:%s:%d" % [family, ids.size()])
-		await wait(0.35)
-		for i in actors.size():
-			_attack(actors[i], String(ids[i]), "attack")
-			await wait(0.06)
-		await wait(maxf(0.2, per - 0.35 - 0.06 * actors.size()) * 0.55)
-		for i in actors.size():
-			if SpriteBank.has(actors[i].prefix + "_attack2"):
-				_attack(actors[i], String(ids[i]), "attack2")
-				await wait(0.04)
-		await wait(maxf(0.2, per - 0.35 - 0.06 * actors.size()) * 0.45)
+		var all: Array = families[family]
+		var pages := ceili(float(all.size()) / page_size)
+		for p in pages:
+			await _monster_page(family, all.slice(p * page_size, (p + 1) * page_size), String(looks.get(family, "lantern_caves")), zoom, per)
+
+
+func _monster_page(family: String, ids: Array, atlas: String, zoom: int, per: float) -> void:
+	_clear_stage()
+	_set_atlas(atlas, 640 / zoom, 368 / zoom)
+	var cols := mini(ids.size(), 6 if zoom == 1 else 4)
+	var rows := ceili(float(ids.size()) / cols)
+	var w := 640.0 / zoom
+	var h := 360.0 / zoom
+	var actors: Array[ActorSprite] = []
+	for i in ids.size():
+		var r := i / cols
+		var c := i % cols
+		var in_row := mini(cols, ids.size() - r * cols)
+		var gap := (w - 80.0 / zoom) / maxf(1.0, float(cols))
+		var x := w / 2.0 + (float(c) - float(in_row - 1) / 2.0) * gap - 16.0 / zoom
+		var y := 40.0 / zoom + (h - 40.0 / zoom) * (float(r) + 0.62) / float(rows)
+		var s := _monster(String(ids[i]), Vector2(roundf(x), roundf(y)), 0)
+		_show(s, s.prefix + "_idle", 1, false, true)
+		actors.append(s)
+	mark("family:%s:%d" % [family, ids.size()])
+	await wait(0.3)
+	for i in actors.size():
+		_attack(actors[i], String(ids[i]), "attack")
+		await wait(0.05)
+	await wait(maxf(0.2, per - 0.3 - 0.05 * actors.size()) * 0.55)
+	for i in actors.size():
+		if SpriteBank.has(actors[i].prefix + "_attack2"):
+			_attack(actors[i], String(ids[i]), "attack2")
+			await wait(0.04)
+	await wait(maxf(0.2, per - 0.3 - 0.05 * actors.size()) * 0.45)
 
 
 ## A monster's swing facing right, its map effect on the strike frame (as the bestiary plays it).
