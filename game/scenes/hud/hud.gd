@@ -676,7 +676,13 @@ static func boss_line(sim: Sim, boss: Monster, state: Dictionary, oath: Dictiona
 		parts.append("%s %ds" % [word, ceili((int(state["until"]) - sim.tick) / 30.0)])
 		colour = UiKit.VENOM if word == "EXPOSED" else UiKit.LANTERN
 	if int(oath.get("monster", -1)) == boss.id and sim.tick - int(oath.get("tick", 0)) < 120:
-		parts.append("THE OATH: %d BLOWS" % int(oath.get("points", 0)))
+		if bool(oath.get("broken", false)):
+			parts.append("THE OATH IS BROKEN")
+			colour = UiKit.VENOM
+		elif int(oath.get("needed", 0)) > 0:
+			parts.append("BREAK THE OATH: %d OF %d BLOWS" % [int(oath.get("points", 0)), int(oath["needed"])])
+		else:
+			parts.append("THE OATH: %d BLOWS" % int(oath.get("points", 0)))
 	return {"text": "  /  ".join(parts), "colour": colour}
 
 
@@ -904,7 +910,9 @@ func _on_m4_moment(sim: Sim, kind: String, e: Dictionary) -> void:
 				_toast("icons/status_forsworn", "THE FORSWORN CURSE: %s" % String(names[clampi(stage, 0, 3)]), UiKit.SIGNAL if stage > 0 else UiKit.VENOM, 3.0)
 		"device":
 			if mine and String(e.get("kind", "")) == "font":
-				_toast("", "THE FONT: FORSWORN %d" % int(e.get("stacks", 0)), UiKit.RIME, 2.5)
+				_toast("", "THE FONT LIFTS THE CURSE: FORSWORN %d" % int(e.get("stacks", 0)), UiKit.RIME, 2.5)
+			elif String(e.get("kind", "")) == "anvil" and String(e.get("state", "")) == "open":
+				_toast("", "THE DROP-HAMMER RISES: STAND CLEAR OR TAKE THE RITE", UiKit.FLAME, 2.0)
 		"lasting_mark":
 			if mine:
 				var mark: Dictionary = Content.table("marks").get(String(e.get("mark", "")), {})
@@ -937,7 +945,10 @@ func _on_m4_moment(sim: Sim, kind: String, e: Dictionary) -> void:
 		"boss_state":
 			_boss_state = {"monster": int(e.get("monster", -1)), "state": String(e.get("state", "")), "until": sim.tick + int(e.get("ticks", 0))}
 		"break":
-			_oath = {"monster": int(e.get("monster", -1)), "points": int(e.get("points", 0)), "tick": sim.tick}
+			_oath = {"monster": int(e.get("monster", -1)), "points": int(e.get("points", 0)), "needed": int(e.get("needed", 0)),
+				"broken": bool(e.get("broken", false)), "tick": sim.tick}
+			if bool(e.get("broken", false)):
+				_toast("", "THE OATH IS BROKEN", UiKit.VENOM, 2.5)
 		"keyed":
 			if mine:
 				_toast("icons/lordstone", "THE LORDSTONE OPENS A RIFT", UiKit.SOUL_LIGHT, 3.0)

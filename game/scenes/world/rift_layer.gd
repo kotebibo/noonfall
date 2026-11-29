@@ -32,6 +32,7 @@ var _tell: String = ""
 var _tell_known: bool = false
 var _ice: Sprite2D = null
 var _ice_for: int = -1
+var _thaw_from: int = -1                # the tick Grusk's thawing began (boss_state thawing), or -1
 var _lamps: Dictionary = {}            # slot -> Sprite2D
 var _top: Node2D = null                # above the actors: the hold bars
 
@@ -61,6 +62,7 @@ func rebuild(s: Sim) -> void:
 		_ice.queue_free()
 	_ice = null
 	_ice_for = -1
+	_thaw_from = -1
 	for slot: int in _lamps:
 		if is_instance_valid(_lamps[slot]):
 			(_lamps[slot] as Node).queue_free()
@@ -118,6 +120,9 @@ func on_event(type: String, e: Dictionary, s: Sim) -> void:
 		"mouth":
 			_tell = String(e.get("tell", ""))
 			_tell_known = true
+		"boss_state":
+			if String(e.get("state", "")) == "thawing" and _thaw_from < 0:
+				_thaw_from = s.tick
 		"hum":
 			var at := Vector2(float(int(e.get("x", 0))), float(int(e.get("y", 0))))
 			var best := -1
@@ -196,7 +201,8 @@ func _state(s: Sim, me: Delver, k: int, dv: Dictionary) -> String:
 
 
 ## Grusk the Unthawed holds the Rimehollow on a Bell copy: he stands in the ice at the hall's
-## centre, seen from the door, until the seal; then the ice cracks and falls away.
+## centre, seen from the door, until he thaws (boss_state thawing, else the seal); then the ice
+## cracks and falls away.
 func _show_ice(s: Sim) -> void:
 	var grusk: Monster = null
 	for m in s.monsters:
@@ -216,7 +222,8 @@ func _show_ice(s: Sim) -> void:
 		_ice.offset = -SpriteBank.pivot(ICE_KEY)
 		view.actors.add_child(_ice)
 		_ice_for = grusk.id
-	var since := s.tick - s.seal_tick if s.seal_tick >= 0 else -1
+	var start := _thaw_from if _thaw_from >= 0 else s.seal_tick
+	var since := s.tick - start if start >= 0 else -1
 	var state := "frozen"
 	if since >= 0:
 		state = "cracking" if since < THAW_TICKS else "thawed"
