@@ -707,13 +707,13 @@ def race_sheet(baked: dict, overlays: dict | None = None) -> str:
     if overlays is not None:
         s.title("Gear tiers 1 to 5 on every race (base sheet plus the class overlay), walk facing down, 2x")
         for cls in CLASSES:
-            cells = []
             for race in races:
+                cells = []
                 for tier in range(1, 6):
                     base = baked[(race, cls, "walk")]
                     got = base if tier == 1 else apply_overlay(base, overlays[(cls, tier, "walk")])
                     cells.append(apply_look(got[0:F, F:2 * F], 0))
-            s.add(style.strip(cells), f"{cls}: each race at tiers 1-5", k=2)
+                s.add(style.strip(cells), f"{race} {cls} t1-5", k=2, gap=8)
         s.title("Tier 5 on every race, idle down, side, up, 3x")
         for cls in CLASSES:
             for race in races:
