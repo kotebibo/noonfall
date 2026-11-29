@@ -32,3 +32,4 @@ Newest at the bottom. Only the net lane writes here.
 - 2026-11-29 01:49 UTC [net] On loan (andria+claude): a pre-M3 build answers 503 unavailable for the temple, surrender and heir routes (name_heir now needs M3), so the city shows not yet available; city live checks 584 green
 - 2026-11-29 02:20 UTC [net] T-151 (andria+claude on loan): vector runner, P4 version bytes behind versionBytes, deploy --upgrade-authority, upgrade steps to the lead
 - 2026-11-29 03:38 UTC [net] T-163 (andria+claude on loan): bloodlines behind the bloodlines flag
+- 2026-11-29 03:53 UTC [net] T-167 (andria+claude on loan): the Last Gift behind the bloodlines flag

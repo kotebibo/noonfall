@@ -355,19 +355,20 @@ func city_state(c: Dictionary) -> Dictionary:
 				"durability": p["durability"], "repairs": p["repairs"], "appraised": p.get("appraised", false)}
 	var mod := CityItems.modifier(String(c.get("race", "")), "board")
 	return {"asset": asset, "balance": balance(asset), "earned": earned(asset), "marked": 0,
+		"bound": (c["bound"] as Dictionary).duplicate(),
 		"worn": (c["worn"] as Dictionary).duplicate(true), "pack": (c["pack"] as Array).duplicate(true),
 		"buttons": (c["buttons"] as Dictionary).duplicate(), "vault": (c["vault"] as Dictionary).duplicate(true),
 		"pieces": rows, "heir": c["heir"], "heirloom": c["heirloom"], "finds": _finds_view(c),
 		"inheritance": _inheritance(c), "tithe": tithe_view(c), "board": CityItems.priced(SERVICES["board"], mod)}
 
 
-## C19's finds as the server answers them: {id, item (its key), from (the dead one's asset), assay,
-## keep (the 10% duty), bounty (the 2%), heirloom}.
+## C19's finds as the server answers them: {id, item (its key), from (the dead one's asset), name
+## (the dead one's, T-141), assay, keep (the 10% duty), bounty (the 2%), heirloom}.
 func _finds_view(c: Dictionary) -> Array:
 	var out: Array = []
 	for f: Dictionary in c["finds"]:
 		var value := CityItems.assay(thing_of(CityItems.held_of(String(f["item"]))))
-		out.append({"id": f["id"], "item": f["item"], "from": f["from"], "assay": value, "keep": maxi(1, ceili(value * 10 / 100.0)),
+		out.append({"id": f["id"], "item": f["item"], "from": f["from"], "name": String(f.get("name", "")), "assay": value, "keep": maxi(1, ceili(value * 10 / 100.0)),
 			"bounty": maxi(1, value * 2 / 100), "heirloom": f.get("heirloom", false)})
 	return out
 
@@ -1577,7 +1578,7 @@ func _seed_character(c: Dictionary) -> void:
 	owed.append({"address": _key(44), "id": "body", "tier": 2, "needed": MINT_NEEDS})
 	# A find from a party mate's remains (C19), waiting for the finder's choice.
 	var axe := _new_piece("hands", "gauntlets", 1, 240, asset, "guild")
-	(c["finds"] as Array).append({"id": _next_find, "item": axe, "from": _key(44), "heirloom": false})
+	(c["finds"] as Array).append({"id": _next_find, "item": axe, "from": _key(44), "name": "Ysolde", "heirloom": false})
 	_next_find += 1
 	# A dead character of this wallet whose vault waits for its heir (the open case of C19).
 	if estates.is_empty():

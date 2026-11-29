@@ -31,13 +31,13 @@ const WAITS := {
 ## The shapes the screens read (a leading "?" allows null).
 const CITY := {"asset": "str", "balance": "int", "earned": "int", "marked": "int", "worn": "dict", "pack": "array",
 	"buttons": "dict", "vault": "dict", "pieces": "dict", "heir": "str", "heirloom": "?str", "finds": "array",
-	"inheritance": "array", "tithe": "dict", "board": "int"}
+	"inheritance": "array", "tithe": "dict", "board": "int", "bound": "dict"}
 const VAULT := {"slots": "int", "goods": "array"}
 const PIECE := {"id": "str", "pattern": "str", "tier": "int", "wear": "int", "durability": "int", "repairs": "int", "appraised": "bool"}
 const TITHE := {"year": "int", "bellsEntered": "int", "dueAt": "int", "bellsLeft": "int", "rate": "int", "amount": "int",
 	"deferralsLeft": "int", "deferred": "?dict", "deferring": "?int", "debt": "?dict", "barred": "bool", "paid": "array", "condemns": "bool"}
 const DEBT := {"amount": "int", "grace": "int", "condemnAfter": "int", "year": "int"}
-const FIND := {"id": "int", "item": "str", "from": "str", "assay": "int", "keep": "int", "bounty": "int", "heirloom": "bool"}
+const FIND := {"id": "int", "item": "str", "from": "str", "name": "str", "assay": "int", "keep": "int", "bounty": "int", "heirloom": "bool"}
 const ESTATE := {"from": "str", "name": "str", "state": "str", "owed": "int", "goods": "array", "returned": "array", "forfeitAt": "int"}
 const PRICES := {"goods": "dict", "services": "dict", "next": "array"}
 const GOOD := {"price": "int", "where": "str"}
@@ -54,7 +54,7 @@ const VIEW := {"asset": "str", "owner": "str", "state": "str", "race": "str", "c
 
 ## Every page of the city, each with its tabs (the panels' TABS).
 const PAGES: Array[String] = ["map", "stalls", "smithy", "temple", "guild_desk", "tithe", "wall", "assay", "bank", "market",
-	"guild_hall", "greenstall", "pack", "gear", "wallet"]
+	"guild_hall", "greenstall", "pack", "gear", "wallet", "mark_house", "pact_ring", "brood_house"]
 
 
 ## Script errors while the screens draw are failures: Logger (Godot 4.5+) sees them all.
@@ -97,6 +97,11 @@ var _wallet: Node = null
 var _chars: Node = null
 var _CS: Script = null
 var _scripts: Dictionary = {}
+## The suite's name in its last line, and what the harness is started with (the lobby's check,
+## lobby_live_checks.gd, extends this one with its own).
+var suite: String = "CITY LIVE"
+var harness_args: Array = []
+var fixture_name: String = "city_live_fixture.json"
 
 
 func _init() -> void:
@@ -141,12 +146,12 @@ func _finish() -> void:
 	for g in _gaps:
 		print("ASKED OF ANOTHER LANE: ", g)
 	if _failures.is_empty():
-		print("ALL CITY LIVE CHECKS PASSED (%d checks, %d routes not yet available)" % [_checks, _waiting.size()])
+		print("ALL %s CHECKS PASSED (%d checks, %d routes not yet available)" % [suite, _checks, _waiting.size()])
 		quit(0)
 	else:
 		for f in _failures:
 			printerr("FAIL: ", f)
-		printerr("%d of %d city live checks failed" % [_failures.size(), _checks])
+		printerr("%d of %d %s checks failed" % [_failures.size(), _checks, suite.to_lower()])
 		quit(1)
 
 
@@ -164,11 +169,11 @@ func _boot() -> bool:
 	if file.is_empty():
 		var node := _arg("--node", OS.get_environment("NODE_BIN") if not OS.get_environment("NODE_BIN").is_empty() else "node")
 		var port := int(_arg("--port", str(18500 + OS.get_process_id() % 400)))
-		file = OS.get_user_data_dir().path_join("city_live_fixture.json")
+		file = OS.get_user_data_dir().path_join(fixture_name)
 		if FileAccess.file_exists(file):
 			DirAccess.remove_absolute(file)
 		var harness := ProjectSettings.globalize_path("res://scenes/city/tests/live_server.mts")
-		_pid = OS.create_process(node, ["--disable-warning=ExperimentalWarning", harness, "--port", str(port), "--out", file, "--ttl", str(int(RUN_TIMEOUT_S) + 60)])
+		_pid = OS.create_process(node, ["--disable-warning=ExperimentalWarning", harness, "--port", str(port), "--out", file, "--ttl", str(int(RUN_TIMEOUT_S) + 60)] + harness_args)
 		if _pid <= 0:
 			_fail("could not start the live server harness with %s (set NODE_BIN or pass -- --node <path>)" % node)
 			return false
@@ -378,6 +383,17 @@ func _flows() -> void:
 	var b := int(st.get("balance", 0))
 	var bound := CityItems.bound_of(st, view)
 	_ok(bound.has("torch") and bound.has("ration"), "the bound kit is the class start's torch and rations (%s)" % JSON.stringify(bound))
+	# T-141 (1): the server's own `bound`, which the screens now read (T-144).
+	var start := {}
+	for s0: Dictionary in Content.class_def(String(view["class"])).get("start", []):
+		var sid := String(s0.get("id", ""))
+		if CityItems.entry(sid).get("kind", "") in ["weapon", "armour"] or sid == "plain_clothes" or sid == String(Content.class_def(String(view["class"])).get("weapon", "")):
+			continue
+		start[sid] = int(start.get(sid, 0)) + int(s0.get("count", 1))
+	if _ok(st.get("bound") is Dictionary, "the city state carries `bound` (T-141)"):
+		_ok(JSON.stringify(st["bound"]) == JSON.stringify(bound), "the screens read the server's bound (%s)" % JSON.stringify(st["bound"]))
+		for sid: String in start:
+			_ok(int((st["bound"] as Dictionary).get(sid, 0)) == int(start[sid]), "the bound %s is the class start's %d" % [sid, int(start[sid])])
 
 	# ---- stalls
 	var res := await _act(a, "buy", {"id": "torch", "count": 1})
@@ -461,6 +477,15 @@ func _flows() -> void:
 		var f: Dictionary = finds[0]
 		_keys(f, FIND, "a find at the Guild")
 		found = String(f.get("item", ""))
+		# T-141 (3): the find names its dead, and its piece has a row in `pieces` (T-144).
+		var dead_view: Dictionary = await _chars.call("character", String(f.get("from", "")))
+		_ok(String(f.get("name", "")) == "Ysolde" and String(dead_view.get("name", "Ysolde")) == "Ysolde", "the find names its dead: %s" % f.get("name"))
+		if _ok((st["pieces"] as Dictionary).has(found), "the find's piece %s has its row in the city state's pieces" % found):
+			# What the bank's find row draws: the piece's row with kind equipment (CityPanel.thing).
+			var row: Dictionary = ((st["pieces"] as Dictionary)[found] as Dictionary).duplicate()
+			row["kind"] = "equipment"
+			var shown := CityItems.name_of(row)
+			_ok(shown != "A good piece" and shown.contains("I"), "the bank names the find's piece (%s)" % shown)
 		var value := CityItems.assay({"id": "body", "pattern": "mail", "tier": 1, "kind": "equipment"})
 		_ok(int(f.get("assay", 0)) == value, "the find's assay is the screens' (%s, %d)" % [f.get("assay"), value])
 		res = await _act(a, "finds/%s" % CityItems.id_text(f["id"]), {"keep": true})
@@ -518,6 +543,17 @@ func _flows() -> void:
 		_ok(CityItems.key_of((d["worn"] as Dictionary).get("body")) == found, "the kept mail body is worn")
 		_ok(String((d["buttons"] as Dictionary).get("1", "")) == "small_draught" and not (d["buttons"] as Dictionary).has("2"), "button 1 holds the small draught, button 2 is empty")
 		st = d
+		# T-141 (5): the server audits with the real Budget.audit at band V; the editor's preview
+		# (the same band, the sim's Budget through GearAudit) passes what the server took.
+		var kept := {}
+		for slot: String in d["worn"]:
+			var t: Dictionary = ((d["worn"] as Dictionary)[slot] as Dictionary).duplicate()
+			if t.has("ref"):
+				t = ((d["pieces"] as Dictionary).get(String(t["ref"]), {}) as Dictionary).duplicate()
+				t["kind"] = "equipment"
+			kept[slot] = t
+		var passed := GearAudit.check(kept, 5, int(view.get("level", 1)))
+		_ok(String(passed["code"]).is_empty(), "the editor's band V preview passes the loadout the server accepted (%s)" % passed["code"])
 	if not mail.is_empty():
 		var wrong: Dictionary = (st["worn"] as Dictionary).duplicate(true)
 		wrong["offhand"] = {"ref": mail}
@@ -528,7 +564,7 @@ func _flows() -> void:
 				t = ((st["pieces"] as Dictionary).get(String(t["ref"]), {}) as Dictionary).duplicate()
 				t["kind"] = "equipment"
 			things[slot] = t
-		var preview := GearAudit.check(things, 1, int(view.get("level", 1)))
+		var preview := GearAudit.check(things, 5, int(view.get("level", 1)))
 		var answer := await _act(a, "loadout", {"worn": wrong, "pack": (st["pack"] as Array).filter(func(g: Dictionary) -> bool: return CityItems.key_of(g) != mail), "buttons": st["buttons"]}, "PUT")
 		if _refused(answer, "audit", 409, "a body piece worn as the off-hand", ["code"]):
 			_ok(String(answer["refusal"]["code"]) == String(preview["code"]), "the audit preview names the server's code (%s, preview %s)" % [answer["refusal"]["code"], preview["code"]])
@@ -557,8 +593,16 @@ func _flows() -> void:
 		var ename := String(Content.essence(String(e["id"])).get("name", ""))
 		_refused(await _act(a, "temple/delete", {"slot": int(e["slot"]), "name": "not its name", "again": false}), "confirm", 409, "a deletion with the wrong name")
 		var before := int((await _state(a)).get("balance", 0))
-		_wait("temple/delete", await _act(a, "temple/delete", {"slot": int(e["slot"]), "name": ename, "again": false}), "deleting an essence")
-		_ok(int((await _state(a)).get("balance", 0)) == before, "a deletion the chain cannot write leaves the balance as it was")
+		var deleted := await _act(a, "temple/delete", {"slot": int(e["slot"]), "name": ename, "again": false})
+		if _unavail(deleted):
+			_wait("temple/delete", deleted, "deleting an essence")
+			_ok(int((await _state(a)).get("balance", 0)) == before, "a deletion the chain cannot write leaves the balance as it was")
+		elif _done(deleted, "deleting an essence (the temple on chain, net T-159)"):
+			_ok(int((await _state(a)).get("balance", 0)) < before, "the deletion is paid for")
+			view = await _chars.call("character", a)
+			essences = view.get("essences", [])
+			_ok(not essences.any(func(x: Variant) -> bool: return x is Dictionary and int((x as Dictionary).get("slot", -1)) == int(e["slot"]) and String((x as Dictionary).get("id", "")) == String(e["id"])),
+					"the deleted essence has left the character's slot")
 	if not view.has("curses"):
 		_gaps.append("chain T-066: curses are not in the character view yet (Character v2): the temple shows no stacks to cure")
 	_refused(await _act(a, "temple/cure", {"stacks": 1}), "not_sold", 409, "a cure with no curse")
@@ -675,23 +719,48 @@ func _flows() -> void:
 	# ---- what waits on the chain
 	_as("a")
 	var key := String(_chars.get("public_key"))
-	_wait("heir", await _cs.call("act", "POST", _path(a, "heir"), {"heir": key}), "naming an heir")
-	_wait("surrender", await _cs.call("act", "POST", _path(a, "surrender"), {"name": String(view["name"])}), "a surrender")
+	# Built by net (T-161, T-159): each answers the transaction the bank and the Tithe desk have the
+	# owner sign (CityService.sign); not signed here, so Brannoc keeps living.
+	for pair: Array in [["heir", {"heir": key}, "naming an heir"], ["surrender", {"name": String(view["name"])}, "a surrender"]]:
+		var built: Dictionary = await _cs.call("act", "POST", _path(a, String(pair[0])), pair[1])
+		if _unavail(built):
+			_wait(String(pair[0]), built, String(pair[2]))
+		elif _done(built, String(pair[2])):
+			_ok(String((built["data"] as Dictionary).get("transaction", "")).length() > 40, "%s answers a transaction for the owner to sign" % pair[2])
 	_wait("purse", await _cs.call("act", "POST", "/api/wallets/%s/purse" % key, {"lamports": 50_000_000}), "funding the purse")
-	_wait("items", await _cs.call("get_route", "/api/items/" + key), "an item view")
-	_wait("epitaphs", await _cs.call("get_route", "/api/epitaphs?limit=50"), "the Noon Wall")
+	# Built by net (T-177): the wallet view's items, owed finds and purse, which the wallet page reads.
 	var wv: Dictionary = await _cs.call("wallet_view")
 	_ok(not wv.is_empty(), "the wallet view answers (C5)")
-	_checks += 1
+	var item_key := key
 	if wv.has("items"):
-		_failures.append("the wallet view now has items: replace the wallet page's not-yet-available state")
+		_ok(wv["items"] is Array and wv.get("owed") is Array, "the wallet view's items and owed finds are lists")
+		var purse: Variant = wv.get("purse")
+		_ok(purse is Dictionary and (purse as Dictionary).has_all(["address", "lamports", "mints"]), "the wallet view's purse has its address, lamports and mints (%s)" % str(purse))
+		for it: Variant in (wv["items"] as Array):
+			_ok(it is Dictionary and (it as Dictionary).has_all(["asset", "kind", "id", "state"]), "a wallet item reads as the wallet page draws it (%s)" % str(it))
+			if it is Dictionary and item_key == key:
+				item_key = String((it as Dictionary).get("asset", key))
 	else:
+		_checks += 1
 		_waiting.append("the wallet's items, owed finds and purse: waits on %s" % WAITS["wallet items"])
+	# The item view (T-177): a wallet's own item answers its view, an asset that is no item 404 in words.
+	var item: Dictionary = await _cs.call("get_route", "/api/items/" + item_key)
+	if _unavail(item):
+		_wait("items", item, "an item view")
+	elif item_key == key:
+		_ok(int(item["status"]) == 404 and not _words(item).begins_with("Refused ("), "an item view of an asset that is no item answers 404 in words (%s %s)" % [item["status"], _words(item)])
+	elif _done(item, "an item view"):
+		_ok((item["data"] as Dictionary).has_all(["asset", "owner", "kind", "id", "tier", "state"]), "the item view has its asset, owner, kind, id, tier and state")
+	# The Noon Wall (T-175): the epitaphs the wall panel draws.
+	var wall: Dictionary = await _cs.call("get_route", "/api/epitaphs?limit=50")
+	if _unavail(wall):
+		_wait("epitaphs", wall, "the Noon Wall")
+	elif _done(wall, "the Noon Wall"):
+		var d: Dictionary = wall["data"]
+		_ok(d.get("epitaphs") is Array and d.has("next"), "the Noon Wall answers its epitaphs and a cursor")
+		for e: Variant in (d.get("epitaphs", []) as Array):
+			_ok(e is Dictionary and (e as Dictionary).has_all(["asset", "name", "race", "class", "level", "cause"]), "an epitaph reads as the wall draws it (%s)" % str(e))
 
-	# ---- the audit's budget: what the server's port passes, the sim refuses
-	_gaps.append("net: audit.ts budgetAudit still passes every sheet; Budget.audit and docs/vectors/audit.json are on main (sim T-084)")
-	_gaps.append("net: the city state has no `bound`: the screens take the class start's stacks, clipped to the pack")
-	_gaps.append("net: a find names its dead by asset only (`from`) and its piece has no row in `pieces`: the bank shows A GOOD PIECE from an address")
 
 
 func _city_shape(st: Dictionary, what: String) -> void:
@@ -772,7 +841,7 @@ func _mock_shapes() -> void:
 	var asset := String(v["asset"])
 	var st: Dictionary = m.handle("GET", "/api/characters/%s/city" % asset)["data"]
 	_city_shape(st, "the mock's city state")
-	_ok(not st.has("bound"), "the mock's city state has no `bound`, as the server's")
+	_ok(st.get("bound") is Dictionary and (st["bound"] as Dictionary).has("ration"), "the mock's city state has `bound`, as the server's (T-141)")
 	_keys(m.handle("GET", "/api/city/prices")["data"], PRICES, "the mock's prices")
 	var body: Dictionary = (m.handle("GET", "/api/city/prices")["data"] as Dictionary)["goods"]["body"]
 	_ok(body.get("tiers") is Dictionary, "the mock prices the smithy by tier, as the server")

@@ -218,7 +218,8 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
     const budget = BigInt(MINT_NEEDS);
     const relicCost = 6_406_800n;
     const mints = lamports < budget ? 0 : Number(1n + (lamports - budget) / relicCost);
-    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints } });
+    const gift = (await service.features()).bloodlines ? { gift: await service.waitingGift(wallet.toBase58()) } : {};
+    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints }, ...gift });
   }
 
   if (resource === "wallets" && parts.length === 4 && action === "purse" && method === "POST") {
