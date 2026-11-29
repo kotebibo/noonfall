@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 53          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel, 52 Thawing in the state, 53 Duke Veyran)
+const SIM_VERSION := 54          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel, 52 Thawing in the state, 53 Duke Veyran, 54 the Vampire essence)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -2497,6 +2497,14 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 		d.rooted_ticks -= 1
 	if d.frenzy_ticks > 0:
 		d.frenzy_ticks -= 1
+	if d.thirst_until > 0 and tick == d.thirst_next and tick <= d.thirst_until:
+		# Red Thirst: 1 HP a pulse, +1 per full 20% of maximum missing, 5 at most, in combat too.
+		var rt := _active_of(d, "thirst_regen")
+		var missing := (d.max_hp - d.hp) * 100 / maxi(1, d.max_hp)
+		var pulse := mini(int(rt.get("most", 5)), int(rt.get("hp", 1)) + missing / maxi(1, int(rt.get("step_pct", 20))))
+		if d.alive():
+			heal(d, pulse, d, String(rt.get("id", "")))
+		d.thirst_next = tick + int(rt.get("every", 30))
 	if d.knit_ticks > 0:
 		d.knit_ticks -= 1
 		var kn := _active_of(d, "knit")
@@ -2951,6 +2959,28 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 			zones.append({"id": _next_id, "x": px, "y": py, "radius": r, "until": tick + int(a.get("ticks", 90)), "status": String(a.get("status", "mired")), "slot": d.slot})
 			emit({"type": "zone", "id": _next_id, "slot": d.slot, "x": px, "y": py, "radius": r, "ticks": int(a.get("ticks", 90)), "skill": String(a.get("id", ""))})
 			_next_id += 1
+		"life_mark":
+			# Blood Mark: the enemy nearest the aim within range, for 300 ticks; the holder heals 10% of
+			# the damage dealt to it, 6 a hit at most.
+			var mark := _aimed_monster(d, aim, int(a.get("range", 160)))
+			if mark == null:
+				return false
+			d.blood_mark = mark.id
+			d.blood_until = tick + int(a.get("ticks", 300))
+			emit({"type": "status", "target": mark.id, "status": String(a.get("id", "")), "ticks": int(a.get("ticks", 300))})
+		"thirst_regen":
+			d.thirst_until = tick + int(a.get("ticks", 300))
+			d.thirst_next = tick + int(a.get("every", 30))
+		"skill_theft":
+			# Borrowed Blood: only on a Blood-Marked variant or Named that carries a borrowed skill; the
+			# catalogue has none yet, so the cast is refused (no soul spent) until one does.
+			var held: Monster = null
+			for m in monsters:
+				if m.alive() and m.id == d.blood_mark and d.blood_until > tick:
+					held = m
+			if held == null or not (held.role == "variant" or held.role == "named") or (held.def.get("borrowed", {}) as Dictionary).is_empty():
+				return false
+			return false                 # the theft itself lands with the first variant that has a borrowed skill
 		"mark_weak":
 			var best: Monster = null
 			var best_diff := 0
@@ -3105,6 +3135,22 @@ func _line_probe(d: Delver) -> Monster:
 	return m
 
 
+## The living monster nearest the delver's aim within range px (Stonecloak's unseen excepted), or null.
+func _aimed_monster(d: Delver, aim: int, range_px: int) -> Monster:
+	var best: Monster = null
+	var best_diff := 0
+	for m in monsters:
+		if not m.alive() or Geo.dist2_px(d.x, d.y, m.x, m.y) > range_px * range_px:
+			continue
+		if int(m.def.get("stonecloak", 0)) == 1 and not is_lit(m.x, m.y):
+			continue
+		var diff := Geo.angle_diff(aim, Geo.heading(d.x, d.y, m.x, m.y))
+		if best == null or diff < best_diff:
+			best = m
+			best_diff = diff
+	return best
+
+
 ## A delver's hit on a monster, by the steps of Damage and Armour: base x skill%, the stat step,
 ## the class passive (Rear Arc or Steady Aim), then armour. Threat gains the damage removed.
 ## `skill` marks a skill's hit (it staggers for 10 ticks); `staggers` false leaves staggering to
@@ -3172,6 +3218,11 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	var removed := mini(amount, m.hp)
 	var core := m.state == Monster.ST_COLLAPSED
 	d.dealt += maxi(0, removed)
+	if d.blood_until > tick and d.blood_mark == m.id and removed > 0 and d.alive():
+		var bm := _active_of(d, "life_mark")
+		var back := mini(int(bm.get("cap", 6)), removed * int(bm.get("pct", 10)) / 100)
+		if back > 0:
+			heal(d, back, d, String(bm.get("id", "")))    # Blood Mark: 10% of the damage, 6 a hit at most
 	m.hp -= amount
 	if not core:
 		m.threat[d.slot] += removed
@@ -3587,6 +3638,14 @@ const WEAK_TAKEN_PCT := 110
 ## The third charge spent, the relic crumbles: it is no longer worn and its drawback lifts.
 func _reprieve(d: Delver, by_kind: String) -> void:
 	var r := d.relic_def("cheat_death")
+	if r.is_empty():
+		# Undying Heart (Vampire Essence): the lethal hit leaves 1 HP, held for 30 ticks.
+		var u: Dictionary = d.passives_of("undying")[0]
+		d.hp = 1
+		d.reprieve_spent = true
+		d.undying_until = tick + int(u.get("ticks", 30)) + 1
+		emit({"type": "reprieve", "slot": d.slot, "by": by_kind, "hp": d.hp, "charges": 0})
+		return
 	d.hp = maxi(1, d.max_hp * int(r.get("hp_pct", 10)) / 100)
 	d.reprieve_spent = true
 	for piece in d.worn:
@@ -5600,6 +5659,8 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool, 
 		hit["fixed"] = true
 	hit.merge(extra)
 	emit(hit)
+	if d.hp <= 0 and tick < d.undying_until:
+		d.hp = 1                         # Undying Heart's 30 ticks: no fall below 1 HP
 	if d.hp > 0:
 		return
 	if not fixed and d.reprieve_ready():

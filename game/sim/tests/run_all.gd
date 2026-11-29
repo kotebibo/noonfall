@@ -19,7 +19,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "4b534c371359efaf3a63d094f267004c4124780ae7d7b94d12cf6cd29b2b1696"
+const GOLDEN_HASH := "86c789a68679dcba5f7c14faaeeaee0639fe334dd7e636889dc60403959c0121"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -50,7 +50,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft", "shaft_seam", "roll_buffer", "handovers", "veyran",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft", "shaft_seam", "roll_buffer", "handovers", "veyran", "vampire",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -6972,6 +6972,83 @@ func _test_veyran() -> void:
 	_check(v.alive() and v.hp <= 240 - 3 * 76 + 3 * 10, "Arc, Mist Step and Arc leave a band II delver alive (228 of 240 at no armour: 12 left)")
 	nd.warden_hits(v, duke, Warden._move(duke, "crimson_arc"))
 	_check(not v.alive(), "and the next Arc kills: dead early in the second cycle")
+
+
+## The Vampire Essence: 225 bp at grade 5 (rated 5, band II), Undying Heart as the descent's one
+## reprieve (1 HP held 30 ticks, never with a relic's), Blood Mark's 10% to 6, Red Thirst's worked
+## figure, and Borrowed Blood refused without a borrowed skill.
+func _test_vampire() -> void:
+	var e := Content.essence("vampire")
+	var bp := {}
+	for row: Dictionary in Content.table("stats")["stats"]:
+		bp[String(row["code"])] = int(row["bp"])
+	var net := 0
+	var pos := 0
+	for code: String in e["line"]:
+		net += int(bp[code]) * int(e["line"][code])
+		pos += maxi(0, int(bp[code]) * int(e["line"][code]))
+	_eq([net, pos <= 450, int(e["rated"]), String(e["kind"]), int(Content.monster("duke_veyran")["number"]) > 0], [225, true, 5, "warden", true],
+			"grade 5, 225 bp warden, positives within 450, rated its printed 5")
+	_check(Margin.legal_essences(Margin.band(2)).has("vampire") and not Margin.legal_essences(Margin.band(1)).has("vampire"),
+			"band II admits it, band I does not")
+	var sheet := _holding("vanguard_b1", [["vampire", "rainbow"]])
+	_eq(Sheet.check(sheet), "", "a sheet may hold it")
+	var sim := _arena_sheets([sheet], [{"x": 100, "y": 144}], [{"kind": "goblin", "x": 140, "y": 144, "role": "normal"}])
+	var d := sim.delvers[0]
+	var gob: Monster = sim.monsters[0]
+	_check(d.reprieve_ready(), "Undying Heart is a reprieve")
+	sim.events.clear()
+	sim.hurt_delver(d, 5000, gob, "slashing", "heavy")
+	_eq([d.alive(), d.hp, d.reprieve_spent, _of(sim.events, "reprieve").size()], [true, 1, true, 1], "a lethal hit leaves 1 HP")
+	for _k in 29:
+		sim.step(SimInput.neutral())
+	sim.hurt_delver(d, 5000, gob, "slashing", "heavy")
+	_eq([d.alive(), d.hp], [true, 1], "and for 30 ticks he cannot fall below 1")
+	sim.step(SimInput.neutral())
+	sim.step(SimInput.neutral())
+	sim.hurt_delver(d, 5000, gob, "slashing", "heavy")
+	_check(not d.alive(), "after them the next lethal hit kills: once a descent")
+	# Never stacks with a relic's reprieve.
+	var worn := _packed("vanguard_b1", [{"id": "gravecheat", "count": 1, "slot": "trinket1" if String(Content.relic("gravecheat")["slot"]) == "trinket" else String(Content.relic("gravecheat")["slot"])}])
+	worn["essences"] = [{"slot": 0, "id": "vampire", "colour": "rainbow", "grade": 5}]
+	var both := _arena_sheets([worn], [{"x": 100, "y": 144}], [{"kind": "goblin", "x": 140, "y": 144, "role": "normal"}])
+	var b := both.delvers[0]
+	var items: Array = (b.sheet["items"] as Array).duplicate(true)
+	_eq(b.charges(), 3, "(Gravecheat worn beside the essence)")
+	both.hurt_delver(b, 5000, both.monsters[0], "slashing", "heavy")
+	_eq([b.alive(), b.hp, b.undying_until], [true, maxi(1, b.max_hp / 10), 0], "with Gravecheat worn the relic's reprieve is the one")
+	both.step(SimInput.neutral())
+	both.hurt_delver(b, 5000, both.monsters[0], "slashing", "heavy")
+	_check(not b.alive() and items.size() >= 0, "and Undying Heart does not follow it")
+	# Blood Mark: 10% of the damage dealt to the marked enemy comes back, 6 a hit at most.
+	var bm := _arena_sheets([_holding("vanguard_b1", [["vampire", "rainbow"]])], [{"x": 100, "y": 144}], [_dummy(130, 144)])
+	var h := bm.delvers[0]
+	var dummy: Monster = bm.monsters[0]
+	var mark := bm._active_of(h, "life_mark")
+	_check(bm._cast(h, mark, 0, Geo.heading(h.x, h.y, dummy.x, dummy.y)) and h.blood_mark == dummy.id, "Blood Mark takes the enemy at the aim")
+	h.hp = h.max_hp - 50
+	var before := h.hp
+	var dealt := bm._hit_monster(h, dummy, 100)
+	_eq(h.hp - before, mini(6, dealt * 10 / 100), "a hit heals 10% of its damage, 6 at most")
+	h.hp = h.max_hp - 50
+	before = h.hp
+	bm._hit_monster(h, dummy, 1000)
+	_eq(h.hp - before, 6, "never more than 6 a hit")
+	# Red Thirst at 35%: 65% missing is 3 full steps, 4 HP a pulse, 40 in all over 300 ticks.
+	var thirst := bm._active_of(h, "thirst_regen")
+	h.hp = h.max_hp * 35 / 100
+	bm._cast(h, thirst, 0, 0)
+	var got := 0
+	for _k in 330:
+		bm.step(SimInput.neutral())
+		for ev in bm.events:
+			if ev["type"] == "heal" and String(ev.get("skill", "")) == String(thirst.get("id", "")):
+				got += int(ev["amount"])
+		h.hp = h.max_hp * 35 / 100
+	_eq(got, 40, "Red Thirst at 35% health: 4 a pulse, 40 in all")
+	# Borrowed Blood: only on a Blood-Marked variant or Named with a borrowed skill.
+	var bb := bm._active_of(h, "skill_theft")
+	_check(not bm._cast(h, bb, 0, 0), "refused on a monster with no borrowed skill")
 
 
 func _test_taunt() -> void:
