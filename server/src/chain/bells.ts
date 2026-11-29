@@ -16,8 +16,8 @@ import { createHash } from "node:crypto";
 import type { PublicKey } from "@solana/web3.js";
 import { ChainTxError, isProgramError, type ChainAdapter } from "./adapter.ts";
 import { ChainRefusal } from "./characters.ts";
-import { commitBellIx, revealBellIx } from "./instructions.ts";
-import { BELL_REVEAL_SECONDS, BELL_SECONDS, bellAddress, decodeAccount, type Decoded } from "./layout.ts";
+import { closeBellIx, commitBellIx, revealBellIx } from "./instructions.ts";
+import { BELL_REAP_BELLS, BELL_REVEAL_SECONDS, BELL_SECONDS, BELL_SIZE, bellAddress, decodeAccount, type Decoded } from "./layout.ts";
 
 /** A decoded `Bell` account (C6 M2), field names as in the program. */
 export interface BellAccount {
@@ -179,6 +179,49 @@ export class BellService {
       }
     });
   }
+}
+
+/** One season's reaping (P7): the Bells closed, with their signatures, and those kept. */
+export interface ReapResult {
+  closed: { bell: number; signature: string }[];
+  kept: number;
+}
+
+/**
+ * The season's Bell reaping (P7, chain T-172's close_bell): sends close_bell for every Bell that
+ * is revealed and at least BELL_REAP_BELLS Bells old, one by one, and keeps the rest. The seeds
+ * stay verifiable: GET /api/bells/:id derives each from the server's secret, and BellClosed logs
+ * it on chain. A rerun finds nothing left to close; a Bell another run closed first is skipped.
+ */
+export async function reapBells(bells: BellService, features: { walletRail?: boolean }): Promise<ReapResult> {
+  if (!features.walletRail) throw new ChainRefusal(503, "this build of the program has no close_bell (P7)");
+  const adapter = bells.adapter;
+  const now = await adapter.now();
+  const current = Math.floor(now / BELL_SECONDS);
+  const accounts = await adapter.programAccounts(BELL_SIZE, []);
+  const due: number[] = [];
+  let kept = 0;
+  for (const a of accounts) {
+    let bell: BellAccount;
+    try {
+      bell = decodeAccount("Bell", a.data) as Decoded as BellAccount;
+    } catch {
+      continue;                          // another account of the same size
+    }
+    if (bell.revealed_ts !== 0n && bell.bell_id + BELL_REAP_BELLS <= current) due.push(bell.bell_id);
+    else kept += 1;
+  }
+  due.sort((x, y) => x - y);
+  const closed: ReapResult["closed"] = [];
+  for (const b of due) {
+    try {
+      closed.push({ bell: b, signature: await adapter.send([closeBellIx(adapter.programId, adapter.authority, b)]) });
+    } catch (err) {
+      if (!(await bells.account(b).catch(() => null))) continue;   // closed meanwhile: nothing to do
+      throw refusal(err, `close_bell for Bell ${b}`);
+    }
+  }
+  return { closed, kept };
 }
 
 function refusal(err: unknown, what: string): ChainRefusal {

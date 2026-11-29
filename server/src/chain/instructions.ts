@@ -6,6 +6,9 @@
 import { PublicKey, SystemProgram, SYSVAR_SLOT_HASHES_PUBKEY, TransactionInstruction } from "@solana/web3.js";
 import {
   ALL_FEATURES,
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  associatedTokenAddress,
   CORE_PROGRAM_ID,
   IDL_FEATURES,
   assetAddress,
@@ -47,6 +50,8 @@ export interface InstructionDef {
   args: Field[];
 }
 
+/** P7: on a wallet-rail build `ItemListed` carries its listing's rail after the M3 fields. */
+export const RAIL_EVENTS: Record<string, Field[]> = {};
 /** C20: on a bloodlines build `CharacterRolled` names the gift's giver (default when none) after the M3 fields. */
 export const BLOOD_EVENTS: Record<string, Field[]> = {};
 
@@ -57,6 +62,13 @@ export const HEIR_EVENTS: Record<string, Field[]> = {
     { name: "character", type: "pubkey" }, { name: "price", type: "u64" },
     { name: "listing_id", type: "u64" },
   ],
+  // P7: a SOL or USDC sale, signed by the buyer alone; and a reaped Bell, its seed kept in the log.
+  ItemBought: [
+    { name: "asset", type: "pubkey" }, { name: "seller", type: "pubkey" }, { name: "buyer", type: "pubkey" },
+    { name: "rail", type: "u8" }, { name: "price", type: "u64" }, { name: "fee", type: "u64" },
+    { name: "listing_id", type: "u64" },
+  ],
+  BellClosed: [{ name: "bell_id", type: "u32" }, { name: "seed", type: { array: ["u8", 32] } }],
   ItemSold: [
     { name: "asset", type: "pubkey" }, { name: "seller", type: "pubkey" },
     { name: "buyer", type: "pubkey" }, { name: "price", type: "u64" },
@@ -101,6 +113,7 @@ export const HEIR_EVENTS: Record<string, Field[]> = {
     { name: "parent", type: "pubkey" },
   ],
 };
+RAIL_EVENTS.ItemListed = [...HEIR_EVENTS.ItemListed, { name: "rail", type: "u8" }];
 BLOOD_EVENTS.CharacterRolled = [...HEIR_EVENTS.CharacterRolled, { name: "gift", type: "pubkey" }];
 
 const acc = (name: string, writable = false, signer = false, optional = false): AccountDef => ({ name, writable, signer, optional });
@@ -241,7 +254,7 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
         accounts: [acc("owner", true, true), acc("authority", false, true), acc("config"),
           acc("character"), acc("asset", true), acc("listing", true), acc("items", true),
           acc("core_program"), acc("system_program")],
-        args: [{ name: "price", type: "u64" }, { name: "listing_id", type: "u64" }],
+        args: [{ name: "price", type: "u64" }, { name: "listing_id", type: "u64" }, { name: "rail", type: "u8", feature: "walletRail" }],
       },
       {
         name: "settle_sale",
@@ -255,6 +268,15 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
           acc("asset", true), acc("seller", true), acc("items", true), acc("core_program")],
         args: [],
       },
+      ...(f.walletRail ? [{
+        // P7: the buyer signs alone and pays; the USDC accounts are absent (the program id) on a SOL listing.
+        name: "buy_item",
+        accounts: [acc("buyer", true, true), acc("config"), acc("listing", true), acc("asset", true), acc("seller", true),
+          acc("treasury", true), acc("items", true), acc("core_program"), acc("system_program"),
+          acc("usdc_mint", false, false, true), acc("buyer_token", true, false, true), acc("seller_token", true, false, true),
+          acc("treasury_token", true, false, true), acc("token_program", false, false, true)],
+        args: [],
+      } as InstructionDef] : []),
       { name: "release_item", accounts: [acc("authority", false, true), acc("config"), acc("asset", true), acc("to"), acc("items", true), acc("core_program")], args: [] },
       { name: "burn_item", accounts: [acc("authority", false, true), acc("owner", false, true, true), acc("config"), acc("asset", true), acc("purse", true), acc("items", true), acc("core_program")], args: [{ name: "why", type: "u8" }] },
     );
@@ -301,6 +323,10 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
         args: [{ name: "seed", type: { array: ["u8", 32] } }],
       },
     );
+    if (f.walletRail) {
+      // P7: the season's reaping; the rent goes back to the authority.
+      defs.push({ name: "close_bell", accounts: [acc("authority", true, true), acc("config"), acc("bell", true)], args: [] });
+    }
   }
   if (f.m3) {
     const roll = defs.find((def) => def.name === "roll_character")!;
@@ -323,7 +349,8 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
       ], args: [{ name: "cause", type: "u8" }] },
     );
   }
-  return Object.fromEntries(defs.map((d) => [d.name, d]));
+  // An argument a later build appends (its `feature`) is left out of a build without it.
+  return Object.fromEntries(defs.map((d) => [d.name, { ...d, args: d.args.filter((x) => !x.feature || f[x.feature]) }]));
 }
 
 /** The instructions of the build the committed IDL describes. */
@@ -581,13 +608,49 @@ export function abandonDescentIx(programId: PublicKey, signer: PublicKey, asset:
   return ix;
 }
 
-export function listItemIx(programId: PublicKey, owner: PublicKey, authority: PublicKey, character: PublicKey, asset: PublicKey, price: bigint, listingId: bigint): TransactionInstruction {
-  const features = { ...IDL_FEATURES, m3: true, coreAsset: true };
+export function listItemIx(programId: PublicKey, owner: PublicKey, authority: PublicKey, character: PublicKey, asset: PublicKey, price: bigint, listingId: bigint, rail?: number): TransactionInstruction {
+  // A rail is passed only to a wallet-rail build (P7); without one the M3 layout is unchanged.
+  const features = { ...IDL_FEATURES, m3: true, coreAsset: true, walletRail: rail !== undefined };
   return buildInstruction(programId, instructionsFor(features).list_item, {
     owner, authority, config: configAddress(programId), character: characterAddress(programId, character),
     asset, listing: listingAddress(programId, asset), items: itemsCollectionAddress(programId),
     core_program: core, system_program: system,
-  }, { price, listing_id: listingId }, features);
+  }, { price, listing_id: listingId, rail: rail ?? 0 }, features);
+}
+
+/** `buy_item` (P7): the buyer's SOL or USDC purchase; `usdcMint` names the mint for a USDC listing. */
+export function buyItemIx(programId: PublicKey, buyer: PublicKey, asset: PublicKey, seller: PublicKey, treasury: PublicKey, usdcMint?: PublicKey): TransactionInstruction {
+  const features = { ...IDL_FEATURES, m3: true, coreAsset: true, walletRail: true };
+  const tokens = usdcMint ? {
+    usdc_mint: usdcMint, buyer_token: associatedTokenAddress(buyer, usdcMint), seller_token: associatedTokenAddress(seller, usdcMint),
+    treasury_token: associatedTokenAddress(treasury, usdcMint), token_program: TOKEN_PROGRAM_ID,
+  } : {};
+  return buildInstruction(programId, instructionsFor(features).buy_item, {
+    buyer, config: configAddress(programId), listing: listingAddress(programId, asset), asset, seller, treasury,
+    items: itemsCollectionAddress(programId), core_program: core, system_program: system, ...tokens,
+  }, {}, features);
+}
+
+/** `close_bell` (P7): the authority reaps a revealed Bell kept at least BELL_REAP_BELLS Bells. */
+export function closeBellIx(programId: PublicKey, authority: PublicKey, bellId: number): TransactionInstruction {
+  const features = { ...ALL_FEATURES, m3: true, walletRail: true };
+  return buildInstruction(programId, instructionsFor(features).close_bell, { authority, config: configAddress(programId), bell: bellAddress(programId, bellId) }, {}, features);
+}
+
+/** The Associated Token program's CreateIdempotent: an owner's token account for a mint, paid by `payer`, a no-op if it exists. */
+export function createAssociatedTokenIdempotentIx(payer: PublicKey, owner: PublicKey, mint: PublicKey): TransactionInstruction {
+  return new TransactionInstruction({
+    programId: ASSOCIATED_TOKEN_PROGRAM_ID,
+    keys: [
+      { pubkey: payer, isSigner: true, isWritable: true },
+      { pubkey: associatedTokenAddress(owner, mint), isSigner: false, isWritable: true },
+      { pubkey: owner, isSigner: false, isWritable: false },
+      { pubkey: mint, isSigner: false, isWritable: false },
+      { pubkey: system, isSigner: false, isWritable: false },
+      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+    ],
+    data: Buffer.from([1]),
+  });
 }
 
 export function settleSaleIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, buyer: PublicKey, seller: PublicKey): TransactionInstruction {

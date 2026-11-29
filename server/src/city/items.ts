@@ -366,6 +366,11 @@ export class Items {
       } else if (e.kind === "ItemListed") city.registry.update(e.asset, { state: "listed" }, "listed", String(e.listing_id ?? ""), e.signature);
       else if (e.kind === "ItemDelisted") city.registry.update(e.asset, { state: "free" }, "delisted", "", e.signature);
       else if (e.kind === "ItemSold") city.registry.update(e.asset, { state: "free", wallet: String(e.buyer ?? row.wallet) }, "sold", String(e.listing_id ?? ""), e.signature);
+      else if (e.kind === "ItemBought") {
+        // P7: a SOL or USDC sale; the asset is railBought for good, so its later sale or assay credits marked shards (C14).
+        city.registry.update(e.asset, { state: "free", wallet: String(e.buyer ?? row.wallet) }, "bought", String(e.listing_id ?? ""), e.signature);
+        city.registry.markExtra(e.asset, { railBought: true });
+      }
       city.onItemEvent?.(e);
     });
   }

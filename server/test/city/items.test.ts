@@ -210,3 +210,17 @@ test("relic_pick (C13 M3): after a warden_roll whose relic draw is below 33, the
   assert.ok(dropped > 0);
   assert.equal(relicPickStamp(seed, 1, 0, "PartyId", 0b101)?.readUInt16LE(6) ?? 0b101, 0b101);
 });
+
+test("ItemBought (P7): a wallet-rail sale frees the asset to the buyer's wallet and marks it railBought for good", async () => {
+  t.characters.set("railseller", character("railseller", "w-rail-seller"));
+  await call(t, "GET", "/api/characters/railseller/city");
+  const found = run({ delvers: [{ slot: 0, asset: "railseller", alive: true, shards: 0, goods: [] }], items: [{ id: "rimeseal_ring", asset: null, from: -1, index: -1, holder: 0, taken: -1, wear: 80, wearSpent: 0 }] }, ["railseller"]);
+  await t.app.city.settleRun(found);
+  onItemEvent({ kind: "ItemMinted", asset: "RailRing", character: "railseller", descents: 1, place: 0, owner: "w-rail-seller", signature: "sig-rail-mint" });
+  onItemEvent({ kind: "ItemListed", asset: "RailRing", listing_id: 7n, signature: "sig-rail-list" });
+  assert.equal(t.app.city.registry.get("RailRing")!.state, "listed");
+  onItemEvent({ kind: "ItemBought", asset: "RailRing", buyer: "w-rail-buyer", seller: "w-rail-seller", rail: 2, price: 250_000n, fee: 12_500n, listing_id: 7n, signature: "sig-rail-buy" });
+  const row = t.app.city.registry.get("RailRing")!;
+  assert.deepEqual([row.state, row.wallet, row.extra.railBought, row.signatures.at(-1)], ["free", "w-rail-buyer", true, "sig-rail-buy"]);
+  assert.equal(t.app.city.registry.history("RailRing").at(-1)!.change, "bought");
+});

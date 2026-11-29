@@ -21,12 +21,20 @@ import { ChainTxError, type ChainAdapter, type Memcmp, type ProgramAccount, type
 import { catalogue, type Catalogue } from "./catalogue.ts";
 import { BEAST_STAGE_BELLS, BEAST_STAGES, BRANCH_STAGE, dealtBlood, MARK_STAGES, OP, PACT_LEVEL, RAW_MARK_TICKS, WORD_LEVELS } from "./bloodline.ts";
 import { creationSeed, dealCharacter, dealCharacterV2, dealNumbers, loadTables, type Tables } from "./deal.ts";
-import { BLOOD_EVENTS, decodeInstruction, HEIR_EVENTS, type InstructionDef } from "./instructions.ts";
+import { BLOOD_EVENTS, decodeInstruction, HEIR_EVENTS, RAIL_EVENTS, type InstructionDef } from "./instructions.ts";
 import {
   ABANDON_SECONDS,
   BAND_BEST_GRADE,
   BELL_REVEAL_SECONDS,
   BELL_SECONDS,
+  BELL_REAP_BELLS,
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  MIN_PRICE_LAMPORTS,
+  RAIL,
+  TOKEN_PROGRAM_ID,
+  USDC_CENT,
+  associatedTokenAddress,
+  walletFee,
   CHARACTER_V2_SIZE,
   CORE_PROGRAM_ID,
   itemAddress,
@@ -122,6 +130,8 @@ export interface FakeState {
   signatures: string[];
   /** The build the accounts were written by (absent: the IDL's). */
   features?: ProgramFeatures;
+  /** The wallet rail's USDC mint (P7). */
+  usdcMint?: string;
 }
 
 export interface FakeChainOptions {
@@ -136,6 +146,8 @@ export interface FakeChainOptions {
   features?: ProgramFeatures;
   /** The treasury the Config names in a build with one (CR-006); default a fresh key. */
   treasury?: PublicKey;
+  /** The USDC mint a wallet-rail build checks (P7's USDC_MINT); default a fresh key. */
+  usdcMint?: PublicKey;
 }
 
 export class FakeChain implements ChainAdapter {
@@ -143,6 +155,8 @@ export class FakeChain implements ChainAdapter {
   readonly cluster = "fake";
   readonly authorityKeypair: Keypair;
   readonly features: ProgramFeatures;
+  /** The USDC mint the wallet rail checks (P7). */
+  readonly usdcMint: PublicKey;
   slot = 1_000;
   clock: number;
   /** Every transaction processed, in order: its signature, the instruction names, its signers and every account it named. */
@@ -159,6 +173,7 @@ export class FakeChain implements ChainAdapter {
     this.programId = options.programId ?? Keypair.generate().publicKey;
     this.authorityKeypair = options.authority ?? Keypair.generate();
     this.features = options.features ?? IDL_FEATURES;
+    this.usdcMint = options.usdcMint ?? Keypair.generate().publicKey;
     this.#cat = options.catalogue ?? catalogue();
     this.clock = options.now ?? 1_800_000_000;
     this.airdrop(this.authorityKeypair.publicKey, 1_000_000_000_000n);
@@ -271,12 +286,13 @@ export class FakeChain implements ChainAdapter {
       accounts: [...this.#accounts].map(([address, a]) => ({ address, lamports: String(a.lamports), owner: a.owner.toBase58(), data: a.data.toString("base64"), item: a.item })),
       signatures: this.history.slice(-2_000).map((h) => h.signature),
       features: this.features,
+      usdcMint: this.usdcMint.toBase58(),
     };
   }
 
   /** A fake holding what `exportState` returned. */
   static fromState(state: FakeState, options: FakeChainOptions = {}): FakeChain {
-    const fake = new FakeChain({ features: state.features, ...options, authority: Keypair.fromSecretKey(Uint8Array.from(state.authority)), now: state.clock, initialize: false });
+    const fake = new FakeChain({ features: state.features, ...(state.usdcMint ? { usdcMint: new PublicKey(state.usdcMint) } : {}), ...options, authority: Keypair.fromSecretKey(Uint8Array.from(state.authority)), now: state.clock, initialize: false });
     fake.slot = state.slot;
     fake.#accounts = new Map(state.accounts.map((a) => [a.address, { lamports: BigInt(a.lamports), owner: new PublicKey(a.owner), data: Buffer.from(a.data, "base64"), item: a.item }]));
     for (const signature of state.signatures) fake.history.push({ signature, instructions: [], signers: [] });
@@ -338,6 +354,19 @@ export class FakeChain implements ChainAdapter {
       return "system_transfer";
     }
     if (ix.programId.toBase58() === "ComputeBudget111111111111111111111111111111") return "compute_budget";
+    if (ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID)) {
+      // CreateIdempotent (1) or Create (0): payer, account, owner, mint, system, token program.
+      const [payer, ata, owner, mint] = ix.keys.map((k) => k.pubkey);
+      if (!signers.has(payer.toBase58())) throw new Fault("the token account's payer must sign");
+      if (!ata.equals(associatedTokenAddress(owner, mint))) throw new Fault("not the owner's associated token account");
+      if (this.#accounts.has(ata.toBase58())) {
+        if (ix.data[0] === 0) throw new Fault("the associated token account already exists");
+        return "create_token_account";
+      }
+      this.#debit(payer, TOKEN_ACCOUNT_RENT);
+      this.#accounts.set(ata.toBase58(), { lamports: TOKEN_ACCOUNT_RENT, owner: TOKEN_PROGRAM_ID, data: tokenData(mint, owner, 0n) });
+      return "create_token_account";
+    }
     if (!ix.programId.equals(this.programId)) throw new Fault(`unknown program ${ix.programId.toBase58()}`);
     const decoded = decodeInstruction(ix.data, this.features);
     if (!decoded) throw new Fault("unknown instruction");
@@ -463,7 +492,7 @@ export class FakeChain implements ChainAdapter {
 
   #emit(name: string, fields: Decoded): void {
     const discriminator = sha256(`event:${name}`).subarray(0, 8);
-    const declared = (this.features.bloodlines ? BLOOD_EVENTS[name] : undefined) ?? HEIR_EVENTS[name];
+    const declared = (this.features.walletRail ? RAIL_EVENTS[name] : undefined) ?? (this.features.bloodlines ? BLOOD_EVENTS[name] : undefined) ?? HEIR_EVENTS[name];
     this.#events.push(Buffer.concat([discriminator, encodeFields(declared, fields)]).toString("base64"));
   }
 
@@ -1073,6 +1102,78 @@ export class FakeChain implements ChainAdapter {
     this.#put(k.character!, "Character", c);
   }
 
+  // ------------------------------------------------------------ the wallet rail (P7)
+
+  /** Test helper: gives `owner` USDC base units in its associated account, creating it. */
+  mintUsdc(owner: PublicKey, amount: bigint): void {
+    const ata = associatedTokenAddress(owner, this.usdcMint);
+    const a = this.#accounts.get(ata.toBase58());
+    const before = a ? a.data.readBigUInt64LE(64) : 0n;
+    this.#accounts.set(ata.toBase58(), { lamports: TOKEN_ACCOUNT_RENT, owner: TOKEN_PROGRAM_ID, data: tokenData(this.usdcMint, owner, before + amount) });
+  }
+
+  /** An owner's USDC base units, or null without an associated account. */
+  usdcBalance(owner: PublicKey): bigint | null {
+    const a = this.#accounts.get(associatedTokenAddress(owner, this.usdcMint).toBase58());
+    return a ? a.data.readBigUInt64LE(64) : null;
+  }
+
+  #tokenAccount(address: PublicKey | undefined, owner: PublicKey, mint: PublicKey): Buffer {
+    require_(!!address && address.equals(associatedTokenAddress(owner, mint)), "WrongMint");
+    const a = this.#accounts.get(address!.toBase58());
+    if (!a || !a.owner.equals(TOKEN_PROGRAM_ID)) throw new Fault(`token account ${address!.toBase58()} does not exist (AccountNotInitialized)`);
+    return a.data;
+  }
+
+  h_buy_item(k: Keys): void {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#itemAccounts(k);
+    this.#seeds(k.listing, listingAddress(this.programId, k.asset!), "listing");
+    const listing = this.#get("Listing", k.listing);
+    this.#seeds(k.asset, listing.asset, "listing asset");
+    this.#seeds(k.seller, listing.seller, "listing seller");
+    this.#item(k.asset!);
+    const rail = Number(listing.rail ?? 0);
+    require_(rail === RAIL.sol || rail === RAIL.usdc, "WrongRail");
+    const config = this.#get("Config", k.config);
+    require_(!!k.treasury && (config.treasury as PublicKey).equals(k.treasury), "WrongTreasury");
+    const price = listing.price as bigint;
+    const fee = walletFee(price);
+    if (rail === RAIL.sol) {
+      this.#move(k.buyer!, k.seller!, price - fee);
+      this.#move(k.buyer!, k.treasury!, fee);
+    } else {
+      require_(!!k.usdc_mint && k.usdc_mint.equals(this.usdcMint), "WrongMint");
+      require_(!!k.token_program && k.token_program.equals(TOKEN_PROGRAM_ID), "WrongMint");
+      const from = this.#tokenAccount(k.buyer_token, k.buyer!, this.usdcMint);
+      const toSeller = this.#tokenAccount(k.seller_token, k.seller!, this.usdcMint);
+      const toTreasury = this.#tokenAccount(k.treasury_token, k.treasury!, this.usdcMint);
+      const held = from.readBigUInt64LE(64);
+      if (held < price) throw new Fault(`the buyer holds ${held} USDC units, not ${price} (insufficient funds)`);
+      from.writeBigUInt64LE(held - price, 64);
+      toSeller.writeBigUInt64LE(toSeller.readBigUInt64LE(64) + price - fee, 64);
+      toTreasury.writeBigUInt64LE(toTreasury.readBigUInt64LE(64) + fee, 64);
+    }
+    const data = this.#accounts.get(k.asset!.toBase58())!.data;
+    k.buyer!.toBuffer().copy(data, 0);
+    data[32] = 0;
+    this.#closeListing(k);
+    this.#emit("ItemBought", { asset: k.asset!, seller: listing.seller, buyer: k.buyer!, rail, price, fee, listing_id: listing.listing_id });
+  }
+
+  h_close_bell(k: Keys): void {
+    this.#authorityOf(k.authority);
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    const bell = this.#get("Bell", k.bell);
+    this.#seeds(k.bell, bellAddress(this.programId, bell.bell_id), "bell");
+    require_(bell.revealed_ts !== 0n, "BellNotRevealed");
+    require_(Number(bell.bell_id) + BELL_REAP_BELLS <= Math.floor(this.clock / BELL_SECONDS), "BellTooRecent");
+    const account = this.#accounts.get(k.bell!.toBase58())!;
+    this.#credit(k.authority!, account.lamports);
+    this.#accounts.delete(k.bell!.toBase58());
+    this.#emit("BellClosed", { bell_id: bell.bell_id, seed: bell.seed });
+  }
+
   h_list_item(k: Keys, args: Decoded): void {
     this.#seeds(k.config, configAddress(this.programId), "config");
     this.#authorityOf(k.authority);
@@ -1085,13 +1186,19 @@ export class FakeChain implements ChainAdapter {
     require_(item.owner.equals(k.owner!), "NotOwner");
     require_(!item.frozen, "ItemHeld");
     this.#seeds(k.listing, listingAddress(this.programId, k.asset!), "listing");
+    // P7: the rail; SOL at least MIN_PRICE_LAMPORTS, USDC a whole number of cents and at least one.
+    const rail = this.features.walletRail ? Number(args.rail) : RAIL.shards;
+    require_(rail === RAIL.shards || rail === RAIL.sol || rail === RAIL.usdc, "WrongRail");
+    const price = args.price as bigint;
+    if (rail === RAIL.sol) require_(price >= MIN_PRICE_LAMPORTS, "PriceTooLow");
+    if (rail === RAIL.usdc) require_(price >= USDC_CENT && price % USDC_CENT === 0n, "PriceTooLow");
     const bump = PublicKey.findProgramAddressSync([Buffer.from("listing"), k.asset!.toBuffer()], this.programId)[1];
     this.#create(k.listing!, "Listing", {
       version: 1, asset: k.asset!, seller: k.owner!, character: character.asset,
-      price: args.price, listing_id: args.listing_id, listed_ts: BigInt(this.clock), bump,
+      price: args.price, listing_id: args.listing_id, listed_ts: BigInt(this.clock), bump, rail,
     }, k.owner!);
     this.#accounts.get(k.asset!.toBase58())!.data[32] = 1;
-    this.#emit("ItemListed", { asset: k.asset!, seller: k.owner!, character: character.asset, price: args.price, listing_id: args.listing_id });
+    this.#emit("ItemListed", { asset: k.asset!, seller: k.owner!, character: character.asset, price: args.price, listing_id: args.listing_id, rail });
   }
 
   #marketListing(k: Keys): Decoded {
@@ -1114,6 +1221,7 @@ export class FakeChain implements ChainAdapter {
   h_settle_sale(k: Keys): void {
     this.#authorityOf(k.authority);
     const listing = this.#marketListing(k);
+    require_(Number(listing.rail ?? 0) === RAIL.shards, "WrongRail");   // P7: a SOL or USDC listing sells only by buy_item
     const data = this.#accounts.get(k.asset!.toBase58())!.data;
     k.buyer!.toBuffer().copy(data, 0);
     data[32] = 0;
@@ -1371,6 +1479,16 @@ export class FakeChain implements ChainAdapter {
 
 type Keys = Record<string, PublicKey | undefined>;
 type Handler = (this: FakeChain, keys: Keys, args: Decoded, signers: Set<string>) => void;
+
+/** P7's token accounts in the fake: the SPL layout's first 72 bytes (mint, owner, amount). */
+const TOKEN_ACCOUNT_RENT = 2_039_280n;
+function tokenData(mint: PublicKey, owner: PublicKey, amount: bigint): Buffer {
+  const data = Buffer.alloc(72);
+  mint.toBuffer().copy(data, 0);
+  owner.toBuffer().copy(data, 32);
+  data.writeBigUInt64LE(amount, 64);
+  return data;
+}
 
 /** P4: the account types that carry a version byte. */
 const VERSIONED: ReadonlySet<string> = new Set(["Config", "WalletRecord", "RiftPool", "PartyEntry", "Membership"]);

@@ -58,6 +58,27 @@ export const BELL_SECONDS = 1_800;
 export const BELL_REVEAL_SECONDS = 1_800;
 export const BELL_SIZE = 94;
 
+/** P7: the wallet rail. A listing's rail, the 5% fee on SOL and USDC, their minimum prices, and the
+ * Bells kept at least a week before the season's reaping. */
+export const RAIL = { shards: 0, sol: 1, usdc: 2 } as const;
+export type RailName = keyof typeof RAIL;
+export const WALLET_FEE_PCT = 5n;
+export const MIN_PRICE_LAMPORTS = 1_000_000n;
+export const USDC_CENT = 10_000n;
+export const BELL_REAP_BELLS = 336;
+/** The SPL Token and Associated Token Account programs (USDC on the wallet rail). */
+export const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+export const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
+/** The fee a wallet-rail sale pays the treasury: price x 5 / 100, rounded down, at least 1 (P7). */
+export function walletFee(price: bigint): bigint {
+  const fee = (price * WALLET_FEE_PCT) / 100n;
+  return fee < 1n ? 1n : fee;
+}
+/** An owner's associated token account for a mint. */
+export function associatedTokenAddress(owner: PublicKey, mint: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync([owner.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), mint.toBuffer()], ASSOCIATED_TOKEN_PROGRAM_ID)[0];
+}
+
 export const CHARACTER_SIZE = 440;
 export const CHARACTER_V2_SIZE = 600;
 export const WALLET_RECORD_SIZE = 81;
@@ -107,6 +128,8 @@ export const PROGRAM_ERRORS = [
   "WrongRace", "StageMax", "RawMark", "NotCalled", "PactTaken", "NoPact", "TooSoonToGrow", "LevelTooLow", "WordKnown",
   "NoHeart", "NoMark", "TitheUnpaid", "LordEssence", "LordEssenceHeld", "RiteTwice", "BloodlineMissing", "NotGiftee",
   "GiftClaimed", "LordAlreadyFirst", "InvalidLord",
+  // 6105, the wallet rail and the season's Bell reaping (P7)
+  "WrongRail", "PriceTooLow", "WrongMint", "BellNotRevealed", "BellTooRecent",
 ] as const;
 export type ProgramErrorName = (typeof PROGRAM_ERRORS)[number];
 export const ERROR_BASE = 6000;
@@ -174,6 +197,8 @@ export interface ProgramFeatures {
   m2: boolean;
   /** C6 M3 heir instructions; the deployed IDL predates them. */
   m3?: boolean;
+  /** P7: list_item's rail, Listing.rail, buy_item and close_bell (chain T-172); not yet deployed. */
+  walletRail?: boolean;
   /**
    * P4 (chain T-150): `version` u8 appended to Config, WalletRecord, RiftPool, PartyEntry and
    * Membership, 1 on the accounts this build creates. An account without it is version 0 and
@@ -404,7 +429,7 @@ export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
   if (features.m3) {
     types.Lineage = LINEAGE_FIELDS;
     if (features.coreAsset) {
-      types.Listing = LISTING_FIELDS;
+      types.Listing = LISTING_FIELDS.filter((f) => !f.feature || features[f.feature]);
       types.ItemRef = [
         { name: "kind", type: "u8" }, { name: "number", type: "u16" },
         { name: "pattern", type: "u8" }, { name: "tier", type: "u8" },
@@ -428,6 +453,8 @@ export const LISTING_FIELDS: Field[] = [
   { name: "listing_id", type: "u64" },
   { name: "listed_ts", type: "i64" },
   { name: "bump", type: "u8" },
+  // P7: 0 shards, 1 SOL, 2 USDC; a listing written before the wallet rail reads 0.
+  { name: "rail", type: "u8", feature: "walletRail" },
 ];
 
 /** C20: the race mechanic's account, 128 bytes, at ["bloodline", asset]. */

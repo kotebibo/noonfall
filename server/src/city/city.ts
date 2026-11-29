@@ -447,7 +447,7 @@ export async function onCharacterDied(asset: string, cause: string, signature: s
   c.bank.estates.death(asset, cause, { inCity: true, signature, row, name: view?.name });
 }
 
-/** C5 M3 seam, called by the indexer (T-095, T-097): ItemMinted, ItemOwed, ItemListed, ItemSold, ItemDelisted, ItemReleased and ItemBurnt. */
+/** C5 M3 seam, called by the indexer (T-095, T-097): ItemMinted, ItemOwed, ItemListed, ItemSold, ItemBought (P7), ItemDelisted, ItemReleased and ItemBurnt. */
 export function onItemEvent(event: { kind: string; asset: string; [k: string]: unknown }): void {
   const c = city();
   if (!c.items) throw new CityError(503, "unavailable", "the registry is not running");
