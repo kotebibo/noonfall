@@ -19,7 +19,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Keypair, PublicKey, SystemInstruction, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { ChainTxError, type ChainAdapter, type Memcmp, type ProgramAccount, type SendOptions, type SignatureInfo, type SignatureQuery } from "./adapter.ts";
 import { catalogue, type Catalogue } from "./catalogue.ts";
-import { creationSeed, dealCharacter, dealNumbers, loadTables, type Tables } from "./deal.ts";
+import { creationSeed, dealCharacter, dealCharacterV2, dealNumbers, loadTables, type Tables } from "./deal.ts";
 import { decodeInstruction, HEIR_EVENTS, type InstructionDef } from "./instructions.ts";
 import {
   ABANDON_SECONDS,
@@ -458,7 +458,8 @@ export class FakeChain implements ChainAdapter {
   /** The Character Creation deal, by the TypeScript port the program's test vectors check (deal.ts). */
   #deal(seed: Buffer): { race: number; stats: Buffer; attuned: number; warded: number; zone: number } {
     this.#tables ??= loadTables();
-    const numbers = dealNumbers(dealCharacter(seed, this.#tables), this.#tables);
+    // C10 M4: a dealV2 build deals v2 (P5); the reveal's DEAL_V2_SLOT gate is the program's, every fake reveal is past it.
+    const numbers = dealNumbers(this.features.dealV2 ? dealCharacterV2(seed, this.#tables) : dealCharacter(seed, this.#tables), this.#tables);
     const stats = Buffer.alloc(48);
     numbers.stats.forEach((points, i) => (stats[i] = points));
     return { race: numbers.race, stats, attuned: numbers.attuned, warded: numbers.warded, zone: numbers.zone };

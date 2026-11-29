@@ -176,6 +176,8 @@ export interface ProgramFeatures {
    * keeps working; the server tells them apart by data length (decodeAccount reads 0).
    */
   versionBytes?: boolean;
+  /** C10 M4 (chain T-164): reveal_character deals v2 from DEAL_V2_SLOT (P5). */
+  dealV2?: boolean;
 }
 
 /** The build target/idl/noonfall.json describes: milestone 2's (the Bell and Character v2) on top of T-022 and the class gate. */
