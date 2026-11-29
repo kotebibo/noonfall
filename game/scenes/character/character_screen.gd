@@ -479,6 +479,16 @@ func _show_reveal() -> void:
 	link_row.modulate.a = 0.0
 	_left.add_child(link_row)
 	_explorer(link_row, "The slot on Explorer", "block", str(int(roll.get("hashSlot", 0))))
+	# C5 M4 `gift`: born holding a Barbarian's Last Gift, in its one slot (C20).
+	var gift: Dictionary = _view.get("gift", {}) if _view.get("gift") is Dictionary else {}
+	if not gift.is_empty():
+		var g := HBoxContainer.new()
+		g.add_theme_constant_override("separation", 4)
+		link_row.add_child(g)
+		g.add_child(UiKit.icon("icons/last_gift", 16))
+		var ess := String(Content.essence(String(gift.get("id", ""))).get("name", "an essence"))
+		g.add_child(UiKit.label("BORN HOLDING A LAST GIFT: %s (%s), FROM %s" % [ess.to_upper(), String(gift.get("colour", "")).to_upper(),
+				UiKit.short(String(gift.get("giver", "")))], UiKit.LANTERN, true))
 	_heading(_right, "SUB-STATS DEALT")
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -1081,6 +1091,8 @@ func _show_epitaph() -> void:
 		city_death = "tithe"
 	elif cause in ["surrender", "65282"]:
 		city_death = "surrender"
+	elif cause in ["last_gift", "gift", "65283"]:
+		city_death = "gift"            # C10 M4: the Barbarian's Last Gift, a death chosen for the next
 	var stone := PanelContainer.new()
 	stone.theme_type_variation = "Stone"
 	stone.custom_minimum_size = Vector2(210, 292)
@@ -1103,7 +1115,7 @@ func _show_epitaph() -> void:
 		["LEVEL %d" % int(v.get("level", 1)), UiKit.ICE, true],
 		["", UiKit.ICE, true],
 		[_death_line(city_death, cause, cause_name), UiKit.RIME, true],
-		["AT THE NOON SCAFFOLD" if city_death == "tithe" else ("IN DUNMARROW" if city_death == "surrender" else "AT TICK %d" % int(death.get("tick", 0))), UiKit.ICE, true],
+		["AT THE NOON SCAFFOLD" if city_death == "tithe" else ("IN DUNMARROW" if city_death in ["surrender", "gift"] else "AT TICK %d" % int(death.get("tick", 0))), UiKit.ICE, true],
 		["", UiKit.ICE, true],
 		[_count(int(v.get("descents", 0)), "DESCENT") + "  /  " + _count((v.get("firstKills", []) as Array).size(), "FIRST KILL"), UiKit.STEEL, true],
 	]
@@ -1116,13 +1128,17 @@ func _show_epitaph() -> void:
 		_text(_right, "Condemned for the Tithe: condemn_character wrote the death on chain once both grace Bells were spent, with no run. Its estate paid the debt first; the rest went to the heir under the duty.", UiKit.ICE, true, 212)
 	elif city_death == "surrender":
 		_text(_right, "Given up by its owner: condemn_character wrote the death on chain with surrender as its cause. Its estate was settled as a condemned character's is.", UiKit.ICE, true, 212)
+	elif city_death == "gift":
+		var gift: Dictionary = v.get("gave", {}) if v.get("gave") is Dictionary else {}
+		var ess := String(Content.essence(String(gift.get("id", ""))).get("name", "an essence"))
+		_text(_right, "The Last Gift: a death chosen in the Mark House. last_gift wrote it on chain and kept %s for this wallet's next character, who is born holding it." % ess, UiKit.LANTERN, true, 212)
 	else:
 		_text(_right, "The verified re-run wrote the death on chain. The account is never closed: its frozen asset stays in this wallet as the epitaph.", UiKit.ICE, true, 212)
 	_gap(_right, 4)
 	_heading(_right, "THE RECORD")
 	_text(_right, "SLOT %d" % int(death.get("slot", 0)), UiKit.RIME)
 	_text(_right, "INPUT HASH  " + UiKit.short(String(death.get("inputHash", "")), 8) if city_death.is_empty() else "NO RUN, SO NO INPUT HASH", UiKit.RIME)
-	_text(_right, "TICK %d  /  %s" % [int(death.get("tick", 0)), cause_name.to_upper()] if city_death.is_empty() else "CAUSE %s" % ("65,281: THE TITHE" if city_death == "tithe" else "65,282: SURRENDER"), UiKit.RIME)
+	_text(_right, "TICK %d  /  %s" % [int(death.get("tick", 0)), cause_name.to_upper()] if city_death.is_empty() else "CAUSE %s" % ({"tithe": "65,281: THE TITHE", "surrender": "65,282: SURRENDER", "gift": "65,283: THE LAST GIFT"}[city_death]), UiKit.RIME)
 	_explorer(_right, "The epitaph on Explorer", "address", String(v.get("asset", "")))
 	_gap(_right, 4)
 	_text(_right, "What you learned is yours. This wallet holds no living character, so it may roll again.", UiKit.ICE, true, 212)
@@ -1137,6 +1153,7 @@ static func _death_line(city_death: String, cause: String, cause_name: String) -
 	match city_death:
 		"tithe": return "CONDEMNED FOR THE TITHE"
 		"surrender": return "GIVEN UP BY ITS OWNER"
+		"gift": return "GAVE THE LAST GIFT"
 	return "TO %s" % (_article(cause_name).to_upper() if not cause.is_empty() else "THE HOLLOW")
 
 

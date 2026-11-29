@@ -87,6 +87,7 @@ func _ready() -> void:
 	body.add_child(_build_party())
 	var right := VBoxContainer.new()
 	right.custom_minimum_size = Vector2(236, 0)
+	right.size_flags_horizontal = Control.SIZE_SHRINK_END
 	right.add_theme_constant_override("separation", 6)
 	body.add_child(right)
 	_verdict_box = _box(right, "THE VERDICT")
@@ -284,6 +285,7 @@ func _party_row(d: Delver, r: Dictionary, result: Dictionary = {}) -> Control:
 			# The fair-death line (Death and Inheritance): the last hit, from what health, with what warning.
 			var why := Hud.death_lines(_driver.sim, death, _last_hit, _telegraph_at)
 			var said := UiKit.label("  /  ".join(why), UiKit.RIME, true)
+			said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			v.add_child(said)
 	# The haul (C11 as amended for M2, T-077): Noonshards carried out; the dead's are lost.
 	if r.has("shards"):
@@ -312,7 +314,9 @@ func _party_row(d: Delver, r: Dictionary, result: Dictionary = {}) -> Control:
 	if bool(r.get("idle", false)):
 		more.append("IDLE")
 	if not more.is_empty():
-		v.add_child(UiKit.label("  /  ".join(more), UiKit.STEEL, true))
+		var said_more := UiKit.label("  /  ".join(more), UiKit.STEEL, true)
+		said_more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(said_more)
 	if alive:
 		_carried_line(v, d.slot, r, result)
 	_m4_line(v, r)
@@ -383,7 +387,9 @@ func _m4_line(v: VBoxContainer, r: Dictionary) -> void:
 	if int(r.get("rawServed", 0)) > 0:
 		said.append("RAW MARK SERVED %s" % UiKit.clock(int(r["rawServed"])))
 	if not said.is_empty():
-		v.add_child(UiKit.label("  /  ".join(said), UiKit.SOUL_LIGHT, true))
+		var l := UiKit.label("  /  ".join(said), UiKit.SOUL_LIGHT, true)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(l)
 
 
 func _box(parent: VBoxContainer, heading: String) -> VBoxContainer:
