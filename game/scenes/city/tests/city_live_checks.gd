@@ -728,15 +728,38 @@ func _flows() -> void:
 		elif _done(built, String(pair[2])):
 			_ok(String((built["data"] as Dictionary).get("transaction", "")).length() > 40, "%s answers a transaction for the owner to sign" % pair[2])
 	_wait("purse", await _cs.call("act", "POST", "/api/wallets/%s/purse" % key, {"lamports": 50_000_000}), "funding the purse")
-	_wait("items", await _cs.call("get_route", "/api/items/" + key), "an item view")
-	_wait("epitaphs", await _cs.call("get_route", "/api/epitaphs?limit=50"), "the Noon Wall")
+	# Built by net (T-177): the wallet view's items, owed finds and purse, which the wallet page reads.
 	var wv: Dictionary = await _cs.call("wallet_view")
 	_ok(not wv.is_empty(), "the wallet view answers (C5)")
-	_checks += 1
+	var item_key := key
 	if wv.has("items"):
-		_failures.append("the wallet view now has items: replace the wallet page's not-yet-available state")
+		_ok(wv["items"] is Array and wv.get("owed") is Array, "the wallet view's items and owed finds are lists")
+		var purse: Variant = wv.get("purse")
+		_ok(purse is Dictionary and (purse as Dictionary).has_all(["address", "lamports", "mints"]), "the wallet view's purse has its address, lamports and mints (%s)" % str(purse))
+		for it: Variant in (wv["items"] as Array):
+			_ok(it is Dictionary and (it as Dictionary).has_all(["asset", "kind", "id", "state"]), "a wallet item reads as the wallet page draws it (%s)" % str(it))
+			if it is Dictionary and item_key == key:
+				item_key = String((it as Dictionary).get("asset", key))
 	else:
+		_checks += 1
 		_waiting.append("the wallet's items, owed finds and purse: waits on %s" % WAITS["wallet items"])
+	# The item view (T-177): a wallet's own item answers its view, an asset that is no item 404 in words.
+	var item: Dictionary = await _cs.call("get_route", "/api/items/" + item_key)
+	if _unavail(item):
+		_wait("items", item, "an item view")
+	elif item_key == key:
+		_ok(int(item["status"]) == 404 and not _words(item).begins_with("Refused ("), "an item view of an asset that is no item answers 404 in words (%s %s)" % [item["status"], _words(item)])
+	elif _done(item, "an item view"):
+		_ok((item["data"] as Dictionary).has_all(["asset", "owner", "kind", "id", "tier", "state"]), "the item view has its asset, owner, kind, id, tier and state")
+	# The Noon Wall (T-175): the epitaphs the wall panel draws.
+	var wall: Dictionary = await _cs.call("get_route", "/api/epitaphs?limit=50")
+	if _unavail(wall):
+		_wait("epitaphs", wall, "the Noon Wall")
+	elif _done(wall, "the Noon Wall"):
+		var d: Dictionary = wall["data"]
+		_ok(d.get("epitaphs") is Array and d.has("next"), "the Noon Wall answers its epitaphs and a cursor")
+		for e: Variant in (d.get("epitaphs", []) as Array):
+			_ok(e is Dictionary and (e as Dictionary).has_all(["asset", "name", "race", "class", "level", "cause"]), "an epitaph reads as the wall draws it (%s)" % str(e))
 
 
 
