@@ -27,6 +27,7 @@ import {
   setHeartIx,
   writeBloodlineIx,
   lastGiftIx,
+  recordLordFirstIx,
   nameHeirIx,
   postClearIx,
   recommitCharacterIx,
@@ -69,6 +70,7 @@ import {
   bloodlineAddress,
   GIFT_SIZE,
   COLOURS,
+  lordFirstAddress,
 } from "./layout.ts";
 import { buildDescentRecord, buildM3Items, type M3ItemPlan, type DelverResult } from "./records.ts";
 import { characterView, decodeCharacter, decodeWalletRecord, nameOf, sheetOf, stateName, type CharacterAccount } from "./sheet.ts";
@@ -449,6 +451,42 @@ export class CharacterService {
     const tx = new Transaction({ feePayer: owner, recentBlockhash: await this.adapter.recentBlockhash() }).add(lastGiftIx(this.programId, owner, this.adapter.authority, asset, slot));
     this.adapter.cosign(tx);
     return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
+  }
+
+  // ------------------------------------------------------------ the world's first lord kills (C6 M4, T-171)
+
+  /** The LordFirst record of a lord number (C5 M4's view), or null. */
+  async lordFirst(lord: number): Promise<{ lord: number; bell: number; inputHash: string; characters: string[]; ts: number; tx: string | null } | null> {
+    if (!(await this.features()).lords) throw new ChainRefusal(503, "this build of the program has no lord records (C6 M4)");
+    const address = lordFirstAddress(this.programId, lord);
+    const data = await this.adapter.getAccount(address);
+    if (!data) return null;
+    const r = decodeAccount("LordFirst", data);
+    const first = (await this.adapter.signatures(address, { limit: 1_000 })).filter((s) => !s.failed).at(-1);
+    return {
+      lord: Number(r.lord), bell: Number(r.bell_id), inputHash: (r.input_hash as Buffer).toString("hex"),
+      characters: (r.characters as PublicKey[]).slice(0, Number(r.count)).map((c) => c.toBase58()), ts: Number(r.ts), tx: first?.signature ?? null,
+    };
+  }
+
+  /** `record_lord_first` once (C5 M4): a retry that meets the account reads as done, with the signature that wrote it. */
+  async recordLordFirst(lord: number, bell: number, inputHashHex: string, characters: string[]): Promise<string> {
+    if (!(await this.features()).lords) throw new ChainRefusal(503, "this build of the program has no lord records (C6 M4)");
+    if (!Number.isInteger(lord) || lord < 1 || lord > 255) throw new ChainRefusal(400, "lord is 1 to 255");
+    if (!/^[0-9a-f]{64}$/.test(inputHashHex)) throw new ChainRefusal(400, "the input hash is 32 bytes in hex");
+    if (characters.length < 1 || characters.length > 5) throw new ChainRefusal(400, "one to five characters");
+    const done = async (): Promise<string | null> => (await this.lordFirst(lord))?.tx ?? null;
+    const before = await done();
+    if (before) return before;
+    try {
+      return await this.adapter.send([recordLordFirstIx(this.programId, this.adapter.authority, lord, bell, Buffer.from(inputHashHex, "hex"), characters.map((c) => key(c, "a character")))]);
+    } catch (err) {
+      if (isProgramError(err, "LordAlreadyFirst")) {
+        const after = await done();
+        if (after) return after;
+      }
+      throw refusalOf(err, "record_lord_first");
+    }
   }
 
   /** The race halls' write_bloodline (C20, C15 M4), after the ledger's debit; idempotent by its key. */

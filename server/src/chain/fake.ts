@@ -49,6 +49,7 @@ import {
   bellAddress,
   bloodlineAddress,
   giftAddress,
+  lordFirstAddress,
   CAUSE_LAST_GIFT,
   GIFT_LEVEL,
   LORD_ESSENCE_MIN,
@@ -610,6 +611,20 @@ export class FakeChain implements ChainAdapter {
     require_(args.set >= 1 && args.set <= 3, "InvalidChoice");
     this.#put(k.bloodline!, "Bloodline", { ...b, heart: args.set });
     this.#emit("HeartSet", { asset: c.asset, set: args.set });
+  }
+
+  h_record_lord_first(k: Keys, args: Decoded): void {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#authorityOf(k.authority);
+    const lord = Number(args.lord);
+    const characters = args.characters as PublicKey[];
+    require_(lord >= 1 && lord <= 255 && characters.length >= 1 && characters.length <= 5, "InvalidLord");
+    this.#seeds(k.lord_first, lordFirstAddress(this.programId, lord), "lord_first");
+    require_(!this.#exists(k.lord_first!), "LordAlreadyFirst");
+    const padded = [...characters, ...Array.from({ length: 5 - characters.length }, () => PublicKey.default)];
+    const bump = PublicKey.findProgramAddressSync([Buffer.from("lord"), Buffer.from([lord])], this.programId)[1];
+    this.#create(k.lord_first!, "LordFirst", { version: 1, lord, bell_id: args.bell_id, input_hash: args.input_hash, count: characters.length, characters: padded, ts: BigInt(this.clock), bump }, k.authority!);
+    this.#emit("LordFirstKill", { lord, bell_id: args.bell_id, input_hash: args.input_hash, characters });
   }
 
   h_last_gift(k: Keys, args: Decoded): void {
