@@ -3,6 +3,7 @@
 // ledger (C14); none happens during a descent and none changes a result. This module holds the
 // services together and answers the city's routes, which index.ts hands it (C5 as amended for M3).
 
+import { MINT_NEEDS } from "./items.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { transaction, type Database } from "../db/db.ts";
 import type { Sheet } from "../net/sheets.ts";
@@ -393,6 +394,11 @@ export class City {
 
 let current: City | undefined;
 
+/** The active registry, if the city is running. */
+export function activeRegistry(): Registry | undefined {
+  return current?.registry;
+}
+
 /** The city the server runs (set by createApp); the chain's calls below reach it. */
 export function setCity(city: City | undefined): void {
   current = city;
@@ -412,6 +418,19 @@ export function loadoutOf(asset: string, options: { pool?: string | number } = {
 export function registryRow(asset: string): ReturnType<typeof rowView> | null {
   const row = city().registry.get(asset);
   return row ? rowView(row) : null;
+}
+
+/**
+ * C5 M3 seam, called by the chain's wallet view (T-177): the item assets a wallet owns (not burnt,
+ * not owed), and its owed finds with what minting each needs; empty when no city runs.
+ */
+export function walletItems(wallet: string): { items: ReturnType<typeof rowView>[]; owed: { address: string; id: string; tier: number; needed: number }[] } {
+  if (!current) return { items: [], owed: [] };
+  const rows = current.registry.where("wallet", wallet).filter((r) => r.asset);
+  return {
+    items: rows.filter((r) => r.state !== "owed" && r.state !== "burnt").map((r) => rowView(r)),
+    owed: rows.filter((r) => r.state === "owed").map((r) => ({ address: r.key, id: r.id, tier: r.tier, needed: MINT_NEEDS })),
+  };
 }
 
 /** C5 M3 seam, called by the indexer (T-069, T-098) for a death written without a run: a condemnation or a surrender. */

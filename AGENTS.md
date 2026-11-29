@@ -17,15 +17,17 @@ Then claim a task (`python tools/coord.py claim T-NNN --who "<person>+<agent>"`)
 
 | Lane | Person | Paths |
 |---|---|---|
-| `sim` | Andria | `game/sim/`, `game/data/` |
-| `net` | Alex | `game/net/`, `server/src/net/`, `server/src/index.ts`, `server/test/net/`, deploy files |
-| `chain` | Nutsa | `programs/`, `server/src/chain/`, `server/test/chain/`, `game/autoload/wallet.gd`, `game/scenes/pool/` |
-| `client` | Konstantine | `game/scenes/`, `game/assets/`, `game/autoload/`, `game/project.godot`, `tools/art/`, `tools/audio/` |
+| `sim` | Andria | Rules and content: `game/sim/`, `game/data/`, `docs/vectors/` (not `docs/vectors/chain/`), `tools/test-sim.*`, `tools/test-margin.sh`; not the reference pilots |
+| `net` | Alex | All of the server and the relay: `game/net/`, `server/` (including `server/src/chain/`, `server/test/chain/`, `server/scripts/`), deploy and build files |
+| `chain` | Nutsa | The on-chain program only: `programs/`, `Anchor.toml`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `target/idl/`, `docs/vectors/chain/` |
+| `client` | Konstantine | `game/scenes/` (including `game/scenes/pool/`), `game/assets/`, `game/autoload/` (including `wallet.gd`), `game/project.godot`, `tools/art/`, `tools/audio/`, and the reference pilots `game/sim/pilot.gd`, `game/sim/pilot_run.gd`, `game/sim/tests/pilot_acceptance.py`, `game/sim/tests/pilot_checks.gd` |
 | `lead` | Konstantine | root files, `docs/`, `tools/coord.py` |
 
-`python tools/coord.py owner <path>` tells you who owns a file. If you need a change outside your lane, send a message (`coord.py msg`) and continue with something else. Do not edit it yourself.
+The lanes were re-split on 2026-11-29 so that every lane can work in parallel (`docs/CONTRACTS.md`, "Parallel work amendment"). The exact paths are in `coordination/lanes.json`; an exact file named there beats a folder another lane owns. `python tools/coord.py owner <path>` tells you who owns a file. If you need a change outside your lane, send a message (`coord.py msg`) and continue with something else. Do not edit it yourself.
 
 The lanes meet only at the contracts in [docs/CONTRACTS.md](docs/CONTRACTS.md). They are frozen: propose changes with `coord.py request`.
+
+**Depend only on contracts and your own lane.** A task's `depends:` lists tasks of its own lane only. Where your work meets another lane, build against the contract with the stand-in it names (mocks, the fake program, recorded logs, vectors) and do not wait; the lead's "M<n> joins" task wires the real halves together. If a contract is missing a detail you need to build alone, tell the lead (`coord.py msg --to lead`) rather than waiting for the other lane.
 
 ## Rules that are easy to break
 

@@ -188,7 +188,8 @@ static func _check_essences(value: Variant) -> String:
 		var def := Content.essence(entry["id"])
 		if def.is_empty():
 			return "unknown essence " + String(entry["id"])
-		if not COLOURS.has(entry["colour"]) or not (def.get("colours", []) as Array).has(entry["colour"]):
+		var warden_form: bool = entry["colour"] == "rainbow" and Content.has_warden_form(entry["id"])
+		if not COLOURS.has(entry["colour"]) or not ((def.get("colours", []) as Array).has(entry["colour"]) or warden_form):
 			return "essence %s has no colour %s" % [String(entry["id"]), String(entry["colour"])]
 	return ""
 

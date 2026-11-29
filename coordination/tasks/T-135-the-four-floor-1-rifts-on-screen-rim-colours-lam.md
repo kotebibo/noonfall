@@ -2,11 +2,11 @@
 id: T-135
 title: "The four Floor-1 rifts on screen: rim colours, lamps and oil, the lodestone's hum, the curse meter, fonts and rites, Grusk's thaw, and the Stele"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: in-progress
+owner: "Konstantine+claude"
+claimed: 2026-11-28 23:48 UTC
 touches: [game/scenes/, game/assets/]
-depends: [T-114, T-115, T-117, T-118, T-119, T-076]
+depends: [T-076]
 ---
 
 ## Goal
@@ -26,3 +26,5 @@ Milestone M4. Design: the four rift notes and their wardens, Telegraphs and Fair
 - Review sweep (lead), after SIM_VERSION 43 to 45 (T-119): the same art naming gap for Grusk (grusk walks and cleaves; club_sweep, floe_far, floe_marked and rime_breath have no boss/grusk_<move> strip or FxBook key) and the Snowveil active's effect (FxBook.skill_key('snowveil_skill')); the four new essence actives' sounds are placeholders in tools/audio/write_cues.py.
 - Review sweep (lead), after T-117 and T-118: the same art naming gap for Ferrun (ferrun walks and cleaves; anvil_verdict, lodestar_hammer, rivet_hammer, rivet_volley and to_anvil have no boss/ferrun_<move> strip or FxBook key) and the Foreman (the sim's the_foreman has no boss/the_foreman_* strips; the art may be under foreman: idle, death, walk and cleave, and the moves blackdamp, cave_in, firedamp, pick_swing and shift_change). Their essence actives' sounds (rooted_stance, scree_burst, skewer_shot, weak_point) are placeholders.
 - T-145 (client, 2026-11-29): the assets are in. Boss and knight art carry the sim's ids and move names (tools/art/simids.py; the Ossuary Knight's order picks monster/ossuary_knight_<order>), so the naming gaps above are closed; every placeholder cue row and borrowed skill sound is replaced by its own sound (tools/audio/sfx_m4.py); map_m4.json holds an effect for every M4 event (event:<type>[:<sub>]), the curse stages, Reeling, the Words, senses and pact beast; game/assets/sprites/devices.json maps every device kind to its sheet and states; icons for items, statuses, marks, rites and every race mechanic are icons/<id>. The world view plays any M4 event without a drawing of its own from its row and effect (world_view._on_m4_event) until this task draws it.
+- 2026-11-29 (lead, re-split for parallel work): Builds against C1 M4 (contract) with C1's event names and P10, the world view's fallback (world_view._on_m4_event) for events not yet emitted, and logs recorded with pilot_run.gd (the client's now) from what is on main; joins with sim T-115, T-116, T-119 and T-182's device events when both land (lead's integration check, T-185). T-114, T-117 and T-118 (sim) are done.
+- 2026-11-28 23:48 UTC: On main with PR (client/T-136-lords-on-screen): RiftLayer (devices from devices.json in their states, rims by tell, Grusk in the ice until the seal, the lamp in hand, Blackdamp clouds above the dark, Interact hold bars), RiftMeters (Forsworn meter, lamp oil), words for every rift event, each rift in its own atlas, --record/--replay for recorded logs, --find-variant grusk. Waits: sim fixes for a five-member party entering a rift after a death (message sent); the replay of each rift from a committed recording is next.

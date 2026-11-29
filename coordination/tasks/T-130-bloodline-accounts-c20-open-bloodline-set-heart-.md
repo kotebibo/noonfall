@@ -2,7 +2,7 @@
 id: T-130
 title: "Bloodline accounts (C20): open_bloodline, set_heart and write_bloodline, the bloodline view and the sheet's blood"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [programs/noonfall/src/, server/src/chain/, server/test/chain/, game/autoload/wallet.gd]
@@ -21,3 +21,4 @@ Meets C20 and C6 M4. The 128-byte Bloodline at ['bloodline', asset]: open_bloodl
 ## Notes
 
 Milestone M4. Design: C20, Barbarians, Beastfolk, Dragonkin. Owner: who pays the Bloodline's rent (the owner by default, T-112).
+- 2026-11-28 22:49 UTC: split into T-162 (chain, program) and T-163 (net, server); the Wallet autoload's open_bloodline and set_heart moved to client T-137

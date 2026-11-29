@@ -2,7 +2,7 @@
 id: T-097
 title: "Market settlement on chain: list, sell and delist through the program's delegates"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [programs/noonfall/src/, server/src/chain/market.ts, server/src/chain/hooks.ts, server/test/chain/]
@@ -21,3 +21,4 @@ Meets C17's chain half. list_item (the owner signs: the program freezes the asse
 ## Notes
 
 Milestone M3. Design: Market and Fees, Trade Fee. Owner: custody of the delegate authority over players' items.
+- 2026-11-28 22:49 UTC: split into T-156 (chain, program) and T-157 (net, server)

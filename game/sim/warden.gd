@@ -30,6 +30,7 @@ static func step(sim: Sim, m: Monster) -> void:
 				if int(rot[k]["at"]) <= m.w_clock:
 					m.w_act = k
 	_rimeblood(sim, m)
+	_heart_beat(sim, m)
 	if m.w_roar > 0:
 		_roar_tick(sim, m)
 		return
@@ -107,6 +108,9 @@ static func _next_phase_due(m: Monster) -> bool:
 
 
 static func _begin_roar(sim: Sim, m: Monster) -> void:
+	var next: Dictionary = (m.def.get("phases", []) as Array)[m.w_phase + 1]
+	if next.has("heart"):
+		sim.raise_heart(m, _move(m, String(next["heart"])))   # the Duke's Heart leaves him at 20%
 	m.w_roar = int((m.def.get("roar", {}) as Dictionary).get("ticks", 60))
 	m.w_roar_len = m.w_roar
 	m.state = Monster.ST_ALERT
@@ -220,6 +224,27 @@ static func _begin(sim: Sim, m: Monster, mv: Dictionary) -> void:
 			m.w_end_y = end[1]
 			m.state = Monster.ST_WINDUP
 			_warn(sim, m, mv, "line")
+		"thrusts":
+			_aim_nearest(sim, m)
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "line")
+		"mist":
+			# Mist Step: untargetable mist, its circle on the marked delver until `track` ticks before it lands.
+			var t := pick(sim, m, String(mv.get("target", "threat")))
+			m.l_target = t
+			m.lock_x = sim.delvers[t].x if t >= 0 else m.x
+			m.lock_y = sim.delvers[t].y if t >= 0 else m.y
+			if t >= 0:
+				sim.emit({"type": "mark", "monster": m.id, "slot": t})
+			m.w_mist = true
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "circle")
+		"thralls":
+			sim.spawn_adds(m, {"kind": String(mv.get("monster", "")), "count": int(mv.get("count", 2)), "points": mv.get("points", [])})
+			m.state = Monster.ST_ENGAGE
+		"feast":
+			m.state = Monster.ST_WINDUP
+			_warn(sim, m, mv, "all")
 		"oath":
 			m.lock_x = m.x
 			m.lock_y = m.y
@@ -409,6 +434,46 @@ static func _tick_move(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 					if d.alive() and d2 > inner * inner and d2 <= outer * outer:
 						sim.warden_hits(d, m, mv)
 				m.state = Monster.ST_RECOVER
+		"thrusts":
+			# Rapier Thrusts: `thrusts` lines `every` ticks apart, each aimed at the nearest delver as it
+			# begins and striking `telegraph` ticks later.
+			var every := int(mv.get("every", 20))
+			var k := offset / every
+			var n := int(mv.get("thrusts", 3))
+			if offset % every == 0 and k > 0 and k < n:
+				_aim_nearest(sim, m)
+				_warn(sim, m, mv, "line")
+			if offset % every == telegraph and k < n:
+				var line := {"shape": "line", "length": int(mv.get("length", 48)), "width": int(mv.get("width", 12))}
+				for d in sim.delvers:
+					if d.alive() and Ai.in_shape(m, line, d.x, d.y):
+						sim.warden_hits(d, m, mv)
+				m.state = Monster.ST_RECOVER if k == n - 1 else Monster.ST_WINDUP
+		"mist":
+			if offset < telegraph - int(mv.get("track", 12)) and m.l_target >= 0 and sim.delvers[m.l_target].alive():
+				m.lock_x = sim.delvers[m.l_target].x
+				m.lock_y = sim.delvers[m.l_target].y
+			if offset == telegraph:
+				m.x = m.lock_x
+				m.y = m.lock_y
+				m.w_mist = false
+				var r := int(mv.get("radius", 40))
+				for d in sim.delvers:
+					if d.alive() and Geo.dist2_px(m.lock_x, m.lock_y, d.x, d.y) <= r * r:
+						sim.warden_hits(d, m, mv)
+				m.state = Monster.ST_RECOVER
+		"thralls":
+			var t := pick(sim, m, "threat")
+			if t >= 0:
+				var d := sim.delvers[t]
+				m.aim = Geo.heading(m.x, m.y, d.x, d.y)
+				var reach := m.radius + Delver.RADIUS + STALK_REACH
+				if Geo.dist2_px(m.x, m.y, d.x, d.y) > reach * reach:
+					Ai._walk_to(sim, m, d.x, d.y, m.move_speed(), Ai.thinks(sim, m))
+		"feast":
+			if offset == telegraph:
+				sim.feast(m, mv)
+				m.state = Monster.ST_RECOVER
 		"oath":
 			_oath_tick(sim, m, mv, offset)
 		"leap":
@@ -424,6 +489,28 @@ static func _tick_move(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 				m.x = tx
 				m.y = ty
 				m.state = Monster.ST_ENGAGE
+
+
+## Locks the warden's aim and place on the nearest living delver.
+static func _aim_nearest(sim: Sim, m: Monster) -> void:
+	var t := pick(sim, m, "nearest")
+	if t >= 0:
+		m.aim = Geo.heading(m.x, m.y, sim.delvers[t].x, sim.delvers[t].y)
+	m.lock_x = m.x
+	m.lock_y = m.y
+
+
+## The Duke's Heart (Boss - Duke Veyran): while it beats he regains 1% of his maximum every 60 ticks,
+## never above 20%.
+static func _heart_beat(sim: Sim, m: Monster) -> void:
+	if m.w_heart < 0 or not sim.heart_beats(m):
+		return
+	var mv := _move(m, "heart")
+	if sim.tick % int(mv.get("every", 60)) != 0:
+		return
+	var cap := m.max_hp * int(mv.get("cap_pct", 20)) / 100
+	if m.hp < cap:
+		m.hp = mini(cap, m.hp + m.max_hp * int(mv.get("regen_pct", 1)) / 100)
 
 
 ## The Oath of Ruin (Boss - Ser Halrec the Forsworn): he strides to his place in `stride` ticks and
@@ -454,6 +541,9 @@ static func _oath_tick(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 		return
 	var channel := int(mv.get("channel", 90))
 	var every := int(mv.get("every", 6))
+	if c == channel:
+		# The window closed unbroken (C1 M4, P10): the failed Oath has its event too.
+		sim.emit({"type": "break", "monster": m.id, "points": m.w_points, "needed": int(mv.get("points", 2)), "broken": false})
 	if c >= channel and (c - channel) % every == 0 and (c - channel) / every < int(mv.get("hits", 3)):
 		m.state = Monster.ST_ACTIVE
 		for d in sim.delvers:
@@ -467,14 +557,22 @@ static func _oath_tick(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 ## above the top of his phase.
 static func _rimeblood(sim: Sim, m: Monster) -> void:
 	var rb := m.trait_def("rimeblood")
-	if rb.is_empty() or not m.w_started or sim.tick % int(rb.get("every", 60)) != 0:
+	if rb.is_empty() or not m.w_started:
 		return
-	if sim.tick - m.fire_at < int(rb.get("fire_stop", 150)):
-		return
+	var by_fire := sim.tick - m.fire_at < int(rb.get("fire_stop", 150))
+	var thaw := by_fire
 	var heat := int(rb.get("heat_px", 64))
 	for z in sim.braziers:
 		if z.lit() and Geo.dist2_px(m.x, m.y, z.x(), z.y()) <= heat * heat:
-			return
+			thaw = true
+	if thaw != m.w_thaw:
+		# boss_state (C1 M4, P10): Thawing begins, with the fire's ticks left (0 while a brazier
+		# keeps it), or ends: cold.
+		m.w_thaw = thaw
+		var left := int(rb.get("fire_stop", 150)) - (sim.tick - m.fire_at) if by_fire else 0
+		sim.emit({"type": "boss_state", "monster": m.id, "state": "thawing" if thaw else "cold", "ticks": left})
+	if thaw or sim.tick % int(rb.get("every", 60)) != 0:
+		return
 	var top := m.max_hp * int(_phase(m).get("from_pct", 100)) / 100
 	if m.hp < top:
 		m.hp = mini(top, m.hp + m.max_hp * int(rb.get("pct", 1)) / 100)
@@ -512,7 +610,7 @@ static func _score(sim: Sim, m: Monster, points: int) -> void:
 	if m.w_points >= int(mv.get("points", 2)):
 		m.w_broken = true
 		m.state = Monster.ST_STAGGER
-		sim.emit({"type": "break", "monster": m.id, "points": m.w_points})
+		sim.emit({"type": "break", "monster": m.id, "points": m.w_points, "needed": int(mv.get("points", 2)), "broken": true})
 
 
 ## The dash: `speed` px a tick along the locked line to its end; delvers within `reach` px of

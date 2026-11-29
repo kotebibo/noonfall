@@ -2,7 +2,7 @@
 id: T-142
 title: "Reference pilots: patience 0, 6 and 12 a full 300 ticks apart on every seed"
 lane: sim
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [game/sim/pilot.gd, game/sim/tests/]
@@ -18,4 +18,4 @@ The part of T-029's definition of done that is not met: on the ten Rimehollow se
 - [ ] pilot_acceptance.py shows patience 0, 6 and 12 at least 300 ticks apart on all ten seeds, or a measure agreed with the lead and written into T-010
 
 ## Notes
-
+- 2026-11-28 22:49 UTC: moved to client as T-180, with the pilot halves of T-010 and T-056 (the reference pilots are the client lane's)

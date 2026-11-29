@@ -2,7 +2,7 @@
 id: T-134
 title: "Regalia and lordstones as item assets, the world's first lord kills on chain, and pools for every band I sealed rift"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [programs/noonfall/src/, server/src/chain/, server/test/chain/]
@@ -21,3 +21,4 @@ Meets C16 M4 and C6 M4. ItemRef kinds 5 (regalia; number = its lords.json number
 ## Notes
 
 Milestone M4. Design: Floor Lords, Rift Loot Rolls (lordstones), Item Assets, Rift Passes.
+- 2026-11-28 22:49 UTC: split into T-170 (chain, program) and T-171 (net, server)

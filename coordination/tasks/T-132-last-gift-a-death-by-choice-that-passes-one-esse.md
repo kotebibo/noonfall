@@ -2,7 +2,7 @@
 id: T-132
 title: "Last Gift: a death by choice that passes one essence to the wallet's next character at its roll"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [programs/noonfall/src/, server/src/chain/, server/test/chain/, game/autoload/wallet.gd]
@@ -21,3 +21,4 @@ Meets C20 (the Last Gift) and C6 M4. last_gift(slot), signed by the owner and th
 ## Notes
 
 Milestone M4. Design: Barbarians (Last Gift), Death and Inheritance, C20.
+- 2026-11-28 22:49 UTC: split into T-166 (chain, program) and T-167 (net, server); the Wallet autoload's last_gift moved to client T-137

@@ -9,7 +9,9 @@ import { deflateSync } from "node:zlib";
 import { SystemProgram } from "@solana/web3.js";
 import { config } from "../config.ts";
 import { ChainRefusal, type CharacterService } from "./characters.ts";
-import { parseKey } from "./layout.ts";
+import { walletItems } from "../city/city.ts";
+import { MINT_NEEDS } from "../city/items.ts";
+import { parseKey, purseAddress } from "./layout.ts";
 import type { Sessions } from "./sessions.ts";
 import { metadataJson } from "./sheet.ts";
 
@@ -206,7 +208,17 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
   }
 
   if (resource === "wallets" && parts.length === 3 && method === "GET") {
-    return sendJson(res, 200, await ctx.service().walletView(id));
+    // C5 M3 (T-177): the wallet's items and owed finds from the registry, and its purse.
+    const service = ctx.service();
+    const view = await service.walletView(id);
+    const wallet = parseKey(id)!;
+    const purse = purseAddress(service.programId, wallet);
+    const lamports = await service.adapter.balance(purse).catch(() => 0n);
+    // C16 checks the maximum item budget before each mint, then spends the relic's actual cost.
+    const budget = BigInt(MINT_NEEDS);
+    const relicCost = 6_406_800n;
+    const mints = lamports < budget ? 0 : Number(1n + (lamports - budget) / relicCost);
+    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints } });
   }
 
   if (resource === "wallets" && parts.length === 4 && action === "purse" && method === "POST") {
@@ -227,6 +239,18 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
   }
   if (action === "class" && method === "POST") return sendJson(res, 200, await ctx.service().classTransaction(id, await readJson(req)));
   if (action === "train" && method === "POST") return sendJson(res, 200, await ctx.service().trainTransaction(id, await readJson(req)));
+  if (action === "heir" && method === "POST") {
+    const wallet = ctx.sessions.walletOf(req);
+    if (!wallet) throw new ChainRefusal(401, "a session is required");
+    const body = await readJson(req);
+    return sendJson(res, 200, await ctx.service().nameHeirTransaction(id, wallet, body.heir));
+  }
+  if (action === "surrender" && method === "POST") {
+    const wallet = ctx.sessions.walletOf(req);
+    if (!wallet) throw new ChainRefusal(401, "a session is required");
+    const body = await readJson(req);
+    return sendJson(res, 200, await ctx.service().surrenderTransaction(id, wallet, body.name));
+  }
   if (action === "metadata.json" && method === "GET") {
     const service = ctx.service();
     const asset = parseKey(id);

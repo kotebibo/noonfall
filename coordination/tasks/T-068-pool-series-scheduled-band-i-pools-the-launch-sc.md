@@ -2,7 +2,7 @@
 id: T-068
 title: "Pool series: scheduled band I pools, the launch schedule and the retire rule"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [server/src/chain/pools.ts, server/src/chain/schedule.ts, server/scripts/, server/test/chain/]
@@ -21,3 +21,4 @@ The launch schedule of Rift Passes: the server creates four pools a day (band I,
 ## Notes
 
 Milestone M2. Design: Rift Passes, Payout Examples. Owner: stakes stay devnet SOL until the legal answers (M9).
+- 2026-11-28 22:49 UTC: moved to net as T-174 (re-split for parallel work: net holds all of server/)
