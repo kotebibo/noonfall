@@ -453,6 +453,7 @@ func start_bell(offset: int, floor_number: int, tour: bool, sheets: Array) -> Sh
 	main.call("_clear_screen")
 	var driver := SheetDriver.new()
 	driver.autopilot = true
+	driver.companions = false   # the takes were cut with the reference pilot's bots (T-190)
 	driver.tour = tour
 	main.set("_again", Callable())
 	main.call("_begin_run", driver, false, true, false)
@@ -467,6 +468,7 @@ func start_rift(rift: int, sheets: Array) -> SheetDriver:
 	main.call("_clear_screen")
 	var driver := SheetDriver.new()
 	driver.autopilot = true
+	driver.companions = false
 	main.set("_again", Callable())
 	main.call("_begin_run", driver, false, true, false)
 	driver.start_sheets(sheets, 0, rift, seed_bytes(int(_arg("--seed", "0"))))
