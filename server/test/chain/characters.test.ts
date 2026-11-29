@@ -554,3 +554,39 @@ test("the routes the sweep and the view read are where the program puts them", a
   assert.equal(raw[CHARACTER_STATE_OFFSET], 0);
   assert.ok(await w.fake.getAccount(walletRecordAddress(w.fake.programId, owner.publicKey)));
 });
+
+test("T-176 on the fake: 100 descents of one Bell in parties of five, with outages, each recorded exactly once", async () => {
+  const w = world();
+  const runs: { id: string; owners: Awaited<ReturnType<typeof party>>["owners"]; assets: string[] }[] = [];
+  for (let n = 0; n < 20; n++) {
+    const { owners, assets } = await party(w, 5);
+    const id = runId(500 + n);
+    await beginDescent({ runId: id, rift: 2, characters: assets });
+    runs.push({ id, owners, assets });
+  }
+  let outages = 0;
+  for (const [n, r] of runs.entries()) {
+    const delvers = r.assets.map((asset, slot) => ({ slot, asset, xpGained: 3, xp: 3, level: 2, firstKills: ["goblin"], essences: [], alive: true, death: null }));
+    if (n % 3 === 0) {
+      w.fake.failNext = new Error("the cluster dropped the transaction");
+      await assert.rejects(onRunVerified(verified(r.id, r.assets, r.owners, delvers)));
+      outages += 1;
+    }
+    await onRunVerified(verified(r.id, r.assets, r.owners, delvers));
+    await onRunVerified(verified(r.id, r.assets, r.owners, delvers));   // a duplicate delivery changes nothing
+  }
+  const records = new Map<string, number>();
+  for (const h of w.fake.history) {
+    if (!h.instructions.includes("record_descent")) continue;
+    for (const a of h.accounts ?? []) records.set(a, (records.get(a) ?? 0) + 1);
+  }
+  for (const r of runs) {
+    for (const asset of r.assets) {
+      const view = await w.svc.view(asset);
+      assert.deepEqual([view.level, view.state], [2, "alive"], asset);
+    }
+  }
+  const characterAccounts = runs.flatMap((r) => r.assets).map((a) => characterAddress(w.fake.programId, new PublicKey(a)).toBase58());
+  assert.ok(characterAccounts.every((c) => records.get(c) === 1), "every character's record was written once, outages and duplicates notwithstanding");
+  assert.equal(outages, 7);
+});
