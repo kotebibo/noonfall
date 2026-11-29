@@ -2,7 +2,7 @@
 // the views use ids, so every lookup here goes both ways. It reads the same game/data files the
 // simulation reads.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { config } from "../config.ts";
 
@@ -37,6 +37,8 @@ export interface Stat {
 export interface Essence extends Named {
   grade: number;
   kind: "normal" | "warden" | "lord";
+  /** C7 M2: a rated grade set in the data (the Vampire's is 5, band II), read before the kind rule. */
+  rated?: number;
 }
 
 export interface Rift extends Named {
@@ -57,10 +59,21 @@ export interface Catalogue {
   monsters: Map<number, Named>;
   monsterById: Map<string, Named>;
   rifts: Map<number, Rift>;
+  riftById: Map<string, Rift>;
+  /** Death causes of C10 M2: trap n is 32,768 + n, field effect n is 49,152 + n. */
+  traps: Map<number, Named>;
+  trapById: Map<string, Named>;
+  fields: Map<number, Named>;
+  fieldById: Map<string, Named>;
 }
 
 function load(dir: string, name: string): Record<string, Row> {
   return JSON.parse(readFileSync(join(dir, `${name}.json`), "utf8")) as Record<string, Row>;
+}
+
+/** A table that may not exist in an older game/data (traps.json and fields.json arrived in M2). */
+function loadOptional(dir: string, name: string): Record<string, Row> {
+  return existsSync(join(dir, `${name}.json`)) ? load(dir, name) : {};
 }
 
 function keyed<T extends Named>(table: Record<string, Row>, make: (id: string, row: Row) => T): [Map<number, T>, Map<string, T>] {
@@ -100,12 +113,19 @@ export function readCatalogue(dataDir: string): Catalogue {
   }));
   const [essences, essenceById] = keyed(load(dataDir, "essences"), (id, row) => ({
     id, number: Number(row.number), name: String(row.name), grade: Number(row.grade), kind: String(row.kind ?? "normal") as Essence["kind"],
+    ...(row.rated === undefined ? {} : { rated: Number(row.rated) }),
   }));
   const [monsters, monsterById] = keyed(load(dataDir, "monsters"), (id, row) => ({ id, number: Number(row.number), name: String(row.name) }));
-  const [rifts] = keyed(load(dataDir, "rifts"), (id, row) => ({
+  const [rifts, riftById] = keyed(load(dataDir, "rifts"), (id, row) => ({
     id, number: Number(row.number), name: String(row.name), kind: String(row.kind) as Rift["kind"], floor: Number(row.floor ?? 0), band: Number(row.band ?? 0),
   }));
-  return { stats, statByCode: new Map(stats.map((s) => [s.code, s])), races, raceById, classes, classById, essences, essenceById, monsters, monsterById, rifts };
+  const named = (id: string, row: Row): Named => ({ id, number: Number(row.number), name: String(row.name ?? id) });
+  const [traps, trapById] = keyed(loadOptional(dataDir, "traps"), named);
+  const [fields, fieldById] = keyed(loadOptional(dataDir, "fields"), named);
+  return {
+    stats, statByCode: new Map(stats.map((s) => [s.code, s])), races, raceById, classes, classById, essences, essenceById, monsters, monsterById,
+    rifts, riftById, traps, trapById, fields, fieldById,
+  };
 }
 
 let cached: Catalogue | undefined;
@@ -120,7 +140,9 @@ export function catalogue(): Catalogue {
  * The rated grade the authority writes (C10): a normal essence rates its printed grade, a
  * warden essence two grades better but never better than 1, a floor-lord essence 1.
  */
-export function ratedGrade(kind: Essence["kind"], grade: number): number {
+export function ratedGrade(kind: Essence["kind"], grade: number, rated?: number): number {
+  // C7 M2: a rated grade in essences.json wins over the kind rule.
+  if (rated !== undefined && Number.isInteger(rated) && rated >= 1 && rated <= grade) return rated;
   if (kind === "warden") return Math.max(1, grade - 2);
   if (kind === "lord") return 1;
   return grade;

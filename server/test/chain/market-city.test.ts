@@ -23,7 +23,7 @@ async function setup() {
   fake.write("WalletRecord", walletRecordAddress(fake.programId, owner.publicKey), { ...zeroAccount("WalletRecord"), wallet: owner.publicKey, living: character });
   fake.airdrop(purseAddress(fake.programId, owner.publicKey), 100_000_000n);
   await fake.send([createItemCollectionIx(fake.programId, fake.authority)]);
-  const record = { descent_id: 1n, input_hash: Buffer.alloc(32), xp_gained: 0, level: 1, first_kills: [], essences: [], bells: 0, floor: 1, death: null,
+  const record = { descent_id: 1n, input_hash: Buffer.alloc(32), xp_gained: 0, level: 1, first_kills: [], essences: [], bell_id: 0, floor: 1, portals: 0, curses: 0, rifts: Buffer.alloc(0), death: null,
     items: [{ action: 1, item: { kind: 1, number: 42, pattern: 3, tier: 2 }, descents: 0, place: 0, name: "Find" }] };
   await fake.send([recordDescentIx(fake.programId, fake.authority, character, owner.publicKey, record, undefined, features)]);
   const asset = itemAddress(fake.programId, character, 1, 0).toBase58();

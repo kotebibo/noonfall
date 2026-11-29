@@ -9,7 +9,7 @@ import { characterAddress, configAddress, IDL_FEATURES, itemAddress, memberAddre
 
 const features = { ...IDL_FEATURES, m3: true, coreAsset: true };
 const entry = (action: number): Decoded => ({ action, item: action === 1 ? { kind: 1, number: 42, pattern: 3, tier: 2 } : { kind: 0, number: 0, pattern: 0, tier: 0 }, descents: 0, place: 0, name: action === 1 ? "Find" : "" });
-const record = (items: Decoded[]): Decoded => ({ descent_id: 1n, input_hash: Buffer.alloc(32), xp_gained: 0, level: 1, first_kills: [], essences: [], bells: 0, floor: 1, death: null, items });
+const record = (items: Decoded[]): Decoded => ({ descent_id: 1n, input_hash: Buffer.alloc(32), xp_gained: 0, level: 1, first_kills: [], essences: [], bell_id: 0, floor: 1, portals: 0, curses: 0, rifts: Buffer.alloc(0), death: null, items });
 
 async function setup(refs: Decoded[] = Array.from({ length: 3 }, () => ({ kind: 1, number: 42, pattern: 3, tier: 2 }))) {
   const fake = new FakeChain({ features });

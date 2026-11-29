@@ -26,7 +26,14 @@ import {
   BAND_BEST_GRADE,
   BELL_REVEAL_SECONDS,
   BELL_SECONDS,
+  CHARACTER_V1_SIZE,
   CHARACTER_V2_SIZE,
+  CHARACTER_VERSION,
+  CURSE_LIMIT,
+  CURSE_PERSIST,
+  MAX_OPEN_RIFT,
+  MAX_RIFTS_OUT,
+  RIFT_REOPEN_BELLS,
   CORE_PROGRAM_ID,
   itemAddress,
   itemsCollectionAddress,
@@ -392,10 +399,10 @@ export class FakeChain implements ChainAdapter {
     // P4: a new account of a versioned type is version 1; a rewrite keeps the length and version it had.
     if (VERSIONED.has(name) && !a) value = { ...value, version: 1 };
     else if (VERSIONED.has(name) && value.version === undefined) value = { ...value, version: Number(this.#decode(name, a!.data).version ?? 0) };
+    // The M3 fixtures create fresh characters; an explicitly rewritten legacy account still uses 440 bytes.
+    if (name === "Character" && this.features.m3 && !a) value = { ...value, version: CHARACTER_VERSION };
     let data = encodeAccount(name, value, this.features);
-    if (name === "Character" && this.features.m3 && !a) data = Buffer.concat([data, Buffer.alloc(CHARACTER_V2_SIZE - data.length)]);
-    if (name === "Character" && a?.data.length === CHARACTER_V2_SIZE) {
-      data = Buffer.concat([data, a.data.subarray(data.length)]);
+    if (name === "Character" && data.length === CHARACTER_V2_SIZE) {
       if (value.curse_stacks !== undefined) data[443] = value.curse_stacks;
       if (value.deletions !== undefined) data[576] = value.deletions;
       if (value.tithe_year !== undefined) data.writeUInt16LE(value.tithe_year, 577);
@@ -533,6 +540,7 @@ export class FakeChain implements ChainAdapter {
     }
     this.#create(k.character!, "Character", {
       ...zeroAccount("Character"),
+      ...(this.features.m2 ? { version: CHARACTER_VERSION } : {}),
       asset, owner, index: record.characters, state: 0, level: 1,
       commit_slot: BigInt(this.slot), rolled_ts: BigInt(this.clock), bump: 255,
     }, owner);
@@ -684,9 +692,26 @@ export class FakeChain implements ChainAdapter {
     this.#put(k.character!, "Character", c);
   }
 
+  /** The M2 build records descents on v2 accounts only (C6 M2). */
+  #needV2(c: Decoded): void {
+    if (this.features.m2) require_(c.version >= CHARACTER_VERSION, "NeedsMigration");
+  }
+
+  h_migrate_character(k: Keys): void {
+    this.#authorityOf(k.authority);
+    const c = this.#get("Character", k.character);
+    this.#seeds(k.character, characterAddress(this.programId, c.asset), "character");
+    const stored = this.#accounts.get(k.character!.toBase58())!;
+    require_(stored.data.length === CHARACTER_V1_SIZE, "AlreadyMigrated");
+    // The authority tops the rent up to 600 bytes: 160 × 6,960 lamports.
+    this.#move(k.authority!, k.character!, rent(CHARACTER_V2_SIZE) - rent(CHARACTER_V1_SIZE));
+    this.#put(k.character!, "Character", { ...c, version: CHARACTER_VERSION });
+  }
+
   h_begin_descent(k: Keys, args: Decoded): void {
     this.#authorityOf(k.authority);
     const c = this.#get("Character", k.character);
+    this.#needV2(c);
     this.#playable(c);
     let band: number | undefined;
     if (k.pool || k.party || k.membership) {
@@ -841,6 +866,7 @@ export class FakeChain implements ChainAdapter {
   h_record_descent(k: Keys, args: Decoded): void {
     this.#authorityOf(k.authority);
     const c = this.#get("Character", k.character);
+    this.#needV2(c);
     const r = args.record as Decoded;
     require_(c.state === 3, "NotInDescent");
     require_(c.descent_id === r.descent_id, "WrongDescent");
@@ -866,6 +892,29 @@ export class FakeChain implements ChainAdapter {
     }
     // The fake mints no item asset: the core-asset build's items are not run here (records send none yet).
     if (this.features.coreAsset) require_(!!k.owner && k.owner.equals(c.owner), "NotOwner");
+    // DescentRecord v2 (C6 M2), in the program's order: the Bell, portals, curses, open rifts.
+    let bellsEntered = c.bells_entered + (this.features.m2 ? 0 : r.bells);
+    const v2: Decoded = {};
+    if (this.features.m2) {
+      if (r.bell_id !== 0) {
+        require_(r.bell_id > c.last_bell, "StaleBell");
+        bellsEntered += 1;
+        v2.last_bell = r.bell_id;
+      }
+      require_((r.portals & c.first_portals) === 0, "PortalTwice");
+      v2.first_portals = c.first_portals | r.portals;
+      require_(r.curses === 0 || (r.curses >= CURSE_PERSIST && r.curses <= CURSE_LIMIT), "InvalidCurses");
+      v2.curse_stacks = r.curses;
+      const rifts = r.rifts as Buffer;
+      require_(rifts.length <= MAX_RIFTS_OUT && (r.bell_id !== 0 || rifts.length === 0), "InvalidRift");
+      const riftBells = [...(c.rift_bells as number[])];
+      for (const rift of rifts) {
+        require_(rift >= 1 && rift <= MAX_OPEN_RIFT, "InvalidRift");
+        require_(riftBells[rift] === 0 || r.bell_id >= riftBells[rift] + RIFT_REOPEN_BELLS, "RiftTooSoon");
+        riftBells[rift] = r.bell_id;
+      }
+      v2.rift_bells = riftBells;
+    }
     if (this.features.m3 && this.features.coreAsset) this.#recordItems(k, c, r);
     else require_((r.items as unknown[]).length === 0, "ItemsNotEnabled");
     if (membership) {
@@ -875,7 +924,7 @@ export class FakeChain implements ChainAdapter {
     }
     Object.assign(c, {
       xp, level, training_unspent: c.training_unspent + TRAINING_BP_PER_LEVEL * (level - c.level),
-      first_kills: kills, essences, bells_entered: c.bells_entered + r.bells, descents: c.descents + 1,
+      ...v2, first_kills: kills, essences, bells_entered: bellsEntered, descents: c.descents + 1,
       deepest_floor: Math.max(c.deepest_floor, r.floor), descent_id: 0n, state: 2,
     });
     if (!this.features.m3) c.reserved = Buffer.alloc(32);

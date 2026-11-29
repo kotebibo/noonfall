@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { instructionsFor } from "../../src/chain/instructions.ts";
-import { ALL_FEATURES, IDL_FEATURES, accountDiscriminator, instructionDiscriminator, typesFor, type BorshType, type ProgramFeatures } from "../../src/chain/layout.ts";
+import { ALL_FEATURES, IDL_FEATURES, SERVER_ONLY_TYPES, accountDiscriminator, instructionDiscriminator, typesFor, type BorshType, type ProgramFeatures } from "../../src/chain/layout.ts";
 
 interface IdlAccount { name: string; writable?: boolean; signer?: boolean; optional?: boolean }
 interface IdlInstruction { name: string; discriminator: number[]; accounts: IdlAccount[]; args: { name: string; type: unknown }[] }
@@ -85,7 +85,9 @@ function checkIdl(label: string, file: URL, coreAsset: boolean): void {
     assert.deepEqual(idl.instructions.map((i) => i.name).filter((n) => !instructions[n]), []);
   });
 
-  for (const [name, list] of Object.entries(types)) {
+  // CharacterV2 (bytes 440 to 599 of a v2 Character) is read by offset in the program, so the IDL
+  // has no type for it; programs/noonfall/tests/characters.rs holds its offsets.
+  for (const [name, list] of Object.entries(types).filter(([n]) => !SERVER_ONLY_TYPES.has(n))) {
     test(`${label}: type ${name} matches the IDL`, () => {
       const found = idl.types.find((t) => t.name === name);
       assert.ok(found, "type exists in the IDL");
@@ -95,7 +97,7 @@ function checkIdl(label: string, file: URL, coreAsset: boolean): void {
   }
 
   test(`${label}: what the server declares ahead of the IDL is appended after it`, () => {
-    for (const [name, list] of Object.entries(typesFor(ALL_FEATURES))) {
+    for (const [name, list] of Object.entries(typesFor(ALL_FEATURES)).filter(([n]) => !SERVER_ONLY_TYPES.has(n))) {
       const theirs = idl.types.find((t) => t.name === name)!.type.fields!.map((f) => ({ name: f.name, type: normal(f.type) }));
       assert.deepEqual(fields(list).slice(0, theirs.length), theirs, `${name}: the IDL's fields come first`);
     }

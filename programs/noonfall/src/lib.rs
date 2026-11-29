@@ -123,6 +123,12 @@ pub mod noonfall {
         instructions::abandon_descent::handle_abandon_descent(ctx)
     }
 
+    /// Grows a v1 character account (440 bytes) to v2 (600 bytes), in any state, the dead
+    /// included (C10 M2). The authority's alone, and it pays the rent.
+    pub fn migrate_character(ctx: Context<MigrateCharacter>) -> Result<()> {
+        instructions::migrate_character::handle_migrate_character(ctx)
+    }
+
     /// Posts SHA-256 of a Bell's seed before the Bell rings (C6 M2, C12). The authority's alone.
     pub fn commit_bell(ctx: Context<CommitBell>, bell_id: u32, commitment: [u8; 32]) -> Result<()> {
         instructions::commit_bell::handle_commit_bell(ctx, bell_id, commitment)

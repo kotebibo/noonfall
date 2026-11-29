@@ -77,7 +77,7 @@ mod with_core {
     }
 
     fn rimehollow_clear(descent_id: u64, items: Vec<ItemOut>) -> DescentRecord {
-        DescentRecord { items, bells: 0, floor: 0, ..descent(descent_id, 0, 2) }
+        DescentRecord { items, floor: 0, ..descent(descent_id, 0, 2) }
     }
 
     fn relic() -> ItemOut {

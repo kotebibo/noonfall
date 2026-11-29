@@ -200,7 +200,10 @@ test("the core-asset build (CR-008): roll and class name the asset and the Core 
     if (!["roll_character", "choose_class", "record_descent", "create_item_collection"].includes(name)) assert.deepEqual(def, instructionsFor(TREASURY)[name], name);
   }
   // record_descent names the holder, its purse, the collection and Core, then each item at its address.
-  const record = { descent_id: 1n, input_hash: Buffer.alloc(32), xp_gained: 0, level: 2, first_kills: [], essences: [], bells: 0, floor: 1, death: null, items: [{ id: 9311, asset: null }] };
+  const record = {
+    descent_id: 1n, input_hash: Buffer.alloc(32), xp_gained: 0, level: 2, first_kills: [], essences: [], bell_id: 0, floor: 1, portals: 0, curses: 0, rifts: [],
+    death: null, items: [{ id: 9311, asset: null }],
+  };
   const rec = recordDescentIx(w.fake.programId, w.fake.authority, new PublicKey(asset), owner.publicKey, record, undefined, ALL_FEATURES, 4);
   assert.equal(rec.keys.length, 11);
   assert.ok(rec.keys[6].pubkey.equals(purseAddress(w.fake.programId, owner.publicKey)) && rec.keys[6].isWritable);

@@ -3,7 +3,7 @@ use anchor_lang::prelude::*;
 use crate::{
     constants::*,
     error::NoonfallError,
-    state::{Character, CharacterRolled, Config, WalletRecord},
+    state::{Character, CharacterRolled, CharacterV2, Config, WalletRecord},
 };
 
 #[derive(Accounts)]
@@ -37,10 +37,11 @@ pub struct RollCharacter<'info> {
         account(seeds = [ASSET_SEED, owner.key().as_ref(), &wallet_record.characters.to_le_bytes()], bump)
     )]
     pub asset: UncheckedAccount<'info>,
+    /// A v2 account of 600 bytes (C10 M2): the `Character` fields, then `CharacterV2`.
     #[account(
         init,
         payer = owner,
-        space = 8 + Character::INIT_SPACE,
+        space = CHARACTER_V2_SIZE,
         seeds = [CHARACTER_SEED, asset.key().as_ref()],
         bump
     )]
@@ -80,6 +81,8 @@ pub fn handle_roll_character(ctx: Context<RollCharacter>) -> Result<()> {
     character.commit_slot = clock.slot;
     character.rolled_ts = clock.unix_timestamp;
     character.bump = ctx.bumps.character;
+    // The v2 part: version 2, no portal, no curse, no Bell, no rift yet.
+    CharacterV2 { version: CHARACTER_VERSION, ..CharacterV2::default() }.store(&character.to_account_info())?;
 
     // The Core asset at the same address, frozen to the wallet from the start (C10).
     #[cfg(feature = "core-asset")]

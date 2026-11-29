@@ -950,6 +950,89 @@
       "args": []
     },
     {
+      "name": "migrate_character",
+      "docs": [
+        "Grows a v1 character account (440 bytes) to v2 (600 bytes), in any state, the dead",
+        "included (C10 M2). The authority's alone, and it pays the rent."
+      ],
+      "discriminator": [
+        31,
+        7,
+        216,
+        187,
+        126,
+        42,
+        209,
+        126
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "The server key; it pays the 160 bytes' rent (1,113,600 lamports at today's rent)."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "character",
+          "docs": [
+            "Any state, the dead included: the epitaph is kept byte for byte."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  97,
+                  114,
+                  97,
+                  99,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "character.asset",
+                "account": "Character"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "pay_out",
       "docs": [
         "Pays one member (a share of a prize, or a stake back) after entries have stopped. Anyone",
@@ -1573,6 +1656,9 @@
         },
         {
           "name": "character",
+          "docs": [
+            "A v2 account of 600 bytes (C10 M2): the `Character` fields, then `CharacterV2`."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -1861,6 +1947,19 @@
         85,
         193,
         234
+      ]
+    },
+    {
+      "name": "CharacterMigrated",
+      "discriminator": [
+        35,
+        187,
+        154,
+        223,
+        37,
+        131,
+        229,
+        213
       ]
     },
     {
@@ -2492,7 +2591,11 @@
     {
       "name": "Character",
       "docs": [
-        "A character: 440 bytes with the discriminator. Never closed: a dead account is its epitaph."
+        "A character's first 440 bytes with the discriminator: the whole of a v1 account (milestone",
+        "1), and offsets 0 to 439 of a v2 account (600 bytes, C10 M2), whose remaining 160 bytes are",
+        "`CharacterV2`. Every instruction reads this part from either; `begin_descent` and",
+        "`record_descent` also read and write the v2 part and refuse a v1 account (`NeedsMigration`).",
+        "Never closed: a dead account is its epitaph."
       ],
       "type": {
         "kind": "struct",
@@ -2857,6 +2960,25 @@
       }
     },
     {
+      "name": "CharacterMigrated",
+      "docs": [
+        "A v1 character grown to v2 by `migrate_character` (C10 M2), in whatever state it was."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "pubkey"
+          },
+          {
+            "name": "state",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "CharacterRecommitted",
       "type": {
         "kind": "struct",
@@ -3122,7 +3244,7 @@
           {
             "name": "cause",
             "docs": [
-              "A monster number; 32,768 + n for hazard n; 0 unknown."
+              "A monster number 1 to 511; 32,768 + n for trap n; 49,152 + n for field effect n; 0 unknown (C10 M2)."
             ],
             "type": "u16"
           }
@@ -3179,7 +3301,7 @@
     {
       "name": "DescentRecord",
       "docs": [
-        "What a verified (or rejected) run gives one character (C11)."
+        "What a verified (or rejected) run gives one character: DescentRecord v2 (C11 as amended for M2)."
       ],
       "type": {
         "kind": "struct",
@@ -3205,6 +3327,9 @@
           },
           {
             "name": "xp_gained",
+            "docs": [
+              "Includes +2 for each first portal."
+            ],
             "type": "u32"
           },
           {
@@ -3234,18 +3359,39 @@
             }
           },
           {
-            "name": "bells",
+            "name": "bell_id",
             "docs": [
-              "1 when the rift's kind is \"floor\", else 0."
+              "The Bell entered; 0 for a rift run. Replaces v1's `bells`."
             ],
-            "type": "u8"
+            "type": "u32"
           },
           {
             "name": "floor",
             "docs": [
-              "The rift's floor; kept as `deepest_floor` when larger."
+              "The deepest floor reached; kept as `deepest_floor` when larger."
             ],
             "type": "u8"
+          },
+          {
+            "name": "portals",
+            "docs": [
+              "Bit n - 1: floor n's portal first opened in this run."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "curses",
+            "docs": [
+              "Persistent curse stacks after the run: 0, or 15 to 30 (for the dead, the stacks at death)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "rifts",
+            "docs": [
+              "Open-rift numbers entered, at most 8; empty when `bell_id` is 0."
+            ],
+            "type": "bytes"
           },
           {
             "name": "death",
@@ -3303,6 +3449,13 @@
           {
             "name": "died",
             "type": "bool"
+          },
+          {
+            "name": "bell_id",
+            "docs": [
+              "The Bell entered (C6 M2), 0 for a rift run."
+            ],
+            "type": "u32"
           }
         ]
       }

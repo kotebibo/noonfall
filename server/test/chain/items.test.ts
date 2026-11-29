@@ -20,7 +20,7 @@ const entry = (item = refs[0], action = 1, name = "A find"): Decoded => ({ actio
 const owed = (item: Decoded, place: number): Decoded => ({ action: 6, item, descents: 1, place, name: "An owed find" });
 const record = (items: Decoded[], death: Decoded | null = null): Decoded => ({
   descent_id: 1n, input_hash: Buffer.alloc(32), xp_gained: 0, level: 1,
-  first_kills: [], essences: [], bells: 0, floor: 1, death, items,
+  first_kills: [], essences: [], bell_id: 0, floor: 1, portals: 0, curses: 0, rifts: Buffer.alloc(0), death, items,
 });
 async function setup() {
   const fake = new FakeChain({ features });

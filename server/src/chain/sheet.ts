@@ -5,7 +5,25 @@
 import { PublicKey } from "@solana/web3.js";
 import { sheetHash, type Sheet } from "../net/sheets.ts";
 import { catalogue, essenceShortName, type Catalogue } from "./catalogue.ts";
-import { CHARACTER_V2_SIZE, COLOURS, ELEMENTS, HAZARD_BASE, STAT_COUNT, STATES, ZONES, decodeAccount, runIdOf, type CharacterState, type Decoded } from "./layout.ts";
+import {
+  CHARACTER_V2_SIZE,
+  CITY_BASE,
+  COLOURS,
+  CURSE_LIMIT,
+  CURSE_PERSIST,
+  ELEMENTS,
+  FIELD_BASE,
+  MAX_OPEN_RIFT,
+  PORTAL_FLOORS,
+  STAT_COUNT,
+  STATES,
+  TRAP_BASE,
+  ZONES,
+  decodeAccount,
+  runIdOf,
+  type CharacterState,
+  type Decoded,
+} from "./layout.ts";
 
 /** A decoded `Character` account (C10), field names as in the program. */
 export interface CharacterAccount {
@@ -43,8 +61,13 @@ export interface CharacterAccount {
   death_cause: number;
   bump: number;
   reserved: Buffer;
-  version?: number;
-  curse_stacks?: number;
+  // C10 M2: zero on a v1 account (version 0).
+  version: number;
+  first_portals: number;
+  curse_stacks: number;
+  last_bell: number;
+  rift_bells: number[];
+  reserved_v2: Buffer;
   deletions?: number;
   tithe_year?: number;
   tithe_flags?: number;
@@ -97,10 +120,42 @@ export function firstKillNumbers(firstKills: Buffer): number[] {
   return out;
 }
 
-/** The content id of a death cause: a monster by number, a hazard, or "unknown" for 0. */
+/**
+ * The content id of a death cause (C10 M2): a monster by number; 32,768 + n trap n of traps.json;
+ * 49,152 + n field effect n of fields.json; "unknown" for 0 or a number the data does not know.
+ */
 export function causeId(cause: number, cat: Catalogue = catalogue()): string {
-  if (cause >= HAZARD_BASE) return `hazard_${cause - HAZARD_BASE}`;
-  return cat.monsters.get(cause)?.id ?? "unknown";
+  return causeOf(cause, cat)?.id ?? "unknown";
+}
+
+function causeOf(cause: number, cat: Catalogue): { id: string; name: string } | undefined {
+  if (cause >= CITY_BASE) return undefined;
+  if (cause >= FIELD_BASE) return cat.fields.get(cause - FIELD_BASE);
+  if (cause >= TRAP_BASE) return cat.traps.get(cause - TRAP_BASE);
+  return cat.monsters.get(cause);
+}
+
+/** The floors whose first portal the account has opened, ascending (C9: floors 1 to 10 only). */
+export function portalFloors(account: CharacterAccount): number[] {
+  const out: number[] = [];
+  for (let n = 1; n <= PORTAL_FLOORS; n++) if (account.first_portals & (1 << (n - 1))) out.push(n);
+  return out;
+}
+
+/** `{rift id: bell}` for every open rift the character has entered (C9 `riftBells`), by rift number. */
+export function riftBellsOf(account: CharacterAccount, cat: Catalogue = catalogue()): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (let r = 1; r <= MAX_OPEN_RIFT; r++) {
+    const bell = account.rift_bells?.[r] ?? 0;
+    if (bell > 0) out[cat.rifts.get(r)?.id ?? `#${r}`] = bell;
+  }
+  return out;
+}
+
+/** The persistent curse stacks a sheet carries: 15 to 30, else none. */
+function persistentCurses(account: CharacterAccount): number {
+  const stacks = account.curse_stacks ?? 0;
+  return stacks >= CURSE_PERSIST && stacks <= CURSE_LIMIT ? stacks : 0;
 }
 
 function need<T>(value: T | undefined, what: string): T {
@@ -127,7 +182,7 @@ export function sheetOf(account: CharacterAccount, cat: Catalogue = catalogue(),
       ? []
       : [{ slot: i, id: need(cat.essences.get(slot.id), `essence ${slot.id}`).id, colour: need(COLOURS[slot.colour], `colour ${slot.colour}`), grade: slot.grade }],
   );
-  return {
+  const sheet: Sheet = {
     asset: account.asset.toBase58(),
     name: nameOf(account),
     race: race.id,
@@ -143,6 +198,18 @@ export function sheetOf(account: CharacterAccount, cat: Catalogue = catalogue(),
     essences,
     items: items ?? cls.start.map((item) => ({ id: item.id, count: item.count })),
   };
+  // C9 M2: optional keys, each omitted when 0 or empty, so a character has one canonical sheet.
+  const curses = persistentCurses(account);
+  if (curses > 0) sheet.curses = curses;
+  const portals = portalFloors(account);
+  if (portals.length > 0) sheet.portals = portals;
+  const riftBells: Record<string, number> = {};
+  for (let r = 1; r <= MAX_OPEN_RIFT; r++) {
+    const bell = account.rift_bells?.[r] ?? 0;
+    if (bell > 0) riftBells[need(cat.rifts.get(r), `rift ${r}`).id] = bell;
+  }
+  if (Object.keys(riftBells).length > 0) sheet.riftBells = riftBells;
+  return sheet;
 }
 
 /** The C5 character view. */
@@ -167,7 +234,6 @@ export function characterView(account: CharacterAccount, cat: Catalogue = catalo
       ? new PublicKey(account.reserved).toBase58()
       : account.owner.toBase58(),
     parent: null,
-    curses: m3 ? account.curse_stacks ?? 0 : 0,
     deletions: m3 ? account.deletions ?? 0 : 0,
     titheYear: m3 ? account.tithe_year ?? 0 : 0,
     titheDeferred: m3 ? !!((account.tithe_flags ?? 0) & 1) : false,
@@ -195,6 +261,12 @@ export function characterView(account: CharacterAccount, cat: Catalogue = catalo
     bellsEntered: account.bells_entered,
     descents: account.descents,
     deepestFloor: account.deepest_floor,
+    // C10 M2: v1 accounts show version 1 and nothing new.
+    version: account.version >= 2 ? account.version : 1,
+    curses: account.curse_stacks ?? 0,
+    portals: portalFloors(account),
+    riftBells: riftBellsOf(account, cat),
+    lastBell: account.last_bell ?? 0,
     roll: {
       commitSlot: Number(account.commit_slot),
       hashSlot: Number(account.hash_slot),
@@ -239,7 +311,7 @@ export function metadataJson(account: CharacterAccount, origin: string, cat: Cat
   if (essences.length > 0) attributes.push({ trait_type: "Essences", value: essences.join(", ") });
   if (state === "dead") {
     const cause = account.death_cause;
-    const fellTo = cause >= HAZARD_BASE ? `Hazard ${cause - HAZARD_BASE}` : (cat.monsters.get(cause)?.name ?? "Unknown");
+    const fellTo = causeOf(cause, cat)?.name ?? "Unknown";
     attributes.push({ trait_type: "Fell to", value: fellTo });
     attributes.push({ trait_type: "Died at tick", value: account.death_tick });
   }

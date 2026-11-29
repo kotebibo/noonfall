@@ -92,7 +92,8 @@ fn roll_mints_the_frozen_asset_to_the_wallet() {
     let core_fee = account.lamports - asset_rent;
     println!("Core asset: {} bytes, {asset_rent} lamports of rent and {core_fee} of Core's fee", account.data.len());
     assert_eq!(core_fee, 1_500_000, "Core's creation fee as of the fixture");
-    assert_eq!(before - w.lamports(&owner.pubkey()), 5_407_920 + account.lamports + 5_000, "the two accounts, the asset and the fee");
+    let character_and_wallet_rent = 6_521_520; // C10: the 600-byte Character v2 and 81-byte WalletRecord.
+    assert_eq!(before - w.lamports(&owner.pubkey()), character_and_wallet_rent + account.lamports + 5_000, "the two accounts, the asset and the fee");
 
     // choose_class names it; the uri stays.
     let commit = w.character(&asset).commit_slot;

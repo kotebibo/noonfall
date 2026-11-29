@@ -19,6 +19,7 @@ import {
   beginDescentIx,
   burnItemIx,
   chooseClassIx,
+  migrateCharacterIx,
   condemnCharacterIx,
   cureCursesIx,
   deleteEssenceIx,
@@ -37,8 +38,9 @@ import {
   BAND_BEST_GRADE,
   BAND_ENTRY_LEVEL,
   BAND_LEVEL_CAP,
-  CHARACTER_SIZE,
+  CHARACTER_V1_SIZE,
   CHARACTER_V2_SIZE,
+  CHARACTER_VERSION,
   CHARACTER_STATE_OFFSET,
   MAX_CLASS,
   MIN_MAX_CLASS,
@@ -83,7 +85,10 @@ const RIMESEAL_RING = { id: "rimeseal_ring", number: 9311 };
 /** What the relay asks for before `start` (net's DescentLock). */
 export interface DescentLock {
   runId: string;
-  rift: number;
+  /** A rift run's rift; absent (or 0) for a Bell descent, which passes `bell` and `floor` (C5 M2). */
+  rift?: number;
+  bell?: number;
+  floor?: number;
   poolId?: string;
   practice?: boolean;
   characters: string[];
@@ -96,7 +101,13 @@ export interface RunForChain {
   ranks: boolean;
   practice: boolean;
   poolId?: string;
+  /** The rift of a rift run; 0 for a Bell descent. */
   rift: number;
+  /** The Bell entered (C5 M2): 0 or absent for a rift run. */
+  bell?: number;
+  bellOffset?: number;
+  /** The deepest floor reached; 0 or absent for a rift run. */
+  floor?: number;
   players: { slot: number; character: string; wallet: string; name?: string }[];
   sheets?: Sheet[];
   outcome: string;
@@ -271,7 +282,7 @@ export class CharacterService {
 
   async account(asset: PublicKey): Promise<CharacterAccount | null> {
     const data = await this.adapter.getAccount(characterAddress(this.programId, asset));
-    if (!data || (data.length !== CHARACTER_SIZE && data.length !== CHARACTER_V2_SIZE)) return null;
+    if (!data || !isCharacterSize(data.length)) return null;
     const account = decodeCharacter(data);
     return account.asset.equals(asset) ? account : null;
   }
@@ -279,7 +290,7 @@ export class CharacterService {
   async accounts(assets: PublicKey[]): Promise<(CharacterAccount | null)[]> {
     const data = await this.adapter.getAccounts(assets.map((a) => characterAddress(this.programId, a)));
     return data.map((d, i) => {
-      if (!d || (d.length !== CHARACTER_SIZE && d.length !== CHARACTER_V2_SIZE)) return null;
+      if (!d || !isCharacterSize(d.length)) return null;
       const account = decodeCharacter(d);
       return account.asset.equals(assets[i]) ? account : null;
     });
@@ -347,7 +358,7 @@ export class CharacterService {
     ]);
     const eligible: CharacterAccount[] = [];
     for (const { data } of candidates) {
-      if (data.length !== CHARACTER_SIZE && data.length !== CHARACTER_V2_SIZE) continue;
+      if (!isCharacterSize(data.length)) continue;
       const dead = decodeCharacter(data);
       const named = new PublicKey(dead.reserved);
       if (!(named.equals(PublicKey.default) ? dead.owner : named).equals(wallet)) continue;
@@ -618,6 +629,7 @@ export class CharacterService {
     if (this.#sweeping) return done;
     this.#sweeping = true;
     try {
+      // v1 (440 bytes) and v2 (600) alike: the discriminator and the state byte are the filter.
       const rolled = await this.adapter.programAccounts(undefined, [
         { offset: 0, bytes: accountDiscriminator("Character") },
         { offset: CHARACTER_STATE_OFFSET, bytes: Buffer.from([STATE.rolled]) },
@@ -731,7 +743,7 @@ export class CharacterService {
     if (lock.poolId !== undefined) {
       const poolId = BigInt(lock.poolId);
       const { pool, party, poolAccount, partyEntry, membership: firstMember } = await this.#partyOf(poolId, before[0].owner);
-      if (poolAccount.rift_id !== lock.rift) throw new ChainRefusal(409, `pool ${poolId} is for rift ${poolAccount.rift_id}, not ${lock.rift}`);
+      if (poolAccount.rift_id !== lock.rift) throw new ChainRefusal(409, `pool ${poolId} is for rift ${poolAccount.rift_id}, not ${lock.rift ?? "a Bell descent"}`);
       const membershipKeys = before.map((account) => memberAddress(this.programId, pool, account.owner));
       const otherMembers = before.length > 1 ? await this.adapter.getAccounts(membershipKeys.slice(1)) : [];
       for (const [slot, account] of before.entries()) {
@@ -769,6 +781,9 @@ export class CharacterService {
         carried.map((address) => key(address, "a carried item"))));
     }
     if (instructions.length > 0) {
+      // C5 M2: a v1 character is migrated first (it changes nothing the rules read), then the
+      // whole party is locked in one transaction as before.
+      await this.#migrate(before.filter((account) => !(account.state === STATE.descent && account.descent_id === descentId)), "locking the party");
       await this.adapter.send(instructions).catch((err) => {
         throw refusalOf(err, "locking the party");
       });
@@ -787,6 +802,46 @@ export class CharacterService {
       }
       return sheetOf(account, this.cat, loadouts[slot]?.items);
     });
+  }
+
+  /** True when the program needs this account migrated before a descent (the M2 build and a v1 account). */
+  async needsMigration(account: CharacterAccount): Promise<boolean> {
+    return (await this.features()).m2 && account.version < CHARACTER_VERSION;
+  }
+
+  /** `migrate_character` for each v1 account (C10 M2), as few transactions as fit; the authority pays. */
+  async #migrate(accounts: CharacterAccount[], what: string): Promise<string[]> {
+    const v1: CharacterAccount[] = [];
+    for (const account of accounts) if (await this.needsMigration(account)) v1.push(account);
+    const migrations = new Map(v1.map(({ asset }) => [migrateCharacterIx(this.programId, this.adapter.authority, asset), asset]));
+    const signatures: string[] = [];
+    for (const batch of this.pack([...migrations.keys()])) {
+      let pending = batch;
+      while (pending.length > 0) {
+        try {
+          signatures.push(await this.adapter.send(pending));
+          break;
+        } catch (err) {
+          if (isProgramError(err, "AlreadyMigrated")) {
+            // One concurrent migration can roll back the entire batch.
+            const current = await this.accounts(pending.map((ix) => migrations.get(ix)!));
+            const remaining = pending.filter((_, i) => (current[i]?.version ?? 0) < CHARACTER_VERSION);
+            if (remaining.length < pending.length) {
+              pending = remaining;
+              continue;
+            }
+          }
+          throw refusalOf(err, `${what}: migrating v1 characters`);
+        }
+      }
+    }
+    for (const account of v1) this.#log(`migrated ${account.asset.toBase58()} to Character v2`);
+    return signatures;
+  }
+
+  /** Migrates one character to v2 if it is v1 (the authority pays). Returns the signatures. */
+  async migrate(assetText: string): Promise<string[]> {
+    return this.#migrate([await this.mustAccount(key(assetText, "the character"))], "migrate_character");
   }
 
   /**
@@ -810,6 +865,12 @@ export class CharacterService {
     });
     const delvers = new Map<number, DelverResult>();
     for (const d of (run.delvers ?? []) as DelverResult[]) if (d && typeof d === "object" && Number.isInteger(d.slot)) delvers.set(d.slot, d);
+    // C10 M2: a character locked before the upgrade is still v1; record_descent needs v2.
+    const signatures: string[] = await this.#migrate(
+      accounts.filter((a, i): a is CharacterAccount => !!a && a.state === STATE.descent && a.descent_id === descentId && i < players.length),
+      `run ${run.runId}`,
+    );
+    const place = { rift: run.rift, bell: run.bell ?? 0, floor: run.floor ?? 0 };
     const finds = run.ranks && run.outcome === "clear" && this.cat.rifts.get(run.rift)?.id === "rimehollow"
       ? run.items ?? []
       : [];
@@ -833,7 +894,7 @@ export class CharacterService {
           carried.map((address) => key(address, "a carried item")));
         settlements.set(step, carried.map((address) => ({ address, action: 3 })));
       } else {
-        const { record, dropped } = buildDescentRecord(run.runId, run.inputHash, run.rift, delver, account, this.cat);
+        const { record, dropped } = buildDescentRecord(run.runId, run.inputHash, place, delver, account, this.cat);
         let plan: M3ItemPlan | undefined;
         if (features.coreAsset && features.m3) {
           const ownFinds = ((delver as DelverResult & { items?: Decoded[] }).items ?? [])
@@ -897,7 +958,6 @@ export class CharacterService {
       if (i === 0) partner = step;
       steps.push(step);
     }
-    const signatures: string[] = [];
     let rest = steps;
     const sendRecords = async (batch: TransactionInstruction[], clearInstruction?: TransactionInstruction): Promise<string | undefined> => {
       try {
@@ -1042,6 +1102,11 @@ export class CharacterService {
     if (current.length > 0) batches.push(current);
     return batches;
   }
+}
+
+/** A Character account is 440 bytes (v1) or 600 (v2, C10 M2). */
+function isCharacterSize(length: number): boolean {
+  return length === CHARACTER_V1_SIZE || length === CHARACTER_V2_SIZE;
 }
 
 /** The serialized size of a transaction the authority alone signs. */

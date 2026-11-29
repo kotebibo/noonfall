@@ -37,7 +37,7 @@ async function setup(count = 1) {
   const item = { kind: 1, number: 40, pattern: 2, tier: 2 };
   const entries = Array.from({ length: count }, () => ({ action: 1, item, name: "Mail body II", descents: 0, place: 0 }));
   const record: Decoded = { descent_id: 1n, input_hash: Buffer.alloc(32), xp_gained: 0, level: 1,
-    first_kills: [], essences: [], bells: 0, floor: 1, death: null, items: entries };
+    first_kills: [], essences: [], bell_id: 0, floor: 1, portals: 0, curses: 0, rifts: Buffer.alloc(0), death: null, items: entries };
   await fake.send([recordDescentIx(fake.programId, fake.authority, asset, owner.publicKey, record, undefined, features)]);
   const items = Array.from({ length: count }, (_, i) => itemAddress(fake.programId, asset, 1, i).toBase58());
   const registry = city.app.city.registry;

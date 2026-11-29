@@ -187,6 +187,6 @@ test("the M3 character view reads temple fields at their C10 offsets", async () 
   const older = characterView(account, undefined, false);
   assert.deepEqual(
     [older.curses, older.deletions, older.titheYear, older.titheDeferred, older.titheDeferrals],
-    [0, 0, 0, false, 0],
+    [23, 0, 0, false, 0], // C10 M2 already exposes curses; the Tithe fields remain M3-only.
   );
 });
