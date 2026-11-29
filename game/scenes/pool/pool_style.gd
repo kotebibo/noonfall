@@ -28,8 +28,9 @@ static func backdrop(view: Control) -> void:
 static func restyle(node: Node) -> void:
 	if node is PanelContainer and String((node as PanelContainer).theme_type_variation).is_empty():
 		(node as PanelContainer).theme_type_variation = "Row"
-	if node is Label or node is LinkButton:
+	if (node is Label or node is LinkButton) and not node.has_meta("pool_styled"):
 		var c := node as Control
+		c.set_meta("pool_styled", true)      # once: a second pass must not read its own size back
 		var asked := c.get_theme_font_size("font_size") if c.has_theme_font_size_override("font_size") else 12
 		if asked >= 16:
 			c.add_theme_font_override("font", UiKit.font())
