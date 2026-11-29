@@ -12,7 +12,7 @@ import {
   Transaction,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import { errorName } from "./layout.ts";
+import { CORE_PROGRAM_ID, errorName } from "./layout.ts";
 
 /** A transaction the cluster refused, with the program's error code when there was one. */
 export class ChainTxError extends Error {
@@ -71,6 +71,7 @@ export interface ChainAdapter {
   /** "devnet", "localnet", "fake", ... for logs and the guest-fund guard. */
   readonly cluster: string;
   getAccount(address: PublicKey): Promise<Buffer | null>;
+  coreAsset(address: PublicKey): Promise<{ owner: PublicKey; frozen: boolean } | null> | { owner: PublicKey; frozen: boolean } | null;
   getAccounts(addresses: PublicKey[]): Promise<(Buffer | null)[]>;
   /** The program's accounts whose bytes match every filter, of one size when `dataSize` is given. */
   programAccounts(dataSize: number | undefined, filters: Memcmp[]): Promise<ProgramAccount[]>;
@@ -124,6 +125,13 @@ export class Web3Adapter implements ChainAdapter {
     const info = await this.connection.getAccountInfo(address, "confirmed");
     // An account the program does not own is not one of its accounts, whatever its address.
     return info && info.owner.equals(this.programId) ? Buffer.from(info.data) : null;
+  }
+
+  async coreAsset(address: PublicKey): Promise<{ owner: PublicKey; frozen: boolean } | null> {
+    const info = await this.connection.getAccountInfo(address, "confirmed");
+    if (!info) return null;
+    if (!info.owner.equals(new PublicKey(CORE_PROGRAM_ID))) throw new Error("asset is not owned by Core");
+    return decodeCoreAsset(Buffer.from(info.data));
   }
 
   async getAccounts(addresses: PublicKey[]): Promise<(Buffer | null)[]> {
@@ -239,4 +247,43 @@ export function clusterOf(rpcUrl: string): string {
   if (/localhost|127\.0\.0\.1|\[::1\]/i.test(rpcUrl)) return "localnet";
   if (/mainnet/i.test(rpcUrl)) return "mainnet";
   return "unknown";
+}
+
+/** Read the owner and freeze delegate of a Core AssetV1 account. */
+export function decodeCoreAsset(data: Buffer): { owner: PublicKey; frozen: boolean } {
+  if (data.length < 34 || data[0] !== 1) throw new Error("invalid Core AssetV1");
+  const owner = new PublicKey(data.subarray(1, 33));
+  let at = 33;
+  const authority = data.readUInt8(at++);
+  if (authority > 2) throw new Error("invalid Core update authority");
+  if (authority) at += 32;
+  for (let i = 0; i < 2; i++) {
+    const length = data.readUInt32LE(at);
+    at += 4 + length;
+    if (at > data.length) throw new Error("invalid Core metadata");
+  }
+  const seq = data.readUInt8(at++);
+  if (seq > 1) throw new Error("invalid Core sequence");
+  if (seq) at += 8;
+  if (at === data.length) return { owner, frozen: false };
+  if (data.readUInt8(at) !== 3) throw new Error("invalid Core plugin header");
+  const registry = Number(data.readBigUInt64LE(at + 1));
+  if (!Number.isSafeInteger(registry) || data.readUInt8(registry) !== 4) throw new Error("invalid Core plugin registry");
+  at = registry + 1;
+  const count = data.readUInt32LE(at); at += 4;
+  let frozen = false;
+  for (let i = 0; i < count; i++) {
+    const type = data.readUInt8(at++);
+    const authorityType = data.readUInt8(at++);
+    if (authorityType > 3) throw new Error("invalid Core plugin authority");
+    if (authorityType === 3) at += 32;
+    const offset = Number(data.readBigUInt64LE(at)); at += 8;
+    if (type === 1 || type === 5) {
+      if (!Number.isSafeInteger(offset) || data.readUInt8(offset) !== type) throw new Error("invalid Core freeze plugin");
+      const value = data.readUInt8(offset + 1);
+      if (value > 1) throw new Error("invalid Core frozen flag");
+      frozen ||= value === 1;
+    }
+  }
+  return { owner, frozen };
 }

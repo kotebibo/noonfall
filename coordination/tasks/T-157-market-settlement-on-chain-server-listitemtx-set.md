@@ -24,4 +24,7 @@ Shared goal (with T-156, from T-097): C17's chain half. This half: the server: t
 - T-094's devnet acceptance (two characters trade a relic) stays in T-011.
 - Split from T-097 on 2026-11-29; the other half is T-156 (chain, program). Re-split for parallel work (2026-11-29): chain is the on-chain program only, net all of server/ (coordination/lanes.json; docs/CONTRACTS.md, parallel work amendment).
 
-- The contract does not specify the refusal for a delist signed by neither the seller nor the authority; the fake uses `Unauthorized`. The listing stores the seller character account PDA, as named by the instruction.
+- The contract does not specify the refusal for a delist signed by neither the seller nor the authority; the fake uses `Unauthorized`. The listing stores the seller character asset, as does the ItemListed event.
+
+- City listing IDs are decimal u64 when wholly numeric; all other IDs use the first eight SHA-256 bytes read little-endian. Numeric IDs outside u64 are refused.
+- Closed-listing retries return the latest successful asset signature; a missing signature is a 503. A delist retry requires the asset to exist and be thawed. Market authority writes are serialised in memory per asset; the city settling sweep supplies restart recovery. Core AssetV1 owner and freeze delegates are decoded from the Core account for real RPC reads.
