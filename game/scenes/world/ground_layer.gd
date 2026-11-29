@@ -212,7 +212,7 @@ func _draw_shadows(sim: Sim, ci: CanvasItem) -> void:
 		_ellipse(view.entity_pos(d.slot), 8.0, Color(Pal.SHADOW, Pal.SHADOW.a * fade), ci)
 	for m in sim.monsters:
 		var actor := view.actor(m.id)
-		if actor == null or actor.fade <= 0.0:
+		if actor == null or actor.fade <= 0.0 or not view.in_view(view.entity_pos(m.id)):
 			continue
 		var rx := 7.0
 		if not actor.prefix.is_empty():

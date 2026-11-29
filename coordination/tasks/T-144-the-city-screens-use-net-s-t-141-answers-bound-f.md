@@ -2,9 +2,9 @@
 id: T-144
 title: "The city screens use net's T-141 answers: bound, finds by name, the real audit"
 lane: client
-status: open
-owner: ""
-claimed: 
+status: done
+owner: "Konstantine+claude"
+claimed: 2026-11-28 22:23 UTC
 touches: [game/scenes/city/, game/autoload/city_service.gd]
 depends: []
 ---
@@ -19,3 +19,4 @@ Net's T-141 (PR #95) answered the six T-139 asks. tools/test-city-live.cmd now c
 
 ## Notes
 - 2026-11-29 (lead, re-split for parallel work): T-141 (net) is done; the checks run against the live server on the fake chain.
+- 2026-11-29 02:45 UTC: On client/m4-screens (PR with T-014): the screens read the server's bound, the find's name and its piece row; CityMock answers the same; the equipment page previews the audit at band V as the server checks it, with a line for a band I pool; tools/test-city-live.cmd prints none of the three notes and checks bound against the class start, the find's name against the dead one's chain view and its piece, and the band V preview against the server's answers. It also runs the M3 program build on the fake now (net T-159, T-161), so the temple's deletion, heirs and the surrender are checked as built.

@@ -10,6 +10,9 @@ import {
   IDL_FEATURES,
   assetAddress,
   bellAddress,
+  bloodlineAddress,
+  giftAddress,
+  lordFirstAddress,
   characterAddress,
   itemAddress,
   itemsCollectionAddress,
@@ -43,6 +46,9 @@ export interface InstructionDef {
   accounts: AccountDef[];
   args: Field[];
 }
+
+/** C20: on a bloodlines build `CharacterRolled` names the gift's giver (default when none) after the M3 fields. */
+export const BLOOD_EVENTS: Record<string, Field[]> = {};
 
 /** C6 M3 event payloads, following the eight-byte Anchor event discriminator. */
 export const HEIR_EVENTS: Record<string, Field[]> = {
@@ -81,6 +87,12 @@ export const HEIR_EVENTS: Record<string, Field[]> = {
     { name: "cause", type: "u16" }, { name: "level", type: "u8" },
   ],
   HeirNamed: [{ name: "asset", type: "pubkey" }, { name: "heir", type: "pubkey" }],
+  // C20 (C6 M4)
+  BloodlineOpened: [{ name: "asset", type: "pubkey" }, { name: "race", type: "u8" }, { name: "deal", type: "u8" }, { name: "clan", type: "u8" }, { name: "called", type: "bool" }],
+  HeartSet: [{ name: "asset", type: "pubkey" }, { name: "set", type: "u8" }],
+  LordFirstKill: [{ name: "lord", type: "u8" }, { name: "bell_id", type: "u32" }, { name: "input_hash", type: { array: ["u8", 32] } }, { name: "characters", type: { vec: "pubkey" } }],
+  LastGiftMade: [{ name: "asset", type: "pubkey" }, { name: "slot", type: "u8" }, { name: "id", type: "u16" }, { name: "colour", type: "u8" }],
+  BloodlineWritten: [{ name: "asset", type: "pubkey" }, { name: "op", type: "u8" }, { name: "arg", type: "u8" }, { name: "value", type: "u8" }],
   CharacterRolled: [
     { name: "asset", type: "pubkey" },
     { name: "owner", type: "pubkey" },
@@ -89,6 +101,7 @@ export const HEIR_EVENTS: Record<string, Field[]> = {
     { name: "parent", type: "pubkey" },
   ],
 };
+BLOOD_EVENTS.CharacterRolled = [...HEIR_EVENTS.CharacterRolled, { name: "gift", type: "pubkey" }];
 
 const acc = (name: string, writable = false, signer = false, optional = false): AccountDef => ({ name, writable, signer, optional });
 
@@ -246,6 +259,25 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
       { name: "burn_item", accounts: [acc("authority", false, true), acc("owner", false, true, true), acc("config"), acc("asset", true), acc("purse", true), acc("items", true), acc("core_program")], args: [{ name: "why", type: "u8" }] },
     );
   }
+  if (f.lords) {
+    // C6 M4: the world's first writ kill of a lord, written once by the authority, who pays.
+    defs.push({
+      name: "record_lord_first",
+      accounts: [acc("authority", true, true), acc("config"), acc("lord_first", true), acc("system_program")],
+      args: [{ name: "lord", type: "u8" }, { name: "bell_id", type: "u32" }, { name: "input_hash", type: { array: ["u8", 32] } }, { name: "characters", type: { vec: "pubkey" } }],
+    });
+  }
+  if (f.bloodlines) {
+    // C20: the owner opens and sets the heart (free); the authority writes a paid step after the ledger's debit.
+    defs.push(
+      { name: "open_bloodline", accounts: [acc("owner", true, true), acc("character"), acc("bloodline", true), acc("system_program")], args: [] },
+      { name: "set_heart", accounts: [acc("owner", false, true), acc("character"), acc("bloodline", true)], args: [{ name: "set", type: "u8" }] },
+      { name: "write_bloodline", accounts: [acc("authority", false, true), acc("config"), acc("character"), acc("bloodline", true)], args: [{ name: "op", type: "u8" }, { name: "arg", type: "u8" }] },
+      // C20: the owner pays and signs, and the authority signs after the desk's checks.
+      { name: "last_gift", accounts: [acc("owner", true, true), acc("authority", false, true), acc("config"), acc("character", true), acc("wallet_record", true), acc("gift", true), acc("system_program")],
+        args: [{ name: "slot", type: "u8" }] },
+    );
+  }
   if (f.classGate) {
     defs.push({
       name: "set_max_class",
@@ -273,6 +305,7 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
   if (f.m3) {
     const roll = defs.find((def) => def.name === "roll_character")!;
     roll.accounts.push(acc("parent", false, false, true), acc("lineage", true, false, true));
+    if (f.bloodlines) roll.accounts.push(acc("gift", true, false, true));   // C20: the waiting Last Gift
     defs.push({
       name: "name_heir",
       accounts: [acc("owner", false, true), acc("character", true)],
@@ -327,7 +360,7 @@ export function decodeInstruction(data: Buffer, features: ProgramFeatures = IDL_
 const system = SystemProgram.programId;
 const core = new PublicKey(CORE_PROGRAM_ID);
 
-export function rollCharacterIx(programId: PublicKey, owner: PublicKey, index: number, features: ProgramFeatures = IDL_FEATURES, parent?: PublicKey): { ix: TransactionInstruction; asset: PublicKey } {
+export function rollCharacterIx(programId: PublicKey, owner: PublicKey, index: number, features: ProgramFeatures = IDL_FEATURES, parent?: PublicKey, giftGiver?: PublicKey): { ix: TransactionInstruction; asset: PublicKey } {
   const asset = assetAddress(programId, owner, index);
   const ix = buildInstruction(programId, instructionsFor(features).roll_character, {
     owner,
@@ -339,6 +372,7 @@ export function rollCharacterIx(programId: PublicKey, owner: PublicKey, index: n
     system_program: system,
     parent: parent ? characterAddress(programId, parent) : undefined,
     lineage: parent ? lineageAddress(programId, parent) : undefined,
+    gift: giftGiver ? giftAddress(programId, giftGiver) : undefined,
   });
   return { ix, asset };
 }
@@ -478,6 +512,46 @@ export function createItemCollectionIx(programId: PublicKey, authority: PublicKe
   return buildInstruction(programId, instructionsFor(ALL_FEATURES).create_item_collection, {
     authority, config: configAddress(programId), items: itemsCollectionAddress(programId), core_program: core, system_program: system,
   });
+}
+
+/** C20's builds: a bloodlines build with M3 (the character's v2 layout). */
+const BLOOD = { ...ALL_FEATURES, m3: true, bloodlines: true } as ProgramFeatures;
+
+/** `open_bloodline` (C20): the owner opens the character's Bloodline and pays its rent. */
+export function openBloodlineIx(programId: PublicKey, owner: PublicKey, asset: PublicKey): TransactionInstruction {
+  return buildInstruction(programId, instructionsFor(BLOOD).open_bloodline, {
+    owner, character: characterAddress(programId, asset), bloodline: bloodlineAddress(programId, asset), system_program: system,
+  }, {}, BLOOD);
+}
+
+/** `set_heart(set)` (C20): a Dragonkin's heart set, 1 Body, 2 Mind, 3 Spirit, signed by the owner. */
+export function setHeartIx(programId: PublicKey, owner: PublicKey, asset: PublicKey, set: number): TransactionInstruction {
+  return buildInstruction(programId, instructionsFor(BLOOD).set_heart, {
+    owner, character: characterAddress(programId, asset), bloodline: bloodlineAddress(programId, asset),
+  }, { set }, BLOOD);
+}
+
+/** `write_bloodline(op, arg)` (C20): a paid race-hall step, by the authority. */
+export function writeBloodlineIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, op: number, arg: number): TransactionInstruction {
+  return buildInstruction(programId, instructionsFor(BLOOD).write_bloodline, {
+    authority, config: configAddress(programId), character: characterAddress(programId, asset), bloodline: bloodlineAddress(programId, asset),
+  }, { op, arg }, BLOOD);
+}
+
+/** `last_gift(slot)` (C20): signed by the owner (pays) and the authority. */
+export function lastGiftIx(programId: PublicKey, owner: PublicKey, authority: PublicKey, asset: PublicKey, slot: number): TransactionInstruction {
+  return buildInstruction(programId, instructionsFor(BLOOD).last_gift, {
+    owner, authority, config: configAddress(programId), character: characterAddress(programId, asset),
+    wallet_record: walletRecordAddress(programId, owner), gift: giftAddress(programId, asset), system_program: system,
+  }, { slot }, BLOOD);
+}
+
+/** `record_lord_first` (C6 M4): the world's first writ kill of `lord`. */
+export function recordLordFirstIx(programId: PublicKey, authority: PublicKey, lord: number, bellId: number, inputHash: Buffer, characters: PublicKey[]): TransactionInstruction {
+  const features = { ...ALL_FEATURES, m3: true, lords: true } as ProgramFeatures;
+  return buildInstruction(programId, instructionsFor(features).record_lord_first, {
+    authority, config: configAddress(programId), lord_first: lordFirstAddress(programId, lord), system_program: system,
+  }, { lord, bell_id: bellId, input_hash: inputHash, characters }, features);
 }
 
 /** `commit_bell` (C6 M2, T-067): the Bell's commitment SHA-256(bell seed), before `bellId × 1,800`. */

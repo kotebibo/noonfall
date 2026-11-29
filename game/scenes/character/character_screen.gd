@@ -10,6 +10,8 @@ extends Control
 
 signal closed()
 signal play_requested()
+## The party board from the sheet (T-191): `join` opens it with the cursor in the code box.
+signal online_requested(join: bool)
 
 const COMPACT_ABOVE := 3          # more classes than this: compact cards, the picked one's text below
 const GROUP_NAMES := {"body": "BODY", "mind": "MIND", "spirit": "SPIRIT"}
@@ -82,7 +84,7 @@ func _build_frame() -> void:
 	top.add_child(spacer)
 	_mock_tag = UiKit.label("OFFLINE MOCK", UiKit.LANTERN, true)
 	_mock_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_mock_tag.visible = Characters.is_mock()
+	_mock_tag.visible = Characters.is_mock() and not Characters.showcase
 	_mock_tag.tooltip_text = Characters.mock_label() if Characters.is_mock() else ""
 	_mock_tag.mouse_filter = Control.MOUSE_FILTER_PASS
 	top.add_child(_mock_tag)
@@ -204,6 +206,8 @@ func _explorer(parent: Control, text: String, kind: String, id: String) -> void:
 	b.theme_type_variation = "Ghost"
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.icon = UiKit.tex("ui/pool_link_icon")
+	if Characters.showcase:
+		return   # the judges' build: no explorer links, nothing is on chain here
 	if Characters.is_mock():
 		b.text = text + "  (MOCK: NOT ON CHAIN)"
 		b.disabled = true
@@ -324,14 +328,14 @@ func _show_connect() -> void:
 	_left.add_child(row)
 	var b := _button(row, "Play as a guest", func() -> void:
 		_say("Connecting...")
-		await Characters.connect_wallet()
+		await Characters.connect_wallet(true)
 		if not Characters.is_connected_to_wallet():
 			_refuse(Characters.last_error)
 			return
 		_reload())
 	b.grab_focus()
 	_heading(_right, "THE GUEST WALLET")
-	_text(_right, "A devnet keypair is made in this browser and funded once by the server: enough for one roll. A browser wallet is used instead when one is installed.", UiKit.ICE, true, 212)
+	_text(_right, "A devnet keypair is made in this browser and funded once by the server: enough for one roll. Each player needs a browser of their own (or a private window).", UiKit.ICE, true, 212)
 
 
 # ---------------------------------------------------------------- roll (T-042)
@@ -351,7 +355,8 @@ func _show_roll() -> void:
 	_gap(_left, 4)
 	for line: String in [
 		"A delver is dealt, not designed. Its race, the 900 bp of its roll, its marks and its gate are drawn on chain from the hash of a slot nobody could see when you rolled.",
-		"One living character per wallet. Rolling costs the rent and the fee, about 0.005 SOL, and nothing else. The only reroll is death.",
+		"One living character per wallet. Rolling costs the rent and the fee, about 0.005 SOL, and nothing else. The only reroll is death." if not Characters.showcase
+			else "One living character at a time, and the only reroll is death. In this offline showcase it is kept on this device; in the full game it is an asset in your wallet.",
 	]:
 		var p := _text(_left, line, UiKit.ICE, true, 360)
 		p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -972,6 +977,16 @@ func _show_sheet_right(can_train: bool) -> void:
 	if can_train:
 		var play := _button(_right, "Into the training yard", func() -> void: play_requested.emit())
 		play.grab_focus()
+	# Online play straight from the sheet (T-191): a first-time player who has just been dealt and
+	# classed is one click from a room, instead of looking for it on the title.
+	if not Characters.is_mock() and not Characters.showcase and str(v.get("state", "")) == "alive":
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		_right.add_child(row)
+		var host := _button(row, "Host online room", func() -> void: online_requested.emit(false))
+		host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var join := _button(row, "Join by room code", func() -> void: online_requested.emit(true))
+		join.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _add_point(code: String) -> void:
@@ -1133,7 +1148,8 @@ func _show_epitaph() -> void:
 		var ess := String(Content.essence(String(gift.get("id", ""))).get("name", "an essence"))
 		_text(_right, "The Last Gift: a death chosen in the Mark House. last_gift wrote it on chain and kept %s for this wallet's next character, who is born holding it." % ess, UiKit.LANTERN, true, 212)
 	else:
-		_text(_right, "The verified re-run wrote the death on chain. The account is never closed: its frozen asset stays in this wallet as the epitaph.", UiKit.ICE, true, 212)
+		_text(_right, "In the full game the verified re-run writes the death on chain, and the frozen asset stays in the wallet as the epitaph." if Characters.showcase
+			else "The verified re-run wrote the death on chain. The account is never closed: its frozen asset stays in this wallet as the epitaph.", UiKit.ICE, true, 212)
 	_gap(_right, 4)
 	_heading(_right, "THE RECORD")
 	_text(_right, "SLOT %d" % int(death.get("slot", 0)), UiKit.RIME)

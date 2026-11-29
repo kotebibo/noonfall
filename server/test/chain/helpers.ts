@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import type { CharacterService } from "../../src/chain/characters.ts";
 import { FakeChain } from "../../src/chain/fake.ts";
-import { handleCharacterRequest, handlePoolRequest, useChain } from "../../src/chain/hooks.ts";
+import { handleCharacterRequest, handleLordRequest, handlePoolRequest, useChain } from "../../src/chain/hooks.ts";
 import { characterAddress, type Decoded, type ProgramFeatures } from "../../src/chain/layout.ts";
 import { signInText } from "../../src/chain/sessions.ts";
 import { base58 } from "../../src/chain/adapter.ts";
@@ -96,7 +96,7 @@ export async function withServer<T>(fn: (call: (method: string, path: string, bo
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const parts = url.pathname.split("/").filter(Boolean);
-    const handled = parts[1] === "pools" ? await handlePoolRequest(req, res, url) : await handleCharacterRequest(req, res, url);
+    const handled = parts[1] === "pools" ? await handlePoolRequest(req, res, url) : parts[1] === "lords" ? await handleLordRequest(req, res, url) : await handleCharacterRequest(req, res, url);
     if (!handled) {
       res.writeHead(404, { "content-type": "application/json" });
       res.end('{"error":"not found"}');

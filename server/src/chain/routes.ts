@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { SystemProgram } from "@solana/web3.js";
+import { ComputeBudgetProgram, SystemProgram, Transaction } from "@solana/web3.js";
 import { config } from "../config.ts";
 import { ChainRefusal, type CharacterService } from "./characters.ts";
 import { walletItems } from "../city/city.ts";
@@ -133,7 +133,8 @@ export function portraitPng(race: string, cls: string): Buffer | undefined {
 // ---------------------------------------------------------------- the guest purse (CR-001)
 
 export const GUEST_FUND_LAMPORTS = BigInt(process.env.NOONFALL_GUEST_LAMPORTS ?? 10_000_000);
-const GUEST_PER_ADDRESS_PER_HOUR = 3;
+/** Guest wallets one address may fund an hour: a venue's guests share one public address. */
+const GUEST_PER_ADDRESS_PER_HOUR = Number(process.env.NOONFALL_GUEST_PER_HOUR ?? 3);
 
 export class GuestPurse {
   #funded = new Map<string, { lamports: number; signature: string }>();
@@ -207,6 +208,25 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
     return sendJson(res, 200, await ctx.guest.fund(ctx.service(), body.wallet, clientAddress(req)));
   }
 
+  // The web bridge's guest transactions (T-192): a transaction the server built and the guest
+  // signed, sent to the server's own cluster (devnet, or the in-memory program of local play) so
+  // the browser needs no RPC of its own. Only a transaction with an instruction of the program,
+  // and nothing but the program's, System and Compute Budget instructions, is relayed: never a
+  // plain transfer.
+  if (resource === "guest" && id === "tx" && parts.length === 3 && method === "POST") {
+    const body = await readJson(req);
+    if (typeof body.transaction !== "string") throw new ChainRefusal(400, "transaction is base64");
+    const service = ctx.service();
+    const bytes = Buffer.from(body.transaction, "base64");
+    const tx = Transaction.from(bytes);
+    const programId = service.adapter.programId;
+    const allowed = new Set([programId.toBase58(), SystemProgram.programId.toBase58(), ComputeBudgetProgram.programId.toBase58()]);
+    const relayed = tx.instructions.some((ix) => ix.programId.equals(programId)) && tx.instructions.every((ix) => allowed.has(ix.programId.toBase58()));
+    if (!relayed) throw new ChainRefusal(400, "only the program's transactions are relayed");
+    if (!service.adapter.sendRaw) throw new ChainRefusal(503, "this chain adapter cannot relay a signed transaction");
+    return sendJson(res, 200, { signature: await service.adapter.sendRaw(bytes) });
+  }
+
   if (resource === "wallets" && parts.length === 3 && method === "GET") {
     // C5 M3 (T-177): the wallet's items and owed finds from the registry, and its purse.
     const service = ctx.service();
@@ -214,7 +234,8 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
     const wallet = parseKey(id)!;
     const purse = purseAddress(service.programId, wallet);
     const lamports = await service.adapter.balance(purse).catch(() => 0n);
-    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints: Number(lamports / BigInt(MINT_NEEDS)) } });
+    const gift = (await service.features()).bloodlines ? { gift: await service.waitingGift(wallet.toBase58()) } : {};
+    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints: Number(lamports / BigInt(MINT_NEEDS)) }, ...gift });
   }
 
   if (resource !== "characters" || extra !== undefined) return false;
@@ -235,6 +256,14 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
     if (!wallet) throw new ChainRefusal(401, "a session is required");
     const body = await readJson(req);
     return sendJson(res, 200, await ctx.service().nameHeirTransaction(id, wallet, body.heir));
+  }
+  // C5 M4 (C20, T-163): the owner's bloodline and heart transactions.
+  if ((action === "bloodline" || action === "heart") && method === "POST") {
+    const wallet = ctx.sessions.walletOf(req);
+    if (!wallet) throw new ChainRefusal(401, "a session is required");
+    if (action === "bloodline") return sendJson(res, 200, await ctx.service().openBloodlineTx(id, wallet));
+    const body = await readJson(req);
+    return sendJson(res, 200, await ctx.service().heartTransaction(id, wallet, body.set));
   }
   if (action === "surrender" && method === "POST") {
     const wallet = ctx.sessions.walletOf(req);

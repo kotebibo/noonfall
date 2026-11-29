@@ -103,6 +103,10 @@ export const PROGRAM_ERRORS = [
   "NotAnItem", "ItemHeld", "CarriedMismatch", "AlreadyMinted", "NotRecorded", "PurseBelowRent",
   "NotInCustody", "ItemAboveBand", "RelicsAboveBand", "SlotEmpty", "TitheOutOfOrder", "TitheNotDue",
   "NoDeferral", "TitheNotOverdue", "NotDead", "NotHeir", "InvalidCause",
+  // 6085, M4 (C6 M4, fixed by P3)
+  "WrongRace", "StageMax", "RawMark", "NotCalled", "PactTaken", "NoPact", "TooSoonToGrow", "LevelTooLow", "WordKnown",
+  "NoHeart", "NoMark", "TitheUnpaid", "LordEssence", "LordEssenceHeld", "RiteTwice", "BloodlineMissing", "NotGiftee",
+  "GiftClaimed", "LordAlreadyFirst", "InvalidLord",
 ] as const;
 export type ProgramErrorName = (typeof PROGRAM_ERRORS)[number];
 export const ERROR_BASE = 6000;
@@ -178,6 +182,10 @@ export interface ProgramFeatures {
   versionBytes?: boolean;
   /** C10 M4 (chain T-164): reveal_character deals v2 from DEAL_V2_SLOT (P5). */
   dealV2?: boolean;
+  /** C20 (chain T-162): the Bloodline account, open_bloodline, set_heart and write_bloodline. */
+  bloodlines?: boolean;
+  /** C6 M4 (chain T-170): LordFirst and record_lord_first. */
+  lords?: boolean;
 }
 
 /** The build target/idl/noonfall.json describes: milestone 2's (the Bell and Character v2) on top of T-022 and the class gate. */
@@ -388,6 +396,11 @@ export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
   const types = Object.fromEntries(
     Object.entries(ALL_TYPES).map(([name, fields]) => [name, fields.filter((f) => hasField(features, f))]),
   );
+  if (features.lords) types.LordFirst = LORD_FIRST_FIELDS;
+  if (features.bloodlines) {
+    types.Bloodline = BLOODLINE_FIELDS;
+    types.Gift = GIFT_FIELDS;
+  }
   if (features.m3) {
     types.Lineage = LINEAGE_FIELDS;
     if (features.coreAsset) {
@@ -417,6 +430,62 @@ export const LISTING_FIELDS: Field[] = [
   { name: "bump", type: "u8" },
 ];
 
+/** C20: the race mechanic's account, 128 bytes, at ["bloodline", asset]. */
+export const BLOODLINE_FIELDS: Field[] = [
+  { name: "version", type: "u8" },
+  { name: "asset", type: "pubkey" },
+  { name: "race", type: "u8" },
+  { name: "deal", type: "u8" },
+  { name: "clan", type: "u8" },
+  { name: "called", type: "u8" },
+  { name: "marks", type: "u8" },
+  { name: "branch", type: "u8" },
+  { name: "raw_ticks", type: "u32" },
+  { name: "pact", type: "u8" },
+  { name: "beast", type: "u8" },
+  { name: "beast_bells", type: "u16" },
+  { name: "heart", type: "u8" },
+  { name: "words", type: "u8" },
+  { name: "words_learned", type: "u8" },
+  { name: "heart_silent_until", type: "u16" },
+  { name: "skysteel_year", type: "u16" },
+  { name: "bump", type: "u8" },
+  { name: "reserved", type: { array: ["u8", 65] } },
+];
+export const BLOODLINE_SEED = "bloodline";
+
+/** C20: the Last Gift, 115 bytes, at ["gift", giver asset]; `essence` is the giver's EssenceSlot (id u16, grade, rated, colour). */
+export const GIFT_FIELDS: Field[] = [
+  { name: "version", type: "u8" },
+  { name: "giver", type: "pubkey" },
+  { name: "wallet", type: "pubkey" },
+  { name: "next_index", type: "u32" },
+  { name: "essence", type: { array: ["u8", 5] } },
+  { name: "child", type: "pubkey" },
+  { name: "bump", type: "u8" },
+];
+export const GIFT_SEED = "gift";
+
+/** C6 M4: the world's first writ kill of a lord, 216 bytes, at ["lord", lord u8]. */
+export const LORD_FIRST_FIELDS: Field[] = [
+  { name: "version", type: "u8" },
+  { name: "lord", type: "u8" },
+  { name: "bell_id", type: "u32" },
+  { name: "input_hash", type: { array: ["u8", 32] } },
+  { name: "count", type: "u8" },
+  { name: "characters", type: { array: ["pubkey", 5] } },
+  { name: "ts", type: "i64" },
+  { name: "bump", type: "u8" },
+];
+export const LORD_SEED = "lord";
+export const LORD_FIRST_SIZE = 216;
+export const GIFT_SIZE = 115;
+export const GIFT_LEVEL = 4;
+export const LORD_ESSENCE_MIN = 1_000;
+/** C10 M3's cause of a death by the Last Gift. */
+export const CAUSE_LAST_GIFT = 65_283;
+export const BLOODLINE_SIZE = 128;
+
 export const LINEAGE_FIELDS: Field[] = [
   { name: "version", type: "u8" },
   { name: "parent", type: "pubkey" },
@@ -428,7 +497,7 @@ export const LINEAGE_FIELDS: Field[] = [
 export const TYPES: Record<string, Field[]> = typesFor(IDL_FEATURES);
 
 /** The accounts the server decodes, by IDL name. */
-export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership", "Bell", "Lineage", "Listing"] as const;
+export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership", "Bell", "Lineage", "Listing", "Bloodline", "Gift", "LordFirst"] as const;
 export type AccountName = (typeof ACCOUNTS)[number];
 
 /** A decoded struct: field name to value (see BorshType for the value types). */
@@ -607,7 +676,7 @@ export function decodeFields(fields: Field[], data: Buffer, at = 0, types: Recor
  */
 export function decodeAccount(name: AccountName, data: Buffer): Decoded {
   if (!data.subarray(0, 8).equals(accountDiscriminator(name))) throw new Error(`not a ${name} account`);
-  return readStruct(new Reader(data, 8), name === "Lineage" ? LINEAGE_FIELDS : name === "Listing" ? LISTING_FIELDS : ALL_TYPES[name], ALL_TYPES, true);
+  return readStruct(new Reader(data, 8), name === "Lineage" ? LINEAGE_FIELDS : name === "Listing" ? LISTING_FIELDS : name === "Bloodline" ? BLOODLINE_FIELDS : name === "Gift" ? GIFT_FIELDS : name === "LordFirst" ? LORD_FIRST_FIELDS : ALL_TYPES[name], ALL_TYPES, true);
 }
 
 /** Encodes an account with its discriminator, as the given build lays it out (the fake chain writes accounts this way). */
@@ -696,6 +765,18 @@ export function purseAddress(programId: PublicKey, wallet: PublicKey): PublicKey
 }
 
 /** The Noonfall items collection (CR-009). */
+export function lordFirstAddress(programId: PublicKey, lord: number): PublicKey {
+  return PublicKey.findProgramAddressSync([Buffer.from(LORD_SEED), Buffer.from([lord])], programId)[0];
+}
+
+export function giftAddress(programId: PublicKey, giver: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync([Buffer.from(GIFT_SEED), giver.toBuffer()], programId)[0];
+}
+
+export function bloodlineAddress(programId: PublicKey, asset: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync([Buffer.from(BLOODLINE_SEED), asset.toBuffer()], programId)[0];
+}
+
 export function listingAddress(programId: PublicKey, asset: PublicKey): PublicKey {
   return pda(programId, [Buffer.from("listing"), asset.toBuffer()]);
 }

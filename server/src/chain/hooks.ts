@@ -17,13 +17,18 @@
 // environment (env.ts); with no NOONFALL_RPC_URL every chain call refuses with 503 and the
 // server still runs practice rooms. Tests install a FakeChain with `useChain`.
 
+import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { join } from "node:path";
+import { PublicKey } from "@solana/web3.js";
+import { config } from "../config.ts";
 import type { Sheet } from "../net/sheets.ts";
 import { Web3Adapter, type ChainAdapter } from "./adapter.ts";
 import { BellService } from "./bells.ts";
 import { ChainRefusal, CharacterService, type CharacterServiceOptions, type DescentLock, type RunForChain, type VoidRunForChain } from "./characters.ts";
 import { MarketService } from "./market.ts";
-import { chainEnv } from "./env.ts";
+import { chainEnv, idlProgramId } from "./env.ts";
+import { FakeChain } from "./fake.ts";
 import { PoolService, type PoolServiceOptions } from "./pools.ts";
 import { PoolSeries } from "./series.ts";
 import { GuestPurse, routeCharacters, sendJson } from "./routes.ts";
@@ -45,6 +50,31 @@ let bootError: string | undefined;
 function boot(): void {
   if (booted) return;
   booted = true;
+  // NOONFALL_CHAIN=fake (T-192, after lead/m1-local-e2e): the program's in-memory stand-in in this
+  // process, its slots and clock moving like a validator's, for local play and as the hosted
+  // fallback when devnet misbehaves. Nothing is on chain and a restart forgets every character.
+  if (process.env.NOONFALL_CHAIN === "fake") {
+    if (process.env.NOONFALL_RPC_URL) {
+      bootError = "NOONFALL_CHAIN=fake and NOONFALL_RPC_URL are both set; choose one";
+      console.error(`chain: not configured: ${bootError}`);
+      return;
+    }
+    const programId = process.env.NOONFALL_PROGRAM_ID ? new PublicKey(process.env.NOONFALL_PROGRAM_ID) : idlProgramId();
+    const fake = new FakeChain({ programId, now: Math.floor(Date.now() / 1000) });
+    setInterval(() => {
+      fake.advanceSlots(1);
+      const now = Math.floor(Date.now() / 1000);
+      if (now > fake.clock) fake.advanceClock(now - fake.clock);
+    }, 400).unref();
+    service = new CharacterService(fake, { log: (m) => console.log(`chain: ${m}`) });
+    marketService = new MarketService(service);
+    poolService = new PoolService(service, { log: (m) => console.log(`pools: ${m}`) });
+    bellService = new BellService(fake);
+    service.startCrank(2_000);
+    poolService.startSettlement();
+    console.log(`chain: the in-memory program (NOONFALL_CHAIN=fake), program ${programId.toBase58()}; local play only, nothing is on chain`);
+    return;
+  }
   try {
     const env = chainEnv();
     if (!env) return;
@@ -194,6 +224,37 @@ export async function revealBell(bellId: number, seed: Uint8Array): Promise<stri
   return bells().reveal(bellId, seed);
 }
 
+/** C5 M4 (T-171): record_lord_first for the world's first writ kill of a lord; a retry reads as done. */
+export async function recordLordFirst(lord: number, bell: number, inputHash: string, characters: string[]): Promise<string> {
+  return chain().recordLordFirst(lord, bell, inputHash, characters);
+}
+
+/** `GET /api/lords/:id/first` (C5 M4): the LordFirst record by lords.json id, or 404. */
+export async function handleLordRequest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (req.method !== "GET" || parts.length !== 4 || parts[1] !== "lords" || parts[3] !== "first") return false;
+  const lords = JSON.parse(readFileSync(join(config.gameDir, "data", "lords.json"), "utf8")) as Record<string, { number?: number }>;
+  const number = lords[parts[2]]?.number ?? (/^\d+$/.test(parts[2]) ? Number(parts[2]) : undefined);
+  if (number === undefined) return sendJson(res, 404, { error: "no such lord" });
+  try {
+    const record = await chain().lordFirst(number);
+    return record ? sendJson(res, 200, record) : sendJson(res, 404, { error: "no world-first kill of this lord yet" });
+  } catch (err) {
+    const status = (err as { status?: unknown }).status;
+    return sendJson(res, typeof status === "number" ? status : 500, { error: (err as Error).message });
+  }
+}
+
+/** C20 (T-167): the Last Gift desk's transaction, signed by the authority, for the owner to sign. */
+export async function lastGiftTx(owner: string, asset: string, slot: number): Promise<string> {
+  return chain().lastGiftTx(owner, asset, slot);
+}
+
+/** C20 (T-163): a race hall's paid step, after the ledger's debit; idempotent by `key`. */
+export async function writeBloodline(asset: string, op: number, arg: number, key: string): Promise<string> {
+  return chain().writeBloodline(asset, op, arg, key);
+}
+
 export async function deleteEssence(asset: string, slot: number, key: string): Promise<string> {
   return chain().deleteEssence(asset, slot, key);
 }
@@ -211,7 +272,7 @@ export async function condemn(asset: string): Promise<string> {
 }
 
 // A configured server starts its reveal sweep with the process.
-if (process.env.NOONFALL_RPC_URL) boot();
+if (process.env.NOONFALL_RPC_URL || process.env.NOONFALL_CHAIN === "fake") boot();
 
 export async function listItemTx(owner: string, asset: string, character: string, price: number, listingId: string): Promise<string> {
   chain();

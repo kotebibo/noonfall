@@ -83,6 +83,8 @@ export interface ChainAdapter {
   send(instructions: TransactionInstruction[], options?: SendOptions): Promise<string>;
   /** Adds the authority's signature to a transaction a wallet pays for (pool entries are co-signed). */
   cosign(tx: Transaction): void;
+  /** Sends a transaction a wallet signed and resolves with its signature once confirmed (the guest relay, T-192). */
+  sendRaw?(serialized: Buffer | Uint8Array): Promise<string>;
   /** The cluster's clock, unix seconds. */
   now(): Promise<number>;
   /** The transactions that touched `address`, newest first (getSignaturesForAddress). */
@@ -222,6 +224,19 @@ export class Web3Adapter implements ChainAdapter {
     line.computeUnits += tx.meta.computeUnitsConsumed ?? 0;
     line.feeLamports += tx.meta.fee;
     this.costs.set(names, line);
+  }
+
+  async sendRaw(serialized: Buffer | Uint8Array): Promise<string> {
+    const { blockhash, lastValidBlockHeight } = await this.connection.getLatestBlockhash("confirmed");
+    let signature: string;
+    try {
+      signature = await this.connection.sendRawTransaction(serialized, { preflightCommitment: "confirmed" });
+    } catch (err) {
+      throw new ChainTxError((err as Error).message, programErrorCode(err));
+    }
+    const confirmed = await this.connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+    if (confirmed.value.err) throw new ChainTxError(`transaction ${signature} failed: ${JSON.stringify(confirmed.value.err)}`, programErrorCode(confirmed.value.err));
+    return signature;
   }
 
   async send(instructions: TransactionInstruction[], options: SendOptions = {}): Promise<string> {
