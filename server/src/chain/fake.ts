@@ -54,6 +54,7 @@ import {
   errorCode,
   levelForXp,
   lineageAddress,
+  listingAddress,
   memberAddress,
   partyAddress,
   poolAddress,
@@ -894,6 +895,63 @@ export class FakeChain implements ChainAdapter {
     Object.assign(c, { state: 2, descent_id: 0n });
     if (!this.features.m3) c.reserved = Buffer.alloc(32);
     this.#put(k.character!, "Character", c);
+  }
+
+  h_list_item(k: Keys, args: Decoded): void {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#authorityOf(k.authority);
+    this.#itemAccounts(k);
+    const character = this.#get("Character", k.character);
+    this.#seeds(k.character, characterAddress(this.programId, character.asset), "character");
+    require_((character.owner as PublicKey).equals(k.owner!), "NotOwner");
+    this.#playable(character);
+    const item = this.#item(k.asset!);
+    require_(item.owner.equals(k.owner!), "NotOwner");
+    require_(!item.frozen, "ItemHeld");
+    this.#seeds(k.listing, listingAddress(this.programId, k.asset!), "listing");
+    const bump = PublicKey.findProgramAddressSync([Buffer.from("listing"), k.asset!.toBuffer()], this.programId)[1];
+    this.#create(k.listing!, "Listing", {
+      version: 1, asset: k.asset!, seller: k.owner!, character: character.asset,
+      price: args.price, listing_id: args.listing_id, listed_ts: BigInt(this.clock), bump,
+    }, k.owner!);
+    this.#accounts.get(k.asset!.toBase58())!.data[32] = 1;
+    this.#emit("ItemListed", { asset: k.asset!, seller: k.owner!, character: character.asset, price: args.price, listing_id: args.listing_id });
+  }
+
+  #marketListing(k: Keys): Decoded {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#itemAccounts(k);
+    this.#seeds(k.listing, listingAddress(this.programId, k.asset!), "listing");
+    const listing = this.#get("Listing", k.listing);
+    this.#seeds(k.asset, listing.asset, "listing asset");
+    this.#seeds(k.seller, listing.seller, "listing seller");
+    this.#item(k.asset!);
+    return listing;
+  }
+
+  #closeListing(k: Keys): void {
+    const account = this.#accounts.get(k.listing!.toBase58())!;
+    this.#credit(k.seller!, account.lamports);
+    this.#accounts.delete(k.listing!.toBase58());
+  }
+
+  h_settle_sale(k: Keys): void {
+    this.#authorityOf(k.authority);
+    const listing = this.#marketListing(k);
+    const data = this.#accounts.get(k.asset!.toBase58())!.data;
+    k.buyer!.toBuffer().copy(data, 0);
+    data[32] = 0;
+    this.#closeListing(k);
+    this.#emit("ItemSold", { asset: k.asset!, seller: listing.seller, buyer: k.buyer!, price: listing.price, listing_id: listing.listing_id });
+  }
+
+  h_delist(k: Keys): void {
+    const listing = this.#marketListing(k);
+    const config = this.#get("Config", k.config);
+    require_(k.signer!.equals(listing.seller) || k.signer!.equals(config.authority), "Unauthorized");
+    this.#accounts.get(k.asset!.toBase58())!.data[32] = 0;
+    this.#closeListing(k);
+    this.#emit("ItemDelisted", { asset: k.asset!, by: k.signer! });
   }
 
   h_release_item(k: Keys): void {

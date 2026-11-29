@@ -23,3 +23,5 @@ Shared goal (with T-156, from T-097): C17's chain half. This half: the server: t
 - Builds against C6 M3 (contract) with server/src/chain/fake.ts, the in-memory program that net extends from the contract while chain writes the Rust, kept in step by docs/vectors/chain/market.json once chain commits it (parallel work amendment, P2); joins with T-156 (chain, program) when both land (lead's integration check, T-184).
 - T-094's devnet acceptance (two characters trade a relic) stays in T-011.
 - Split from T-097 on 2026-11-29; the other half is T-156 (chain, program). Re-split for parallel work (2026-11-29): chain is the on-chain program only, net all of server/ (coordination/lanes.json; docs/CONTRACTS.md, parallel work amendment).
+
+- The contract does not specify the refusal for a delist signed by neither the seller nor the authority; the fake uses `Unauthorized`. The listing stores the seller character account PDA, as named by the instruction.
