@@ -769,6 +769,13 @@ func _follow_boss() -> void:
 	var want := boss_at if n == 0 else boss_at.lerp(party / float(n), 0.33)
 	_cam_at = want if _cam_at == Vector2.INF else _cam_at.lerp(want, 0.12)
 	_cam_world.focus_override = _cam_at.round()
+	# The world view keeps its camera inside the arena; at a close-up, centre the boss on the
+	# screen all the same (the zoom pivots on where it is drawn, not on the screen's middle).
+	var k := float(maxi(1, int(_arg("--close", "1"))))
+	if k > 1.0:
+		var c := get_viewport().get_visible_rect().size / 2.0
+		var on_screen := _cam_world.position + _cam_at
+		get_viewport().canvas_transform = Transform2D(0.0, Vector2(k, k), 0.0, (c - on_screen * k).round())
 
 
 ## Fast-forwards until `done` answers true of the Sim (or it ends), then back to 30 ticks a second.
