@@ -66,7 +66,9 @@ export interface CityHooks {
   cureCurses?(asset: string, stacks: number, key: string): Promise<string>;
   recordTithe?(asset: string, year: number, amount: number, deferred: boolean): Promise<string>;
   condemn?(asset: string): Promise<string>;
-  listItemTx?(owner: string, asset: string, character: string, price: number, listingId: string): Promise<string>;
+  listItemTx?(owner: string, asset: string, character: string, price: number, listingId: string, rail?: "shards" | "sol" | "usdc"): Promise<string>;
+  /** P7: the buyer's buy_item for a SOL or USDC listing, for the buyer's wallet to sign. */
+  buyItemTx?(buyerWallet: string, asset: string): Promise<{ transaction: string; rail: "shards" | "sol" | "usdc"; price: string; fee: string }>;
   settleSale?(asset: string, buyerWallet: string, listingId: string): Promise<string>;
   delist?(asset: string): Promise<string>;
   releaseItem?(asset: string, toWallet: string): Promise<string>;
@@ -106,7 +108,7 @@ export const defaultCityHooks: CityHooks = {
     return { living: view?.living ?? null, characters: view?.characters ?? [] };
   },
 };
-for (const name of ["deleteEssence", "cureCurses", "recordTithe", "condemn", "listItemTx", "settleSale", "delist", "releaseItem", "burnItem", "ownerBurnTx", "purseLamports", "itemState", "recordLordFirst", "writeBloodline", "liftMark", "lastGiftTx"] as const) {
+for (const name of ["deleteEssence", "cureCurses", "recordTithe", "condemn", "listItemTx", "buyItemTx", "settleSale", "delist", "releaseItem", "burnItem", "ownerBurnTx", "purseLamports", "itemState", "recordLordFirst", "writeBloodline", "liftMark", "lastGiftTx"] as const) {
   const hook = chain[name];
   if (typeof hook === "function") (defaultCityHooks as unknown as Record<string, unknown>)[name] = hook;
 }

@@ -354,7 +354,9 @@ export class Items {
         const pending = city.db.prepare("SELECT * FROM pending_burns WHERE item = ?").get(e.asset) as { character: string; why: string; amount: number; goods: string; key: string } | undefined;
         if (pending) {
           const holder = city.store.get(pending.character);
-          if (pending.amount > 0) city.ledger.write({ asset: pending.character, delta: pending.amount, name: "assay", key: pending.key, ref: e.asset });
+          // P7: an asset ever bought on the wallet rail is assayed for marked shards only (C14).
+          const marked = row.extra.railBought === true ? pending.amount : 0;
+          if (pending.amount > 0) city.ledger.write({ asset: pending.character, delta: pending.amount, name: "assay", key: pending.key, ref: e.asset, marked });
           if (holder) {
             for (const g of JSON.parse(pending.goods) as { id: string; count: number }[]) holder.pack = canonical([...holder.pack, g]);
             holder.pack = takeKey(holder.pack, e.asset) ?? holder.pack;
