@@ -19,7 +19,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "b9dc5537051320ee16c44dc075e30e038f1d791633a53855bc024c7805c6ab9d"
+const GOLDEN_HASH := "781f6eb7dac1189ada0cd78d4d0b7b23c7ab669d5c318cacbf5c16290adccf7d"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -6337,16 +6337,29 @@ func _test_grusk() -> void:
 	sim.tick += 60
 	w.fire_at = sim.tick - 10
 	hp = w.hp
+	sim.events.clear()
 	Warden._rimeblood(sim, w)
 	_eq(w.hp, hp, "fire in the last 150 ticks: Thawing")
+	_eq(_of(sim.events, "boss_state").map(func(e: Dictionary) -> Array: return [String(e["state"]), int(e["ticks"]), int(e["monster"])]),
+			[["thawing", 140, w.id]], "boss_state thawing, with the fire's 140 ticks left")
+	sim.events.clear()
+	Warden._rimeblood(sim, w)
+	_eq(_of(sim.events, "boss_state").size(), 0, "told once, not every tick")
 	w.fire_at = -100000
+	sim.events.clear()
+	Warden._rimeblood(sim, w)
+	_eq(_of(sim.events, "boss_state").map(func(e: Dictionary) -> String: return String(e["state"])), ["cold"], "the fire spent: boss_state cold")
+	hp = w.hp
 	var z: Brazier = sim.braziers[0]
 	z.light(1800)
 	w.x = z.x()
 	w.y = z.y()
 	sim.tick += 60
+	sim.events.clear()
 	Warden._rimeblood(sim, w)
 	_eq(w.hp, hp, "beside a burning brazier: Thawing")
+	_eq(_of(sim.events, "boss_state").map(func(e: Dictionary) -> Array: return [String(e["state"]), int(e["ticks"])]), [["thawing", 0]],
+			"thawing by a brazier: 0 ticks, while it burns")
 	z.state = Brazier.UNLIT
 	w.hp = w.max_hp - 5
 	sim.tick += 60
