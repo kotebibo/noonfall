@@ -31,12 +31,13 @@ import numpy as np
 
 import pixel
 import style
-from layers import ANIMS, CLASSES, LAYERS, PIVOT, A_CLOTH, A_HAIR, A_PLAIN, A_SKIN, UNWORN, WORN
+from layers import ANIMS, CLASSES, LAYERS, PIVOT, A_CLOTH, A_HAIR, A_PLAIN, A_SKIN, A_SLEEVE, UNWORN, WORN
 
 F = 32
 FPS = {"idle": 3, "walk": 8, "attack": 12, "heavy": 10, "roll": 12, "cast": 8, "death": 8}
 LOOP = {"idle": True, "walk": True, "attack": False, "heavy": False, "roll": False, "cast": False, "death": False}
 HUMAN = style.RACE_SKIN["human"]
+BARE_ARMS = {"barbarian"}          # their cloth sleeves are bare skin (the sleeve key, layers.A_SLEEVE)
 
 # Portrait backdrops by class: a stone arch lit from the top-left, in the class's colour family.
 BACKDROP = {
@@ -105,9 +106,20 @@ def compose_cell(body: np.ndarray, head: np.ndarray, gear: np.ndarray, view: str
     order = [back, held, body, worn, front, head] if view == "up" else [back, body, worn, front, head, held]
     out = pixel.canvas(F, F)
     for layer in order:
-        style.stamp(out, swap_skin(layer, race))
+        style.stamp(out, swap_skin(sleeves(layer, race), race))
     a = out[..., 3]
     a[(a > 0) & (a != A_HAIR) & (a != A_CLOTH)] = A_PLAIN
+    return out
+
+
+def sleeves(layer: np.ndarray, race: str) -> np.ndarray:
+    """Cloth sleeves (painted Leather and Tan, the skin key's shadow and mid) become the cloth key, or the
+    skin key for a race with bare arms, which swap_skin then gives the race's ramp."""
+    m = layer[..., 3] == A_SLEEVE
+    if not m.any():
+        return layer
+    out = layer.copy()
+    out[m, 3] = A_SKIN if race in BARE_ARMS else A_CLOTH
     return out
 
 

@@ -14,7 +14,8 @@ and the outline on row 31, centred on the pixel corner x = 16: the pivot is (16,
 Layer pixels carry their role in the alpha channel (all of them look opaque):
 
     255 plain            254 hair key (look)     253 cloth key (look)    252 skin key (race)
-    gear only: 250 plain, 249 cloth, 248 skin = "worn" (drawn between the body and the head)
+    gear only: 247 sleeve (cloth, or bare skin for the Barbarian: the bake decides per race);
+    250 plain, 249 cloth, 248 skin, 246 sleeve = "worn" (drawn between the body and the head)
 
 The body and heads are painted with the Human skin ramp (Leather, Tan, Fair) as the skin key; hair is
 painted Bark and Leather and cloth Leather and Tan (look 0). The bake swaps the skin per race and keeps
@@ -57,7 +58,8 @@ NECK = {0: (16, 20), 1: (16, 20), 2: (16, 20), 3: (20, 16), 4: (16, 20)}
 PIVOT = (16, 31)
 
 A_PLAIN, A_HAIR, A_CLOTH, A_SKIN = 255, 254, 253, 252
-WORN = {255: 250, 253: 249, 252: 248}
+A_SLEEVE = 247       # a cloth sleeve: cloth for most races, bare skin for the Barbarian (the bake decides)
+WORN = {255: 250, 253: 249, 252: 248, 247: 246}
 UNWORN = {v: k for k, v in WORN.items()}
 
 
@@ -166,12 +168,12 @@ HEADS: dict[str, dict[str, tuple[int, list[str]]]] = {
     # that widens the silhouette past the arms and covers the back.
     "barbarian": {
         "down": (5, [
+            "..........H.........",
             ".........HH.........",
-            "........HHHh........",
+            "........HHh.........",
             ".........HHh........",
-            "........HHHh........",
-            ".....333HHHh221.....",
-            "...h3333HHHh2221h...",
+            "....3333HHh22221....",
+            "...h3333HHh22221h...",
             "...h333333333221h...",
             "...3rrr#rrrr#rrr1...",
             "...23333333333221...",
@@ -187,9 +189,9 @@ HEADS: dict[str, dict[str, tuple[int, list[str]]]] = {
             ".c.cc..........cc.c.",
         ]),
         "side": (5, [
-            ".......HHHh.........",
-            ".....HHHHHHh........",
-            "....HHHHHHHHh.......",
+            "....................",
+            ".....H..H..H........",
+            "....HH.HH.HHh.......",
             "...hHHHHHHHHHh......",
             "...3333333333333....",
             "...23333333333333...",
@@ -208,11 +210,11 @@ HEADS: dict[str, dict[str, tuple[int, list[str]]]] = {
             ".c.c................",
         ]),
         "up": (5, [
+            "..........H.........",
             ".........HH.........",
-            "........HHHh........",
+            "........HHh.........",
             ".........HHh........",
-            "........HHHh........",
-            ".....333HHhh221.....",
+            "....3333HHhh2221....",
             "....3333HHhh2221....",
             "....3333HHhh2221....",
             "...33333HHhh22221...",
@@ -627,7 +629,7 @@ MATS: dict[str, Mat] = {
     "L": Mat((BARK, LEATHER), 1, A_PLAIN, 2),           # belt
     "Y": Mat((STEEL, IRON), 1, A_PLAIN, 3),             # buckle
     # arms
-    "c": Mat((LEATHER, TAN), 1, A_CLOTH, 2),            # cloth sleeve
+    "c": Mat((LEATHER, TAN), 1, A_SLEEVE, 2),           # cloth sleeve (bare arm for the Barbarian)
     "a": Mat((SLATE, STEEL, IRON), 1, A_PLAIN, 2),      # mail sleeve
     "x": Mat((BARK, LEATHER), 0, A_PLAIN, 2),           # leather bracer
     "s": Mat((LEATHER, TAN, FAIR), 1, A_SKIN, 3),       # hand
@@ -3321,8 +3323,9 @@ def build() -> None:
     manifest = {
         "frame": [F, F],
         "pivot": list(PIVOT),
-        "alpha": {"plain": A_PLAIN, "hair": A_HAIR, "cloth": A_CLOTH, "skin": A_SKIN,
-                  "worn_plain": WORN[A_PLAIN], "worn_cloth": WORN[A_CLOTH], "worn_skin": WORN[A_SKIN]},
+        "alpha": {"plain": A_PLAIN, "hair": A_HAIR, "cloth": A_CLOTH, "skin": A_SKIN, "sleeve": A_SLEEVE,
+                  "worn_plain": WORN[A_PLAIN], "worn_cloth": WORN[A_CLOTH], "worn_skin": WORN[A_SKIN],
+                  "worn_sleeve": WORN[A_SLEEVE]},
         "skin_key": [list(LEATHER[:3]), list(TAN[:3]), list(FAIR[:3])],
         "draw_order": {"down": ["race_back", "body", "worn", "race_front", "head", "held"],
                        "side": ["race_back", "body", "worn", "race_front", "head", "held"],
