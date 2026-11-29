@@ -6,14 +6,21 @@ extends CanvasLayer
 ## game's music is muted (the trailer runs one bed under every shot) and its sound is kept.
 ## Presentation only: runs are ordinary Sims stepped by a driver; the director never writes to one.
 ##
-##   godot --path game --resolution 1920x1080 --write-movie take.png --fixed-fps 30 -- --mock --demo city
+##   godot --path game --resolution 640x360 --write-movie take.png --fixed-fps 30 -- --mock --demo city
+##   (one game pixel per movie pixel; the clips are scaled 3x with nearest neighbour afterwards)
 ##
-## Takes: title, noonfall, roll, epitaph, city, monsters, bosses, floor1, rift, hoarfang, floor2.
-## Options: --seed <n> (a run's seed), --boss-group wardens|lords|all, --zoom <n> (the showcases'
-## pixel scale), --ff <ticks> (a run fast-forwarded before it is shown), --offset <Bell ticks>.
+## Takes: title, roll, epitaph, city (screens, a cursor); floor1, noonfall, rift, hoarfang, floor2
+## (runs, pilots); monsters, bosses (showcases); wait (main's own command line sets the scene).
+## Several takes run in turn, comma-separated, each with its own options after @:
+##   --demo title,roll,floor1@seed=9@live=30,bosses@boss-group=lords
+## Options: seed (a run's seed), live (seconds shown), ff (ticks fast-forwarded first, cut from the
+## clip), offset (Bell ticks after the ring), left (noonfall: ticks before the floor closes), rift
+## (hoarfang: the sealed rift whose arena is staged), veteran (Baselines with their essences), zone
+## (the floor's entry zone), boss-group (wardens, lords, all, boss:<id>), deaths (bosses shown
+## falling), class and name (roll), family and per (monsters), hints (keep the first-time hints).
 ## Each beat prints "DEMO MARK <frame> <name>" (frames drawn, as the movie counts them) for cutting.
 
-const ARROW := [
+const ARROW: Array[String] = [
 	"X..........",
 	"XX.........",
 	"XOX........",
