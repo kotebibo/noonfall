@@ -13,7 +13,7 @@ signal view_standings(pool_id: String)
 const BandCheckClass := preload("res://scenes/pool/band_check.gd")
 
 const PANEL_WIDTH: int = 608         # fits inside a 640x360 viewport with margins
-const ROW_HEIGHT: int = 96
+const ROW_HEIGHT: float = 34.0     # a city row: the title, its line and a hint
 
 @export var entry_pool_id: String = ""
 @export var room_code: String = ""
@@ -163,7 +163,7 @@ func _status_line() -> String:
 
 func _pool_card(pool: Dictionary) -> Control:
 	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(PANEL_WIDTH, ROW_HEIGHT)
+	card.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.size_flags_horizontal = SIZE_EXPAND_FILL
 	card.add_child(row)
@@ -202,7 +202,8 @@ func _pool_card(pool: Dictionary) -> Control:
 
 	var stake_button: Button = Button.new()
 	stake_button.text = "Stake"
-	stake_button.custom_minimum_size = Vector2(96, 0)
+	stake_button.custom_minimum_size = Vector2(72, 0)
+	stake_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var pool_id: String = str(pool.get("id", ""))
 	var busy: bool = not _staking_pool_id.is_empty()
 	stake_button.disabled = not refusal.is_empty() or busy or pool_id.is_empty()
@@ -212,6 +213,7 @@ func _pool_card(pool: Dictionary) -> Control:
 	row.add_child(stake_button)
 	var standings: Button = Button.new()
 	standings.text = "Standings"
+	standings.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	standings.pressed.connect(func() -> void: view_standings.emit(pool_id))
 	row.add_child(standings)
 	return card
