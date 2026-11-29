@@ -1148,6 +1148,19 @@ func _show_death(sim: Sim, e: Dictionary) -> void:
 	var watch := UiKit.hud_label("WATCHING THE PARTY", UiKit.STEEL)
 	watch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_death.add_child(watch)
+	if again and practice and not online and not mock_write:
+		# An offline practice run writes nothing: the fallen need not watch to the end.
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 6)
+		_death.add_child(row)
+		for pair: Array in [["Play again", "again"], ["Menu", "menu"]]:
+			var target := String(pair[1])
+			var b := Button.new()
+			b.text = String(pair[0])
+			b.focus_mode = Control.FOCUS_NONE
+			b.pressed.connect(func() -> void: after_run_closed.emit(target))
+			row.add_child(b)
 	var tw := _death.create_tween()
 	tw.tween_interval(5.0)
 	tw.tween_property(_death, "position:y", 60.0, 0.6)

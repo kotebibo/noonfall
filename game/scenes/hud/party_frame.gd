@@ -37,12 +37,23 @@ func _ready() -> void:
 func setup(d: Delver, local: bool) -> void:
 	slot = d.slot
 	is_local = local
-	_name = fit(d.name.to_upper() if not d.name.is_empty() else "SLOT %d" % (d.slot + 1), W - 34)
+	_name = fit(shown_name(d, local).to_upper(), W - 34)
 	_sub = "LV %d %s" % [d.level, String(Content.class_def(d.class_id).get("name", d.class_id)).to_upper()]
 	var look := int(d.sheet.get("look", 0))
 	_face = UiKit.face(d.race_id, d.class_id, look)
 	_class_icon = UiKit.tex("icons/" + d.class_id)
 	queue_redraw()
+
+
+## The judges' build names a Baseline party's delvers as people, not sheets ("You", "Isolde");
+## elsewhere the sheet's own name.
+const SHOWCASE_NAMES := {"vanguard": "Brannoc", "striker": "Isolde", "ranger": "Wren", "mender": "Maud", "caster": "Orrin"}
+
+
+static func shown_name(d: Delver, local: bool) -> String:
+	if Characters.showcase and d.name.ends_with("Baseline"):
+		return "You" if local else String(SHOWCASE_NAMES.get(d.class_id, d.class_id.capitalize()))
+	return d.name if not d.name.is_empty() else "Slot %d" % (d.slot + 1)
 
 
 ## The text cut to fit `width` in the small font, ending in ".." when cut ("VANGUARD BASEL..").
