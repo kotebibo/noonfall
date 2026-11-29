@@ -173,7 +173,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and _after == null:
 		get_viewport().set_input_as_handled()
-		OptionsPanel.open(_root)
+		var panel := OptionsPanel.open(_root)
+		if again and practice and not online and not mock_write:
+			# An offline practice run writes nothing: it can be left at any moment.
+			panel.add_leave("Leave the run", func() -> void: after_run_closed.emit("menu"))
 	elif event.is_action_pressed("map") and not event.is_echo() and _minimap != null and _minimap.visible and _after == null:
 		# M: the whole map of the rooms seen this Bell, across the middle; M again closes it.
 		get_viewport().set_input_as_handled()
