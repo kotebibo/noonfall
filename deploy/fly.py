@@ -22,7 +22,8 @@ def main():
         subprocess.run(["git", "archive", "--format=zip", "-o", archive, revision,
                         "Dockerfile", "fly.toml", "deploy", "game", "server/src",
                         "server/package.json", "package.json", "pnpm-lock.yaml",
-                        "pnpm-workspace.yaml", "tools/build-web.sh", "tools/gzip_web.py"],
+                        "pnpm-workspace.yaml", "tools/build-web.sh", "tools/gzip_web.py",
+                        "tools/art/web_packs.py"],
                        cwd=root, check=True)
         with ZipFile(archive) as source:
             source.extractall(context)
