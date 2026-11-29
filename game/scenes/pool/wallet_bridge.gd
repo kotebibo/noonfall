@@ -188,8 +188,8 @@ const SOURCE: String = r"""// Wallet bridge for the web build (contract C10, cha
     });
   }
 
-  // A signed guest transaction goes to the server's relay (`POST /api/guest/tx`, proposed to net in
-  // T-191) when the server has one: it sends to the server's own cluster (devnet, or the in-memory
+  // A signed guest transaction goes to the server's relay (`POST /api/guest/tx`, net
+  // T-192) when the server has one: it sends to the server's own cluster (devnet, or the in-memory
   // program of local play) and answers with the signature once confirmed. A server without the
   // route answers 404 and the bridge sends to devnet itself, as before.
   function sendViaServer(serialized) {
