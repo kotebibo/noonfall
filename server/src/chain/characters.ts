@@ -26,6 +26,7 @@ import {
   openBloodlineIx,
   setHeartIx,
   writeBloodlineIx,
+  lastGiftIx,
   nameHeirIx,
   postClearIx,
   recommitCharacterIx,
@@ -66,6 +67,8 @@ import {
   type Decoded,
   type ProgramFeatures,
   bloodlineAddress,
+  GIFT_SIZE,
+  COLOURS,
 } from "./layout.ts";
 import { buildDescentRecord, buildM3Items, type M3ItemPlan, type DelverResult } from "./records.ts";
 import { characterView, decodeCharacter, decodeWalletRecord, nameOf, sheetOf, stateName, type CharacterAccount } from "./sheet.ts";
@@ -324,6 +327,7 @@ export class CharacterService {
       const bl = await this.bloodline(asset);
       const blood = this.#bloodOf(account, bl);
       view.blood = blood || bl ? { ...(blood ?? {}), ...(bl ? { rawTicks: Number(bl.raw_ticks), beastBells: Number(bl.beast_bells) } : {}) } : null;
+      view.gift = await this.bornGift(asset);
     }
     if (!m3) return view;
     const links = await this.adapter.programAccounts(74, [
@@ -395,6 +399,58 @@ export class CharacterService {
     return { transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") };
   }
 
+  /** The Gift accounts whose field at `offset` is `key` (wallet at 41, child at 82). */
+  async #gifts(offset: number, k: PublicKey): Promise<Decoded[]> {
+    if (!(await this.features()).bloodlines) return [];
+    const found = await this.adapter.programAccounts(GIFT_SIZE, [{ offset: 0, bytes: accountDiscriminator("Gift") }, { offset, bytes: k.toBuffer() }]);
+    return found.map(({ data }) => decodeAccount("Gift", data));
+  }
+
+  #giftEssence(g: Decoded): { id: string; colour: string } {
+    const e = g.essence as Buffer;
+    const number = e.readUInt16LE(0);
+    return { id: this.cat.essences.get(number)?.id ?? `#${number}`, colour: COLOURS[e[4]] ?? "empty" };
+  }
+
+  /** C5 M4: the unclaimed Gift waiting for the wallet's next roll, or null. */
+  async waitingGift(walletText: string): Promise<{ giver: string; id: string; colour: string; index: number } | null> {
+    const wallet = key(walletText, "the wallet");
+    const data = await this.adapter.getAccount(walletRecordAddress(this.programId, wallet));
+    const next = data ? decodeWalletRecord(data).characters : 0;
+    const g = (await this.#gifts(41, wallet)).find((x) => (x.child as PublicKey).equals(PublicKey.default) && Number(x.next_index) === next);
+    return g ? { giver: (g.giver as PublicKey).toBase58(), ...this.#giftEssence(g), index: Number(g.next_index) } : null;
+  }
+
+  /** C5 M4: the Last Gift a character was born holding, or null. */
+  async bornGift(asset: PublicKey): Promise<{ giver: string; id: string; colour: string } | null> {
+    const g = (await this.#gifts(82, asset))[0];
+    return g ? { giver: (g.giver as PublicKey).toBase58(), ...this.#giftEssence(g) } : null;
+  }
+
+  /**
+   * The Last Gift desk's transaction (C20, C15 M4): last_gift for the owner to sign, the authority's
+   * signature added only after its own checks. The desk (T-128) has already taken the typed name
+   * and the second confirmation; here an essence that itself arrived by a Last Gift is refused.
+   */
+  async lastGiftTx(ownerText: string, assetText: string, slot: number): Promise<string> {
+    await this.#requireBloodlines();
+    if (!Number.isInteger(slot) || slot < 0 || slot > 10) throw new ChainRefusal(400, "slot is 0 to 10");
+    const owner = key(ownerText, "the owner");
+    const asset = key(assetText, "the asset");
+    const account = await this.mustAccount(asset);
+    if (!account.owner.equals(owner)) throw new ChainRefusal(403, "this wallet does not own that character");
+    if (account.state === STATE.descent) throw new ChainRefusal(409, "this character is in a descent");
+    if (account.state !== STATE.alive) throw new ChainRefusal(409, "only a living character gives its Last Gift");
+    const born = await this.bornGift(asset);
+    const held = account.essences[slot];
+    if (born && slot === 0 && held && this.cat.essences.get(held.id)?.id === born.id) {
+      throw new ChainRefusal(409, "an essence that arrived by a Last Gift is not given again");
+    }
+    const tx = new Transaction({ feePayer: owner, recentBlockhash: await this.adapter.recentBlockhash() }).add(lastGiftIx(this.programId, owner, this.adapter.authority, asset, slot));
+    this.adapter.cosign(tx);
+    return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
+  }
+
   /** The race halls' write_bloodline (C20, C15 M4), after the ledger's debit; idempotent by its key. */
   writeBloodline(assetText: string, op: number, arg: number, operationKey: string): Promise<string> {
     if (!Number.isInteger(op) || op < 1 || op > 4 || !Number.isInteger(arg) || arg < 0 || arg > 255) return Promise.reject(new ChainRefusal(400, "op is 1 to 4 and arg a u8"));
@@ -447,7 +503,9 @@ export class CharacterService {
       return left < right ? -1 : left > right ? 1 : 0;
     });
     const parent = eligible[0]?.asset;
-    const { ix, asset } = rollCharacterIx(this.programId, wallet, record?.characters ?? 0, features, parent);
+    // C20: a waiting wallet's every roll is built with its gift, or the gift is lost for ever.
+    const gift = features.bloodlines ? await this.waitingGift(wallet.toBase58()) : null;
+    const { ix, asset } = rollCharacterIx(this.programId, wallet, record?.characters ?? 0, features, parent, gift ? new PublicKey(gift.giver) : undefined);
     return { transaction: await this.#unsigned(wallet, ix), asset: asset.toBase58() };
   }
 
