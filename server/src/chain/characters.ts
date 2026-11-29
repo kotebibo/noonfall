@@ -6,10 +6,9 @@
 // and against the fake chain of the tests.
 
 import { createHash } from "node:crypto";
-import { PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
+import { PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import type { Sheet } from "../net/sheets.ts";
 import { activeRegistry, loadoutOf } from "../city/city.ts";
-import { cityHooks } from "../city/hooks.ts";
 import { itemRef, registryKind } from "../city/items.ts";
 import type { Registry } from "../city/registry.ts";
 import { ChainTxError, isProgramError, type ChainAdapter } from "./adapter.ts";
@@ -316,6 +315,17 @@ export class CharacterService {
     };
   }
 
+  async purseLamports(walletText: string): Promise<number> {
+    const wallet = key(walletText, "the wallet");
+    return this.#purseAmount(await this.adapter.balance(purseAddress(this.programId, wallet)));
+  }
+
+  #purseAmount(lamports: bigint): number {
+    const amount = Number(lamports);
+    if (!Number.isSafeInteger(amount)) throw new ChainRefusal(503, "the purse balance cannot be represented exactly");
+    return amount;
+  }
+
   /** `GET /api/characters/:asset`. */
   async view(assetText: string): Promise<Decoded> {
     const asset = key(assetText, "the asset");
@@ -470,6 +480,20 @@ export class CharacterService {
   async #unsigned(feePayer: PublicKey, ix: TransactionInstruction): Promise<string> {
     const tx = new Transaction({ feePayer, recentBlockhash: await this.adapter.recentBlockhash() }).add(ix);
     return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
+  }
+
+  /** C5 purse funding, signed and submitted by the wallet. */
+  async fundPurseTransaction(walletText: string, lamports: unknown): Promise<{ transaction: string }> {
+    const wallet = key(walletText, "the wallet");
+    if (typeof lamports !== "number" || !Number.isSafeInteger(lamports) || lamports <= 0) {
+      throw new ChainRefusal(400, "lamports must be a positive safe integer");
+    }
+    const ix = SystemProgram.transfer({
+      fromPubkey: wallet,
+      toPubkey: purseAddress(this.programId, wallet),
+      lamports: BigInt(lamports),
+    });
+    return { transaction: await this.#unsigned(wallet, ix) };
   }
 
   /** `POST /api/characters/roll`: the roll for the wallet to sign, and the asset it will create. */
@@ -991,10 +1015,7 @@ export class CharacterService {
               if (address && await this.adapter.balance(address) > 0n) registry.update(row.key, { state: "free" }, "minted", run.runId);
             }
           }
-          const purseHook = cityHooks().purseLamports;
-          const balance = purseHook
-            ? BigInt(await purseHook(account.owner.toBase58()))
-            : await this.adapter.balance(purseAddress(this.programId, account.owner));
+          const balance = await this.adapter.balance(purseAddress(this.programId, account.owner));
           const sheetItems = Array.isArray(run.sheets?.[player.slot]?.items)
             ? run.sheets![player.slot].items as { asset?: string }[] : [];
           const carriedDecisions = ((run.actions?.[player.character] ?? []) as Decoded[])

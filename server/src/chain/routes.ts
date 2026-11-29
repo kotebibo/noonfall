@@ -214,8 +214,17 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
     const wallet = parseKey(id)!;
     const purse = purseAddress(service.programId, wallet);
     const lamports = await service.adapter.balance(purse).catch(() => 0n);
+    // C16 checks the maximum item budget before each mint, then spends the relic's actual cost.
+    const budget = BigInt(MINT_NEEDS);
+    const relicCost = 6_406_800n;
+    const mints = lamports < budget ? 0 : Number(1n + (lamports - budget) / relicCost);
     const gift = (await service.features()).bloodlines ? { gift: await service.waitingGift(wallet.toBase58()) } : {};
-    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints: Number(lamports / BigInt(MINT_NEEDS)) }, ...gift });
+    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints }, ...gift });
+  }
+
+  if (resource === "wallets" && parts.length === 4 && action === "purse" && method === "POST") {
+    const body = await readJson(req);
+    return sendJson(res, 200, await ctx.service().fundPurseTransaction(id, body.lamports));
   }
 
   if (resource !== "characters" || extra !== undefined) return false;
