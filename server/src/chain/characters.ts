@@ -241,6 +241,7 @@ export class CharacterService {
     this.#features ??= {
       ...featuresOfConfig(data, process.env.NOONFALL_CORE_ASSET === "1"),
       m3: process.env.NOONFALL_M3 === "1",
+      walletRail: process.env.NOONFALL_WALLET_RAIL === "1",   // P7, chain T-172
     };
     return decodeAccount("Config", data);
   }

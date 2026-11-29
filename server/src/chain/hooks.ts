@@ -12,6 +12,8 @@
 //   onRunVoid(run)                          abandon_descent for every locked character
 //   commitBell(bellId, commitment)          commit_bell before the Bell rings (C6 M2, T-067)
 //   revealBell(bellId, seed)                reveal_bell from the ring of the next Bell (T-067)
+//   buyItemTx(buyer, asset)                 buy_item for a SOL or USDC listing, the buyer signs (P7)
+//   reapSeasonBells()                       close_bell for every reapable Bell at a season's end (P7)
 //
 // The chain is reached through a ChainAdapter (adapter.ts). In production it is built from the
 // environment (env.ts); with no NOONFALL_RPC_URL every chain call refuses with 503 and the
@@ -20,7 +22,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Sheet } from "../net/sheets.ts";
 import { Web3Adapter, type ChainAdapter } from "./adapter.ts";
-import { BellService } from "./bells.ts";
+import { BellService, reapBells, type ReapResult } from "./bells.ts";
+import type { RailName } from "./layout.ts";
 import { ChainRefusal, CharacterService, type CharacterServiceOptions, type DescentLock, type RunForChain, type VoidRunForChain } from "./characters.ts";
 import { MarketService } from "./market.ts";
 import { chainEnv } from "./env.ts";
@@ -205,9 +208,18 @@ export async function condemn(asset: string): Promise<string> {
 // A configured server starts its reveal sweep with the process.
 if (process.env.NOONFALL_RPC_URL) boot();
 
-export async function listItemTx(owner: string, asset: string, character: string, price: number, listingId: string): Promise<string> {
+export async function listItemTx(owner: string, asset: string, character: string, price: number, listingId: string, rail: RailName = "shards"): Promise<string> {
   chain();
-  return marketService!.listItemTx(owner, asset, character, price, listingId);
+  return marketService!.listItemTx(owner, asset, character, price, listingId, rail);
+}
+/** P7: the buyer's buy_item for a SOL or USDC listing, for the buyer's wallet to sign. */
+export async function buyItemTx(buyerWallet: string, asset: string): Promise<{ transaction: string; rail: RailName; price: string; fee: string }> {
+  chain();
+  return marketService!.buyItemTx(buyerWallet, asset);
+}
+/** P7: the season's Bell reaping, close_bell for every reapable Bell (idempotent). */
+export async function reapSeasonBells(): Promise<ReapResult> {
+  return reapBells(bells(), await chain().features());
 }
 export async function settleSale(asset: string, buyerWallet: string, listingId: string): Promise<string> {
   chain();

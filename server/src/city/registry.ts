@@ -147,6 +147,14 @@ export class Registry {
     return this.get(key)!;
   }
 
+  /** Merges fields into a row's `extra` (P7's railBought). */
+  markExtra(key: string, patch: Record<string, unknown>): RegistryRow {
+    const row = this.get(key);
+    if (!row) throw new Error(`no registry row ${key}`);
+    this.#db.prepare("UPDATE registry SET extra = ?, updated = ? WHERE key = ?").run(JSON.stringify({ ...row.extra, ...patch }), this.#now(), key);
+    return this.get(key)!;
+  }
+
   /** A new find's provisional key replaced by its asset address once the chain names it (ItemMinted, ItemOwed). */
   rekey(from: string, to: string): void {
     if (this.get(to)) return;

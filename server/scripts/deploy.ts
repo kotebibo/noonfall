@@ -15,6 +15,11 @@
 //                          once, signed by the authority (--keypair)
 //   --program <path>       the built program (default target/deploy/noonfall.so; build with `anchor build`)
 //   --program-keypair <p>  the program's address keypair (default target/deploy/noonfall-keypair.json)
+//   --usdc-mint-keypair <p> the wallet rail (P7): create the devnet or local USDC test mint at this
+//                          keypair's address (made with solana-keygen new; reused if it exists),
+//                          6 decimals, mint authority the deployer. The program takes the mint at
+//                          build time: run once with --skip-deploy, build with NOONFALL_USDC_MINT,
+//                          then deploy; the server runs with NOONFALL_WALLET_RAIL=1 and the same mint
 //   --skip-deploy          only create the Config of a program already deployed
 //   --yes-devnet           required to touch devnet, so nobody spends devnet SOL by accident
 //
@@ -35,6 +40,7 @@ import { initializeIx, setMaxClassIx } from "../src/chain/instructions.ts";
 import { IDL_FEATURES, MAX_CLASS, MIN_MAX_CLASS, configAddress, decodeAccount, featuresOfConfig } from "../src/chain/layout.ts";
 
 import { ensureItemCollection } from "./item-collection.ts";
+import { ensureUsdcTestMint } from "./usdc-mint.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 
@@ -54,6 +60,7 @@ const { values } = parseArgs({
     program: { type: "string", default: join(ROOT, "target", "deploy", "noonfall.so") },
     "program-keypair": { type: "string", default: join(ROOT, "target", "deploy", "noonfall-keypair.json") },
     "skip-deploy": { type: "boolean", default: false },
+    "usdc-mint-keypair": { type: "string" },
     "yes-devnet": { type: "boolean", default: false },
   },
 });
@@ -79,6 +86,19 @@ const balance = await connection.getBalance(deployer.publicKey);
 console.log(`cluster   ${cluster} (${url})`);
 console.log(`deployer  ${deployer.publicKey.toBase58()}  ${(balance / LAMPORTS_PER_SOL).toFixed(4)} SOL`);
 console.log(`program   ${programId.toBase58()}`);
+
+let usdcMint: PublicKey | undefined;
+if (values["usdc-mint-keypair"]) {
+  const mintKeypair = readKeypair(readFileSync(values["usdc-mint-keypair"], "utf8"));
+  const made = await ensureUsdcTestMint(
+    deployer.publicKey, mintKeypair,
+    (size) => connection.getMinimumBalanceForRentExemption(size),
+    async (address) => !!(await connection.getAccountInfo(address, "confirmed")),
+    (ixs, signers) => sendAndConfirmTransaction(connection, new Transaction().add(...ixs), [deployer, ...signers], { commitment: "confirmed" }),
+  );
+  usdcMint = made.mint;
+  console.log(`usdc      test mint ${made.mint.toBase58()} ${made.signature ? `created in ${made.signature}` : "exists"}; build and run with NOONFALL_USDC_MINT=${made.mint.toBase58()}`);
+}
 
 if (!values["skip-deploy"]) {
   if (!existsSync(values.program!)) fail(`${values.program} does not exist: build it with \`anchor build\` first`);
@@ -127,4 +147,4 @@ if (values["max-class"]) {
 }
 
 console.log("\nRun the server against it:");
-console.log(`  NOONFALL_RPC_URL=${url} NOONFALL_PROGRAM_ID=${programId.toBase58()} NOONFALL_AUTHORITY_KEYPAIR=<the authority's keypair file> pnpm server`);
+console.log(`  NOONFALL_RPC_URL=${url} NOONFALL_PROGRAM_ID=${programId.toBase58()} NOONFALL_AUTHORITY_KEYPAIR=<the authority's keypair file>${usdcMint ? ` NOONFALL_WALLET_RAIL=1 NOONFALL_USDC_MINT=${usdcMint.toBase58()}` : ""} pnpm server`);

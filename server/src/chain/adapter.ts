@@ -70,6 +70,8 @@ export interface ChainAdapter {
   readonly authority: PublicKey;
   /** "devnet", "localnet", "fake", ... for logs and the guest-fund guard. */
   readonly cluster: string;
+  /** The USDC mint of the wallet rail (P7): NOONFALL_USDC_MINT on a cluster; absent when unset. */
+  readonly usdcMint?: PublicKey;
   getAccount(address: PublicKey): Promise<Buffer | null>;
   coreAsset(address: PublicKey): Promise<{ owner: PublicKey; frozen: boolean } | null> | { owner: PublicKey; frozen: boolean } | null;
   getAccounts(addresses: PublicKey[]): Promise<(Buffer | null)[]>;
@@ -115,7 +117,11 @@ export class Web3Adapter implements ChainAdapter {
     this.programId = options.programId;
     this.#authority = options.authority;
     this.cluster = options.cluster ?? clusterOf(options.rpcUrl);
+    const mint = process.env.NOONFALL_USDC_MINT;
+    this.usdcMint = mint ? new PublicKey(mint) : undefined;
   }
+
+  readonly usdcMint?: PublicKey;
 
   get authority(): PublicKey {
     return this.#authority.publicKey;
