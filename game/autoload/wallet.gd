@@ -190,6 +190,58 @@ func choose_class(asset: String, class_id: String, name: String, look: int) -> b
 	return true
 
 
+# ---------------------------------------------------------------- C10 M4: bloodlines and the Last Gift
+
+## Opens the character's Bloodline account (C20 open_bloodline, C5 M4 POST bloodline), paid and
+## signed by the owner. False when the route answers no transaction or the wallet does not sign.
+func open_bloodline(asset: String) -> bool:
+	return await _sign_built("/api/characters/%s/bloodline" % asset, {}, asset)
+
+
+## Sets a Dragonkin's heart reserve, "body", "mind" or "spirit" (C20 set_heart, C5 M4 POST heart):
+## free, the owner's own choice, locked at the next gate.
+func set_heart(asset: String, heart_set: String) -> bool:
+	if not heart_set in ["body", "mind", "spirit"]:
+		return false
+	return await _sign_built("/api/characters/%s/heart" % asset, {"set": heart_set}, asset)
+
+
+## The Barbarian's Last Gift (C20 last_gift, C15 M4 POST race/gift): the essence in `slot` passes to
+## this wallet's next character; `typed_name` is the character's own name as typed. The server's
+## desk builds the transaction, the authority's signature already on it; the owner signs and pays.
+func last_gift(asset: String, slot: int, typed_name: String) -> bool:
+	return await _sign_built("/api/characters/%s/race/gift" % asset,
+			{"slot": slot, "name": typed_name, "again": true, "request": _uuid4()}, asset)
+
+
+## POSTs a route that answers {"transaction"}, with this session, and signs and sends it.
+func _sign_built(path: String, body: Dictionary, asset: String) -> bool:
+	if public_key.is_empty() or asset.is_empty():
+		return false
+	var api: Node = get_node_or_null("/root/Api")
+	if api == null:
+		return false
+	var res: Dictionary = await api.post_json(path, body)
+	if not bool(res.get("ok", false)) or typeof(res.get("data")) != TYPE_DICTIONARY:
+		return false
+	var tx: String = String((res["data"] as Dictionary).get("transaction", ""))
+	if tx.is_empty():
+		return false
+	var signature: String = await sign_and_send(tx)
+	if signature.is_empty():
+		return false
+	character_changed.emit(asset)
+	return true
+
+
+static func _uuid4() -> String:
+	var bytes := Crypto.new().generate_random_bytes(16)
+	bytes[6] = (bytes[6] & 0x0f) | 0x40
+	bytes[8] = (bytes[8] & 0x3f) | 0x80
+	var h := bytes.hex_encode()
+	return "%s-%s-%s-%s-%s" % [h.substr(0, 8), h.substr(8, 4), h.substr(12, 4), h.substr(16, 4), h.substr(20, 12)]
+
+
 func train(asset: String, spend: Dictionary) -> bool:
 	if public_key.is_empty() or asset.is_empty() or spend.is_empty():
 		return false
