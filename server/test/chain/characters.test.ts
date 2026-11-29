@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
-import { Keypair, PublicKey } from "@solana/web3.js";
+import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { canonicalJson } from "../../src/net/nfl.ts";
 import { sheetHash } from "../../src/net/sheets.ts";
 import { catalogue } from "../../src/chain/catalogue.ts";
@@ -544,6 +544,34 @@ test("the guest purse funds a devnet guest once", async () => {
     assert.equal((await call("POST", "/api/guest/fund", { wallet: "nope" })).status, 400);
   });
 });
+
+test("the guest relay sends a guest-signed roll to the server's cluster, and nothing else (T-192)", async () => {
+  const w = world();
+  const guest = Keypair.generate();
+  await withServer(async (call) => {
+    assert.equal((await call("POST", "/api/guest/fund", { wallet: guest.publicKey.toBase58() })).status, 200);
+    const { transaction, asset } = await w.svc.rollTransaction(guest.publicKey.toBase58());
+    const tx = Transaction.from(Buffer.from(transaction, "base64"));
+    tx.partialSign(guest);
+    const sent = await call("POST", "/api/guest/tx", { transaction: tx.serialize().toString("base64") });
+    assert.equal(sent.status, 200);
+    assert.equal(typeof sent.body.signature, "string");
+    assert.equal((await w.svc.view(asset)).state, "rolled");
+    // A transfer the guest signed is not the program's: refused, and nothing is sent.
+    const before = w.fake.history.length;
+    const other = new Transaction({ feePayer: guest.publicKey, recentBlockhash: await w.fake.recentBlockhash() })
+      .add(SystemProgram.transfer({ fromPubkey: guest.publicKey, toPubkey: Keypair.generate().publicKey, lamports: 1 }), memoInstruction());
+    other.sign(guest);
+    assert.equal((await call("POST", "/api/guest/tx", { transaction: other.serialize().toString("base64") })).status, 400);
+    assert.equal(w.fake.history.length, before);
+    assert.equal((await call("POST", "/api/guest/tx", {})).status, 400);
+  });
+});
+
+/** An instruction of a program the relay does not serve (the SPL memo program's address). */
+function memoInstruction(): TransactionInstruction {
+  return new TransactionInstruction({ programId: new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"), keys: [], data: Buffer.from("x") });
+}
 
 test("the routes the sweep and the view read are where the program puts them", async () => {
   const w = world();

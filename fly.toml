@@ -6,9 +6,17 @@ primary_region = "fra"
 [env]
   PORT = "8787"
   DATA_DIR = "/data"
-  RPC_URL = "https://api.devnet.solana.com"
-  # One persistent headless verifier per core (T-061); each is a Godot process of about 150 MB.
-  VERIFY_WORKERS = "2"
+  # The names server/src/chain/env.ts reads (RPC_URL was never read: the chain stayed off).
+  NOONFALL_RPC_URL = "https://api.devnet.solana.com"
+  # The image has no target/idl/, so the program id is given (Nutsa's devnet deploy).
+  NOONFALL_PROGRAM_ID = "7em2fD2i3AXCf7Ed3tPe4iKnNi8HvFgfKL6T4ZgyjJ46"
+  # Behind Fly's proxy: the guest purse and room limits count the client, not the proxy.
+  TRUST_PROXY = "1"
+  # Guest wallets one address may fund an hour (routes.ts, default 3): a venue's judges share one IP.
+  NOONFALL_GUEST_PER_HOUR = "30"
+  # One persistent headless verifier (T-061), a Godot process of about 150 MB; the other core
+  # keeps the relay's 30 ticks a second.
+  VERIFY_WORKERS = "1"
 
 [[mounts]]
   source = "noonfall_data"
@@ -30,5 +38,5 @@ primary_region = "fra"
     path = "/api/health"
 
 [[vm]]
-  size = "shared-cpu-2x"
-  memory = "1gb"
+  size = "performance-2x"
+  memory = "4gb"
