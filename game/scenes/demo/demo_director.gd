@@ -1018,6 +1018,8 @@ func _bosses() -> void:
 		ids.append_array(LORDS)
 	if group.begins_with("boss:"):
 		ids.assign([group.trim_prefix("boss:")])
+	if group.begins_with("pick:"):
+		ids.assign(group.trim_prefix("pick:").split("+"))
 	_make_stage("rimehollow")
 	for id in ids:
 		if _has("--fight"):
