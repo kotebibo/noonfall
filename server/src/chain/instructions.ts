@@ -14,6 +14,7 @@ import {
   itemAddress,
   itemsCollectionAddress,
   lineageAddress,
+  listingAddress,
   purseAddress,
   configAddress,
   decodeFields,
@@ -45,6 +46,17 @@ export interface InstructionDef {
 
 /** C6 M3 event payloads, following the eight-byte Anchor event discriminator. */
 export const HEIR_EVENTS: Record<string, Field[]> = {
+  ItemListed: [
+    { name: "asset", type: "pubkey" }, { name: "seller", type: "pubkey" },
+    { name: "character", type: "pubkey" }, { name: "price", type: "u64" },
+    { name: "listing_id", type: "u64" },
+  ],
+  ItemSold: [
+    { name: "asset", type: "pubkey" }, { name: "seller", type: "pubkey" },
+    { name: "buyer", type: "pubkey" }, { name: "price", type: "u64" },
+    { name: "listing_id", type: "u64" },
+  ],
+  ItemDelisted: [{ name: "asset", type: "pubkey" }, { name: "by", type: "pubkey" }],
   ItemReleased: [{ name: "asset", type: "pubkey" }, { name: "to", type: "pubkey" }],
   ItemBurnt: [{ name: "asset", type: "pubkey" }, { name: "why", type: "u8" }],
   ItemMinted: [
@@ -211,6 +223,25 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
   }
   if (f.m3 && f.coreAsset) {
     defs.push(
+      {
+        name: "list_item",
+        accounts: [acc("owner", true, true), acc("authority", false, true), acc("config"),
+          acc("character"), acc("asset", true), acc("listing", true), acc("items", true),
+          acc("core_program"), acc("system_program")],
+        args: [{ name: "price", type: "u64" }, { name: "listing_id", type: "u64" }],
+      },
+      {
+        name: "settle_sale",
+        accounts: [acc("authority", false, true), acc("config"), acc("listing", true),
+          acc("asset", true), acc("buyer"), acc("seller", true), acc("items", true), acc("core_program")],
+        args: [],
+      },
+      {
+        name: "delist",
+        accounts: [acc("signer", false, true), acc("config"), acc("listing", true),
+          acc("asset", true), acc("seller", true), acc("items", true), acc("core_program")],
+        args: [],
+      },
       { name: "release_item", accounts: [acc("authority", false, true), acc("config"), acc("asset", true), acc("to"), acc("items", true), acc("core_program")], args: [] },
       { name: "burn_item", accounts: [acc("authority", false, true), acc("owner", false, true, true), acc("config"), acc("asset", true), acc("purse", true), acc("items", true), acc("core_program")], args: [{ name: "why", type: "u8" }] },
     );
@@ -474,6 +505,31 @@ export function abandonDescentIx(programId: PublicKey, signer: PublicKey, asset:
   }, {}, features);
   for (const item of carried) ix.keys.push({ pubkey: item, isWritable: true, isSigner: false });
   return ix;
+}
+
+export function listItemIx(programId: PublicKey, owner: PublicKey, authority: PublicKey, character: PublicKey, asset: PublicKey, price: bigint, listingId: bigint): TransactionInstruction {
+  const features = { ...IDL_FEATURES, m3: true, coreAsset: true };
+  return buildInstruction(programId, instructionsFor(features).list_item, {
+    owner, authority, config: configAddress(programId), character: characterAddress(programId, character),
+    asset, listing: listingAddress(programId, asset), items: itemsCollectionAddress(programId),
+    core_program: core, system_program: system,
+  }, { price, listing_id: listingId }, features);
+}
+
+export function settleSaleIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, buyer: PublicKey, seller: PublicKey): TransactionInstruction {
+  const features = { ...IDL_FEATURES, m3: true, coreAsset: true };
+  return buildInstruction(programId, instructionsFor(features).settle_sale, {
+    authority, config: configAddress(programId), listing: listingAddress(programId, asset), asset, buyer, seller,
+    items: itemsCollectionAddress(programId), core_program: core,
+  }, {}, features);
+}
+
+export function delistIx(programId: PublicKey, signer: PublicKey, asset: PublicKey, seller: PublicKey): TransactionInstruction {
+  const features = { ...IDL_FEATURES, m3: true, coreAsset: true };
+  return buildInstruction(programId, instructionsFor(features).delist, {
+    signer, config: configAddress(programId), listing: listingAddress(programId, asset), asset, seller,
+    items: itemsCollectionAddress(programId), core_program: core,
+  }, {}, features);
 }
 
 export function releaseItemIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, to: PublicKey): TransactionInstruction {
