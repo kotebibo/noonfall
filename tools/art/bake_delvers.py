@@ -667,8 +667,21 @@ def race_sheet(baked: dict, overlays: dict | None = None) -> str:
     animation per race, and (with the overlays) gear tiers 1 to 5 on every race."""
     import sheet
 
-    s = sheet.Sheet("delver_races", width=1300)
     races = style.RACES
+    summary = sheet.Sheet("delver_races_summary", width=1300)
+    summary.title("Every race (columns) and class (rows), idle facing down, 6x")
+    for cls in CLASSES:
+        for race in races:
+            summary.add(apply_look(baked[(race, cls, "idle")][0:F, 0:F], 0), f"{race} {cls}", k=6, gap=8)
+    summary.title("The same at 1x, and filled in black at 2x (down, side, up)")
+    for cls in CLASSES:
+        summary.add(style.strip([apply_look(baked[(r, cls, "idle")][0:F, 0:F], 0) for r in races]), cls, k=1)
+    for row in range(3):
+        for cls in ("vanguard", "caster"):
+            strip_ = style.strip([silhouette(baked[(r, cls, "idle")][row * F:(row + 1) * F, 0:F]) for r in races])
+            summary.add(strip_, f"{cls} {['down', 'side', 'up'][row]}", k=2, bg=sheet.BG_SNOW, gap=8)
+    print(summary.save())
+    s = sheet.Sheet("delver_races", width=1300)
     s.title("Every race (columns) and class (rows), idle facing down, 6x")
     for cls in CLASSES:
         for race in races:
