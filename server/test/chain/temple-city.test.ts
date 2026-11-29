@@ -68,7 +68,10 @@ test("temple senders refuse a pre-M3 build", async () => {
     () => hooks.cureCurses(asset, 1, "old-cure"),
     () => hooks.recordTithe(asset, 1, 0, false),
     () => hooks.condemn(asset),
-  ]) await assert.rejects(call(), (err: { status?: number }) => err.status === 409);
+  ]) await assert.rejects(call(), (err: { status?: number }) => err.status === 503);
+  // name_heir is M3 too: a pre-M3 build answers 503 rather than a transaction the program cannot run.
+  await assert.rejects(w.svc.nameHeirTransaction(asset, owner.publicKey.toBase58(), owner.publicKey.toBase58()),
+    (err: { status?: number }) => err.status === 503);
 });
 
 test("surrender requires the owner, exact name and a living character, and returns a co-signed transaction", async () => {

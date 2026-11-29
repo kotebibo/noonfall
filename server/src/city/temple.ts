@@ -10,7 +10,7 @@
 import type { IncomingMessage } from "node:http";
 import { data, essenceInfo } from "./catalog.ts";
 import type { City, Reply } from "./city.ts";
-import { refuse } from "./errors.ts";
+import { CityError, refuse } from "./errors.ts";
 import { need, type CityCharacter } from "./hooks.ts";
 import { int } from "./http.ts";
 import { CANON, modified } from "./prices.ts";
@@ -52,6 +52,10 @@ export async function debitThenChain(city: City, key: string, asset: string, nam
       return { status: 200, body: { ...city.stateOf(asset), ...extra, paid: price, tx } };
     } catch (err) {
       city.ledger.reverse(debit.id);
+      if ((err as { status?: unknown }).status === 503) {
+        // The deployed build lacks the instruction: "not yet available", with the shards returned.
+        throw new CityError(503, "unavailable", `not built yet on this build of the program; the ${price} shards were returned`);
+      }
       throw refuse.chain(`the chain refused it and the ${price} shards were returned: ${(err as Error).message}`);
     }
   });

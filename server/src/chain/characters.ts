@@ -374,11 +374,13 @@ export class CharacterService {
     if (!heir.equals(wallet) && process.env.HEIRS_ANY_WALLET !== "1") throw new ChainRefusal(403, "heir_wallet");
     if (account.state === STATE.descent) throw new ChainRefusal(409, "this character is in a descent");
     if (account.state !== STATE.alive) throw new ChainRefusal(409, "only a living character can name an heir");
+    await this.#requireM3();             // name_heir is an M3 instruction (C10 M3)
     return { transaction: await this.#unsigned(wallet, nameHeirIx(this.programId, wallet, asset, heir)) };
   }
 
+  /** 503 while the deployed build lacks the instruction, so the city shows "not yet available" (C14). */
   async #requireM3(): Promise<void> {
-    if (!(await this.features()).m3) throw new ChainRefusal(409, "this build of the program has no M3 instructions");
+    if (!(await this.features()).m3) throw new ChainRefusal(503, "this build of the program has no M3 instructions");
   }
 
   /** Serialise writes to a character so concurrent retries observe the preceding write. */
