@@ -109,6 +109,7 @@ var once_done: bool = false      # a phase's once-only move (the Foreman's Shift
 var verdict_until: int = 0       # Ferrun's Verdict: every type at verdict_pct until this tick
 var verdict_pct: int = 100
 var fire_at: int = -100000      # the last tick fire damage landed on it (Rimeblood's Thawing)
+var w_thaw: bool = false        # Rimeblood's Thawing as last told (boss_state)
 var w_points: int = 0            # an Oath's break points this channel (Ser Halrec)
 var w_broken: bool = false       # the Oath under way is broken
 var l_writ: bool = false         # the party holds a writ: its trophies mint, else they are seized
@@ -354,6 +355,7 @@ func write_state(w: StateWriter) -> void:
 	w.i(w_clock)
 	w.i(w_act)
 	w.i(fire_at)
+	w.b(w_thaw)
 	w.i(verdict_until)
 	w.b(once_done)
 	w.i(verdict_pct)

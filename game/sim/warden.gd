@@ -454,6 +454,9 @@ static func _oath_tick(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 		return
 	var channel := int(mv.get("channel", 90))
 	var every := int(mv.get("every", 6))
+	if c == channel:
+		# The window closed unbroken (C1 M4, P10): the failed Oath has its event too.
+		sim.emit({"type": "break", "monster": m.id, "points": m.w_points, "needed": int(mv.get("points", 2)), "broken": false})
 	if c >= channel and (c - channel) % every == 0 and (c - channel) / every < int(mv.get("hits", 3)):
 		m.state = Monster.ST_ACTIVE
 		for d in sim.delvers:
@@ -467,14 +470,22 @@ static func _oath_tick(sim: Sim, m: Monster, mv: Dictionary, offset: int) -> voi
 ## above the top of his phase.
 static func _rimeblood(sim: Sim, m: Monster) -> void:
 	var rb := m.trait_def("rimeblood")
-	if rb.is_empty() or not m.w_started or sim.tick % int(rb.get("every", 60)) != 0:
+	if rb.is_empty() or not m.w_started:
 		return
-	if sim.tick - m.fire_at < int(rb.get("fire_stop", 150)):
-		return
+	var by_fire := sim.tick - m.fire_at < int(rb.get("fire_stop", 150))
+	var thaw := by_fire
 	var heat := int(rb.get("heat_px", 64))
 	for z in sim.braziers:
 		if z.lit() and Geo.dist2_px(m.x, m.y, z.x(), z.y()) <= heat * heat:
-			return
+			thaw = true
+	if thaw != m.w_thaw:
+		# boss_state (C1 M4, P10): Thawing begins, with the fire's ticks left (0 while a brazier
+		# keeps it), or ends: cold.
+		m.w_thaw = thaw
+		var left := int(rb.get("fire_stop", 150)) - (sim.tick - m.fire_at) if by_fire else 0
+		sim.emit({"type": "boss_state", "monster": m.id, "state": "thawing" if thaw else "cold", "ticks": left})
+	if thaw or sim.tick % int(rb.get("every", 60)) != 0:
+		return
 	var top := m.max_hp * int(_phase(m).get("from_pct", 100)) / 100
 	if m.hp < top:
 		m.hp = mini(top, m.hp + m.max_hp * int(rb.get("pct", 1)) / 100)
@@ -512,7 +523,7 @@ static func _score(sim: Sim, m: Monster, points: int) -> void:
 	if m.w_points >= int(mv.get("points", 2)):
 		m.w_broken = true
 		m.state = Monster.ST_STAGGER
-		sim.emit({"type": "break", "monster": m.id, "points": m.w_points})
+		sim.emit({"type": "break", "monster": m.id, "points": m.w_points, "needed": int(mv.get("points", 2)), "broken": true})
 
 
 ## The dash: `speed` px a tick along the locked line to its end; delvers within `reach` px of

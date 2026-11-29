@@ -44,6 +44,11 @@ export interface CharacterAccount {
   bump: number;
   reserved: Buffer;
   version?: number;
+  curse_stacks?: number;
+  deletions?: number;
+  tithe_year?: number;
+  tithe_flags?: number;
+  tithe_deferrals?: number;
 }
 
 export interface WalletRecordAccount {
@@ -57,6 +62,13 @@ export interface WalletRecordAccount {
 export function decodeCharacter(data: Buffer): CharacterAccount {
   const account = decodeAccount("Character", data) as CharacterAccount;
   account.version = data.length === CHARACTER_V2_SIZE ? data[440] : 0;
+  if (data.length === CHARACTER_V2_SIZE) {
+    account.curse_stacks = data[443];
+    account.deletions = data[576];
+    account.tithe_year = data.readUInt16LE(577);
+    account.tithe_flags = data[579];
+    account.tithe_deferrals = data[580];
+  }
   return account;
 }
 
@@ -151,6 +163,11 @@ export function characterView(account: CharacterAccount, cat: Catalogue = catalo
       ? new PublicKey(account.reserved).toBase58()
       : account.owner.toBase58(),
     parent: null,
+    curses: m3 ? account.curse_stacks ?? 0 : 0,
+    deletions: m3 ? account.deletions ?? 0 : 0,
+    titheYear: m3 ? account.tithe_year ?? 0 : 0,
+    titheDeferred: m3 ? !!((account.tithe_flags ?? 0) & 1) : false,
+    titheDeferrals: m3 ? account.tithe_deferrals ?? 0 : 0,
     index: account.index,
     state,
     race: dealt ? (cat.races.get(account.race)?.id ?? null) : null,

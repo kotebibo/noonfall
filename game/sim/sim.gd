@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 51          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel)
+const SIM_VERSION := 52          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel, 52 Thawing in the state)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -4289,7 +4289,18 @@ func _step_font(d: Delver, move: int, low: int) -> void:
 	d.font_ticks = 0
 	d.fonts_drunk |= 1 << k
 	d.forsworn = maxi(0, d.forsworn - int(conf.get("remove", 5)))
-	emit({"type": "device", "kind": "font", "index": k, "slot": d.slot, "stacks": d.forsworn})
+	emit({"type": "device", "id": _device_id("font", k), "kind": "font", "state": "used", "slot": d.slot, "index": k, "stacks": d.forsworn})
+
+
+## The map id of the k-th device of a kind, in map order ("" when there is none).
+func _device_id(kind: String, k: int) -> String:
+	var n := 0
+	for dv: Dictionary in (rift.get("map", {}) as Dictionary).get("devices", []):
+		if String(dv.get("kind", "")) == kind:
+			if n == k:
+				return String(dv.get("id", ""))
+			n += 1
+	return ""
 
 
 ## The index of an undrunk font within reach, or -1. Fonts are the map's devices of kind font, in order.
@@ -4512,6 +4523,7 @@ func _step_basin(dv: Dictionary, inputs: PackedByteArray) -> void:
 		if d.basin_ticks < int(conf.get("channel", 45)):
 			continue
 		d.basin_ticks = 0
+		emit({"type": "device", "id": String(dv.get("id", "")), "kind": "basin", "state": "used", "slot": d.slot})
 		var rite := String(conf.get("rite", ""))
 		var why := _rite_refused(d, rite)
 		if not why.is_empty():
@@ -4529,8 +4541,13 @@ func _step_anvil(dv: Dictionary) -> void:
 	var conf := device("anvil")
 	var every := int(conf.get("every", 300))
 	var clock := rift_clock()
+	var warning := int(conf.get("warning", 36))
+	if clock > 0 and (clock + warning) % every == 0:
+		# P10: the drop-hammer's warning, `open` (raised) with its ticks, then its strike, `used`.
+		emit({"type": "device", "id": String(dv.get("id", "")), "kind": "anvil", "state": "open", "slot": -1, "ticks": warning})
 	if clock == 0 or clock % every != 0:
 		return
+	emit({"type": "device", "id": String(dv.get("id", "")), "kind": "anvil", "state": "used", "slot": -1})
 	var at := _device_xy(dv)
 	for d in delvers:
 		if not d.alive() or Geo.dist2_px(d.x, d.y, at[0], at[1]) > (Grid.TILE / 2) * (Grid.TILE / 2):

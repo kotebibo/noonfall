@@ -160,13 +160,13 @@
     "simVersion": 35.0
   },
   "heavy": 52,
-  "measuredMs": 340,
+  "measuredMs": 352,
   "random": {
     "count": 200,
     "hits": {
-      "2": 51,
-      "3": 139,
-      "4": 10
+      "2": 58,
+      "3": 137,
+      "4": 5
     },
     "max": 4,
     "min": 2
