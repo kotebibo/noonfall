@@ -40,6 +40,9 @@ const dataDir = mkdtempSync(join(tmpdir(), "noonfall-city-live-"));
 // workers (no run is played here, so no Godot is started).
 process.env.DATA_DIR = dataDir;
 process.env.VERIFY_WORKERS = "0";
+// The program as the M3 deploy builds it (net T-159, T-161): the temple's deletion, heirs and the
+// surrender answer end to end on the fake.
+process.env.NOONFALL_M3 = "1";
 process.env.PORT = values.port;
 
 const at = (path: string) => pathToFileURL(join(ROOT, path)).href;

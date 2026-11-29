@@ -593,8 +593,16 @@ func _flows() -> void:
 		var ename := String(Content.essence(String(e["id"])).get("name", ""))
 		_refused(await _act(a, "temple/delete", {"slot": int(e["slot"]), "name": "not its name", "again": false}), "confirm", 409, "a deletion with the wrong name")
 		var before := int((await _state(a)).get("balance", 0))
-		_wait("temple/delete", await _act(a, "temple/delete", {"slot": int(e["slot"]), "name": ename, "again": false}), "deleting an essence")
-		_ok(int((await _state(a)).get("balance", 0)) == before, "a deletion the chain cannot write leaves the balance as it was")
+		var deleted := await _act(a, "temple/delete", {"slot": int(e["slot"]), "name": ename, "again": false})
+		if _unavail(deleted):
+			_wait("temple/delete", deleted, "deleting an essence")
+			_ok(int((await _state(a)).get("balance", 0)) == before, "a deletion the chain cannot write leaves the balance as it was")
+		elif _done(deleted, "deleting an essence (the temple on chain, net T-159)"):
+			_ok(int((await _state(a)).get("balance", 0)) < before, "the deletion is paid for")
+			view = await _chars.call("character", a)
+			essences = view.get("essences", [])
+			_ok(not essences.any(func(x: Variant) -> bool: return x is Dictionary and int((x as Dictionary).get("slot", -1)) == int(e["slot"]) and String((x as Dictionary).get("id", "")) == String(e["id"])),
+					"the deleted essence has left the character's slot")
 	if not view.has("curses"):
 		_gaps.append("chain T-066: curses are not in the character view yet (Character v2): the temple shows no stacks to cure")
 	_refused(await _act(a, "temple/cure", {"stacks": 1}), "not_sold", 409, "a cure with no curse")
@@ -711,8 +719,14 @@ func _flows() -> void:
 	# ---- what waits on the chain
 	_as("a")
 	var key := String(_chars.get("public_key"))
-	_wait("heir", await _cs.call("act", "POST", _path(a, "heir"), {"heir": key}), "naming an heir")
-	_wait("surrender", await _cs.call("act", "POST", _path(a, "surrender"), {"name": String(view["name"])}), "a surrender")
+	# Built by net (T-161, T-159): each answers the transaction the bank and the Tithe desk have the
+	# owner sign (CityService.sign); not signed here, so Brannoc keeps living.
+	for pair: Array in [["heir", {"heir": key}, "naming an heir"], ["surrender", {"name": String(view["name"])}, "a surrender"]]:
+		var res: Dictionary = await _cs.call("act", "POST", _path(a, String(pair[0])), pair[1])
+		if _unavail(res):
+			_wait(String(pair[0]), res, String(pair[2]))
+		elif _done(res, String(pair[2])):
+			_ok(String((res["data"] as Dictionary).get("transaction", "")).length() > 40, "%s answers a transaction for the owner to sign" % pair[2])
 	_wait("purse", await _cs.call("act", "POST", "/api/wallets/%s/purse" % key, {"lamports": 50_000_000}), "funding the purse")
 	_wait("items", await _cs.call("get_route", "/api/items/" + key), "an item view")
 	_wait("epitaphs", await _cs.call("get_route", "/api/epitaphs?limit=50"), "the Noon Wall")
