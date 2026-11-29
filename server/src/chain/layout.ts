@@ -136,6 +136,13 @@ export interface Field {
   feature?: keyof ProgramFeatures;
   /** A field a later program change removes: present only in a build without that feature. */
   until?: keyof ProgramFeatures;
+  /** A second build that also has the field (WalletRecord.version: M3, and P4's version bytes). */
+  alsoWith?: keyof ProgramFeatures;
+}
+
+/** True when the build has the field (its `feature`, or `alsoWith`, and not its `until`). */
+export function hasField(features: ProgramFeatures, f: Field): boolean {
+  return (!f.feature || !!features[f.feature] || (!!f.alsoWith && !!features[f.alsoWith])) && (!f.until || !features[f.until]);
 }
 
 /**
@@ -163,6 +170,12 @@ export interface ProgramFeatures {
   m2: boolean;
   /** C6 M3 heir instructions; the deployed IDL predates them. */
   m3?: boolean;
+  /**
+   * P4 (chain T-150): `version` u8 appended to Config, WalletRecord, RiftPool, PartyEntry and
+   * Membership, 1 on the accounts this build creates. An account without it is version 0 and
+   * keeps working; the server tells them apart by data length (decodeAccount reads 0).
+   */
+  versionBytes?: boolean;
 }
 
 /** The build target/idl/noonfall.json describes: milestone 2's (the Bell and Character v2) on top of T-022 and the class gate. */
@@ -249,6 +262,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
     { name: "treasury", type: "pubkey", feature: "treasury" },
     { name: "last_pool_id", type: "u64", feature: "treasury" },
     { name: "max_class", type: "u8", feature: "classGate" },
+    { name: "version", type: "u8", feature: "versionBytes" },   // P4
   ],
   Character: [
     { name: "asset", type: "pubkey" },
@@ -292,7 +306,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
     { name: "characters", type: "u32" },
     { name: "deaths", type: "u32" },
     { name: "bump", type: "u8" },
-    { name: "version", type: "u8", feature: "m3" },
+    { name: "version", type: "u8", feature: "m3", alsoWith: "versionBytes" },   // C10 M3, P4
   ],
   RiftPool: [
     { name: "pool_id", type: "u64" },
@@ -324,6 +338,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
     // CR-006, appended after bump.
     { name: "sim_version", type: "u16", feature: "treasury" },
     { name: "way_out", type: "bool", feature: "treasury" },
+    { name: "version", type: "u8", feature: "versionBytes" },   // P4
   ],
   PartyEntry: [
     { name: "pool", type: "pubkey" },
@@ -343,6 +358,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
     // Appended after bump by the program (T-034), so no earlier offset moved.
     { name: "characters", type: { array: ["pubkey", MAX_PARTY_SIZE] } },
     { name: "best_descent_id", type: "u64" },
+    { name: "version", type: "u8", feature: "versionBytes" },   // P4
   ],
   Membership: [
     { name: "party", type: "pubkey" },
@@ -351,6 +367,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
     { name: "character", type: "pubkey" },
     { name: "descents_at_entry", type: "u16" },
     { name: "recorded_pool_descents", type: "u16" },
+    { name: "version", type: "u8", feature: "versionBytes" },   // P4
   ],
   // C6 M2 (T-067): one per Bell, 94 bytes, never closed in M2.
   Bell: [
@@ -367,7 +384,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
 /** The structs of one build: the fields of the features it lacks left out. */
 export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
   const types = Object.fromEntries(
-    Object.entries(ALL_TYPES).map(([name, fields]) => [name, fields.filter((f) => (!f.feature || features[f.feature]) && (!f.until || !features[f.until]))]),
+    Object.entries(ALL_TYPES).map(([name, fields]) => [name, fields.filter((f) => hasField(features, f))]),
   );
   if (features.m3) {
     types.Lineage = LINEAGE_FIELDS;
