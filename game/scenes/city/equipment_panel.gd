@@ -83,6 +83,13 @@ func _doll(parent: Control) -> void:
 
 # ---------------------------------------------------------------- the audit preview
 
+## The band the city's loadout editor is audited at (net T-141): band V, the least restrictive,
+## for gear and relics; a rift's own band is checked when its descent locks the sheet.
+const EDITOR_BAND := 5
+## The band a first pool is held in: told beside the editor's verdict, never refused here.
+const POOL_BAND := 1
+
+
 func _audit() -> Dictionary:
 	var worn := {}
 	for slot: String in _draft["worn"]:
@@ -91,7 +98,10 @@ func _audit() -> Dictionary:
 	if screen.view.get("sheet") is Dictionary and GearAudit.sim_budget() != null:
 		sheet = (screen.view["sheet"] as Dictionary).duplicate(true)
 		sheet["items"] = _sheet_items()
-	return GearAudit.check(worn, 1, int(screen.view.get("level", 1)), false, sheet)
+	var out := GearAudit.check(worn, EDITOR_BAND, int(screen.view.get("level", 1)), false, sheet)
+	var pool := GearAudit.check(worn, POOL_BAND, int(screen.view.get("level", 1)), true, sheet)
+	out["pool_code"] = String(pool["code"])
+	return out
 
 
 func _audit_box(parent: Control, a: Dictionary) -> void:
@@ -104,7 +114,11 @@ func _audit_box(parent: Control, a: Dictionary) -> void:
 	box.add_child(col)
 	var ok := String(a["code"]).is_empty()
 	var verdict := UiKit.label("THE AUDIT: " + ("PASSES" if ok else String(a["code"])), UiKit.VENOM if ok else UiKit.SIGNAL, true)
+	verdict.tooltip_text = "Checked as the server checks a loadout: gear and relics at band V. A rift's own band is checked at its lock."
 	col.add_child(verdict)
+	var pool_code := String(a.get("pool_code", ""))
+	if ok and not pool_code.is_empty():
+		col.add_child(fit(UiKit.label("A BAND I POOL REFUSES IT: " + pool_code, UiKit.FLAME, true)))
 	if not ok:
 		var why := UiKit.label(String(a["why"]).to_upper(), UiKit.SIGNAL, true)
 		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

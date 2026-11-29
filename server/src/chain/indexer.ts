@@ -15,6 +15,7 @@
 import { createHash } from "node:crypto";
 import { PublicKey } from "@solana/web3.js";
 import { transaction, type Database } from "../db/db.ts";
+import { onCharacterDied } from "../city/city.ts";
 import type { ChainAdapter } from "./adapter.ts";
 import type { CharacterService } from "./characters.ts";
 import { HEIR_EVENTS } from "./instructions.ts";
@@ -106,7 +107,14 @@ export class ChainIndexer {
         });
         this.#db.prepare("INSERT INTO chain_index_cursor (id, signature) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET signature = excluded.signature").run(signature);
       });
-      for (const d of deaths) await this.#epitaph(d);
+      for (const d of deaths) {
+        await this.#epitaph(d);
+        // A death written without a run (C5 M3 seam): a condemnation, a surrender or a Last Gift starts the estate.
+        if ([65_281, 65_282, 65_283].includes(Number(d.cause))) {
+          const cause = (this.#db.prepare("SELECT cause FROM epitaphs WHERE asset = ?").get(String(d.asset)) as { cause: string } | undefined)?.cause ?? String(d.cause);
+          await onCharacterDied(String(d.asset), cause, signature).catch(() => undefined);
+        }
+      }
     }
     return written;
   }

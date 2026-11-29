@@ -21,7 +21,7 @@ import { ChainTxError, type ChainAdapter, type Memcmp, type ProgramAccount, type
 import { catalogue, type Catalogue } from "./catalogue.ts";
 import { BEAST_STAGE_BELLS, BEAST_STAGES, BRANCH_STAGE, dealtBlood, MARK_STAGES, OP, PACT_LEVEL, RAW_MARK_TICKS, WORD_LEVELS } from "./bloodline.ts";
 import { creationSeed, dealCharacter, dealCharacterV2, dealNumbers, loadTables, type Tables } from "./deal.ts";
-import { decodeInstruction, HEIR_EVENTS, type InstructionDef } from "./instructions.ts";
+import { BLOOD_EVENTS, decodeInstruction, HEIR_EVENTS, type InstructionDef } from "./instructions.ts";
 import {
   ABANDON_SECONDS,
   BAND_BEST_GRADE,
@@ -48,6 +48,11 @@ import {
   assetAddress,
   bellAddress,
   bloodlineAddress,
+  giftAddress,
+  lordFirstAddress,
+  CAUSE_LAST_GIFT,
+  GIFT_LEVEL,
+  LORD_ESSENCE_MIN,
   characterAddress,
   configAddress,
   decodeAccount,
@@ -458,7 +463,8 @@ export class FakeChain implements ChainAdapter {
 
   #emit(name: string, fields: Decoded): void {
     const discriminator = sha256(`event:${name}`).subarray(0, 8);
-    this.#events.push(Buffer.concat([discriminator, encodeFields(HEIR_EVENTS[name], fields)]).toString("base64"));
+    const declared = (this.features.bloodlines ? BLOOD_EVENTS[name] : undefined) ?? HEIR_EVENTS[name];
+    this.#events.push(Buffer.concat([discriminator, encodeFields(declared, fields)]).toString("base64"));
   }
 
   // ------------------------------------------------------------ the deal
@@ -533,10 +539,25 @@ export class FakeChain implements ChainAdapter {
       const [, bump] = PublicKey.findProgramAddressSync([Buffer.from("lineage"), parent.asset.toBuffer()], this.programId);
       this.#create(k.lineage, "Lineage", { version: 1, parent: parent.asset, child: asset, bump }, owner);
     }
+    // C20: a waiting Last Gift is written into slot 0; the gift must be this wallet's next roll's, unclaimed.
+    let giver = PublicKey.default;
+    const base = zeroAccount("Character");
+    const essences = (base.essences as Decoded[]).map((e) => ({ ...e }));
+    if (k.gift) {
+      const gift = this.#get("Gift", k.gift);
+      this.#seeds(k.gift, giftAddress(this.programId, gift.giver), "gift");
+      require_((gift.wallet as PublicKey).equals(owner) && gift.next_index === record.characters, "NotGiftee");
+      require_((gift.child as PublicKey).equals(PublicKey.default), "GiftClaimed");
+      const e = gift.essence as Buffer;
+      essences[0] = { id: e.readUInt16LE(0), grade: e[2], rated: e[3], colour: e[4] };
+      giver = gift.giver;
+      this.#put(k.gift, "Gift", { ...gift, child: asset });
+    }
     this.#create(k.character!, "Character", {
-      ...zeroAccount("Character"),
+      ...base,
       asset, owner, index: record.characters, state: 0, level: 1,
       commit_slot: BigInt(this.slot), rolled_ts: BigInt(this.clock), bump: 255,
+      ...(k.gift ? { essences } : {}),
     }, owner);
     record.living = asset;
     record.characters += 1;
@@ -544,7 +565,7 @@ export class FakeChain implements ChainAdapter {
     else this.#create(k.wallet_record!, "WalletRecord", record, owner);
     if (this.features.m3) {
       const parent = k.parent ? this.#get("Character", k.parent).asset : PublicKey.default;
-      this.#emit("CharacterRolled", { asset, owner, index: record.characters - 1, commit_slot: BigInt(this.slot), parent });
+      this.#emit("CharacterRolled", { asset, owner, index: record.characters - 1, commit_slot: BigInt(this.slot), parent, gift: giver });
     }
   }
 
@@ -590,6 +611,55 @@ export class FakeChain implements ChainAdapter {
     require_(args.set >= 1 && args.set <= 3, "InvalidChoice");
     this.#put(k.bloodline!, "Bloodline", { ...b, heart: args.set });
     this.#emit("HeartSet", { asset: c.asset, set: args.set });
+  }
+
+  h_record_lord_first(k: Keys, args: Decoded): void {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#authorityOf(k.authority);
+    const lord = Number(args.lord);
+    const characters = args.characters as PublicKey[];
+    require_(lord >= 1 && lord <= 255 && characters.length >= 1 && characters.length <= 5, "InvalidLord");
+    this.#seeds(k.lord_first, lordFirstAddress(this.programId, lord), "lord_first");
+    require_(!this.#exists(k.lord_first!), "LordAlreadyFirst");
+    const padded = [...characters, ...Array.from({ length: 5 - characters.length }, () => PublicKey.default)];
+    const bump = PublicKey.findProgramAddressSync([Buffer.from("lord"), Buffer.from([lord])], this.programId)[1];
+    this.#create(k.lord_first!, "LordFirst", { version: 1, lord, bell_id: args.bell_id, input_hash: args.input_hash, count: characters.length, characters: padded, ts: BigInt(this.clock), bump }, k.authority!);
+    this.#emit("LordFirstKill", { lord, bell_id: args.bell_id, input_hash: args.input_hash, characters });
+  }
+
+  h_last_gift(k: Keys, args: Decoded): void {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#authorityOf(k.authority);
+    const c = this.#get("Character", k.character);
+    this.#seeds(k.character, characterAddress(this.programId, c.asset), "character");
+    require_((c.owner as PublicKey).equals(k.owner!), "NotOwner");
+    require_(c.state !== 3, "InDescent");
+    require_(c.state === 2, "NotAlive");
+    require_(this.#raceId(c) === "barbarian", "WrongRace");
+    require_(c.level >= GIFT_LEVEL, "LevelTooLow");
+    require_((c.tithe_year ?? 0) >= 1 && ((c.tithe_flags ?? 0) & 1) === 0, "TitheUnpaid");
+    const slot = Number(args.slot);
+    const held = (c.essences as { id: number; grade: number; rated: number; colour: number }[])[slot];
+    require_(!!held && held.id !== 0, "SlotEmpty");
+    require_(held.id < LORD_ESSENCE_MIN, "LordEssence");
+    this.#seeds(k.wallet_record, walletRecordAddress(this.programId, c.owner), "wallet_record");
+    this.#seeds(k.gift, giftAddress(this.programId, c.asset), "gift");
+    const wallet = this.#get("WalletRecord", k.wallet_record);
+    const essence = Buffer.alloc(5);
+    essence.writeUInt16LE(held.id, 0);
+    essence[2] = held.grade;
+    essence[3] = held.rated;
+    essence[4] = held.colour;
+    const bump = PublicKey.findProgramAddressSync([Buffer.from("gift"), (c.asset as PublicKey).toBuffer()], this.programId)[1];
+    this.#create(k.gift!, "Gift", { version: 1, giver: c.asset, wallet: c.owner, next_index: wallet.characters, essence, child: PublicKey.default, bump }, k.owner!);
+    const inputHash = Buffer.alloc(32);
+    Object.assign(c, { state: 4, died_slot: BigInt(this.slot), death_input_hash: inputHash, death_tick: 0, death_cause: CAUSE_LAST_GIFT });
+    wallet.living = PublicKey.default;
+    wallet.deaths += 1;
+    this.#put(k.wallet_record!, "WalletRecord", wallet);
+    this.#put(k.character!, "Character", c);
+    this.#emit("LastGiftMade", { asset: c.asset, slot, id: held.id, colour: held.colour });
+    this.#emit("CharacterDied", { asset: c.asset, slot: BigInt(this.slot), input_hash: inputHash, tick: 0, cause: CAUSE_LAST_GIFT, level: c.level });
   }
 
   h_write_bloodline(k: Keys, args: Decoded): void {
