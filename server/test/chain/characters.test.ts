@@ -86,14 +86,17 @@ test("roll, reveal, class and train over HTTP: each view matches the account", a
   const owner = funded(w.fake);
   const wallet = owner.publicKey.toBase58();
   await withServer(async (call) => {
-    assert.deepEqual((await call("GET", `/api/wallets/${wallet}`)).body, { wallet, living: null, characters: [], deaths: 0 });
+    const empty = (await call("GET", `/api/wallets/${wallet}`)).body as Record<string, unknown>;
+    assert.deepEqual({ wallet: empty.wallet, living: empty.living, characters: empty.characters, deaths: empty.deaths }, { wallet, living: null, characters: [], deaths: 0 });
+    assert.deepEqual([empty.items, empty.owed, (empty.purse as { lamports: string; mints: number }).lamports, (empty.purse as { mints: number }).mints], [[], [], "0", 0], "C5 M3: items, owed and the purse");
 
     const roll = await call("POST", "/api/characters/roll", { wallet });
     assert.equal(roll.status, 200);
     assert.equal(roll.body.asset, assetAddress(w.fake.programId, owner.publicKey, 0).toBase58());
     await signAndSend(w.fake, roll.body.transaction, owner);
     const asset: string = roll.body.asset;
-    assert.deepEqual((await call("GET", `/api/wallets/${wallet}`)).body, { wallet, living: asset, characters: [asset], deaths: 0 });
+    const living = (await call("GET", `/api/wallets/${wallet}`)).body as Record<string, unknown>;
+    assert.deepEqual({ wallet: living.wallet, living: living.living, characters: living.characters, deaths: living.deaths }, { wallet, living: asset, characters: [asset], deaths: 0 });
     assert.equal((await call("POST", "/api/characters/roll", { wallet })).status, 409, "one living character per wallet");
 
     let view = (await call("GET", `/api/characters/${asset}`)).body;
