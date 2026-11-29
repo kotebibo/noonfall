@@ -21,8 +21,9 @@ painted Bark and Leather and cloth Leather and Tan (look 0). The bake swaps the 
 the hair and cloth keys for the game's look shader.
 
 Gear is split by depth because worn armour and held weapons sit at different places in the stack:
-  down and side rows: body, worn gear, head, held gear
-  up row:             held gear, body, worn gear, head
+  down and side rows: race back, body, worn gear, race front, head, held gear
+  up row:             race back, held gear, body, worn gear, race front, head
+(race back and race front are a race's own layers, the tails: see race_cells.)
 Held gear is what the brief calls "gear" (on top facing the camera, hidden behind the body facing
 away); worn gear (mail, jerkin, cloak, quiver, the far arm in the side view) sits under the head so a
 beard or a mane lies over it.
@@ -160,113 +161,133 @@ HEADS: dict[str, dict[str, tuple[int, list[str]]]] = {
             "......22222211......",
         ]),
     },
+    # The Barbarian: a mohawk crest over a shaved scalp (the tallest head), a pale war-paint band
+    # across the eyes and a stripe down the chin, a heavy jaw, and a white wolf pelt over both shoulders
+    # that widens the silhouette past the arms and covers the back.
     "barbarian": {
-        "down": (7, [
-            "...H..H..HH..h..h...",
-            "...HHHHHHHHHhhhhh...",
-            "..HHHHHHHHHHHhhhhh..",
-            ".HHHHHHHHHHHHhhhhhh.",
-            "..HHHHHHHHHHHhhhhh..",
-            ".HHH#3333333332#hhh.",
-            "..HH#BB#BBBB#BB#hh..",
-            ".HHh#33B3333B22#hhh.",
-            "..Hh#3333323322#hh..",
-            ".hHh#2333113322#hhh.",
-            "..hh#2333333221#hh..",
-            ".hHh#2233333221#hhh.",
-            ".hHh.2222222211.hhh.",
-            "..Hh............hh..",
-            ".hh..............hh.",
-            "..h..............h..",
+        "down": (5, [
+            ".........HH.........",
+            "........HHHh........",
+            ".........HHh........",
+            "........HHHh........",
+            ".....333HHHh221.....",
+            "...h3333HHHh2221h...",
+            "...h333333333221h...",
+            "...3rrr#rrrr#rrr1...",
+            "...23333333333221...",
+            "...23333311333221...",
+            "...23333111133321...",
+            "...h223333333221h...",
+            "....h2222222221h....",
+            ".....h22222221h.....",
+            "..rrWrr......rWrrc..",
+            ".rrrrrrc....crrrrrc.",
+            "rrWrrrcc....crrWrrcc",
+            "rcrrrcc......ccrrrc.",
+            ".c.cc..........cc.c.",
         ]),
-        "side": (7, [
-            ".....H..H..H........",
+        "side": (5, [
+            ".......HHHh.........",
+            ".....HHHHHHh........",
             "....HHHHHHHHh.......",
-            "..HHHHHHHHHHHh......",
-            "...HHHHHHHHHHHh.....",
-            ".HHHHHHHHHHHHHHh....",
-            "..HHHHHHHHH#3333....",
-            ".HHHHHHHHH#BBB#BB...",
-            "..hHHHHHH#3333B32...",
-            ".hhHHHHHH#33333322..",
-            "..hhHHHHh#2333311...",
-            ".hhhhHHHh#2333321...",
-            "...hhhHHh#2233321...",
-            "..hhhhhhh.2222221...",
-            "...hhhhh............",
-            "..hhh.h.............",
-            ".....h..............",
+            "...hHHHHHHHHHh......",
+            "...3333333333333....",
+            "...23333333333333...",
+            "...22233333333333...",
+            "...2221232rrr#rr3...",
+            "...22222123333333...",
+            "...222222333333322..",
+            "....22222333311121..",
+            ".....1122333r3321...",
+            "......1122rr2221....",
+            ".......12222221.....",
+            "...rrWrrr...........",
+            ".rrrrrrrrc..........",
+            "rrWrrrrrcc..........",
+            "rcrrrcc.............",
+            ".c.c................",
         ]),
-        "up": (7, [
-            "...H..H..HH..h..h...",
-            "...HHHHHHHHHhhhhh...",
-            "..HHHHHHHHHHHhhhhh..",
-            ".HHHHHhHHHHhhhhhhhh.",
-            "..HHHHhHHHHhhhhhhh..",
-            ".HHHHHhHHHHHhhhhhhh.",
-            "..HHHHhHHHHhhhhhhh..",
-            ".HHHHHHhHHHhhhhhhhh.",
-            "..hHHHHhHHhhhhhhhh..",
-            ".hhHHHhHHhhhhhhhhhh.",
-            "..hhHHhHhhhhhhhhhh..",
-            ".hhhHHhhhhhhhhhhhhh.",
-            "..hhhhhhhhhhhhhhhh..",
-            ".hhh.hhh.hhhh.hhhh..",
-            "..hh..h...hh...hh...",
-            "..h...........h.....",
+        "up": (5, [
+            ".........HH.........",
+            "........HHHh........",
+            ".........HHh........",
+            "........HHHh........",
+            ".....333HHhh221.....",
+            "....3333HHhh2221....",
+            "....3333HHhh2221....",
+            "...33333HHhh22221...",
+            "...23333HHhh22211...",
+            "....3332HHhh2211....",
+            "....2222Hhhh2211....",
+            "....1222hhhh2211....",
+            ".....1222hh2221.....",
+            "...rrrrrrrrrrrrrr...",
+            ".rrrWrrrrrrrrWrrrc..",
+            "rrrrrrrrrrrrrrrrrrcc",
+            "rWrrrrrWrrrrrWrrrrcc",
+            ".rrrrrrrrrrrrrrrrcc.",
+            "..rcrrcrrcrrcrrcrc..",
+            "...c..c..c..c..c....",
         ]),
     },
+    # The Dwarf: a broad head set two pixels lower than the Human's (so the whole dwarf stands shorter),
+    # a red nose and cheeks, braids with iron beads hanging out past the cheeks, and a beard that fans
+    # out wider than the shoulders and falls to the belt.
     "dwarf": {
-        "down": (9, [
+        "down": (11, [
             "......HHHHHHHh......",
-            ".....HHHHHHHHHh.....",
             "....HHHHHHHHHHhh....",
-            "....HHHHHHHHHHhh....",
-            "...3H3333333333h1...",
-            "...2hhhhh33hhhhh1...",
-            "....333#3333#322....",
-            "....HH33332233hh....",
-            "...HHHHHH22hhhhhh...",
-            "...HHHHHHHhhhhhhh...",
-            "...HHHHHHHHhhhhhh...",
-            "...HHHhHHHhhhhhhh...",
+            "...HHHHHHHHHHHhhh...",
+            "..3H333333333333h1..",
+            "..2hhhhhh33hhhhhh1..",
+            "..23333#3333#33321..",
+            ".HHH3e333ee333e2hhh.",
+            "HHHHHHHHHeehhhhhhhhh",
+            "HHHHHHHHHHHhhhhhhhhh",
+            "Hi.HHHHHHHHhhhhhh.ih",
+            "HH.HHHHHHHHhhhhhh.hh",
+            "H..HHHHHHHHhhhhhh..h",
+            "i..HHHHHhHHhhhhhh..i",
+            "...HHHHhHHHhhhhhh...",
             "....HHHhHHhhhhhh....",
             "....HHhHHHhhhhhh....",
-            ".....HHhHHhhhhh.....",
-            "......HHhhhhhh......",
-            ".......hh..hh.......",
+            ".....HiHHhhhhih.....",
+            "......HH....hh......",
         ]),
-        "side": (9, [
+        "side": (11, [
             "......HHHHHHh.......",
             "....HHHHHHHHHh......",
             "...HHHHHHHHHHHh.....",
-            "...HHHHHHHHHHHHh....",
             "...HHHHHHHHHH333....",
             "...hHHHHHHhhhhh3....",
             "...hhHHH12333#33....",
-            "...hhhH2123333322...",
-            "....hhhHHHHHH3221...",
-            ".....hHHHHHHHHHh....",
-            ".....hHHHHHHHHHh....",
-            "......HHHHHHHHhh....",
-            "......hHHHHHHHh.....",
-            ".......HHHHHHh......",
-            "........HHHHh.......",
-            ".........hh.........",
+            "...hhhH21233e333ee..",
+            "....hhhHHHHHHHHHee..",
+            "....hhHHHHHHHHHHHHh.",
+            "....hihHHHHHHHHHHHh.",
+            "....hhhHHHHiHHHHHHh.",
+            "....hh.HHHHHHHHHHHh.",
+            "....i..hHHHHHHHHHh..",
+            ".......HHHHHHHHHHh..",
+            "........HHHHHHHHh...",
+            "........HHHiHHHh....",
+            ".........HHHHHh.....",
+            "..........hhh.......",
         ]),
-        "up": (9, [
+        "up": (11, [
             "......HHHHHHHh......",
-            ".....HHHHHHHHHh.....",
             "....HHHHHHHHHHhh....",
-            "....HHHHHHHHHHhh....",
-            "....HHHHHHHHHhhh....",
-            "...2HHHHHHHHHhhh1...",
-            "...2hHHHHHHHhhhh1...",
-            "...HhhHHHHHHhhhhh...",
-            "...HHhhhhhhhhhhhh...",
-            "...HH1222222221hh...",
-            "...HH.22222211.hh...",
-            "....H..........h....",
+            "...HHHHHHHHHHHhhh...",
+            "...HHHHHHHHHHHhhh...",
+            "..2HHHHHHHHHHhhhh1..",
+            "..2hHHHHHHHHhhhhh1..",
+            ".HHHhhHHHHHHhhhhhhh.",
+            "HHHHHhhhhhhhhhhhhhhh",
+            "HHHHH1222222221hhhhh",
+            "Hi.HH.22222211.hh.ih",
+            "HH.HH..........hh.hh",
+            "H..HH..........hh..h",
+            "i...H..........h...i",
         ]),
     },
     "beastfolk": {
@@ -328,53 +349,55 @@ HEADS: dict[str, dict[str, tuple[int, list[str]]]] = {
             "......22222211......",
         ]),
     },
+    # The Elf: a head one pixel taller than the Human's, long ears swept up past the crown, a leaf
+    # circlet (Goblin, a Venom bud) and long straight hair to the shoulders. Pale, cool skin (style.RACE_SKIN).
     "elf": {
-        "down": (9, [
-            "......HHHHHHHh......",
-            ".....HHHHHhHHHh.....",
-            "....HHHHHhhHHHhh....",
-            "....HHHH2222HHhh....",
-            "3...H3222222222h...1",
-            "23..H3222222221h..21",
-            ".233H22#2222#21h221.",
-            "...hH22#2222#21hh...",
-            "...hH3222212211hh...",
-            "...hHH22211221hhh...",
-            "...hH..222221..hh...",
-            "...hH..........hh...",
-            "...hH..........hh...",
+        "down": (8, [
+            ".......HHHHHHh......",
+            ".....HHHHHHHHHh.....",
+            "3...HHHHHHhHHHhh...1",
+            "32..HHHHHhhHHHhh..21",
+            ".32.HggggvvggggH.21.",
+            "..32H3333333332h21..",
+            "...2H33#3333#32h1...",
+            "...hH33#3333#32hh...",
+            "...hH3333323321hh...",
+            "...hHh33332221hhh...",
+            "...hHh.233221..hh...",
+            "...hHh..2221...hh...",
+            "...hHh.........hh...",
             "...hh..........hh...",
             "....h..........h....",
         ]),
-        "side": (9, [
+        "side": (8, [
             "......HHHHHHh.......",
             "....HHHHHHHHHh......",
-            "...HHHHHHHHHHHh.....",
-            "...HHHHHHHHHHHHh....",
-            ".32###HHHHHHH322....",
-            "..2332##HH322222....",
-            "...#2211#H222#22....",
-            "...hh###22222#221...",
-            "...hhHh2322222221...",
-            "...hhHh2222212......",
-            "...hhHh.2222221.....",
-            "...hhHh.............",
+            "3..HHHHHHHHHHHh.....",
+            "32.HHHHHHHHHHHHh....",
+            ".32HHHHHHHHggggv....",
+            "..32HHHHHH333333....",
+            "...32HHH333333#3....",
+            "...h232H233333#32...",
+            "...hhH223333333321..",
+            "...hhHh2333333221...",
+            "...hhHh.2333221.....",
+            "...hhHh..22221......",
             "...hhHh.............",
             "...hhh..............",
             "....h...............",
         ]),
-        "up": (9, [
-            "......HHHHHHHh......",
+        "up": (8, [
+            ".......HHHHHHh......",
             ".....HHHHHHHHHh.....",
-            "....HHHHHHHHHHhh....",
-            "....HHHHHHHHHHhh....",
-            "3...HHHHHHHHHhhh...1",
-            "23..HHHHHHHHHhhh..21",
-            ".233HHHHHHHHhhhh221.",
-            "..2HHHHHHHHhhhhh12..",
+            "3...HHHHHHHHHHhh...1",
+            "32..HHHHHHHHHHhh..21",
+            ".32.HggggggggggH.21.",
+            "..32HHHHHHHHHhhh21..",
+            "...2HHHHHHHHhhhh1...",
             "....HHHHHHHhhhhh....",
             "....HHHHHHhhhhhh....",
             "....HHHHHhhhhhhh....",
+            "....HHHHhhhhhhhh....",
             "....HHHHhhhhhhhh....",
             ".....HHHhhhhhhh.....",
             ".....HHhhhhhhhh.....",
@@ -395,8 +418,8 @@ HEADS: dict[str, dict[str, tuple[int, list[str]]]] = {
             "...23323332332221...",
             "...23111333311121...",
             "...233f#3333#f221...",
-            "....333333333221....",
-            "....233333333221....",
+            "....332323233221....",
+            "....223232323221....",
             ".....23#3333#21.....",
             ".....2########1.....",
             "......22222211......",
@@ -450,6 +473,131 @@ def head_cells(race: str) -> list[np.ndarray]:
     cells.append(transposed(cells[0]))
     cells.append(pixel.canvas(F, F))          # tucked under the body in the roll's upside-down frame
     return cells
+
+
+# =====================================================================================
+# Race layers: what a race has outside the head (the Beastfolk's bushy tail, the Dragonkin's long
+# scaled tail). Each is painted in the skin key, so it takes the race's ramp, and placed per body
+# frame from the pose: under everything facing down or sideways (the tail is behind the body), at
+# the head's depth facing away (the tail hangs over the legs, towards the camera). Grids are in
+# body-frame pixels for a pose with no lean or drop, origin first.
+# =====================================================================================
+
+TAILS: dict[str, dict[str, tuple[tuple[int, int], list[str]]]] = {
+    "beastfolk": {        # a wolf's brush, carried low, with a pale tip
+        "down": ((3, 21), [
+            "..rr......",
+            ".rr33.....",
+            ".r333222..",
+            "..3322222.",
+            "...2222222",
+            "....111222",
+            "......111.",
+        ]),
+        "side": ((2, 19), [
+            ".rr.......",
+            "rr33......",
+            "r3332.....",
+            ".33222222.",
+            "..22222222",
+            "...1112222",
+            ".....111..",
+        ]),
+        "up": ((13, 25), [
+            "..222.....",
+            "..2222....",
+            "...2222...",
+            "...122222.",
+            "....11223r",
+            ".....11rr.",
+        ]),
+        "lying": ((22, 24), [
+            "22.......",
+            "2222.....",
+            ".22222...",
+            "..12223r.",
+            "...1113rr",
+        ]),
+    },
+    "dragonkin": {        # thick at the root, lying along the floor, a spade at the tip
+        "down": ((19, 24), [
+            "222..........",
+            "22222........",
+            "1222222......",
+            ".112222222...",
+            "...11222222..",
+            ".....1112233.",
+            "..........3..",
+        ]),
+        "side": ((0, 22), [
+            "........222.",
+            "......22222.",
+            "....222221..",
+            "..2222211...",
+            ".322111.....",
+            "3321........",
+            ".3..........",
+        ]),
+        "up": ((8, 25), [
+            ".......222",
+            "......2222",
+            ".....22221",
+            "...222211.",
+            ".32221....",
+            "331.......",
+        ]),
+        "lying": ((22, 24), [
+            "222.......",
+            "22222.....",
+            ".1122222..",
+            "...112223.",
+            ".....11333",
+            "........3.",
+        ]),
+    },
+}
+RACE_LAYER_RACES = list(TAILS)
+
+
+def race_cells(race: str, anim: str, view: str, f: int, pose: Pose) -> tuple[np.ndarray, np.ndarray]:
+    """(back, front) for one body frame: the race's layers under the body and at the head's depth."""
+    back, front = pixel.canvas(F, F), pixel.canvas(F, F)
+    if race not in TAILS or pose.kind == "inv":          # upside down: the tail is out of sight
+        return back, front
+    if pose.kind == "lying":
+        key, sx, sy = "lying", 0, 0
+    else:
+        key, sx, sy = view, pose.dx, pose.dy
+        if pose.kind in ("kneel", "slump"):
+            sy = 3
+        elif pose.kind == "ball":
+            sy = 2
+        if anim == "walk" and view != "side":
+            sx += [0, 1, 0, -1][f]                       # the tail swings with the stride
+    (ox, oy), rows = TAILS[race][key]
+    img = outlined(paint(rows, ox + sx, oy + sy, name=f"{race} tail {key}", width=len(rows[0])))
+    if key == "up":
+        front = img
+    else:
+        back = img
+    return back, front
+
+
+def build_race_layers(race: str) -> dict:
+    """{anim: (back strip, front strip)} for a race with layers, in the body sheets' layout."""
+    out = {}
+    for anim, n in ANIMS:
+        brows, frows = [], []
+        for view in views_of(anim):
+            bc, fc = [], []
+            for f in range(n):
+                b, fr = race_cells(race, anim, view, f, body_pose(anim, view, f))
+                bc.append(b)
+                fc.append(fr)
+            brows.append(style.strip(bc))
+            frows.append(style.strip(fc))
+        out[anim] = (style.rows(brows), style.rows(frows))
+    return out
 
 
 # =====================================================================================
@@ -2884,8 +3032,8 @@ def strip_outline(img: np.ndarray) -> np.ndarray:
 B = 64
 BUST_CHIN = 46          # the doubled head's chin row in the 64x64 bust
 EYES = {                # eye pixels (grid column, cell row) of the down heads, for the portrait glint
-    "human": [(7, 15), (12, 15)], "barbarian": [(7, 13), (12, 13)], "dwarf": [(7, 15), (12, 15)],
-    "beastfolk": [(6, 13), (13, 13)], "elf": [(7, 15), (12, 15)], "dragonkin": [],
+    "human": [(7, 15), (12, 15)], "barbarian": [(7, 12), (12, 12)], "dwarf": [(7, 16), (12, 16)],
+    "beastfolk": [(6, 13), (13, 13)], "elf": [(7, 14), (12, 14)], "dragonkin": [],
 }
 
 
@@ -3152,9 +3300,17 @@ def build() -> None:
     body, body_meta = build_body()
     for anim, img in body.items():
         pixel.save(img, LAYERS / f"body_{anim}.png")
+    race_layers: dict[str, dict[str, list[str]]] = {}
     for race in style.RACES:
         pixel.save(style.strip(head_cells(race)), LAYERS / f"head_{race}.png")
         pixel.save(bust_head(race), LAYERS / f"bust_{race}.png")
+        if race in RACE_LAYER_RACES:
+            race_layers[race] = {"back": [], "front": []}
+            for anim, (bk, fr) in build_race_layers(race).items():
+                for kind, img in (("back", bk), ("front", fr)):
+                    if img[..., 3].any():
+                        pixel.save(img, LAYERS / f"race{kind}_{race}_{anim}.png")
+                        race_layers[race][kind].append(anim)
     for cls in CLASSES:
         for anim, img in build_gear(cls, body).items():
             pixel.save(img, LAYERS / f"gear_{cls}_{anim}.png")
@@ -3168,8 +3324,10 @@ def build() -> None:
         "alpha": {"plain": A_PLAIN, "hair": A_HAIR, "cloth": A_CLOTH, "skin": A_SKIN,
                   "worn_plain": WORN[A_PLAIN], "worn_cloth": WORN[A_CLOTH], "worn_skin": WORN[A_SKIN]},
         "skin_key": [list(LEATHER[:3]), list(TAN[:3]), list(FAIR[:3])],
-        "draw_order": {"down": ["body", "worn", "head", "held"], "side": ["body", "worn", "head", "held"],
-                       "up": ["held", "body", "worn", "head"]},
+        "draw_order": {"down": ["race_back", "body", "worn", "race_front", "head", "held"],
+                       "side": ["race_back", "body", "worn", "race_front", "head", "held"],
+                       "up": ["race_back", "held", "body", "worn", "race_front", "head"]},
+        "race_layers": race_layers,
         "head_frames": HEAD_FRAMES,
         "head_neck": [list(NECK[i]) for i in range(len(HEAD_FRAMES))],
         "races": style.RACES,
