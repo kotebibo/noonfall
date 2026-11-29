@@ -12,7 +12,8 @@ import {
   Transaction,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import { CORE_PROGRAM_ID, errorName } from "./layout.ts";
+import { ALL_FEATURES, CORE_PROGRAM_ID, errorName, instructionDiscriminator } from "./layout.ts";
+import { instructionsFor } from "./instructions.ts";
 
 /** A transaction the cluster refused, with the program's error code when there was one. */
 export class ChainTxError extends Error {
@@ -105,12 +106,45 @@ export function programErrorCode(source: unknown): number | undefined {
   return anchor ? Number(anchor[1]) : undefined;
 }
 
+/**
+ * The priority fee to pay (T-176): the given percentile of the recent prioritization fees of the
+ * accounts a transaction writes, in micro-lamports per compute unit, at most `cap`; 0 with no samples.
+ */
+export function priorityFeeFrom(samples: number[], percentile = 75, cap = 100_000): number {
+  const sorted = samples.filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
+  if (sorted.length === 0) return 0;
+  const at = Math.min(sorted.length - 1, Math.floor((sorted.length * percentile) / 100));
+  return Math.min(cap, Math.floor(sorted[at]));
+}
+
+/** The program instruction an instruction's data names (its Anchor discriminator), for the cost lines. */
+let NAMES: Map<string, string> | undefined;
+export function instructionName(data: Buffer | Uint8Array): string {
+  NAMES ??= new Map(Object.keys(instructionsFor({ ...ALL_FEATURES, m3: true, versionBytes: true, dealV2: true } as never)).map((n) => [instructionDiscriminator(n).toString("hex"), n]));
+  return NAMES.get(Buffer.from(data).subarray(0, 8).toString("hex")) ?? "unknown";
+}
+
+/** What sent transactions cost (T-176's measurement), by the instruction names they carried. */
+export interface CostLine {
+  transactions: number;
+  computeUnits: number;
+  feeLamports: number;
+}
+
 /** A real cluster through @solana/web3.js. */
 export class Web3Adapter implements ChainAdapter {
   readonly programId: PublicKey;
   readonly cluster: string;
   readonly connection: Connection;
   #authority: Keypair;
+
+  /** T-176: priority fees from recent fees when NOONFALL_PRIORITY_FEES=1, at most NOONFALL_PRIORITY_MAX micro-lamports a CU. */
+  priorityFees = process.env.NOONFALL_PRIORITY_FEES === "1";
+  priorityCap = Number(process.env.NOONFALL_PRIORITY_MAX ?? 100_000);
+  /** T-176: each confirmed transaction's compute units and fee, read back when NOONFALL_COST_LOG=1. */
+  costLog = process.env.NOONFALL_COST_LOG === "1";
+  readonly costs = new Map<string, CostLine>();
+  #feeCache?: { at: number; key: string; fee: number };
 
   constructor(options: { rpcUrl: string; programId: PublicKey; authority: Keypair; cluster?: string }) {
     this.connection = new Connection(options.rpcUrl, "confirmed");
@@ -162,9 +196,41 @@ export class Web3Adapter implements ChainAdapter {
     return (await this.connection.getLatestBlockhash("confirmed")).blockhash;
   }
 
+  /** The priority fee for a transaction writing these accounts, cached for 20 s per account set. */
+  async #priorityFee(instructions: TransactionInstruction[]): Promise<number> {
+    const writable = [...new Set(instructions.flatMap((ix) => ix.keys.filter((k) => k.isWritable).map((k) => k.pubkey.toBase58())))].slice(0, 128);
+    const key = writable.join(",");
+    const now = Date.now();
+    if (this.#feeCache && this.#feeCache.key === key && now - this.#feeCache.at < 20_000) return this.#feeCache.fee;
+    const recent = await this.connection.getRecentPrioritizationFees({ lockedWritableAccounts: writable.map((k) => new PublicKey(k)) }).catch(() => []);
+    const fee = priorityFeeFrom(recent.map((r) => r.prioritizationFee), 75, this.priorityCap);
+    this.#feeCache = { at: now, key, fee };
+    return fee;
+  }
+
+  /** The cost lines so far: transactions, compute units and fees by instruction names (T-176). */
+  costReport(): Record<string, CostLine & { cuPerTransaction: number; lamportsPerTransaction: number }> {
+    return Object.fromEntries([...this.costs].map(([k, c]) => [k, { ...c, cuPerTransaction: Math.round(c.computeUnits / c.transactions), lamportsPerTransaction: Math.round(c.feeLamports / c.transactions) }]));
+  }
+
+  async #recordCost(signature: string, instructions: TransactionInstruction[]): Promise<void> {
+    const tx = await this.connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }).catch(() => null);
+    if (!tx?.meta) return;
+    const names = instructions.map((ix) => (ix.programId.equals(this.programId) ? instructionName(ix.data) : ix.programId.toBase58().slice(0, 8))).join("+");
+    const line = this.costs.get(names) ?? { transactions: 0, computeUnits: 0, feeLamports: 0 };
+    line.transactions += 1;
+    line.computeUnits += tx.meta.computeUnitsConsumed ?? 0;
+    line.feeLamports += tx.meta.fee;
+    this.costs.set(names, line);
+  }
+
   async send(instructions: TransactionInstruction[], options: SendOptions = {}): Promise<string> {
     const tx = new Transaction();
     if (options.computeUnits) tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: options.computeUnits }));
+    if (this.priorityFees) {
+      const fee = await this.#priorityFee(instructions);
+      if (fee > 0) tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: fee }));
+    }
     tx.add(...instructions);
     const { blockhash, lastValidBlockHeight } = await this.connection.getLatestBlockhash("confirmed");
     tx.recentBlockhash = blockhash;
@@ -180,6 +246,7 @@ export class Web3Adapter implements ChainAdapter {
     }
     const confirmed = await this.connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
     if (confirmed.value.err) throw new ChainTxError(`transaction ${signature} failed: ${JSON.stringify(confirmed.value.err)}`, programErrorCode(confirmed.value.err));
+    if (this.costLog) await this.#recordCost(signature, instructions);
     return signature;
   }
 
