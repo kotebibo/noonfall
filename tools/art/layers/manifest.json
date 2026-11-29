@@ -12,9 +12,11 @@
   "hair": 254,
   "cloth": 253,
   "skin": 252,
+  "sleeve": 247,
   "worn_plain": 250,
   "worn_cloth": 249,
-  "worn_skin": 248
+  "worn_skin": 248,
+  "worn_sleeve": 246
  },
  "skin_key": [
   [
@@ -35,23 +37,69 @@
  ],
  "draw_order": {
   "down": [
+   "race_back",
    "body",
    "worn",
+   "race_front",
    "head",
    "held"
   ],
   "side": [
+   "race_back",
    "body",
    "worn",
+   "race_front",
    "head",
    "held"
   ],
   "up": [
+   "race_back",
    "held",
    "body",
    "worn",
+   "race_front",
    "head"
   ]
+ },
+ "race_layers": {
+  "beastfolk": {
+   "back": [
+    "idle",
+    "walk",
+    "attack",
+    "heavy",
+    "roll",
+    "cast",
+    "death"
+   ],
+   "front": [
+    "idle",
+    "walk",
+    "attack",
+    "heavy",
+    "roll",
+    "cast"
+   ]
+  },
+  "dragonkin": {
+   "back": [
+    "idle",
+    "walk",
+    "attack",
+    "heavy",
+    "roll",
+    "cast",
+    "death"
+   ],
+   "front": [
+    "idle",
+    "walk",
+    "attack",
+    "heavy",
+    "roll",
+    "cast"
+   ]
+  }
  },
  "head_frames": [
   "down",
