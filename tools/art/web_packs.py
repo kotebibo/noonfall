@@ -216,6 +216,42 @@ def _files(files: list[str]) -> str:
     return "PackedStringArray(" + ", ".join(f'"{f}"' for f in files) + ")"
 
 
+# The judges' build (Characters.showcase): the Web preset carries the "judge" feature when
+# NOONFALL_WEB_FEATURES=judge is set for this script and tools/build-web.cmd; the Windows Desktop
+# preset (the judges' download: one .exe with the game inside) always does.
+WEB_FEATURES = os.environ.get("NOONFALL_WEB_FEATURES", "")
+
+WINDOWS_PRESET = """name="Windows Desktop"
+platform="Windows Desktop"
+runnable=true
+dedicated_server=false
+custom_features="judge"
+export_filter="all_resources"
+include_filter="data/*.json"
+exclude_filter="sim/tests/*,scenes/world/tests/*,scenes/pool/*_test.gd"
+export_path="../build/windows/Noonfall.exe"
+patches=PackedStringArray()
+encryption_include_filters=""
+encryption_exclude_filters=""
+seed=0
+encrypt_pck=false
+encrypt_directory=false
+script_export_mode=2"""
+
+WINDOWS_OPTIONS = """custom_template/debug=""
+custom_template/release=""
+debug/export_console_wrapper=0
+binary_format/embed_pck=true
+texture_format/s3tc_bptc=true
+texture_format/etc2_astc=false
+binary_format/architecture="x86_64"
+codesign/enable=false
+application/modify_resources=false
+application/product_name="Noonfall"
+application/file_description="Noonfall"
+"""
+
+
 def write_presets(p: dict) -> None:
     outside = sorted(f for files in p["packs"].values() for f in files) + sorted(p["streams"])
     blocks = [f"""[preset.0]
@@ -224,7 +260,7 @@ name="Web"
 platform="Web"
 runnable=true
 dedicated_server=false
-custom_features=""
+custom_features="{WEB_FEATURES}"
 export_filter="exclude"
 export_files={_files(outside)}
 include_filter="data/*.json"
@@ -267,6 +303,14 @@ script_export_mode=2
 
 {WEB_OPTIONS}
 """)
+    n = len(blocks)
+    blocks.append(f"""[preset.{n}]
+
+{WINDOWS_PRESET}
+
+[preset.{n}.options]
+
+{WINDOWS_OPTIONS}""")
     PRESETS.write_text("\n".join(blocks), encoding="utf-8", newline="\n")
 
 
