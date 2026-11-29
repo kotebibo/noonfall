@@ -32,6 +32,8 @@ var _loading_sequence: int = 0
 func _ready() -> void:
 	_api = get_node_or_null("/root/Api")
 	_build_ui()
+	PoolStyle.backdrop(self)
+	PoolStyle.restyle(self)
 	refresh()
 
 
@@ -74,10 +76,10 @@ func _build_ui() -> void:
 	var root: VBoxContainer = VBoxContainer.new()
 	root.anchor_right = 1.0
 	root.anchor_bottom = 1.0
-	root.offset_left = 8.0
-	root.offset_top = 8.0
-	root.offset_right = -8.0
-	root.offset_bottom = -8.0
+	root.offset_left = 18.0
+	root.offset_top = 14.0
+	root.offset_right = -18.0
+	root.offset_bottom = -14.0
 	add_child(root)
 
 	var header: HBoxContainer = HBoxContainer.new()
@@ -115,13 +117,18 @@ func _build_ui() -> void:
 
 
 func _render(pool: Dictionary) -> void:
+	_render_inner(pool)
+	PoolStyle.restyle(self)
+
+
+func _render_inner(pool: Dictionary) -> void:
 	for child in _list.get_children():
 		child.queue_free()
 	var band: int = int(pool.get("band", 0))
-	_title.text = "Standings · %s · pool %s" % [BandCheckClass.band_name(band), String(pool.get("id", pool_id))]
+	_title.text = "Standings  /  %s  /  pool %s" % [BandCheckClass.band_name(band), String(pool.get("id", pool_id))]
 	var state_name: String = String(pool.get("state", ""))
 	var parts_count: int = int(pool.get("parties", 0))
-	_status.text = "state %s · %d parties · entry %s SOL" % [
+	_status.text = "state %s  /  %d parties  /  entry %s SOL" % [
 		state_name,
 		parts_count,
 		_sol(int(pool.get("entryLamports", 0))),
@@ -160,12 +167,12 @@ func _party_card(party: Dictionary, party_size: int) -> Control:
 	var is_bot: bool = bool(party.get("bot", false))
 	var tag: String = ""
 	if is_mine:
-		tag = " · YOUR PARTY"
+		tag = "  /  YOUR PARTY"
 	elif is_bot:
-		tag = " · BOT"
+		tag = "  /  BOT"
 	var party_id: String = String(party.get("partyId", ""))
 	var title: Label = Label.new()
-	title.text = "Party %s · room %s%s" % [party_id, room_text, tag]
+	title.text = "Party %s  /  room %s%s" % [party_id, room_text, tag]
 	title.add_theme_font_size_override("font_size", 13)
 	if is_mine:
 		title.add_theme_color_override("font_color", Color(0.4, 1.0, 0.6))
@@ -185,11 +192,11 @@ func _party_card(party: Dictionary, party_size: int) -> Control:
 		meta_parts.append("not filled")
 	meta_parts.append("%d attempt%s" % [attempts, "" if attempts == 1 else "s"])
 	if ticks_v != null:
-		meta_parts.append("clear %d ticks · %d deaths" % [int(ticks_v), int(deaths_v)])
+		meta_parts.append("clear %d ticks  /  %d deaths" % [int(ticks_v), int(deaths_v)])
 	else:
 		meta_parts.append("no clear yet")
 	var meta: Label = Label.new()
-	meta.text = "  ·  ".join(meta_parts)
+	meta.text = "  /  ".join(meta_parts)
 	meta.add_theme_font_size_override("font_size", 11)
 	left.add_child(meta)
 	return card

@@ -32,6 +32,8 @@ var _loading_sequence: int = 0
 func _ready() -> void:
 	_api = get_node_or_null("/root/Api")
 	_build_ui()
+	PoolStyle.backdrop(self)
+	PoolStyle.restyle(self)
 	refresh()
 
 
@@ -65,10 +67,10 @@ func _build_ui() -> void:
 	var root: VBoxContainer = VBoxContainer.new()
 	root.anchor_right = 1.0
 	root.anchor_bottom = 1.0
-	root.offset_left = 8.0
-	root.offset_top = 8.0
-	root.offset_right = -8.0
-	root.offset_bottom = -8.0
+	root.offset_left = 18.0
+	root.offset_top = 14.0
+	root.offset_right = -18.0
+	root.offset_bottom = -14.0
 	add_child(root)
 
 	var header: HBoxContainer = HBoxContainer.new()
@@ -102,10 +104,15 @@ func _build_ui() -> void:
 
 
 func _render(pool: Dictionary) -> void:
+	_render_inner(pool)
+	PoolStyle.restyle(self)
+
+
+func _render_inner(pool: Dictionary) -> void:
 	for child in _list.get_children():
 		child.queue_free()
 	var band: int = int(pool.get("band", 0))
-	_title.text = "Payouts · %s · pool %s" % [BandCheckClass.band_name(band), String(pool.get("id", pool_id))]
+	_title.text = "Payouts  /  %s  /  pool %s" % [BandCheckClass.band_name(band), String(pool.get("id", pool_id))]
 	var payouts: Variant = pool.get("payouts")
 	if typeof(payouts) != TYPE_DICTIONARY:
 		_status.text = "The server has no payouts yet."
@@ -117,7 +124,7 @@ func _render(pool: Dictionary) -> void:
 	var rake: int = int(payouts_dict.get("rakeLamports", 0))
 	var pot: int = int(payouts_dict.get("potLamports", 0))
 	var paid_places: int = int(payouts_dict.get("paidPlaces", 0))
-	_status.text = "state %s · total %s SOL · rake %s SOL · pot %s SOL · %s" % [
+	_status.text = "state %s  /  total %s SOL  /  rake %s SOL  /  pot %s SOL  /  %s" % [
 		String(pool.get("state", "")),
 		_sol(total),
 		_sol(rake),
@@ -152,16 +159,16 @@ func _member_row(member: Dictionary, pool_refunded: bool) -> Control:
 	var tag: String = ""
 	var colour: Color = Color(0.9, 0.9, 0.9)
 	if lamports_v > 0:
-		tag = " · paid"
+		tag = "  /  paid"
 		colour = Color(0.4, 1.0, 0.6) if mine else Color(0.9, 0.9, 0.9)
 	elif pool_refunded:
-		tag = " · refunded"
+		tag = "  /  refunded"
 	else:
-		tag = " · no prize"
+		tag = "  /  no prize"
 	var header: Label = Label.new()
-	header.text = "%s%s · party %s · slot %d" % [
+	header.text = "%s%s  /  party %s  /  slot %d" % [
 		_short_key(wallet),
-		(" · YOUR WALLET" if mine else "") + tag,
+		("  /  YOUR WALLET" if mine else "") + tag,
 		String(member.get("partyId", "")),
 		int(member.get("memberIndex", 0)),
 	]
