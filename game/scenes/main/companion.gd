@@ -420,6 +420,13 @@ static func _follow(sim: Sim, d: Delver, lead: Delver, dangers: Array[Dictionary
 		if o != lead and o.alive():
 			k += 1
 	var post: Array = POSTS[k % POSTS.size()]
+	var ring := _ring(sim)
+	if not ring.is_empty() and _dist(lead.x, lead.y, int(ring[0]), int(ring[1])) <= int(ring[2]) + 8:
+		# The player waits in the portal's ring: everyone must stand in it to descend.
+		var inside := int(ring[2]) - 14
+		if _dist(d.x, d.y, int(ring[0]), int(ring[1])) <= inside:
+			return SimInput.pack(0, Geo.heading(d.x, d.y, int(ring[0]), int(ring[1])), 0, 0)
+		return _go(sim, d, int(ring[0]), int(ring[1]), -6100, dangers, false, mem)
 	var behind := (int(_lead.get("h", lead.aim)) + 128 + int(post[0])) & 255
 	var gx := lead.x
 	var gy := lead.y
@@ -521,6 +528,17 @@ static func _release(d: Delver, rec: PackedByteArray, sprint: bool) -> PackedByt
 
 
 # ------------------------------------------------------------------ small helpers
+
+## The open portal's ring on this floor: [x, y (16.16), radius px], or [].
+static func _ring(sim: Sim) -> Array:
+	if sim.rift_now != 0 or sim.next_seeds.is_empty() or not sim.layout.has("portal"):
+		return []
+	var f := Content.floor_by_number(sim.floor)
+	if int(f.get("portal_open", 0)) != 1:
+		return []
+	var portal: Dictionary = sim.layout["portal"]
+	return [int(portal["x"]) << 16, int(portal["y"]) << 16, int((f.get("portal_ring", {}) as Dictionary).get("radius", 48))]
+
 
 static func _nearest_foe(sim: Sim, d: Delver) -> Monster:
 	var pick: Monster = null
