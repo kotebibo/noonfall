@@ -2,7 +2,7 @@
 id: T-171
 title: "Regalia, lordstones and LordFirst (server): recordLordFirst, GET /api/lords/:id/first, and pools for every band I sealed rift"
 lane: net
-status: in-progress
+status: done
 owner: "andria+claude (net loan)"
 claimed: 2026-11-29 03:55 UTC
 touches: [server/src/chain/hooks.ts, server/src/chain/records.ts, server/src/chain/pools.ts, server/src/chain/fake.ts, server/test/chain/]
