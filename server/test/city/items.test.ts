@@ -56,7 +56,7 @@ test("names and ItemRefs by C16's identity table", () => {
   assert.deepEqual(itemRef({ id: "body", pattern: "mail", tier: 2 }), { kind: 1, number: 40, pattern: 2, tier: 2 });
   assert.equal(itemName({ id: "body", pattern: "mail", tier: 2 }), "Mail body II");
   assert.deepEqual(itemRef({ id: "riftkey", rift: "rimehollow" }), { kind: 3, number: 1, pattern: 0, tier: 0 });
-  assert.equal(itemName({ id: "riftkey", rift: "rimehollow" }), "Riftkey of The Rimehollow");
+  assert.equal(itemName({ id: "riftkey", rift: "rimehollow" }), "Riftkey of the Rimehollow");
   assert.equal(itemRef({ id: "body", pattern: "silk", tier: 2 }), undefined);
 });
 

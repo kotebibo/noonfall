@@ -123,7 +123,7 @@ export function errorName(code: number): string | undefined {
  * u64 and i64 as bigint, every other integer as number, pubkey as PublicKey.
  */
 export type BorshType =
-  | "u8" | "u16" | "u32" | "u64" | "i64" | "bool" | "pubkey"
+  | "u8" | "u16" | "u32" | "u64" | "i64" | "bool" | "pubkey" | "string"
   | { array: [BorshType, number] }
   | { vec: BorshType }
   | { option: BorshType }
@@ -369,7 +369,20 @@ export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
   const types = Object.fromEntries(
     Object.entries(ALL_TYPES).map(([name, fields]) => [name, fields.filter((f) => (!f.feature || features[f.feature]) && (!f.until || !features[f.until]))]),
   );
-  if (features.m3) types.Lineage = LINEAGE_FIELDS;
+  if (features.m3) {
+    types.Lineage = LINEAGE_FIELDS;
+    if (features.coreAsset) {
+      types.ItemRef = [
+        { name: "kind", type: "u8" }, { name: "number", type: "u16" },
+        { name: "pattern", type: "u8" }, { name: "tier", type: "u8" },
+      ];
+      types.ItemOut = [
+        { name: "action", type: "u8" }, { name: "item", type: { defined: "ItemRef" } },
+        { name: "descents", type: "u16" }, { name: "place", type: "u8" },
+        { name: "name", type: "string" },
+      ];
+    }
+  }
   return types;
 }
 
@@ -430,6 +443,7 @@ function read(r: Reader, type: BorshType, types: Record<string, Field[]>): unkno
       case "i64": return r.take(8).readBigInt64LE(0);
       case "bool": return r.take(1)[0] !== 0;
       case "pubkey": return new PublicKey(Buffer.from(r.take(32)));
+      case "string": return r.take(r.take(4).readUInt32LE(0)).toString("utf8");
     }
   }
   if ("array" in type) {
@@ -481,6 +495,13 @@ function fail(message: string): never {
 
 function write(parts: Buffer[], type: BorshType, value: unknown, types: Record<string, Field[]>): void {
   if (typeof type === "string") {
+    if (type === "string") {
+      const bytes = Buffer.from(value as string, "utf8");
+      const length = Buffer.alloc(4);
+      length.writeUInt32LE(bytes.length);
+      parts.push(length, bytes);
+      return;
+    }
     const b = Buffer.alloc(type === "u8" || type === "bool" ? 1 : type === "u16" ? 2 : type === "u32" ? 4 : type === "pubkey" ? 32 : 8);
     switch (type) {
       case "u8": b.writeUInt8(Number(value)); break;

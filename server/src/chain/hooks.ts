@@ -141,10 +141,10 @@ export async function beginDescent(lock: DescentLock): Promise<Sheet[]> {
 }
 
 /** For a verified or rejected run: post_clear when it ranks, then record_descent per delver. */
-export async function onRunVerified(run: RunForChain): Promise<string[]> {
+export async function onRunVerified(run: RunForChain, actions?: Record<string, unknown[]>): Promise<string[]> {
   if (run.practice) return [];
   const svc = chain();
-  return svc.onRunVerified(run, () => svc.clearInstruction(run));
+  return svc.onRunVerified({ ...run, actions: actions ?? run.actions }, () => svc.clearInstruction(run));
 }
 
 /** For a void run: abandon_descent for every character the run still holds. */
