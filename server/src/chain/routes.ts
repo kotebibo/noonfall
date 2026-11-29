@@ -9,7 +9,9 @@ import { deflateSync } from "node:zlib";
 import { SystemProgram } from "@solana/web3.js";
 import { config } from "../config.ts";
 import { ChainRefusal, type CharacterService } from "./characters.ts";
-import { parseKey } from "./layout.ts";
+import { walletItems } from "../city/city.ts";
+import { MINT_NEEDS } from "../city/items.ts";
+import { parseKey, purseAddress } from "./layout.ts";
 import type { Sessions } from "./sessions.ts";
 import { metadataJson } from "./sheet.ts";
 
@@ -206,7 +208,13 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
   }
 
   if (resource === "wallets" && parts.length === 3 && method === "GET") {
-    return sendJson(res, 200, await ctx.service().walletView(id));
+    // C5 M3 (T-177): the wallet's items and owed finds from the registry, and its purse.
+    const service = ctx.service();
+    const view = await service.walletView(id);
+    const wallet = parseKey(id)!;
+    const purse = purseAddress(service.programId, wallet);
+    const lamports = await service.adapter.balance(purse).catch(() => 0n);
+    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints: Number(lamports / BigInt(MINT_NEEDS)) } });
   }
 
   if (resource !== "characters" || extra !== undefined) return false;
