@@ -912,7 +912,12 @@ func _bearer_request(method: HTTPClient.Method, path: String, body: Dictionary) 
 func _handle_response_or_refusal(response: Dictionary) -> bool:
 	if bool(response.get("ok", false)):
 		return true
-	_status_label.text = _http_error(response)
+	var words := _http_error(response)
+	_status_label.text = words
+	if int(response.get("status", 0)) in [403, 409]:
+		# A refusal at the door (C5: another wallet's, dead, locked, out of band, the Tithe) in red.
+		_refusal_label.text = words
+		Sound.ui("error")
 	return false
 
 
