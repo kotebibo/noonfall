@@ -75,6 +75,17 @@ export class Registry {
     this.#wall = wall;
   }
 
+  saveCarried(runId: string, character: string, assets: string[]): void {
+    this.#db.prepare("INSERT OR REPLACE INTO chain_carried_locks (run_id, character, assets) VALUES (?, ?, ?)")
+      .run(runId, character, JSON.stringify(assets));
+  }
+
+  carried(runId: string, character: string): string[] | undefined {
+    const row = this.#db.prepare("SELECT assets FROM chain_carried_locks WHERE run_id = ? AND character = ?")
+      .get(runId, character) as { assets: string } | undefined;
+    return row ? JSON.parse(row.assets) as string[] : undefined;
+  }
+
   #now(): number {
     return Math.floor(this.#wall() / 1000);
   }

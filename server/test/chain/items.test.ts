@@ -140,10 +140,11 @@ test("invalid identity fields, names, item count and death are refused", async (
   });
 });
 
-test("carried actions await T-155", async () => {
+test("carried actions without a lock are refused", async () => {
   const w = await setup();
   for (const action of [3, 4, 5]) {
-    await assert.rejects(send(w, [entry(refs[0], action)]), (err) => isProgramError(err, "CarriedMismatch"));
+    const ix = recordDescentIx(w.fake.programId, w.fake.authority, w.asset, w.owner, record([entry(refs[0], action)]), undefined, features, 0, [], [Keypair.generate().publicKey]);
+    await assert.rejects(w.fake.send([ix]), (err) => isProgramError(err, "CarriedMismatch"));
   }
 });
 

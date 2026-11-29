@@ -5,9 +5,10 @@
 // Everything reaches the chain through a ChainAdapter, so the same code runs against a cluster
 // and against the fake chain of the tests.
 
+import { createHash } from "node:crypto";
 import { PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import type { Sheet } from "../net/sheets.ts";
-import { activeRegistry } from "../city/city.ts";
+import { activeRegistry, loadoutOf } from "../city/city.ts";
 import { cityHooks } from "../city/hooks.ts";
 import { itemRef, registryKind } from "../city/items.ts";
 import type { Registry } from "../city/registry.ts";
@@ -16,6 +17,7 @@ import { catalogue, type Catalogue } from "./catalogue.ts";
 import {
   abandonDescentIx,
   beginDescentIx,
+  burnItemIx,
   chooseClassIx,
   condemnCharacterIx,
   cureCursesIx,
@@ -25,6 +27,7 @@ import {
   recommitCharacterIx,
   recordDescentIx,
   recordTitheIx,
+  releaseItemIx,
   revealCharacterIx,
   rollCharacterIx,
   setMaxClassIx,
@@ -177,6 +180,54 @@ export class CharacterService {
 
   get programId(): PublicKey {
     return this.adapter.programId;
+  }
+
+  async releaseItem(assetText: string, walletText: string): Promise<string> {
+    await this.#requireItems();
+    const asset = key(assetText, "the item");
+    const wallet = key(walletText, "the wallet");
+    return this.adapter.send([releaseItemIx(this.programId, this.adapter.authority, asset, wallet)]);
+  }
+
+  async burnItem(assetText: string, walletText: string): Promise<string> {
+    await this.#requireItems();
+    const asset = key(assetText, "the item");
+    const wallet = key(walletText, "the wallet");
+    return this.adapter.send([burnItemIx(this.programId, this.adapter.authority, asset, purseAddress(this.programId, wallet), 2)]);
+  }
+
+  async ownerBurnTx(ownerText: string, assetText: string, why: "salvage" | "assay"): Promise<string> {
+    await this.#requireItems();
+    const owner = key(ownerText, "the owner");
+    const asset = key(assetText, "the item");
+    if (why !== "salvage" && why !== "assay") throw new ChainRefusal(400, "unknown burn reason");
+    const ix = burnItemIx(this.programId, this.adapter.authority, asset, purseAddress(this.programId, owner), why === "salvage" ? 1 : 3, owner);
+    const tx = new Transaction({ feePayer: owner, recentBlockhash: await this.adapter.recentBlockhash() }).add(ix);
+    this.adapter.cosign(tx);
+    return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
+  }
+
+  async #requireItems(): Promise<void> {
+    const features = await this.features();
+    if (!features.m3 || !features.coreAsset) throw new ChainRefusal(409, "this build has no M3 item instructions");
+  }
+
+  #carriedFor(runId: string, account: CharacterAccount, sheet?: Sheet): string[] {
+    const registry = this.#registry ?? activeRegistry();
+    const snapshot = registry?.carried(runId, account.asset.toBase58());
+    const items = Array.isArray(sheet?.items) ? sheet.items as { asset?: string }[] : [];
+    const addresses = snapshot ?? items.flatMap((item) => item.asset ? [item.asset] : []);
+    if (addresses.length !== (account.carried ?? 0)) {
+      throw new ChainRefusal(503, `the carried items for ${account.asset.toBase58()} are unavailable`);
+    }
+    if (addresses.length > 0) {
+      const digest = createHash("sha256");
+      for (const address of addresses) digest.update(key(address, "a carried item").toBuffer());
+      if (!account.carried_hash?.equals(digest.digest().subarray(0, 16))) {
+        throw new ChainRefusal(503, `the carried items for ${account.asset.toBase58()} do not match the lock`);
+      }
+    }
+    return addresses;
   }
 
   // ------------------------------------------------------------ the program's build and Config
@@ -665,7 +716,14 @@ export class CharacterService {
       });
     };
     const before = await read();
-    if (lock.practice) return before.map((account) => sheetOf(account, this.cat));
+    const features = await this.features();
+    const m3Items = !!(features.m3 && features.coreAsset);
+    const registry = this.#registry ?? activeRegistry();
+    const loadouts = await Promise.all(before.map(async (account) => {
+      if (!m3Items || !activeRegistry()) return undefined;
+      return loadoutOf(account.asset.toBase58(), lock.poolId !== undefined ? { pool: lock.rift } : {});
+    }));
+    if (lock.practice) return before.map((account, slot) => sheetOf(account, this.cat, loadouts[slot]?.items));
     const descentId = descentIdOf(lock.runId);
     const attempts: { pool: PublicKey; party: PublicKey; membership: PublicKey }[] = [];
     if (lock.poolId !== undefined) {
@@ -692,7 +750,7 @@ export class CharacterService {
     const instructions: TransactionInstruction[] = [];
     for (const [slot, account] of before.entries()) {
       if (account.state === STATE.descent && account.descent_id === descentId) {
-        if (!new PublicKey(account.reserved).equals(attempts[slot]?.membership ?? PublicKey.default)) {
+        if (!features.m3 && !new PublicKey(account.reserved).equals(attempts[slot]?.membership ?? PublicKey.default)) {
           throw new ChainRefusal(409, `slot ${slot} is locked for another membership`);
         }
         continue;
@@ -702,7 +760,11 @@ export class CharacterService {
       } catch (err) {
         throw new ChainRefusal((err as ChainRefusal).status, `slot ${slot}: ${(err as Error).message}`);
       }
-      instructions.push(beginDescentIx(this.programId, this.adapter.authority, account.asset, descentId, attempts[slot]));
+      const carried = loadouts[slot]?.assets ?? [];
+      if (m3Items && carried.length && !registry) throw new ChainRefusal(503, "the item registry is required to lock carried assets");
+      if (m3Items) registry?.saveCarried(lock.runId, account.asset.toBase58(), carried);
+      instructions.push(beginDescentIx(this.programId, this.adapter.authority, account.asset, descentId, attempts[slot], features,
+        carried.map((address) => key(address, "a carried item"))));
     }
     if (instructions.length > 0) {
       await this.adapter.send(instructions).catch((err) => {
@@ -712,10 +774,16 @@ export class CharacterService {
     const after = await read();
     return after.map((account, slot) => {
       if (account.state !== STATE.descent || account.descent_id !== descentId ||
-          !new PublicKey(account.reserved).equals(attempts[slot]?.membership ?? PublicKey.default)) {
+          (!features.m3 && !new PublicKey(account.reserved).equals(attempts[slot]?.membership ?? PublicKey.default))) {
         throw new ChainRefusal(503, `slot ${slot} did not lock`);
       }
-      return sheetOf(account, this.cat);
+      if (m3Items) {
+        for (const address of this.#carriedFor(lock.runId, account)) {
+          const row = registry?.get(address);
+          if (row && row.state !== "carried") registry!.update(address, { state: "carried" }, "descent lock", lock.runId);
+        }
+      }
+      return sheetOf(account, this.cat, loadouts[slot]?.items);
     });
   }
 
@@ -745,19 +813,25 @@ export class CharacterService {
       : [];
     const steps: TransactionInstruction[] = [];
     const itemPlans = new Map<TransactionInstruction, { plan: M3ItemPlan; account: CharacterAccount }>();
+    const settlements = new Map<TransactionInstruction, { address: string; action: number; releaseTo?: string }[]>();
     const registry = this.#registry ?? activeRegistry();
+    const features = await this.features();
+    const m3Items = !!(features.m3 && features.coreAsset);
     let partner: TransactionInstruction | undefined;
     for (const [i, player] of players.entries()) {
       const account = accounts[i];
       if (!account || account.state !== STATE.descent || account.descent_id !== descentId) continue;
       const delver = delvers.get(player.slot);
+      const carried = m3Items ? this.#carriedFor(run.runId, account, run.sheets?.[player.slot]) : [];
       let step: TransactionInstruction;
+      let carriedActions: { address: string; action: number; releaseTo?: string }[] = [];
       if (!delver || (delver.asset !== undefined && delver.asset !== player.character)) {
         this.#log(`run ${run.runId}: no result for slot ${player.slot}; abandoning its descent so nothing changes`);
-        step = abandonDescentIx(this.programId, this.adapter.authority, account.asset);
+        step = abandonDescentIx(this.programId, this.adapter.authority, account.asset, features,
+          carried.map((address) => key(address, "a carried item")));
+        settlements.set(step, carried.map((address) => ({ address, action: 3 })));
       } else {
         const { record, dropped } = buildDescentRecord(run.runId, run.inputHash, run.rift, delver, account, this.cat);
-        const features = await this.features();
         let plan: M3ItemPlan | undefined;
         if (features.coreAsset && features.m3) {
           const ownFinds = ((delver as DelverResult & { items?: Decoded[] }).items ?? [])
@@ -773,9 +847,33 @@ export class CharacterService {
           const balance = purseHook
             ? BigInt(await purseHook(account.owner.toBase58()))
             : await this.adapter.balance(purseAddress(this.programId, account.owner));
+          const sheetItems = Array.isArray(run.sheets?.[player.slot]?.items)
+            ? run.sheets![player.slot].items as { asset?: string }[] : [];
+          const carriedDecisions = ((run.actions?.[player.character] ?? []) as Decoded[])
+            .filter((item) => [3, 4, 5].includes(item.action));
+          carriedActions = carried.map((address, index) => {
+            const sheetIndex = sheetItems.findIndex((item) => item.asset === address);
+            const result = (run.items ?? []).find((value) => {
+              const item = value as { from?: number; index?: number; asset?: string };
+              return item.from === player.slot && (item.asset === address || (sheetIndex >= 0 && item.index === sheetIndex));
+            }) as import("../city/items.ts").ItemEntry | undefined;
+            const decision = carriedDecisions[index];
+            if (!result && !decision) throw new ChainRefusal(503, `run ${run.runId}: no result for carried item ${address}`);
+            const row = registry?.get(address);
+            let action: number;
+            if (decision) action = decision.action;
+            else if (!delver.alive && this.cat.rifts.get(run.rift)?.kind === "sealed") action = 4;
+            else if (result!.holder < 0) action = 5;
+            else if (!delver.alive) action = result!.taken >= 0 ? 4 : 5;
+            else action = result!.wear === 0 && (row?.repairs ?? 0) >= 3 ? 5 : 3;
+            return { address, action, releaseTo: typeof decision?.releaseTo === "string" ? decision.releaseTo : undefined };
+          });
+          const carriedEntries = carriedActions.map(({ action }) => ({
+            action, item: { kind: 0, number: 0, pattern: 0, tier: 0 }, descents: 0, place: 0, name: "",
+          }));
           plan = buildM3Items(entries as import("../city/items.ts").ItemEntry[], player.slot, delver.alive,
             account.owner.toBase58(), balance, registry, (run.actions?.[player.character] ?? []) as Decoded[],
-            { runId: run.runId, character: account.asset.toBase58() });
+            { runId: run.runId, character: account.asset.toBase58() }, carriedEntries);
           record.items = plan.items;
           if (plan.finds.length > 8 && !registry) throw new ChainRefusal(503, "the item registry is required to preserve overflow finds");
         } else if (features.coreAsset && delver.alive && finds.some((entry) => {
@@ -787,7 +885,11 @@ export class CharacterService {
         for (const why of dropped) this.#log(`run ${run.runId} slot ${player.slot}: ${why}`);
         const membership = new PublicKey(account.reserved);
         step = recordDescentIx(this.programId, this.adapter.authority, account.asset, account.owner, record,
-          features.m3 || membership.equals(PublicKey.default) ? undefined : membership, features, account.descents, plan?.finders);
+          features.m3 || membership.equals(PublicKey.default) ? undefined : membership, features, account.descents, plan?.finders,
+          carried.map((address) => key(address, "a carried item")));
+        if (plan) {
+          settlements.set(step, carriedActions);
+        }
         if (plan) itemPlans.set(step, { plan, account });
       }
       if (i === 0) partner = step;
@@ -808,24 +910,40 @@ export class CharacterService {
         throw err;
       }
     };
+    const finishSettlements = async (batch: TransactionInstruction[]): Promise<void> => {
+      for (const instruction of batch) {
+        for (const item of settlements.get(instruction) ?? []) {
+          const row = registry?.get(item.address);
+          const state = item.action === 3 ? "free" : item.action === 4 ? "guild" : "burnt";
+          if (row && row.state !== state) registry!.update(item.address, { state }, "descent settlement", run.runId);
+          if (item.action === 4 && item.releaseTo) {
+            const signature = await this.releaseItem(item.address, item.releaseTo);
+            signatures.push(signature);
+            if (row) registry!.update(item.address, { state: "free", wallet: item.releaseTo }, "released", run.runId, signature);
+          }
+        }
+      }
+    };
     const clearIx = partner && clear ? await clear() : undefined;
     if (partner && clearIx) {
       const signature = await sendRecords([clearIx, partner], clearIx);
       if (signature) signatures.push(signature);
+      await finishSettlements([partner]);
       rest = steps.filter((ix) => ix !== partner);
     }
     for (const batch of this.pack(rest)) {
       const signature = await sendRecords(batch);
       if (signature) signatures.push(signature);
+      await finishSettlements(batch);
     }
     if (registry) {
       for (const { plan, account } of itemPlans.values()) {
         for (const find of plan.finds) {
           const address = itemAddress(this.programId, account.asset, account.descents + 1, find.place).toBase58();
-          const provisional = `find:${run.runId}:${account.asset.toBase58()}:${find.place}`;
+          const provisional = `find:${run.runId}:${account.asset.toBase58()}:${find.index}`;
           const source = find.source;
           if (registry.get(provisional)) registry.rekey(provisional, address);
-          const state = find.place >= 8 || find.action === 2 || await this.adapter.balance(new PublicKey(address)) === 0n ? "owed" : "free";
+          const state = find.index >= 8 || find.action === 2 || await this.adapter.balance(new PublicKey(address)) === 0n ? "owed" : "free";
           const ref = itemRef(source);
           registry.add({ key: address, asset: true, kind: registryKind(source.id), id: source.id,
             pattern: source.pattern ?? null, tier: ref?.tier ?? source.tier ?? 0, number: ref?.number ?? 0,
@@ -889,11 +1007,22 @@ export class CharacterService {
     const descentId = descentIdOf(run.runId);
     const assets = run.players.map((p) => parseKey(p.character)).filter((a): a is PublicKey => !!a);
     const accounts = await this.accounts(assets);
-    const steps = accounts.flatMap((account) =>
-      account && account.state === STATE.descent && account.descent_id === descentId ? [abandonDescentIx(this.programId, this.adapter.authority, account.asset)] : [],
-    );
+    const features = await this.features();
+    const registry = this.#registry ?? activeRegistry();
+    const abandoned: string[] = [];
+    const steps = accounts.flatMap((account) => {
+      if (!account || account.state !== STATE.descent || account.descent_id !== descentId) return [];
+      const carried = features.m3 && features.coreAsset ? this.#carriedFor(run.runId, account) : [];
+      abandoned.push(...carried);
+      return [abandonDescentIx(this.programId, this.adapter.authority, account.asset, features,
+        carried.map((address) => key(address, "a carried item")))];
+    });
     const signatures: string[] = [];
     for (const batch of this.pack(steps)) signatures.push(await this.adapter.send(batch));
+    for (const address of abandoned) {
+      const row = registry?.get(address);
+      if (row && row.state !== "free") registry!.update(address, { state: "free" }, "void descent", run.runId);
+    }
     return signatures;
   }
 

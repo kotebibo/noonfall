@@ -54,6 +54,7 @@ import {
   errorCode,
   levelForXp,
   lineageAddress,
+  listingAddress,
   memberAddress,
   partyAddress,
   poolAddress,
@@ -69,6 +70,7 @@ interface Stored {
   lamports: bigint;
   owner: PublicKey;
   data: Buffer;
+  item?: { kind: number; tier: number };
 }
 
 const RENT_PER_BYTE = 6_960n;
@@ -109,7 +111,7 @@ export interface FakeState {
   slot: number;
   clock: number;
   authority: number[];
-  accounts: { address: string; lamports: string; owner: string; data: string }[];
+  accounts: { address: string; lamports: string; owner: string; data: string; item?: { kind: number; tier: number } }[];
   signatures: string[];
   /** The build the accounts were written by (absent: the IDL's). */
   features?: ProgramFeatures;
@@ -254,7 +256,7 @@ export class FakeChain implements ChainAdapter {
       slot: this.slot,
       clock: this.clock,
       authority: Array.from(this.authorityKeypair.secretKey),
-      accounts: [...this.#accounts].map(([address, a]) => ({ address, lamports: String(a.lamports), owner: a.owner.toBase58(), data: a.data.toString("base64") })),
+      accounts: [...this.#accounts].map(([address, a]) => ({ address, lamports: String(a.lamports), owner: a.owner.toBase58(), data: a.data.toString("base64"), item: a.item })),
       signatures: this.history.slice(-2_000).map((h) => h.signature),
       features: this.features,
     };
@@ -264,7 +266,7 @@ export class FakeChain implements ChainAdapter {
   static fromState(state: FakeState, options: FakeChainOptions = {}): FakeChain {
     const fake = new FakeChain({ features: state.features, ...options, authority: Keypair.fromSecretKey(Uint8Array.from(state.authority)), now: state.clock, initialize: false });
     fake.slot = state.slot;
-    fake.#accounts = new Map(state.accounts.map((a) => [a.address, { lamports: BigInt(a.lamports), owner: new PublicKey(a.owner), data: Buffer.from(a.data, "base64") }]));
+    fake.#accounts = new Map(state.accounts.map((a) => [a.address, { lamports: BigInt(a.lamports), owner: new PublicKey(a.owner), data: Buffer.from(a.data, "base64"), item: a.item }]));
     for (const signature of state.signatures) fake.history.push({ signature, instructions: [], signers: [] });
     return fake;
   }
@@ -328,7 +330,7 @@ export class FakeChain implements ChainAdapter {
     if (!decoded) throw new Fault("unknown instruction");
     const { def, args } = decoded;
     const keys = this.#accountsOf(def, ix, signers);
-    if (ix.keys.length > def.accounts.length && !(def.name === "record_descent" && this.features.coreAsset)) throw new Fault(`${def.name}: ${ix.keys.length - def.accounts.length} accounts too many`);
+    if (ix.keys.length > def.accounts.length && !(["record_descent", "begin_descent", "abandon_descent"].includes(def.name) && this.features.coreAsset && (def.name === "record_descent" || this.features.m3))) throw new Fault(`${def.name}: ${ix.keys.length - def.accounts.length} accounts too many`);
     const handler = HANDLERS[def.name];
     if (!handler) throw new Fault(`the fake does not run ${def.name}`);
     this.#remaining = ix.keys.slice(def.accounts.length).map((meta) => meta.pubkey);
@@ -368,7 +370,7 @@ export class FakeChain implements ChainAdapter {
     if (name === "Character" && data.length === CHARACTER_V2_SIZE) {
       Object.assign(value, {
         curse_stacks: data[443], deletions: data[576], tithe_year: data.readUInt16LE(577),
-        tithe_flags: data[579], tithe_deferrals: data[580],
+        tithe_flags: data[579], tithe_deferrals: data[580], carried: data[581], carried_hash: Buffer.from(data.subarray(582, 598)),
       });
     }
     return value;
@@ -382,6 +384,7 @@ export class FakeChain implements ChainAdapter {
   #put(address: PublicKey, name: AccountName, value: Decoded): void {
     const a = this.#accounts.get(address.toBase58());
     let data = encodeAccount(name, value, this.features);
+    if (name === "Character" && this.features.m3 && !a) data = Buffer.concat([data, Buffer.alloc(CHARACTER_V2_SIZE - data.length)]);
     if (name === "Character" && a?.data.length === CHARACTER_V2_SIZE) {
       data = Buffer.concat([data, a.data.subarray(data.length)]);
       if (value.curse_stacks !== undefined) data[443] = value.curse_stacks;
@@ -389,6 +392,8 @@ export class FakeChain implements ChainAdapter {
       if (value.tithe_year !== undefined) data.writeUInt16LE(value.tithe_year, 577);
       if (value.tithe_flags !== undefined) data[579] = value.tithe_flags;
       if (value.tithe_deferrals !== undefined) data[580] = value.tithe_deferrals;
+      if (value.carried !== undefined) data[581] = value.carried;
+      if (value.carried_hash !== undefined) Buffer.from(value.carried_hash).copy(data, 582, 0, 16);
     }
     if (name === "WalletRecord" && a && a.data.length < data.length) data = data.subarray(0, a.data.length);
     if (a) {
@@ -670,15 +675,38 @@ export class FakeChain implements ChainAdapter {
     this.#authorityOf(k.authority);
     const c = this.#get("Character", k.character);
     this.#playable(c);
+    let band: number | undefined;
     if (k.pool || k.party || k.membership) {
       require_(!!(k.pool && k.party && k.membership), "NotPartyCharacter");
       const pool = this.#get("RiftPool", k.pool);
+      band = pool.band;
       const party = this.#get("PartyEntry", k.party);
       const membership = this.#get("Membership", k.membership);
       const slot = (party.characters as PublicKey[]).findIndex((a, i) => i < party.member_count && a.equals(c.asset));
       require_(party.pool.equals(k.pool) && slot >= 0 && k.membership!.equals(memberAddress(this.programId, k.pool!, c.owner)) &&
         membership.party.equals(k.party) && membership.character.equals(c.asset) && membership.index === slot, "NotPartyCharacter");
       if (c.descents !== membership.descents_at_entry + membership.recorded_pool_descents) this.#bandCheck(c, pool.band);
+    }
+    if (this.features.m3 && this.features.coreAsset) {
+      this.#itemAccounts(k);
+      require_(this.#remaining.length <= 8, "InvalidItem");
+      let relics = 0;
+      for (const address of this.#remaining) {
+        const item = this.#item(address);
+        require_(item.owner.equals(c.owner), "NotOwner");
+        require_(!item.frozen, "ItemHeld");
+        const stored = this.#accounts.get(address.toBase58())!;
+        if (band !== undefined && stored.item) {
+          if (stored.item.kind === 1) require_(stored.item.tier <= band, "ItemAboveBand");
+          if (stored.item.kind === 2) {
+            relics++;
+            require_(relics <= [1, 2, 2, 3, 3][band - 1] && stored.item.tier >= [4, 4, 3, 2, 1][band - 1], "RelicsAboveBand");
+          }
+        }
+        stored.data[32] = 1;
+      }
+      c.carried = this.#remaining.length;
+      c.carried_hash = this.#remaining.length ? sha256(...this.#remaining.map((a) => a.toBuffer())).subarray(0, 16) : Buffer.alloc(16);
     }
     Object.assign(c, { state: 3, descent_id: args.descent_id, descent_ts: BigInt(this.clock) });
     if (!this.features.m3) c.reserved = (k.membership ?? PublicKey.default).toBuffer();
@@ -701,9 +729,39 @@ export class FakeChain implements ChainAdapter {
     return { owner: new PublicKey(account.data.subarray(0, 32)), frozen: account.data[32] !== 0 };
   }
 
+  #itemAccounts(k: Keys): void {
+    this.#seeds(k.items, itemsCollectionAddress(this.programId), "items");
+    this.#seeds(k.core_program, new PublicKey(CORE_PROGRAM_ID), "core_program");
+    const collection = this.#accounts.get(k.items!.toBase58());
+    if (!collection || !collection.owner.equals(new PublicKey(CORE_PROGRAM_ID))) throw new Fault("items collection does not exist");
+  }
+
+  #item(address: PublicKey): { owner: PublicKey; frozen: boolean } {
+    const item = this.coreAsset(address);
+    require_(!!item && !!this.#accounts.get(address.toBase58())?.item, "NotAnItem");
+    return item!;
+  }
+
+  #matchCarried(c: Decoded, addresses: PublicKey[]): void {
+    const count = c.carried ?? 0;
+    require_(addresses.length === count, "CarriedMismatch");
+    if (count) require_(sha256(...addresses.map((a) => a.toBuffer())).subarray(0, 16).equals(c.carried_hash), "CarriedMismatch");
+  }
+
+  #burn(address: PublicKey, purse: PublicKey): void {
+    const account = this.#accounts.get(address.toBase58())!;
+    this.#credit(purse, account.lamports);
+    this.#accounts.delete(address.toBase58());
+  }
+
   #recordItems(k: Keys, c: Decoded, r: Decoded): void {
     const entries = r.items as Decoded[];
-    require_(entries.length <= 8 && (!r.death || entries.length === 0), "InvalidItem");
+    const carriedCount = entries.findIndex((entry) => ![3, 4, 5].includes(entry.action));
+    const count = carriedCount < 0 ? entries.length : carriedCount;
+    require_(entries.length - count <= 8 && (!r.death || entries.length === count), "InvalidItem");
+    require_(!entries.slice(count).some((entry) => [3, 4, 5].includes(entry.action)), "CarriedMismatch");
+    this.#matchCarried(c, this.#remaining.slice(0, count));
+    require_(count === (c.carried ?? 0), "CarriedMismatch");
     this.#seeds(k.purse, purseAddress(this.programId, c.owner), "purse");
     this.#seeds(k.items, itemsCollectionAddress(this.programId), "items");
     this.#seeds(k.core_program, new PublicKey(CORE_PROGRAM_ID), "core_program");
@@ -714,7 +772,15 @@ export class FakeChain implements ChainAdapter {
     let cursor = 0;
     for (let place = 0; place < entries.length; place++) {
       const entry = entries[place];
-      require_(![3, 4, 5].includes(entry.action), "CarriedMismatch");
+      if ([3, 4, 5].includes(entry.action)) {
+        const address = this.#remaining[cursor++];
+        const account = this.#accounts.get(address.toBase58())!;
+        this.#item(address);
+        if (entry.action === 3) account.data[32] = 0;
+        if (entry.action === 4) configAddress(this.programId).toBuffer().copy(account.data, 0);
+        if (entry.action === 5) this.#burn(address, k.purse!);
+        continue;
+      }
       require_([1, 2, 6].includes(entry.action), "InvalidItem");
       const item = entry.item;
       const valid = item.kind === 1 ? item.number >= 1 && item.number <= 4095 && item.pattern >= 1 && item.pattern <= 15 && item.tier >= 2 && item.tier <= 5
@@ -750,11 +816,13 @@ export class FakeChain implements ChainAdapter {
         require_(!this.#accounts.has(account!.toBase58()), "AlreadyMinted");
         const assetRent = rent(577);
         this.#debit(k.purse!, assetRent + 1_500_000n);
-        this.#accounts.set(account!.toBase58(), { lamports: assetRent, owner: new PublicKey(CORE_PROGRAM_ID), data: Buffer.concat([c.owner.toBuffer(), Buffer.from([0])]) });
+        this.#accounts.set(account!.toBase58(), { lamports: assetRent, owner: new PublicKey(CORE_PROGRAM_ID), data: Buffer.concat([c.owner.toBuffer(), Buffer.from([0])]), item: { kind: item.kind, tier: item.tier } });
         this.#emit("ItemMinted", fields);
       }
     }
-    require_(cursor === this.#remaining.length, "InvalidItem");
+    require_(cursor === this.#remaining.length, count ? "CarriedMismatch" : "InvalidItem");
+    c.carried = 0;
+    c.carried_hash = Buffer.alloc(16);
   }
 
   h_record_descent(k: Keys, args: Decoded): void {
@@ -814,9 +882,103 @@ export class FakeChain implements ChainAdapter {
     const config = this.#get("Config", k.config);
     const byAuthority = (config.authority as PublicKey).equals(k.signer!);
     require_(byAuthority || BigInt(this.clock) >= c.descent_ts + BigInt(ABANDON_SECONDS), "TooEarlyToAbandon");
+    if (this.features.m3 && this.features.coreAsset) {
+      this.#itemAccounts(k);
+      this.#matchCarried(c, this.#remaining);
+      for (const address of this.#remaining) {
+        this.#item(address);
+        this.#accounts.get(address.toBase58())!.data[32] = 0;
+      }
+      c.carried = 0;
+      c.carried_hash = Buffer.alloc(16);
+    }
     Object.assign(c, { state: 2, descent_id: 0n });
     if (!this.features.m3) c.reserved = Buffer.alloc(32);
     this.#put(k.character!, "Character", c);
+  }
+
+  h_list_item(k: Keys, args: Decoded): void {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#authorityOf(k.authority);
+    this.#itemAccounts(k);
+    const character = this.#get("Character", k.character);
+    this.#seeds(k.character, characterAddress(this.programId, character.asset), "character");
+    require_((character.owner as PublicKey).equals(k.owner!), "NotOwner");
+    this.#playable(character);
+    const item = this.#item(k.asset!);
+    require_(item.owner.equals(k.owner!), "NotOwner");
+    require_(!item.frozen, "ItemHeld");
+    this.#seeds(k.listing, listingAddress(this.programId, k.asset!), "listing");
+    const bump = PublicKey.findProgramAddressSync([Buffer.from("listing"), k.asset!.toBuffer()], this.programId)[1];
+    this.#create(k.listing!, "Listing", {
+      version: 1, asset: k.asset!, seller: k.owner!, character: character.asset,
+      price: args.price, listing_id: args.listing_id, listed_ts: BigInt(this.clock), bump,
+    }, k.owner!);
+    this.#accounts.get(k.asset!.toBase58())!.data[32] = 1;
+    this.#emit("ItemListed", { asset: k.asset!, seller: k.owner!, character: character.asset, price: args.price, listing_id: args.listing_id });
+  }
+
+  #marketListing(k: Keys): Decoded {
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    this.#itemAccounts(k);
+    this.#seeds(k.listing, listingAddress(this.programId, k.asset!), "listing");
+    const listing = this.#get("Listing", k.listing);
+    this.#seeds(k.asset, listing.asset, "listing asset");
+    this.#seeds(k.seller, listing.seller, "listing seller");
+    this.#item(k.asset!);
+    return listing;
+  }
+
+  #closeListing(k: Keys): void {
+    const account = this.#accounts.get(k.listing!.toBase58())!;
+    this.#credit(k.seller!, account.lamports);
+    this.#accounts.delete(k.listing!.toBase58());
+  }
+
+  h_settle_sale(k: Keys): void {
+    this.#authorityOf(k.authority);
+    const listing = this.#marketListing(k);
+    const data = this.#accounts.get(k.asset!.toBase58())!.data;
+    k.buyer!.toBuffer().copy(data, 0);
+    data[32] = 0;
+    this.#closeListing(k);
+    this.#emit("ItemSold", { asset: k.asset!, seller: listing.seller, buyer: k.buyer!, price: listing.price, listing_id: listing.listing_id });
+  }
+
+  h_delist(k: Keys): void {
+    const listing = this.#marketListing(k);
+    const config = this.#get("Config", k.config);
+    require_(k.signer!.equals(listing.seller) || k.signer!.equals(config.authority), "Unauthorized");
+    this.#accounts.get(k.asset!.toBase58())!.data[32] = 0;
+    this.#closeListing(k);
+    this.#emit("ItemDelisted", { asset: k.asset!, by: k.signer! });
+  }
+
+  h_release_item(k: Keys): void {
+    this.#authorityOf(k.authority);
+    this.#itemAccounts(k);
+    const item = this.#item(k.asset!);
+    require_(item.owner.equals(configAddress(this.programId)), "NotInCustody");
+    const data = this.#accounts.get(k.asset!.toBase58())!.data;
+    k.to!.toBuffer().copy(data, 0);
+    data[32] = 0;
+    this.#emit("ItemReleased", { asset: k.asset!, to: k.to! });
+  }
+
+  h_burn_item(k: Keys, args: Decoded): void {
+    this.#authorityOf(k.authority);
+    this.#itemAccounts(k);
+    const item = this.#item(k.asset!);
+    require_([1, 2, 3].includes(args.why), "InvalidItem");
+    if (args.why === 2) {
+      require_(item.owner.equals(configAddress(this.programId)), "NotInCustody");
+    } else {
+      require_(!!k.owner && item.owner.equals(k.owner), "NotOwner");
+      require_(!item.frozen, "ItemHeld");
+      this.#seeds(k.purse, purseAddress(this.programId, k.owner!), "purse");
+    }
+    this.#burn(k.asset!, k.purse!);
+    this.#emit("ItemBurnt", { asset: k.asset!, why: args.why });
   }
 
   // ------------------------------------------------------------ the Bell (C6 M2, T-067)

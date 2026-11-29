@@ -22,6 +22,7 @@ import type { Sheet } from "../net/sheets.ts";
 import { Web3Adapter, type ChainAdapter } from "./adapter.ts";
 import { BellService } from "./bells.ts";
 import { ChainRefusal, CharacterService, type CharacterServiceOptions, type DescentLock, type RunForChain, type VoidRunForChain } from "./characters.ts";
+import { MarketService } from "./market.ts";
 import { chainEnv } from "./env.ts";
 import { PoolService, type PoolServiceOptions } from "./pools.ts";
 import { GuestPurse, routeCharacters, sendJson } from "./routes.ts";
@@ -36,6 +37,7 @@ const guest = new GuestPurse();
 let service: CharacterService | undefined;
 let poolService: PoolService | undefined;
 let bellService: BellService | undefined;
+let marketService: MarketService | undefined;
 let booted = false;
 let bootError: string | undefined;
 
@@ -46,6 +48,7 @@ function boot(): void {
     const env = chainEnv();
     if (!env) return;
     service = new CharacterService(new Web3Adapter({ rpcUrl: env.rpcUrl, programId: env.programId, authority: env.authority, cluster: env.cluster }));
+    marketService = new MarketService(service);
     poolService = new PoolService(service);
     bellService = new BellService(service.adapter);
     if (env.crank) service.startCrank();
@@ -80,6 +83,7 @@ export function useChain(adapter: ChainAdapter | undefined, options: CharacterSe
   service?.stopCrank();
   poolService?.stopSettlement();
   service = adapter ? new CharacterService(adapter, options) : undefined;
+  marketService = service ? new MarketService(service) : undefined;
   poolService = service ? new PoolService(service, { log: options.log, ...options.pools }) : undefined;
   bellService = adapter ? new BellService(adapter, { log: options.log }) : undefined;
   return service;
@@ -153,6 +157,18 @@ export async function onRunVoid(run: VoidRunForChain): Promise<string[]> {
   return chain().onRunVoid(run);
 }
 
+export async function releaseItem(asset: string, toWallet: string): Promise<string> {
+  return chain().releaseItem(asset, toWallet);
+}
+
+export async function burnItem(asset: string, returnTo: string): Promise<string> {
+  return chain().burnItem(asset, returnTo);
+}
+
+export async function ownerBurnTx(owner: string, asset: string, why: "salvage" | "assay"): Promise<string> {
+  return chain().ownerBurnTx(owner, asset, why);
+}
+
 /**
  * `commit_bell` for Bell `bellId` (C6 M2, C12): `commitment` is SHA-256(bell seed), 32 bytes.
  * Net's seed scheduler calls it no later than the ring of the Bell before. Resolves with the
@@ -188,3 +204,20 @@ export async function condemn(asset: string): Promise<string> {
 
 // A configured server starts its reveal sweep with the process.
 if (process.env.NOONFALL_RPC_URL) boot();
+
+export async function listItemTx(owner: string, asset: string, character: string, price: number, listingId: string): Promise<string> {
+  chain();
+  return marketService!.listItemTx(owner, asset, character, price, listingId);
+}
+export async function settleSale(asset: string, buyerWallet: string, listingId: string): Promise<string> {
+  chain();
+  return marketService!.settleSale(asset, buyerWallet, listingId);
+}
+export async function delist(asset: string): Promise<string> {
+  chain();
+  return marketService!.delist(asset);
+}
+export async function itemState(asset: string): Promise<{ owner: string; listed: boolean } | null> {
+  chain();
+  return marketService!.itemState(asset);
+}
