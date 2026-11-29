@@ -10,6 +10,8 @@ extends Control
 
 signal closed()
 signal play_requested()
+## The party board from the sheet (T-191): `join` opens it with the cursor in the code box.
+signal online_requested(join: bool)
 
 const COMPACT_ABOVE := 3          # more classes than this: compact cards, the picked one's text below
 const GROUP_NAMES := {"body": "BODY", "mind": "MIND", "spirit": "SPIRIT"}
@@ -326,14 +328,14 @@ func _show_connect() -> void:
 	_left.add_child(row)
 	var b := _button(row, "Play as a guest", func() -> void:
 		_say("Connecting...")
-		await Characters.connect_wallet()
+		await Characters.connect_wallet(true)
 		if not Characters.is_connected_to_wallet():
 			_refuse(Characters.last_error)
 			return
 		_reload())
 	b.grab_focus()
 	_heading(_right, "THE GUEST WALLET")
-	_text(_right, "A devnet keypair is made in this browser and funded once by the server: enough for one roll. A browser wallet is used instead when one is installed.", UiKit.ICE, true, 212)
+	_text(_right, "A devnet keypair is made in this browser and funded once by the server: enough for one roll. Each player needs a browser of their own (or a private window).", UiKit.ICE, true, 212)
 
 
 # ---------------------------------------------------------------- roll (T-042)
@@ -975,6 +977,16 @@ func _show_sheet_right(can_train: bool) -> void:
 	if can_train:
 		var play := _button(_right, "Into the training yard", func() -> void: play_requested.emit())
 		play.grab_focus()
+	# Online play straight from the sheet (T-191): a first-time player who has just been dealt and
+	# classed is one click from a room, instead of looking for it on the title.
+	if not Characters.is_mock() and not Characters.showcase and str(v.get("state", "")) == "alive":
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		_right.add_child(row)
+		var host := _button(row, "Host online room", func() -> void: online_requested.emit(false))
+		host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var join := _button(row, "Join by room code", func() -> void: online_requested.emit(true))
+		join.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _add_point(code: String) -> void:

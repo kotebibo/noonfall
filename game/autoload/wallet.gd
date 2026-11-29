@@ -39,11 +39,12 @@ func is_connected_to_wallet() -> bool:
 	return not public_key.is_empty()
 
 
-func connect_wallet() -> void:
+## `as_guest`: the guest keypair even when a browser wallet is installed ("Play as a guest").
+func connect_wallet(as_guest: bool = false) -> void:
 	if not is_available():
 		push_warning("Wallet.connect_wallet: no bridge (" + _bridge_error + ")")
 		return
-	var pk: String = await _await_js("NFWallet.connect()")
+	var pk: String = await _await_js("NFWallet.connect(%s)" % ("true" if as_guest else "false"))
 	if pk.is_empty():
 		return
 	public_key = pk
@@ -272,8 +273,11 @@ func train(asset: String, spend: Dictionary) -> bool:
 
 func _install_bridge() -> void:
 	var _r: Variant = JavaScriptBridge.eval(WalletBridge.SOURCE, true)
-	var ok: Variant = JavaScriptBridge.eval("!!(window.NFWallet && window.NFWallet.__noonfall)", true)
-	if typeof(ok) == TYPE_BOOL and ok:
+	# Asked as a string: the 4.7.2 web export hands a JavaScript `true` back as something that is
+	# not TYPE_BOOL true, so a bool check reported every browser as having no wallet and the web
+	# build fell back to the offline mock (T-191). Strings come back intact.
+	var ok: Variant = JavaScriptBridge.eval("(window.NFWallet && window.NFWallet.__noonfall) ? 'yes' : 'no'", true)
+	if str(ok) == "yes":
 		_bridge_installed = true
 	else:
 		_bridge_error = "NFWallet failed to install"
@@ -283,10 +287,11 @@ func _install_bridge() -> void:
 ## Spawns a bridge call (which returns a numeric id), then polls `NFWallet.poll(id)`
 ## until the bridge reports `done`. Returns the value as a String, or "" on error.
 func _await_js(call_expression: String) -> String:
-	var id_value: Variant = JavaScriptBridge.eval(call_expression, true)
-	if typeof(id_value) != TYPE_FLOAT and typeof(id_value) != TYPE_INT:
+	# The call id as a string, for the same reason as the install check above.
+	var id_value: Variant = JavaScriptBridge.eval("String(" + call_expression + ")", true)
+	if not str(id_value).is_valid_int():
 		return ""
-	var id: int = int(id_value)
+	var id: int = int(str(id_value))
 	while true:
 		await get_tree().create_timer(POLL_INTERVAL_S).timeout
 		var raw: Variant = JavaScriptBridge.eval("NFWallet.poll(" + str(id) + ")", true)

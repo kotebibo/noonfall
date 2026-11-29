@@ -158,7 +158,8 @@ func is_connected_to_wallet() -> bool:
 	return not public_key.is_empty()
 
 
-func connect_wallet() -> void:
+## `as_guest` ("Play as a guest"): the guest keypair even when a browser wallet is installed.
+func connect_wallet(as_guest: bool = false) -> void:
 	last_error = ""
 	if offline_mock:
 		public_key = mock.connect_wallet()
@@ -167,7 +168,7 @@ func connect_wallet() -> void:
 	if not Wallet.is_available():
 		last_error = "No wallet here: open the web build in a browser to roll on devnet."
 		return
-	await Wallet.connect_wallet()
+	await Wallet.connect_wallet(as_guest)
 	public_key = Wallet.public_key
 	if public_key.is_empty():
 		last_error = "The wallet did not connect. A guest wallet needs the server to fund it once."
