@@ -2,7 +2,7 @@
 id: T-146
 title: "The wallet rail now: SOL and USDC listings and settlement in the market routes, marked shards in the ledger"
 lane: net
-status: review
+status: done
 owner: "andria+claude (net loan)"
 claimed: 2026-11-29 02:07 UTC
 touches: [server/src/city/market.ts, server/src/city/ledger.ts, server/src/city/registry.ts, server/test/city/]

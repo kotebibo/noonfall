@@ -2,7 +2,7 @@
 id: T-173
 title: "The wallet rail now (server): buy_item transactions, listing rails, the USDC test mint and the season's Bell reaping"
 lane: net
-status: review
+status: done
 owner: "andria+claude (net loan)"
 claimed: 2026-11-29 01:53 UTC
 touches: [server/src/chain/market.ts, server/src/chain/bells.ts, server/src/chain/fake.ts, server/scripts/, server/test/chain/]
