@@ -195,6 +195,23 @@ func _two_play() -> void:
 	if _ok(got_there, "both clients reach tick %d of the same run (%d of 2; clients %d at ticks %s; %s; host says %s / %s)" % [SYNC_TICK, _hashes.size(), _clients.size(), str(ticks),
 			", ".join(_client_notes), _label(host, "_status_label"), _label(host, "_refusal_label")]):
 		_ok(String(_hashes["Lobby_a"]) == String(_hashes["Lobby_b"]), "the two clients agree on the state hash at tick %d" % SYNC_TICK)
+	if not got_there:
+		# Why the simulation refused the start: the two sheets the server holds, as the relay
+		# sends them (C9 view `sheet`), on each Floor-1 place.
+		var a_view: Dictionary = await _chars.call("character", _asset("a"))
+		var b_view: Dictionary = await _chars.call("character", _asset("b"))
+		var seed := PackedByteArray()
+		seed.resize(32)
+		for rift: int in [1, 2]:
+			var config := {"seed": seed, "rift": rift, "party": [{"slot": 0, "sheet": a_view.get("sheet")}, {"slot": 1, "sheet": b_view.get("sheet")}]}
+			var why := Sim.config_error(config)
+			var made := Sim.create(config) if why.is_empty() else null
+			print("lobby live: rift %d: config_error '%s', created %s" % [rift, why, made != null])
+			for who: String in ["a", "b"]:
+				var v: Dictionary = a_view if who == "a" else b_view
+				if v.get("sheet") is Dictionary:
+					print("lobby live: %s sheet keys %s audit %s" % [who, str((v["sheet"] as Dictionary).keys()),
+							str(Budget.audit(v["sheet"], 1)) if (v["sheet"] as Dictionary).has("stats") else "?"])
 	for c in _clients:
 		var sim: Variant = c.get("sim")
 		_ok(sim is Sim and (sim as Sim).delvers.size() == 2, "each client's run holds both characters")
