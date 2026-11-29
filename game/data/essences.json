@@ -954,5 +954,70 @@
       ]
     },
     "mechanic": "brace"
+  },
+  "vampire": {
+    "number": 22,
+    "name": "Vampire Essence",
+    "grade": 5,
+    "kind": "warden",
+    "rated": 5,
+    "colours": [
+      "rainbow"
+    ],
+    "line": {
+      "REG": 5,
+      "MR": 3,
+      "RES_DARK": 12,
+      "SOUL": 2,
+      "PR": 1,
+      "STR": 2,
+      "AGI": 2,
+      "MSN": 3,
+      "RST": -8,
+      "RES_HOLY": -12,
+      "RES_FIRE": -12
+    },
+    "passive": {
+      "id": "undying_heart",
+      "kind": "undying",
+      "ticks": 30,
+      "skill": "undying_heart"
+    },
+    "actives": {
+      "rainbow": [
+        {
+          "id": "blood_mark",
+          "kind": "life_mark",
+          "cost": 20,
+          "cooldown": 450,
+          "ticks": 300,
+          "range": 160,
+          "pct": 10,
+          "cap": 6,
+          "skill": "blood_mark"
+        },
+        {
+          "id": "red_thirst",
+          "kind": "thirst_regen",
+          "cost": 30,
+          "cooldown": 900,
+          "ticks": 300,
+          "every": 30,
+          "hp": 1,
+          "step_pct": 20,
+          "most": 5,
+          "skill": "red_thirst"
+        },
+        {
+          "id": "borrowed_blood",
+          "kind": "skill_theft",
+          "cost": 40,
+          "cooldown": 1200,
+          "ticks": 300,
+          "skill": "borrowed_blood"
+        }
+      ]
+    },
+    "mechanic": "sustain"
   }
 }

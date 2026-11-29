@@ -20,6 +20,7 @@ extends Node
 ##                                (its lord_wake stamp; a stand-in fight until sim T-122, LordPreview)
 ##   --party <race:class,...> [--blood]   with --bell: a party of those races (PartyPreview), and each
 ##                                race's mechanic shown (BloodLayer.preview) until the sim takes `blood`
+##   --find-variant <kind>        with --bell: a seed whose rift opening the variant warden holds (grusk)
 ##   --record <path>              with --bell or --rift: keep the run as <path>.nfl and <path>.json
 ##   --replay <path>              with --screen run: play a recorded run on screen again (ReplayDriver)
 ##   --bell <offset>              with --screen run: an offline Bell descent of Floor 1 entered <offset> Bell
@@ -439,6 +440,14 @@ func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: Str
 	if at >= 0 and at + 1 < args.size():
 		for k in 32:
 			seed.append((k * 37 + 11 + int(args[at + 1]) * 7) & 0xFF)
+	var variant_at := args.find("--find-variant")
+	if variant_at >= 0 and variant_at + 1 < args.size():
+		# Previews (T-135): the first seed whose opening a rift's variant warden holds (Grusk in the
+		# Rimehollow), entered a little before its quake.
+		var found := find_variant(args[variant_at + 1], sheets)
+		if not found.is_empty():
+			seed = found["seed"]
+			offset = maxi(0, int(found["quake"]) - 240)
 	var floor_at := args.find("--floor")
 	var lord_at := args.find("--lord")
 	var lord := args[lord_at + 1] if lord_at >= 0 and lord_at + 1 < args.size() else ""
@@ -469,6 +478,32 @@ func _start_rift(rift: int, with_bots: bool) -> void:
 	_record_into(driver)
 	_begin_run(driver, false, true, false)
 	driver.start_sheets(sheets, 0, rift)
+
+
+## The first of 400 seeds whose Floor-1 opening the variant warden `kind` holds, by the sim's own
+## draw (C7 M4 variant: child(floor seed, "variant:<rift>:<opening>") below its chance), read here
+## only to choose a seed: {seed, quake}, or {}.
+static func find_variant(kind: String, sheets: Array) -> Dictionary:
+	var party: Array = []
+	for i in sheets.size():
+		party.append({"slot": i, "sheet": sheets[i]})
+	for n in 400:
+		var seed := PackedByteArray()
+		for k in 32:
+			seed.append((k * 37 + 11 + n * 7) & 0xFF)
+		var sim := Sim.create(SheetDriver.bell_config(seed, party, 0, 1))
+		if sim == null or sim.opening.is_empty():
+			continue
+		var sheet: Dictionary = Content.table("rifts").get(String(sim.opening.get("rift", "")), {})
+		var v: Dictionary = sheet.get("variant", {})
+		if String(v.get("kind", "")) != kind:
+			continue
+		var w := Seeds.child(seed, "variant:%d:%d" % [int(sim.opening["number"]), int(sim.opening.get("opening", 0))])
+		if w.decode_u32(0) % 100 < int(v.get("chance", 10)):
+			print("--find-variant: seed %d opens %s held by %s (quake at %d)" % [n, String(sim.opening["rift"]), kind, int(sim.opening.get("quake", 0))])
+			return {"seed": seed, "quake": int(sim.opening.get("quake", 0))}
+	print("--find-variant: no seed of 400 gives %s" % kind)
+	return {}
 
 
 ## main.gd --record <path>: the offline run is kept for ReplayDriver (<path>.nfl and .json).

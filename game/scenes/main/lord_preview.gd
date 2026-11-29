@@ -10,8 +10,8 @@ class_name LordPreview
 
 ## The stand-in fights, by lord: each move named after its art strip (boss/<lord>_<move>).
 const STAND_INS := {
-	"morrowgrim": {"name": "Morrowgrim", "grade": 6, "family": "beasts", "behaviour": "lord", "hp": 2600, "light": 22,
-		"heavy": 64, "speed": 46, "radius": 42, "arena": 260, "hold": 44, "pr": 0, "mr": 0, "traits": [],
+	"morrowgrim": {"name": "Morrowgrim", "grade": 6, "family": "beasts", "behaviour": "lord", "hp": 2200, "light": 14,
+		"heavy": 40, "speed": 46, "radius": 42, "arena": 260, "hold": 44, "pr": 0, "mr": 0, "traits": [],
 		"moves": {
 			"rake": {"shape": "cone", "range": 82, "arc": 70, "hit": "light", "telegraph": 16, "target": "nearest", "type": "slashing"},
 			"dread_howl": {"shape": "circle", "radius": 96, "ahead": 0, "hit": "heavy", "telegraph": 30, "target": "nearest", "type": "blunt",
@@ -21,8 +21,8 @@ const STAND_INS := {
 			{"below_pct": 50, "rotation": [{"do": "rake", "rest": 30}, {"do": "dread_howl", "rest": 36}]}],
 		"enrage_book": [{"do": "shroud_of_doubt", "rest": 30}],
 		"tolls": {"dread_howl": 12, "cap": 40}},
-	"old_hollowmaw": {"name": "Old Hollowmaw", "grade": 5, "family": "beasts", "behaviour": "lord", "hp": 3200, "light": 26,
-		"heavy": 72, "speed": 24, "radius": 57, "arena": 280, "hold": 56, "pr": 0, "mr": 0, "traits": [],
+	"old_hollowmaw": {"name": "Old Hollowmaw", "grade": 5, "family": "beasts", "behaviour": "lord", "hp": 2800, "light": 16,
+		"heavy": 46, "speed": 24, "radius": 57, "arena": 280, "hold": 56, "pr": 0, "mr": 0, "traits": [],
 		"moves": {
 			"tongue_lash": {"shape": "line", "length": 150, "width": 22, "hit": "light", "telegraph": 18, "target": "farthest", "type": "blunt"},
 			"rim_snap": {"shape": "cone", "range": 96, "arc": 90, "hit": "heavy", "telegraph": 26, "target": "nearest", "type": "slashing",

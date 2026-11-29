@@ -117,6 +117,13 @@ static func grid_walls(grid: Grid) -> Array:
 
 ## Which atlas an arena uses: the Rimehollow's ice for its rift, cave stone elsewhere.
 static func atlas_for(rift: Dictionary) -> String:
+	# A rift with an atlas of its own (Sanguine Bastion, the Verdigris Shaft, the Iron Barrow...).
+	var table := Content.table("rifts")
+	for id: String in table:
+		var r: Variant = table[id]
+		if r is Dictionary and int((r as Dictionary).get("number", -1)) == int(rift.get("number", -2)) and String((r as Dictionary).get("kind", "")) == String(rift.get("kind", "")):
+			if SpriteBank.has("tiles/%s_atlas" % id):
+				return id
 	var rift_name := String(rift.get("name", "")).to_lower()
 	if rift_name.contains("rime") or String(rift.get("kind", "")) == "sealed":
 		return "rimehollow"

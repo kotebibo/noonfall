@@ -51,6 +51,7 @@ func _process(delta: float) -> void:
 	var s := view.sim()
 	for d in s.delvers:
 		var b := blood_of(d)
+		_update_marks(d, b)
 		if b.has("pact") and int(b.get("beast", 0)) > 0 and String(b.get("pact", "")) == "summon":
 			_show_beast(d, b, delta)
 		elif _beasts.has(d.slot):
@@ -124,31 +125,55 @@ func _draw() -> void:
 			draw_circle(at, DREAD_PX, Color(hc, 0.035))
 
 
-## Over the actors: the marks on a Barbarian's body and a Dragonkin's heart beat.
+## Over the actors: nothing yet (the marks and the heart are drawn on the delver's own sprite, so a
+## body in front hides them as it hides the delver).
 func _draw_top() -> void:
-	if view == null or view.sim() == null:
-		return
-	for d in view.sim().delvers:
-		if not d.alive():
-			continue
-		var b := blood_of(d)
-		var at := view.entity_pos(d.slot).round()
-		var stage := int(b.get("marks", 0))
+	pass
+
+
+## The marks on a Barbarian's body and a Dragonkin's heart, a child of the delver's sprite: drawn
+## with it, y-sorted with it, hidden with it.
+class Marks:
+	extends Node2D
+	var stage: int = 0
+	var branch: Color = Color.WHITE
+	var raw: bool = false
+	var heart: Color = Color(0, 0, 0, 0)
+	var t: float = 0.0
+
+	func _draw() -> void:
 		if stage > 0:
-			var c: Color = BRANCH.get(String(b.get("branch", "")), BRANCH[""])
-			var raw := int(b.get("raw", 0)) > 0
-			var glow := 0.55 + 0.45 * absf(sin(view.clock * 3.0)) if raw else 1.0
-			# Strokes across the shoulders and down the arms, one a stage, mirrored.
+			var glow := 0.6 + 0.4 * absf(sin(t * 3.0)) if raw else 1.0
+			# Strokes on the shoulders and down the upper arms, one a stage, mirrored.
 			for k in mini(stage, 6):
 				var x := 3.0 + float(k / 2) * 2.0
-				var y := -17.0 + float(k % 2) * 4.0
+				var y := -17.0 + float(k % 2) * 3.0
 				for sx: float in [-1.0, 1.0]:
-					_top.draw_rect(Rect2(at + Vector2(sx * x - 0.5, y), Vector2(1, 3)), Color(c, 0.9 * glow))
+					draw_rect(Rect2(Vector2(sx * x - 0.5, y), Vector2(1, 2)), Color(branch, 0.95 * glow))
 			if raw:
-				_top.draw_circle(at + Vector2(0, -14), 9.0, Color(c, 0.12 * glow))
-		if b.has("heart"):
-			var hc: Color = HEART.get(String(b["heart"]), Pal.SIGNAL)
-			var beat := absf(sin(view.clock * 4.2))
-			var p := at + Vector2(0, -13)
-			_top.draw_circle(p, 4.0 + 2.0 * beat, Color(hc, 0.18 + 0.12 * beat))
-			_top.draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), Color(hc, 0.95))
+				draw_circle(Vector2(0, -15), 7.0, Color(branch, 0.10 * glow))
+		if heart.a > 0.0:
+			var beat := absf(sin(t * 4.2))
+			draw_circle(Vector2(0, -13), 3.5 + 1.5 * beat, Color(heart, 0.16 + 0.12 * beat))
+			draw_rect(Rect2(Vector2(-1, -14), Vector2(2, 2)), Color(heart, 0.95))
+
+
+func _update_marks(d: Delver, b: Dictionary) -> void:
+	var a := view.actor(d.slot)
+	if a == null:
+		return
+	var m := a.get_node_or_null("BloodMarks") as Marks
+	var wants := int(b.get("marks", 0)) > 0 or b.has("heart")
+	if m == null:
+		if not wants:
+			return
+		m = Marks.new()
+		m.name = "BloodMarks"
+		a.add_child(m)
+	m.visible = wants and d.alive()
+	m.stage = int(b.get("marks", 0))
+	m.branch = BRANCH.get(String(b.get("branch", "")), BRANCH[""])
+	m.raw = int(b.get("raw", 0)) > 0
+	m.heart = HEART.get(String(b.get("heart", "")), Color(0, 0, 0, 0)) if b.has("heart") else Color(0, 0, 0, 0)
+	m.t = view.clock
+	m.queue_redraw()

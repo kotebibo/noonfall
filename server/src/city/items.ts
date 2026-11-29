@@ -88,10 +88,11 @@ export function registryKind(id: string): string {
 }
 
 /** True for what becomes an item asset (C16): equipment of tiers 2 to 5, relics, riftkeys, filled phials, regalia and lordstones. */
-export function isAssetKind(e: { id: string; tier?: number }): boolean {
+export function isAssetKind(e: { id: string; tier?: number; essence?: string; colour?: string }): boolean {
   const kind = kindOf(e.id);
+  if (kind === "phial") return !!e.essence && !!e.colour;
   if (kind && ASSET_KINDS.has(kind)) return true;
-  return isEquipment(e.id) && (e.tier ?? 1) >= 2;
+  return isEquipment(e.id) && (e.tier ?? 1) >= 2 && (e.tier ?? 1) <= 5;
 }
 
 /**
@@ -143,14 +144,18 @@ export function itemName(e: { id: string; pattern?: string | null; tier?: number
   if (kind === "relic") name = `№${ent?.number} ${ent?.name ?? e.id}`;
   else if (kind === "regalia") name = `${String(ent?.name ?? e.id)}, regalia of ${String(ent?.lordName ?? ent?.lord ?? "")}`;
   else if (kind === "lordstone") name = `Lordstone of ${(lordstoneFloor(e.id)?.name ?? "").replace(/^The /, "the ")}`;
-  else if (kind === "riftkey") name = `Riftkey of ${String(dataTable("rifts")[e.rift ?? ""]?.name ?? e.rift)}`;
+  else if (kind === "riftkey") name = `Riftkey of ${String(dataTable("rifts")[e.rift ?? ""]?.name ?? e.rift).replace(/^The /, "the ")}`;
   else if (kind === "phial") name = `Phial of ${String(dataTable("essences")[e.essence ?? ""]?.name ?? e.essence).replace(/ Essence$/, "")} (${e.colour})`;
   else {
     const pattern = e.pattern ? e.pattern[0].toUpperCase() + e.pattern.slice(1).replaceAll("_", " ") : "";
     name = `${pattern} ${String(ent?.name ?? e.id).toLowerCase()} ${ROMAN[e.tier ?? 1] ?? e.tier}`.trim();
   }
-  while (Buffer.byteLength(name, "utf8") > 32) name = name.slice(0, -1);
-  return name;
+  let result = "";
+  for (const character of name) {
+    if (Buffer.byteLength(result + character, "utf8") > 32) break;
+    result += character;
+  }
+  return result;
 }
 
 export class Items {

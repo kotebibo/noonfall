@@ -45,6 +45,19 @@ export interface InstructionDef {
 
 /** C6 M3 event payloads, following the eight-byte Anchor event discriminator. */
 export const HEIR_EVENTS: Record<string, Field[]> = {
+  ItemMinted: [
+    { name: "item", type: "pubkey" }, { name: "character", type: "pubkey" },
+    { name: "descent", type: "u16" }, { name: "place", type: "u8" },
+    { name: "number", type: "u16" }, { name: "owner", type: "pubkey" },
+    { name: "kind", type: "u8" }, { name: "pattern", type: "u8" }, { name: "tier", type: "u8" },
+  ],
+  ItemOwed: [
+    { name: "item", type: "pubkey" }, { name: "character", type: "pubkey" },
+    { name: "descent", type: "u16" }, { name: "place", type: "u8" },
+    { name: "number", type: "u16" }, { name: "owner", type: "pubkey" },
+    { name: "needed", type: "u64" }, { name: "purse", type: "u64" },
+    { name: "kind", type: "u8" }, { name: "pattern", type: "u8" }, { name: "tier", type: "u8" },
+  ],
   EssenceDeleted: [{ name: "asset", type: "pubkey" }, { name: "slot", type: "u8" }, { name: "id", type: "u16" }, { name: "deletions", type: "u8" }],
   CursesCured: [{ name: "asset", type: "pubkey" }, { name: "stacks", type: "u8" }, { name: "left", type: "u8" }],
   TitheRecorded: [{ name: "asset", type: "pubkey" }, { name: "year", type: "u16" }, { name: "amount", type: "u32" }, { name: "deferred", type: "bool" }],
@@ -382,6 +395,7 @@ export function recordDescentIx(
   membership?: PublicKey,
   features: ProgramFeatures = IDL_FEATURES,
   descents = 0,
+  finders: (PublicKey | undefined)[] = [],
 ): TransactionInstruction {
   const ix = buildInstruction(
     programId,
@@ -391,9 +405,18 @@ export function recordDescentIx(
       owner, purse: purseAddress(programId, owner), items: itemsCollectionAddress(programId), core_program: core, system_program: system,
     },
     { record },
+    features,
   );
   if (features.coreAsset) {
-    (record.items as unknown[]).forEach((_, place) => ix.keys.push({ pubkey: itemAddress(programId, asset, descents + 1, place), isWritable: true, isSigner: false }));
+    (record.items as Decoded[]).forEach((entry, place) => {
+      const finder = features.m3 && entry.action === 6 ? (finders[place] ?? asset) : asset;
+      const descent = features.m3 && entry.action === 6 ? entry.descents : descents + 1;
+      const originPlace = features.m3 && entry.action === 6 ? entry.place : place;
+      ix.keys.push({ pubkey: itemAddress(programId, finder, descent, originPlace), isWritable: true, isSigner: false });
+      if (features.m3 && entry.action === 6 && !finder.equals(asset)) {
+        ix.keys.push({ pubkey: characterAddress(programId, finder), isWritable: false, isSigner: false });
+      }
+    });
   }
   return ix;
 }

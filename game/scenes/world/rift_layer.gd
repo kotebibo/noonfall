@@ -32,6 +32,7 @@ var _tell: String = ""
 var _tell_known: bool = false
 var _ice: Sprite2D = null
 var _ice_for: int = -1
+var _thaw_from: int = -1                # the tick Grusk's thawing began (boss_state thawing), or -1
 var _lamps: Dictionary = {}            # slot -> Sprite2D
 var _top: Node2D = null                # above the actors: the hold bars
 
@@ -61,6 +62,7 @@ func rebuild(s: Sim) -> void:
 		_ice.queue_free()
 	_ice = null
 	_ice_for = -1
+	_thaw_from = -1
 	for slot: int in _lamps:
 		if is_instance_valid(_lamps[slot]):
 			(_lamps[slot] as Node).queue_free()
@@ -118,6 +120,9 @@ func on_event(type: String, e: Dictionary, s: Sim) -> void:
 		"mouth":
 			_tell = String(e.get("tell", ""))
 			_tell_known = true
+		"boss_state":
+			if String(e.get("state", "")) == "thawing" and _thaw_from < 0:
+				_thaw_from = s.tick
 		"hum":
 			var at := Vector2(float(int(e.get("x", 0))), float(int(e.get("y", 0))))
 			var best := -1
@@ -196,7 +201,8 @@ func _state(s: Sim, me: Delver, k: int, dv: Dictionary) -> String:
 
 
 ## Grusk the Unthawed holds the Rimehollow on a Bell copy: he stands in the ice at the hall's
-## centre, seen from the door, until the seal; then the ice cracks and falls away.
+## centre, seen from the door, until he thaws (boss_state thawing, else the seal); then the ice
+## cracks and falls away.
 func _show_ice(s: Sim) -> void:
 	var grusk: Monster = null
 	for m in s.monsters:
@@ -216,7 +222,8 @@ func _show_ice(s: Sim) -> void:
 		_ice.offset = -SpriteBank.pivot(ICE_KEY)
 		view.actors.add_child(_ice)
 		_ice_for = grusk.id
-	var since := s.tick - s.seal_tick if s.seal_tick >= 0 else -1
+	var start := _thaw_from if _thaw_from >= 0 else s.seal_tick
+	var since := s.tick - start if start >= 0 else -1
 	var state := "frozen"
 	if since >= 0:
 		state = "cracking" if since < THAW_TICKS else "thawed"
@@ -256,8 +263,24 @@ func _show_lamps(s: Sim) -> void:
 
 # ---------------------------------------------------------------- drawing
 
-## Under the actors: Blackdamp's clouds and the mouth's rim.
+## Under the actors: the mouth's rim.
 func _draw() -> void:
+	if view == null or view.sim() == null:
+		return
+	var s := view.sim()
+	if s.mouth_open and not s.opening.is_empty() and s.rift_now == 0:
+		var tell := _tell if _tell_known else String((Content.table("rifts").get(String(s.opening.get("rift", "")), {}) as Dictionary).get("tell", ""))
+		if RIMS.has(tell):
+			var at := Vector2(float(s.opening.get("x", 0)), float(s.opening.get("y", 0)))
+			var rim: Color = RIMS[tell]
+			var pulse := 0.5 + 0.5 * sin(view.clock * 2.5)
+			draw_arc(at, 20.0, 0.0, TAU, 40, Color(rim, 0.85), 2.0)
+			draw_arc(at, 27.0 + 2.0 * pulse, 0.0, TAU, 40, Color(rim, 0.35 + 0.2 * pulse), 1.5)
+
+
+## Above the actors and the dark: Blackdamp's clouds (a danger the dark never hides, T-107), then
+## each Interact hold's bar over the delver holding it.
+func _draw_top() -> void:
 	if view == null or view.sim() == null:
 		return
 	var s := view.sim()
@@ -270,22 +293,8 @@ func _draw() -> void:
 		var a := clampf(left / 60.0, 0.0, 1.0)
 		for k in 4:
 			var wob := Vector2(cos(view.clock * 0.7 + float(k) * 1.7), sin(view.clock * 0.9 + float(k) * 2.3)) * r * 0.12
-			draw_circle(at + wob, r * (1.0 - 0.18 * float(k)), Color(0.32, 0.4, 0.3, (0.12 + 0.05 * float(k)) * a))
-		draw_arc(at, r, 0.0, TAU, 40, Color(0.55, 0.65, 0.45, 0.45 * a), 1.0)
-	if s.mouth_open and not s.opening.is_empty() and s.rift_now == 0:
-		var tell := _tell if _tell_known else String((Content.table("rifts").get(String(s.opening.get("rift", "")), {}) as Dictionary).get("tell", ""))
-		if RIMS.has(tell):
-			var at := Vector2(float(s.opening.get("x", 0)), float(s.opening.get("y", 0)))
-			var rim: Color = RIMS[tell]
-			var pulse := 0.5 + 0.5 * sin(view.clock * 2.5)
-			draw_arc(at, 20.0, 0.0, TAU, 40, Color(rim, 0.85), 2.0)
-			draw_arc(at, 27.0 + 2.0 * pulse, 0.0, TAU, 40, Color(rim, 0.35 + 0.2 * pulse), 1.5)
-
-
-## Above the actors: each Interact hold's bar over the delver holding it.
-func _draw_top() -> void:
-	if view == null or view.sim() == null:
-		return
+			_top.draw_circle(at + wob, r * (1.0 - 0.18 * float(k)), Color(0.32, 0.4, 0.3, (0.12 + 0.05 * float(k)) * a))
+		_top.draw_arc(at, r, 0.0, TAU, 40, Color(0.55, 0.65, 0.45, 0.45 * a), 1.0)
 	for d in view.sim().delvers:
 		if not d.alive():
 			continue

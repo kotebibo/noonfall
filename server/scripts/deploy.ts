@@ -31,8 +31,10 @@ import { parseArgs } from "node:util";
 import { Connection, LAMPORTS_PER_SOL, PublicKey, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { clusterOf } from "../src/chain/adapter.ts";
 import { readKeypair } from "../src/chain/env.ts";
-import { createItemCollectionIx, initializeIx, setMaxClassIx } from "../src/chain/instructions.ts";
-import { IDL_FEATURES, MAX_CLASS, MIN_MAX_CLASS, configAddress, decodeAccount, featuresOfConfig, itemsCollectionAddress } from "../src/chain/layout.ts";
+import { initializeIx, setMaxClassIx } from "../src/chain/instructions.ts";
+import { IDL_FEATURES, MAX_CLASS, MIN_MAX_CLASS, configAddress, decodeAccount, featuresOfConfig } from "../src/chain/layout.ts";
+
+import { ensureItemCollection } from "./item-collection.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 
@@ -107,12 +109,13 @@ if (existing) {
 const configNow = Buffer.from((await connection.getAccountInfo(config, "confirmed"))!.data);
 if (featuresOfConfig(configNow).classGate) console.log(`classes   1 to ${decodeAccount("Config", configNow).max_class} may be chosen`);
 if (values["core-asset"]) {
-  const items = itemsCollectionAddress(programId);
-  if (await connection.getAccountInfo(items, "confirmed")) console.log(`items     collection ${items.toBase58()} exists`);
-  else {
-    const signature = await sendAndConfirmTransaction(connection, new Transaction().add(createItemCollectionIx(programId, deployer.publicKey)), [deployer], { commitment: "confirmed" });
-    console.log(`items     collection ${items.toBase58()} created in ${signature}; run the server with NOONFALL_CORE_ASSET=1`);
-  }
+  const result = await ensureItemCollection(
+    programId, deployer.publicKey,
+    async (address) => !!(await connection.getAccountInfo(address, "confirmed")),
+    async (instruction) => sendAndConfirmTransaction(connection, new Transaction().add(instruction), [deployer], { commitment: "confirmed" }),
+  );
+  if (result.signature) console.log(`items     collection ${result.address.toBase58()} created in ${result.signature}; run the server with NOONFALL_CORE_ASSET=1`);
+  else console.log(`items     collection ${result.address.toBase58()} exists`);
 }
 if (values["max-class"]) {
   const n = Number(values["max-class"]);
