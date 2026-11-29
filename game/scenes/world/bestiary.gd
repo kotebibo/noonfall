@@ -210,7 +210,7 @@ func _family(ids: Array) -> void:
 			if anim.begins_with("attack"):
 				var key := "monster:%s:%s" % [id, anim]
 				slot["fx"] = key if FxBook.has(key) else ""
-				if not FxBook.has(key):
+				if not FxBook.has(key) and not Characters.showcase:
 					_label("no map entry", Vector2(x, row_y[r] + 8), Pal.SIGNAL, false, true)
 			_slots.append(slot)
 
