@@ -161,3 +161,11 @@ test("AlreadyMinted is accepted only when the character confirms the record land
   pending.fake.send = async () => { throw new ChainTxError("not yet recorded", errorCode("AlreadyMinted")); };
   await assert.rejects(pending.service.onRunVerified(pending.run), /AlreadyMinted/);
 });
+
+test("T-178's load script on the fake: eight finds a record fit the packet and each mint's rent comes from the purse", async () => {
+  const { itemsLoad, PACKET_BYTES } = await import("../../scripts/items-load.ts");
+  const r = await itemsLoad(20);
+  assert.deepEqual([r.items, r.records, r.overPacket], [20, 3, 0]);
+  assert.ok(r.largestTransactionBytes <= PACKET_BYTES);
+  assert.ok(r.lamportsPerItem > 0 && r.purseFor["7 mints"] === r.lamportsPerItem * 7);
+});

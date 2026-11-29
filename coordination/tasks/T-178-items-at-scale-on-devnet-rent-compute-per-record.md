@@ -2,9 +2,9 @@
 id: T-178
 title: "Items at scale on devnet: rent, compute per record with eight items, and the purse to suggest"
 lane: net
-status: open
-owner: ""
-claimed: 
+status: review
+owner: "andria+claude (net loan)"
+claimed: 2026-11-29 03:11 UTC
 touches: [server/scripts/, server/test/chain/]
 depends: [T-155]
 ---
@@ -22,3 +22,5 @@ Measure before anything is priced: rent per item asset (about 350 bytes), comput
 - Builds against C6 M3 (contract) with the script written and run on the fake now; the compute figures need the real program, so it runs against chain's T-152 and T-154 on a local validator when they land (lead's integration check, T-184), and on devnet with the deploy (T-011).
 - Milestone M3. Design: Risks row 18, Item Assets.
 - Moved from chain T-101 on 2026-11-29. Re-split for parallel work (2026-11-29): chain is the on-chain program only, net all of server/ (coordination/lanes.json; docs/CONTRACTS.md, parallel work amendment).
+
+- 2026-11-29 (andria+claude on the net loan): scripts/items-load.ts (run on the fake now). 1,000 items in 125 records of eight. The largest transaction is 936 of 1,232 bytes (no split needed). 6,406,800 lamports a mint from the purse (the fake's provisional rent). The purse to suggest is 0.045 SOL for 7 mints and 0.051 SOL for 8. Numbers sent to the lead. Left: the CU and the devnet run against the real program (T-184 local validator, T-011 devnet), through Web3Adapter's cost log.

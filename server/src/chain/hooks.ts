@@ -199,6 +199,11 @@ export async function revealBell(bellId: number, seed: Uint8Array): Promise<stri
   return bells().reveal(bellId, seed);
 }
 
+/** C20 (T-163): a race hall's paid step, after the ledger's debit; idempotent by `key`. */
+export async function writeBloodline(asset: string, op: number, arg: number, key: string): Promise<string> {
+  return chain().writeBloodline(asset, op, arg, key);
+}
+
 export async function deleteEssence(asset: string, slot: number, key: string): Promise<string> {
   return chain().deleteEssence(asset, slot, key);
 }
