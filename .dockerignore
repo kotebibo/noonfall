@@ -11,5 +11,6 @@ programs
 server/test
 tools/art/*
 !tools/art/web_packs.py
+!tools/art/manifests
 tools/audio
 *.log
