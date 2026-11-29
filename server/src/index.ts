@@ -8,6 +8,7 @@ import { gunzipSync } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 import { chain, handlePoolRequest } from "./chain/hooks.ts";
 import { ChainIndexer } from "./chain/indexer.ts";
+import { routeItems } from "./chain/items-view.ts";
 import { config } from "./config.ts";
 import { City, setCity, unsetCity } from "./city/city.ts";
 import { isCityPath } from "./city/http.ts";
@@ -305,6 +306,11 @@ export function createApp(options: AppOptions = {}): App {
     // C14 among them), answered before the chain's /api/characters/*.
     if (isCityPath(parts)) {
       if (!(await city.handle(req, res, url))) json(res, 404, { error: "not found" });
+      return;
+    }
+    // The item routes (C5 M3, T-177): the registry's live wear, the asset's owner.
+    if (resource === "items") {
+      if (!(await routeItems(req, res, url, () => { try { return chain(); } catch { return undefined; } }))) json(res, 404, { error: "not found" });
       return;
     }
     // The indexer's archive (C5, T-175), before the chain's /api/characters/*.
