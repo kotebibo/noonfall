@@ -193,7 +193,7 @@ export function createApp(options: AppOptions = {}): App {
   // queue, so a run closed before a restart is still judged after it.
   const pool = !options.resim && config.verifyWorkers > 0 ? new VerifyPool({ dir: join(dataDir, "workers") }) : undefined;
   // The shard ledger (C14): verified descents bank their delvers' shards (T-063).
-  const ledger = new Ledger(db, wall);
+  const ledger = new Ledger(db, wall, { walletRail: process.env.NOONFALL_WALLET_RAIL === "1" });   // P7: marked faucet credits
   // The city's services, writing through the ledger (C14, C15 to C19).
   const city = new City({ db, ledger, wall, readBody });
   // Each installs its settlement step; their order is C15's: drop and board, goods, items, then deaths.

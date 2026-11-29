@@ -1,6 +1,9 @@
-// The market on the shard rail (contract C17, T-094): player trade in Dunmarrow, for shards only.
-// The program, not trust, moves an item asset (list_item, settle_sale, delist through Config's
-// delegates); the ledger moves the shards. The wallet rail (USDC) stays out until the owner decides.
+// The market (contract C17, T-094; P7's wallet rail, T-146): player trade in Dunmarrow. On the
+// shard rail the program, not trust, moves an item asset (list_item, settle_sale, delist through
+// Config's delegates) and the ledger moves the shards. On the wallet rail (P7, owner decision 12)
+// an item asset is listed for SOL or USDC and bought by the buyer's own buy_item: no ledger entry,
+// the fee is 5% to the treasury, and the asset is railBought for good (its later shard sale or
+// assay credits marked shards, which never pay the Tithe). Goods trade for shards only.
 //
 //   the fee     price × rate ÷ 100, rounded down and at least 1: rate 5, or 10 for a Dragonkin
 //               seller; paid by the seller from the proceeds and destroyed (`market_fee`)
@@ -34,8 +37,15 @@ export const MAX_STACK = 20;
 /** The trade gate (C17). */
 export const GATE = { days: 14, bells: 24, listings: 10 } as const;
 
+/** A listing's rail (P7): shards, or lamports, or USDC base units. */
+export type Rail = "shards" | "sol" | "usdc";
+const RAILS: readonly Rail[] = ["shards", "sol", "usdc"];
+/** P7's wallet-rail limits and fee. */
+export const WALLET_RAIL = { feePct: 5, minLamports: 1_000_000, usdcCent: 10_000 } as const;
+
 export interface Listing {
   listing: string;
+  rail: Rail;
   seller: string;
   seller_wallet: string;
   kind: "asset" | "goods";
@@ -88,12 +98,15 @@ export class Market {
   view(l: Listing): Record<string, unknown> {
     const r = l.item ? this.#city.registry.get(l.item) : undefined;
     const item = l.kind === "asset" ? (r ? { asset: l.item, ...rowView(r) } : { asset: l.item, id: l.id }) : { id: l.id, count: l.count };
-    return { listing: l.listing, seller: l.seller, item, price: l.price, fee: l.fee, listedBell: l.listed_bell, expiresBell: l.expires_bell, state: l.state };
+    return { listing: l.listing, seller: l.seller, item, rail: l.rail ?? "shards", price: l.price, fee: l.fee, listedBell: l.listed_bell, expiresBell: l.expires_bell, state: l.state };
   }
 
   /** The open listings, cheapest first, then oldest, 50 at a time after a cursor. */
-  board(filter: { id?: string; kind?: string; tier?: number; after?: string }): { listings: unknown[]; next: string | null } {
-    let rows = this.#city.db.prepare("SELECT * FROM market_listings WHERE state = 'open' ORDER BY price, made, listing").all() as unknown as Listing[];
+  board(filter: { id?: string; kind?: string; tier?: number; after?: string; rail?: string }): { listings: unknown[]; next: string | null } {
+    // One rail at a time, since prices are in its unit (P7); the shard rail by default, as C17.
+    const rail = filter.rail ?? "shards";
+    if (!RAILS.includes(rail as Rail)) throw refuse.bad("rail is shards, sol or usdc");
+    let rows = this.#city.db.prepare("SELECT * FROM market_listings WHERE state = 'open' AND rail = ? ORDER BY price, made, listing").all(rail) as unknown as Listing[];
     if (filter.id) rows = rows.filter((l) => l.id === filter.id);
     if (filter.kind) rows = rows.filter((l) => (l.kind === "asset" ? (this.#city.registry.get(l.item ?? "")?.kind ?? kindOf(l.id)) : kindOf(l.id)) === filter.kind);
     if (filter.tier !== undefined) rows = rows.filter((l) => l.tier === filter.tier);
@@ -128,13 +141,16 @@ export class Market {
     return { ageDays, bells, listingsThisWeek, open: fails === null, fails };
   }
 
-  #new(row: CityRow, fields: { kind: "asset" | "goods"; item: string | null; id: string; count: number; tier: number; price: number; state: Listing["state"] }): Listing {
+  #new(row: CityRow, fields: { kind: "asset" | "goods"; item: string | null; id: string; count: number; tier: number; price: number; state: Listing["state"]; rail?: Rail }): Listing {
     const city = this.#city;
     const listing = randomBytes(8).toString("hex");
     const bell = city.bell();
+    const rail = fields.rail ?? "shards";
+    // P7: on SOL and USDC the fee is 5% for every seller, to the treasury; on shards C17's.
+    const fee = rail === "shards" ? feeOf(fields.price, row.race) : Math.max(1, Math.floor((fields.price * WALLET_RAIL.feePct) / 100));
     city.db
-      .prepare("INSERT INTO market_listings (listing, seller, seller_wallet, kind, item, id, count, tier, price, fee, state, listed_bell, expires_bell, made) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(listing, row.asset, row.wallet, fields.kind, fields.item, fields.id, fields.count, fields.tier, fields.price, feeOf(fields.price, row.race), fields.state, bell, bell + LISTING_BELLS, Math.floor(city.wall() / 1000));
+      .prepare("INSERT INTO market_listings (listing, seller, seller_wallet, kind, item, id, count, tier, price, fee, state, listed_bell, expires_bell, made, rail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(listing, row.asset, row.wallet, fields.kind, fields.item, fields.id, fields.count, fields.tier, fields.price, fee, fields.state, bell, bell + LISTING_BELLS, Math.floor(city.wall() / 1000), rail);
     return this.get(listing)!;
   }
 
@@ -151,6 +167,11 @@ export class Market {
     const city = this.#city;
     const { a, body } = await city.actor(req, asset);
     const price = int(body.price, "price", 1);
+    const rail = (body.rail ?? "shards") as Rail;
+    if (!RAILS.includes(rail)) throw refuse.bad("rail is shards, sol or usdc");
+    if (rail !== "shards" && typeof body.asset !== "string") throw new CityError(409, "rail", "goods are listed for shards only (P7)");
+    if (rail === "sol" && price < WALLET_RAIL.minLamports) throw new CityError(409, "price", `a SOL listing is at least ${WALLET_RAIL.minLamports} lamports`);
+    if (rail === "usdc" && (price < WALLET_RAIL.usdcCent || price % WALLET_RAIL.usdcCent !== 0)) throw new CityError(409, "price", `a USDC listing is a whole number of cents (${WALLET_RAIL.usdcCent} base units), at least one`);
     const done = replayed(city.db, a.key);
     if (done) return done;
     const gate = await this.gate(a.wallet);
@@ -162,9 +183,9 @@ export class Market {
         const r = freeAsset(city, row, item);
         if (r.kind === "relic" && relicTier(r.id) === 1) throw refuse.notSold("a one-digit relic is never listed (the Blind Auction, later)");
         if (r.state === "owed") throw refuse.held("an owed find cannot be listed");
-        const l = city.ledger.atomic(() => this.#new(row, { kind: "asset", item, id: r.id, count: 1, tier: r.tier, price, state: "pending" }));
+        const l = city.ledger.atomic(() => this.#new(row, { kind: "asset", item, id: r.id, count: 1, tier: r.tier, price, state: "pending", rail }));
         try {
-          const transaction = await need("listItemTx")(row.wallet, item, row.asset, price, l.listing);
+          const transaction = rail === "shards" ? await need("listItemTx")(row.wallet, item, row.asset, price, l.listing) : await need("listItemTx")(row.wallet, item, row.asset, price, l.listing, rail);
           return { status: 200, body: { ...city.stateOf(asset), listing: l.listing, transaction } };
         } catch (err) {
           this.#set(l.listing, { state: "closed" });
@@ -185,11 +206,33 @@ export class Market {
     });
   }
 
-  /** `POST /api/market/:listing/buy` (C17). */
+  /**
+   * P7: a SOL or USDC listing is bought by the buyer's wallet: `{"wallet", "request"}` answers 200
+   * `{"transaction"}`, buy_item for that wallet to sign (with any missing token account created at
+   * its cost). Nothing is written here: the listing reads sold once ItemBought is seen.
+   */
+  async #buyOnRail(l: Listing, wallet: string, body: Record<string, unknown>): Promise<Reply> {
+    const city = this.#city;
+    if (typeof body.wallet === "string" && body.wallet !== wallet) throw refuse.notOwner();
+    const request = requestId(body);
+    const key = `rail:${wallet}:${request}`;
+    const done = replayed(city.db, key);
+    if (done) return done;
+    if (l.state !== "open") throw new CityError(409, "closed", `the listing is ${l.state}`);
+    if (l.seller_wallet === wallet) throw new CityError(409, "own_listing", "a wallet does not buy its own listing");
+    const built = await need("buyItemTx")(wallet, l.item!);
+    const reply = { status: 200, body: { listing: l.listing, rail: l.rail, price: l.price, fee: l.fee, transaction: built.transaction } };
+    remember(city.db, key, 200, reply.body, city.wall());
+    return reply;
+  }
+
+  /** `POST /api/market/:listing/buy` (C17; P7 for SOL and USDC listings). */
   async buy(req: IncomingMessage, listing: string): Promise<Reply> {
     const city = this.#city;
     const wallet = sessionWalletOf(req);
     const body = await city.readBody(req);
+    const onRail = this.get(listing);
+    if (onRail && (onRail.rail ?? "shards") !== "shards") return this.#buyOnRail(onRail, wallet, body);
     const request = requestId(body);
     const buyer = str(body.character, "character");
     const character = await cityHooks().character(buyer);
@@ -238,7 +281,9 @@ export class Market {
   #complete(l: Listing, buyer: string, buyerWallet: string, tx: string | null): void {
     const city = this.#city;
     const debit = city.ledger.entry(`sale:${l.listing}:buyer`)!;
-    city.ledger.write({ asset: l.seller, delta: l.price, name: "sale", key: `sale:${l.listing}:seller`, ref: l.listing, marked: debit.earned - debit.delta });
+    // P7: an asset ever bought on the wallet rail credits its seller marked shards only (C14).
+    const railBought = !!l.item && city.registry.get(l.item)?.extra.railBought === true;
+    city.ledger.write({ asset: l.seller, delta: l.price, name: "sale", key: `sale:${l.listing}:seller`, ref: l.listing, marked: railBought ? l.price : debit.earned - debit.delta });
     city.ledger.write({ asset: l.seller, delta: -l.fee, name: "market_fee", key: `sale:${l.listing}:fee`, ref: l.listing });
     this.#set(l.listing, { state: "sold", buyer, buyer_wallet: buyerWallet, settled: Math.floor(city.wall() / 1000), tx });
     city.db.prepare("INSERT INTO market_sales (listing, id, count, price, bell, ts) VALUES (?, ?, ?, ?, ?, ?)").run(l.listing, l.id, l.count, l.price, city.bell(), Math.floor(city.wall() / 1000));
@@ -353,6 +398,15 @@ export class Market {
     else if (e.kind === "ItemDelisted" && byAsset.state !== "settling") this.#set(byAsset.listing, { state: "closed" });
     else if (e.kind === "ItemDelisted" && byAsset.state === "settling") this.#reverseSale(byAsset);
     else if (e.kind === "ItemSold" && byAsset.state === "settling") this.#complete(byAsset, byAsset.buyer!, byAsset.buyer_wallet!, typeof e.signature === "string" ? e.signature : null);
+    else if (e.kind === "ItemBought" && byAsset.rail !== "shards") {
+      // P7: a wallet-rail sale; no shards move. The seller's pack lets the asset go.
+      this.#set(byAsset.listing, { state: "sold", buyer_wallet: String(e.buyer ?? ""), settled: Math.floor(city.wall() / 1000), tx: typeof e.signature === "string" ? e.signature : null });
+      const seller = city.store.get(byAsset.seller);
+      if (seller) {
+        seller.pack = seller.pack.filter((h) => !("asset" in h && h.asset === byAsset.item));
+        city.store.save(seller);
+      }
+    }
   }
 
   /** A seller's death closes its listings before its estate (C17, C19 step 1): goods home to its vault, assets delisted. */
@@ -409,7 +463,7 @@ export function installMarket(city: City): Market {
     if (resource === "market") {
       if (req.method === "GET" && parts.length === 2) {
         const tier = url.searchParams.get("tier");
-        return { status: 200, body: market.board({ id: url.searchParams.get("id") ?? undefined, kind: url.searchParams.get("kind") ?? undefined, tier: tier === null ? undefined : Number(tier), after: url.searchParams.get("after") ?? undefined }) };
+        return { status: 200, body: market.board({ id: url.searchParams.get("id") ?? undefined, kind: url.searchParams.get("kind") ?? undefined, tier: tier === null ? undefined : Number(tier), after: url.searchParams.get("after") ?? undefined, rail: url.searchParams.get("rail") ?? undefined }) };
       }
       if (req.method === "POST" && action === "buy" && parts.length === 4) return market.buy(req, id);
       if (req.method === "DELETE" && parts.length === 3) return market.withdraw(req, id);
