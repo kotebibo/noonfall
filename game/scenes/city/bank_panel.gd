@@ -180,7 +180,7 @@ func _name_heir(key: String) -> void:
 	if not is_inside_tree():
 		return
 	if not bool(res["ok"]):
-		say("Naming an heir is not yet available: it waits on the chain's name_heir route (T-099)." if CityService.is_unavailable(res) else CityService.words(res), UiKit.SIGNAL if not CityService.is_unavailable(res) else UiKit.LANTERN)
+		say(("Naming an heir comes with the on-chain version." if Characters.showcase else "Naming an heir is not yet available: it waits on the chain's name_heir route (T-099).") if CityService.is_unavailable(res) else CityService.words(res), UiKit.SIGNAL if not CityService.is_unavailable(res) else UiKit.LANTERN)
 		return
 	say("Sign name_heir in the wallet...", UiKit.LANTERN)
 	var ok: bool = await CityService.sign(String((res["data"] as Dictionary).get("transaction", "")), asset())
@@ -258,13 +258,16 @@ func _estates() -> void:
 	if finds.is_empty():
 		text("None. What you carry out of a party mate's remains waits here for your choice.", list, UiKit.STEEL)
 	for f: Dictionary in finds:
-		# C19: {"id", "item": its key, "from": the dead one's asset, "assay", "keep" (the duty),
-		# "bounty", "heirloom"}.
+		# C19: {"id", "item": its key, "from": the dead one's asset, "name" (T-141), "assay", "keep"
+		# (the duty), "bounty", "heirloom"}; the piece's row is in the city state's `pieces`.
 		var t := thing(CityItems.held_of(CityItems.key_of(f.get("item"))))
 		var value := int(f.get("assay", CityItems.assay(t)))
 		var duty := int(f.get("keep", maxi(1, value / 10)))
 		var bounty := int(f.get("bounty", maxi(1, value * 2 / 100)))
-		var from := String(f.get("name", "")) if f.get("name") is String else UiKit.short(String(f.get("from", "")))
+		# T-141: the dead one's name (C19 `name`); an address only for a death the city never saw.
+		var from := String(f.get("name", "")) if f.get("name") is String else ""
+		if from.is_empty():
+			from = UiKit.short(String(f.get("from", "")))
 		var row := item_row(list, t, "FROM %s'S REMAINS  /  ASSAY %s" % [from.to_upper(), CityItems.shards(value)])
 		var id := CityItems.id_text(f.get("id"))
 		var keep := small_button("KEEP -%s" % CityItems.shards(duty), func() -> void: act("finds/" + id, {"keep": true}, "Kept: it is yours."), row, not bool(f.get("heirloom", false)))

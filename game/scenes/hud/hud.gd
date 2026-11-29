@@ -173,7 +173,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and _after == null:
 		get_viewport().set_input_as_handled()
-		OptionsPanel.open(_root)
+		var panel := OptionsPanel.open(_root)
+		if again and practice and not online and not mock_write:
+			# An offline practice run writes nothing: it can be left at any moment.
+			panel.add_leave("Leave the run", func() -> void: after_run_closed.emit("menu"))
 	elif event.is_action_pressed("map") and not event.is_echo() and _minimap != null and _minimap.visible and _after == null:
 		# M: the whole map of the rooms seen this Bell, across the middle; M again closes it.
 		get_viewport().set_input_as_handled()
@@ -1148,6 +1151,19 @@ func _show_death(sim: Sim, e: Dictionary) -> void:
 	var watch := UiKit.hud_label("WATCHING THE PARTY", UiKit.STEEL)
 	watch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_death.add_child(watch)
+	if again and practice and not online and not mock_write:
+		# An offline practice run writes nothing: the fallen need not watch to the end.
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 6)
+		_death.add_child(row)
+		for pair: Array in [["Play again", "again"], ["Menu", "menu"]]:
+			var target := String(pair[1])
+			var b := Button.new()
+			b.text = String(pair[0])
+			b.focus_mode = Control.FOCUS_NONE
+			b.pressed.connect(func() -> void: after_run_closed.emit(target))
+			row.add_child(b)
 	var tw := _death.create_tween()
 	tw.tween_interval(5.0)
 	tw.tween_property(_death, "position:y", 60.0, 0.6)

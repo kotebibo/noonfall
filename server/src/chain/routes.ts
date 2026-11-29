@@ -214,7 +214,8 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
     const wallet = parseKey(id)!;
     const purse = purseAddress(service.programId, wallet);
     const lamports = await service.adapter.balance(purse).catch(() => 0n);
-    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints: Number(lamports / BigInt(MINT_NEEDS)) } });
+    const gift = (await service.features()).bloodlines ? { gift: await service.waitingGift(wallet.toBase58()) } : {};
+    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints: Number(lamports / BigInt(MINT_NEEDS)) }, ...gift });
   }
 
   if (resource !== "characters" || extra !== undefined) return false;
@@ -235,6 +236,14 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
     if (!wallet) throw new ChainRefusal(401, "a session is required");
     const body = await readJson(req);
     return sendJson(res, 200, await ctx.service().nameHeirTransaction(id, wallet, body.heir));
+  }
+  // C5 M4 (C20, T-163): the owner's bloodline and heart transactions.
+  if ((action === "bloodline" || action === "heart") && method === "POST") {
+    const wallet = ctx.sessions.walletOf(req);
+    if (!wallet) throw new ChainRefusal(401, "a session is required");
+    if (action === "bloodline") return sendJson(res, 200, await ctx.service().openBloodlineTx(id, wallet));
+    const body = await readJson(req);
+    return sendJson(res, 200, await ctx.service().heartTransaction(id, wallet, body.set));
   }
   if (action === "surrender" && method === "POST") {
     const wallet = ctx.sessions.walletOf(req);
