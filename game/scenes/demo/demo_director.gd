@@ -16,8 +16,9 @@ extends CanvasLayer
 ## Options: seed (a run's seed), live (seconds shown), ff (ticks fast-forwarded first, cut from the
 ## clip), offset (Bell ticks after the ring), left (noonfall: ticks before the floor closes), rift
 ## (hoarfang: the sealed rift whose arena is staged), veteran (Baselines with their essences), zone
-## (the floor's entry zone), boss-group (wardens, lords, all, boss:<id>), deaths (bosses shown
-## falling), class and name (roll), family and per (monsters), hints (keep the first-time hints).
+## (the floor's entry zone), close (a run's world at 2x, the HUD not), boss-group (wardens, lords,
+## all, boss:<id>), deaths (bosses shown falling), class and name (roll), family, per and zoom
+## (monsters), hints (keep the first-time hints).
 ## Each beat prints "DEMO MARK <frame> <name>" (frames drawn, as the movie counts them) for cutting.
 
 const ARROW: Array[String] = [
@@ -154,8 +155,10 @@ func _mute_music() -> void:
 ## The offline mock's labels are for the team, not for a trailer.
 func _hide_mock(n: Node) -> void:
 	for c in n.get_children():
-		if c is Label and (c as Label).visible and (String((c as Label).text).contains("MOCK") or String((c as Label).text).contains("NOT ON CHAIN")):
-			(c as Label).visible = false
+		if (c is Label or c is BaseButton) and (c as CanvasItem).visible:
+			var words := String(c.get("text")).to_upper()
+			if words.contains("MOCK") or words.contains("NOT ON CHAIN"):
+				(c as CanvasItem).visible = false
 		_hide_mock(c)
 
 
@@ -213,6 +216,7 @@ func _one(name: String) -> void:
 		"wait":
 			# main.gd's own command line sets the scene (a preview of its own): the director only
 			# mutes the music, drops real input and lets it play.
+			_close_up()
 			mark("live")
 			await wait(float(_arg("--live", "30")))
 		_:
@@ -231,6 +235,7 @@ func _reset() -> void:
 	Engine.max_physics_steps_per_frame = 8
 	TourPilot.direct = false
 	TourPilot.portal_after = 9000
+	get_viewport().canvas_transform = Transform2D.IDENTITY
 	show_cursor(false)
 	_down = false
 	main.call("_end_run")
@@ -443,6 +448,7 @@ func start_bell(offset: int, floor_number: int, tour: bool, sheets: Array) -> Sh
 	main.set("_again", Callable())
 	main.call("_begin_run", driver, false, true, false)
 	driver.start_bell(sheets, offset, 0, seed_bytes(int(_arg("--seed", "0"))), floor_number)
+	_close_up()
 	return driver
 
 
@@ -455,7 +461,16 @@ func start_rift(rift: int, sheets: Array) -> SheetDriver:
 	main.set("_again", Callable())
 	main.call("_begin_run", driver, false, true, false)
 	driver.start_sheets(sheets, 0, rift, seed_bytes(int(_arg("--seed", "0"))))
+	_close_up()
 	return driver
+
+
+## A close-up (option close=2): the world, not the HUD, at a whole multiple about the middle of the
+## screen, so its pixels stay whole. The world view keeps its delver in the middle as it always does.
+func _close_up() -> void:
+	var k := float(maxi(1, int(_arg("--close", "1"))))
+	var c := get_viewport().get_visible_rect().size / 2.0
+	get_viewport().canvas_transform = Transform2D(0.0, Vector2(k, k), 0.0, (c - c * k).round())
 
 
 ## Steps the run `ticks` ticks at `speed` times the normal rate (frames still drawn; the clip is
@@ -882,7 +897,7 @@ func _monsters() -> void:
 			var in_row := mini(cols, ids.size() - r * cols)
 			var gap := (w - 80.0) / maxf(1.0, float(cols))
 			var x := w / 2.0 + (float(c) - float(in_row - 1) / 2.0) * gap - 16.0
-			var y := 48.0 / zoom + (h - 48.0 / zoom) * (float(r) + 0.75) / float(rows) + 4.0
+			var y := 40.0 / zoom + (h - 40.0 / zoom) * (float(r) + 0.62) / float(rows)
 			var s := _monster(String(ids[i]), Vector2(roundf(x), roundf(y)), 0)
 			_show(s, s.prefix + "_idle", 1, false, true)
 			actors.append(s)
