@@ -15,7 +15,9 @@ extends Node
 ##                                client asks the server at boot and uses the mock when it has no routes)
 ##   --autopilot                  the local slot is played by a pilot too (in an online run as well:
 ##                                the reference pilot, Pilot.decide, for soak runs and screenshots)
-##   --bots                       a party of three in the training yard (or in a Bell descent)
+##   --bots                       a party of three in the training yard (or in a Bell descent); offline,
+##                                the bots are companions (Companion: they follow, assist and survive)
+##   --pilot-bots                 with --bots offline: the bots are the reference pilot's (Pilot.record)
 ##   --lord <id> [--no-writ] [--lord-east <px>]   with --bell: the floor lord wakes on the first tick
 ##                                (its lord_wake stamp; a stand-in fight until sim T-122, LordPreview)
 ##   --party <race:class,...> [--blood]   with --bell: a party of those races (PartyPreview), and each
