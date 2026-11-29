@@ -557,12 +557,17 @@ test("the guest relay sends a guest-signed roll to the server's cluster, and not
     assert.equal(sent.status, 200);
     assert.equal(typeof sent.body.signature, "string");
     assert.equal((await w.svc.view(asset)).state, "rolled");
-    // A transfer the guest signed is not the program's: refused, and nothing is sent.
+    // Nothing but the program's transactions: a plain transfer the guest signed is refused, and so
+    // is one carrying another program's instruction; nothing is sent.
     const before = w.fake.history.length;
-    const other = new Transaction({ feePayer: guest.publicKey, recentBlockhash: await w.fake.recentBlockhash() })
-      .add(SystemProgram.transfer({ fromPubkey: guest.publicKey, toPubkey: Keypair.generate().publicKey, lamports: 1 }), memoInstruction());
-    other.sign(guest);
-    assert.equal((await call("POST", "/api/guest/tx", { transaction: other.serialize().toString("base64") })).status, 400);
+    const signed = async (...ixs: TransactionInstruction[]): Promise<string> => {
+      const tx = new Transaction({ feePayer: guest.publicKey, recentBlockhash: await w.fake.recentBlockhash() }).add(...ixs);
+      tx.sign(guest);
+      return tx.serialize().toString("base64");
+    };
+    const transfer = SystemProgram.transfer({ fromPubkey: guest.publicKey, toPubkey: Keypair.generate().publicKey, lamports: 1 });
+    assert.equal((await call("POST", "/api/guest/tx", { transaction: await signed(transfer) })).status, 400);
+    assert.equal((await call("POST", "/api/guest/tx", { transaction: await signed(transfer, memoInstruction()) })).status, 400);
     assert.equal(w.fake.history.length, before);
     assert.equal((await call("POST", "/api/guest/tx", {})).status, 400);
   });
