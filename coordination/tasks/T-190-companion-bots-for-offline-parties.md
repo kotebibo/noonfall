@@ -2,7 +2,7 @@
 id: T-190
 title: "Companion bots for offline parties"
 lane: client
-status: in-progress
+status: done
 owner: "Konstantine+Claude"
 claimed: 2026-11-29 04:09 UTC
 touches: [game/scenes/main/companion.gd, game/scenes/main/sheet_driver.gd, game/scenes/main/main.gd]
