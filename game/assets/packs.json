@@ -929,7 +929,7 @@
    ]
   },
   "gear_caster": {
-   "bytes": 27354,
+   "bytes": 26010,
    "files": [
     "res://assets/sprites/delver_gear/caster_t2_attack.png",
     "res://assets/sprites/delver_gear/caster_t2_cast.png",
@@ -962,7 +962,7 @@
    ]
   },
   "gear_mender": {
-   "bytes": 35316,
+   "bytes": 34334,
    "files": [
     "res://assets/sprites/delver_gear/mender_t2_attack.png",
     "res://assets/sprites/delver_gear/mender_t2_cast.png",
@@ -995,7 +995,7 @@
    ]
   },
   "gear_ranger": {
-   "bytes": 24179,
+   "bytes": 22347,
    "files": [
     "res://assets/sprites/delver_gear/ranger_t2_attack.png",
     "res://assets/sprites/delver_gear/ranger_t2_cast.png",
@@ -1028,7 +1028,7 @@
    ]
   },
   "gear_striker": {
-   "bytes": 33021,
+   "bytes": 32239,
    "files": [
     "res://assets/sprites/delver_gear/striker_t2_attack.png",
     "res://assets/sprites/delver_gear/striker_t2_cast.png",
@@ -1061,7 +1061,7 @@
    ]
   },
   "gear_vanguard": {
-   "bytes": 45498,
+   "bytes": 42501,
    "files": [
     "res://assets/sprites/delver_gear/vanguard_t2_attack.png",
     "res://assets/sprites/delver_gear/vanguard_t2_cast.png",

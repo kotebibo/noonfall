@@ -64,6 +64,13 @@ var _city_class: String = ""         # the class of the character the city showe
 
 func _ready() -> void:
 	UiKit.install_font_fallbacks()
+	# The web build's profile and presentation switches (?perf, ?dark=0, ?half, ...): web only.
+	WebTune.read()
+	WebTune.apply_window(get_window())
+	if WebTune.on("perf"):
+		var tune := WebTune.new()
+		tune.main = self
+		add_child(tune)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--demo") and OS.is_debug_build():
 		add_child((load("res://scenes/demo/demo_director.gd") as GDScript).new())
@@ -665,3 +672,4 @@ func _begin_run(driver: RunDriver, online: bool = false, practice: bool = true, 
 	hud.bind(driver)
 	hud.bind_world(world)
 	hud.after_run_closed.connect(_after_run_closed)
+	WebTune.apply_run(world, hud)
