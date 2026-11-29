@@ -393,6 +393,11 @@ export class City {
 
 let current: City | undefined;
 
+/** The active registry, if the city is running. */
+export function activeRegistry(): Registry | undefined {
+  return current?.registry;
+}
+
 /** The city the server runs (set by createApp); the chain's calls below reach it. */
 export function setCity(city: City | undefined): void {
   current = city;

@@ -7,6 +7,10 @@
 
 import { PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import type { Sheet } from "../net/sheets.ts";
+import { activeRegistry } from "../city/city.ts";
+import { cityHooks } from "../city/hooks.ts";
+import { itemRef, registryKind } from "../city/items.ts";
+import type { Registry } from "../city/registry.ts";
 import { ChainTxError, isProgramError, type ChainAdapter } from "./adapter.ts";
 import { catalogue, type Catalogue } from "./catalogue.ts";
 import {
@@ -47,13 +51,15 @@ import {
   featuresOfConfig,
   memberAddress,
   lineageAddress,
+  itemAddress,
+  purseAddress,
   parseKey,
   poolAddress,
   walletRecordAddress,
   type Decoded,
   type ProgramFeatures,
 } from "./layout.ts";
-import { buildDescentRecord, type DelverResult } from "./records.ts";
+import { buildDescentRecord, buildM3Items, type M3ItemPlan, type DelverResult } from "./records.ts";
 import { characterView, decodeCharacter, decodeWalletRecord, nameOf, sheetOf, stateName, type CharacterAccount } from "./sheet.ts";
 
 /** A refusal with its HTTP status; the net lane reads `status` (ChainError has the same shape). */
@@ -98,6 +104,7 @@ export interface RunForChain {
   stateHash: string;
   delvers?: unknown[];
   items?: unknown[];
+  actions?: Record<string, unknown[]>;
 }
 
 /** What the verifier hands over for a void run (net's VoidRun). */
@@ -112,6 +119,7 @@ export interface VoidRunForChain {
 
 export interface CharacterServiceOptions {
   catalogue?: Catalogue;
+  registry?: Registry;
   /**
    * The build of the program on the cluster. Default: read from its Config (the class gate and the
    * treasury are appended fields), with the core-asset build when NOONFALL_CORE_ASSET=1 (a build
@@ -147,6 +155,7 @@ export class CharacterService {
   readonly adapter: ChainAdapter;
   readonly cat: Catalogue;
   #revealWaitMs: number;
+  #registry?: Registry;
   #log: (message: string) => void;
   #reveals = new Map<string, Promise<{ state: string; tx: string | null }>>();
   #revealAttempts = new Map<string, Promise<RevealAttempt>>();
@@ -161,6 +170,7 @@ export class CharacterService {
     this.adapter = adapter;
     this.#features = options.features ?? (adapter as { features?: ProgramFeatures }).features;
     this.cat = options.catalogue ?? catalogue();
+    this.#registry = options.registry;
     this.#revealWaitMs = options.revealWaitMs ?? 6_000;
     this.#log = options.log ?? ((message) => console.log(`chain: ${message}`));
   }
@@ -734,6 +744,8 @@ export class CharacterService {
       ? run.items ?? []
       : [];
     const steps: TransactionInstruction[] = [];
+    const itemPlans = new Map<TransactionInstruction, { plan: M3ItemPlan; account: CharacterAccount }>();
+    const registry = this.#registry ?? activeRegistry();
     let partner: TransactionInstruction | undefined;
     for (const [i, player] of players.entries()) {
       const account = accounts[i];
@@ -746,7 +758,27 @@ export class CharacterService {
       } else {
         const { record, dropped } = buildDescentRecord(run.runId, run.inputHash, run.rift, delver, account, this.cat);
         const features = await this.features();
-        if (features.coreAsset && delver.alive && finds.some((entry) => {
+        let plan: M3ItemPlan | undefined;
+        if (features.coreAsset && features.m3) {
+          const ownFinds = ((delver as DelverResult & { items?: Decoded[] }).items ?? [])
+            .map((entry) => ({ ...entry, holder: entry.holder ?? player.slot }));
+          const entries = [...(run.items ?? []), ...ownFinds];
+          if (registry) {
+            for (const row of registry.where("wallet", account.owner.toBase58(), ["owed"])) {
+              const address = parseKey(row.key);
+              if (address && await this.adapter.balance(address) > 0n) registry.update(row.key, { state: "free" }, "minted", run.runId);
+            }
+          }
+          const purseHook = cityHooks().purseLamports;
+          const balance = purseHook
+            ? BigInt(await purseHook(account.owner.toBase58()))
+            : await this.adapter.balance(purseAddress(this.programId, account.owner));
+          plan = buildM3Items(entries as import("../city/items.ts").ItemEntry[], player.slot, delver.alive,
+            account.owner.toBase58(), balance, registry, (run.actions?.[player.character] ?? []) as Decoded[],
+            { runId: run.runId, character: account.asset.toBase58() });
+          record.items = plan.items;
+          if (plan.finds.length > 8 && !registry) throw new ChainRefusal(503, "the item registry is required to preserve overflow finds");
+        } else if (features.coreAsset && delver.alive && finds.some((entry) => {
           const item = entry as { id?: unknown; asset?: unknown; holder?: unknown } | null;
           return item?.id === RIMESEAL_RING.id && item.asset === null && item.holder === player.slot;
         })) {
@@ -755,19 +787,64 @@ export class CharacterService {
         for (const why of dropped) this.#log(`run ${run.runId} slot ${player.slot}: ${why}`);
         const membership = new PublicKey(account.reserved);
         step = recordDescentIx(this.programId, this.adapter.authority, account.asset, account.owner, record,
-          membership.equals(PublicKey.default) ? undefined : membership, features, account.descents);
+          features.m3 || membership.equals(PublicKey.default) ? undefined : membership, features, account.descents, plan?.finders);
+        if (plan) itemPlans.set(step, { plan, account });
       }
       if (i === 0) partner = step;
       steps.push(step);
     }
     const signatures: string[] = [];
     let rest = steps;
+    const sendRecords = async (batch: TransactionInstruction[], clearInstruction?: TransactionInstruction): Promise<string | undefined> => {
+      try {
+        return await this.adapter.send(batch);
+      } catch (err) {
+        if (!isProgramError(err, "AlreadyMinted")) throw err;
+        const plans = batch.map((ix) => itemPlans.get(ix)).filter((plan) => !!plan);
+        if (plans.length !== batch.length - (clearInstruction && batch.includes(clearInstruction) ? 1 : 0)) throw err;
+        if (plans.length === 0) throw err;
+        const after = await this.accounts(plans.map(({ account }) => account.asset));
+        if (after.every((account, i) => account && account.descents > plans[i].account.descents && account.descent_id !== descentId)) return undefined;
+        throw err;
+      }
+    };
     const clearIx = partner && clear ? await clear() : undefined;
     if (partner && clearIx) {
-      signatures.push(await this.adapter.send([clearIx, partner]));
+      const signature = await sendRecords([clearIx, partner], clearIx);
+      if (signature) signatures.push(signature);
       rest = steps.filter((ix) => ix !== partner);
     }
-    for (const batch of this.pack(rest)) signatures.push(await this.adapter.send(batch));
+    for (const batch of this.pack(rest)) {
+      const signature = await sendRecords(batch);
+      if (signature) signatures.push(signature);
+    }
+    if (registry) {
+      for (const { plan, account } of itemPlans.values()) {
+        for (const find of plan.finds) {
+          const address = itemAddress(this.programId, account.asset, account.descents + 1, find.place).toBase58();
+          const provisional = `find:${run.runId}:${account.asset.toBase58()}:${find.place}`;
+          const source = find.source;
+          if (registry.get(provisional)) registry.rekey(provisional, address);
+          const state = find.place >= 8 || find.action === 2 || await this.adapter.balance(new PublicKey(address)) === 0n ? "owed" : "free";
+          const ref = itemRef(source);
+          registry.add({ key: address, asset: true, kind: registryKind(source.id), id: source.id,
+            pattern: source.pattern ?? null, tier: ref?.tier ?? source.tier ?? 0, number: ref?.number ?? 0,
+            wear: source.wear ?? 0, durability: source.wear ?? 0, state,
+            character: account.asset.toBase58(), wallet: account.owner.toBase58(),
+            extra: { essence: source.essence, colour: source.colour, rift: source.rift },
+            origin: { character: account.asset.toBase58(), descent: account.descents + 1, place: find.place, runId: run.runId },
+          }, "found", run.runId);
+          registry.setOrigin(address, { character: account.asset.toBase58(), descent: account.descents + 1, place: find.place });
+          if (registry.get(address)?.state !== state) registry.update(address, { state }, state, run.runId);
+        }
+        for (const [index, item] of plan.items.entries()) {
+          if (item.action !== 6) continue;
+          const finder = plan.finders[index] ?? account.asset;
+          const address = itemAddress(this.programId, finder, item.descents, item.place).toBase58();
+          if (registry.get(address) && await this.adapter.balance(new PublicKey(address)) > 0n) registry.update(address, { state: "free" }, "minted", run.runId);
+        }
+      }
+    }
     return signatures;
   }
 
