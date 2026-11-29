@@ -82,7 +82,7 @@ func _build_frame() -> void:
 	top.add_child(spacer)
 	_mock_tag = UiKit.label("OFFLINE MOCK", UiKit.LANTERN, true)
 	_mock_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_mock_tag.visible = Characters.is_mock()
+	_mock_tag.visible = Characters.is_mock() and not Characters.showcase
 	_mock_tag.tooltip_text = Characters.mock_label() if Characters.is_mock() else ""
 	_mock_tag.mouse_filter = Control.MOUSE_FILTER_PASS
 	top.add_child(_mock_tag)
@@ -204,6 +204,8 @@ func _explorer(parent: Control, text: String, kind: String, id: String) -> void:
 	b.theme_type_variation = "Ghost"
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.icon = UiKit.tex("ui/pool_link_icon")
+	if Characters.showcase:
+		return   # the judges' build: no explorer links, nothing is on chain here
 	if Characters.is_mock():
 		b.text = text + "  (MOCK: NOT ON CHAIN)"
 		b.disabled = true

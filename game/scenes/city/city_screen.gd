@@ -143,7 +143,7 @@ var _tag: Label = null
 
 
 func _mock_tag() -> void:
-	if _tag != null or not CityService.is_mock():
+	if _tag != null or not CityService.is_mock() or Characters.showcase:
 		return
 	_tag = UiKit.hud_label("OFFLINE MOCK", UiKit.LANTERN, false)
 	_tag.tooltip_text = CityService.mock_label()
@@ -310,6 +310,8 @@ func _show_wards() -> void:
 		c.queue_free()
 	for w: Dictionary in WARDS:
 		var id := String(w["id"])
+		if Characters.showcase and not bool(w["open"]):
+			continue
 		var b := _row(String(w["name"]).to_upper(), "ui/city_ward_" + id, ward == id and page != "map",
 			func() -> void: _choose_ward(id), bool(w["open"]))
 		b.tooltip_text = String(w["line"])
@@ -322,6 +324,8 @@ func _show_facilities() -> void:
 		c.queue_free()
 	for f: Dictionary in FACILITIES:
 		if String(f["ward"]) != ward:
+			continue
+		if Characters.showcase and String(f["panel"]).is_empty():
 			continue
 		var id := String(f["id"])
 		var b := _row(String(f["name"]).to_upper(), String(f["icon"]), page == id, func() -> void: _go(id), not String(f["panel"]).is_empty())
@@ -476,6 +480,8 @@ func _ward_page() -> Control:
 	for f: Dictionary in FACILITIES:
 		if String(f["ward"]) != ward:
 			continue
+		if Characters.showcase and String(f["panel"]).is_empty():
+			continue
 		var id := String(f["id"])
 		var card := Button.new()
 		card.custom_minimum_size = Vector2(146, 34)
@@ -495,7 +501,8 @@ func _ward_page() -> Control:
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(words)
 		words.add_child(UiKit.label(String(f["name"]).to_upper(), UiKit.WHITE if not card.disabled else UiKit.STEEL, true))
-		words.add_child(UiKit.label("LATER" if card.disabled else String(f["task"]), UiKit.STEEL, true))
+		if not Characters.showcase:
+			words.add_child(UiKit.label("LATER" if card.disabled else String(f["task"]), UiKit.STEEL, true))
 	if not living():
 		col.add_child(UiKit.label("THE SERVICES NEED A LIVING CHARACTER OUT OF THE HOLLOW.", UiKit.FLAME, true))
 	return col
@@ -560,11 +567,18 @@ func _show_card() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_card.add_child(spacer)
-	if CityService.is_mock() and living():
+	if Characters.showcase and living():
+		var down := _card_button("Descend: the Lantern Caves", func() -> void: closed.emit("gate"))
+		down.tooltip_text = "Floor 1 with a party of bot delvers, as this character's class"
+		down.add_theme_color_override("font_color", UiKit.LANTERN)
+		var pass_bell := _card_button("Let a Bell pass", _mock_bell)
+		pass_bell.tooltip_text = "One Bell's settlement: a 4,500-shard haul, the board and the Tithe at its Bell"
+	elif CityService.is_mock() and living():
 		var bell := _card_button("Mock: play a Bell", _mock_bell)
 		bell.tooltip_text = "OFFLINE MOCK: one Bell's settlement (a 4,500-shard haul, board, the Tithe at its Bell)"
 		bell.add_theme_color_override("font_color", UiKit.LANTERN)
-	_card_button("To the gate: party board", func() -> void: closed.emit("gate"))
+	if not Characters.showcase:
+		_card_button("To the gate: party board", func() -> void: closed.emit("gate"))
 	var row := HBoxContainer.new()
 	_card.add_child(row)
 	for pair: Array in [["Sheet", "character"], ["Title", "title"]]:
@@ -585,11 +599,11 @@ func _card_button(words: String, on_press: Callable) -> Button:
 
 
 func _mock_bell() -> void:
-	_status.text = "OFFLINE MOCK: SETTLING A BELL..."
+	_status.text = "A BELL PASSES..." if Characters.showcase else "OFFLINE MOCK: SETTLING A BELL..."
 	var res: Dictionary = await CityService.mock_bell(String(view.get("asset", "")), 4500)
 	if not is_inside_tree():
 		return
-	_status.text = "OFFLINE MOCK: BELL ENTERED AND SETTLED" if bool(res["ok"]) else CityService.words(res).to_upper()
+	_status.text = ("THE BELL HAS PASSED: THE HAUL IS IN, THE BOARD IS PAID" if Characters.showcase else "OFFLINE MOCK: BELL ENTERED AND SETTLED") if bool(res["ok"]) else CityService.words(res).to_upper()
 	await reload()
 
 
@@ -669,6 +683,6 @@ class WardMap:
 			ic.position = Vector2(4, 4)
 			ic.size = Vector2(12, 12)
 			b.add_child(ic)
-		b.tooltip_text = "Renown 650 or Dragonkin (M6)" if id == "crownward" else ("The Lampless (M6)" if id == "ashlot" else "")
+		b.tooltip_text = "Renown 650 or Dragonkin blood" if id == "crownward" else ("The Lampless trade here" if id == "ashlot" else "")
 		b.pressed.connect(func() -> void: screen._choose_ward(id))
 		board.add_child(b)

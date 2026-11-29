@@ -11,6 +11,9 @@ extends Node2D
 ##   ... -- --page boss:hoarfang                                       (open a page by name or number)
 ##   ... -- --all-shots ../build/shots/bestiary                        (one PNG per page, then quit)
 
+## Esc: the player is done with the book (main shows the title again).
+signal closed()
+
 const FAMILIES := "res://assets/sprites/families.json"
 const PER_PAGE := 6
 const COL_W := 104.0
@@ -121,6 +124,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open((_page + 1) % _pages.size())
 			KEY_LEFT, KEY_A, KEY_PAGEUP:
 				_open((_page - 1 + _pages.size()) % _pages.size())
+			KEY_ESCAPE:
+				closed.emit()
+
+
+## Turns `by` pages on (or back): the on-screen buttons.
+func step(by: int) -> void:
+	if not _pages.is_empty():
+		_open((_page + by + _pages.size()) % _pages.size())
 
 
 func _open(index: int) -> void:
@@ -136,7 +147,7 @@ func _open(index: int) -> void:
 	var page := _pages[_page]
 	_tiles.configure(640, 360, [], "rimehollow" if String(page["kind"]) == "hall" else "lantern_caves")
 	_tiles.set_doors([])
-	_label("%s   %d / %d   (Left, Right)" % [String(page["title"]), _page + 1, _pages.size()], Vector2(8, 11), Pal.RIME, true)
+	_label("%s   %d / %d   (Left, Right: page.  Esc: back)" % [String(page["title"]), _page + 1, _pages.size()], Vector2(8, 11), Pal.RIME, true)
 	match String(page["kind"]):
 		"family":
 			_family(page["ids"])

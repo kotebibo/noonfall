@@ -136,7 +136,8 @@ func _audit_box(parent: Control, a: Dictionary) -> void:
 	var l := GearAudit.load_state(grams, int((sheet.get("stats", {}) as Dictionary).get("STR", 10)))
 	var colour: Color = [UiKit.VENOM, UiKit.FLAME, UiKit.SIGNAL][int(l["state"])]
 	col.add_child(fit(UiKit.label("LOAD %d OF %d KG: %s" % [int(l["kg"]), int(l["capacity"]), String(l["word"])], colour, true)))
-	col.add_child(fit(UiKit.label("BY THE SIM'S BUDGET.AUDIT" if String(a["source"]) == "sim" else "STAND-IN UNTIL BUDGET.AUDIT (T-084)", UiKit.STEEL, true)))
+	if not Characters.showcase:
+		col.add_child(fit(UiKit.label("BY THE SIM'S BUDGET.AUDIT" if String(a["source"]) == "sim" else "STAND-IN UNTIL BUDGET.AUDIT (T-084)", UiKit.STEEL, true)))
 
 
 func _meter(parent: Control, words: String, value: int, cap: int, note: String) -> void:
