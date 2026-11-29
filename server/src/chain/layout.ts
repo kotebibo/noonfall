@@ -178,6 +178,8 @@ export interface ProgramFeatures {
   versionBytes?: boolean;
   /** C10 M4 (chain T-164): reveal_character deals v2 from DEAL_V2_SLOT (P5). */
   dealV2?: boolean;
+  /** C20 (chain T-162): the Bloodline account, open_bloodline, set_heart and write_bloodline. */
+  bloodlines?: boolean;
 }
 
 /** The build target/idl/noonfall.json describes: milestone 2's (the Bell and Character v2) on top of T-022 and the class gate. */
@@ -388,6 +390,7 @@ export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
   const types = Object.fromEntries(
     Object.entries(ALL_TYPES).map(([name, fields]) => [name, fields.filter((f) => hasField(features, f))]),
   );
+  if (features.bloodlines) types.Bloodline = BLOODLINE_FIELDS;
   if (features.m3) {
     types.Lineage = LINEAGE_FIELDS;
     if (features.coreAsset) {
@@ -417,6 +420,31 @@ export const LISTING_FIELDS: Field[] = [
   { name: "bump", type: "u8" },
 ];
 
+/** C20: the race mechanic's account, 128 bytes, at ["bloodline", asset]. */
+export const BLOODLINE_FIELDS: Field[] = [
+  { name: "version", type: "u8" },
+  { name: "asset", type: "pubkey" },
+  { name: "race", type: "u8" },
+  { name: "deal", type: "u8" },
+  { name: "clan", type: "u8" },
+  { name: "called", type: "u8" },
+  { name: "marks", type: "u8" },
+  { name: "branch", type: "u8" },
+  { name: "raw_ticks", type: "u32" },
+  { name: "pact", type: "u8" },
+  { name: "beast", type: "u8" },
+  { name: "beast_bells", type: "u16" },
+  { name: "heart", type: "u8" },
+  { name: "words", type: "u8" },
+  { name: "words_learned", type: "u8" },
+  { name: "heart_silent_until", type: "u16" },
+  { name: "skysteel_year", type: "u16" },
+  { name: "bump", type: "u8" },
+  { name: "reserved", type: { array: ["u8", 65] } },
+];
+export const BLOODLINE_SEED = "bloodline";
+export const BLOODLINE_SIZE = 128;
+
 export const LINEAGE_FIELDS: Field[] = [
   { name: "version", type: "u8" },
   { name: "parent", type: "pubkey" },
@@ -428,7 +456,7 @@ export const LINEAGE_FIELDS: Field[] = [
 export const TYPES: Record<string, Field[]> = typesFor(IDL_FEATURES);
 
 /** The accounts the server decodes, by IDL name. */
-export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership", "Bell", "Lineage", "Listing"] as const;
+export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership", "Bell", "Lineage", "Listing", "Bloodline"] as const;
 export type AccountName = (typeof ACCOUNTS)[number];
 
 /** A decoded struct: field name to value (see BorshType for the value types). */
@@ -607,7 +635,7 @@ export function decodeFields(fields: Field[], data: Buffer, at = 0, types: Recor
  */
 export function decodeAccount(name: AccountName, data: Buffer): Decoded {
   if (!data.subarray(0, 8).equals(accountDiscriminator(name))) throw new Error(`not a ${name} account`);
-  return readStruct(new Reader(data, 8), name === "Lineage" ? LINEAGE_FIELDS : name === "Listing" ? LISTING_FIELDS : ALL_TYPES[name], ALL_TYPES, true);
+  return readStruct(new Reader(data, 8), name === "Lineage" ? LINEAGE_FIELDS : name === "Listing" ? LISTING_FIELDS : name === "Bloodline" ? BLOODLINE_FIELDS : ALL_TYPES[name], ALL_TYPES, true);
 }
 
 /** Encodes an account with its discriminator, as the given build lays it out (the fake chain writes accounts this way). */
@@ -696,6 +724,10 @@ export function purseAddress(programId: PublicKey, wallet: PublicKey): PublicKey
 }
 
 /** The Noonfall items collection (CR-009). */
+export function bloodlineAddress(programId: PublicKey, asset: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync([Buffer.from(BLOODLINE_SEED), asset.toBuffer()], programId)[0];
+}
+
 export function listingAddress(programId: PublicKey, asset: PublicKey): PublicKey {
   return pda(programId, [Buffer.from("listing"), asset.toBuffer()]);
 }
