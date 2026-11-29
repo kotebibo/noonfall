@@ -86,6 +86,8 @@ export interface ChainAdapter {
   now(): Promise<number>;
   /** The transactions that touched `address`, newest first (getSignaturesForAddress). */
   signatures(address: PublicKey, query?: SignatureQuery): Promise<SignatureInfo[]>;
+  /** A confirmed transaction's program events (Anchor's "Program data:" lines, base64), its slot and block time; null when not found yet (T-175). */
+  transactionEvents(signature: string): Promise<{ slot: number; blockTime: number | null; events: string[] } | null>;
 }
 
 /** Reads the program error code out of whatever web3.js threw or a confirmation returned. */
@@ -195,6 +197,13 @@ export class Web3Adapter implements ChainAdapter {
     const found = await this.connection.getSignaturesForAddress(address, { before: query.before, until: query.until, limit: query.limit }, "confirmed");
     return found.map((s) => ({ signature: s.signature, slot: s.slot, failed: s.err !== null }));
   }
+  async transactionEvents(signature: string): Promise<{ slot: number; blockTime: number | null; events: string[] } | null> {
+    const tx = await this.connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+    if (!tx) return null;
+    const events = (tx.meta?.logMessages ?? []).filter((l) => l.startsWith("Program data: ")).map((l) => l.slice("Program data: ".length));
+    return { slot: tx.slot, blockTime: tx.blockTime ?? null, events };
+  }
+
 }
 
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
