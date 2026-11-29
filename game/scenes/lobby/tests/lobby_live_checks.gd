@@ -24,6 +24,7 @@ const SYNC_TICK := 90
 var _lobbies: Array[Node] = []
 var _hashes: Dictionary = {}           # lobby name -> state hash at SYNC_TICK
 var _clients: Array[Node] = []
+var _client_notes: Array[String] = []  # what each relay client said once the run was started
 
 
 func _init() -> void:
@@ -163,9 +164,11 @@ func _two_play() -> void:
 		c.connect("ticked", func(sim: Sim) -> void:
 			if sim.tick == SYNC_TICK and not _hashes.has(ln):
 				_hashes[ln] = sim.state_hash().hex_encode())
+		c.connect("failed", func(why: String) -> void: _client_notes.append("%s failed: %s" % [ln, why]))
+		c.connect("started", func(_sim: Sim) -> void: _client_notes.append("%s started" % ln))
 		lobby.connect("run_began", func(client: Node) -> void:
 			_clients.append(client)
-			root.add_child(client))
+			root.add_child.call_deferred(client))
 		(lobby.get("_ready_button") as Button).button_pressed = true
 	var ready := func() -> bool:
 		var ca := _client(host)
@@ -189,8 +192,8 @@ func _two_play() -> void:
 	for c in _clients:
 		var cs: Variant = c.get("sim")
 		ticks.append((cs as Sim).tick if cs is Sim else -1)
-	if _ok(got_there, "both clients reach tick %d of the same run (%d of 2; clients %d at ticks %s; host says %s / %s)" % [SYNC_TICK, _hashes.size(), _clients.size(), str(ticks),
-			_label(host, "_status_label"), _label(host, "_refusal_label")]):
+	if _ok(got_there, "both clients reach tick %d of the same run (%d of 2; clients %d at ticks %s; %s; host says %s / %s)" % [SYNC_TICK, _hashes.size(), _clients.size(), str(ticks),
+			", ".join(_client_notes), _label(host, "_status_label"), _label(host, "_refusal_label")]):
 		_ok(String(_hashes["Lobby_a"]) == String(_hashes["Lobby_b"]), "the two clients agree on the state hash at tick %d" % SYNC_TICK)
 	for c in _clients:
 		var sim: Variant = c.get("sim")
