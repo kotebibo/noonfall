@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 48          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman)
+const SIM_VERSION := 55          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel, 52 Thawing in the state, 53 Duke Veyran, 54 the Vampire essence, 55 rift threat tables by slot)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -37,6 +37,8 @@ const SPOILS_OFFSET_PX := 16     # held orbs appear this far east of their owner
 const PACK_K := 50               # pack size: base x (100 + 50 x (players - 1)) / 100 (Party Scaling)
 const PACK_RING_PX := 20         # extra pack members stand on a ring of 8 this far from the spawn point
 const SLIME_SLOW_PCT := 20       # a slime tile: -20% move speed while on it (Hazards)
+const CRACK_ID := "cracked_wall"   # the Shaft's crack: its door and its device kind
+const BACK_DOOR_ID := "back_door"   # the drift's door into the lift hall, shut by the seal
 const SHARD_K := 60              # shard row: 100 + 60 x (players - 1) percent (Party Scaling)
 const SHARD_MULT := {"variant": 150, "named": 300, "warden": 3000, "lord": 10000}   # percent of the grade value
 
@@ -54,6 +56,7 @@ var doors: Array[Dictionary] = []   # the Rimehollow's doors: {id, x, y, w, h (t
 var first_in: int = -1           # the tick the first delver stepped into the arena
 var seal_tick: int = -1          # the tick the arena sealed
 var first_fire: int = -1         # the arena brazier lit at the seal, by the seed
+var crack: Dictionary = {}       # the Shaft's cracked wall: {side, x, y, w, h (tiles), cx, cy (the cache), mimic, seen, damage}
 var pillars: Array[Dictionary] = []   # {tx, ty, standing}: 2 x 2 tiles each
 var clouds: Array[Dictionary] = []    # Blackdamp's clouds: {id, x, y, radius, until}
 var lit_until: int = 0                # Firedamp lights the whole hall until this tick
@@ -699,6 +702,7 @@ func _enter_rift() -> void:
 	first_in = -1
 	seal_tick = -1
 	first_fire = -1
+	crack = {}
 	rift = def
 	var rift_seed := Seeds.child(seed, "rift:%d:%d" % [int(opening["number"]), int(opening.get("opening", 0))])
 	_rng[Rng.STREAM_LAYOUT] = Rng.stream(rift_seed, Rng.STREAM_LAYOUT)
@@ -1153,7 +1157,7 @@ func _step_trails() -> void:
 ## A kill's experience (Levelling and Experience).
 
 const PLACE_FIELDS: Array[String] = ["grid", "layout", "arena_w", "arena_h", "monsters", "projectiles", "snares", "braziers",
-		"doors", "first_in", "seal_tick", "first_fire", "pillars", "marks", "telegraphs", "trails", "zones", "traps", "roams",
+		"doors", "first_in", "seal_tick", "first_fire", "crack", "pillars", "marks", "telegraphs", "trails", "zones", "traps", "roams",
 		"room_packs", "rift", "_floor_built", "chests"]
 const CHANNEL_TICKS := 90
 const QUAKE_TICKS := 90
@@ -1289,8 +1293,33 @@ func _build_map(players: int) -> Array:
 		open.append([int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])])
 		rooms_view.append({"id": String(r["id"]), "x": int(r["x"]) * Grid.TILE, "y": int(r["y"]) * Grid.TILE,
 				"w": int(r["w"]) * Grid.TILE, "h": int(r["h"]) * Grid.TILE})
+	# The Shaft's side tunnel (Rift - The Verdigris Shaft): one of the map's cracked walls, a layout
+	# draw mod its count (west, north, east); its tunnel, seam chamber and drift are open floor
+	# behind the wall, and the cache is a Mimic when a second draw mod 4 is 0.
+	var hidden_view: Array = []
+	var cracks: Array = map.get("cracks", [])
+	var cracked := {}
+	if not cracks.is_empty():
+		var lay := rng(Rng.STREAM_LAYOUT)
+		var side := lay.below(cracks.size())
+		cracked = cracks[side]
+		var cr: Array = cracked["crack"]
+		var cache: Dictionary = rift.get("cache", {})
+		crack = {"side": side, "x": int(cr[0]), "y": int(cr[1]), "w": int(cr[2]), "h": int(cr[3]),
+				"cx": int(cracked["chest"][0]), "cy": int(cracked["chest"][1]),
+				"mimic": lay.below(maxi(1, int(cache.get("mimic", 4)))) == 0, "seen": false, "damage": 0}
+		for o: Array in cracked["open"]:
+			open.append([int(o[0]), int(o[1]), int(o[2]), int(o[3])])
+			hidden_view.append({"x": int(o[0]) * Grid.TILE, "y": int(o[1]) * Grid.TILE, "w": int(o[2]) * Grid.TILE, "h": int(o[3]) * Grid.TILE})
 	grid = Grid.from_open(w, h, open)
-	for door: Dictionary in map["doors"]:
+	var map_doors: Array = (map["doors"] as Array).duplicate()
+	if not cracked.is_empty():
+		var cr: Array = cracked["crack"]
+		var bk: Array = cracked["back"]
+		map_doors.append({"id": CRACK_ID, "x": int(cr[0]), "y": int(cr[1]), "w": int(cr[2]), "h": int(cr[3]),
+				"opens": {"broken": int(device(CRACK_ID).get("hp", 60))}})
+		map_doors.append({"id": BACK_DOOR_ID, "x": int(bk[0]), "y": int(bk[1]), "w": int(bk[2]), "h": int(bk[3]), "opens": "always"})
+	for door: Dictionary in map_doors:
 		var d := door.duplicate()
 		d["open"] = false
 		doors.append(d)
@@ -1321,6 +1350,8 @@ func _build_map(players: int) -> Array:
 			arena_fires.append(k)
 	first_fire = arena_fires[rng(Rng.STREAM_LAYOUT).below(arena_fires.size())] if not arena_fires.is_empty() else -1
 	layout = {"rooms": rooms_view, "doors": doors, "pillars": map["pillars"]}
+	if not hidden_view.is_empty():
+		layout["hidden"] = hidden_view       # the side tunnel's floor: drawn once the wall breaks
 	var row := int(map["spawn_row"])
 	var tunnel: Dictionary = map["rooms"][0]
 	var starts: Array = []
@@ -1356,6 +1387,7 @@ func _fill_map(players: int) -> void:
 						int(pt[1]) * Grid.TILE + Grid.TILE / 2, players, "normal")
 				_next_id += 1
 				m.pack = k + 1
+				_slot_threat(m)
 				m.def = m.def.duplicate()
 				m.def["room"] = room
 				if pack.has("hide_in"):
@@ -1373,7 +1405,102 @@ func _fill_map(players: int) -> void:
 	var boss := Monster.spawn(_next_id, String(warden["kind"]), int(warden["x"]), int(warden["y"]), players, "warden")
 	_next_id += 1
 	boss.pack = 0
+	_slot_threat(boss)
 	monsters.append(boss)
+	_place_cache()
+
+
+## A rift's monsters are sized for the members who entered, but their threat table is indexed by
+## slot: it holds every slot of the party, the fallen too (the client's report of 2026-11-28).
+func _slot_threat(m: Monster) -> void:
+	if m.threat.size() < delvers.size():
+		m.threat.resize(delvers.size())
+		m.threat.fill(0)
+
+
+## The seam chamber's cache (Rift - The Verdigris Shaft): one chest, a Mimic on the seeded 1 in 4,
+## else 600 shards by the party's shard row.
+func _place_cache() -> void:
+	var cache: Dictionary = rift.get("cache", {})
+	if crack.is_empty() or cache.is_empty():
+		return
+	var px := int(crack["cx"]) * Grid.TILE + Grid.TILE / 2
+	var py := int(crack["cy"]) * Grid.TILE + Grid.TILE / 2
+	var c := Chest.new()
+	c.id = _next_id
+	_next_id += 1
+	c.x = px << 16
+	c.y = py << 16
+	c.cache = int(cache.get("shards", 600)) * (100 + SHARD_K * (delvers.size() - 1)) / 100
+	chests.append(c)
+	if bool(crack["mimic"]):
+		c.cache = 0                  # the Mimic is the cache: its own kill is the reward
+		var m := Monster.spawn(_next_id, String(cache.get("strain", "")), px, py, delvers.size(), "normal")
+		_next_id += 1
+		m.pack = Floorgen.CHEST_PACK
+		m.chest = c.id
+		c.mimic = m.id
+		monsters.append(m)
+
+
+## The cracked wall's nearest point to a 16.16 position, 16.16.
+func _crack_nearest(x: int, y: int) -> Array[int]:
+	var x0 := (int(crack["x"]) * Grid.TILE) << 16
+	var y0 := (int(crack["y"]) * Grid.TILE) << 16
+	var x1 := ((int(crack["x"]) + int(crack["w"])) * Grid.TILE << 16) - 1
+	var y1 := ((int(crack["y"]) + int(crack["h"])) * Grid.TILE << 16) - 1
+	return [clampi(x, x0, x1), clampi(y, y0, y1)]
+
+
+## Noticing the crack: a delver within 24 px + 2 px per point of Sixth sense of the wall sees it,
+## and then the whole party does (the lowest slot is named).
+func _step_crack() -> void:
+	if bool(crack["seen"]):
+		return
+	var conf := device(CRACK_ID)
+	for d in delvers:
+		if not d.alive():
+			continue
+		var r := int(conf.get("notice", 24)) + int(conf.get("per_six", 2)) * maxi(0, d.stat("SIX"))
+		var p := _crack_nearest(d.x, d.y)
+		if Geo.dist2_px(d.x, d.y, p[0], p[1]) <= r * r:
+			crack["seen"] = true
+			emit({"type": "device", "id": CRACK_ID, "kind": CRACK_ID, "state": "shut", "slot": d.slot})
+			return
+
+
+## A melee strike that reaches the cracked wall: the weapon's hit with the stat step (no critical,
+## no armour), blunt counting double; the wall breaks at 60 and its door opens.
+func _strike_crack(d: Delver, pct: int, range_px: int, arc: int, line: bool) -> void:
+	if crack.is_empty():
+		return
+	var conf := device(CRACK_ID)
+	var hp := int(conf.get("hp", 60))
+	if int(crack["damage"]) >= hp:
+		return
+	var p := _crack_nearest(d.x, d.y)
+	var hit := false
+	if line:
+		hit = Ai.in_shape(_line_probe(d), {"shape": "line", "length": range_px, "width": int(d.weapon.get("heavy_width", 12))}, p[0], p[1])
+	else:
+		hit = Geo.in_arc(d.x, d.y, d.aim, p[0], p[1], range_px, arc)
+	if not hit:
+		return
+	var weapon_type := int(d.weapon.get("type", Combat.TYPE_SLASHING))
+	var amount := int(d.weapon.get("base", 10)) * pct / 100 * (100 + d.stat("STR") + Combat.type_bonus(weapon_type, d.stats)) / 100
+	if weapon_type == Combat.TYPE_BLUNT:
+		amount = amount * int(conf.get("blunt_pct", 200)) / 100
+	crack["damage"] = mini(hp, int(crack["damage"]) + maxi(Combat.MIN_DAMAGE, amount))
+	if int(crack["damage"]) >= hp:
+		emit({"type": "device", "id": CRACK_ID, "kind": CRACK_ID, "state": "broken", "slot": d.slot})
+
+
+## True when the arena seal shuts this door (its `shuts`: one door id, or a list).
+static func _seal_shuts(seal: Dictionary, id: String) -> bool:
+	var shuts: Variant = seal.get("shuts", "")
+	if shuts is Array:
+		return (shuts as Array).has(id)
+	return String(shuts) == id
 
 
 func _set_door(index: int, open: bool) -> void:
@@ -1475,12 +1602,14 @@ func _step_rift(inputs: PackedByteArray) -> void:
 		var door := doors[k]
 		if bool(door["open"]) or typeof(door["opens"]) != TYPE_DICTIONARY:
 			continue
-		if String(door["id"]) == String(seal.get("shuts", "")) and seal_tick >= 0:
+		if _seal_shuts(seal, String(door["id"])) and seal_tick >= 0:
 			continue
 		var rule: Dictionary = door["opens"]
 		var opens := true
 		if rule.has("clear"):
 			opens = opens and _room_clear(String(rule["clear"]))
+		if rule.has("broken"):
+			opens = opens and not crack.is_empty() and int(crack["damage"]) >= int(rule["broken"])
 		if rule.has("lit"):
 			for z in braziers:
 				if z.room == String(rule["lit"]) and not z.lit():
@@ -1498,7 +1627,7 @@ func _step_rift(inputs: PackedByteArray) -> void:
 	if seal_tick < 0 and first_in >= 0 and tick >= first_in + int(seal.get("after", 90)):
 		seal_tick = tick
 		for k in doors.size():
-			if String(doors[k]["id"]) == String(seal.get("shuts", "")):
+			if _seal_shuts(seal, String(doors[k]["id"])):
 				_set_door(k, false)
 		if first_fire >= 0:
 			braziers[first_fire].light(int(conf.get("burn", 1800)))
@@ -1660,6 +1789,52 @@ func spawn_adds(m: Monster, adds: Dictionary) -> void:
 		add.state = Monster.ST_ENGAGE
 		monsters.append(add)
 		emit({"type": "add", "monster": add.id, "kind": add.kind, "by": m.id, "x": add.x, "y": add.y})
+
+
+## The Duke's Heart (Boss - Duke Veyran): it hangs over the altar with 5% of his maximum, does not
+## attack, and takes holy and blunt at 150% (the undead row).
+func raise_heart(m: Monster, mv: Dictionary) -> void:
+	if m.w_heart >= 0:
+		return
+	var origin := hall_origin(m)
+	var at: Array = mv.get("at", [224, 40])
+	var h := Monster.spawn(_next_id, String(mv.get("monster", "")), origin[0] + int(at[0]), origin[1] + int(at[1]), delvers.size(), "normal")
+	_next_id += 1
+	h.max_hp = maxi(1, m.max_hp * int(mv.get("pct", 5)) / 100)
+	h.hp = h.max_hp
+	h.def = h.def.duplicate()
+	h.def["add_of"] = m.id
+	h.pack = -m.id
+	h.never_leash = true
+	monsters.append(h)
+	m.w_heart = h.id
+	emit({"type": "add", "monster": h.id, "kind": h.kind, "by": m.id, "x": h.x, "y": h.y})
+	emit({"type": "boss_state", "monster": m.id, "state": "heart", "ticks": 0})
+
+
+## True while the monster's Heart has risen and lives.
+func heart_beats(m: Monster) -> bool:
+	if m.w_heart < 0:
+		return false
+	for o in monsters:
+		if o.id == m.w_heart:
+			return o.alive()
+	return false
+
+
+## The Feast (Boss - Duke Veyran): every living Thrall of his dies and he regains three times its
+## remaining health, at most 480 each. Killing them first returns nothing.
+func feast(m: Monster, mv: Dictionary) -> void:
+	var healed := 0
+	for o in monsters:
+		if o.alive() and o.kind == String(mv.get("monster", "")) and int(o.def.get("add_of", -1)) == m.id:
+			healed += mini(int(mv.get("cap", 480)), o.hp * int(mv.get("times", 3)))
+			o.hp = 0
+			o.state = Monster.ST_DEAD
+			free_slot_of(o)
+			emit({"type": "death", "target": o.id, "by": -1})
+	m.hp = mini(m.max_hp, m.hp + healed)
+	emit({"type": "feast", "monster": m.id, "healed": healed})
 
 
 ## Warden loot (Rift Loot Rolls): three draws from 0 to 99 in fixed order on the loot stream,
@@ -2194,6 +2369,11 @@ func state_hash() -> PackedByteArray:
 	w.i(first_in)
 	w.i(seal_tick)
 	w.i(first_fire)
+	if not crack.is_empty():
+		w.i(int(crack["side"]))
+		w.b(bool(crack["mimic"]))
+		w.b(bool(crack["seen"]))
+		w.i(int(crack["damage"]))
 	for p in pillars:
 		w.b(bool(p["standing"]))
 	w.i(marks.size())
@@ -2298,8 +2478,9 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	_step_font(d, move, low)
 	_step_torch(d, move, low)
 	d.mend_target = _heal_target(d, d.active, aim) if String(d.active.get("kind", "")) == "heal" else -1
-	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row.
-	d.neutral_ticks = d.neutral_ticks + 1 if move == 0 and low == 0 and high == 0 else 0
+	# The idle rule (Anti-bot and Anti-collusion): 900 neutral records in a row. Ticks inside a
+	# spoils window never count, and the run starts again after it (C11, amended 2026-11-29).
+	d.neutral_ticks = d.neutral_ticks + 1 if move == 0 and low == 0 and high == 0 and spoils_end == 0 else 0
 	if d.neutral_ticks >= Delver.IDLE_AFTER and not d.idle:
 		d.idle = true
 		emit({"type": "idle", "slot": d.slot})
@@ -2326,6 +2507,14 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 		d.rooted_ticks -= 1
 	if d.frenzy_ticks > 0:
 		d.frenzy_ticks -= 1
+	if d.thirst_until > 0 and tick == d.thirst_next and tick <= d.thirst_until:
+		# Red Thirst: 1 HP a pulse, +1 per full 20% of maximum missing, 5 at most, in combat too.
+		var rt := _active_of(d, "thirst_regen")
+		var missing := (d.max_hp - d.hp) * 100 / maxi(1, d.max_hp)
+		var pulse := mini(int(rt.get("most", 5)), int(rt.get("hp", 1)) + missing / maxi(1, int(rt.get("step_pct", 20))))
+		if d.alive():
+			heal(d, pulse, d, String(rt.get("id", "")))
+		d.thirst_next = tick + int(rt.get("every", 30))
 	if d.knit_ticks > 0:
 		d.knit_ticks -= 1
 		var kn := _active_of(d, "knit")
@@ -2400,16 +2589,8 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			if d.guard_lower > 0:
 				d.guard_lower -= 1
 				_walk(d, move, 100)
-			elif (pressed_low & SimInput.DODGE) != 0 and not d.winded and not d.st.stops("roll") and d.brace_ticks == 0 and tick >= d.roll_ready \
-					and d.stamina100 >= dodge_cost(d) * 100:
-				_spend(d, dodge_cost(d))
-				d.rooted_ticks = 0               # a roll lifts the feet: Rooted Stance ends
-				d.state = Delver.ST_DODGE
-				d.state_ticks = 0
-				d.roll_ticks = d.roll_length()
-				d.roll_ready = tick + Delver.DODGE_IMMUNE_UNTIL + Delver.ROLL_GAP + 1
-				d.dodge_dir = SimInput.move_units(move) if move != 0 else aim
-				emit({"type": "dodge", "slot": d.slot})
+			elif ((pressed_low & SimInput.DODGE) != 0 or d.roll_buffer >= tick) and _can_roll(d):
+				_start_roll(d, move, aim)    # a press now, or one buffered during the swing
 			elif (pressed_low & Delver.ACTIVE_KEY) != 0 and not d.st.stops("skill") and _use_active(d, move, aim):
 				pass
 			elif _bar_pressed(d, pressed_low, high) >= 0 and not d.st.stops("skill") \
@@ -2429,6 +2610,11 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			else:
 				_walk(d, move, 100)
 		Delver.ST_WINDUP:
+			# A roll cancels an attack's wind-up (Controls and Feel, Cancels).
+			if (pressed_low & SimInput.DODGE) != 0 and _can_roll(d):
+				d.heavy = false
+				_start_roll(d, move, aim)
+				return
 			d.state_ticks += 1
 			if d.state_ticks >= d.attack_windup():
 				_delver_strike(d)
@@ -2438,11 +2624,15 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 					d.state = Delver.ST_RECOVER
 					d.state_ticks = 0
 		Delver.ST_ACTIVE:
+			if (pressed_low & SimInput.DODGE) != 0:
+				d.roll_buffer = tick + Delver.BUFFER_TICKS   # kept, never cancels the strike
 			d.state_ticks += 1
 			if d.state_ticks >= d.attack_active():
 				d.state = Delver.ST_RECOVER
 				d.state_ticks = 0
 		Delver.ST_RECOVER:
+			if (pressed_low & SimInput.DODGE) != 0:
+				d.roll_buffer = tick + Delver.BUFFER_TICKS   # fires on the first free tick
 			d.state_ticks += 1
 			if d.state_ticks >= d.attack_recovery() + int(cold_stage(d).get("recovery", 0)):
 				d.state = Delver.ST_IDLE
@@ -2470,6 +2660,26 @@ func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 			if d.state_ticks >= n:
 				d.state = Delver.ST_IDLE
 				d.state_ticks = 0
+
+
+## True when a roll may start now: not exhausted, not stopped by a status or a brace, past the gap
+## after the last roll, and with the stamina for it.
+func _can_roll(d: Delver) -> bool:
+	return not d.winded and not d.st.stops("roll") and d.brace_ticks == 0 and tick >= d.roll_ready \
+			and d.stamina100 >= dodge_cost(d) * 100
+
+
+## Starts a roll toward the movement, or the aim when standing.
+func _start_roll(d: Delver, move: int, aim: int) -> void:
+	_spend(d, dodge_cost(d))
+	d.roll_buffer = -1
+	d.rooted_ticks = 0               # a roll lifts the feet: Rooted Stance ends
+	d.state = Delver.ST_DODGE
+	d.state_ticks = 0
+	d.roll_ticks = d.roll_length()
+	d.roll_ready = tick + Delver.DODGE_IMMUNE_UNTIL + Delver.ROLL_GAP + 1
+	d.dodge_dir = SimInput.move_units(move) if move != 0 else aim
+	emit({"type": "dodge", "slot": d.slot})
 
 
 ## Starts a light or heavy attack. A heavy costs 15 stamina and needs a delver who is not
@@ -2759,6 +2969,28 @@ func _cast(d: Delver, a: Dictionary, move: int, aim: int) -> bool:
 			zones.append({"id": _next_id, "x": px, "y": py, "radius": r, "until": tick + int(a.get("ticks", 90)), "status": String(a.get("status", "mired")), "slot": d.slot})
 			emit({"type": "zone", "id": _next_id, "slot": d.slot, "x": px, "y": py, "radius": r, "ticks": int(a.get("ticks", 90)), "skill": String(a.get("id", ""))})
 			_next_id += 1
+		"life_mark":
+			# Blood Mark: the enemy nearest the aim within range, for 300 ticks; the holder heals 10% of
+			# the damage dealt to it, 6 a hit at most.
+			var mark := _aimed_monster(d, aim, int(a.get("range", 160)))
+			if mark == null:
+				return false
+			d.blood_mark = mark.id
+			d.blood_until = tick + int(a.get("ticks", 300))
+			emit({"type": "status", "target": mark.id, "status": String(a.get("id", "")), "ticks": int(a.get("ticks", 300))})
+		"thirst_regen":
+			d.thirst_until = tick + int(a.get("ticks", 300))
+			d.thirst_next = tick + int(a.get("every", 30))
+		"skill_theft":
+			# Borrowed Blood: only on a Blood-Marked variant or Named that carries a borrowed skill; the
+			# catalogue has none yet, so the cast is refused (no soul spent) until one does.
+			var held: Monster = null
+			for m in monsters:
+				if m.alive() and m.id == d.blood_mark and d.blood_until > tick:
+					held = m
+			if held == null or not (held.role == "variant" or held.role == "named") or (held.def.get("borrowed", {}) as Dictionary).is_empty():
+				return false
+			return false                 # the theft itself lands with the first variant that has a borrowed skill
 		"mark_weak":
 			var best: Monster = null
 			var best_diff := 0
@@ -2900,6 +3132,7 @@ func _delver_strike(d: Delver) -> void:
 			hit = Geo.in_arc(d.x, d.y, d.aim, m.x, m.y, range_px, arc)
 		if hit:
 			_hit_monster(d, m, pct, d.heavy, true, "", true, d.opener)
+	_strike_crack(d, pct, range_px, arc, line)
 	d.opener = false
 
 
@@ -2912,14 +3145,30 @@ func _line_probe(d: Delver) -> Monster:
 	return m
 
 
+## The living monster nearest the delver's aim within range px (Stonecloak's unseen excepted), or null.
+func _aimed_monster(d: Delver, aim: int, range_px: int) -> Monster:
+	var best: Monster = null
+	var best_diff := 0
+	for m in monsters:
+		if not m.alive() or Geo.dist2_px(d.x, d.y, m.x, m.y) > range_px * range_px:
+			continue
+		if int(m.def.get("stonecloak", 0)) == 1 and not is_lit(m.x, m.y):
+			continue
+		var diff := Geo.angle_diff(aim, Geo.heading(d.x, d.y, m.x, m.y))
+		if best == null or diff < best_diff:
+			best = m
+			best_diff = diff
+	return best
+
+
 ## A delver's hit on a monster, by the steps of Damage and Armour: base x skill%, the stat step,
 ## the class passive (Rear Arc or Steady Aim), then armour. Threat gains the damage removed.
 ## `skill` marks a skill's hit (it staggers for 10 ticks); `staggers` false leaves staggering to
 ## the caller (Shield Bash has its own rule).
 func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, staggers: bool = true,
 		element: String = "", melee: bool = true, force_crit: bool = false, phys_type: int = -1) -> int:
-	if m.burrowed:
-		return 0                   # a burrowed Shale Wyrm cannot be struck
+	if m.burrowed or m.w_mist:
+		return 0                   # a burrowed Shale Wyrm, or the Duke as mist, cannot be struck
 	# Damage and Armour, a delver hits a monster: base x skill%; the stat step; the class passive;
 	# a critical (one draw from the slot's own stream for every hit, LCK / 4 percent); armour.
 	var base := int(d.weapon.get("base", 10)) * skill_pct / 100
@@ -2979,6 +3228,11 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	var removed := mini(amount, m.hp)
 	var core := m.state == Monster.ST_COLLAPSED
 	d.dealt += maxi(0, removed)
+	if d.blood_until > tick and d.blood_mark == m.id and removed > 0 and d.alive():
+		var bm := _active_of(d, "life_mark")
+		var back := mini(int(bm.get("cap", 6)), removed * int(bm.get("pct", 10)) / 100)
+		if back > 0:
+			heal(d, back, d, String(bm.get("id", "")))    # Blood Mark: 10% of the damage, 6 a hit at most
 	m.hp -= amount
 	if not core:
 		m.threat[d.slot] += removed
@@ -3100,6 +3354,9 @@ func summon(m: Monster, spec: Dictionary) -> void:
 ## A monster's health reached 0 (Family - Undead). An undead collapses into its core unless the
 ## blow was holy or it is already a core; anything else dies.
 func _monster_downed(m: Monster, slot: int, damage_type: String) -> void:
+	if heart_beats(m):
+		m.hp = 1                   # while his Heart beats the Duke cannot fall below 1 HP
+		return
 	var core := m.trait_def("undead_core")
 	if not core.is_empty() and m.state != Monster.ST_COLLAPSED and damage_type != String(core.get("skipped_by", "holy")):
 		m.state = Monster.ST_COLLAPSED
@@ -3391,6 +3648,14 @@ const WEAK_TAKEN_PCT := 110
 ## The third charge spent, the relic crumbles: it is no longer worn and its drawback lifts.
 func _reprieve(d: Delver, by_kind: String) -> void:
 	var r := d.relic_def("cheat_death")
+	if r.is_empty():
+		# Undying Heart (Vampire Essence): the lethal hit leaves 1 HP, held for 30 ticks.
+		var u: Dictionary = d.passives_of("undying")[0]
+		d.hp = 1
+		d.reprieve_spent = true
+		d.undying_until = tick + int(u.get("ticks", 30)) + 1
+		emit({"type": "reprieve", "slot": d.slot, "by": by_kind, "hp": d.hp, "charges": 0})
+		return
 	d.hp = maxi(1, d.max_hp * int(r.get("hp_pct", 10)) / 100)
 	d.reprieve_spent = true
 	for piece in d.worn:
@@ -3511,6 +3776,15 @@ func _step_chest(d: Delver, move: int, low: int) -> void:
 ## patterns, both drawn.
 func _spill_chest(c: Chest, x: int, y: int, opener: Delver) -> void:
 	c.opened = true
+	if c.cache >= 0:
+		# A rift's cache (the Shaft's seam chest): its shards only; a Mimic's cache holds nothing.
+		emit({"type": "chest", "id": c.id, "x": c.x >> 16, "y": c.y >> 16, "mimic": c.mimic >= 0})
+		if c.cache > 0:
+			var grade := int((rift.get("cache", {}) as Dictionary).get("grade", 9))
+			shards.append(Shard.drop(_next_id, grade, c.cache, x, y, rift_now))
+			emit({"type": "shard", "id": _next_id, "grade": grade, "value": c.cache, "x": x >> 16, "y": y >> 16})
+			_next_id += 1
+		return
 	var f := Content.floor_by_number(floor)
 	var spec: Dictionary = f.get("chest", {})
 	var zone_def: Dictionary = (f.get("zones", {}) as Dictionary).get(Floorgen.ZONES[c.zone], {})
@@ -4133,7 +4407,18 @@ func _step_font(d: Delver, move: int, low: int) -> void:
 	d.font_ticks = 0
 	d.fonts_drunk |= 1 << k
 	d.forsworn = maxi(0, d.forsworn - int(conf.get("remove", 5)))
-	emit({"type": "device", "kind": "font", "index": k, "slot": d.slot, "stacks": d.forsworn})
+	emit({"type": "device", "id": _device_id("font", k), "kind": "font", "state": "used", "slot": d.slot, "index": k, "stacks": d.forsworn})
+
+
+## The map id of the k-th device of a kind, in map order ("" when there is none).
+func _device_id(kind: String, k: int) -> String:
+	var n := 0
+	for dv: Dictionary in (rift.get("map", {}) as Dictionary).get("devices", []):
+		if String(dv.get("kind", "")) == kind:
+			if n == k:
+				return String(dv.get("id", ""))
+			n += 1
+	return ""
 
 
 ## The index of an undrunk font within reach, or -1. Fonts are the map's devices of kind font, in order.
@@ -4258,6 +4543,8 @@ func rift_clock() -> int:
 
 ## The Iron Barrow (Rift - The Iron Barrow): the lodestone pull, the basin and the drop-hammer.
 func _step_barrow(inputs: PackedByteArray) -> void:
+	if not crack.is_empty():
+		_step_crack()
 	var pull: Dictionary = Content.table("fields").get("lodestone_pull", {}) if (rift.get("fields", []) as Array).has("lodestone_pull") else {}
 	if not pull.is_empty():
 		_step_pull(pull)
@@ -4354,6 +4641,7 @@ func _step_basin(dv: Dictionary, inputs: PackedByteArray) -> void:
 		if d.basin_ticks < int(conf.get("channel", 45)):
 			continue
 		d.basin_ticks = 0
+		emit({"type": "device", "id": String(dv.get("id", "")), "kind": "basin", "state": "used", "slot": d.slot})
 		var rite := String(conf.get("rite", ""))
 		var why := _rite_refused(d, rite)
 		if not why.is_empty():
@@ -4371,8 +4659,13 @@ func _step_anvil(dv: Dictionary) -> void:
 	var conf := device("anvil")
 	var every := int(conf.get("every", 300))
 	var clock := rift_clock()
+	var warning := int(conf.get("warning", 36))
+	if clock > 0 and (clock + warning) % every == 0:
+		# P10: the drop-hammer's warning, `open` (raised) with its ticks, then its strike, `used`.
+		emit({"type": "device", "id": String(dv.get("id", "")), "kind": "anvil", "state": "open", "slot": -1, "ticks": warning})
 	if clock == 0 or clock % every != 0:
 		return
+	emit({"type": "device", "id": String(dv.get("id", "")), "kind": "anvil", "state": "used", "slot": -1})
 	var at := _device_xy(dv)
 	for d in delvers:
 		if not d.alive() or Geo.dist2_px(d.x, d.y, at[0], at[1]) > (Grid.TILE / 2) * (Grid.TILE / 2):
@@ -4421,6 +4714,11 @@ func devices_view() -> Array[Dictionary]:
 	for dv: Dictionary in (rift.get("map", {}) as Dictionary).get("devices", []):
 		out.append({"id": String(dv.get("id", "")), "kind": String(dv.get("kind", "")), "x": int(dv["x"]) * Grid.TILE + Grid.TILE / 2,
 				"y": int(dv["y"]) * Grid.TILE + Grid.TILE / 2, "state": ""})
+	if not crack.is_empty() and bool(crack["seen"]):
+		# The cracked wall shows once noticed: shut, then broken.
+		out.append({"id": CRACK_ID, "kind": CRACK_ID, "x": int(crack["x"]) * Grid.TILE + int(crack["w"]) * Grid.TILE / 2,
+				"y": int(crack["y"]) * Grid.TILE + int(crack["h"]) * Grid.TILE / 2,
+				"state": "broken" if int(crack["damage"]) >= int(device(CRACK_ID).get("hp", 60)) else "shut"})
 	return out
 
 
@@ -4857,6 +5155,8 @@ func _drop_orb(m: Monster, owner: int) -> void:
 	if colours.is_empty():
 		return
 	var colour := String(colours[0] if colours.size() == 1 else colours[rng(Rng.STREAM_LOOT).below(colours.size())])
+	if _is_boss(m) and Content.has_warden_form(essence):
+		colour = "rainbow"           # a warden of an ordinary kind drops its essence's warden form
 	var o := Orb.drop(_next_id, essence, colour, owner, m.x, m.y)
 	o.place = rift_now
 	_next_id += 1
@@ -4908,17 +5208,16 @@ func free_slot(d: Delver) -> int:
 ## The checks of Essence Rules, in order: a free slot, a race the essence allows, and no skill
 ## the orb would grant already held.
 func _can_absorb(d: Delver, o: Orb) -> bool:
-	if free_slot(d) < 0:
-		return false
 	var def := Content.essence(o.essence)
 	var races: Array = def.get("races", [])
 	if not races.is_empty() and not races.has(d.race_id):
 		return false
+	if _upgrade_slot(d, o) >= 0:
+		return true                  # the one exception to No Duplicates: no free slot needed
+	if free_slot(d) < 0:
+		return false
 	var held := {}
-	for e: Dictionary in d.sheet.get("essences", []):
-		for skill in _skills(String(e["id"]), String(e["colour"])):
-			held[skill] = true
-	for e in d.absorbed:
+	for e in d.held_essences():
 		for skill in _skills(String(e["id"]), String(e["colour"])):
 			held[skill] = true
 	for skill in _skills(o.essence, o.colour):
@@ -4946,12 +5245,40 @@ static func _skill_id(skill: Dictionary) -> String:
 
 
 func _absorb(d: Delver, o: Orb) -> void:
-	var index := free_slot(d)
 	var grade := int(Content.essence(o.essence).get("grade", 9))
+	var up := _upgrade_slot(d, o)
+	if up >= 0:
+		# Upgrading (Warden and Floor-Lord Essences): the rainbow orb replaces the slot's normal
+		# version in place, its line and every active; this run's own entry changes colour, a
+		# sheet slot gains an entry naming it (C11 M4).
+		var done := false
+		for e in d.absorbed:
+			if int(e["slot"]) == up:
+				e["colour"] = o.colour
+				e["grade"] = grade
+				done = true
+		if not done:
+			d.absorbed.append({"slot": up, "id": o.essence, "colour": o.colour, "grade": grade})
+		d.lines_due = true
+		o.alive = false
+		emit({"type": "upgrade", "slot": d.slot, "essence": o.essence, "index": up})
+		return
+	var index := free_slot(d)
 	d.absorbed.append({"slot": index, "id": o.essence, "colour": o.colour, "grade": grade})
 	d.lines_due = true
 	o.alive = false
 	emit({"type": "absorb", "slot": d.slot, "essence": o.essence, "colour": o.colour, "index": index})
+
+
+## The slot a rainbow orb would upgrade: one holding the normal version of the same essence (its
+## warden form exists), else -1.
+func _upgrade_slot(d: Delver, o: Orb) -> int:
+	if o.colour != "rainbow" or not Content.has_warden_form(o.essence):
+		return -1
+	for e in d.held_essences():
+		if String(e["id"]) == o.essence and String(e["colour"]) != "rainbow":
+			return int(e["slot"])
+	return -1
 
 
 ## The spoils window opens: every held orb and item appears beside its owner (orbs to the east,
@@ -5342,6 +5669,8 @@ func _lose_hp(d: Delver, amount: int, by_id: int, by_kind: String, fixed: bool, 
 		hit["fixed"] = true
 	hit.merge(extra)
 	emit(hit)
+	if d.hp <= 0 and tick < d.undying_until:
+		d.hp = 1                         # Undying Heart's 30 ticks: no fall below 1 HP
 	if d.hp > 0:
 		return
 	if not fixed and d.reprieve_ready():

@@ -1,0 +1,926 @@
+{
+ "fx/m4_anvil": {
+  "fps": 14,
+  "frame": [
+   82,
+   82
+  ],
+  "frames": 9,
+  "loop": false,
+  "pivot": [
+   41,
+   41
+  ],
+  "radius_px": 32,
+  "rows": 1
+ },
+ "fx/m4_anvil_rite": {
+  "fps": 14,
+  "frame": [
+   60,
+   60
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   30,
+   30
+  ],
+  "rows": 1
+ },
+ "fx/m4_beast_call": {
+  "fps": 12,
+  "frame": [
+   32,
+   44
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   16,
+   31
+  ],
+  "rows": 1
+ },
+ "fx/m4_beast_death": {
+  "fps": 18,
+  "frame": [
+   20,
+   20
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   10,
+   10
+  ],
+  "rows": 1
+ },
+ "fx/m4_beast_empower": {
+  "fps": 15,
+  "frame": [
+   42,
+   42
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   21,
+   21
+  ],
+  "radius_px": 18,
+  "rows": 1
+ },
+ "fx/m4_beast_sense": {
+  "fps": 18,
+  "frame": [
+   20,
+   20
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   10,
+   10
+  ],
+  "rows": 1
+ },
+ "fx/m4_break": {
+  "fps": 14,
+  "frame": [
+   112,
+   112
+  ],
+  "frames": 9,
+  "loop": false,
+  "pivot": [
+   56,
+   56
+  ],
+  "rows": 1
+ },
+ "fx/m4_cloud": {
+  "fps": 8,
+  "frame": [
+   70,
+   70
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   35,
+   35
+  ],
+  "radius_px": 32,
+  "rows": 1
+ },
+ "fx/m4_cloud_land": {
+  "fps": 15,
+  "frame": [
+   46,
+   46
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   23,
+   23
+  ],
+  "radius_px": 20,
+  "rows": 1
+ },
+ "fx/m4_curse_stage": {
+  "fps": 14,
+  "frame": [
+   40,
+   48
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   20,
+   47
+  ],
+  "rows": 1
+ },
+ "fx/m4_deep_nose": {
+  "fps": 18,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   12
+  ],
+  "rows": 1
+ },
+ "fx/m4_dread_howl": {
+  "fps": 15,
+  "frame": [
+   134,
+   134
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   67,
+   67
+  ],
+  "radius_px": 64,
+  "rows": 1
+ },
+ "fx/m4_dread_howl_cast": {
+  "fps": 18,
+  "frame": [
+   28,
+   28
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   14,
+   14
+  ],
+  "rows": 1
+ },
+ "fx/m4_dread_presence": {
+  "fps": 8,
+  "frame": [
+   134,
+   134
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   67,
+   67
+  ],
+  "radius_px": 64,
+  "rows": 1
+ },
+ "fx/m4_drum": {
+  "fps": 15,
+  "frame": [
+   54,
+   54
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   27,
+   27
+  ],
+  "radius_px": 24,
+  "rows": 1
+ },
+ "fx/m4_drum_broken": {
+  "fps": 15,
+  "frame": [
+   42,
+   42
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   21,
+   21
+  ],
+  "radius_px": 18,
+  "rows": 1
+ },
+ "fx/m4_ferrun_exposed": {
+  "fps": 10,
+  "frame": [
+   108,
+   128
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   54,
+   122
+  ],
+  "rows": 1
+ },
+ "fx/m4_ferrun_hallowed": {
+  "fps": 8,
+  "frame": [
+   108,
+   128
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   54,
+   122
+  ],
+  "rows": 1
+ },
+ "fx/m4_firedamp": {
+  "fps": 15,
+  "frame": [
+   94,
+   94
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   47,
+   47
+  ],
+  "radius_px": 44,
+  "rows": 1
+ },
+ "fx/m4_firedamp_ring": {
+  "fps": 15,
+  "frame": [
+   94,
+   94
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   47,
+   47
+  ],
+  "radius_px": 44,
+  "rows": 1
+ },
+ "fx/m4_font": {
+  "fps": 10,
+  "frame": [
+   44,
+   52
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   22,
+   47
+  ],
+  "rows": 1
+ },
+ "fx/m4_forsworn_bound": {
+  "fps": 6,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 8,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/m4_forsworn_forsworn": {
+  "fps": 6,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 8,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/m4_forsworn_marked": {
+  "fps": 6,
+  "frame": [
+   32,
+   40
+  ],
+  "frames": 8,
+  "loop": true,
+  "pivot": [
+   16,
+   39
+  ],
+  "rows": 1
+ },
+ "fx/m4_health_rewind": {
+  "fps": 12,
+  "frame": [
+   44,
+   50
+  ],
+  "frames": 9,
+  "loop": false,
+  "pivot": [
+   22,
+   46
+  ],
+  "rows": 1
+ },
+ "fx/m4_hum": {
+  "fps": 8,
+  "frame": [
+   60,
+   60
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   30,
+   30
+  ],
+  "radius_px": 26,
+  "rows": 1
+ },
+ "fx/m4_hum_slide": {
+  "faces": "right",
+  "fps": 15,
+  "frame": [
+   62,
+   16
+  ],
+  "frames": 7,
+  "loop": false,
+  "pivot": [
+   57,
+   13
+  ],
+  "rows": 1
+ },
+ "fx/m4_inhale": {
+  "fps": 15,
+  "frame": [
+   126,
+   126
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   63,
+   63
+  ],
+  "radius_px": 60,
+  "rows": 1
+ },
+ "fx/m4_keyed": {
+  "fps": 15,
+  "frame": [
+   62,
+   62
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   31,
+   31
+  ],
+  "radius_px": 28,
+  "rows": 1
+ },
+ "fx/m4_keyed_cast": {
+  "fps": 18,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   12
+  ],
+  "rows": 1
+ },
+ "fx/m4_lamp_filled": {
+  "fps": 14,
+  "frame": [
+   18,
+   18
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   9,
+   9
+  ],
+  "rows": 1
+ },
+ "fx/m4_lamp_lit": {
+  "fps": 18,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/m4_lamp_out": {
+  "fps": 18,
+  "frame": [
+   16,
+   16
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   8,
+   8
+  ],
+  "rows": 1
+ },
+ "fx/m4_lamp_shutter": {
+  "fps": 18,
+  "frame": [
+   14,
+   14
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   7,
+   7
+  ],
+  "rows": 1
+ },
+ "fx/m4_lantern_heart": {
+  "fps": 8,
+  "frame": [
+   54,
+   54
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   27,
+   27
+  ],
+  "radius_px": 24,
+  "rows": 1
+ },
+ "fx/m4_lasting_mark": {
+  "fps": 12,
+  "frame": [
+   40,
+   48
+  ],
+  "frames": 9,
+  "loop": false,
+  "pivot": [
+   20,
+   47
+  ],
+  "rows": 1
+ },
+ "fx/m4_long_ears": {
+  "fps": 15,
+  "frame": [
+   86,
+   86
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "radius_px": 40,
+  "rows": 1
+ },
+ "fx/m4_lord_leave": {
+  "fps": 12,
+  "frame": [
+   60,
+   72
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   30,
+   49
+  ],
+  "rows": 1
+ },
+ "fx/m4_lord_rise": {
+  "fps": 15,
+  "frame": [
+   118,
+   118
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   59,
+   59
+  ],
+  "radius_px": 56,
+  "rows": 1
+ },
+ "fx/m4_monster_sealed": {
+  "fps": 14,
+  "frame": [
+   52,
+   52
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   26,
+   44
+  ],
+  "rows": 1
+ },
+ "fx/m4_monster_sealed_hold": {
+  "fps": 6,
+  "frame": [
+   52,
+   52
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   26,
+   44
+  ],
+  "rows": 1
+ },
+ "fx/m4_night_eyes": {
+  "fps": 6,
+  "frame": [
+   20,
+   22
+  ],
+  "frames": 4,
+  "glyph": "eye",
+  "loop": true,
+  "pivot": [
+   10,
+   11
+  ],
+  "rows": 1
+ },
+ "fx/m4_night_eyes_cast": {
+  "fps": 18,
+  "frame": [
+   24,
+   24
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   12,
+   12
+  ],
+  "rows": 1
+ },
+ "fx/m4_quicksilver_draught": {
+  "fps": 12,
+  "frame": [
+   40,
+   60
+  ],
+  "frames": 12,
+  "loop": false,
+  "pivot": [
+   20,
+   59
+  ],
+  "rows": 1
+ },
+ "fx/m4_raw_mark": {
+  "fps": 14,
+  "frame": [
+   22,
+   22
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   11,
+   11
+  ],
+  "rows": 1
+ },
+ "fx/m4_raw_mark_glow": {
+  "fps": 9,
+  "frame": [
+   32,
+   38
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   25
+  ],
+  "rows": 1
+ },
+ "fx/m4_reeling": {
+  "fps": 10,
+  "frame": [
+   84,
+   124
+  ],
+  "frames": 8,
+  "loop": true,
+  "pivot": [
+   42,
+   123
+  ],
+  "rows": 1
+ },
+ "fx/m4_rimeblood": {
+  "fps": 12,
+  "frame": [
+   124,
+   124
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   62,
+   62
+  ],
+  "rows": 1
+ },
+ "fx/m4_rite_refused": {
+  "fps": 12,
+  "frame": [
+   26,
+   26
+  ],
+  "frames": 5,
+  "loop": false,
+  "pivot": [
+   13,
+   13
+  ],
+  "rows": 1
+ },
+ "fx/m4_smother": {
+  "fps": 12,
+  "frame": [
+   44,
+   52
+  ],
+  "frames": 9,
+  "loop": false,
+  "pivot": [
+   22,
+   51
+  ],
+  "rows": 1
+ },
+ "fx/m4_stele": {
+  "fps": 12,
+  "frame": [
+   36,
+   48
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   18,
+   34
+  ],
+  "rows": 1
+ },
+ "fx/m4_stele_refused": {
+  "fps": 18,
+  "frame": [
+   20,
+   20
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   10,
+   10
+  ],
+  "rows": 1
+ },
+ "fx/m4_toll": {
+  "fps": 15,
+  "frame": [
+   126,
+   126
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   63,
+   63
+  ],
+  "radius_px": 60,
+  "rows": 1
+ },
+ "fx/m4_toll_crack": {
+  "fps": 15,
+  "frame": [
+   66,
+   66
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   33,
+   33
+  ],
+  "radius_px": 30,
+  "rows": 1
+ },
+ "fx/m4_trail": {
+  "fps": 6,
+  "frame": [
+   18,
+   20
+  ],
+  "frames": 4,
+  "glyph": "up",
+  "loop": true,
+  "pivot": [
+   9,
+   10
+  ],
+  "rows": 1
+ },
+ "fx/m4_undying_heart": {
+  "fps": 15,
+  "frame": [
+   38,
+   38
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   19,
+   19
+  ],
+  "radius_px": 16,
+  "rows": 1
+ },
+ "fx/m4_undying_heart_cast": {
+  "fps": 18,
+  "frame": [
+   28,
+   28
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   14,
+   14
+  ],
+  "rows": 1
+ },
+ "fx/m4_upgrade": {
+  "fps": 15,
+  "frame": [
+   50,
+   50
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   25,
+   25
+  ],
+  "radius_px": 22,
+  "rows": 1
+ },
+ "fx/m4_word_burn": {
+  "faces": "right",
+  "fps": 16,
+  "frame": [
+   98,
+   20
+  ],
+  "frames": 5,
+  "length_px": 96,
+  "loop": false,
+  "pivot": [
+   1,
+   10
+  ],
+  "rows": 1
+ },
+ "fx/m4_word_burn_cast": {
+  "fps": 18,
+  "frame": [
+   20,
+   20
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   10,
+   10
+  ],
+  "rows": 1
+ },
+ "fx/m4_word_fall": {
+  "fps": 15,
+  "frame": [
+   102,
+   102
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   51,
+   51
+  ],
+  "radius_px": 48,
+  "rows": 1
+ },
+ "fx/m4_word_mend": {
+  "fps": 14,
+  "frame": [
+   22,
+   22
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   11,
+   11
+  ],
+  "rows": 1
+ },
+ "fx/m4_word_stay": {
+  "fps": 8,
+  "frame": [
+   30,
+   30
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   15,
+   15
+  ],
+  "radius_px": 12,
+  "rows": 1
+ },
+ "fx/m4_word_stay_chain": {
+  "fps": 6,
+  "frame": [
+   22,
+   24
+  ],
+  "frames": 4,
+  "glyph": "chain",
+  "loop": true,
+  "pivot": [
+   11,
+   12
+  ],
+  "rows": 1
+ }
+}

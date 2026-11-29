@@ -87,14 +87,17 @@ test("roll, reveal, class and train over HTTP: each view matches the account", a
   const owner = funded(w.fake);
   const wallet = owner.publicKey.toBase58();
   await withServer(async (call) => {
-    assert.deepEqual((await call("GET", `/api/wallets/${wallet}`)).body, { wallet, living: null, characters: [], deaths: 0 });
+    const empty = (await call("GET", `/api/wallets/${wallet}`)).body as Record<string, unknown>;
+    assert.deepEqual({ wallet: empty.wallet, living: empty.living, characters: empty.characters, deaths: empty.deaths }, { wallet, living: null, characters: [], deaths: 0 });
+    assert.deepEqual([empty.items, empty.owed, (empty.purse as { lamports: string; mints: number }).lamports, (empty.purse as { mints: number }).mints], [[], [], "0", 0], "C5 M3: items, owed and the purse");
 
     const roll = await call("POST", "/api/characters/roll", { wallet });
     assert.equal(roll.status, 200);
     assert.equal(roll.body.asset, assetAddress(w.fake.programId, owner.publicKey, 0).toBase58());
     await signAndSend(w.fake, roll.body.transaction, owner);
     const asset: string = roll.body.asset;
-    assert.deepEqual((await call("GET", `/api/wallets/${wallet}`)).body, { wallet, living: asset, characters: [asset], deaths: 0 });
+    const living = (await call("GET", `/api/wallets/${wallet}`)).body as Record<string, unknown>;
+    assert.deepEqual({ wallet: living.wallet, living: living.living, characters: living.characters, deaths: living.deaths }, { wallet, living: asset, characters: [asset], deaths: 0 });
     assert.equal((await call("POST", "/api/characters/roll", { wallet })).status, 409, "one living character per wallet");
 
     let view = (await call("GET", `/api/characters/${asset}`)).body;
@@ -554,4 +557,40 @@ test("the routes the sweep and the view read are where the program puts them", a
   assert.equal(raw[440], 2, "version at 440");
   assert.equal(raw[CHARACTER_STATE_OFFSET], 0);
   assert.ok(await w.fake.getAccount(walletRecordAddress(w.fake.programId, owner.publicKey)));
+});
+
+test("T-176 on the fake: 100 descents of one Bell in parties of five, with outages, each recorded exactly once", async () => {
+  const w = world();
+  const runs: { id: string; owners: Awaited<ReturnType<typeof party>>["owners"]; assets: string[] }[] = [];
+  for (let n = 0; n < 20; n++) {
+    const { owners, assets } = await party(w, 5);
+    const id = runId(500 + n);
+    await beginDescent({ runId: id, rift: 2, characters: assets });
+    runs.push({ id, owners, assets });
+  }
+  let outages = 0;
+  for (const [n, r] of runs.entries()) {
+    const delvers = r.assets.map((asset, slot) => ({ slot, asset, xpGained: 3, xp: 3, level: 2, firstKills: ["goblin"], essences: [], alive: true, death: null }));
+    if (n % 3 === 0) {
+      w.fake.failNext = new Error("the cluster dropped the transaction");
+      await assert.rejects(onRunVerified(verified(r.id, r.assets, r.owners, delvers)));
+      outages += 1;
+    }
+    await onRunVerified(verified(r.id, r.assets, r.owners, delvers));
+    await onRunVerified(verified(r.id, r.assets, r.owners, delvers));   // a duplicate delivery changes nothing
+  }
+  const records = new Map<string, number>();
+  for (const h of w.fake.history) {
+    if (!h.instructions.includes("record_descent")) continue;
+    for (const a of h.accounts ?? []) records.set(a, (records.get(a) ?? 0) + 1);
+  }
+  for (const r of runs) {
+    for (const asset of r.assets) {
+      const view = await w.svc.view(asset);
+      assert.deepEqual([view.level, view.state], [2, "alive"], asset);
+    }
+  }
+  const characterAccounts = runs.flatMap((r) => r.assets).map((a) => characterAddress(w.fake.programId, new PublicKey(a)).toBase58());
+  assert.ok(characterAccounts.every((c) => records.get(c) === 1), "every character's record was written once, outages and duplicates notwithstanding");
+  assert.equal(outages, 7);
 });

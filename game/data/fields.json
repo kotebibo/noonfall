@@ -102,7 +102,7 @@
     "dark_px": 16
   },
   "forsworn": {
-    "number": 2,
+    "number": 5,
     "name": "The Forsworn Curse",
     "counter": "forsworn",
     "max": 15,
@@ -133,7 +133,7 @@
     "mark": "forsworn"
   },
   "lodestone_pull": {
-    "number": 3,
+    "number": 6,
     "name": "The Lodestone Pull",
     "every": 450,
     "hum": 30,
@@ -145,7 +145,7 @@
     "type": "blunt"
   },
   "dark": {
-    "number": 4,
+    "number": 7,
     "name": "The Dark",
     "lamp_px": 96,
     "unlit_px": 32,

@@ -415,6 +415,14 @@
   "loop": false,
   "seconds": 0.39
  },
+ "sfx/anvil_hammer.ogg": {
+  "desc": "The drop-hammer lands on the anvil: a massive clang, the chain running out",
+  "event": "the drop-hammer lands on the anvil (the anvil rite)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.1
+ },
  "sfx/arrow_hit.wav": {
   "desc": "arrow_hit (Movement and combat)",
   "event": "arrow hits (flesh, wood or ground)",
@@ -439,6 +447,62 @@
   "loop": false,
   "seconds": 3.64
  },
+ "sfx/basin_drink.ogg": {
+  "desc": "The Quicksilver Draught: a metallic gulp, a searing shimmer, a ring",
+  "event": "a delver drinks the Quicksilver Draught at the basin",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.79
+ },
+ "sfx/beast_call_ember_lynx.ogg": {
+  "desc": "Beastfolk pact beast: the Ember Lynx's yowl-growl",
+  "event": "a Beastfolk calls its pact beast, an Ember Lynx",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.75
+ },
+ "sfx/beast_call_slate_wolf.ogg": {
+  "desc": "Beastfolk pact beast: the Slate Wolf's howl",
+  "event": "a Beastfolk calls its pact beast, a Slate Wolf",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.32
+ },
+ "sfx/beast_call_snow_hare.ogg": {
+  "desc": "Beastfolk pact beast: the Snow Hare's squeal and foot thump",
+  "event": "a Beastfolk calls its pact beast, a Snow Hare",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.73
+ },
+ "sfx/beast_call_tar_bear.ogg": {
+  "desc": "Beastfolk pact beast: the Tar Bear's deep roar",
+  "event": "a Beastfolk calls its pact beast, a Tar Bear",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.93
+ },
+ "sfx/beast_empower.ogg": {
+  "desc": "The pact beast merges into its owner: a roar and a rushing whoosh",
+  "event": "a Beastfolk's pact beast merges into its owner",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.79
+ },
+ "sfx/beast_sense.ogg": {
+  "desc": "A beast sense: a sharp sniff and an ear-flick shimmer",
+  "event": "a Beastfolk's beast sense picks something up",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.77
+ },
  "sfx/bell_toll.ogg": {
   "desc": "One bronze toll of the floor clock",
   "event": "each second of the last 300 ticks before a floor closes (the floor clock)",
@@ -446,6 +510,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 2.63
+ },
+ "sfx/blackdamp_cloud.ogg": {
+  "desc": "Blackdamp: a heavy gas cloud lands with a dull thump and a low spreading hiss",
+  "event": "the cloud event: a blackdamp cloud lands",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.97
  },
  "sfx/blank_idol_alert.ogg": {
   "desc": "blank_idol_alert (Blank Idol)",
@@ -478,6 +550,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 0.46
+ },
+ "sfx/blood_mark.ogg": {
+  "desc": "Essence active Blood Mark: a wet sigil sting",
+  "event": "essence active: blood_mark",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.03
  },
  "sfx/boiler_crawler_alert.ogg": {
   "desc": "boiler_crawler_alert (Boiler Crawler)",
@@ -542,6 +622,38 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 0.9
+ },
+ "sfx/bone_ward.ogg": {
+  "desc": "Essence active Bone Ward: bones clattering into a shield",
+  "event": "essence active: bone_ward",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.33
+ },
+ "sfx/borrowed_blood.ogg": {
+  "desc": "Essence active Borrowed Blood: a reversed hiss and a pull",
+  "event": "essence active: borrowed_blood",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.34
+ },
+ "sfx/boss_exposed.ogg": {
+  "desc": "Ferrun's rivets blow open: metallic pops and a steam hiss",
+  "event": "the boss_state event, state exposed: Ferrun's rivets blow open",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.43
+ },
+ "sfx/boss_hallowed.ogg": {
+  "desc": "The boss hallowed: a holy shimmer settling like a ward",
+  "event": "the boss_state event, state hallowed",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.35
  },
  "sfx/bow_draw.wav": {
   "desc": "bow_draw (Movement and combat)",
@@ -735,6 +847,14 @@
   "loop": false,
   "seconds": 2.88
  },
+ "sfx/clan_sense.ogg": {
+  "desc": "A clan sense opens: a soft rising shimmer with a breath",
+  "event": "a Beastfolk's clan sense opens",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.79
+ },
  "sfx/class_confirm.wav": {
   "desc": "class_confirm (UI)",
   "event": "a class is chosen (Vanguard, Striker or Ranger)",
@@ -814,6 +934,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 2.15
+ },
+ "sfx/curse_stage.ogg": {
+  "desc": "The Forsworn Curse deepens: a chain rattle and a low minor bell cluster",
+  "event": "the curse_stage event: the Forsworn Curse reaches its next stage",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.07
  },
  "sfx/dawnkeeper_death.ogg": {
   "desc": "dawnkeeper_death (The Dawnkeeper)",
@@ -1079,6 +1207,14 @@
   "loop": false,
   "seconds": 3.65
  },
+ "sfx/firedamp.ogg": {
+  "desc": "Firedamp: gas igniting, a whoomp, a roar of flame and a rumble",
+  "event": "the firedamp event: the gas ignites",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.93
+ },
  "sfx/first_kill.wav": {
   "desc": "first_kill (Character moments)",
   "event": "the first kill of a monster type (XP milestone)",
@@ -1087,6 +1223,14 @@
   "loop": false,
   "seconds": 1.89
  },
+ "sfx/flesh_burst.ogg": {
+  "desc": "Essence active Flesh Burst: a wet bursting blast",
+  "event": "essence active: flesh_burst",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.44
+ },
  "sfx/focus_bolt.ogg": {
   "desc": "Caster focus bolt: a bright rising zap",
   "event": "Caster focus bolt is loosed",
@@ -1094,6 +1238,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 0.86
+ },
+ "sfx/font_drink.ogg": {
+  "desc": "A sip at a holy font: water, a soft chime, a dissonance resolving",
+  "event": "the device event, kind font: a delver drinks at a holy font (the 30-tick sip) and the Forsworn Curse lifts",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.91
  },
  "sfx/footstep_snow_1.wav": {
   "desc": "footstep_snow_1 (Movement and combat)",
@@ -1198,6 +1350,22 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 3.11
+ },
+ "sfx/frenzy.ogg": {
+  "desc": "Essence active Frenzy: a raging roar over a racing heartbeat",
+  "event": "essence active: frenzy",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.77
+ },
+ "sfx/frost_fangs.ogg": {
+  "desc": "Essence active Frost Fangs: an icy snapping bite",
+  "event": "essence active: frost_fangs",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
  },
  "sfx/frost_slam.wav": {
   "desc": "frost_slam (Essence actives)",
@@ -1575,6 +1743,14 @@
   "loop": false,
   "seconds": 1.07
  },
+ "sfx/health_rewind.ogg": {
+  "desc": "Hollow Mail rewinds its health: armour clatter played backwards",
+  "event": "the health_rewind event: a Hollow Mail under a third of its health rewinds once",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.4
+ },
  "sfx/hit_armour.wav": {
   "desc": "hit_armour (Movement and combat)",
   "event": "a blow lands on armour (steel clang)",
@@ -1831,6 +2007,46 @@
   "loop": false,
   "seconds": 2.22
  },
+ "sfx/knit_flesh.ogg": {
+  "desc": "Essence active Knit Flesh: wet, warm knitting",
+  "event": "essence active: knit_flesh",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.7
+ },
+ "sfx/lamp_fill.ogg": {
+  "desc": "The lamp filled: oil glugging from a keg",
+  "event": "the lamp event, what filled (oil from a keg)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.16
+ },
+ "sfx/lamp_lit.ogg": {
+  "desc": "The lamp lit: flint on steel and a wick catching",
+  "event": "the lamp event, what lit",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.04
+ },
+ "sfx/lamp_out.ogg": {
+  "desc": "The lamp out: a gutter and a puff",
+  "event": "the lamp event, what out (the oil is gone or the lamp is put out)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.91
+ },
+ "sfx/lamp_shutter.ogg": {
+  "desc": "The lamp shutter: tin sliding and a click",
+  "event": "the lamp event, what open or shut",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.39
+ },
  "sfx/last_vigil_death.ogg": {
   "desc": "last_vigil_death (The Last Vigil)",
   "event": "The Last Vigil dies (the rift or raid is won)",
@@ -1886,6 +2102,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 1.31
+ },
+ "sfx/lasting_mark.ogg": {
+  "desc": "The Forsworn Mark: a hissing brand and a low dissonant toll",
+  "event": "the lasting_mark event: the Forsworn Mark brands the delver for life",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.28
  },
  "sfx/leagueswallow_boarding_coil.ogg": {
   "desc": "leagueswallow_boarding_coil (Leagueswallow)",
@@ -1951,6 +2175,14 @@
   "loop": false,
   "seconds": 4.28
  },
+ "sfx/leech_strike.ogg": {
+  "desc": "Essence active Leech Strike: a draining slurp swell",
+  "event": "essence active: leech_strike",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.44
+ },
  "sfx/level_up.wav": {
   "desc": "level_up (Character moments)",
   "event": "level up",
@@ -1998,6 +2230,62 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 2.64
+ },
+ "sfx/lodestone_hum.ogg": {
+  "desc": "The lodestone: a magnetic hum rising, a grinding slide and a thunk",
+  "event": "the hum event: the lodestone hums for 1 s, then drags the delvers (about 1.2 s in all)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.61
+ },
+ "sfx/lord_leave.ogg": {
+  "desc": "A lord sinks away: a falling rumble and a fading rush",
+  "event": "the lord_leave event (leashed, or at noonfall)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.72
+ },
+ "sfx/lord_reeling.ogg": {
+  "desc": "The lord reels: a heavy armoured rattle and a dazed ringing",
+  "event": "the reeling event",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.77
+ },
+ "sfx/lord_rise.ogg": {
+  "desc": "A lord rises: a deep swelling rumble and a roar",
+  "event": "the lord_rise event",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 3.36
+ },
+ "sfx/lord_toll.ogg": {
+  "desc": "A toll paid: a deep gong strike with a crack",
+  "event": "the toll event: a toll is paid, fixed damage on the lord",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.93
+ },
+ "sfx/lord_wake.ogg": {
+  "desc": "A lord is awake: a far low bell and a distant rumble",
+  "event": "the lord_wake event, at a run's start when a lord is awake on this floor (play it quietly)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.97
+ },
+ "sfx/lordstone_keyed.ogg": {
+  "desc": "A lordstone keyed: a deep resonant boom and a rising tear in the air",
+  "event": "the keyed event: a lordstone opens a rift",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.89
  },
  "sfx/lunge.wav": {
   "desc": "lunge (Essence actives)",
@@ -2087,6 +2375,14 @@
   "loop": false,
   "seconds": 0.9
  },
+ "sfx/marrow_lance.ogg": {
+  "desc": "Essence active Marrow Lance: a bone lance thrust and a crack",
+  "event": "essence active: marrow_lance",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.56
+ },
  "sfx/mend.ogg": {
   "desc": "Mender Mend: warm bells settling",
   "event": "Mender Mend (a heal on the target)",
@@ -2134,6 +2430,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 1.45
+ },
+ "sfx/monster_sealed.ogg": {
+  "desc": "The Rimeseal ring: a frost lock clamping and ice forming",
+  "event": "the monster_sealed event: the Rimeseal ring seals a monster",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.49
  },
  "sfx/morrowgrim_death.ogg": {
   "desc": "morrowgrim_death (Morrowgrim)",
@@ -2310,6 +2614,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 4.5
+ },
+ "sfx/oath_break.ogg": {
+  "desc": "Ser Halrec's Oath broken: iron cracking, a white flare, chains snapping",
+  "event": "Ser Halrec's Oath is broken (his oath phase ends)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.86
  },
  "sfx/ocul_blinking.ogg": {
   "desc": "ocul_blinking (Ocul the Seven-Eyed)",
@@ -2639,6 +2951,14 @@
   "loop": false,
   "seconds": 0.39
  },
+ "sfx/raw_mark.ogg": {
+  "desc": "Barbarian Raw Mark: an ember sizzle and a growled breath",
+  "event": "the mark event: a Barbarian's mark sets",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.37
+ },
  "sfx/razorhound_alert.wav": {
   "desc": "razorhound_alert (Monsters)",
   "event": "razorhound notices a delver (growl into a bark)",
@@ -2671,6 +2991,14 @@
   "loop": false,
   "seconds": 0.3
  },
+ "sfx/red_thirst.ogg": {
+  "desc": "Essence active Red Thirst: a low heartbeat swelling with a hungry breath",
+  "event": "essence active: red_thirst",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.83
+ },
  "sfx/redbellow_alert.ogg": {
   "desc": "redbellow_alert (Redbellow)",
   "event": "redbellow notices a delver",
@@ -2702,6 +3030,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 0.39
+ },
+ "sfx/rewind.ogg": {
+  "desc": "Essence active Rewind: clockwork whirring backwards",
+  "event": "essence active: rewind",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.18
  },
  "sfx/rift_channel.ogg": {
   "desc": "The 90-tick channel at a mouth: air drawn in, bells building",
@@ -2743,6 +3079,14 @@
   "loop": false,
   "seconds": 1.51
  },
+ "sfx/rimeblood.ogg": {
+  "desc": "Grusk's rimeblood: crystalline crackle knitting the wound",
+  "event": "the rimeblood event: Grusk the Unthawed regenerates in the cold",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.61
+ },
  "sfx/rimefox_alert.ogg": {
   "desc": "rimefox_alert (Rimefox)",
   "event": "rimefox notices a delver",
@@ -2775,6 +3119,22 @@
   "loop": false,
   "seconds": 0.28
  },
+ "sfx/rite_refused.ogg": {
+  "desc": "A rite refused: a muffled thunk and a low falling tone",
+  "event": "the rite_refused event",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.37
+ },
+ "sfx/rite_taken.ogg": {
+  "desc": "A rite taken for life: a stone tone over a deep chord swell",
+  "event": "the rite event: a delver takes a rite for life",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.76
+ },
  "sfx/roll_seal.wav": {
   "desc": "roll_seal (UI)",
   "event": "the roll is sealed on chain (slot hash committed)",
@@ -2782,6 +3142,14 @@
   "kind": "wav",
   "loop": false,
   "seconds": 2.19
+ },
+ "sfx/rooted_stance.ogg": {
+  "desc": "Essence active Rooted Stance: a stamp, stone grinding, a settling thud",
+  "event": "essence active: rooted_stance",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.74
  },
  "sfx/rotgull_serpent_alert.ogg": {
   "desc": "rotgull_serpent_alert (Rotgull Serpent)",
@@ -2911,6 +3279,14 @@
   "loop": false,
   "seconds": 0.39
  },
+ "sfx/scree_burst.ogg": {
+  "desc": "Essence active Scree Burst: a burst of rock and rattling scree",
+  "event": "essence active: scree_burst",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.38
+ },
  "sfx/shale_wyrm_alert.ogg": {
   "desc": "shale_wyrm_alert (Shale Wyrm)",
   "event": "shale wyrm notices a delver",
@@ -2991,6 +3367,14 @@
   "loop": false,
   "seconds": 2.15
  },
+ "sfx/skewer_shot.ogg": {
+  "desc": "Essence active Skewer Shot: a heavy bolt whipping through flesh",
+  "event": "essence active: skewer_shot",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 0.43
+ },
  "sfx/slime_alert.ogg": {
   "desc": "slime_alert (Slime)",
   "event": "slime notices a delver",
@@ -3063,6 +3447,14 @@
   "loop": false,
   "seconds": 0.3
  },
+ "sfx/smother_hiss.ogg": {
+  "desc": "Grusk smothers a brazier: slush thump, steam hiss, the flame choking",
+  "event": "the smother event: Grusk falls on a burning brazier and puts it out",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.67
+ },
  "sfx/snare_trap_arm.wav": {
   "desc": "snare_trap_arm (Essence actives)",
   "event": "Goblin essence: Snare Trap is set (arms after 30 ticks)",
@@ -3078,6 +3470,14 @@
   "kind": "wav",
   "loop": false,
   "seconds": 0.4
+ },
+ "sfx/snowveil_skill.ogg": {
+  "desc": "Essence active Snowveil: a snow-dash whoosh and a cold crackle",
+  "event": "essence active: snowveil_skill",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.11
  },
  "sfx/soft_step.wav": {
   "desc": "soft_step (Essence actives)",
@@ -3182,6 +3582,22 @@
   "kind": "wav",
   "loop": false,
   "seconds": 1.94
+ },
+ "sfx/stele_offering.ogg": {
+  "desc": "An offering on the Stele: a stone hum, a shard dissolving, a chord rising",
+  "event": "the stele event: an offering is laid on the Cartographer's Stele",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.97
+ },
+ "sfx/stele_refused.ogg": {
+  "desc": "The Stele refuses: a cold stone knock and a falling tone",
+  "event": "the stele_refused event",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.17
  },
  "sfx/stinger_bell_tolls.ogg": {
   "desc": "The Bell: three tolls of a great bronze bell with beating partials, the last one longest",
@@ -3527,6 +3943,14 @@
   "loop": false,
   "seconds": 0.12
  },
+ "sfx/upgrade.ogg": {
+  "desc": "A rainbow orb upgrades an essence: a shimmering ascending arpeggio",
+  "event": "a rainbow orb upgrades an essence in place",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.93
+ },
  "sfx/vampire_alert.ogg": {
   "desc": "vampire_alert (Vampire)",
   "event": "vampire notices a delver",
@@ -3647,6 +4071,22 @@
   "loop": false,
   "seconds": 0.92
  },
+ "sfx/war_drum.ogg": {
+  "desc": "An orc war drum: one booming double stroke",
+  "event": "a war-camp drum beats (three in 2,700 ticks call the hidden bosses)",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.73
+ },
+ "sfx/war_drum_break.ogg": {
+  "desc": "A war drum broken: the skin tearing, the wood splintering",
+  "event": "a war-camp drum is broken",
+  "group": "World events",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.31
+ },
  "sfx/warden_roll.ogg": {
   "desc": "The warden's rolls: three soft rising chimes",
   "event": "the warden_roll event: the warden's three rolls are revealed",
@@ -3654,6 +4094,14 @@
   "kind": "ogg",
   "loop": false,
   "seconds": 2.38
+ },
+ "sfx/weak_point.ogg": {
+  "desc": "Essence active Weak Point: a sharp marking ping and a whisper of steel",
+  "event": "essence active: weak_point",
+  "group": "Essence actives",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.14
  },
  "sfx/werewolf_alert.ogg": {
   "desc": "werewolf_alert (Werewolf)",
@@ -3702,6 +4150,38 @@
   "kind": "wav",
   "loop": false,
   "seconds": 5.73
+ },
+ "sfx/word_burn.ogg": {
+  "desc": "Dragonkin Word, Burn: a draconic syllable and a roar of fire along a line",
+  "event": "a Dragonkin speaks the Word Burn",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.12
+ },
+ "sfx/word_fall.ogg": {
+  "desc": "Dragonkin Word, Fall: a draconic syllable and a heavy thudding shove",
+  "event": "a Dragonkin speaks the Word Fall",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.78
+ },
+ "sfx/word_mend.ogg": {
+  "desc": "Dragonkin Word, Mend: a draconic syllable and a warm healing chord",
+  "event": "a Dragonkin speaks the Word Mend",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 2.33
+ },
+ "sfx/word_stay.ogg": {
+  "desc": "Dragonkin Word, Stay: a draconic syllable and a binding chime",
+  "event": "a Dragonkin speaks the Word Stay",
+  "group": "Race mechanics",
+  "kind": "ogg",
+  "loop": false,
+  "seconds": 1.94
  },
  "sfx/wraith_alert.ogg": {
   "desc": "wraith_alert (Wraith)",

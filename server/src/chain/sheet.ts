@@ -6,6 +6,7 @@ import { PublicKey } from "@solana/web3.js";
 import { sheetHash, type Sheet } from "../net/sheets.ts";
 import { catalogue, essenceShortName, type Catalogue } from "./catalogue.ts";
 import {
+  CHARACTER_V2_SIZE,
   CITY_BASE,
   COLOURS,
   CURSE_LIMIT,
@@ -67,6 +68,12 @@ export interface CharacterAccount {
   last_bell: number;
   rift_bells: number[];
   reserved_v2: Buffer;
+  deletions?: number;
+  tithe_year?: number;
+  tithe_flags?: number;
+  tithe_deferrals?: number;
+  carried?: number;
+  carried_hash?: Buffer;
 }
 
 export interface WalletRecordAccount {
@@ -78,7 +85,18 @@ export interface WalletRecordAccount {
 }
 
 export function decodeCharacter(data: Buffer): CharacterAccount {
-  return decodeAccount("Character", data) as CharacterAccount;
+  const account = decodeAccount("Character", data) as CharacterAccount;
+  account.version = data.length === CHARACTER_V2_SIZE ? data[440] : 0;
+  if (data.length === CHARACTER_V2_SIZE) {
+    account.curse_stacks = data[443];
+    account.deletions = data[576];
+    account.tithe_year = data.readUInt16LE(577);
+    account.tithe_flags = data[579];
+    account.tithe_deferrals = data[580];
+    account.carried = data[581];
+    account.carried_hash = Buffer.from(data.subarray(582, 598));
+  }
+  return account;
 }
 
 export function decodeWalletRecord(data: Buffer): WalletRecordAccount {
@@ -150,7 +168,7 @@ function need<T>(value: T | undefined, what: string): T {
  * stats above 0 only, first kills by ascending monster number, filled essence slots in slot order,
  * and the class's bound kit as the items.
  */
-export function sheetOf(account: CharacterAccount, cat: Catalogue = catalogue()): Sheet {
+export function sheetOf(account: CharacterAccount, cat: Catalogue = catalogue(), items?: import("../city/audit.ts").SheetItem[]): Sheet {
   if (account.class === 0) throw new Error("a sheet needs a chosen class");
   const race = need(cat.races.get(account.race), `race ${account.race}`);
   const cls = need(cat.classes.get(account.class), `class ${account.class}`);
@@ -178,7 +196,7 @@ export function sheetOf(account: CharacterAccount, cat: Catalogue = catalogue())
     zone: need(ZONES[account.zone], `zone ${account.zone}`),
     firstKills: firstKillNumbers(account.first_kills).map((n) => need(cat.monsters.get(n), `monster ${n}`).id),
     essences,
-    items: cls.start.map((item) => ({ id: item.id, count: item.count })),
+    items: items ?? cls.start.map((item) => ({ id: item.id, count: item.count })),
   };
   // C9 M2: optional keys, each omitted when 0 or empty, so a character has one canonical sheet.
   const curses = persistentCurses(account);
@@ -195,7 +213,7 @@ export function sheetOf(account: CharacterAccount, cat: Catalogue = catalogue())
 }
 
 /** The C5 character view. */
-export function characterView(account: CharacterAccount, cat: Catalogue = catalogue()): Decoded {
+export function characterView(account: CharacterAccount, cat: Catalogue = catalogue(), m3 = false): Decoded {
   const state = stateName(account);
   const dealt = account.state >= 1;
   const chosen = account.class !== 0;
@@ -210,6 +228,16 @@ export function characterView(account: CharacterAccount, cat: Catalogue = catalo
   return {
     asset: account.asset.toBase58(),
     owner: account.owner.toBase58(),
+    // C10 M3: the heir is the reserved bytes, all zero for the owner's own wallet. A build before
+    // M3 keeps the Membership there during a descent, so only an M3 build reads them as the heir.
+    heir: m3 && !account.reserved.equals(Buffer.alloc(32))
+      ? new PublicKey(account.reserved).toBase58()
+      : account.owner.toBase58(),
+    parent: null,
+    deletions: m3 ? account.deletions ?? 0 : 0,
+    titheYear: m3 ? account.tithe_year ?? 0 : 0,
+    titheDeferred: m3 ? !!((account.tithe_flags ?? 0) & 1) : false,
+    titheDeferrals: m3 ? account.tithe_deferrals ?? 0 : 0,
     index: account.index,
     state,
     race: dealt ? (cat.races.get(account.race)?.id ?? null) : null,

@@ -2,7 +2,7 @@
 id: T-069
 title: "The character history index and the epitaph wall"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [server/src/chain/indexer.ts, server/src/chain/migrations/, server/src/chain/hooks.ts, server/test/chain/]
@@ -21,3 +21,5 @@ Meets C5 as amended. An indexer follows the program's events (CharacterRolled to
 ## Notes
 
 Milestone M2. Design: Character Records, On-chain and Off-chain.
+- Review sweep (lead), acceptance left from client T-108: the Noon Wall reads GET /api/epitaphs live.
+- 2026-11-28 22:49 UTC: moved to net as T-175 (re-split for parallel work: net holds all of server/)

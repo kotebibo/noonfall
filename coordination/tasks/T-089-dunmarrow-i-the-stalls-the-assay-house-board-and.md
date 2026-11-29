@@ -2,7 +2,7 @@
 id: T-089
 title: "Dunmarrow I: the stalls, the Assay House, board and the price table"
 lane: net
-status: review
+status: done
 owner: "Konstantine+claude (loan for Alex)"
 claimed: 2026-11-28 04:25 UTC
 touches: [server/src/city/shops.ts, server/src/city/prices.ts, server/src/index.ts, server/test/city/]
@@ -38,3 +38,4 @@ Milestone M3. Design: Currency and Prices, Consumables and Tools, City Facilitie
   T-086 (C11 goods); chain T-096 (sheetOf reads loadoutOf; only once T-084's Sheet.check accepts slot/pattern/tier/wear),
   T-095/T-096 ownerBurnTx.
 - 2026-11-28 04:35 UTC: stalls, smithies, Assay House, loadout, loadoutOf, prices, board and goods at the verdict; Budget.audit port waits on sim T-084
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #51, #52); every definition-of-done box is checked and covered by the server suite. Its 'waits on' items are other lanes' open tasks (sim's are merged; chain T-095 to T-099).

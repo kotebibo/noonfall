@@ -1,0 +1,158 @@
+{
+ "about": "Every devices.json kind (C7 M4) and the sheet that draws it, with the frame of each state (python tools/art/fam_devices_m4.py). A list is a loop; 'event' is its map_m4.json effect.",
+ "devices": {
+  "anchor": {
+   "sheet": "tiles/device_anchor",
+   "states": {
+    "cracked": 1,
+    "shattered": 2,
+    "whole": 0
+   }
+  },
+  "anvil": {
+   "event": "event:anvil",
+   "sheet": "tiles/device_drop_hammer",
+   "states": {
+    "chained": 5,
+    "falling": 3,
+    "raised": 0,
+    "struck": 4,
+    "warning": [
+     1,
+     2
+    ]
+   }
+  },
+  "basin": {
+   "event": "event:rite:quicksilver_draught",
+   "sheet": "tiles/device_quicksilver_basin",
+   "states": {
+    "dry": 0,
+    "filled": [
+     1,
+     2
+    ]
+   }
+  },
+  "brazier": {
+   "sheet": "tiles/rimehollow_brazier",
+   "states": {
+    "lit": [
+     0,
+     1
+    ],
+    "spent": 2,
+    "unlit": 2
+   }
+  },
+  "camp_banner": {
+   "black": "tiles/device_camp_banner_black",
+   "note": "black when the Overlord answers",
+   "sheet": "tiles/device_camp_banner_red",
+   "states": {
+    "flying": [
+     0,
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  "cracked_wall": {
+   "sheet": "tiles/verdigris_shaft_cracked_wall",
+   "states": {
+    "broken": 1,
+    "cracked": 0
+   }
+  },
+  "font": {
+   "event": "event:device:font",
+   "sheet": "tiles/sanguine_bastion_chapel_font",
+   "states": {
+    "still": 0,
+    "used": 1
+   }
+  },
+  "grusk_ice": {
+   "note": "the variant's tell: drawn at Grusk's place from 90 ticks before the seal",
+   "sheet": "tiles/rimehollow_grusk_ice",
+   "states": {
+    "cracking": 1,
+    "frozen": 0,
+    "thawed": 2
+   }
+  },
+  "lamp": {
+   "note": "carried: drawn at the delver's hand (the light itself is the dark layer's)",
+   "sheet": "tiles/device_miner_lamp",
+   "states": {
+    "lit": [
+     0,
+     1
+    ],
+    "out": 3,
+    "shut": 2
+   }
+  },
+  "lamp_rack": {
+   "sheet": "tiles/verdigris_shaft_lamp_rack",
+   "states": {
+    "empty": 1,
+    "full": 0
+   }
+  },
+  "lantern": {
+   "sheet": "fx/morrowgrim_lantern",
+   "states": {
+    "lit": "loop"
+   }
+  },
+  "lift_cage": {
+   "sheet": "tiles/device_lift_cage",
+   "states": {
+    "still": 0
+   }
+  },
+  "lodestone": {
+   "event": "event:hum",
+   "sheet": "tiles/iron_barrow_lodestone",
+   "states": {
+    "hum": [
+     1,
+     2
+    ],
+    "idle": 0
+   }
+  },
+  "oil_keg": {
+   "event": "event:lamp:filled",
+   "sheet": "tiles/device_oil_keg",
+   "states": {
+    "drawing": 1,
+    "empty": 2,
+    "full": 0
+   }
+  },
+  "stele": {
+   "event": "event:stele",
+   "sheet": "tiles/device_stele",
+   "states": {
+    "glow": [
+     1,
+     2
+    ],
+    "idle": 0,
+    "offered": 3
+   }
+  },
+  "war_drum": {
+   "event": "event:drum",
+   "sheet": "tiles/device_war_drum",
+   "states": {
+    "broken": 2,
+    "still": 0,
+    "struck": 1
+   }
+  }
+ }
+}

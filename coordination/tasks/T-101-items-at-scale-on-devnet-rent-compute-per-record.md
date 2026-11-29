@@ -2,7 +2,7 @@
 id: T-101
 title: "Items at scale on devnet: rent, compute per record with eight items, and the purse to suggest"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [server/scripts/, server/test/chain/]
@@ -20,3 +20,4 @@ Measure before anything is priced: rent per item asset (about 350 bytes), comput
 ## Notes
 
 Milestone M3. Design: Risks row 18, Item Assets.
+- 2026-11-28 22:49 UTC: moved to net as T-178 (re-split for parallel work: net holds all of server/)

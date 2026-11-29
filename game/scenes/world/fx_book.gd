@@ -12,6 +12,7 @@ const MAPS: Array[String] = [
 	"res://assets/sprites/fx/map_combat.json",
 	"res://assets/sprites/fx/map_skills.json",
 	"res://assets/sprites/fx/map_bosses.json",
+	"res://assets/sprites/fx/map_m4.json",     # M4: event:<type>[:<sub>] keys, statuses, race skills (fam_fx_m4.py)
 ]
 ## The parts of an effect in the order they play.
 const PARTS: Array[String] = ["cast", "travel", "travel_body", "impact", "impact_large", "zone", "overlay", "marker"]
@@ -210,6 +211,14 @@ static func boss_key(kind: String, move: String) -> String:
 static func skill_key(id: String) -> String:
 	var key := "skill:" + id
 	return key if has(key) else ""
+
+
+## A sim event's effect (map_m4.json): "event:<type>:<sub>" when the map draws that sub-kind (a
+## device's kind, a lamp's what, a boss state), else "event:<type>", else "".
+static func event_key(type: String, sub: String = "") -> String:
+	if not sub.is_empty() and has("event:%s:%s" % [type, sub]):
+		return "event:%s:%s" % [type, sub]
+	return "event:" + type if has("event:" + type) else ""
 
 
 static func world_key(id: String) -> String:

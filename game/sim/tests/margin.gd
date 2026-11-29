@@ -38,6 +38,8 @@ static func legal_essences(b: Dictionary) -> Array[String]:
 				rated = maxi(1, rated - 2)
 			"lord":
 				rated = 1
+		if e.has("rated"):
+			rated = int(e["rated"])      # a rating the content data sets (Vampire Essence keeps grade 5)
 		if rated >= int(b["best_grade"]):
 			out.append(id)
 	return out

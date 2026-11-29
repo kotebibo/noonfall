@@ -2,7 +2,7 @@
 id: T-071
 title: "Program hygiene before more accounts: version bytes, a multisig upgrade authority and a verifiable build"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [programs/, Anchor.toml, server/scripts/, server/test/chain/]
@@ -21,3 +21,4 @@ Before M3 adds item accounts: every account type carries a version byte (Charact
 ## Notes
 
 Milestone M2. Owner: the multisig's members.
+- 2026-11-28 22:49 UTC: split into T-150 (chain, program) and T-151 (net, server)

@@ -29,6 +29,7 @@ const DODGE_IMMUNE_UNTIL := 10   # immune on roll ticks 1..10
 const ROLL_IMMUNE_PX := 5
 const ROLL_RECOVERY_PX: Array[int] = [2, 2, 1, 1]
 const ROLL_GAP := 10
+const BUFFER_TICKS := 6          # a press during a recovery is kept 6 ticks (Controls and Feel)
 const STAMINA_IDLE_TICKS := 30   # regeneration starts after 30 idle ticks...
 const STAMINA_PULSE_EVERY := 3   # ...then every 3 ticks: 200 x (100 + END) / 100 hundredths
 const STAMINA_PULSE := 200
@@ -191,6 +192,11 @@ var rooted_ticks: int = 0        # Rooted Stance: no knockback, pull or throw wh
 var fangs_ticks: int = 0         # Frost Fangs (Rimefox Essence): melee hits Chill while above 0
 var frenzy_ticks: int = 0        # Frenzy (Troll Essence): +15% dealt and taken, -20% recovery, no Guard
 var knit_ticks: int = 0          # Knit Flesh: healing left on its target
+var blood_mark: int = -1         # Blood Mark (Vampire Essence): the marked monster's id
+var blood_until: int = 0         # and the tick it fades
+var thirst_until: int = 0        # Red Thirst: its last pulse's tick
+var thirst_next: int = 0         # and its next pulse
+var undying_until: int = 0       # Undying Heart: no fall below 1 HP before this tick
 var knit_target: int = -1        # the slot it heals
 var regen_stop: int = 0          # Trollblood: no regeneration (Knit Flesh included) before this tick
 var gear_log: Array[Dictionary] = []   # Rewind (Hollow Mail Essence): {wears, relic_cd} every 300 ticks, the last 4
@@ -233,6 +239,7 @@ var hit_tick: int = -1           # the last tick a hit landed on it (breaks a br
 var heavy: bool = false          # the attack under way is a heavy attack
 var roll_ticks: int = 14         # the length of the roll under way
 var roll_ready: int = 0          # the first tick a new roll may start
+var roll_buffer: int = -1        # a roll pressed during a swing's active or recovery ticks fires by this tick (Controls and Feel), -1 none
 var hitstun_ticks: int = 0       # cannot act
 var steady_ticks: int = 0        # after a hit-stun: no stun and no push
 var sprinting: bool = false
@@ -299,11 +306,16 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	return d
 
 
-## Every held essence in slot order: the sheet's, then this run's absorbed ones.
+## Every held essence in slot order: the sheet's, then this run's absorbed ones; an upgrade absorbed
+## into a slot the sheet fills replaces that slot's entry (Warden and Floor-Lord Essences).
 func held_essences() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var upgraded := {}
+	for e in absorbed:
+		upgraded[int(e["slot"])] = true
 	for e: Dictionary in sheet.get("essences", []):
-		out.append(e)
+		if not upgraded.has(int(e["slot"])):
+			out.append(e)
 	for e in absorbed:
 		out.append(e)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["slot"]) < int(b["slot"]))
@@ -315,7 +327,7 @@ func held_essences() -> Array[Dictionary]:
 func recompute() -> void:
 	stats = base_stats.duplicate()
 	for e in held_essences():
-		var line: Dictionary = Content.essence(String(e["id"])).get("line", {})
+		var line := Content.essence_line(String(e["id"]), String(e["colour"]))
 		for code: String in line:
 			stats[code] = int(stats.get(code, 0)) + int(line[code])
 	# Rites (C9 M4): each held rite's packet adds, outside the race ceilings, the sheet's and this run's.
@@ -501,9 +513,10 @@ static func _faded(relic: Dictionary, pct: int) -> Dictionary:
 
 
 ## True while the delver holds an unspent reprieve (Reckoned Relics rule 7): a reprieve relic worn
-## with a charge left, and none spent this descent.
+## with a charge left, or Undying Heart (Vampire Essence), and none spent this descent: one a
+## descent from all sources, so they never stack.
 func reprieve_ready() -> bool:
-	return not reprieve_spent and not relic_def("cheat_death").is_empty()
+	return not reprieve_spent and (not relic_def("cheat_death").is_empty() or not passives_of("undying").is_empty())
 
 
 ## The charges of a worn reprieve relic (its wear), or 0.
@@ -773,6 +786,11 @@ func write_state(w: StateWriter) -> void:
 	w.i(rooted_ticks)
 	w.i(frenzy_ticks)
 	w.i(knit_ticks)
+	w.i(blood_mark)
+	w.i(blood_until)
+	w.i(thirst_until)
+	w.i(thirst_next)
+	w.i(undying_until)
 	w.i(knit_target)
 	w.i(regen_stop)
 	w.i(leech_ticks)
@@ -812,6 +830,7 @@ func write_state(w: StateWriter) -> void:
 	w.b(heavy)
 	w.i(roll_ticks)
 	w.i(roll_ready)
+	w.i(roll_buffer)
 	w.i(hitstun_ticks)
 	w.i(steady_ticks)
 	w.b(sprinting)

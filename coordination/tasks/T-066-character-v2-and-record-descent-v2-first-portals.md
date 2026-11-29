@@ -2,11 +2,11 @@
 id: T-066
 title: "Character v2 and record_descent v2: first portals, curses, the Bell entered and rift re-entry, with a migration"
 lane: chain
-status: blocked
+status: in-progress
 owner: "nutsa"
-claimed: 2026-11-28 19:26 UTC
+claimed: 2026-11-28 22:01 UTC
 touches: [programs/noonfall/src/, server/src/chain/, server/test/chain/]
-depends: [T-033, T-047]
+depends: [T-033]
 ---
 
 ## Goal
@@ -21,7 +21,6 @@ Meets C10 and C11 as amended. The Character account gains, by reserved bytes or 
 ## Notes
 
 Milestone M2. Design: Program Accounts, Character Records. Coordinate the devnet upgrade with net (the chain queue).
-- 2026-11-28 19:40 UTC: nutsa resumed the loan work at 82977e0 and corrected the concurrent migration batch retry. All ten targeted server tests pass with an isolated diagnostic fixture using a distinct field number. Current main gives both Heat and Forsworn Curse field number 2. C10 death-cause decoding is ambiguous until the sim lane assigns a distinct number. Local-validator and devnet acceptance remain open.
-- 2026-11-28 21:40 UTC: nutsa verified the independent standard build: 74 tests passed, including all eight Character v2 programme tests. The server still needs unique field numbers from sim and local acceptance remains open.
-- 2026-11-28 21:43 UTC: nutsa rechecked main be3eecd. In fields.json, 2 is shared by heat and forsworn, 3 by blight and lodestone_pull, and 4 by gloom and dark. Keep the established numbers and give the new fields distinct numbers before accepting the real server catalogue.
-- 2026-11-28 21:52 UTC: nutsa reconciled Character v2 with the merged Bell and relic changes on be3eecd. Passed 74 standard and 83 Core programme tests, plus 2,341 simulation checks. The seventeen focused Character v2 and Core forwarding server tests pass with a disposable fixture assigning unique field numbers. The actual data and live acceptance remain blocked on the sim field ids.
+- 2026-11-28 22:01 UTC: nutsa reconciled the existing Character v2 loan work locally at dd1191d and fixed retries of partially raced migrations. Fresh SBPF v0 builds passed 74 standard and 83 Core tests. Seventeen focused server cases pass with a disposable unique-number fixture. Canonical fields.json uses 2 for heat and forsworn, 3 for blight and lodestone_pull, and 4 for gloom and dark. The real server catalogue and local end-to-end acceptance wait for the sim-owned data correction.
+- 2026-11-29 (lead, re-split for parallel work): Stays with Nutsa as it is, server/src/chain/ included (an agreed exception); later server work follows the new split (net). No longer blocked: P6 of the parallel work amendment fixes the field numbers (hypothermia 1, heat 2, blight 3, gloom 4, forsworn 5, lodestone_pull 6, dark 7), so the catalogue builds against them now; sim's T-182 makes fields.json match, and the two join at the lead's integration check (T-183). T-047 (lead) is done.
+- 2026-11-29 03:32 UTC: Integrated the P6 field catalogue and current item/temple fixtures on the existing branch. Standard SBPF v0 and 74 programme tests passed, 608 server tests passed (7 existing skips), and Godot passed 2457 checks. Core dependencies are absent on this machine. Re-run Core and the T-183 validator join before marking ready.

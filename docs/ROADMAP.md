@@ -610,6 +610,21 @@ Each is legal, money, tokens or custody. Each blocks only the milestone named.
 | 18 | One-digit relics: enforce "Blind Auction only" with the transfer delegate, or leave it a promise | M8 | Reckoned Relics |
 | 19 | The trademark search and the art generator's terms | M9 | Risks rows 5 and 12 |
 
+### Decided by the owner, 2026-11-29
+
+| # | Decision |
+|---|---|
+| 5 | Item rent: **the owner's purse**, as the notes chose. The game asks the player to top up the 0.05 SOL purse when it runs low (it covers about 7 mints at today's rent); an item that cannot be paid waits. |
+| 6 | Custody of the delegate authority over player items: **the program only** (the Config PDA). No person or server key can move an item. |
+| 7 | Heirs: **the owner's own wallet only** (`HEIRS_ANY_WALLET` stays off). |
+| 8 | Condemnation by an unpaid Tithe: **off for now** (`TITHE_CONDEMN` stays off); an unpaid Tithe bars rooms. Revisit once the economy is tuned. |
+| 9 | Writ, riftkey and race-hall prices: **the notes' figures** as starting prices (writs 3,000 and 10,000 shards). Permanent Iron Barrow rites: **allowed**. A Bloodline's rent: **the owner's wallet**. Regalia and lordstones at the Assay House: **not yet**. The Last Gift as a chosen death: **allowed**. |
+| 12 | The wallet rail: **now, not at M9.** Items may sell for SOL or USDC in the in-game market alongside shards. The legal review that M9 planned for it is still advised before real money moves on mainnet. |
+| 16 | Marketplaces: **the in-game market only** for now; an allowlist (Magic Eden, Tensor) is revisited at M9. The 5% royalty stands. |
+| 20 | The Vampire's band: **band II, rated 5**; if it fails the band II balance test, its stat line is cut, not its rating. |
+| new | Bell accounts: **reaped each season** (closed, rent recovered); runs stay verifiable from the logs and the seeds published at reveal. |
+| new | The Orc Overlord keeps its drawn look (the Warchief's body with blackened armour, horned helm and black banner). |
+
 ## Lead decisions to settle in the vault
 
 These are design choices, not money. Each is settled in the contracts task of its milestone (T-047, T-079, and the M4+ contracts tasks).
@@ -648,6 +663,15 @@ Each lane keeps its schema in its own folder, and the runner in `server/src/db/`
 - `server/src/chain/migrations/` for chain;
 - `server/src/city/migrations/` for the city;
 - `server/src/db/migrations/` for the core tables.
+
+### Re-split for parallel work, 2026-11-29
+
+The owner asked for the remaining work to be split so that every lane works at once and nobody waits. Ownership is now by path with no shared files (`coordination/lanes.json`): **chain** (Nutsa) is the on-chain program only (`programs/`, `target/idl/`, `docs/vectors/chain/`); **net** (Alex) holds all of `server/`, including `server/src/chain/`, `server/test/chain/` and `server/scripts/`; **sim** (Andria) keeps rules and content; **client** (Konstantine) gains the wallet bridge (`game/autoload/wallet.gd`, `game/scenes/pool/`) and the reference pilots (`game/sim/pilot.gd`, `pilot_run.gd` and their tests).
+
+- Every open chain task that mixed program and server work was split into a "(program)" task in chain and a "(server)" task in net: T-150 to T-173. Pure-server chain tasks moved to net whole (T-068, T-069, T-070, T-100, T-101 became T-174 to T-178), the wallet bridge T-019 moved to client as T-179, and the pilot work (T-142, with the pilot halves of T-010, T-056, T-115, T-117 and T-122) moved to client as T-180 and T-181. T-021, T-066 and T-095 stay with Nutsa as they are.
+- A task's `depends:` names only tasks of its own lane. Each cross-lane meeting is a line in the task body naming the contract and the stand-in it builds against, and the task it joins with. The stand-ins and the details that were missing are in `docs/CONTRACTS.md`, "Parallel work amendment of 2026-11-29" (P1 to P12).
+- One lead task per open milestone is the only place where lanes meet: T-183 (M2 joins, with M1's leftovers), T-184 (M3 joins), T-185 (M4 joins). T-186 writes M5's contracts and cut the same way, before M4 ends.
+- From M5 on, the cut follows the same rule: every chain backlog line below becomes a (program) task in chain and a (server) task in net, and the lane tables of M2 to M4 above read with this split.
 
 ## Appendix: shared mechanics that unlock content
 

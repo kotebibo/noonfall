@@ -181,10 +181,10 @@ Copy `.env.example` to `.env` and adjust it if your Godot lives somewhere else. 
 
 | Lane | Person | Owns |
 |---|---|---|
-| `sim` | Andria | `game/sim/`, `game/data/`: the deterministic simulation and content data |
-| `net` | Alex | `game/net/`, `server/src/net/`, `server/src/index.ts`, build and deploy |
-| `chain` | Nutsa | `programs/`, `server/src/chain/`, `game/autoload/wallet.gd`, `game/scenes/pool/` |
-| `client` | Konstantine | `game/scenes/`, `game/assets/`, `game/autoload/`, `game/project.godot`, art and audio tools |
+| `sim` | Andria | `game/sim/`, `game/data/`, `docs/vectors/`: the deterministic simulation, content data and shared vectors (not the reference pilots) |
+| `net` | Alex | `game/net/` and all of `server/` (relay, verifier, HTTP API, city, `server/src/chain/`, `server/scripts/`), build and deploy |
+| `chain` | Nutsa | `programs/`, `target/idl/`, `docs/vectors/chain/`: the on-chain program only |
+| `client` | Konstantine | `game/scenes/`, `game/assets/`, `game/autoload/` (with `wallet.gd`), `game/project.godot`, art and audio tools, the reference pilots |
 
 The lanes meet only at the contracts in [CONTRACTS.md](CONTRACTS.md): the simulation API, the 4-byte input record, the `.nfl` log, the relay protocol, the HTTP API, the program's instructions, the content data and asset naming. Those are frozen. If you need one changed, open a request (below) instead of changing it.
 
@@ -237,6 +237,7 @@ The two rules agents break most often: floats or engine randomness inside `game/
 | The server cannot find Godot | Set `GODOT_BIN` (section 2) or `.env` |
 | Git shows every file as changed on Windows | Line endings: the repository forces LF. Run `git config core.autocrlf false` and re-clone, or `git add --renormalize .` |
 | `.godot/` or `node_modules/` shows up in `git status` | They are ignored; you are probably inside a nested clone. Do not commit them |
+| The server's data is lost or a machine is replaced | Restore the last backup on the new machine: `node server/src/db/backup.ts restore --from <backup folder> --data <empty data dir>`, then start the server on that data directory. The full drill (nightly backups with `BACKUP_DIR`, `BACKUP_HOUR` and `BACKUP_COMMAND`, and the checks after a restore) is in [deploy/README.md](../deploy/README.md), section "The database and backups" |
 
 ## 7. Where things are
 

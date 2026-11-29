@@ -202,7 +202,6 @@
           "docs": [
             "With `core-asset` it also pays the rent of the asset's longer name, so it is writable."
           ],
-          "writable": true,
           "signer": true
         },
         {
@@ -253,24 +252,6 @@
               }
             ]
           }
-        },
-        {
-          "name": "asset",
-          "docs": [
-            "are the two below)."
-          ],
-          "writable": true
-        },
-        {
-          "name": "core_program",
-          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
-        },
-        {
-          "name": "system_program",
-          "docs": [
-            "Core's update takes the system program (for the rent of a longer name)."
-          ],
-          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -485,80 +466,6 @@
           }
         }
       ]
-    },
-    {
-      "name": "create_item_collection",
-      "docs": [
-        "Creates the Noonfall items collection, once (feature `core-asset`). The authority's alone."
-      ],
-      "discriminator": [
-        141,
-        97,
-        132,
-        176,
-        177,
-        183,
-        204,
-        216
-      ],
-      "accounts": [
-        {
-          "name": "authority",
-          "docs": [
-            "Signs and pays the collection's rent."
-          ],
-          "writable": true,
-          "signer": true,
-          "relations": [
-            "config"
-          ]
-        },
-        {
-          "name": "config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "items",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  105,
-                  116,
-                  101,
-                  109,
-                  115
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "core_program",
-          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": []
     },
     {
       "name": "create_pool",
@@ -1518,65 +1425,6 @@
           ],
           "writable": true,
           "optional": true
-        },
-        {
-          "name": "owner",
-          "docs": [
-            "The holder's wallet, the owner of any item minted (feature `core-asset`, as are the four",
-            "below; the item assets themselves follow as remaining accounts, one per item in order)."
-          ]
-        },
-        {
-          "name": "purse",
-          "docs": [
-            "The owner's purse, which pays each mint (C10)."
-          ],
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  117,
-                  114,
-                  115,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "character.owner",
-                "account": "Character"
-              }
-            ]
-          }
-        },
-        {
-          "name": "items",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  105,
-                  116,
-                  101,
-                  109,
-                  115
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "core_program",
-          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -1782,7 +1630,6 @@
             "`core-asset` feature nothing is created here (C10's fallback); a later instruction can mint",
             "the asset at this address. With it, Core creates the asset here, signed by this PDA."
           ],
-          "writable": true,
           "pda": {
             "seeds": [
               {
@@ -1835,13 +1682,6 @@
               }
             ]
           }
-        },
-        {
-          "name": "core_program",
-          "docs": [
-            "Metaplex Core (feature `core-asset` only; C6 puts it before the system program)."
-          ],
-          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
         },
         {
           "name": "system_program",
@@ -2211,32 +2051,6 @@
         224,
         174,
         145
-      ]
-    },
-    {
-      "name": "ItemMinted",
-      "discriminator": [
-        198,
-        99,
-        150,
-        97,
-        91,
-        34,
-        179,
-        246
-      ]
-    },
-    {
-      "name": "ItemOwed",
-      "discriminator": [
-        104,
-        76,
-        11,
-        153,
-        190,
-        224,
-        214,
-        55
       ]
     },
     {
@@ -3714,53 +3528,6 @@
       }
     },
     {
-      "name": "ItemMinted",
-      "docs": [
-        "An item asset minted by `record_descent` (T-037, feature `core-asset`)."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "item",
-            "docs": [
-              "The item asset's address."
-            ],
-            "type": "pubkey"
-          },
-          {
-            "name": "character",
-            "docs": [
-              "The finder's character, its descent number and the item's place in the record."
-            ],
-            "type": "pubkey"
-          },
-          {
-            "name": "descent",
-            "type": "u16"
-          },
-          {
-            "name": "place",
-            "type": "u8"
-          },
-          {
-            "name": "number",
-            "docs": [
-              "The `items.json` number."
-            ],
-            "type": "u16"
-          },
-          {
-            "name": "owner",
-            "docs": [
-              "The holder's wallet."
-            ],
-            "type": "pubkey"
-          }
-        ]
-      }
-    },
-    {
       "name": "ItemOut",
       "docs": [
         "A mintable item carried out by this delver (C11): `id` its `items.json` number, `asset` set",
@@ -3779,56 +3546,6 @@
             "type": {
               "option": "pubkey"
             }
-          }
-        ]
-      }
-    },
-    {
-      "name": "ItemOwed",
-      "docs": [
-        "A mintable item carried out while the holder's purse could not pay its mint: nothing is",
-        "minted, and the item is owed off chain until the purse is funded (C10)."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "item",
-            "type": "pubkey"
-          },
-          {
-            "name": "character",
-            "type": "pubkey"
-          },
-          {
-            "name": "descent",
-            "type": "u16"
-          },
-          {
-            "name": "place",
-            "type": "u8"
-          },
-          {
-            "name": "number",
-            "type": "u16"
-          },
-          {
-            "name": "owner",
-            "type": "pubkey"
-          },
-          {
-            "name": "needed",
-            "docs": [
-              "What the purse must hold to pay one mint."
-            ],
-            "type": "u64"
-          },
-          {
-            "name": "purse",
-            "docs": [
-              "What it held."
-            ],
-            "type": "u64"
           }
         ]
       }

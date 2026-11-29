@@ -19,8 +19,8 @@ OUT = ROOT / "game/assets/sprites/families.json"
 DATA = ROOT / "game/data/monsters.json"
 
 # Fragment file -> family name, where the file name is not the family's.
-RENAME = {"fey": "fey", "scaled": "scaled", "monsters": None, "boss": None}
-BOSS_GROUPS = {"boss": "wardens", "fam_wardens": "wardens", "fam_lords": "lords"}
+RENAME = {"fey": "fey", "scaled": "scaled", "monsters": None, "boss": None, "pact": "beasts"}
+BOSS_GROUPS = {"boss": "wardens", "fam_wardens": "wardens", "fam_lords": "lords", "fam_overlord": "wardens"}
 
 
 def _ids(sheets: dict, category: str) -> list[str]:

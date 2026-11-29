@@ -2,7 +2,7 @@
 id: T-096
 title: "Items carried in: the sheet's assets, the freeze at begin_descent, and thaw, burn or transfer in record_descent"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [programs/noonfall/src/, server/src/chain/sheet.ts, server/src/chain/hooks.ts, server/test/chain/]
@@ -21,3 +21,5 @@ Meets C9, C10 and C16. sheetOf lists the item assets a character carries (its lo
 ## Notes
 
 Milestone M3. Design: Ghosts and Remains (rule 21), Item Assets.
+- Review sweep (lead), acceptance left from client T-103: the next descent's sheet shows the city loadout's items and buttons (sheetOf reads loadoutOf).
+- 2026-11-28 22:49 UTC: split into T-154 (chain, program) and T-155 (net, server)

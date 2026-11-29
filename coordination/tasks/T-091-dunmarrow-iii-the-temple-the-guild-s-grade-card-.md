@@ -2,7 +2,7 @@
 id: T-091
 title: "Dunmarrow III: the temple, the Guild's grade card, the Tether scroll and the party board in the Guild"
 lane: net
-status: review
+status: done
 owner: "Konstantine+claude (loan for Alex)"
 claimed: 2026-11-28 04:59 UTC
 touches: [server/src/city/temple.ts, server/src/city/guild.ts, server/src/net/rooms.ts, server/test/city/]
@@ -37,3 +37,5 @@ Milestone M3. Design: City Facilities, Essence Deletion and Exchange, Guild and 
   joins after the Tether rides on it unpaid.
 - Waits on: chain T-098 (deleteEssence, cureCurses, deletions and curses in the view).
 - 2026-11-28 05:05 UTC: temple, grade card, the Tether and untethered starts; server 401/401
+- 2026-11-28 19:22 UTC: Review sweep (lead): code on main (PR #51, #52); every definition-of-done box is checked and covered by the server suite. Its 'waits on' items are other lanes' open tasks (sim's are merged; chain T-095 to T-099).
+- Review sweep (lead): the lasting mark's 2,000-shard lift is not in M3; it is net T-128's (the temple's lift).

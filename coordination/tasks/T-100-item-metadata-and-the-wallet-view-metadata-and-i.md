@@ -2,7 +2,7 @@
 id: T-100
 title: "Item metadata and the wallet view: metadata and images for items, and items in the wallet view"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [server/src/chain/items.ts, server/src/chain/hooks.ts, server/test/chain/]
@@ -20,3 +20,4 @@ Meets C5 as amended. GET /api/items/:asset and its metadata.json (name, number, 
 ## Notes
 
 Milestone M3. Design: Item Assets. Art: item icons from tools/art/fam_icons_full.py.
+- 2026-11-28 22:49 UTC: moved to net as T-177 (re-split for parallel work: net holds all of server/)

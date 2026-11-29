@@ -2,7 +2,7 @@
 id: T-133
 title: "Rites and lasting marks on the character, the floor-lord essence rules, and record_descent v3"
 lane: chain
-status: open
+status: done
 owner: ""
 claimed: 
 touches: [programs/noonfall/src/, server/src/chain/, server/test/chain/]
@@ -21,3 +21,4 @@ Meets C10 M4, C11 M4 and C6 M4. Character bytes 598 `rites` and 599 `marks` (res
 ## Notes
 
 Milestone M4. Design: Rift - The Iron Barrow, Rift - Sanguine Bastion, Warden and Floor-Lord Essences, Hidden Pieces. Owner: permanent rites on chain outside the stat budget (T-112).
+- 2026-11-28 22:49 UTC: split into T-168 (chain, program) and T-169 (net, server)

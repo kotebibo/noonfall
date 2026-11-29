@@ -6,7 +6,7 @@ status: open
 owner: ""
 claimed: 
 touches: [game/sim/, game/sim/budget.gd, game/data/races.json, game/data/statuses.json]
-depends: [T-112, T-084]
+depends: [T-084]
 ---
 
 ## Goal
@@ -21,3 +21,4 @@ Meets C20 and C9 M4. A Barbarian sheet's `blood` (`marks` 0 to 6, `branch`, `raw
 ## Notes
 
 Milestone M4. Design: Barbarians, Races Overview (the band caps), C20. Raw Mark is served only in Bell descents (T-112).
+- 2026-11-29 (lead, re-split for parallel work): T-112 (lead) is done. The sim reads only the sheet's `blood` (C9 M4); the Bloodline account is chain's T-162 and the server's sheetOf net's T-163. rawServed reaches the server through C11 M4: net builds the v3 record against a hand-written result (T-169). Joins at T-185.

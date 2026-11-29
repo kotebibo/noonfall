@@ -16,6 +16,13 @@ extends Node
 ##   --autopilot                  the local slot is played by a pilot too (in an online run as well:
 ##                                the reference pilot, Pilot.decide, for soak runs and screenshots)
 ##   --bots                       a party of three in the training yard (or in a Bell descent)
+##   --lord <id> [--no-writ] [--lord-east <px>]   with --bell: the floor lord wakes on the first tick
+##                                (its lord_wake stamp; a stand-in fight until sim T-122, LordPreview)
+##   --party <race:class,...> [--blood]   with --bell: a party of those races (PartyPreview), and each
+##                                race's mechanic shown (BloodLayer.preview) until the sim takes `blood`
+##   --find-variant <kind>        with --bell: a seed whose rift opening the variant warden holds (grusk)
+##   --record <path>              with --bell or --rift: keep the run as <path>.nfl and <path>.json
+##   --replay <path>              with --screen run: play a recorded run on screen again (ReplayDriver)
 ##   --bell <offset>              with --screen run: an offline Bell descent of Floor 1 entered <offset> Bell
 ##                                ticks after the ring (practice only: the real Bell is started by the relay)
 ##   --floor <n>                  with --bell: the floor to descend on (1, or 2: the False Sky)
@@ -31,6 +38,10 @@ extends Node
 ##   --shot <file.png> [--shot-delay <s>] [--shot-tick <n>]   saves a screenshot after s seconds, or
 ##                                once the run reaches tick n, and quits (needs a window: headless
 ##                                draws nothing, so it only quits)
+##   --perf <seconds> [--perf-from <tick>]   frame times of the run, uncapped (vsync off), with the dark's
+##                                pass (T-149) and without it, alternating every 30 frames so both see the
+##                                same fight: first with the sim running, then with it held still (the
+##                                frame is then presentation only); prints PERF lines and quits (needs a window)
 ##   --tour [--tour-portal <tick>] [--tour-direct]  every slot of a Bell descent is played by the tour pilot (TourPilot):
 ##                                it fights, opens chests, channels into the rift and heads for the portal
 ##   --shots <dir> [--shot-every <ticks>] [--press <action>:<tick>,...]   screenshots of the whole run
@@ -82,7 +93,10 @@ func _ready() -> void:
 		"run":
 			var bell := args.find("--bell")
 			var rift_at := args.find("--rift")
-			if rift_at >= 0 and rift_at + 1 < args.size():
+			var replay_at := args.find("--replay")
+			if replay_at >= 0 and replay_at + 1 < args.size():
+				_start_replay(args[replay_at + 1])
+			elif rift_at >= 0 and rift_at + 1 < args.size():
 				_start_rift(int(args[rift_at + 1]), args.has("--bots"))
 			elif bell >= 0 and bell + 1 < args.size():
 				var cls_at := args.find("--class")
@@ -107,6 +121,7 @@ func _ready() -> void:
 			if start >= 0 and start + 1 < args.size():
 				_on_title_chosen(args[start + 1])
 	_shot_later(args)
+	_perf_later(args)
 
 
 func _shot_later(args: PackedStringArray) -> void:
@@ -132,6 +147,88 @@ func _shot_later(args: PackedStringArray) -> void:
 	else:
 		print("--shot: nothing drawn to save (headless); run with a window for a screenshot")
 	_quit(0)
+
+
+## --perf: frame times with the dark's pass and without, alternating every 30 frames from the tick
+## --perf-from (300 by default: the first fight of a Bell with bots), for `seconds` in all.
+func _perf_later(args: PackedStringArray) -> void:
+	var at := args.find("--perf")
+	if at < 0 or at + 1 >= args.size():
+		return
+	var seconds := float(args[at + 1])
+	var from_at := args.find("--perf-from")
+	var from := int(args[from_at + 1]) if from_at >= 0 and from_at + 1 < args.size() else 300
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	while _run_tick() < from:
+		await get_tree().process_frame
+	for held: bool in [false, true]:
+		await _perf_sample(seconds / 2.0, held)
+	_quit(0)
+
+
+func _perf_sample(seconds: float, held: bool) -> void:
+	var driver: RunDriver = null
+	for child in (_run.get_children() if _run != null else []):
+		if child is RunDriver:
+			driver = child as RunDriver
+	if driver != null:
+		driver.set_physics_process(not held)
+	var lit_times: Array[float] = []
+	var unlit_times: Array[float] = []
+	var prepare := {true: 0, false: 0}
+	# The frame's parts: _process (all scripts), and the viewport's draw on the CPU and the GPU.
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var parts := {true: Vector3.ZERO, false: Vector3.ZERO}
+	var fx_peak := 0
+	var lights_peak := 0
+	var began := Time.get_ticks_usec()
+	var last := began
+	var frame := 0
+	while float(Time.get_ticks_usec() - began) / 1000000.0 < seconds:
+		var lit := (frame / 30) % 2 == 0
+		DarkLayer.disabled = not lit
+		var before := DarkLayer.prepare_usec
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		if frame % 30 != 0:             # the first frame after a switch carries the switch
+			(lit_times if lit else unlit_times).append(float(now - last) / 1000.0)
+			prepare[lit] = int(prepare[lit]) + DarkLayer.prepare_usec - before
+			parts[lit] = (parts[lit] as Vector3) + Vector3(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+					RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
+					RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		last = now
+		frame += 1
+		lights_peak = maxi(lights_peak, DarkLayer.last_light_count)
+		for child in (_run.get_children() if _run != null else []):
+			if child is WorldView:
+				fx_peak = maxi(fx_peak, (child as WorldView).fx.count())
+	DarkLayer.disabled = false
+	var size := get_viewport().get_visible_rect().size
+	var window := DisplayServer.window_get_size()
+	for lit: bool in [true, false]:
+		var t: Array[float] = lit_times if lit else unlit_times
+		var sorted := t.duplicate()
+		sorted.sort()
+		var total := 0.0
+		for v in t:
+			total += v
+		var n := maxi(1, t.size())
+		var part: Vector3 = (parts[lit] as Vector3) / float(maxi(1, t.size()))
+		print("PERF %s %s window=%dx%d view=%dx%d frames=%d mean_ms=%.2f p50_ms=%.2f p95_ms=%.2f max_ms=%.2f fps=%.0f light_cpu_ms=%.3f process_ms=%.2f draw_cpu_ms=%.2f draw_gpu_ms=%.2f" % [
+			"held" if held else "running", "lit" if lit else "unlit", window.x, window.y, int(size.x), int(size.y), t.size(), total / n,
+			sorted[n / 2] if t.size() > 0 else 0.0, sorted[mini(t.size() - 1, n * 95 / 100)] if t.size() > 0 else 0.0,
+			sorted[t.size() - 1] if t.size() > 0 else 0.0, 1000.0 / maxf(0.001, total / n), float(int(prepare[lit])) / 1000.0 / n,
+			part.x, part.y, part.z])
+	var s: Sim = null
+	for child in (_run.get_children() if _run != null else []):
+		if child is RunDriver:
+			s = (child as RunDriver).sim
+	print("PERF scene delvers=%d monsters=%d effects_peak=%d lights_peak=%d tick=%d" % [
+		s.delvers.size() if s != null else 0, s.monsters.size() if s != null else 0, fx_peak, lights_peak, _run_tick()])
+	if driver != null:
+		driver.set_physics_process(true)
 
 
 ## The tick of the run being shown, or -1 when there is none yet.
@@ -320,8 +417,22 @@ func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: Str
 		for cls in CharacterScreen.playable_classes():
 			if cls != local_class and not Content.baseline(cls + "_b1").is_empty():
 				sheets.append(Content.baseline(cls + "_b1"))
+	var pargs := OS.get_cmdline_user_args()
+	var party_at := pargs.find("--party")
+	if party_at >= 0 and party_at + 1 < pargs.size():
+		# Previews (T-137): a party of chosen races, and with --blood each race's mechanic shown.
+		var chosen := PartyPreview.sheets(pargs[party_at + 1])
+		if not chosen.is_empty():
+			sheets = chosen
+		BloodLayer.preview.clear()
+		if pargs.has("--blood"):
+			for i in sheets.size():
+				var race := String((sheets[i] as Dictionary).get("race", ""))
+				if PartyPreview.SHOWCASE.has(race):
+					BloodLayer.preview[i] = (PartyPreview.SHOWCASE[race] as Dictionary).duplicate(true)
 	var driver := SheetDriver.new()
 	driver.autopilot = autopilot
+	_record_into(driver)
 	_begin_run(driver, false, true, false)
 	var args := OS.get_cmdline_user_args()
 	var seed := PackedByteArray()
@@ -329,8 +440,27 @@ func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: Str
 	if at >= 0 and at + 1 < args.size():
 		for k in 32:
 			seed.append((k * 37 + 11 + int(args[at + 1]) * 7) & 0xFF)
+	var variant_at := args.find("--find-variant")
+	if variant_at >= 0 and variant_at + 1 < args.size():
+		# Previews (T-135): the first seed whose opening a rift's variant warden holds (Grusk in the
+		# Rimehollow), entered a little before its quake.
+		var found := find_variant(args[variant_at + 1], sheets)
+		if not found.is_empty():
+			seed = found["seed"]
+			offset = maxi(0, int(found["quake"]) - 240)
 	var floor_at := args.find("--floor")
-	driver.start_bell(sheets, offset, 0, seed, int(args[floor_at + 1]) if floor_at >= 0 and floor_at + 1 < args.size() else 1)
+	var lord_at := args.find("--lord")
+	var lord := args[lord_at + 1] if lord_at >= 0 and lord_at + 1 < args.size() else ""
+	if not lord.is_empty():
+		# A floor lord's waking and fight, offline (T-136): its lord_wake stamp on the first tick.
+		LordPreview.install(lord, null)
+	if not driver.start_bell(sheets, offset, 0, seed, int(args[floor_at + 1]) if floor_at >= 0 and floor_at + 1 < args.size() else 1):
+		return
+	var east := int(args[args.find("--lord-east") + 1]) if args.find("--lord-east") >= 0 else 150
+	if not lord.is_empty() and LordPreview.install(lord, driver.sim, east):
+		driver.first_stamps = LordPreview.stamp(lord, not args.has("--no-writ"))
+		driver.record_extra["lord"] = lord
+		driver.record_extra["lord_east"] = east
 
 
 ## A rift run of Baseline sheets (main's --rift <number>: 1 is the Rimehollow and Hoarfang), for
@@ -345,8 +475,64 @@ func _start_rift(rift: int, with_bots: bool) -> void:
 				sheets.append(Content.baseline(cls + "_b1"))
 	var driver := SheetDriver.new()
 	driver.autopilot = OS.get_cmdline_user_args().has("--autopilot")
+	_record_into(driver)
 	_begin_run(driver, false, true, false)
 	driver.start_sheets(sheets, 0, rift)
+
+
+## The first of 400 seeds whose Floor-1 opening the variant warden `kind` holds, by the sim's own
+## draw (C7 M4 variant: child(floor seed, "variant:<rift>:<opening>") below its chance), read here
+## only to choose a seed: {seed, quake}, or {}.
+static func find_variant(kind: String, sheets: Array) -> Dictionary:
+	var party: Array = []
+	for i in sheets.size():
+		party.append({"slot": i, "sheet": sheets[i]})
+	for n in 400:
+		var seed := PackedByteArray()
+		for k in 32:
+			seed.append((k * 37 + 11 + n * 7) & 0xFF)
+		var sim := Sim.create(SheetDriver.bell_config(seed, party, 0, 1))
+		if sim == null or sim.opening.is_empty():
+			continue
+		var sheet: Dictionary = Content.table("rifts").get(String(sim.opening.get("rift", "")), {})
+		var v: Dictionary = sheet.get("variant", {})
+		if String(v.get("kind", "")) != kind:
+			continue
+		var w := Seeds.child(seed, "variant:%d:%d" % [int(sim.opening["number"]), int(sim.opening.get("opening", 0))])
+		if w.decode_u32(0) % 100 < int(v.get("chance", 10)):
+			print("--find-variant: seed %d opens %s held by %s (quake at %d)" % [n, String(sim.opening["rift"]), kind, int(sim.opening.get("quake", 0))])
+			return {"seed": seed, "quake": int(sim.opening.get("quake", 0))}
+	print("--find-variant: no seed of 400 gives %s" % kind)
+	return {}
+
+
+## main.gd --record <path>: the offline run is kept for ReplayDriver (<path>.nfl and .json).
+func _record_into(driver: SheetDriver) -> void:
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--record")
+	if at < 0 or at + 1 >= args.size():
+		return
+	driver.record_path = args[at + 1]
+	var shown := {}
+	for slot: int in BloodLayer.preview:
+		shown[str(slot)] = BloodLayer.preview[slot]
+	if not shown.is_empty():
+		driver.record_extra["blood"] = shown
+
+
+## main.gd --replay <path>: a recorded run played on screen again, tick for tick (T-135, T-136).
+func _start_replay(path: String) -> void:
+	_again = func() -> void: _start_replay(path)
+	_clear_screen()
+	var driver := ReplayDriver.new()
+	var why := driver.open(path)
+	if not why.is_empty():
+		push_error("--replay: " + why)
+		print("REPLAY REFUSED: ", why)
+		_quit(1)
+		return
+	_begin_run(driver, false, true, false)
+	driver.begin()
 
 
 ## A canned GET /api/runs/:id answer for the screenshot harness (never used in a real run).

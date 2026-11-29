@@ -15,6 +15,8 @@
 //                          once, signed by the authority (--keypair)
 //   --program <path>       the built program (default target/deploy/noonfall.so; build with `anchor build`)
 //   --program-keypair <p>  the program's address keypair (default target/deploy/noonfall-keypair.json)
+//   --upgrade-authority <base58>  after everything else, hand the program's upgrade authority to
+//                          this Squads multisig vault (T-151); the deployer's keypair is the current one
 //   --skip-deploy          only create the Config of a program already deployed
 //   --yes-devnet           required to touch devnet, so nobody spends devnet SOL by accident
 //
@@ -31,8 +33,11 @@ import { parseArgs } from "node:util";
 import { Connection, LAMPORTS_PER_SOL, PublicKey, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { clusterOf } from "../src/chain/adapter.ts";
 import { readKeypair } from "../src/chain/env.ts";
-import { createItemCollectionIx, initializeIx, setMaxClassIx } from "../src/chain/instructions.ts";
-import { IDL_FEATURES, MAX_CLASS, MIN_MAX_CLASS, configAddress, decodeAccount, featuresOfConfig, itemsCollectionAddress } from "../src/chain/layout.ts";
+import { initializeIx, setMaxClassIx } from "../src/chain/instructions.ts";
+import { IDL_FEATURES, MAX_CLASS, MIN_MAX_CLASS, configAddress, decodeAccount, featuresOfConfig } from "../src/chain/layout.ts";
+
+import { ensureItemCollection } from "./item-collection.ts";
+import { setUpgradeAuthorityArgs } from "./upgrade-authority.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 
@@ -52,6 +57,7 @@ const { values } = parseArgs({
     program: { type: "string", default: join(ROOT, "target", "deploy", "noonfall.so") },
     "program-keypair": { type: "string", default: join(ROOT, "target", "deploy", "noonfall-keypair.json") },
     "skip-deploy": { type: "boolean", default: false },
+    "upgrade-authority": { type: "string" },
     "yes-devnet": { type: "boolean", default: false },
   },
 });
@@ -107,12 +113,13 @@ if (existing) {
 const configNow = Buffer.from((await connection.getAccountInfo(config, "confirmed"))!.data);
 if (featuresOfConfig(configNow).classGate) console.log(`classes   1 to ${decodeAccount("Config", configNow).max_class} may be chosen`);
 if (values["core-asset"]) {
-  const items = itemsCollectionAddress(programId);
-  if (await connection.getAccountInfo(items, "confirmed")) console.log(`items     collection ${items.toBase58()} exists`);
-  else {
-    const signature = await sendAndConfirmTransaction(connection, new Transaction().add(createItemCollectionIx(programId, deployer.publicKey)), [deployer], { commitment: "confirmed" });
-    console.log(`items     collection ${items.toBase58()} created in ${signature}; run the server with NOONFALL_CORE_ASSET=1`);
-  }
+  const result = await ensureItemCollection(
+    programId, deployer.publicKey,
+    async (address) => !!(await connection.getAccountInfo(address, "confirmed")),
+    async (instruction) => sendAndConfirmTransaction(connection, new Transaction().add(instruction), [deployer], { commitment: "confirmed" }),
+  );
+  if (result.signature) console.log(`items     collection ${result.address.toBase58()} created in ${result.signature}; run the server with NOONFALL_CORE_ASSET=1`);
+  else console.log(`items     collection ${result.address.toBase58()} exists`);
 }
 if (values["max-class"]) {
   const n = Number(values["max-class"]);
@@ -121,6 +128,13 @@ if (values["max-class"]) {
   if (!(decodeAccount("Config", configNow).authority as PublicKey).equals(deployer.publicKey)) fail("set_max_class is the authority's: pass its keypair as --keypair");
   const signature = await sendAndConfirmTransaction(connection, new Transaction().add(setMaxClassIx(programId, deployer.publicKey, n)), [deployer], { commitment: "confirmed" });
   console.log(`classes   1 to ${n} from now on (set_max_class in ${signature})`);
+}
+
+if (values["upgrade-authority"]) {
+  const vault = new PublicKey(values["upgrade-authority"]).toBase58();
+  const moved = spawnSync("solana", setUpgradeAuthorityArgs(programId.toBase58(), vault, values.keypair!, url), { stdio: "inherit", shell: process.platform === "win32" });
+  if (moved.status !== 0) fail("solana program set-upgrade-authority failed");
+  console.log(`upgrade   authority now the multisig ${vault}: upgrades go through a Squads proposal`);
 }
 
 console.log("\nRun the server against it:");

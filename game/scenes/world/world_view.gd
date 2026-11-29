@@ -3,9 +3,13 @@ extends Node2D
 ## Draws a run. It reads the Sim through a RunDriver and never writes to it, interpolates
 ## between ticks so 30 simulation ticks look smooth at any frame rate, and turns Sim.events
 ## into effects, sound and the character moments (C1). Layers, bottom to top:
-##   tiles (TileLayer: floor, walls, doors), ground (shadows, snares, telegraphs, items),
-##   actors (y-sorted ActorSprites and the props: braziers, pillars), fx (FxLayer: every
-##   effect strip, projectiles, orbs, floating words), over (bars, marks, toasts).
+##   tiles (TileLayer: floor, walls, doors), decals (the bog, the bodies' shadows), the dark's pass
+##   (DarkLayer.mask, T-149: the floor's mood and the rule's dark, with the lights), wall lights
+##   (WallLights: torches and braziers), ground (snares, telegraphs, items, finds), actors (y-sorted
+##   ActorSprites, each shaded by the dark at its feet, and the props: braziers, pillars), dark (what
+##   the dark never hides: telegraphs on a dark floor, glints, flares), fx (FxLayer: every effect
+##   strip, projectiles, orbs, floating words), over (bars, marks, toasts). The HUD is a CanvasLayer of
+##   its own: nothing here dims it.
 ## Effects are played by key from the art's effect maps (FxBook), so any monster, boss,
 ## skill or status the sim names draws without code here knowing it.
 ## Built in code, so main.gd can make one with WorldView.new() and bind() it.
@@ -57,8 +61,11 @@ var tiles: TileLayer = null
 var ground: GroundLayer = null
 var actors: Node2D = null
 var fx: FxLayer = null
-var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107)
+var dark: DarkLayer = null              # the dark of a Bell floor, and what it never hides (T-107, T-149)
+var walls: WallLights = null            # the wall torches and braziers of a lit room (T-149)
 var over: OverLayer = null
+var rift: RiftLayer = null              # the M4 rifts' devices, rims, clouds, lamps and holds (T-135)
+var blood: BloodLayer = null            # the race mechanics on the delvers (T-137)
 var sound: SoundBoard = null
 
 var _sim: Sim = null
@@ -89,6 +96,7 @@ var seen_rooms: Dictionary = {}
 ## Delvers holding INTERACT on an orb (CR-010): slot -> {t0, orb}; FxLayer draws the hold ring.
 var absorbing: Dictionary = {}
 var seen_corridors: Dictionary = {}
+var _on_screen: Rect2 = Rect2()        # this frame's view, grown: the bodies the dark shades
 
 
 func _ready() -> void:
@@ -102,12 +110,23 @@ func _build() -> void:
 	add_child(tiles)
 	ground = GroundLayer.new()
 	ground.view = self
+	add_child(ground.decals)
+	dark = DarkLayer.new()
+	dark.view = self
+	add_child(dark.mask)
+	walls = WallLights.new()
+	walls.view = self
+	add_child(walls)
 	add_child(ground)
+	rift = RiftLayer.new()
+	rift.view = self
+	add_child(rift)
+	blood = BloodLayer.new()
+	blood.view = self
+	add_child(blood)
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
 	add_child(actors)
-	dark = DarkLayer.new()
-	dark.view = self
 	add_child(dark)
 	fx = FxLayer.new()
 	fx.view = self
@@ -115,6 +134,8 @@ func _build() -> void:
 	over = OverLayer.new()
 	over.view = self
 	add_child(over)
+	add_child(rift.top())
+	add_child(blood.top())
 	sound = SoundBoard.new()
 	add_child(sound)
 
@@ -179,6 +200,8 @@ func latest_pos(id: int) -> Vector2:
 
 ## The move a warden has under way (the rotation entry's "do"), or "".
 static func warden_move(m: Monster) -> String:
+	if m != null and String(m.def.get("behaviour", "")) == "lord":
+		return m.l_move          # a floor lord's pattern under way (lord.gd), "" between patterns
 	if m == null or String(m.def.get("behaviour", "")) != "warden":
 		return ""
 	var phases: Array = m.def.get("phases", [])
@@ -198,7 +221,9 @@ static func attack_of(m: Monster) -> Dictionary:
 	if not move.is_empty():
 		var mv: Dictionary = (m.def.get("moves", {}) as Dictionary).get(move, {}).duplicate()
 		mv["id"] = move
-		mv["shape"] = String(mv.get("kind", ""))
+		mv["shape"] = String(mv.get("kind", mv.get("shape", "")))
+		if String(mv.get("hit", "")) == "ruin":
+			mv["hit"] = "lethal"     # a lord's ruin kills from full health: the lethal cue and edge flash
 		return mv
 	return m.attack()
 
@@ -249,10 +274,13 @@ func _on_started(started_sim: Sim) -> void:
 	tiles.configure(started_sim.arena_w, started_sim.arena_h, wall_tiles(started_sim), atlas)
 	tiles.set_doors(started_sim.doors)
 	tiles.set_floor(floor_look(started_sim, atlas))
+	walls.build(started_sim, tiles)
 	seen_rooms.clear()
 	seen_corridors.clear()
 	_see(started_sim)
 	_make_props(started_sim, atlas)
+	rift.rebuild(started_sim)
+	blood.clear()
 	_fighting = -1
 	_floor_place = Cues.place_of(started_sim)
 	_enter_place(_floor_place)
@@ -311,7 +339,7 @@ func _sync_actors(s: Sim) -> void:
 	for m in s.monsters:
 		if not _actors.has(m.id):
 			var a := ActorSprite.new()
-			a.setup_monster(m.id, m.kind)
+			a.setup_monster(m.id, m.kind, m.order)
 			actors.add_child(a)
 			_actors[m.id] = a
 	if _actors.size() > s.delvers.size() + s.monsters.size():
@@ -491,9 +519,11 @@ func _add_prop(key: String, at: Vector2, kind: String, index: int, scale_by: flo
 
 
 func _animate_props(s: Sim) -> void:
+	var shaded := dark.active()
 	for p in _props:
 		var node: Sprite2D = p["node"]
 		var key := String(p["key"])
+		node.modulate = DarkLayer.as_modulate(dark.body_shade(node.position)) if shaded else Color.WHITE
 		var info := SpriteBank.info(key)
 		var frame := 0
 		if node.texture == null:
@@ -521,11 +551,16 @@ func _process(delta: float) -> void:
 	_since_tick += delta
 	alpha = clampf(_since_tick / TICK_SECONDS, 0.0, 1.0)
 	_sync_actors(_sim)
+	_place_view(_sim)
+	dark.prepare(_sim)
+	var shaded := dark.active()
+	_on_screen = Rect2(-position, get_viewport_rect().size).grow(64.0)
 	var slot := local_slot()
 	for d in _sim.delvers:
 		var a := actor(d.slot)
 		var at := entity_pos(d.slot)
 		a.position = at.round()
+		_shade(a, at, shaded)
 		a.animate_delver(d, _moved(d.slot), clock, alpha, d.slot == slot)
 		if d.slot == slot and a.footstep:
 			sound.footstep(_surface, at)
@@ -533,6 +568,7 @@ func _process(delta: float) -> void:
 	for m in _sim.monsters:
 		var a := actor(m.id)
 		a.position = entity_pos(m.id).round()
+		_shade(a, entity_pos(m.id), shaded)
 		# A Shale Wyrm underground is unseen (T-082): the ground layer draws its ripple instead.
 		a.visible = not m.burrowed
 		a.animate_monster(m, _moved(m.id), clock, alpha, m.hidden and _sees_hidden(_sim, me, m))
@@ -542,8 +578,24 @@ func _process(delta: float) -> void:
 		input.aim_origin = global_position - _shake() + entity_pos(slot)
 		driver.set_input(input.take_record())
 	ground.queue_redraw()
+	ground.decals.queue_redraw()
 	fx.queue_redraw()
 	over.queue_redraw()
+
+
+## A body takes the dark at its feet: a share of the mood with a faint cold rim, all of the rule's
+## dark (DarkLayer.body_shade, T-149). Out of the dark, nothing.
+func _shade(a: ActorSprite, at: Vector2, shaded: bool) -> void:
+	if not shaded:
+		a.shade = Color(0, 0, 0, 0)
+		a.rim = Color(1, 1, 1, 0)
+		return
+	if not _on_screen.has_point(at):
+		return                       # off screen: it is shaded again when it comes into view
+	var t0 := Time.get_ticks_usec()
+	a.shade = dark.body_shade(at)
+	a.rim = dark.rim_at(at, a.shade)
+	DarkLayer.prepare_usec += Time.get_ticks_usec() - t0
 
 
 ## A hidden ambusher shows as an outline inside a living party delver's trap detection
@@ -824,11 +876,96 @@ func _event(e: Dictionary, s: Sim) -> void:
 			_play_row(type, at)
 			fx.play("fx/landing_dust", {"at": at})
 			fx.text("surfaces!" if type == "surface" else "dives", at + Vector2(0, -24), Pal.SIGNAL if type == "surface" else Pal.IRON, clock, type == "surface")
+		_:
+			rift.on_event(type, e, s)
+			if type == "lord_rise":
+				_on_lord_rise(e, s)
+			_on_m4_event(type, e, s)
+			if type in MOMENTS_M4:
+				moment.emit(type, e)
 	# A family's extra strip for an event that names a monster (T-074): art, not code.
 	if e.has("monster") and type in ActorSprite.EXTRA_EVENTS:
 		var a := actor(int(e["monster"]))
 		if a != null:
 			a.play_extra(type, clock)
+
+
+# ------------------------------------------------------------------ M4 events (C1 M4)
+
+## The sub-kind keys of the M4 events: a device's kind, a lamp's or a beast's what, a boss state,
+## a rite, a Word; the cue row's table of the same name gives each its sound.
+const M4_SUBS: Dictionary = {"kind": "kinds", "what": "whats", "state": "states", "word": "words", "rite": "rites"}
+## The M4 events the HUD words (Hud._on_moment): the rifts' (T-135), the lords' (T-136), the bloods' (T-137).
+const MOMENTS_M4: Array[String] = ["device", "stele", "stele_refused", "rite", "rite_refused", "lasting_mark", "curse_stage",
+	"break", "boss_state", "lamp", "firedamp", "keyed", "lord_wake", "lord_rise", "lord_leave", "toll", "reeling", "drum",
+	"raw_mark", "word", "beast", "upgrade"]
+
+
+## An event with no drawing of its own yet (the rifts, lords and bloods of M4 until T-135 to T-137
+## give them their screens): its sound from its cues.json row (by sub-kind where the row has a
+## table), placed where the event happened, and its effect from map_m4.json (event:<type>:<sub>,
+## else event:<type>). Unknown types stay silent.
+func _on_m4_event(type: String, e: Dictionary, s: Sim) -> void:
+	var row := Cues.event(type)
+	if row.is_empty():
+		return
+	var sub := ""
+	var snd: Variant = row.get("sound")
+	for k: String in M4_SUBS:
+		if e.has(k):
+			sub = String(e[k])
+			var table: Dictionary = row.get(M4_SUBS[k], {})
+			if table.has(sub):
+				snd = table[sub]
+			break
+	var id := int(e.get("monster", e.get("id", -1)))
+	if id < 0 and e.has("lord"):
+		for m: Monster in s.monsters:
+			if Content.lord_of_monster(m.kind) == String(e["lord"]):
+				id = m.id
+				break
+	var at := Vector2.ZERO
+	if e.has("slot") and int(e["slot"]) >= 0:
+		at = latest_pos(int(e["slot"]))
+	elif e.has("x") and e.has("y"):
+		at = Vector2(float(int(e["x"])), float(int(e["y"])))
+	elif id >= 0:
+		at = latest_pos(id)
+	var plain := snd is String and not String(snd).is_empty() and not String(snd).contains("<") and not String(snd).contains(":")
+	if plain and not String(snd) in ["swing", "skill", "telegraph", "outcome"]:
+		var db := float(row.get("db", 0.0))
+		if String(row.get("at", "")) == "flat":
+			sound.play_cue(String(snd), db)
+		else:
+			sound.play_at(String(snd), at, db)
+	var key := FxBook.event_key(type, sub)
+	if not key.is_empty():
+		# A ground effect lands on the event's own point (the lodestone a hum drags towards, a
+		# cloud); a body effect on the delver it names, else the monster or lord.
+		var ground := Vector2(float(int(e["x"])), float(int(e["y"]))) if e.has("x") and e.has("y") else at
+		var who := int(e["slot"]) if e.has("slot") and int(e["slot"]) >= 0 else id
+		fx.play(key, {"at": ground, "caster": who, "target": who, "large": who == id and id >= 0})
+		if type == "hum" and who >= 0 and FxBook.has("event:hum:slide"):
+			fx.play("event:hum:slide", {"caster": who, "aim": (ground - at).angle()})
+
+
+## A floor lord rises in its place (C1 M4, T-136): its rising strip, the ground shaking under it,
+## its roar, and its fight's theme.
+func _on_lord_rise(e: Dictionary, s: Sim) -> void:
+	var id := int(e.get("id", -1))
+	_index(s)
+	_sync_actors(s)
+	_snapshot(s)
+	var m := monster(id)
+	var a := actor(id)
+	if a != null:
+		a.play_once("rise", clock)
+	shake(2.0, 1.2)
+	if m != null:
+		var roar := Cues.boss_sound(m.kind, "roar")
+		if not roar.is_empty():
+			sound.play_at(roar, latest_pos(id))
+		_begin_fight(m)
 
 
 # ------------------------------------------------------------------ light, hunger and the False Sky (T-107)
@@ -1455,7 +1592,10 @@ func _rebuild_arena(s: Sim) -> void:
 	tiles.configure(s.arena_w, s.arena_h, wall_tiles(s), atlas)
 	tiles.set_doors(s.doors)
 	tiles.set_floor(floor_look(s, atlas) if s.rift_now == 0 else {})
+	walls.build(s, tiles)
 	_make_props(s, atlas)
+	rift.rebuild(s)
+	blood.clear()
 	_sync_actors(s)
 	_snapshot(s)
 	_prev = _curr.duplicate()
@@ -1520,6 +1660,7 @@ func _on_bell_event(type: String, e: Dictionary, s: Sim) -> void:
 			fx.text("the ground shakes", me + Vector2(0, -44), Pal.LANTERN, clock, true, 2.0)
 		"mouth":
 			var at := Vector2(float(e.get("x", 0)), float(e.get("y", 0)))       # pixels
+			rift.on_event(type, e, s)      # the rim's colour (C7 M4 tell)
 			_play_row(type, at)
 			fx.text("a rift's mouth", at + Vector2(0, -24), Pal.SOUL_LIGHT, clock, true, 2.0)
 		"rift_enter":

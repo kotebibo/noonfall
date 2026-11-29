@@ -2,11 +2,11 @@
 id: T-014
 title: "Online lobby with characters: room code, character cards, ready, refused, start"
 lane: client
-status: blocked
-owner: "alex+claude"
-claimed: 2026-11-27 20:24 UTC
+status: open
+owner: ""
+claimed: 
 touches: [game/scenes/lobby/, game/scenes/main/]
-depends: [T-003, T-005, T-039]
+depends: [T-005]
 ---
 
 ## Goal
@@ -24,3 +24,4 @@ Meets C4 (lobby rows with race, class and level; the refused frame) and C5 (room
 - 2026-11-27 20:34 UTC: Lobby rewritten to amended C4/C5: wallet sign-in required, Bearer session, character asset, rift/stake/pool pickers, pool entry via Wallet.sign_and_send, refused signal via has_signal check (lands with net/T-038). Offline path kept. Sim tests pass against GODOT_BIN=Godot 4.7.2.
 - 2026-11-27 21:10 UTC: The browser lobby, signed session requests, room reload and character cards are integrated. Two independent devnet wallets need T-035 and a public relay.
 - 2026-11-28 01:12 UTC: On client/M1-integration: a desktop client rejoins its run after its window closes (user://room.json from run start, T-012 same-token reconnect; e2e-checked, run VERIFIED); pool line 'band I, 0.05 SOL'; lobby says when the server has no character routes. Still blocked on T-039 and the chain's routes on main.
+- 2026-11-29 (lead, re-split for parallel work): T-003 and T-039 (net) are done. Alex's loan ends (net holds all of server/ now), so the task is back in the client lane, unclaimed. Builds against C4 and C5 (contract) with a local server on the fake chain and the client's wallet bridge (T-179; the OFFLINE MOCK until it lands); joins with the server at the lead's integration check (T-183). The devnet two-browser check goes with the deploy (T-011).

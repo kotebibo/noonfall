@@ -111,6 +111,62 @@
   ],
   "rows": 3
  },
+ "monster/blood_thrall_attack": {
+  "fps": 10,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/blood_thrall_death": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 1
+ },
+ "monster/blood_thrall_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/blood_thrall_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
  "monster/charnel_golem_attack": {
   "fps": 10,
   "frame": [
@@ -391,7 +447,7 @@
   ],
   "rows": 3
  },
- "monster/ossuary_knight_lance_attack": {
+ "monster/ossuary_knight_attack": {
   "fps": 10,
   "frame": [
    32,
@@ -405,7 +461,7 @@
   ],
   "rows": 3
  },
- "monster/ossuary_knight_lance_death": {
+ "monster/ossuary_knight_death": {
   "fps": 8,
   "frame": [
    32,
@@ -419,35 +475,7 @@
   ],
   "rows": 1
  },
- "monster/ossuary_knight_lance_idle": {
-  "fps": 6,
-  "frame": [
-   32,
-   32
-  ],
-  "frames": 2,
-  "loop": true,
-  "pivot": [
-   16,
-   29
-  ],
-  "rows": 3
- },
- "monster/ossuary_knight_lance_move": {
-  "fps": 8,
-  "frame": [
-   32,
-   32
-  ],
-  "frames": 4,
-  "loop": true,
-  "pivot": [
-   16,
-   29
-  ],
-  "rows": 3
- },
- "monster/ossuary_knight_leech_attack": {
+ "monster/ossuary_knight_grey_attack": {
   "fps": 10,
   "frame": [
    32,
@@ -461,7 +489,7 @@
   ],
   "rows": 3
  },
- "monster/ossuary_knight_leech_death": {
+ "monster/ossuary_knight_grey_death": {
   "fps": 8,
   "frame": [
    32,
@@ -475,7 +503,7 @@
   ],
   "rows": 1
  },
- "monster/ossuary_knight_leech_idle": {
+ "monster/ossuary_knight_grey_idle": {
   "fps": 6,
   "frame": [
    32,
@@ -489,7 +517,7 @@
   ],
   "rows": 3
  },
- "monster/ossuary_knight_leech_move": {
+ "monster/ossuary_knight_grey_move": {
   "fps": 8,
   "frame": [
    32,
@@ -503,7 +531,35 @@
   ],
   "rows": 3
  },
- "monster/ossuary_knight_ward_attack": {
+ "monster/ossuary_knight_idle": {
+  "fps": 6,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 2,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/ossuary_knight_move": {
+  "fps": 8,
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   16,
+   29
+  ],
+  "rows": 3
+ },
+ "monster/ossuary_knight_white_attack": {
   "fps": 10,
   "frame": [
    32,
@@ -517,7 +573,7 @@
   ],
   "rows": 3
  },
- "monster/ossuary_knight_ward_death": {
+ "monster/ossuary_knight_white_death": {
   "fps": 8,
   "frame": [
    32,
@@ -531,7 +587,7 @@
   ],
   "rows": 1
  },
- "monster/ossuary_knight_ward_idle": {
+ "monster/ossuary_knight_white_idle": {
   "fps": 6,
   "frame": [
    32,
@@ -545,7 +601,7 @@
   ],
   "rows": 3
  },
- "monster/ossuary_knight_ward_move": {
+ "monster/ossuary_knight_white_move": {
   "fps": 8,
   "frame": [
    32,

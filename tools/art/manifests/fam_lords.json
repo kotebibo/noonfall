@@ -265,132 +265,6 @@
   ],
   "rows": 3
  },
- "boss/hollowmaw_death": {
-  "fps": 6,
-  "frame": [
-   192,
-   192
-  ],
-  "frames": 10,
-  "loop": false,
-  "pivot": [
-   96,
-   104
-  ],
-  "rows": 1
- },
- "boss/hollowmaw_disgorge": {
-  "fps": 8,
-  "frame": [
-   192,
-   192
-  ],
-  "frames": 6,
-  "loop": false,
-  "pivot": [
-   96,
-   104
-  ],
-  "rows": 1
- },
- "boss/hollowmaw_idle": {
-  "fps": 5,
-  "frame": [
-   192,
-   192
-  ],
-  "frames": 4,
-  "loop": true,
-  "pivot": [
-   96,
-   104
-  ],
-  "rows": 3
- },
- "boss/hollowmaw_inhale": {
-  "fps": 8,
-  "frame": [
-   192,
-   192
-  ],
-  "frames": 8,
-  "loop": false,
-  "pivot": [
-   96,
-   104
-  ],
-  "rows": 1
- },
- "boss/hollowmaw_rim_snap": {
-  "fps": 10,
-  "frame": [
-   192,
-   192
-  ],
-  "frames": 6,
-  "loop": false,
-  "pivot": [
-   96,
-   104
-  ],
-  "rows": 1
- },
- "boss/hollowmaw_shelf_break": {
-  "fps": 6,
-  "frame": [
-   192,
-   192
-  ],
-  "frames": 6,
-  "loop": false,
-  "pivot": [
-   96,
-   104
-  ],
-  "rows": 1
- },
- "boss/hollowmaw_stagger": {
-  "fps": 6,
-  "frame": [
-   192,
-   192
-  ],
-  "frames": 4,
-  "loop": true,
-  "pivot": [
-   96,
-   104
-  ],
-  "rows": 1
- },
- "boss/hollowmaw_tongue_lash": {
-  "fps": 10,
-  "frame": [
-   192,
-   192
-  ],
-  "frames": 6,
-  "loop": false,
-  "pivot": [
-   96,
-   104
-  ],
-  "rows": 3
- },
- "boss/hollowmaw_walk": {
-  "fps": 8,
-  "frame": [
-   192,
-   192
-  ],
-  "frames": 6,
-  "loop": true,
-  "pivot": [
-   96,
-   104
-  ],
-  "rows": 3
- },
  "boss/leagueswallow_boarding_coil": {
   "fps": 8,
   "frame": [
@@ -615,7 +489,7 @@
   ],
   "rows": 1
  },
- "boss/morrowgrim_shroud": {
+ "boss/morrowgrim_shroud_of_doubt": {
   "fps": 6,
   "frame": [
    192,
@@ -920,6 +794,132 @@
   "pivot": [
    96,
    170
+  ],
+  "rows": 3
+ },
+ "boss/old_hollowmaw_death": {
+  "fps": 6,
+  "frame": [
+   192,
+   192
+  ],
+  "frames": 10,
+  "loop": false,
+  "pivot": [
+   96,
+   104
+  ],
+  "rows": 1
+ },
+ "boss/old_hollowmaw_disgorge": {
+  "fps": 8,
+  "frame": [
+   192,
+   192
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   96,
+   104
+  ],
+  "rows": 1
+ },
+ "boss/old_hollowmaw_idle": {
+  "fps": 5,
+  "frame": [
+   192,
+   192
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   96,
+   104
+  ],
+  "rows": 3
+ },
+ "boss/old_hollowmaw_inhale": {
+  "fps": 8,
+  "frame": [
+   192,
+   192
+  ],
+  "frames": 8,
+  "loop": false,
+  "pivot": [
+   96,
+   104
+  ],
+  "rows": 1
+ },
+ "boss/old_hollowmaw_rim_snap": {
+  "fps": 10,
+  "frame": [
+   192,
+   192
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   96,
+   104
+  ],
+  "rows": 1
+ },
+ "boss/old_hollowmaw_shelf_break": {
+  "fps": 6,
+  "frame": [
+   192,
+   192
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   96,
+   104
+  ],
+  "rows": 1
+ },
+ "boss/old_hollowmaw_stagger": {
+  "fps": 6,
+  "frame": [
+   192,
+   192
+  ],
+  "frames": 4,
+  "loop": true,
+  "pivot": [
+   96,
+   104
+  ],
+  "rows": 1
+ },
+ "boss/old_hollowmaw_tongue_lash": {
+  "fps": 10,
+  "frame": [
+   192,
+   192
+  ],
+  "frames": 6,
+  "loop": false,
+  "pivot": [
+   96,
+   104
+  ],
+  "rows": 3
+ },
+ "boss/old_hollowmaw_walk": {
+  "fps": 8,
+  "frame": [
+   192,
+   192
+  ],
+  "frames": 6,
+  "loop": true,
+  "pivot": [
+   96,
+   104
   ],
   "rows": 3
  },
