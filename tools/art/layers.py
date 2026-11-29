@@ -3039,12 +3039,15 @@ EYES = {                # eye pixels (grid column, cell row) of the down heads, 
 }
 
 
+BUST_LIFT = {"dwarf": 4}     # the Dwarf's head sits lower on the sprite; lift it so the HUD's crop keeps the eyes
+
+
 def bust_head(race: str) -> np.ndarray:
     """64x64: a neck, then the down head doubled with Scale2x and re-outlined at 1 px."""
     top, rows = HEADS[race]["down"]
     raw = paint(rows, 0, 0, w=20, h=len(rows), name=race, width=20)
     big = scale2x(raw)
-    ox, oy = 12, BUST_CHIN - 2 * (20 - top) + 2
+    ox, oy = 12, BUST_CHIN - 2 * (20 - top) + 2 - BUST_LIFT.get(race, 0)
     for c, r in EYES[race]:
         x, y = 2 * c, 2 * (r - top)
         big[y, x] = (*WHITE[:3], A_PLAIN)
