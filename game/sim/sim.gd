@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 52          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel, 52 Thawing in the state)
+const SIM_VERSION := 53          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel, 52 Thawing in the state, 53 Duke Veyran)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -1781,6 +1781,52 @@ func spawn_adds(m: Monster, adds: Dictionary) -> void:
 		emit({"type": "add", "monster": add.id, "kind": add.kind, "by": m.id, "x": add.x, "y": add.y})
 
 
+## The Duke's Heart (Boss - Duke Veyran): it hangs over the altar with 5% of his maximum, does not
+## attack, and takes holy and blunt at 150% (the undead row).
+func raise_heart(m: Monster, mv: Dictionary) -> void:
+	if m.w_heart >= 0:
+		return
+	var origin := hall_origin(m)
+	var at: Array = mv.get("at", [224, 40])
+	var h := Monster.spawn(_next_id, String(mv.get("monster", "")), origin[0] + int(at[0]), origin[1] + int(at[1]), delvers.size(), "normal")
+	_next_id += 1
+	h.max_hp = maxi(1, m.max_hp * int(mv.get("pct", 5)) / 100)
+	h.hp = h.max_hp
+	h.def = h.def.duplicate()
+	h.def["add_of"] = m.id
+	h.pack = -m.id
+	h.never_leash = true
+	monsters.append(h)
+	m.w_heart = h.id
+	emit({"type": "add", "monster": h.id, "kind": h.kind, "by": m.id, "x": h.x, "y": h.y})
+	emit({"type": "boss_state", "monster": m.id, "state": "heart", "ticks": 0})
+
+
+## True while the monster's Heart has risen and lives.
+func heart_beats(m: Monster) -> bool:
+	if m.w_heart < 0:
+		return false
+	for o in monsters:
+		if o.id == m.w_heart:
+			return o.alive()
+	return false
+
+
+## The Feast (Boss - Duke Veyran): every living Thrall of his dies and he regains three times its
+## remaining health, at most 480 each. Killing them first returns nothing.
+func feast(m: Monster, mv: Dictionary) -> void:
+	var healed := 0
+	for o in monsters:
+		if o.alive() and o.kind == String(mv.get("monster", "")) and int(o.def.get("add_of", -1)) == m.id:
+			healed += mini(int(mv.get("cap", 480)), o.hp * int(mv.get("times", 3)))
+			o.hp = 0
+			o.state = Monster.ST_DEAD
+			free_slot_of(o)
+			emit({"type": "death", "target": o.id, "by": -1})
+	m.hp = mini(m.max_hp, m.hp + healed)
+	emit({"type": "feast", "monster": m.id, "healed": healed})
+
+
 ## Warden loot (Rift Loot Rolls): three draws from 0 to 99 in fixed order on the loot stream,
 ## essence, relic, riftkey. In a sealed rift every drop is held for the killing blow.
 func _warden_loot(m: Monster, killer: Delver) -> void:
@@ -3065,8 +3111,8 @@ func _line_probe(d: Delver) -> Monster:
 ## the caller (Shield Bash has its own rule).
 func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, staggers: bool = true,
 		element: String = "", melee: bool = true, force_crit: bool = false, phys_type: int = -1) -> int:
-	if m.burrowed:
-		return 0                   # a burrowed Shale Wyrm cannot be struck
+	if m.burrowed or m.w_mist:
+		return 0                   # a burrowed Shale Wyrm, or the Duke as mist, cannot be struck
 	# Damage and Armour, a delver hits a monster: base x skill%; the stat step; the class passive;
 	# a critical (one draw from the slot's own stream for every hit, LCK / 4 percent); armour.
 	var base := int(d.weapon.get("base", 10)) * skill_pct / 100
@@ -3247,6 +3293,9 @@ func summon(m: Monster, spec: Dictionary) -> void:
 ## A monster's health reached 0 (Family - Undead). An undead collapses into its core unless the
 ## blow was holy or it is already a core; anything else dies.
 func _monster_downed(m: Monster, slot: int, damage_type: String) -> void:
+	if heart_beats(m):
+		m.hp = 1                   # while his Heart beats the Duke cannot fall below 1 HP
+		return
 	var core := m.trait_def("undead_core")
 	if not core.is_empty() and m.state != Monster.ST_COLLAPSED and damage_type != String(core.get("skipped_by", "holy")):
 		m.state = Monster.ST_COLLAPSED

@@ -19,7 +19,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "781f6eb7dac1189ada0cd78d4d0b7b23c7ab669d5c318cacbf5c16290adccf7d"
+const GOLDEN_HASH := "4b534c371359efaf3a63d094f267004c4124780ae7d7b94d12cf6cd29b2b1696"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -50,7 +50,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft", "shaft_seam", "roll_buffer", "handovers",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft", "shaft_seam", "roll_buffer", "handovers", "veyran",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -5998,8 +5998,12 @@ func _test_rift_sheet() -> void:
 			"the Rimehollow keeps every limit but one: its Rimefoxes were cut from the slice (the lead's call)")
 	_eq([int(rifts["sanguine_bastion"]["number"]), int(rifts["verdigris_shaft"]["number"]), int(rifts["iron_barrow"]["number"]),
 			int(rifts["sanguine_bastion_veyran"]["number"])], [3, 4, 5, 6], "the Floor-1 rifts keep their C7 M4 numbers")
-	_check(String(Sim.config_error({"seed": _seed(1), "rift": 6, "party": _party(["vanguard_b1"] as Array[String])})).contains("draft"),
+	rifts["test_draft"] = {"number": 989, "name": "Draft", "kind": "sealed", "floor": 1, "band": 1, "weight": 0, "offering": 0, "lesson": ""}
+	_check(String(Sim.config_error({"seed": _seed(1), "rift": 989, "party": _party(["vanguard_b1"] as Array[String])})).contains("draft"),
 			"a run on a draft sheet is refused")
+	rifts.erase("test_draft")
+	_eq([RiftSheet.check(rifts["sanguine_bastion_veyran"]), Sim.config_error({"seed": _seed(1), "rift": 6, "party": _party(["vanguard_b1"] as Array[String])})],
+			[[] as Array[String], ""], "rift 6, the Duke's sealed Bastion, is a full sheet and runs")
 	_eq(Sim.create({"seed": _seed(1), "rift": RIME, "party": _party(["vanguard_b1"] as Array[String])}).device("brazier")["burn"], 1800,
 			"the brazier's integers come from devices.json")
 	var base: Dictionary = rime.duplicate(true)
@@ -6872,6 +6876,102 @@ func _test_handovers() -> void:
 		drink.append_array(bast.events.filter(func(e: Dictionary) -> bool: return e["type"] == "device"))
 	_eq([drink.size(), String(drink[0]["id"]) if not drink.is_empty() else "", String(drink[0]["state"]) if not drink.is_empty() else "", int(drink[0]["slot"]) if not drink.is_empty() else -2],
 			[1, "well", "used", 0], "a font's drink: device well, used, by slot 0")
+
+
+## Duke Veyran (Boss - Duke Veyran) in rift 6: his phase-1 timings, Mist Step's untargetable mist,
+## the Thralls in alcove order and the Feast's worked figure, the Heart's 5% and its beat, and the
+## never-dodges figure against band II's 240.
+func _test_veyran() -> void:
+	var sim := Sim.create({"seed": _seed(80), "rift": 6, "party": _party(["vanguard_b1"] as Array[String])})
+	for m in sim.monsters.duplicate():
+		if m.role != "warden":
+			sim.monsters.erase(m)
+	var w: Monster = sim.monsters[0]
+	var d := sim.delvers[0]
+	d.x = (32 + 224) << 16
+	d.y = (16 + 300) << 16
+	_eq([w.kind, w.max_hp, w.radius, w.affinity("fire"), w.affinity("blunt"), w.affinity("holy"), w.affinity("piercing"), w.traits.has("undead_core")],
+			["duke_veyran", 9600, 17, 150, 150, 150, 50, false], "grade 5, 9,600 solo, the undead row with no core, fire 150")
+	var starts: Array = []
+	var mist_seen := false
+	var struck := 0
+	while not (w.w_phase == 0 and w.w_clock == 359) and sim.tick < 3000:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+		for e in sim.events:
+			if e["type"] == "telegraph_start" and int(e["monster"]) == w.id:
+				starts.append([String(e["attack"]), w.w_clock - 1])
+		if w.w_mist and not mist_seen:
+			mist_seen = true
+			struck = sim._hit_monster(d, w, 100)
+	_eq(starts, [["rapier_thrusts", 30], ["rapier_thrusts", 50], ["rapier_thrusts", 70], ["crimson_arc", 130], ["mist_step", 180], ["crimson_arc", 270]],
+			"phase 1: Thrusts at 30, 50 and 70 (landing 42, 62, 82), Arc at 130, Mist Step at 180, Arc at 270")
+	_eq([mist_seen, struck], [true, 0], "as mist he cannot be struck")
+	# Phase 2: two Thralls for one delver, in the first alcoves; the Feast returns 3 x what they kept.
+	w.hp = w.max_hp * 59 / 100
+	var risen: Array = []
+	while (w.w_phase != 1 or w.w_clock < 2) and sim.tick < 6000:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+		risen.append_array(_of(sim.events, "add"))
+	var thralls: Array = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "blood_thrall" and m.alive())
+	var places: Array = risen.map(func(e: Dictionary) -> Array: return [int(e["x"]) >> 16, int(e["y"]) >> 16])
+	_eq([thralls.size(), places, thralls[0].max_hp], [2, [[32 + 32, 16 + 96], [32 + 416, 16 + 96]], 160], "phase 2: two Thralls of 160 rise in the first two alcoves")
+	thralls[0].hp = 40
+	sim.kill_monster(thralls[1], 0)
+	while w.w_clock < 389 and sim.tick < 8000:
+		d.hp = d.max_hp
+		thralls[0].hp = 40
+		sim.step(SimInput.neutral())
+	var before := w.hp
+	var fed := []
+	for _k in 3:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+		fed.append_array(_of(sim.events, "feast"))
+	_eq([fed.size(), int(fed[0]["healed"]) if not fed.is_empty() else -1, w.hp - before, thralls[0].alive()], [1, 120, 120, false],
+			"the Feast: one Thrall cut to 40 and the other dead returns 40 x 3 = 120")
+	# Phase 3 at 20%: the Heart rises with 5% of his maximum; while it beats he cannot fall below 1.
+	w.hp = w.max_hp * 19 / 100
+	var seen: Array = []
+	while w.w_heart < 0 and sim.tick < 12000:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+		seen.append_array(sim.events)
+	var heart: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.id == w.w_heart)[0]
+	_eq([heart.kind, heart.max_hp, heart.x >> 16, heart.y >> 16, heart.affinity("holy")], ["veyran_heart", 480, 32 + 224, 16 + 40, 150],
+			"the Heart hangs over the altar with 9,600 x 5 / 100 = 480")
+	_check(_of(seen, "boss_state").any(func(e: Dictionary) -> bool: return e["state"] == "heart"), "boss_state heart")
+	w.w_mist = false
+	w.hp = 5
+	sim._hit_monster(d, w, 400)
+	_eq([w.alive(), w.hp], [true, 1], "while it beats a killing blow leaves him at 1")
+	var low := w.hp
+	for _k in 60:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+	_eq(w.hp - low, 96, "it heals him 96 every 60 ticks")
+	w.hp = w.max_hp * 20 / 100 - 10
+	for _k in 60:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+	_eq(w.hp, w.max_hp * 20 / 100, "never above 20%")
+	sim.kill_monster(heart, 0)
+	w.w_mist = false
+	w.hp = 5
+	sim._hit_monster(d, w, 400)
+	_check(not w.alive(), "the Heart dead, he falls")
+	# Never-dodges: Arc, Mist Step and Arc are 3 x 76 = 228 against band II's 240.
+	var nd := Sim.create({"seed": _seed(81), "rift": 6, "party": _party(["vanguard_b1"] as Array[String])})
+	var duke: Monster = nd.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	var v := nd.delvers[0]
+	v.max_hp = 240
+	v.hp = 240
+	for id: String in ["crimson_arc", "mist_step", "crimson_arc"]:
+		nd.warden_hits(v, duke, Warden._move(duke, id))
+	_check(v.alive() and v.hp <= 240 - 3 * 76 + 3 * 10, "Arc, Mist Step and Arc leave a band II delver alive (228 of 240 at no armour: 12 left)")
+	nd.warden_hits(v, duke, Warden._move(duke, "crimson_arc"))
+	_check(not v.alive(), "and the next Arc kills: dead early in the second cycle")
 
 
 func _test_taunt() -> void:
