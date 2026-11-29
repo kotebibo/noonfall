@@ -1,4 +1,18 @@
 {
+ "boss/duke_veyran_blood_thralls": {
+  "fps": 6,
+  "frame": [
+   128,
+   128
+  ],
+  "frames": 4,
+  "loop": false,
+  "pivot": [
+   64,
+   113
+  ],
+  "rows": 1
+ },
  "boss/duke_veyran_crimson_arc": {
   "fps": 10,
   "frame": [
