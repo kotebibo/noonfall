@@ -309,6 +309,9 @@ static func words(res: Dictionary) -> String:
 	# The server's own words for a code this screen does not know (net sends a human `message`).
 	if not message.is_empty():
 		return message.capitalize() + "."
+	# The chain's routes answer a missing asset 404 with its words as the error (C5: "no such item").
+	if int(res.get("status", 0)) == 404:
+		return "Not there: %s." % code
 	return "Refused (%s)." % code
 
 
