@@ -33,3 +33,4 @@ Newest at the bottom. Only the net lane writes here.
 - 2026-11-29 02:20 UTC [net] T-151 (andria+claude on loan): vector runner, P4 version bytes behind versionBytes, deploy --upgrade-authority, upgrade steps to the lead
 - 2026-11-29 03:38 UTC [net] T-163 (andria+claude on loan): bloodlines behind the bloodlines flag
 - 2026-11-29 03:53 UTC [net] T-167 (andria+claude on loan): the Last Gift behind the bloodlines flag
+- 2026-11-29 04:00 UTC [net] T-171 (andria+claude on loan): LordFirst server half merged in #136, behind the lords flag and NOONFALL_POOL_SERIES_M4; devnet check waits on T-011 and chain's lords.json vectors

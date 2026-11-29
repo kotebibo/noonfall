@@ -12,6 +12,7 @@ import {
   bellAddress,
   bloodlineAddress,
   giftAddress,
+  lordFirstAddress,
   characterAddress,
   itemAddress,
   itemsCollectionAddress,
@@ -89,6 +90,7 @@ export const HEIR_EVENTS: Record<string, Field[]> = {
   // C20 (C6 M4)
   BloodlineOpened: [{ name: "asset", type: "pubkey" }, { name: "race", type: "u8" }, { name: "deal", type: "u8" }, { name: "clan", type: "u8" }, { name: "called", type: "bool" }],
   HeartSet: [{ name: "asset", type: "pubkey" }, { name: "set", type: "u8" }],
+  LordFirstKill: [{ name: "lord", type: "u8" }, { name: "bell_id", type: "u32" }, { name: "input_hash", type: { array: ["u8", 32] } }, { name: "characters", type: { vec: "pubkey" } }],
   LastGiftMade: [{ name: "asset", type: "pubkey" }, { name: "slot", type: "u8" }, { name: "id", type: "u16" }, { name: "colour", type: "u8" }],
   BloodlineWritten: [{ name: "asset", type: "pubkey" }, { name: "op", type: "u8" }, { name: "arg", type: "u8" }, { name: "value", type: "u8" }],
   CharacterRolled: [
@@ -256,6 +258,14 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
       { name: "release_item", accounts: [acc("authority", false, true), acc("config"), acc("asset", true), acc("to"), acc("items", true), acc("core_program")], args: [] },
       { name: "burn_item", accounts: [acc("authority", false, true), acc("owner", false, true, true), acc("config"), acc("asset", true), acc("purse", true), acc("items", true), acc("core_program")], args: [{ name: "why", type: "u8" }] },
     );
+  }
+  if (f.lords) {
+    // C6 M4: the world's first writ kill of a lord, written once by the authority, who pays.
+    defs.push({
+      name: "record_lord_first",
+      accounts: [acc("authority", true, true), acc("config"), acc("lord_first", true), acc("system_program")],
+      args: [{ name: "lord", type: "u8" }, { name: "bell_id", type: "u32" }, { name: "input_hash", type: { array: ["u8", 32] } }, { name: "characters", type: { vec: "pubkey" } }],
+    });
   }
   if (f.bloodlines) {
     // C20: the owner opens and sets the heart (free); the authority writes a paid step after the ledger's debit.
@@ -534,6 +544,14 @@ export function lastGiftIx(programId: PublicKey, owner: PublicKey, authority: Pu
     owner, authority, config: configAddress(programId), character: characterAddress(programId, asset),
     wallet_record: walletRecordAddress(programId, owner), gift: giftAddress(programId, asset), system_program: system,
   }, { slot }, BLOOD);
+}
+
+/** `record_lord_first` (C6 M4): the world's first writ kill of `lord`. */
+export function recordLordFirstIx(programId: PublicKey, authority: PublicKey, lord: number, bellId: number, inputHash: Buffer, characters: PublicKey[]): TransactionInstruction {
+  const features = { ...ALL_FEATURES, m3: true, lords: true } as ProgramFeatures;
+  return buildInstruction(programId, instructionsFor(features).record_lord_first, {
+    authority, config: configAddress(programId), lord_first: lordFirstAddress(programId, lord), system_program: system,
+  }, { lord, bell_id: bellId, input_hash: inputHash, characters }, features);
 }
 
 /** `commit_bell` (C6 M2, T-067): the Bell's commitment SHA-256(bell seed), before `bellId × 1,800`. */
