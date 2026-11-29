@@ -153,6 +153,18 @@ export async function onRunVoid(run: VoidRunForChain): Promise<string[]> {
   return chain().onRunVoid(run);
 }
 
+export async function releaseItem(asset: string, toWallet: string): Promise<string> {
+  return chain().releaseItem(asset, toWallet);
+}
+
+export async function burnItem(asset: string, returnTo: string): Promise<string> {
+  return chain().burnItem(asset, returnTo);
+}
+
+export async function ownerBurnTx(owner: string, asset: string, why: "salvage" | "assay"): Promise<string> {
+  return chain().ownerBurnTx(owner, asset, why);
+}
+
 /**
  * `commit_bell` for Bell `bellId` (C6 M2, C12): `commitment` is SHA-256(bell seed), 32 bytes.
  * Net's seed scheduler calls it no later than the ring of the Bell before. Resolves with the

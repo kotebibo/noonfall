@@ -25,3 +25,6 @@ Shared goal (with T-154, from T-096): carried items frozen at begin_descent and 
 - Split from T-096 on 2026-11-29; the other half is T-154 (chain, program). Re-split for parallel work (2026-11-29): chain is the on-chain program only, net all of server/ (coordination/lanes.json; docs/CONTRACTS.md, parallel work amendment).
 
 - Step A ambiguity: the Core summary stores only owner and frozen state, so the fake persists item kind and tier as separate fake-account metadata for pool checks. The contract specifies a zero hash after settlement but does not state whether an empty begin hashes an empty list; this implementation leaves it zero.
+
+- Step B: persist each run?s ordered carried addresses before submitting the lock, so a void or retry after a server restart can reconstruct the remaining accounts even when the city settlement has changed the loadout. The snapshot remains available for retries.
+- Step B: C19?s current city settlement holds a recovered asset at the Guild for the finder?s later Keep/Return choice, and holds a sealed-rift death for its heir; the city?s Keep and redeem routes invoke releaseItem. A settlement decision that explicitly supplies releaseTo is also honoured after the record. New-find places include the carried entries preceding them in the record.
