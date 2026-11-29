@@ -15,7 +15,7 @@ Shared goal (with T-152, from T-095): item assets of C16 minted by record_descen
 
 ## Definition of done
 
-- [ ] Server tests on the fake: a verified run with two finds sends one record that mints both; a short purse owes them; the wallet's next record carries the owed mints; a retried record changes nothing
+- [x] Server tests on the fake: a verified run with two finds sends one record that mints both; a short purse owes them; the wallet's next record carries the owed mints; a retried record changes nothing
 - [ ] fake.ts passes docs/vectors/chain/items.json once committed
 
 ## Notes
@@ -30,3 +30,5 @@ Shared goal (with T-152, from T-095): item assets of C16 minted by record_descen
 - Step B: the builder uses the shared C16 identity and naming functions. It reserves the full 7,736,160 lamports per planned mint, a conservative bound until each asset's true rent is measured. Overflow finds get their deterministic PDA and an owed registry row after the record lands. Settlement action 2 and an owed provisional registry row hold a find back. An AlreadyMinted refusal counts as complete only if the character confirms that record has landed; otherwise it propagates. The deploy collection check is factored into a testable helper.
 - Supervisor: on an M3 build the Character's reserved bytes are the heir (C10 M3), so record_descent no longer takes the pool Membership from them and sends none; a pool attempt's recorded_pool_descents (CR-007) is then not credited. The Membership must come from the run's lock instead: left to T-169 (record_descent v3), told to the lead.
 - 2026-11-29 00:07 UTC: Fake mint/owe/owed-mint with every C6 M3 and C16 check; record builder and onRunVerified for every asset kind; owed finds minted when the purse pays; retry changes nothing; 507 pass, 0 fail; items.json vector waits on chain
+
+- 2026-11-29 (review, andria+claude on the net loan): box 1 reviewed against server/test/chain (finds minted once, a short purse owes and the next record mints, retries send nothing, every C16 kind, AlreadyMinted only with a landed record); the suite passes 578, 0 fail. Box 2 waits only on chain committing docs/vectors/chain/items.json: items-vectors.test.ts runs it the moment it lands. Stays in review for that.

@@ -15,7 +15,7 @@ Shared goal (with T-154, from T-096): carried items frozen at begin_descent and 
 
 ## Definition of done
 
-- [ ] Server tests on the fake for each settlement path and the void path
+- [x] Server tests on the fake for each settlement path and the void path
 - [ ] The next descent's sheet shows the city loadout's items (acceptance left from client T-103); fake.ts passes docs/vectors/chain/carried.json once committed
 
 ## Notes
@@ -29,3 +29,5 @@ Shared goal (with T-154, from T-096): carried items frozen at begin_descent and 
 - Step B: persist each run?s ordered carried addresses before submitting the lock, so a void or retry after a server restart can reconstruct the remaining accounts even when the city settlement has changed the loadout. The snapshot remains available for retries.
 - Step B: C19?s current city settlement holds a recovered asset at the Guild for the finder?s later Keep/Return choice, and holds a sealed-rift death for its heir; the city?s Keep and redeem routes invoke releaseItem. A settlement decision that explicitly supplies releaseTo is also honoured after the record. New-find places include the carried entries preceding them in the record.
 - 2026-11-29 00:24 UTC: Fake begin/record/abandon with carried assets, release_item, burn_item; server sheet from the city loadout, carried entries from C11 (thaw, guild, burn, final break), void thaw, the three item hooks; 541 pass, 0 fail; carried.json waits on chain
+
+- 2026-11-29 (review, andria+claude on the net loan): box 1 reviewed (every settlement path: thaw, guild, burn, release; the void path after a restart). Box 2 has two halves. The next sheet carrying the city loadout is covered by "next sheet reads city assets and lock names and freezes them in sheet order". carried.json waits on chain (carried-vectors.test.ts runs it once committed). Stays in review for the vector.

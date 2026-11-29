@@ -13,7 +13,7 @@ signal view_standings(pool_id: String)
 const BandCheckClass := preload("res://scenes/pool/band_check.gd")
 
 const PANEL_WIDTH: int = 608         # fits inside a 640x360 viewport with margins
-const ROW_HEIGHT: int = 96
+const ROW_HEIGHT: float = 34.0     # a city row: the title, its line and a hint
 
 @export var entry_pool_id: String = ""
 @export var room_code: String = ""
@@ -39,6 +39,8 @@ func _ready() -> void:
 	_wallet = get_node_or_null("/root/Wallet")
 	_api = get_node_or_null("/root/Api")
 	_build_ui()
+	PoolStyle.backdrop(self)
+	PoolStyle.restyle(self)
 	refresh()
 
 
@@ -89,10 +91,10 @@ func _build_ui() -> void:
 	var root: VBoxContainer = VBoxContainer.new()
 	root.anchor_right = 1.0
 	root.anchor_bottom = 1.0
-	root.offset_left = 8.0
-	root.offset_top = 8.0
-	root.offset_right = -8.0
-	root.offset_bottom = -8.0
+	root.offset_left = 18.0
+	root.offset_top = 14.0
+	root.offset_right = -18.0
+	root.offset_bottom = -14.0
 	add_child(root)
 
 	var header: HBoxContainer = HBoxContainer.new()
@@ -122,6 +124,11 @@ func _build_ui() -> void:
 
 
 func _render() -> void:
+	_render_inner()
+	PoolStyle.restyle(self)
+
+
+func _render_inner() -> void:
 	for child in _list.get_children():
 		child.queue_free()
 	_status.text = _status_line()
@@ -140,7 +147,7 @@ func _status_line() -> String:
 	if _character_view.is_empty():
 		parts.append("No living character; connect wallet or roll")
 	else:
-		parts.append("%s · lvl %d · %s" % [
+		parts.append("%s  /  lvl %d  /  %s" % [
 			String(_character_view.get("name", "")),
 			int(_character_view.get("level", 0)),
 			String(_character_view.get("state", "")),
@@ -151,12 +158,12 @@ func _status_line() -> String:
 			parts.append("%d in party" % (_room_view.get("players") as Array).size())
 	else:
 		parts.append("no room")
-	return "  ·  ".join(parts)
+	return "  /  ".join(parts)
 
 
 func _pool_card(pool: Dictionary) -> Control:
 	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(PANEL_WIDTH, ROW_HEIGHT)
+	card.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.size_flags_horizontal = SIZE_EXPAND_FILL
 	card.add_child(row)
@@ -166,14 +173,14 @@ func _pool_card(pool: Dictionary) -> Control:
 	row.add_child(left)
 	var band: int = int(pool.get("band", 0))
 	var title: Label = Label.new()
-	title.text = "%s · pool %s" % [BandCheckClass.band_name(band), String(pool.get("id", "?"))]
+	title.text = "%s  /  pool %s" % [BandCheckClass.band_name(band), str(pool.get("id", "?"))]
 	title.add_theme_font_size_override("font_size", 14)
 	left.add_child(title)
 	var entry_level: int = int(pool.get("entryLevel", BandCheckClass.BAND_ENTRY_LEVEL[band] if band >= 1 and band < BandCheckClass.BAND_ENTRY_LEVEL.size() else 0))
 	var level_cap: int = int(pool.get("levelCap", BandCheckClass.BAND_LEVEL_CAP[band] if band >= 1 and band < BandCheckClass.BAND_LEVEL_CAP.size() else 0))
 	var best_grade: int = int(pool.get("bestGrade", BandCheckClass.BAND_BEST_GRADE[band] if band >= 1 and band < BandCheckClass.BAND_BEST_GRADE.size() else 9))
 	var meta: Label = Label.new()
-	meta.text = "Party %d · entry %s SOL · levels %d–%d · best grade %d · %d parties · %s" % [
+	meta.text = "Party %d  /  entry %s SOL  /  levels %d–%d  /  best grade %d  /  %d parties  /  %s" % [
 		int(pool.get("partySize", 0)),
 		_sol(int(pool.get("entryLamports", 0))),
 		entry_level,
@@ -195,8 +202,9 @@ func _pool_card(pool: Dictionary) -> Control:
 
 	var stake_button: Button = Button.new()
 	stake_button.text = "Stake"
-	stake_button.custom_minimum_size = Vector2(96, 0)
-	var pool_id: String = String(pool.get("id", ""))
+	stake_button.custom_minimum_size = Vector2(72, 0)
+	stake_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var pool_id: String = str(pool.get("id", ""))
 	var busy: bool = not _staking_pool_id.is_empty()
 	stake_button.disabled = not refusal.is_empty() or busy or pool_id.is_empty()
 	if busy and _staking_pool_id == pool_id:
@@ -205,6 +213,7 @@ func _pool_card(pool: Dictionary) -> Control:
 	row.add_child(stake_button)
 	var standings: Button = Button.new()
 	standings.text = "Standings"
+	standings.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	standings.pressed.connect(func() -> void: view_standings.emit(pool_id))
 	row.add_child(standings)
 	return card

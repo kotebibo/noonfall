@@ -4,7 +4,7 @@
     game/assets/fonts/noonfall_small.fnt  capitals 5 px tall, for dense HUD numbers (lower case is small capitals)
 
 EXTRA is the handful of typographic marks the screens use past ASCII (the middle dot, the
-dashes, the ellipsis, the host's star, arrows, curly quotes, the degree sign). Anything else
+dashes, the ellipsis, the host's star, arrows, curly quotes, the degree sign, the numero sign of relic numbers). Anything else
 (a name typed in another script) falls back at run time to the engine's own font
 (UiKit.install_font_fallbacks), so no character ever draws as a box.
 
@@ -152,6 +152,7 @@ _g("\u201d", ["#.#", "#.#"])                                          # right do
 _g("\u2192", ["..#..", "...#.", "#####", "...#.", "..#.."], 1)        # right arrow
 _g("\u2190", ["..#..", ".#...", "#####", ".#...", "..#.."], 1)        # left arrow
 _g("\u00b0", [".#.", "#.#", ".#."])                                   # degree
+_g("\u2116", ["#..#...", "##.#.##", "#.##.##", "#..#...", "#..#.##", "#..#...", "#..#..."])  # numero (relic numbers)
 
 # ---------------------------------------------------------------- the 5 px font
 _S: dict[str, tuple[int, list[str]]] = {}
@@ -220,13 +221,14 @@ _s("\u201d", ["#.#", "#.#"])                                          # right do
 _s("\u2192", ["..#.", "####", "..#."], 1)                             # right arrow
 _s("\u2190", [".#..", "####", ".#.."], 1)                             # left arrow
 _s("\u00b0", [".#.", "#.#", ".#."])                                   # degree
+_s("\u2116", ["#..#..", "##.#.#", "#.##..", "#..#.#", "#..#.."])     # numero (relic numbers)
 for _c in "abcdefghijklmnopqrstuvwxyz":
     _S[_c] = _S[_c.upper()]
 _S[" "] = (0, [])
 
 SPACE = {"big": 3, "small": 2}
 # The characters past ASCII both fonts carry, packed after ASCII in this order.
-EXTRA = "\u00b7\u2013\u2014\u2026\u2605\u00d7\u2018\u2019\u201c\u201d\u2192\u2190\u00b0"
+EXTRA = "\u00b7\u2013\u2014\u2026\u2605\u00d7\u2018\u2019\u201c\u201d\u2192\u2190\u00b0\u2116"
 FONTS = {
     "big": {"glyphs": _M, "line": 10, "base": 7, "name": "noonfall", "cap": 7},
     "small": {"glyphs": _S, "line": 8, "base": 5, "name": "noonfall_small", "cap": 5},
