@@ -30,6 +30,7 @@ import {
   poolAddress,
   purseAddress,
   typesFor,
+  walletRecordAddress,
   type ProgramFeatures,
 } from "../../src/chain/layout.ts";
 import { character, funded, levelTwo, runId, signAndSend, type World } from "./helpers.ts";
@@ -75,12 +76,12 @@ test("an account an older build wrote still decodes, and the Config's length tel
   const w = build(IDL_FEATURES);
   const old = Buffer.concat([accountDiscriminator("Config"), w.fake.authority.toBuffer(), Buffer.from([254])]);
   assert.deepEqual(featuresOfConfig(old), FIRST_FEATURES, "PR #26's Config is 41 bytes");
-  assert.deepEqual(decodeAccount("Config", old), { authority: w.fake.authority, bump: 254, treasury: PublicKey.default, last_pool_id: 0n, max_class: 0 });
+  assert.deepEqual(decodeAccount("Config", old), { authority: w.fake.authority, bump: 254, treasury: PublicKey.default, last_pool_id: 0n, max_class: 0, version: 0 });
   const treasury = Keypair.generate().publicKey;
   const final = Buffer.concat([old, treasury.toBuffer(), Buffer.from([7, 0, 0, 0, 0, 0, 0, 0]), Buffer.from([3])]);
   assert.deepEqual(featuresOfConfig(final), IDL_FEATURES, "chain/m1-program-finish's is 82: treasury, last_pool_id, max_class");
   assert.deepEqual(featuresOfConfig(final, true), ALL_FEATURES);
-  assert.deepEqual(decodeAccount("Config", final), { authority: w.fake.authority, bump: 254, treasury, last_pool_id: 7n, max_class: 3 });
+  assert.deepEqual(decodeAccount("Config", final), { authority: w.fake.authority, bump: 254, treasury, last_pool_id: 7n, max_class: 3, version: 0 }, "P4: an account without the byte is version 0");
   assert.deepEqual(decodeAccount("Config", (await w.fake.getAccount(configAddress(w.fake.programId)))!).max_class, 3);
   assert.throws(() => decodeAccount("Config", old.subarray(0, 30)), /account data ends/);
 });
@@ -257,4 +258,39 @@ test("CR-009 forwards the verified Rimehollow relic to its living holder only on
     });
     assert.equal(checked, true, example.name);
   }
+});
+
+test("P4's version bytes: a build with them writes version 1 on every new account; one without reads 0 and keeps its length", async () => {
+  const V: ProgramFeatures = { ...TREASURY, versionBytes: true };
+  const w = build(V);
+  const configBytes = (await w.fake.getAccount(configAddress(w.fake.programId)))!;
+  assert.equal(configBytes.length, 83, "the 82-byte Config and its version byte");
+  assert.deepEqual([decodeAccount("Config", configBytes).version, featuresOfConfig(configBytes).classGate], [1, true], "the length still tells the build");
+  const { poolId, members } = await fullPool(w);
+  assert.equal(decodeAccount("RiftPool", (await w.fake.getAccount(poolAddress(w.fake.programId, BigInt(poolId))))!).version, 1);
+  const wallet = decodeAccount("WalletRecord", (await w.fake.getAccount(walletRecordAddress(w.fake.programId, members[0].owner.publicKey)))!);
+  assert.equal(wallet.version, 1);
+  const entries = await w.fake.programAccounts(undefined, [{ offset: 0, bytes: accountDiscriminator("PartyEntry") }]);
+  const memberships = await w.fake.programAccounts(undefined, [{ offset: 0, bytes: accountDiscriminator("Membership") }]);
+  assert.ok(entries.length > 0 && entries.every((a) => decodeAccount("PartyEntry", a.data).version === 1), "PartyEntry version 1");
+  assert.ok(memberships.length > 0 && memberships.every((a) => decodeAccount("Membership", a.data).version === 1), "Membership version 1");
+  // An older build's accounts: no byte, version 0, and a rewrite keeps the length.
+  const old = build(TREASURY);
+  const before = (await old.fake.getAccount(configAddress(old.fake.programId)))!;
+  assert.deepEqual([before.length, decodeAccount("Config", before).version], [82, 0]);
+  const upgraded = FakeChain.fromState({ ...old.fake.exportState(), features: V }, { programId: old.fake.programId });
+  await upgraded.send([setMaxClassIx(upgraded.programId, upgraded.authority, 5)]);
+  const grown = (await upgraded.getAccount(configAddress(upgraded.programId)))!;
+  assert.deepEqual([grown.length, decodeAccount("Config", grown).version, decodeAccount("Config", grown).max_class], [83, 1, 5], "set_max_class reallocs an older Config by one byte and writes 1");
+});
+
+test("deploy's --upgrade-authority hands the program to a multisig vault, which never signs here", async () => {
+  const { setUpgradeAuthorityArgs } = await import("../../scripts/upgrade-authority.ts");
+  const program = Keypair.generate().publicKey.toBase58();
+  const vault = Keypair.generate().publicKey.toBase58();
+  const args = setUpgradeAuthorityArgs(program, vault, "/keys/deployer.json", "http://127.0.0.1:8899");
+  assert.deepEqual(args.slice(0, 5), ["program", "set-upgrade-authority", program, "--new-upgrade-authority", vault]);
+  assert.ok(args.includes("--skip-new-upgrade-authority-signer-check"));
+  assert.deepEqual(args.slice(args.indexOf("--upgrade-authority"), args.indexOf("--upgrade-authority") + 2), ["--upgrade-authority", "/keys/deployer.json"]);
+  assert.throws(() => setUpgradeAuthorityArgs(program, program, "k", "u"));
 });

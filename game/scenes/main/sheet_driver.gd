@@ -14,6 +14,10 @@ var first_stamps: PackedByteArray = PackedByteArray()
 var record_path: String = ""
 ## What the recording's sidecar keeps besides the config (the lord preview, the blood preview).
 var record_extra: Dictionary = {}
+## T-190: the bot slots are played by Companion (they follow the player, assist, guard, heal and
+## step out of telegraphs) instead of the reference pilot's Pilot.record. main.gd --pilot-bots
+## keeps the old pilots, for comparisons.
+var companions: bool = not OS.get_cmdline_user_args().has("--pilot-bots")
 var _config: Dictionary = {}
 var _log: Nfl = null
 
@@ -74,7 +78,7 @@ func start_sheets(sheets: Array, slot: int = 0, rift: int = 0, seed: PackedByteA
 
 
 func _physics_process(delta: float) -> void:
-	if first_stamps.is_empty() and record_path.is_empty() and not tour:
+	if first_stamps.is_empty() and record_path.is_empty() and not tour and not companions:
 		super(delta)
 		return
 	if sim == null or _over_sent:
@@ -85,8 +89,10 @@ func _physics_process(delta: float) -> void:
 			row.append_array(TourPilot.decide(sim, d.slot))
 		elif d.slot == local_slot and not autopilot:
 			row.append_array(_record)
-		elif bots:
+		elif d.slot == local_slot or (bots and not companions):
 			row.append_array(Pilot.record(sim, d.slot))
+		elif bots:
+			row.append_array(Companion.decide(sim, d.slot, local_slot))
 		else:
 			row.append_array(SimInput.neutral())
 	var stamps := first_stamps if sim.tick == 0 else PackedByteArray()

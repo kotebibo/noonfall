@@ -6,7 +6,7 @@ extends Control
 ## locked or written), alone or with a party of Baseline bots, as the class chosen beside it.
 ## With the playtest log on (--playtest) it says so and has the focus.
 
-signal chosen(what: String)   ## floor1, floor1_bots, character, training, training_bots, city, host, join
+signal chosen(what: String)   ## floor1, floor1_bots, floor2, character, training, training_bots, city, bestiary, host, join
 
 ## The class a Floor 1 practice descent plays (a Baseline sheet of it), kept between title visits.
 static var floor_class: String = "vanguard"
@@ -16,6 +16,7 @@ var _chip_name: Label
 var _chip_line: Label
 var _training: Button
 var _training_bots: Button
+var _roll: Button = null   ## the showcase's "Roll a character", renamed once there is one
 
 
 func _ready() -> void:
@@ -45,6 +46,10 @@ func _ready() -> void:
 	col.custom_minimum_size = Vector2(200, 0)
 	col.add_theme_constant_override("separation", 5)
 	row.add_child(col)
+	if Characters.showcase:
+		_showcase_menu(col)
+		row.add_child(controls_card())
+		return
 
 	var chip := Button.new()
 	chip.custom_minimum_size = Vector2(200, 30)
@@ -133,6 +138,48 @@ func _ready() -> void:
 	add_child(foot)
 
 
+## The judges' front door (Characters.showcase): every way in plays offline, in this order, with
+## the class played beside the first; no online rooms, no build stamps.
+func _showcase_menu(col: VBoxContainer) -> void:
+	col.custom_minimum_size = Vector2(230, 0)
+	var floor_row := HBoxContainer.new()
+	floor_row.add_theme_constant_override("separation", 4)
+	col.add_child(floor_row)
+	var party := Button.new()
+	party.text = "Play the Lantern Caves (with a party)"
+	party.tooltip_text = "Floor 1 with a party of bot delvers: find the portal before Noonfall"
+	party.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	party.pressed.connect(func() -> void: chosen.emit("floor1_bots"))
+	floor_row.add_child(party)
+	var cls := Button.new()
+	cls.custom_minimum_size = Vector2(62, 0)
+	cls.tooltip_text = "The class you play (click for the next)"
+	cls.text = _class_word(floor_class)
+	cls.pressed.connect(func() -> void:
+		var classes := CharacterScreen.playable_classes()
+		var at := classes.find(floor_class)
+		floor_class = classes[(at + 1) % classes.size()] if not classes.is_empty() else "vanguard"
+		cls.text = _class_word(floor_class))
+	floor_row.add_child(cls)
+	_button(col, "Play solo", "floor1").tooltip_text = "Floor 1 alone, as the class beside the first way in"
+	_roll = _button(col, "Roll a character", "character")
+	_roll.tooltip_text = "Race and stats are rolled; you choose the class. One life: death is for ever"
+	_button(col, "The False Sky (Floor 2)", "floor2").tooltip_text = "Floor 2 with a party of bot delvers"
+	_button(col, "Dunmarrow, the city", "city").tooltip_text = "The city between Bells: stalls, the Assay House, the bank, the temple and the Guild"
+	_button(col, "Bestiary", "bestiary").tooltip_text = "Every monster, boss and effect, animated"
+	var options := Button.new()
+	options.text = "Controls and sound"
+	options.pressed.connect(func() -> void: OptionsPanel.open(self))
+	col.add_child(options)
+	var chain := UiKit.label("CHARACTERS, DEATHS AND VERIFIED RUNS LIVE ON SOLANA", UiKit.STEEL, true)
+	chain.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chain.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	chain.offset_top = -14
+	chain.offset_bottom = -6
+	add_child(chain)
+	party.grab_focus()
+
+
 ## The controls card, written from InputCapture's bindings so it always shows the keys that
 ## play; the baked ui/end_controls_card (tools/art/ui.py) lists the same rows.
 static func controls_card() -> Control:
@@ -183,6 +230,9 @@ func _button(parent: Control, text: String, what: String) -> Button:
 
 ## Reads the wallet's newest character for the chip and the training yard's labels.
 func refresh() -> void:
+	if _roll != null:
+		_refresh_roll()
+		return
 	if not Characters.is_connected_to_wallet() and not Characters.is_mock():
 		_chip_name.text = "Your character"
 		_chip_line.text = "CONNECT A WALLET TO ROLL ONE"
@@ -215,3 +265,18 @@ func refresh() -> void:
 	var own := state == "alive" and view.get("sheet") is Dictionary
 	_training.text = "Training yard with %s" % String(view.get("name", "")) if own else "Training yard (Baseline Vanguard)"
 	_training_bots.text = "Training yard with bots" if own else "Training yard, three Baselines"
+
+
+## The showcase's character way in: "Roll a character" until there is one, then its name.
+func _refresh_roll() -> void:
+	var view: Dictionary = await Characters.latest_character()
+	if not is_inside_tree():
+		return
+	var state := String(view.get("state", ""))
+	var who := String(view.get("name", ""))
+	if view.is_empty() or who.is_empty():
+		_roll.text = "Roll a character" if state != "rolled" and state != "dealt" else "Your character: choose its class"
+	elif state == "dead":
+		_roll.text = "%s has fallen: the epitaph" % who
+	else:
+		_roll.text = "Your character: %s" % who

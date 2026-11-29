@@ -48,7 +48,9 @@ func decide() -> void:
 	_deciding = true
 	var args := OS.get_cmdline_user_args()
 	var live := false
-	if args.has("--mock") or args.has("--fixture"):
+	if Characters.showcase:
+		mock_reason = "kept on this device"
+	elif args.has("--mock") or args.has("--fixture"):
 		mock_reason = "asked for on the command line"
 	elif args.has("--live") or args.has("--session"):
 		live = true
@@ -276,7 +278,7 @@ static func words(res: Dictionary) -> String:
 	match code:
 		"": return ""
 		"no_server": return "The server did not answer."
-		"unavailable": return "Not yet available: the server does not do this yet."
+		"unavailable": return "This comes with the on-chain version." if Characters.showcase else "Not yet available: the server does not do this yet."
 		"session": return "Sign in with the wallet first."
 		"not_owner": return "This wallet does not own the character."
 		"unknown": return "That is not there any more." if message.is_empty() else "Not there: %s." % message
@@ -309,6 +311,9 @@ static func words(res: Dictionary) -> String:
 	# The server's own words for a code this screen does not know (net sends a human `message`).
 	if not message.is_empty():
 		return message.capitalize() + "."
+	# The chain's routes answer a missing asset 404 with its words as the error (C5: "no such item").
+	if int(res.get("status", 0)) == 404:
+		return "Not there: %s." % code
 	return "Refused (%s)." % code
 
 

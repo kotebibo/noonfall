@@ -154,7 +154,7 @@ func _condemnation(t: Dictionary) -> void:
 	var on := bool(t.get("condemns", false))
 	text(("Condemnation is on: a character still owing after its second grace Noonfall dies at the Noon Scaffold, and its epitaph names the Tithe." if on
 		else "Condemnation waits for the owner's decision: until then a character at the end of grace is barred from the Bells until it pays, and nothing else changes."), null, UiKit.STEEL)
-	if CityService.is_mock():
+	if CityService.is_mock() and not Characters.showcase:
 		var row := hbox()
 		var b := small_button("MOCK: TURN TITHE_CONDEMN %s" % ("OFF" if on else "ON"), func() -> void:
 			CityService.mock_condemn_switch(not on)

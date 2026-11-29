@@ -6,7 +6,9 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join, resolve, sep } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
-import { handlePoolRequest } from "./chain/hooks.ts";
+import { chain, handlePoolRequest } from "./chain/hooks.ts";
+import { ChainIndexer } from "./chain/indexer.ts";
+import { routeItems } from "./chain/items-view.ts";
 import { config } from "./config.ts";
 import { City, setCity, unsetCity } from "./city/city.ts";
 import { isCityPath } from "./city/http.ts";
@@ -163,6 +165,8 @@ export interface App {
   bells: BellBook;
   /** The server database (T-060). */
   db: Database;
+  /** The program's events, indexed (C5, T-175). */
+  indexer: ChainIndexer;
   /** Stops the timers and closes every socket, so a test process can exit. */
   close(): Promise<void>;
 }
@@ -184,6 +188,8 @@ export function createApp(options: AppOptions = {}): App {
   // files under runs/ beside it.
   const db = openDatabase(join(dataDir, "noonfall.db"));
   const store = new RunStore(join(dataDir, "runs"), db);
+  // The program's events into the database (C5, T-175): history and the epitaph wall without RPC walks.
+  const indexer = new ChainIndexer(db, () => chain());
   const chainQueue = new ChainQueue({ dir: join(dataDir, "chain-queue"), seam: seam(), store });
   const wall = options.wall ?? Date.now;
   // The Bell record and its commit and reveal schedule (C12, T-058). Without a secret no Bell
@@ -300,6 +306,20 @@ export function createApp(options: AppOptions = {}): App {
     // C14 among them), answered before the chain's /api/characters/*.
     if (isCityPath(parts)) {
       if (!(await city.handle(req, res, url))) json(res, 404, { error: "not found" });
+      return;
+    }
+    // The item routes (C5 M3, T-177): the registry's live wear, the asset's owner.
+    if (resource === "items") {
+      if (!(await routeItems(req, res, url, () => { try { return chain(); } catch { return undefined; } }))) json(res, 404, { error: "not found" });
+      return;
+    }
+    // The indexer's archive (C5, T-175), before the chain's /api/characters/*.
+    if (req.method === "GET" && resource === "characters" && action === "history" && parts.length === 4) {
+      json(res, 200, indexer.history(id));
+      return;
+    }
+    if (req.method === "GET" && resource === "epitaphs" && parts.length === 2) {
+      json(res, 200, indexer.epitaphs(Number(url.searchParams.get("limit") ?? 50) || 50, url.searchParams.get("before") ?? undefined));
       return;
     }
     if (resource === "session" || resource === "wallets" || resource === "characters" || resource === "guest") {
@@ -529,6 +549,12 @@ export function createApp(options: AppOptions = {}): App {
       console.error("backup: failed:", err);
     }
   }, BACKUP_CHECK_MS);
+  // With a chain, its crank and NOONFALL_INDEXER=1, the indexer catches up every 30 s (and from its
+  // cursor after a restart). Off by default until the RPC load is measured on devnet.
+  const indexing = process.env.NOONFALL_RPC_URL && process.env.NOONFALL_CRANK !== "0" && process.env.NOONFALL_INDEXER === "1"
+    ? setInterval(() => void indexer.sync().catch((err) => console.error(`indexer: ${(err as Error).message}`)), 30_000)
+    : undefined;
+  indexing?.unref();
   nightly.unref();
   ping.unref();
   sweep.unref();
@@ -542,7 +568,9 @@ export function createApp(options: AppOptions = {}): App {
     store,
     bells,
     db,
+    indexer,
     async close() {
+      if (indexing) clearInterval(indexing);
       clearInterval(ping);
       clearInterval(sweep);
       clearInterval(bellSweep);

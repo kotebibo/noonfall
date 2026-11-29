@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
-import { Keypair, PublicKey } from "@solana/web3.js";
+import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { canonicalJson } from "../../src/net/nfl.ts";
 import { sheetHash } from "../../src/net/sheets.ts";
 import { catalogue } from "../../src/chain/catalogue.ts";
@@ -86,14 +86,17 @@ test("roll, reveal, class and train over HTTP: each view matches the account", a
   const owner = funded(w.fake);
   const wallet = owner.publicKey.toBase58();
   await withServer(async (call) => {
-    assert.deepEqual((await call("GET", `/api/wallets/${wallet}`)).body, { wallet, living: null, characters: [], deaths: 0 });
+    const empty = (await call("GET", `/api/wallets/${wallet}`)).body as Record<string, unknown>;
+    assert.deepEqual({ wallet: empty.wallet, living: empty.living, characters: empty.characters, deaths: empty.deaths }, { wallet, living: null, characters: [], deaths: 0 });
+    assert.deepEqual([empty.items, empty.owed, (empty.purse as { lamports: string; mints: number }).lamports, (empty.purse as { mints: number }).mints], [[], [], "0", 0], "C5 M3: items, owed and the purse");
 
     const roll = await call("POST", "/api/characters/roll", { wallet });
     assert.equal(roll.status, 200);
     assert.equal(roll.body.asset, assetAddress(w.fake.programId, owner.publicKey, 0).toBase58());
     await signAndSend(w.fake, roll.body.transaction, owner);
     const asset: string = roll.body.asset;
-    assert.deepEqual((await call("GET", `/api/wallets/${wallet}`)).body, { wallet, living: asset, characters: [asset], deaths: 0 });
+    const living = (await call("GET", `/api/wallets/${wallet}`)).body as Record<string, unknown>;
+    assert.deepEqual({ wallet: living.wallet, living: living.living, characters: living.characters, deaths: living.deaths }, { wallet, living: asset, characters: [asset], deaths: 0 });
     assert.equal((await call("POST", "/api/characters/roll", { wallet })).status, 409, "one living character per wallet");
 
     let view = (await call("GET", `/api/characters/${asset}`)).body;
@@ -542,6 +545,39 @@ test("the guest purse funds a devnet guest once", async () => {
   });
 });
 
+test("the guest relay sends a guest-signed roll to the server's cluster, and nothing else (T-192)", async () => {
+  const w = world();
+  const guest = Keypair.generate();
+  await withServer(async (call) => {
+    assert.equal((await call("POST", "/api/guest/fund", { wallet: guest.publicKey.toBase58() })).status, 200);
+    const { transaction, asset } = await w.svc.rollTransaction(guest.publicKey.toBase58());
+    const tx = Transaction.from(Buffer.from(transaction, "base64"));
+    tx.partialSign(guest);
+    const sent = await call("POST", "/api/guest/tx", { transaction: tx.serialize().toString("base64") });
+    assert.equal(sent.status, 200);
+    assert.equal(typeof sent.body.signature, "string");
+    assert.equal((await w.svc.view(asset)).state, "rolled");
+    // Nothing but the program's transactions: a plain transfer the guest signed is refused, and so
+    // is one carrying another program's instruction; nothing is sent.
+    const before = w.fake.history.length;
+    const signed = async (...ixs: TransactionInstruction[]): Promise<string> => {
+      const tx = new Transaction({ feePayer: guest.publicKey, recentBlockhash: await w.fake.recentBlockhash() }).add(...ixs);
+      tx.sign(guest);
+      return tx.serialize().toString("base64");
+    };
+    const transfer = SystemProgram.transfer({ fromPubkey: guest.publicKey, toPubkey: Keypair.generate().publicKey, lamports: 1 });
+    assert.equal((await call("POST", "/api/guest/tx", { transaction: await signed(transfer) })).status, 400);
+    assert.equal((await call("POST", "/api/guest/tx", { transaction: await signed(transfer, memoInstruction()) })).status, 400);
+    assert.equal(w.fake.history.length, before);
+    assert.equal((await call("POST", "/api/guest/tx", {})).status, 400);
+  });
+});
+
+/** An instruction of a program the relay does not serve (the SPL memo program's address). */
+function memoInstruction(): TransactionInstruction {
+  return new TransactionInstruction({ programId: new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"), keys: [], data: Buffer.from("x") });
+}
+
 test("the routes the sweep and the view read are where the program puts them", async () => {
   const w = world();
   const owner = funded(w.fake);
@@ -550,4 +586,40 @@ test("the routes the sweep and the view read are where the program puts them", a
   assert.equal(raw.length, CHARACTER_SIZE);
   assert.equal(raw[CHARACTER_STATE_OFFSET], 0);
   assert.ok(await w.fake.getAccount(walletRecordAddress(w.fake.programId, owner.publicKey)));
+});
+
+test("T-176 on the fake: 100 descents of one Bell in parties of five, with outages, each recorded exactly once", async () => {
+  const w = world();
+  const runs: { id: string; owners: Awaited<ReturnType<typeof party>>["owners"]; assets: string[] }[] = [];
+  for (let n = 0; n < 20; n++) {
+    const { owners, assets } = await party(w, 5);
+    const id = runId(500 + n);
+    await beginDescent({ runId: id, rift: 2, characters: assets });
+    runs.push({ id, owners, assets });
+  }
+  let outages = 0;
+  for (const [n, r] of runs.entries()) {
+    const delvers = r.assets.map((asset, slot) => ({ slot, asset, xpGained: 3, xp: 3, level: 2, firstKills: ["goblin"], essences: [], alive: true, death: null }));
+    if (n % 3 === 0) {
+      w.fake.failNext = new Error("the cluster dropped the transaction");
+      await assert.rejects(onRunVerified(verified(r.id, r.assets, r.owners, delvers)));
+      outages += 1;
+    }
+    await onRunVerified(verified(r.id, r.assets, r.owners, delvers));
+    await onRunVerified(verified(r.id, r.assets, r.owners, delvers));   // a duplicate delivery changes nothing
+  }
+  const records = new Map<string, number>();
+  for (const h of w.fake.history) {
+    if (!h.instructions.includes("record_descent")) continue;
+    for (const a of h.accounts ?? []) records.set(a, (records.get(a) ?? 0) + 1);
+  }
+  for (const r of runs) {
+    for (const asset of r.assets) {
+      const view = await w.svc.view(asset);
+      assert.deepEqual([view.level, view.state], [2, "alive"], asset);
+    }
+  }
+  const characterAccounts = runs.flatMap((r) => r.assets).map((a) => characterAddress(w.fake.programId, new PublicKey(a)).toBase58());
+  assert.ok(characterAccounts.every((c) => records.get(c) === 1), "every character's record was written once, outages and duplicates notwithstanding");
+  assert.equal(outages, 7);
 });

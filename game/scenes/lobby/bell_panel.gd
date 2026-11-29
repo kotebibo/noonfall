@@ -66,6 +66,11 @@ func set_room_bell(bell: int) -> void:
 	_show()
 
 
+## The Bell a party post is made for: the open Bell, or the next (C5 POST /api/rooms {bell}).
+func next_bell() -> int:
+	return int(_next.get("bell", 0))
+
+
 static func _now() -> float:
 	return Time.get_unix_time_from_system()
 

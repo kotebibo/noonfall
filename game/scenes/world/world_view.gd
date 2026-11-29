@@ -43,6 +43,10 @@ const STATUS_WORDS: Dictionary = {
 }
 
 static var shake_enabled: bool = true
+## The web build (single-threaded wasm) leaves the monsters out of view alone each frame: hidden,
+## not placed, shaded or animated, and the overlay skips their marks. Presentation only; a monster
+## is placed again the frame it comes into view. (The page's ?cull=0 turns it off: WebTune.)
+static var cull_offscreen: bool = OS.has_feature("web")
 static var _small_font: Font = null
 static var _big_font: Font = null
 
@@ -96,6 +100,7 @@ var seen_rooms: Dictionary = {}
 ## Delvers holding INTERACT on an orb (CR-010): slot -> {t0, orb}; FxLayer draws the hold ring.
 var absorbing: Dictionary = {}
 var seen_corridors: Dictionary = {}
+var _cull_rect: Rect2 = Rect2()        # this frame's view, grown further: what is placed when culling
 var _on_screen: Rect2 = Rect2()        # this frame's view, grown: the bodies the dark shades
 
 
@@ -555,6 +560,7 @@ func _process(delta: float) -> void:
 	dark.prepare(_sim)
 	var shaded := dark.active()
 	_on_screen = Rect2(-position, get_viewport_rect().size).grow(64.0)
+	_cull_rect = _on_screen.grow(128.0)
 	var slot := local_slot()
 	for d in _sim.delvers:
 		var a := actor(d.slot)
@@ -567,6 +573,9 @@ func _process(delta: float) -> void:
 	var me := _delver(_sim, slot)
 	for m in _sim.monsters:
 		var a := actor(m.id)
+		if not in_view(entity_pos(m.id)):
+			a.visible = false
+			continue
 		a.position = entity_pos(m.id).round()
 		_shade(a, entity_pos(m.id), shaded)
 		# A Shale Wyrm underground is unseen (T-082): the ground layer draws its ripple instead.
@@ -610,6 +619,11 @@ func _sees_hidden(s: Sim, me: Delver, m: Monster) -> bool:
 		if latest_pos(d.slot).distance_squared_to(latest_pos(m.id)) <= r * r:
 			return true
 	return false
+
+
+## True when a point is near enough the view to be drawn (always, unless culling).
+func in_view(at: Vector2) -> bool:
+	return not cull_offscreen or _cull_rect.has_point(at)
 
 
 func _moved(id: int) -> bool:

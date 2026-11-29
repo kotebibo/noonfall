@@ -20,6 +20,8 @@
 //                          6 decimals, mint authority the deployer. The program takes the mint at
 //                          build time: run once with --skip-deploy, build with NOONFALL_USDC_MINT,
 //                          then deploy; the server runs with NOONFALL_WALLET_RAIL=1 and the same mint
+//   --upgrade-authority <base58>  after everything else, hand the program's upgrade authority to
+//                          this Squads multisig vault (T-151); the deployer's keypair is the current one
 //   --skip-deploy          only create the Config of a program already deployed
 //   --yes-devnet           required to touch devnet, so nobody spends devnet SOL by accident
 //
@@ -41,6 +43,7 @@ import { IDL_FEATURES, MAX_CLASS, MIN_MAX_CLASS, configAddress, decodeAccount, f
 
 import { ensureItemCollection } from "./item-collection.ts";
 import { ensureUsdcTestMint } from "./usdc-mint.ts";
+import { setUpgradeAuthorityArgs } from "./upgrade-authority.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 
@@ -61,6 +64,7 @@ const { values } = parseArgs({
     "program-keypair": { type: "string", default: join(ROOT, "target", "deploy", "noonfall-keypair.json") },
     "skip-deploy": { type: "boolean", default: false },
     "usdc-mint-keypair": { type: "string" },
+    "upgrade-authority": { type: "string" },
     "yes-devnet": { type: "boolean", default: false },
   },
 });
@@ -144,6 +148,13 @@ if (values["max-class"]) {
   if (!(decodeAccount("Config", configNow).authority as PublicKey).equals(deployer.publicKey)) fail("set_max_class is the authority's: pass its keypair as --keypair");
   const signature = await sendAndConfirmTransaction(connection, new Transaction().add(setMaxClassIx(programId, deployer.publicKey, n)), [deployer], { commitment: "confirmed" });
   console.log(`classes   1 to ${n} from now on (set_max_class in ${signature})`);
+}
+
+if (values["upgrade-authority"]) {
+  const vault = new PublicKey(values["upgrade-authority"]).toBase58();
+  const moved = spawnSync("solana", setUpgradeAuthorityArgs(programId.toBase58(), vault, values.keypair!, url), { stdio: "inherit", shell: process.platform === "win32" });
+  if (moved.status !== 0) fail("solana program set-upgrade-authority failed");
+  console.log(`upgrade   authority now the multisig ${vault}: upgrades go through a Squads proposal`);
 }
 
 console.log("\nRun the server against it:");

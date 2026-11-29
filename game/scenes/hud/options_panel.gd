@@ -25,6 +25,7 @@ var _sound_page: VBoxContainer
 var _keys_page: VBoxContainer
 var _tab_sound: Button
 var _tab_keys: Button
+var _close_button: Button = null
 var _key_buttons: Dictionary = {}  # action -> Button
 var _capturing: String = ""        # the action waiting for its new key, or ""
 
@@ -71,6 +72,7 @@ func _ready() -> void:
 	close.text = "Close"
 	close.pressed.connect(_close)
 	col.add_child(close)
+	_close_button = close
 	_page(false)
 	close.grab_focus()
 
@@ -301,6 +303,20 @@ func _close() -> void:
 
 
 ## Opens the panel over `parent` (a screen or the HUD's layer), once.
+## A way out above Close (an offline practice run's "Leave the run"), once.
+func add_leave(words: String, action: Callable) -> void:
+	if _close_button == null or has_meta("leave"):
+		return
+	set_meta("leave", true)
+	var b := Button.new()
+	b.text = words
+	b.pressed.connect(func() -> void:
+		queue_free()
+		action.call())
+	_close_button.add_sibling(b)
+	_close_button.get_parent().move_child(b, _close_button.get_index())
+
+
 static func open(parent: Node) -> OptionsPanel:
 	for child in parent.get_children():
 		if child is OptionsPanel:

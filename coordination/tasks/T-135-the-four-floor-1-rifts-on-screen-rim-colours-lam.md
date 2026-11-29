@@ -2,7 +2,7 @@
 id: T-135
 title: "The four Floor-1 rifts on screen: rim colours, lamps and oil, the lodestone's hum, the curse meter, fonts and rites, Grusk's thaw, and the Stele"
 lane: client
-status: in-progress
+status: done
 owner: "Konstantine+claude"
 claimed: 2026-11-28 23:48 UTC
 touches: [game/scenes/, game/assets/]
@@ -28,3 +28,4 @@ Milestone M4. Design: the four rift notes and their wardens, Telegraphs and Fair
 - T-145 (client, 2026-11-29): the assets are in. Boss and knight art carry the sim's ids and move names (tools/art/simids.py; the Ossuary Knight's order picks monster/ossuary_knight_<order>), so the naming gaps above are closed; every placeholder cue row and borrowed skill sound is replaced by its own sound (tools/audio/sfx_m4.py); map_m4.json holds an effect for every M4 event (event:<type>[:<sub>]), the curse stages, Reeling, the Words, senses and pact beast; game/assets/sprites/devices.json maps every device kind to its sheet and states; icons for items, statuses, marks, rites and every race mechanic are icons/<id>. The world view plays any M4 event without a drawing of its own from its row and effect (world_view._on_m4_event) until this task draws it.
 - 2026-11-29 (lead, re-split for parallel work): Builds against C1 M4 (contract) with C1's event names and P10, the world view's fallback (world_view._on_m4_event) for events not yet emitted, and logs recorded with pilot_run.gd (the client's now) from what is on main; joins with sim T-115, T-116, T-119 and T-182's device events when both land (lead's integration check, T-185). T-114, T-117 and T-118 (sim) are done.
 - 2026-11-28 23:48 UTC: On main with PR (client/T-136-lords-on-screen): RiftLayer (devices from devices.json in their states, rims by tell, Grusk in the ice until the seal, the lamp in hand, Blackdamp clouds above the dark, Interact hold bars), RiftMeters (Forsworn meter, lamp oil), words for every rift event, each rift in its own atlas, --record/--replay for recorded logs, --find-variant grusk. Waits: sim fixes for a five-member party entering a rift after a death (message sent); the replay of each rift from a committed recording is next.
+- 2026-11-29 02:45 UTC: Rifts on screen (PR #114 and this PR): RiftLayer devices in their states, rims by tell, Grusk in the ice and his thaw, lamps and oil, Blackdamp above the dark, Interact holds, RiftMeters, words for every rift event, each rift in its own atlas; game/scenes/main/tests/replay_checks.gd records each Floor-1 rift with the pilot and plays it back through ReplayDriver to the same state hash (main.gd --record and --replay put any recording on screen).
