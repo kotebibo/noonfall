@@ -56,6 +56,12 @@
   "note": "40 deg wedge, loops while it turns",
   "rotate": true
  },
+ "boss:duke_veyran:blood_thralls": {
+  "anchor": "line",
+  "impact": "fx/veyran_feast_heal",
+  "note": "a line from every Thrall to the Duke; the heal pulse lands on him",
+  "travel": "fx/veyran_feast_line"
+ },
  "boss:duke_veyran:crimson_arc": {
   "anchor": "caster",
   "cast": "fx/veyran_crimson_arc",

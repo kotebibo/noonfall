@@ -21,7 +21,7 @@ BOSSES: dict[str, tuple[str, dict[str, list[str]]]] = {
     "ferrun": ("ferrun", {"hammer": ["rivet_hammer"], "volley": ["rivet_volley"], "verdict": ["anvil_verdict"],
                           "lodestar": ["lodestar_hammer"], "leap": ["to_anvil"]}),
     "foreman": ("the_foreman", {}),
-    "veyran": ("duke_veyran", {"thrusts": ["rapier_thrusts"]}),
+    "veyran": ("duke_veyran", {"thrusts": ["rapier_thrusts"], "feast": ["feast", "blood_thralls"]}),
     "hollowmaw": ("old_hollowmaw", {}),
     "morrowgrim": ("morrowgrim", {"shroud": ["shroud_of_doubt"]}),
 }

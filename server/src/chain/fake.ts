@@ -19,7 +19,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Keypair, PublicKey, SystemInstruction, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { ChainTxError, type ChainAdapter, type Memcmp, type ProgramAccount, type SendOptions, type SignatureInfo, type SignatureQuery } from "./adapter.ts";
 import { catalogue, type Catalogue } from "./catalogue.ts";
-import { creationSeed, dealCharacter, dealNumbers, loadTables, type Tables } from "./deal.ts";
+import { creationSeed, dealCharacter, dealCharacterV2, dealNumbers, loadTables, type Tables } from "./deal.ts";
 import { decodeInstruction, HEIR_EVENTS, type InstructionDef } from "./instructions.ts";
 import {
   ABANDON_SECONDS,
@@ -381,8 +381,11 @@ export class FakeChain implements ChainAdapter {
     return !!a && a.owner.equals(this.programId);
   }
 
-  #put(address: PublicKey, name: AccountName, value: Decoded): void {
+  #put(address: PublicKey, name: AccountName, value: Decoded, grow = false): void {
     const a = this.#accounts.get(address.toBase58());
+    // P4: a new account of a versioned type is version 1; a rewrite keeps the length and version it had.
+    if (VERSIONED.has(name) && !a) value = { ...value, version: 1 };
+    else if (VERSIONED.has(name) && value.version === undefined) value = { ...value, version: Number(this.#decode(name, a!.data).version ?? 0) };
     let data = encodeAccount(name, value, this.features);
     if (name === "Character" && this.features.m3 && !a) data = Buffer.concat([data, Buffer.alloc(CHARACTER_V2_SIZE - data.length)]);
     if (name === "Character" && a?.data.length === CHARACTER_V2_SIZE) {
@@ -395,7 +398,7 @@ export class FakeChain implements ChainAdapter {
       if (value.carried !== undefined) data[581] = value.carried;
       if (value.carried_hash !== undefined) Buffer.from(value.carried_hash).copy(data, 582, 0, 16);
     }
-    if (name === "WalletRecord" && a && a.data.length < data.length) data = data.subarray(0, a.data.length);
+    if (VERSIONED.has(name) && a && a.data.length < data.length && !grow) data = data.subarray(0, a.data.length);
     if (a) {
       a.data = data;
       a.owner = this.programId;
@@ -407,6 +410,7 @@ export class FakeChain implements ChainAdapter {
   /** `init`: the account must not exist; the payer pays its rent. */
   #create(address: PublicKey, name: AccountName, value: Decoded, payer: PublicKey): void {
     if (this.#exists(address)) throw new Fault(`${name} ${address.toBase58()} already in use (system 0)`);
+    if (VERSIONED.has(name)) value = { ...value, version: 1 };   // P4: the instruction that creates it writes 1
     let data = encodeAccount(name, value, this.features);
     if (name === "Character" && this.features.m3) {
       data = Buffer.concat([data, Buffer.alloc(CHARACTER_V2_SIZE - data.length)]);
@@ -454,7 +458,8 @@ export class FakeChain implements ChainAdapter {
   /** The Character Creation deal, by the TypeScript port the program's test vectors check (deal.ts). */
   #deal(seed: Buffer): { race: number; stats: Buffer; attuned: number; warded: number; zone: number } {
     this.#tables ??= loadTables();
-    const numbers = dealNumbers(dealCharacter(seed, this.#tables), this.#tables);
+    // C10 M4: a dealV2 build deals v2 (P5); the reveal's DEAL_V2_SLOT gate is the program's, every fake reveal is past it.
+    const numbers = dealNumbers(this.features.dealV2 ? dealCharacterV2(seed, this.#tables) : dealCharacter(seed, this.#tables), this.#tables);
     const stats = Buffer.alloc(48);
     numbers.stats.forEach((points, i) => (stats[i] = points));
     return { race: numbers.race, stats, attuned: numbers.attuned, warded: numbers.warded, zone: numbers.zone };
@@ -494,7 +499,9 @@ export class FakeChain implements ChainAdapter {
     this.#authorityOf(k.authority);
     require_(args.max_class >= MIN_MAX_CLASS && args.max_class <= MAX_CLASS, "InvalidChoice");
     const config = this.#get("Config", configAddress(this.programId));
-    this.#put(configAddress(this.programId), "Config", { ...config, max_class: args.max_class });
+    // P4: on the version-bytes build set_max_class reallocs an older Config by one byte and writes 1.
+    if (this.features.versionBytes) this.#put(configAddress(this.programId), "Config", { ...config, max_class: args.max_class, version: 1 }, true);
+    else this.#put(configAddress(this.programId), "Config", { ...config, max_class: args.max_class });
   }
 
   h_roll_character(k: Keys): void {
@@ -1195,6 +1202,9 @@ export class FakeChain implements ChainAdapter {
 
 type Keys = Record<string, PublicKey | undefined>;
 type Handler = (this: FakeChain, keys: Keys, args: Decoded, signers: Set<string>) => void;
+
+/** P4: the account types that carry a version byte. */
+const VERSIONED: ReadonlySet<string> = new Set(["Config", "WalletRecord", "RiftPool", "PartyEntry", "Membership"]);
 
 const HANDLERS: Record<string, Handler> = Object.fromEntries(
   Object.getOwnPropertyNames(FakeChain.prototype)

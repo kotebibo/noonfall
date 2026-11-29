@@ -25,6 +25,7 @@ import { ChainRefusal, CharacterService, type CharacterServiceOptions, type Desc
 import { MarketService } from "./market.ts";
 import { chainEnv } from "./env.ts";
 import { PoolService, type PoolServiceOptions } from "./pools.ts";
+import { PoolSeries } from "./series.ts";
 import { GuestPurse, routeCharacters, sendJson } from "./routes.ts";
 import { Sessions } from "./sessions.ts";
 
@@ -53,6 +54,13 @@ function boot(): void {
     bellService = new BellService(service.adapter);
     if (env.crank) service.startCrank();
     if (env.crank) poolService.startSettlement();
+    if (env.crank && process.env.NOONFALL_POOL_SERIES === "1") {
+      // T-174: the launch schedule of Rift Passes, devnet only; the crank settles what it opens.
+      const series = new PoolSeries(poolService);
+      const round = () => void series.tick().catch((err) => console.error(`series: ${(err as Error).message}`));
+      round();
+      setInterval(round, 300_000).unref();
+    }
     console.log(`chain: ${env.cluster} at ${env.rpcUrl}, program ${env.programId.toBase58()}, authority ${env.authority.publicKey.toBase58()}`);
   } catch (err) {
     bootError = (err as Error).message;

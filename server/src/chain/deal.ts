@@ -135,7 +135,32 @@ export interface DealNumbers {
   stats: number[];
 }
 
-export function dealCharacter(seed: Uint8Array, t: Tables): Deal {
+/** C10 M4's deal v2 constants: the clan packets (clans 1 to 4), the Called share, its pact seed and the heart reserve. */
+export const CLAN_PACKETS: readonly [string, number][] = [["VIS", 4], ["BON", 2], ["SIX", 4], ["END", 4]];
+export const CALLED_BELOW = 40;
+export const CALLED_CHIPS = 4;
+export const HEART_CHIPS = 9;
+/** A Beastfolk's pact type, from its third bloodline draw (C20): 1 summon, 2 empower, 3 sense. */
+export const PACT_TYPES = ["", "summon", "empower", "sense"] as const;
+
+/** What the deal v2 adds (C10 M4, P5): 0 and false for every race but Beastfolk and Dragonkin. */
+export interface DealV2Extra {
+  deal: 1 | 2;
+  /** 1 Ember Lynx, 2 Tar Bear, 3 Snow Hare, 4 Slate Wolf; 0 for another race. */
+  clan: number;
+  called: boolean;
+  /** The third bloodline draw's type, 1 to 3 (PACT_TYPES), for a Beastfolk; 0 otherwise. */
+  pact: number;
+  /** The heart reserve's chips held back for a Dragonkin (9), else 0. */
+  heartChips: number;
+}
+
+/** The deal v2 (C10 M4): v1 draw for draw for Humans, Barbarians, Dwarves and Elves; a Beastfolk's clan, Called and pact type from the `bloodline` stream; the clan packet on top of the floors; 4 fewer chips for a Called Beastfolk, 9 for a Dragonkin. */
+export function dealCharacterV2(seed: Uint8Array, t: Tables): Deal & DealV2Extra {
+  return dealCharacter(seed, t, true) as Deal & DealV2Extra;
+}
+
+export function dealCharacter(seed: Uint8Array, t: Tables, v2 = false): Deal | (Deal & DealV2Extra) {
   const raceRng = Pcg32.stream(seed, "race");
   const dealRng = Pcg32.stream(seed, "deal");
   const zoneRng = Pcg32.stream(seed, "zone");
@@ -156,12 +181,29 @@ export function dealCharacter(seed: Uint8Array, t: Tables): Deal {
   }
   const [raceId, race] = t.races[pick];
 
+  // v2 (C10 M4) step 2: a Beastfolk's clan and Called, then its pact type, on the bloodline stream.
+  const extra: DealV2Extra = { deal: v2 ? 2 : 1, clan: 0, called: false, pact: 0, heartChips: 0 };
+  if (v2 && raceId === "beastfolk") {
+    const bloodline = Pcg32.stream(seed, "bloodline");
+    extra.clan = Math.floor(bloodline.below(100) / 25) + 1;
+    extra.called = bloodline.below(100) < CALLED_BELOW;
+    const type = bloodline.below(100);
+    extra.pact = type <= 33 ? 1 : type <= 66 ? 2 : 3;
+  }
+  if (v2 && raceId === "dragonkin") extra.heartChips = HEART_CHIPS;
+
   // 2. Floors, paid from the 90 chips.
   let chips = conf.chips;
   for (const s of t.stats) {
     const p = Math.max(s.floor ?? NOTE_FLOOR[s.code] ?? 0, race.floors?.[s.code] ?? 0);
     points.set(s.code, p);
     chips -= Math.floor((p * s.bp) / conf.chip_bp);
+  }
+  // v2 step 3: the clan packet on top of the floors, from the same chips (worth its 20 bp).
+  if (extra.clan > 0) {
+    const [code, add] = CLAN_PACKETS[extra.clan - 1];
+    points.set(code, points.get(code)! + add);
+    chips -= Math.floor((add * bp.get(code)!) / conf.chip_bp);
   }
 
   // 3. Marks.
@@ -199,6 +241,10 @@ export function dealCharacter(seed: Uint8Array, t: Tables): Deal {
     if (!talents.includes(code)) talents.push(code);
   }
 
+  // v2 step 5: the pact seed (4) of a Called Beastfolk and a Dragonkin's heart reserve (9) are held back.
+  if (extra.called) chips -= CALLED_CHIPS;
+  chips -= extra.heartChips;
+
   // 5. The rest of the chips; a void lot is skipped and the next drawn.
   const edgeIf = (code: string, value: number): number => {
     const v = (c: string) => (c === code ? value : points.get(c)!);
@@ -224,7 +270,8 @@ export function dealCharacter(seed: Uint8Array, t: Tables): Deal {
 
   const stats: Record<string, number> = {};
   for (const s of t.stats) if (points.get(s.code)! > 0) stats[s.code] = points.get(s.code)!;
-  return { race: raceId, stats, attuned, warded, zone, talents };
+  const dealt = { race: raceId, stats, attuned, warded, zone, talents };
+  return v2 ? { ...dealt, ...extra } : dealt;
 }
 
 /** A deal in the account's numbers: race number, element and zone indices, 37 sub-stats. */
