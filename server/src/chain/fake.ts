@@ -139,7 +139,7 @@ export class FakeChain implements ChainAdapter {
   slot = 1_000;
   clock: number;
   /** Every transaction processed, in order: its signature, the instruction names, its signers and every account it named. */
-  readonly history: { signature: string; instructions: string[]; signers: string[]; accounts?: string[]; slot?: number; events?: string[] }[] = [];
+  readonly history: { signature: string; instructions: string[]; signers: string[]; accounts?: string[]; slot?: number; events?: string[]; ts?: number }[] = [];
   #events: string[] = [];
   #remaining: PublicKey[] = [];
   /** When set, the next `send` or `sendRaw` throws this before touching anything (an outage). */
@@ -228,6 +228,11 @@ export class FakeChain implements ChainAdapter {
     }
     return out;
   }
+  async transactionEvents(signature: string): Promise<{ slot: number; blockTime: number | null; events: string[] } | null> {
+    const h = this.history.find((x) => x.signature === signature);
+    return h ? { slot: h.slot ?? 0, blockTime: h.ts ?? null, events: h.events ?? [] } : null;
+  }
+
 
   // ------------------------------------------------------------ what a wallet and a test do
 
@@ -310,8 +315,9 @@ export class FakeChain implements ChainAdapter {
     const slot = this.slot;
     this.slot += 1;
     const signature = randomBytes(64).toString("hex");
-    const accounts = [...new Set(tx.instructions.flatMap((ix) => ix.keys.map((k) => k.pubkey.toBase58())))];
-    this.history.push({ signature, instructions: names, signers: [...signers], accounts, slot, events: this.#events.slice() });
+    // The program ids too, as getSignaturesForAddress(program) lists every transaction that ran it.
+    const accounts = [...new Set(tx.instructions.flatMap((ix) => [...ix.keys.map((k) => k.pubkey.toBase58()), ix.programId.toBase58()]))];
+    this.history.push({ signature, instructions: names, signers: [...signers], accounts, slot, events: this.#events.slice(), ts: this.clock });
     return signature;
   }
 
