@@ -48,7 +48,9 @@ const { Keypair, PublicKey, Transaction } = web3;
 const { createApp } = await import(at("server/src/index.ts"));
 const { FakeChain } = await import(at("server/src/chain/fake.ts"));
 const { useChain } = await import(at("server/src/chain/hooks.ts"));
-const { characterAddress, walletRecordAddress } = await import(at("server/src/chain/layout.ts"));
+const { characterAddress, walletRecordAddress, COLOURS } = await import(at("server/src/chain/layout.ts"));
+const essenceJson = JSON.parse(readFileSync(join(ROOT, "game", "data", "essences.json"), "utf8")) as Record<string, unknown>;
+const essenceTable = ((essenceJson.essences ?? essenceJson) as Record<string, { colours?: string[] }>);
 const { signInText } = await import(at("server/src/chain/sessions.ts"));
 const { base58 } = await import(at("server/src/chain/adapter.ts"));
 
@@ -96,9 +98,11 @@ function levelTwo(asset: string): void {
   const address = characterAddress(fake.programId, new PublicKey(asset));
   const account = fake.read("Character", address)!;
   const essences = account.essences.map((e: Record<string, unknown>) => ({ ...e }));
-  essences[0] = { id: 1, grade: 9, rated: 9, colour: 5 }; // goblin, green
-  essences[1] = { id: 3, grade: 9, rated: 9, colour: 1 }; // razorhound, red
-  essences[2] = { id: 5, grade: 8, rated: 8, colour: 3 }; // hoarfang, a warden
+  // Each essence in a colour essences.json allows (a warden's is rainbow since the warden-form rule).
+  const colourOf = (id: string) => COLOURS.indexOf((essenceTable[id]?.colours ?? ["green"])[0]);
+  essences[0] = { id: 1, grade: 9, rated: 9, colour: colourOf("goblin") };
+  essences[1] = { id: 3, grade: 9, rated: 9, colour: colourOf("razorhound") };
+  essences[2] = { id: 5, grade: 8, rated: 8, colour: colourOf("hoarfang") };
   fake.write("Character", address, { ...account, level: 2, xp: 3, essences, descents: 1, deepest_floor: 1 });
 }
 
