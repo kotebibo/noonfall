@@ -125,7 +125,7 @@ func _render_inner(pool: Dictionary) -> void:
 	for child in _list.get_children():
 		child.queue_free()
 	var band: int = int(pool.get("band", 0))
-	_title.text = "Standings  /  %s  /  pool %s" % [BandCheckClass.band_name(band), String(pool.get("id", pool_id))]
+	_title.text = "Standings  /  %s  /  pool %s" % [BandCheckClass.band_name(band), str(pool.get("id", pool_id))]
 	var state_name: String = String(pool.get("state", ""))
 	var parts_count: int = int(pool.get("parties", 0))
 	_status.text = "state %s  /  %d parties  /  entry %s SOL" % [
@@ -155,14 +155,14 @@ func _party_card(party: Dictionary, party_size: int) -> Control:
 
 	var rank_v: Variant = party.get("rank")
 	var rank_label: Label = Label.new()
-	rank_label.text = String(rank_v) + "." if rank_v != null and int(rank_v) > 0 else "—"
+	rank_label.text = str(int(rank_v)) + "." if rank_v != null and int(rank_v) > 0 else "—"
 	rank_label.custom_minimum_size = Vector2(32, 0)
 	row.add_child(rank_label)
 
 	var left: VBoxContainer = VBoxContainer.new()
 	left.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(left)
-	var room_text: String = String(party.get("room", ""))
+	var room_text: String = str(party.get("room", ""))
 	var is_mine: bool = (not your_room.is_empty() and room_text == your_room) or _contains_wallet(party)
 	var is_bot: bool = bool(party.get("bot", false))
 	var tag: String = ""
@@ -170,7 +170,7 @@ func _party_card(party: Dictionary, party_size: int) -> Control:
 		tag = "  /  YOUR PARTY"
 	elif is_bot:
 		tag = "  /  BOT"
-	var party_id: String = String(party.get("partyId", ""))
+	var party_id: String = str(party.get("partyId", ""))
 	var title: Label = Label.new()
 	title.text = "Party %s  /  room %s%s" % [party_id, room_text, tag]
 	title.add_theme_font_size_override("font_size", 13)

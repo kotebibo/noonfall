@@ -173,7 +173,7 @@ func _pool_card(pool: Dictionary) -> Control:
 	row.add_child(left)
 	var band: int = int(pool.get("band", 0))
 	var title: Label = Label.new()
-	title.text = "%s  /  pool %s" % [BandCheckClass.band_name(band), String(pool.get("id", "?"))]
+	title.text = "%s  /  pool %s" % [BandCheckClass.band_name(band), str(pool.get("id", "?"))]
 	title.add_theme_font_size_override("font_size", 14)
 	left.add_child(title)
 	var entry_level: int = int(pool.get("entryLevel", BandCheckClass.BAND_ENTRY_LEVEL[band] if band >= 1 and band < BandCheckClass.BAND_ENTRY_LEVEL.size() else 0))
@@ -203,7 +203,7 @@ func _pool_card(pool: Dictionary) -> Control:
 	var stake_button: Button = Button.new()
 	stake_button.text = "Stake"
 	stake_button.custom_minimum_size = Vector2(96, 0)
-	var pool_id: String = String(pool.get("id", ""))
+	var pool_id: String = str(pool.get("id", ""))
 	var busy: bool = not _staking_pool_id.is_empty()
 	stake_button.disabled = not refusal.is_empty() or busy or pool_id.is_empty()
 	if busy and _staking_pool_id == pool_id:

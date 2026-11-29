@@ -112,7 +112,7 @@ func _render_inner(pool: Dictionary) -> void:
 	for child in _list.get_children():
 		child.queue_free()
 	var band: int = int(pool.get("band", 0))
-	_title.text = "Payouts  /  %s  /  pool %s" % [BandCheckClass.band_name(band), String(pool.get("id", pool_id))]
+	_title.text = "Payouts  /  %s  /  pool %s" % [BandCheckClass.band_name(band), str(pool.get("id", pool_id))]
 	var payouts: Variant = pool.get("payouts")
 	if typeof(payouts) != TYPE_DICTIONARY:
 		_status.text = "The server has no payouts yet."
@@ -169,7 +169,7 @@ func _member_row(member: Dictionary, pool_refunded: bool) -> Control:
 	header.text = "%s%s  /  party %s  /  slot %d" % [
 		_short_key(wallet),
 		("  /  YOUR WALLET" if mine else "") + tag,
-		String(member.get("partyId", "")),
+		str(member.get("partyId", "")),
 		int(member.get("memberIndex", 0)),
 	]
 	header.add_theme_font_size_override("font_size", 13)
