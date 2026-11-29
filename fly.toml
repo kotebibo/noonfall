@@ -10,6 +10,9 @@ primary_region = "fra"
   # build flags of the deployed program (NOONFALL_CORE_ASSET, NOONFALL_M3) are set at deploy, see
   # deploy/README.md; the authority keypair and the seed secrets are Fly secrets.
   NOONFALL_RPC_URL = "https://api.devnet.solana.com"
+  # Behind Fly's proxy: the client's address is the first X-Forwarded-For entry (the guest purse's
+  # and the rooms' per-address limits).
+  TRUST_PROXY = "1"
   # One persistent headless verifier per core (T-061). A full five-player Bell is about 68
   # core-minutes every 30 minutes, so 4 workers on 4 dedicated cores; each is a Godot process of
   # about 150 MB.
