@@ -215,7 +215,7 @@ static func _skin(race: String) -> Array[Color]:
 		"barbarian": return [BARK, LEATHER, TAN]
 		"dwarf": return [BRICK, TAN, FAIR]
 		"beastfolk": return [SLATE, STEEL, IRON]
-		"elf": return [TAN, FAIR, RIME]
+		"elf": return [IRON, ICE, RIME]
 		"dragonkin": return [DEEP, SOUL_DARK, SOUL_LIGHT]
 	return []
 
