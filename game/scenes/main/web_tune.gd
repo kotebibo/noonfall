@@ -21,6 +21,12 @@ var _dark0: int = 0
 static func read() -> void:
 	flags.clear()
 	if not OS.has_feature("web"):
+		# Desktop checks of the web's drawing (the same frames with and without): -- --chunked --cull.
+		var args := OS.get_cmdline_user_args()
+		if args.has("--chunked"):
+			TileLayer.chunked = true
+		if args.has("--cull"):
+			WorldView.cull_offscreen = true
 		return
 	var q := str(JavaScriptBridge.eval("window.location.search", true)).trim_prefix("?")
 	for part in q.split("&", false):
