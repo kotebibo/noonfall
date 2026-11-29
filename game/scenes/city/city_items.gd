@@ -341,9 +341,8 @@ static func bell_seconds() -> int:
 # ---------------------------------------------------------------- the city state's keys
 
 ## The bound kit's stacks in the pack ({id: count}): never sold, listed or banked (C15 `bound`).
-## The city state does not carry `bound` (net asked to add it): until it does, the class's start
-## stacks (classes.json `start`, C7), at most what the pack holds, which is what the server keeps
-## as long as a descent has not spent them.
+## The city state carries `bound` (net T-141); a state without it (an older server) falls back to
+## the class's start stacks (classes.json `start`, C7), at most what the pack holds.
 static func bound_of(state: Dictionary, view: Dictionary) -> Dictionary:
 	if state.get("bound") is Dictionary:
 		return state["bound"]

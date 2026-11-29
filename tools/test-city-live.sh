@@ -10,4 +10,9 @@ cd "$(dirname "$0")/../game"
 if [ ! -f .godot/global_script_class_cache.cfg ]; then
   "$GODOT_BIN" --headless --path . --import >/dev/null 2>&1 || true
 fi
-exec "$GODOT_BIN" --headless --path . -s res://scenes/city/tests/city_live_checks.gd -- --node "$NODE_BIN" "$@"
+set +e
+"$GODOT_BIN" --headless --path . -s res://scenes/city/tests/city_live_checks.gd -- --node "$NODE_BIN" "$@"
+code=$?
+# The party board on the same harness, its clock on a Bell that wakes Morrowgrim (T-014, T-136).
+"$GODOT_BIN" --headless --path . -s res://scenes/lobby/tests/lobby_live_checks.gd -- --node "$NODE_BIN" "$@" || exit $?
+exit $code

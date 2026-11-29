@@ -83,7 +83,7 @@ RACE_SKIN = {
     "barbarian": (BARK, LEATHER, TAN),
     "dwarf": (BRICK, TAN, FAIR),
     "beastfolk": (SLATE, STEEL, IRON),
-    "elf": (TAN, FAIR, RIME),
+    "elf": (IRON, ICE, RIME),
     "dragonkin": (DEEP, SOUL_DARK, SOUL_LIGHT),
 }
 RACES = ["human", "barbarian", "dwarf", "beastfolk", "elf", "dragonkin"]

@@ -2,7 +2,9 @@
 
 Use an app in the team Fly organisation with a single machine and a volume named `noonfall_data` in its primary region. Rooms and sockets live on that machine. The volume holds run evidence across restarts.
 
-Set the app secrets `SEED_SECRET` and `AUTHORITY_KEYPAIR_JSON` with Fly secret management. The latter holds the devnet authority keypair JSON. At boot the container materialises it at `/run/noonfall/authority.json` with mode 0600 and exports the file path as `AUTHORITY_KEYPAIR`.
+Set the app secrets `SEED_SECRET` and `AUTHORITY_KEYPAIR_JSON` with Fly secret management. The latter holds the devnet authority keypair JSON. At boot the container materialises it at `/run/noonfall/authority.json` with mode 0600 and exports the file path as `NOONFALL_AUTHORITY_KEYPAIR`, the name `server/src/chain/env.ts` reads. `fly.toml` sets the cluster (`NOONFALL_RPC_URL`, devnet) and the program (`NOONFALL_PROGRAM_ID`); a provider RPC URL that carries a key goes in a secret of the same name instead.
+
+With `NOONFALL_CHAIN=fake` (and no `NOONFALL_RPC_URL`) the server runs the program's in-memory stand-in instead of a cluster: the fallback for the judges if devnet misbehaves. Nothing is on chain and a restart forgets every character.
 
 From a checkout of the desired commit, run:
 

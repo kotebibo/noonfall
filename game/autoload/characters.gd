@@ -42,8 +42,14 @@ var last_error: String = ""
 var mock: MockChain = null
 var _deciding: bool = false
 
+## The judges' build (the hackathon showcase): fully offline on the mock, never asking a server,
+## with the front door for a first visit and nothing developer-facing on screen. On when the
+## export carries the "judge" feature (the judge's Web and Windows exports) or with `-- --judge`.
+var showcase: bool = false
+
 
 func _ready() -> void:
+	showcase = OS.has_feature("judge") or OS.get_cmdline_user_args().has("--judge")
 	# A `-s` script (the sim tests, the server's headless re-run) has no screens: never probe.
 	var cmd := OS.get_cmdline_args()
 	if cmd.has("-s") or cmd.has("--script"):
@@ -61,7 +67,9 @@ func decide() -> void:
 	_deciding = true
 	var args := OS.get_cmdline_user_args()
 	var live := false
-	if args.has("--mock") or args.has("--fixture"):
+	if showcase:
+		mock_reason = "kept on this device"
+	elif args.has("--mock") or args.has("--fixture"):
 		mock_reason = "asked for on the command line"
 	elif args.has("--live") or args.has("--session"):
 		live = true
@@ -150,7 +158,8 @@ func is_connected_to_wallet() -> bool:
 	return not public_key.is_empty()
 
 
-func connect_wallet() -> void:
+## `as_guest` ("Play as a guest"): the guest keypair even when a browser wallet is installed.
+func connect_wallet(as_guest: bool = false) -> void:
 	last_error = ""
 	if offline_mock:
 		public_key = mock.connect_wallet()
@@ -159,7 +168,7 @@ func connect_wallet() -> void:
 	if not Wallet.is_available():
 		last_error = "No wallet here: open the web build in a browser to roll on devnet."
 		return
-	await Wallet.connect_wallet()
+	await Wallet.connect_wallet(as_guest)
 	public_key = Wallet.public_key
 	if public_key.is_empty():
 		last_error = "The wallet did not connect. A guest wallet needs the server to fund it once."

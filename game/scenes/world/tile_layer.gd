@@ -25,6 +25,14 @@ var doors: Array[Dictionary] = []   # {x, y, w, h (tiles), open}: drawn over the
 var _tex: Texture2D = null
 var _cells: Dictionary = {}    # cell name -> Vector2i (column, row)
 var _generation: int = -1      # AssetPacks.generation when the atlas was last looked for
+## The web build (single-threaded wasm) draws the floor in CHUNK x CHUNK tile pieces, each its own
+## canvas item behind the props, so the renderer skips the pieces out of view (one canvas item for
+## a whole floor is walked in full every frame) and a door redraws only the pieces it touches.
+static var chunked: bool = OS.has_feature("web")
+const CHUNK := 32
+var _chunks: Dictionary = {}   # Vector2i chunk origin (tiles) -> Node2D
+var _chunk_range: Rect2i = Rect2i()
+var _target: CanvasItem = null # where _cell draws: this layer, or the chunk being drawn
 ## A generated floor: cell (in floor cells) -> its zone's atlas name, the cell size in pixels, the
 ## unlit cells, and the props (crystal clusters, the Stele, the portal) in pixels.
 var zone_atlas: Dictionary = {}     # Vector2i cell -> atlas name
@@ -94,11 +102,21 @@ func configure(arena_w: int, arena_h: int, wall_tiles: Array, atlas_name: String
 ## The rift's doors (Sim.doors): a closed door is a doorway_closed cell on each of its tiles, an
 ## open one a doorway_open cell, so the way through shows where the wall was.
 func set_doors(sim_doors: Array) -> void:
+	var before := doors.duplicate(true)
 	doors.clear()
 	for d: Dictionary in sim_doors:
 		doors.append({"x": int(d.get("x", 0)), "y": int(d.get("y", 0)), "w": int(d.get("w", 1)), "h": int(d.get("h", 1)),
 				"open": bool(d.get("open", false))})
-	queue_redraw()
+	if not chunked or _chunks.is_empty() or before.size() != doors.size():
+		queue_redraw()
+		return
+	# Chunked: only the pieces under a door that changed are drawn again.
+	for i in doors.size():
+		var d := doors[i]
+		var b: Dictionary = before[i]
+		if d != b:
+			_redraw_tiles(Rect2i(int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"])))
+			_redraw_tiles(Rect2i(int(d["x"]), int(d["y"]), int(d["w"]), int(d["h"])))
 
 
 ## The wall tiles of a Sim's grid, as Vector2i.
@@ -153,12 +171,65 @@ static func _noise(tx: int, ty: int, salt: int) -> int:
 
 
 func _draw() -> void:
+	_target = self
 	if _tex == null:
 		return
 	var x0 := -margin.x
 	var x1 := tiles_w + margin.x
 	var y0 := -margin.y
 	var y1 := tiles_h + margin.z
+	if chunked:
+		_build_chunks(Rect2i(x0, y0, x1 - x0, y1 - y0))
+		for c: Node2D in _chunks.values():
+			c.queue_redraw()
+	else:
+		_target = self
+		_draw_cells(x0, x1, y0, y1)
+	_draw_props()
+
+
+## The chunks covering `r` (tiles), made again when the floor's size changes.
+func _build_chunks(r: Rect2i) -> void:
+	if r == _chunk_range and not _chunks.is_empty():
+		return
+	for c: Node2D in _chunks.values():
+		c.queue_free()
+	_chunks.clear()
+	_chunk_range = r
+	var cy := r.position.y
+	while cy < r.end.y:
+		var cx := r.position.x
+		while cx < r.end.x:
+			var piece := Node2D.new()
+			piece.show_behind_parent = true
+			var at := Vector2i(cx, cy)
+			piece.draw.connect(func() -> void: _draw_chunk(piece, at))
+			add_child(piece)
+			_chunks[at] = piece
+			cx += CHUNK
+		cy += CHUNK
+
+
+func _draw_chunk(piece: Node2D, at: Vector2i) -> void:
+	if _tex == null:
+		return
+	_target = piece
+	_draw_cells(at.x, mini(at.x + CHUNK, _chunk_range.end.x), at.y, mini(at.y + CHUNK, _chunk_range.end.y))
+	_target = self
+
+
+## Redraws the chunks a tile rectangle touches (a door's), or everything when there are none.
+func _redraw_tiles(r: Rect2i) -> void:
+	if not chunked or _chunks.is_empty():
+		queue_redraw()
+		return
+	for at: Vector2i in _chunks:
+		if Rect2i(at, Vector2i(CHUNK, CHUNK)).intersects(r):
+			(_chunks[at] as Node2D).queue_redraw()
+
+
+## The floor, walls, shadows and doors of the tiles in [x0, x1) x [y0, y1), onto _target.
+func _draw_cells(x0: int, x1: int, y0: int, y1: int) -> void:
 	for ty in range(y0, y1):
 		for tx in range(x0, x1):
 			_cell(tx, ty, "floor_dark" if not dark.is_empty() and dark.has(_floor_cell_of(tx, ty)) else _floor_cell(tx, ty))
@@ -177,19 +248,20 @@ func _draw() -> void:
 			for dx in int(d["w"]):
 				var tx := int(d["x"]) + dx
 				var ty := int(d["y"]) + dy
+				if tx < x0 or tx >= x1 or ty < y0 or ty >= y1:
+					continue
 				if bool(d["open"]):
 					_cell(tx, ty, _floor_cell(tx, ty))
 					_cell(tx, ty, "doorway_open")
 				else:
 					_cell(tx, ty, "doorway_closed")
-	_draw_props()
 
 
 func _cell(tx: int, ty: int, cell: String) -> void:
 	if not _cells.has(cell):
 		return
 	var c: Vector2i = _cells[cell]
-	draw_texture_rect_region(_tex_at(tx, ty), Rect2(tx * TILE, ty * TILE, TILE, TILE), Rect2(c.x * TILE, c.y * TILE, TILE, TILE))
+	(_target if _target != null else self).draw_texture_rect_region(_tex_at(tx, ty), Rect2(tx * TILE, ty * TILE, TILE, TILE), Rect2(c.x * TILE, c.y * TILE, TILE, TILE))
 
 
 ## A generated floor's props: crystal clusters with their pool of light, the Stele, the portal.
