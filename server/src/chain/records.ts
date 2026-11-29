@@ -125,7 +125,7 @@ export function buildDescentRecord(
 export interface M3ItemPlan {
   items: Decoded[];
   finders: (import("@solana/web3.js").PublicKey | undefined)[];
-  finds: { source: import("../city/items.ts").ItemEntry; place: number; action: number }[];
+  finds: { source: import("../city/items.ts").ItemEntry; place: number; index: number; action: number }[];
 }
 
 /** Build finds and affordable earlier owed mints, keeping their account order. */
@@ -138,8 +138,9 @@ export function buildM3Items(
   registry: import("../city/registry.ts").Registry | undefined,
   settlement: Decoded[] = [],
   origin?: { runId: string; character: string },
+  carried: Decoded[] = [],
 ): M3ItemPlan {
-  const plan: M3ItemPlan = { items: [], finders: [], finds: [] };
+  const plan: M3ItemPlan = { items: [...carried], finders: carried.map(() => undefined), finds: [] };
   if (!alive) return plan;
   const eligible = finds.filter((find) => find && find.holder === slot && !find.seized && !find.asset && (find.from === undefined || find.from < 0) && isAssetKind(find));
   let settlementIndex = 0;
@@ -148,11 +149,12 @@ export function buildM3Items(
     if (!ref) throw new Error(`cannot build item reference for ${find.id}`);
     if (ref.kind === 1 && (ref.tier < 2 || ref.tier > 5)) throw new Error(`invalid equipment tier for ${find.id}`);
     const decision = settlement.filter((item) => item.action === 1 || item.action === 2)[settlementIndex++];
-    const place = plan.finds.length;
-    const row = origin && registry?.get(`find:${origin.runId}:${origin.character}:${place}`);
+    const findIndex = plan.finds.length;
+    const place = carried.length + findIndex;
+    const row = origin && registry?.get(`find:${origin.runId}:${origin.character}:${findIndex}`);
     const action = decision?.action === 2 || row?.state === "owed" ? 2 : 1;
-    plan.finds.push({ source: find, place, action });
-    if (plan.items.length < 8) {
+    plan.finds.push({ source: find, place, index: findIndex, action });
+    if (findIndex < 8) {
       plan.items.push({ action, item: ref, descents: 0, place: 0, name: action === 2 ? "" : itemName(find) });
       plan.finders.push(undefined);
       if (action === 1 && purse >= MINT_BUDGET) purse -= MINT_BUDGET;
@@ -160,7 +162,7 @@ export function buildM3Items(
   }
   if (registry) {
     for (const row of registry.where("wallet", owner, ["owed"])) {
-      if (plan.items.length >= 8 || purse < MINT_BUDGET) break;
+      if (plan.items.length - carried.length >= 8 || purse < MINT_BUDGET) break;
       const finder = parseKey(row.origin.character ?? row.character);
       const descent = Number(row.origin.descent);
       const place = Number(row.origin.place);

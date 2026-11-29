@@ -45,6 +45,8 @@ export interface InstructionDef {
 
 /** C6 M3 event payloads, following the eight-byte Anchor event discriminator. */
 export const HEIR_EVENTS: Record<string, Field[]> = {
+  ItemReleased: [{ name: "asset", type: "pubkey" }, { name: "to", type: "pubkey" }],
+  ItemBurnt: [{ name: "asset", type: "pubkey" }, { name: "why", type: "u8" }],
   ItemMinted: [
     { name: "item", type: "pubkey" }, { name: "character", type: "pubkey" },
     { name: "descent", type: "u16" }, { name: "place", type: "u8" },
@@ -177,6 +179,7 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
       accounts: [
         acc("authority", false, true), acc("config"), acc("character", true),
         acc("pool", false, false, true), acc("party", false, false, true), acc("membership", false, false, true),
+        ...(f.m3 && f.coreAsset ? [acc("items", true, false, true), acc("core_program", false, false, true)] : []),
       ],
       args: [{ name: "descent_id", type: "u64" }],
     },
@@ -193,7 +196,8 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
     },
     {
       name: "abandon_descent",
-      accounts: [acc("signer", false, true), acc("config"), acc("character", true)],
+      accounts: [acc("signer", false, true), acc("config"), acc("character", true),
+        ...(f.m3 && f.coreAsset ? [acc("items", true, false, true), acc("core_program", false, false, true)] : [])],
       args: [],
     },
   ];
@@ -204,6 +208,12 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
       accounts: [acc("authority", true, true), acc("config"), acc("items", true), acc("core_program"), acc("system_program")],
       args: [],
     });
+  }
+  if (f.m3 && f.coreAsset) {
+    defs.push(
+      { name: "release_item", accounts: [acc("authority", false, true), acc("config"), acc("asset", true), acc("to"), acc("items", true), acc("core_program")], args: [] },
+      { name: "burn_item", accounts: [acc("authority", false, true), acc("owner", false, true, true), acc("config"), acc("asset", true), acc("purse", true), acc("items", true), acc("core_program")], args: [{ name: "why", type: "u8" }] },
+    );
   }
   if (f.classGate) {
     defs.push({
@@ -372,13 +382,16 @@ export function beginDescentIx(
   asset: PublicKey,
   descentId: bigint,
   attempt?: { pool: PublicKey; party: PublicKey; membership: PublicKey },
+  features: ProgramFeatures = IDL_FEATURES,
+  carried: PublicKey[] = [],
 ): TransactionInstruction {
-  return buildInstruction(
-    programId,
-    INSTRUCTIONS.begin_descent,
-    { authority, config: configAddress(programId), character: characterAddress(programId, asset), ...attempt },
-    { descent_id: descentId },
-  );
+  const ix = buildInstruction(programId, instructionsFor(features).begin_descent, {
+    authority, config: configAddress(programId), character: characterAddress(programId, asset), ...attempt,
+    items: features.m3 && features.coreAsset ? itemsCollectionAddress(programId) : undefined,
+    core_program: features.m3 && features.coreAsset ? core : undefined,
+  }, { descent_id: descentId }, features);
+  for (const item of carried) ix.keys.push({ pubkey: item, isWritable: true, isSigner: false });
+  return ix;
 }
 
 /**
@@ -396,6 +409,7 @@ export function recordDescentIx(
   features: ProgramFeatures = IDL_FEATURES,
   descents = 0,
   finders: (PublicKey | undefined)[] = [],
+  carried: PublicKey[] = [],
 ): TransactionInstruction {
   const ix = buildInstruction(
     programId,
@@ -408,7 +422,14 @@ export function recordDescentIx(
     features,
   );
   if (features.coreAsset) {
+    let carriedIndex = 0;
     (record.items as Decoded[]).forEach((entry, place) => {
+      if (features.m3 && [3, 4, 5].includes(entry.action)) {
+        const item = carried[carriedIndex++];
+        if (!item) throw new Error("record_descent: carried asset missing");
+        ix.keys.push({ pubkey: item, isWritable: true, isSigner: false });
+        return;
+      }
       const finder = features.m3 && entry.action === 6 ? (finders[place] ?? asset) : asset;
       const descent = features.m3 && entry.action === 6 ? entry.descents : descents + 1;
       const originPlace = features.m3 && entry.action === 6 ? entry.place : place;
@@ -445,8 +466,28 @@ export function revealBellIx(programId: PublicKey, payer: PublicKey, bellId: num
   return buildInstruction(programId, instructionsFor(ALL_FEATURES).reveal_bell, { payer, bell: bellAddress(programId, bellId) }, { seed: Buffer.from(seed) });
 }
 
-export function abandonDescentIx(programId: PublicKey, signer: PublicKey, asset: PublicKey): TransactionInstruction {
-  return buildInstruction(programId, INSTRUCTIONS.abandon_descent, { signer, config: configAddress(programId), character: characterAddress(programId, asset) });
+export function abandonDescentIx(programId: PublicKey, signer: PublicKey, asset: PublicKey, features: ProgramFeatures = IDL_FEATURES, carried: PublicKey[] = []): TransactionInstruction {
+  const ix = buildInstruction(programId, instructionsFor(features).abandon_descent, {
+    signer, config: configAddress(programId), character: characterAddress(programId, asset),
+    items: features.m3 && features.coreAsset ? itemsCollectionAddress(programId) : undefined,
+    core_program: features.m3 && features.coreAsset ? core : undefined,
+  }, {}, features);
+  for (const item of carried) ix.keys.push({ pubkey: item, isWritable: true, isSigner: false });
+  return ix;
+}
+
+export function releaseItemIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, to: PublicKey): TransactionInstruction {
+  const features = { ...IDL_FEATURES, m3: true, coreAsset: true };
+  return buildInstruction(programId, instructionsFor(features).release_item, {
+    authority, config: configAddress(programId), asset, to, items: itemsCollectionAddress(programId), core_program: core,
+  }, {}, features);
+}
+
+export function burnItemIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, purse: PublicKey, why: number, owner?: PublicKey): TransactionInstruction {
+  const features = { ...IDL_FEATURES, m3: true, coreAsset: true };
+  return buildInstruction(programId, instructionsFor(features).burn_item, {
+    authority, owner, config: configAddress(programId), asset, purse, items: itemsCollectionAddress(programId), core_program: core,
+  }, { why }, features);
 }
 
 /** `initialize`; a build with the treasury (CR-006) also names the key that receives the rake. */
