@@ -209,7 +209,9 @@ func _contains_wallet(party: Dictionary) -> bool:
 	if typeof(members) != TYPE_ARRAY:
 		return false
 	for m in members as Array:
-		if String(m) == your_wallet:
+		# A member is its wallet, or {wallet, ...} where the route gives more.
+		var w := str((m as Dictionary).get("wallet", "")) if m is Dictionary else str(m)
+		if w == your_wallet:
 			return true
 	return false
 
