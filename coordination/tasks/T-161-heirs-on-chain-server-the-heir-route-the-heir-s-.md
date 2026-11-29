@@ -15,7 +15,7 @@ Shared goal (with T-160, from T-099): heirs on chain. This half: the server: the
 
 ## Definition of done
 
-- [ ] Tests on the fake: the heir route, the heir's roll with its parent, and the view's parent and heir
+- [x] Tests on the fake: the heir route, the heir's roll with its parent, and the view's parent and heir
 - [ ] fake.ts passes docs/vectors/chain/heirs.json once committed
 
 ## Notes
@@ -26,3 +26,5 @@ Shared goal (with T-160, from T-099): heirs on chain. This half: the server: the
 - Character v2 is chain's T-066: builds against C10 M2 with the v2 layout layout.ts declares; joins with T-066 when both land (lead's integration check, T-184).
 - Split from T-099 on 2026-11-29; the other half is T-160 (chain, program). Re-split for parallel work (2026-11-29): chain is the on-chain program only, net all of server/ (coordination/lanes.json; docs/CONTRACTS.md, parallel work amendment).
 - 2026-11-28 23:26 UTC: Route, fake name_heir and Lineage, roll with parent, view heir/parent; behind NOONFALL_M3=1 until the program has M3; 445 pass, 0 fail; heirs.json vector test skips until chain commits it
+
+- 2026-11-29 (review, andria+claude on the net loan): box 1 reviewed (the heir route with refusals and idempotence, the heir's roll linking its parent, parent and heir in the view, a v1 and a pre-M3 character). PR #118 makes name_heir refuse a pre-M3 build with 503 (it built a transaction the deployed program cannot run). Box 2 waits on chain's heirs.json. Stays in review for it.
