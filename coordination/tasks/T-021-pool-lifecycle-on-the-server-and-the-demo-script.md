@@ -15,7 +15,7 @@ Meets C5 and C6. demo-bots.ts keeps at least 12 living level-2 bot characters (f
 
 ## Definition of done
 
-- [ ] One command leaves a pool with four parties (three bot parties from the stock) that settles and pays; dead bot characters are replaced on the next stock run
+- [x] One command leaves a pool with four parties (three bot parties from the stock) that settles and pays; dead bot characters are replaced on the next stock run
 
 ## Notes
 
@@ -26,3 +26,4 @@ Meets C5 and C6. demo-bots.ts keeps at least 12 living level-2 bot characters (f
 - 2026-11-28 21:46 UTC: nutsa found a demo reset race on a real local validator: the recovery queue can release a lock before reset sends its abandon instruction, producing NotInDescent. The reset now continues after that refusal and counts only its own successful abandons. The regression failed before the fix and passed after it. The first local rehearsal recorded five verified descents and recovered six eligible characters after an ECONNRESET. The four-party clear and settlement are being retried from the preserved stock.
 - 2026-11-28 22:01 UTC: nutsa ran a real loopback validator rehearsal on be3eecd (simulation 48). Twelve bots levelled and staked in four parties of three. GADU and LUJN killed Hoarfang, but both clears were rejected for an idle member. The archived logs show connected slots sent 900 or more neutral ticks through the 900-tick spoils window. Every descent was written. The pool refunded 600,000,000 lamports across 12 wallets, closed, and a retry paid nobody. A ranked clear and prize payout remain open.
 - 2026-11-29 (lead, re-split for parallel work): Stays with Nutsa as it is (she is mid-way), although server/scripts/ is the net lane's from today: an agreed exception. Later script work follows the new split (net). T-041 (net) and T-028 (sim) are done; it joins at T-183.
+- 2026-11-29 03:44 UTC: SIM_VERSION 55 on main a104d26b, fresh isolated in-memory rehearsal: 12 trained bots, dead bots replaced, four parties staked 600000000 lamports. The natural Hoarfang clears in ABPY (12196 clear ticks) and YASC (12571) passed verification and were posted. ABPY's three wallets received 180000000 each and the treasury received 60000000; every wallet and treasury delta matched and the pool closed exactly. Retrying settlement sent zero transactions and changed no accounts. The real Windows loopback validator was blocked by 1314; live acceptance and Devnet signatures remain T-183/T-011.
