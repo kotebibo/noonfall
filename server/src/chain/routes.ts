@@ -214,7 +214,8 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL, ctx: R
     const wallet = parseKey(id)!;
     const purse = purseAddress(service.programId, wallet);
     const lamports = await service.adapter.balance(purse).catch(() => 0n);
-    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints: Number(lamports / BigInt(MINT_NEEDS)) } });
+    const gift = (await service.features()).bloodlines ? { gift: await service.waitingGift(wallet.toBase58()) } : {};
+    return sendJson(res, 200, { ...view, ...walletItems(wallet.toBase58()), purse: { address: purse.toBase58(), lamports: String(lamports), mints: Number(lamports / BigInt(MINT_NEEDS)) }, ...gift });
   }
 
   if (resource !== "characters" || extra !== undefined) return false;
