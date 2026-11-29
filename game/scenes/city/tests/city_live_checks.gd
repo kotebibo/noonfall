@@ -722,11 +722,11 @@ func _flows() -> void:
 	# Built by net (T-161, T-159): each answers the transaction the bank and the Tithe desk have the
 	# owner sign (CityService.sign); not signed here, so Brannoc keeps living.
 	for pair: Array in [["heir", {"heir": key}, "naming an heir"], ["surrender", {"name": String(view["name"])}, "a surrender"]]:
-		var res: Dictionary = await _cs.call("act", "POST", _path(a, String(pair[0])), pair[1])
-		if _unavail(res):
-			_wait(String(pair[0]), res, String(pair[2]))
-		elif _done(res, String(pair[2])):
-			_ok(String((res["data"] as Dictionary).get("transaction", "")).length() > 40, "%s answers a transaction for the owner to sign" % pair[2])
+		var built: Dictionary = await _cs.call("act", "POST", _path(a, String(pair[0])), pair[1])
+		if _unavail(built):
+			_wait(String(pair[0]), built, String(pair[2]))
+		elif _done(built, String(pair[2])):
+			_ok(String((built["data"] as Dictionary).get("transaction", "")).length() > 40, "%s answers a transaction for the owner to sign" % pair[2])
 	_wait("purse", await _cs.call("act", "POST", "/api/wallets/%s/purse" % key, {"lamports": 50_000_000}), "funding the purse")
 	_wait("items", await _cs.call("get_route", "/api/items/" + key), "an item view")
 	_wait("epitaphs", await _cs.call("get_route", "/api/epitaphs?limit=50"), "the Noon Wall")
