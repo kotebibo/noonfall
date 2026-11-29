@@ -63,6 +63,9 @@ var _status_label: Label
 var _wallet_label: Label
 var _character_label: Label
 var _code_label: Label
+var _code_row: HBoxContainer
+var _copy_button: Button
+var _code_hint: Label
 var _refusal_label: Label
 var _cards_box: VBoxContainer
 var _tether_row: HBoxContainer
@@ -88,8 +91,10 @@ var _board_box: VBoxContainer
 var _room_line: Label
 var _lords_box: VBoxContainer
 ## The way down this lobby makes rooms for: a party post for the Bell (C4 M2), a solo descent of
-## the Bell, or a rift room (practice, a descent or a pool).
-var _kind: Kind = Kind.BELL
+## the Bell, or a rift room (practice, a descent or a pool). A rift room by default (T-191): it
+## starts when its leader says so, where a Bell post waits for the gate (up to half an hour), so a
+## first party on the hosted server is not left wondering why nothing happens.
+var _kind: Kind = Kind.RIFT
 ## GET /api/rooms/:code (C5): the room's Bell, its Tether and its writs (C4 M4), read again on
 ## every lobby frame, since the relay client keeps only the players.
 var _room_view: Dictionary = {}
@@ -164,11 +169,19 @@ func _ready() -> void:
 		Wallet.character_changed.connect(_on_character_changed)
 	_load_rifts()
 	_show_entry()
+	if _mode == Mode.JOIN:
+		# "Join by room code" from the title: the cursor waits in the code box.
+		_code_input.grab_focus()
 	_refresh_wallet_label()
 	_refresh_version_label()
 	_load_lords()
 	if _is_signed_in():
 		await _refresh_character()
+	elif Wallet.is_connected_to_wallet() and not Characters.is_mock():
+		# A guest who connected on the character screen has no session yet: sign in here rather
+		# than leave a first-time player to find the Sign in button (T-191). A guest signs with no
+		# prompt; a browser wallet asks once, as the button would.
+		await _on_wallet_button_pressed()
 
 
 # ---------- UI construction -------------------------------------------------------------
@@ -280,9 +293,14 @@ func _build_ui() -> void:
 	_code_input.placeholder_text = "ROOM CODE"
 	_code_input.max_length = 4
 	_code_input.custom_minimum_size = Vector2(70, 0)
+	# Typing the four letters and pressing Enter joins, as the button does.
+	_code_input.text_submitted.connect(func(_text: String) -> void:
+		if not _join_button.disabled:
+			_mode = Mode.JOIN
+			_on_action_pressed())
 	act.add_child(_code_input)
 	_join_button = Button.new()
-	_join_button.text = "Join by code"
+	_join_button.text = "Join by room code"
 	_join_button.pressed.connect(func() -> void:
 		_mode = Mode.JOIN
 		_on_action_pressed())
@@ -294,8 +312,23 @@ func _build_ui() -> void:
 	left.add_child(_board_box)
 
 	# ---- the room: its code, the members' cards, the Tether, ready and start
-	_code_label = UiKit.label("", UiKit.WHITE, false, 2)
-	left.add_child(_code_label)
+	# The code is read out across a table and typed on another machine (T-191): large, with a copy
+	# button and a line that says what to do with it.
+	_code_row = HBoxContainer.new()
+	_code_row.add_theme_constant_override("separation", 8)
+	left.add_child(_code_row)
+	_code_label = UiKit.label("", UiKit.LANTERN, false, 3)
+	_code_row.add_child(_code_label)
+	_copy_button = Button.new()
+	_copy_button.text = "Copy code"
+	_copy_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_copy_button.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(_room_code)
+		_status_label.text = "Room code %s copied." % _room_code)
+	_code_row.add_child(_copy_button)
+	_code_hint = UiKit.label("", UiKit.ICE, true)
+	_code_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left.add_child(_code_hint)
 	_room_line = UiKit.label("", UiKit.ICE, true)
 	_room_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	left.add_child(_room_line)
@@ -368,6 +401,7 @@ func _build_ui() -> void:
 func _show_entry() -> void:
 	_set_lobby_controls_visible(false)
 	_code_label.text = ""
+	_code_hint.text = ""
 	_room_line.text = ""
 	_refusal_label.text = ""
 	_set_kind(_kind)
@@ -391,6 +425,8 @@ func _set_kind(k: int) -> void:
 
 func _set_lobby_controls_visible(in_lobby: bool) -> void:
 	_cards_box.visible = in_lobby
+	_code_row.visible = in_lobby
+	_code_hint.visible = in_lobby
 	_tether_row.visible = in_lobby
 	_ready_button.visible = in_lobby
 	_start_button.visible = in_lobby and _is_host() and not _bell_room()
@@ -431,6 +467,8 @@ func _on_wallet_button_pressed() -> void:
 		_status_label.text = "Sign-in refused by the wallet."
 		return
 	await _refresh_character()
+	_refresh_wallet_label()
+	_refresh_action_button()
 	_status_label.text = "Signed in."
 
 
@@ -517,6 +555,10 @@ func _load_rifts() -> void:
 	for key: String in keys:
 		var r: Dictionary = table[key]
 		_rifts.append({"id": key, "number": int(r.get("number", 0)), "name": str(r.get("name", key))})
+	# In rift-number order (the id breaks a tie), so the first offered is the Training Yard (0),
+	# not whichever id sorts first by its letters (T-191).
+	_rifts.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		return int(x["number"]) < int(y["number"]) or (int(x["number"]) == int(y["number"]) and String(x["id"]) < String(y["id"])))
 
 
 func _refresh_rift_button() -> void:
@@ -724,9 +766,22 @@ func _open_client(code: String, token: String) -> void:
 		_client.connect("refused", Callable(self, "_on_refused"))
 	_client.open(code, token)
 	_code_label.text = "ROOM " + code
+	_refresh_code_hint()
 	_status_label.text = "Opening the relay..."
 	_set_lobby_controls_visible(true)
 	_set_kind(_kind)
+
+
+## One line under the code: what the leader does with it, or what a member waits for (T-191).
+func _refresh_code_hint() -> void:
+	if _client == null:
+		_code_hint.text = ""
+	elif _bell_room():
+		_code_hint.text = "Your party joins with this code: they choose Join by room code and type it."
+	elif _is_host():
+		_code_hint.text = "Read this code to your party: they choose Join by room code and type it."
+	else:
+		_code_hint.text = "You are in. Press Ready; the leader (★) starts the run."
 
 
 func _on_joined(room_code: String, slot: int) -> void:
@@ -739,6 +794,7 @@ func _on_lobby_changed(players: Array[Dictionary], host: int) -> void:
 	_refusal_label.text = ""
 	_redraw_cards(players)
 	_start_button.visible = _is_host() and not _bell_room()
+	_refresh_code_hint()
 	_show_tether(players.size())
 	_load_room_view()
 
@@ -785,7 +841,11 @@ func _redraw_cards(players: Array[Dictionary]) -> void:
 	if _bell_room():
 		_room_line.text = "THE GATE STARTS THIS PARTY WHEN IT OPENS, IF EVERY MEMBER IS CONNECTED AND READY." + ("  %d NOT READY." % waiting if waiting > 0 else "  ALL READY.")
 	else:
-		_room_line.text = ("THE LEADER STARTS THE RUN ONCE EVERYONE IS READY." + ("  %d NOT READY." % waiting if waiting > 0 else "  ALL READY."))
+		_room_line.text = ("EVERYONE PRESSES READY, THEN THE LEADER (★) PRESSES START." + ("  %d NOT READY." % waiting if waiting > 0 else "  ALL READY."))
+	# The relay ignores a start while anyone connected is not ready (C4), so the button says so
+	# rather than doing nothing when pressed (T-191).
+	_start_button.disabled = waiting > 0
+	_start_button.text = "Start the run" if waiting == 0 else "Start (waiting for %d to be ready)" % waiting
 
 
 ## One member's card (C4 lobby rows: slot, name, race, class, level, look, ready): the face, the

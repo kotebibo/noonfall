@@ -133,9 +133,11 @@ const SOURCE: String = r"""// Wallet bridge for the web build (contract C10, cha
     });
   }
 
-  function connect() {
+  // `asGuest` (the character screen's "Play as a guest"): the guest keypair even when a browser
+  // wallet is installed, since an extension set to another cluster cannot sign devnet rolls (T-191).
+  function connect(asGuest) {
     return loadWeb3().then(function (web3) {
-      if (hasExtension()) {
+      if (!asGuest && hasExtension()) {
         return Promise.resolve(window.solana.connect()).then(function (res) {
           var pk = res && res.publicKey ? res.publicKey : window.solana.publicKey;
           if (!pk) throw new Error("extension connect returned no public key");
@@ -186,6 +188,27 @@ const SOURCE: String = r"""// Wallet bridge for the web build (contract C10, cha
     });
   }
 
+  // A signed guest transaction goes to the server's relay (`POST /api/guest/tx`, net
+  // T-192) when the server has one: it sends to the server's own cluster (devnet, or the in-memory
+  // program of local play) and answers with the signature once confirmed. A server without the
+  // route answers 404 and the bridge sends to devnet itself, as before.
+  function sendViaServer(serialized) {
+    return fetch("/api/guest/tx", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ transaction: bytesToBase64(serialized) }),
+    }).then(function (r) {
+      if (r.status === 404) return null;
+      return r.text().catch(function () { return ""; }).then(function (text) {
+        var body = null;
+        try { body = JSON.parse(text); } catch (_) { body = null; }
+        if (!r.ok) throw new Error("the server refused the transaction (" + r.status + "): " + String((body && body.error) || text).slice(0, 200));
+        // A 2xx without a signature is not the relay: send the transaction to devnet as before.
+        return body && body.signature ? String(body.signature) : null;
+      });
+    });
+  }
+
   function getConnection(web3) {
     if (state.connection) return state.connection;
     state.connection = new web3.Connection(web3.clusterApiUrl("devnet"), "confirmed");
@@ -221,14 +244,17 @@ const SOURCE: String = r"""// Wallet bridge for the web build (contract C10, cha
         var kp = web3.Keypair.fromSecretKey(state.guest.secretKey);
         if (versioned) tx.sign([kp]);
         else tx.partialSign(kp);
-        var conn = getConnection(web3);
         var serialized = tx.serialize();
-        return conn.sendRawTransaction(serialized, { skipPreflight: false }).then(function (signature) {
-          return conn.confirmTransaction(signature, "confirmed").then(function (res) {
-            if (res && res.value && res.value.err) {
-              throw new Error("transaction failed on devnet: " + JSON.stringify(res.value.err));
-            }
-            return String(signature);
+        return sendViaServer(serialized).then(function (relayed) {
+          if (relayed) return relayed;
+          var conn = getConnection(web3);
+          return conn.sendRawTransaction(serialized, { skipPreflight: false }).then(function (signature) {
+            return conn.confirmTransaction(signature, "confirmed").then(function (res) {
+              if (res && res.value && res.value.err) {
+                throw new Error("transaction failed on devnet: " + JSON.stringify(res.value.err));
+              }
+              return String(signature);
+            });
           });
         });
       }
@@ -256,6 +282,11 @@ const SOURCE: String = r"""// Wallet bridge for the web build (contract C10, cha
     for (var m = digits.length - 1; m >= 0; m--) out += B58[digits[m]];
     return out;
   }
+  function bytesToBase64(bytes) {
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
   function base64ToBytes(s) {
     var bin = atob(s);
     var out = new Uint8Array(bin.length);
@@ -269,7 +300,7 @@ const SOURCE: String = r"""// Wallet bridge for the web build (contract C10, cha
     hasExtension: hasExtension,
     publicKey: function () { return state.publicKey; },
     mode: function () { return state.mode; },
-    connect: function () { return spawn(connect); },
+    connect: function (asGuest) { return spawn(function () { return connect(!!asGuest); }); },
     signMessage: function (text) { return spawn(function () { return signMessage(String(text)); }); },
     signAndSend: function (transactionBase64) { return spawn(function () { return signAndSend(String(transactionBase64)); }); },
     poll: function (id) {

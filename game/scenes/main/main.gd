@@ -414,6 +414,7 @@ func _open_character() -> void:
 	_layer.add_child(screen)
 	screen.closed.connect(_show_title)
 	screen.play_requested.connect(func() -> void: _start_training(false, false))
+	screen.online_requested.connect(func(join: bool) -> void: _open_lobby(OnlineLobby.Mode.JOIN if join else OnlineLobby.Mode.HOST))
 
 
 func _open_lobby(mode: int, saved: Dictionary = {}) -> void:
