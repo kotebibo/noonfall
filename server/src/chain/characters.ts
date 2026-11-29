@@ -7,15 +7,24 @@
 
 import { PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import type { Sheet } from "../net/sheets.ts";
+import { activeRegistry } from "../city/city.ts";
+import { cityHooks } from "../city/hooks.ts";
+import { itemRef, registryKind } from "../city/items.ts";
+import type { Registry } from "../city/registry.ts";
 import { ChainTxError, isProgramError, type ChainAdapter } from "./adapter.ts";
 import { catalogue, type Catalogue } from "./catalogue.ts";
 import {
   abandonDescentIx,
   beginDescentIx,
   chooseClassIx,
+  condemnCharacterIx,
+  cureCursesIx,
+  deleteEssenceIx,
+  nameHeirIx,
   postClearIx,
   recommitCharacterIx,
   recordDescentIx,
+  recordTitheIx,
   revealCharacterIx,
   rollCharacterIx,
   setMaxClassIx,
@@ -26,6 +35,7 @@ import {
   BAND_ENTRY_LEVEL,
   BAND_LEVEL_CAP,
   CHARACTER_SIZE,
+  CHARACTER_V2_SIZE,
   CHARACTER_STATE_OFFSET,
   MAX_CLASS,
   MIN_MAX_CLASS,
@@ -40,14 +50,17 @@ import {
   descentIdOf,
   featuresOfConfig,
   memberAddress,
+  lineageAddress,
+  itemAddress,
+  purseAddress,
   parseKey,
   poolAddress,
   walletRecordAddress,
   type Decoded,
   type ProgramFeatures,
 } from "./layout.ts";
-import { buildDescentRecord, type DelverResult } from "./records.ts";
-import { characterView, decodeCharacter, decodeWalletRecord, sheetOf, stateName, type CharacterAccount } from "./sheet.ts";
+import { buildDescentRecord, buildM3Items, type M3ItemPlan, type DelverResult } from "./records.ts";
+import { characterView, decodeCharacter, decodeWalletRecord, nameOf, sheetOf, stateName, type CharacterAccount } from "./sheet.ts";
 
 /** A refusal with its HTTP status; the net lane reads `status` (ChainError has the same shape). */
 export class ChainRefusal extends Error {
@@ -91,6 +104,7 @@ export interface RunForChain {
   stateHash: string;
   delvers?: unknown[];
   items?: unknown[];
+  actions?: Record<string, unknown[]>;
 }
 
 /** What the verifier hands over for a void run (net's VoidRun). */
@@ -105,6 +119,7 @@ export interface VoidRunForChain {
 
 export interface CharacterServiceOptions {
   catalogue?: Catalogue;
+  registry?: Registry;
   /**
    * The build of the program on the cluster. Default: read from its Config (the class gate and the
    * treasury are appended fields), with the core-asset build when NOONFALL_CORE_ASSET=1 (a build
@@ -140,17 +155,22 @@ export class CharacterService {
   readonly adapter: ChainAdapter;
   readonly cat: Catalogue;
   #revealWaitMs: number;
+  #registry?: Registry;
   #log: (message: string) => void;
   #reveals = new Map<string, Promise<{ state: string; tx: string | null }>>();
   #revealAttempts = new Map<string, Promise<RevealAttempt>>();
   #sweeping = false;
   #crank?: ReturnType<typeof setInterval>;
   #features?: ProgramFeatures;
+  #templeKeys = new Map<string, { payload: string; result: Promise<string> }>();
+  #templePending = new Map<string, Promise<unknown>>();
+  #titheSignatures = new Map<string, string>();
 
   constructor(adapter: ChainAdapter, options: CharacterServiceOptions = {}) {
     this.adapter = adapter;
     this.#features = options.features ?? (adapter as { features?: ProgramFeatures }).features;
     this.cat = options.catalogue ?? catalogue();
+    this.#registry = options.registry;
     this.#revealWaitMs = options.revealWaitMs ?? 6_000;
     this.#log = options.log ?? ((message) => console.log(`chain: ${message}`));
   }
@@ -167,7 +187,10 @@ export class CharacterService {
       throw refusalOf(err, "reading the program's Config");
     });
     if (!data) throw new ChainRefusal(503, "the program has no Config: it was never initialized");
-    this.#features ??= featuresOfConfig(data, process.env.NOONFALL_CORE_ASSET === "1");
+    this.#features ??= {
+      ...featuresOfConfig(data, process.env.NOONFALL_CORE_ASSET === "1"),
+      m3: process.env.NOONFALL_M3 === "1",
+    };
     return decodeAccount("Config", data);
   }
 
@@ -197,7 +220,7 @@ export class CharacterService {
 
   async account(asset: PublicKey): Promise<CharacterAccount | null> {
     const data = await this.adapter.getAccount(characterAddress(this.programId, asset));
-    if (!data || data.length !== CHARACTER_SIZE) return null;
+    if (!data || (data.length !== CHARACTER_SIZE && data.length !== CHARACTER_V2_SIZE)) return null;
     const account = decodeCharacter(data);
     return account.asset.equals(asset) ? account : null;
   }
@@ -205,7 +228,7 @@ export class CharacterService {
   async accounts(assets: PublicKey[]): Promise<(CharacterAccount | null)[]> {
     const data = await this.adapter.getAccounts(assets.map((a) => characterAddress(this.programId, a)));
     return data.map((d, i) => {
-      if (!d || d.length !== CHARACTER_SIZE) return null;
+      if (!d || (d.length !== CHARACTER_SIZE && d.length !== CHARACTER_V2_SIZE)) return null;
       const account = decodeCharacter(d);
       return account.asset.equals(assets[i]) ? account : null;
     });
@@ -236,7 +259,17 @@ export class CharacterService {
 
   /** `GET /api/characters/:asset`. */
   async view(assetText: string): Promise<Decoded> {
-    return characterView(await this.mustAccount(key(assetText, "the asset")), this.cat);
+    const asset = key(assetText, "the asset");
+    const account = await this.mustAccount(asset);
+    const { m3 } = await this.features();
+    const view = characterView(account, this.cat, m3);
+    if (!m3) return view;
+    const links = await this.adapter.programAccounts(74, [
+      { offset: 0, bytes: accountDiscriminator("Lineage") },
+      { offset: 41, bytes: asset.toBuffer() },
+    ]);
+    if (links.length > 0) view.parent = new PublicKey(links[0].data.subarray(9, 41)).toBase58();
+    return view;
   }
 
   // ------------------------------------------------------------ transactions a wallet signs
@@ -252,8 +285,166 @@ export class CharacterService {
     const data = await this.adapter.getAccount(walletRecordAddress(this.programId, wallet));
     const record = data ? decodeWalletRecord(data) : undefined;
     if (record && !record.living.equals(PublicKey.default)) throw new ChainRefusal(409, "this wallet already has a living character");
-    const { ix, asset } = rollCharacterIx(this.programId, wallet, record?.characters ?? 0, await this.features());
+    const features = await this.features();
+    if (!features.m3) {
+      const { ix, asset } = rollCharacterIx(this.programId, wallet, record?.characters ?? 0, features);
+      return { transaction: await this.#unsigned(wallet, ix), asset: asset.toBase58() };
+    }
+    const candidates = await this.adapter.programAccounts(undefined, [
+      { offset: 0, bytes: accountDiscriminator("Character") },
+      { offset: CHARACTER_STATE_OFFSET, bytes: Buffer.from([STATE.dead]) },
+    ]);
+    const eligible: CharacterAccount[] = [];
+    for (const { data } of candidates) {
+      if (data.length !== CHARACTER_SIZE && data.length !== CHARACTER_V2_SIZE) continue;
+      const dead = decodeCharacter(data);
+      const named = new PublicKey(dead.reserved);
+      if (!(named.equals(PublicKey.default) ? dead.owner : named).equals(wallet)) continue;
+      if (!(await this.adapter.getAccount(lineageAddress(this.programId, dead.asset)))) eligible.push(dead);
+    }
+    eligible.sort((a, b) => {
+      if (a.died_slot !== b.died_slot) return a.died_slot < b.died_slot ? -1 : 1;
+      if (a.index !== b.index) return a.index - b.index;
+      const left = a.asset.toBase58();
+      const right = b.asset.toBase58();
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+    const parent = eligible[0]?.asset;
+    const { ix, asset } = rollCharacterIx(this.programId, wallet, record?.characters ?? 0, features, parent);
     return { transaction: await this.#unsigned(wallet, ix), asset: asset.toBase58() };
+  }
+
+  async nameHeirTransaction(assetText: string, walletText: string, heirText: unknown): Promise<{ transaction: string }> {
+    const asset = key(assetText, "the asset");
+    const wallet = key(walletText, "the wallet");
+    const heir = key(heirText, "heir");
+    const account = await this.mustAccount(asset);
+    if (!account.owner.equals(wallet)) throw new ChainRefusal(403, "this wallet does not own that character");
+    if (!heir.equals(wallet) && process.env.HEIRS_ANY_WALLET !== "1") throw new ChainRefusal(403, "heir_wallet");
+    if (account.state === STATE.descent) throw new ChainRefusal(409, "this character is in a descent");
+    if (account.state !== STATE.alive) throw new ChainRefusal(409, "only a living character can name an heir");
+    return { transaction: await this.#unsigned(wallet, nameHeirIx(this.programId, wallet, asset, heir)) };
+  }
+
+  async #requireM3(): Promise<void> {
+    if (!(await this.features()).m3) throw new ChainRefusal(409, "this build of the program has no M3 instructions");
+  }
+
+  /** Serialise writes to a character so concurrent retries observe the preceding write. */
+  #templeWrite(asset: string, run: () => Promise<string>): Promise<string> {
+    const before = this.#templePending.get(asset) ?? Promise.resolve();
+    const result = before.catch(() => undefined).then(run);
+    this.#templePending.set(asset, result);
+    void result.finally(() => {
+      if (this.#templePending.get(asset) === result) this.#templePending.delete(asset);
+    }).catch(() => undefined);
+    return result;
+  }
+
+  /**
+   * A temple write keyed by the city's request key: a retry with the same key gets the same
+   * signature. The city's `once` already makes a request run once across restarts (C14), so the
+   * key only guards concurrent and in-process retries here.
+   */
+  #keyedTempleWrite(asset: string, operationKey: string, payload: string, run: () => Promise<string>): Promise<string> {
+    if (typeof operationKey !== "string" || !operationKey) return Promise.reject(new ChainRefusal(400, "an idempotency key is required"));
+    const existing = this.#templeKeys.get(operationKey);
+    if (existing) {
+      if (existing.payload !== payload) return Promise.reject(new ChainRefusal(409, "the idempotency key was used for another operation"));
+      return existing.result;
+    }
+    const result = this.#templeWrite(asset, run);
+    this.#templeKeys.set(operationKey, { payload, result });
+    // A failed write may be retried under the same key.
+    result.catch(() => {
+      if (this.#templeKeys.get(operationKey)?.result === result) this.#templeKeys.delete(operationKey);
+    });
+    return result;
+  }
+
+  async #lastCharacterSignature(asset: PublicKey): Promise<string> {
+    const signatures = await this.adapter.signatures(characterAddress(this.programId, asset), { limit: 1000 });
+    const found = signatures.find((entry) => !entry.failed);
+    if (!found) throw new ChainRefusal(503, "the character was written but its transaction signature is unavailable");
+    return found.signature;
+  }
+
+  deleteEssence(assetText: string, slot: number, operationKey: string): Promise<string> {
+    if (!Number.isInteger(slot) || slot < 0 || slot > 255) return Promise.reject(new ChainRefusal(400, "slot must be a u8"));
+    return this.#keyedTempleWrite(assetText, operationKey, JSON.stringify(["delete", assetText, slot]), async () => {
+      await this.#requireM3();
+      const asset = key(assetText, "the asset");
+      try {
+        return await this.adapter.send([deleteEssenceIx(this.programId, this.adapter.authority, asset, slot)]);
+      } catch (err) {
+        throw refusalOf(err, "delete_essence");
+      }
+    });
+  }
+
+  cureCurses(assetText: string, stacks: number, operationKey: string): Promise<string> {
+    if (!Number.isInteger(stacks) || stacks < 1 || stacks > 255) return Promise.reject(new ChainRefusal(400, "stacks must be a positive u8"));
+    return this.#keyedTempleWrite(assetText, operationKey, JSON.stringify(["cure", assetText, stacks]), async () => {
+      await this.#requireM3();
+      const asset = key(assetText, "the asset");
+      try {
+        return await this.adapter.send([cureCursesIx(this.programId, this.adapter.authority, asset, stacks)]);
+      } catch (err) {
+        throw refusalOf(err, "cure_curses");
+      }
+    });
+  }
+
+  recordTithe(assetText: string, year: number, amount: number, deferred: boolean): Promise<string> {
+    if (!Number.isInteger(year) || year < 1 || year > 65535 || !Number.isInteger(amount) || amount < 0 || amount > 0xffffffff || typeof deferred !== "boolean") {
+      return Promise.reject(new ChainRefusal(400, "invalid Tithe year, amount or deferral"));
+    }
+    return this.#templeWrite(assetText, async () => {
+      await this.#requireM3();
+      const asset = key(assetText, "the asset");
+      const account = await this.mustAccount(asset);
+      const receiptKey = `${assetText}:${year}`;
+      if ((account.tithe_year ?? 0) >= year) return this.#titheSignatures.get(receiptKey) ?? this.#lastCharacterSignature(asset);
+      try {
+        const signature = await this.adapter.send([recordTitheIx(this.programId, this.adapter.authority, asset, year, amount, deferred)]);
+        this.#titheSignatures.set(receiptKey, signature);
+        return signature;
+      } catch (err) {
+        const after = await this.account(asset).catch(() => null);
+        if (after && (after.tithe_year ?? 0) >= year) return this.#lastCharacterSignature(asset);
+        throw refusalOf(err, "record_tithe");
+      }
+    });
+  }
+
+  condemn(assetText: string): Promise<string> {
+    return this.#templeWrite(assetText, async () => {
+      await this.#requireM3();
+      const asset = key(assetText, "the asset");
+      const account = await this.mustAccount(asset);
+      if (account.state === STATE.dead && account.death_cause === 65281) return this.#lastCharacterSignature(asset);
+      try {
+        return await this.adapter.send([condemnCharacterIx(this.programId, this.adapter.authority, asset, account.owner, 1)]);
+      } catch (err) {
+        const after = await this.account(asset).catch(() => null);
+        if (after?.state === STATE.dead && after.death_cause === 65281) return this.#lastCharacterSignature(asset);
+        throw refusalOf(err, "condemn_character");
+      }
+    });
+  }
+
+  async surrenderTransaction(assetText: string, walletText: string, name: unknown): Promise<{ transaction: string }> {
+    await this.#requireM3();
+    const asset = key(assetText, "the asset");
+    const wallet = key(walletText, "the wallet");
+    const account = await this.mustAccount(asset);
+    if (!account.owner.equals(wallet)) throw new ChainRefusal(403, "this wallet does not own that character");
+    if (account.state !== STATE.alive) throw new ChainRefusal(409, "only a living character outside a descent can surrender");
+    if (name !== nameOf(account)) throw new ChainRefusal(400, "the name does not match the character's name");
+    const ix = condemnCharacterIx(this.programId, this.adapter.authority, asset, wallet, 2, wallet);
+    const tx = new Transaction({ feePayer: wallet, recentBlockhash: await this.adapter.recentBlockhash() }).add(ix);
+    this.adapter.cosign(tx);
+    return { transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") };
   }
 
   /** `POST /api/characters/:asset/class`: `choose_class` for the owner to sign. */
@@ -374,7 +565,7 @@ export class CharacterService {
     if (this.#sweeping) return done;
     this.#sweeping = true;
     try {
-      const rolled = await this.adapter.programAccounts(CHARACTER_SIZE, [
+      const rolled = await this.adapter.programAccounts(undefined, [
         { offset: 0, bytes: accountDiscriminator("Character") },
         { offset: CHARACTER_STATE_OFFSET, bytes: Buffer.from([STATE.rolled]) },
       ]);
@@ -428,7 +619,7 @@ export class CharacterService {
     if (!account.owner.equals(wallet)) throw new ChainRefusal(403, "this wallet does not own that character");
     this.#playable(account);
     if (band !== undefined) this.#inBand(account, band);
-    return characterView(account, this.cat);
+    return characterView(account, this.cat, (await this.features()).m3);
   }
 
   #playable(account: CharacterAccount): void {
@@ -553,6 +744,8 @@ export class CharacterService {
       ? run.items ?? []
       : [];
     const steps: TransactionInstruction[] = [];
+    const itemPlans = new Map<TransactionInstruction, { plan: M3ItemPlan; account: CharacterAccount }>();
+    const registry = this.#registry ?? activeRegistry();
     let partner: TransactionInstruction | undefined;
     for (const [i, player] of players.entries()) {
       const account = accounts[i];
@@ -565,7 +758,27 @@ export class CharacterService {
       } else {
         const { record, dropped } = buildDescentRecord(run.runId, run.inputHash, run.rift, delver, account, this.cat);
         const features = await this.features();
-        if (features.coreAsset && delver.alive && finds.some((entry) => {
+        let plan: M3ItemPlan | undefined;
+        if (features.coreAsset && features.m3) {
+          const ownFinds = ((delver as DelverResult & { items?: Decoded[] }).items ?? [])
+            .map((entry) => ({ ...entry, holder: entry.holder ?? player.slot }));
+          const entries = [...(run.items ?? []), ...ownFinds];
+          if (registry) {
+            for (const row of registry.where("wallet", account.owner.toBase58(), ["owed"])) {
+              const address = parseKey(row.key);
+              if (address && await this.adapter.balance(address) > 0n) registry.update(row.key, { state: "free" }, "minted", run.runId);
+            }
+          }
+          const purseHook = cityHooks().purseLamports;
+          const balance = purseHook
+            ? BigInt(await purseHook(account.owner.toBase58()))
+            : await this.adapter.balance(purseAddress(this.programId, account.owner));
+          plan = buildM3Items(entries as import("../city/items.ts").ItemEntry[], player.slot, delver.alive,
+            account.owner.toBase58(), balance, registry, (run.actions?.[player.character] ?? []) as Decoded[],
+            { runId: run.runId, character: account.asset.toBase58() });
+          record.items = plan.items;
+          if (plan.finds.length > 8 && !registry) throw new ChainRefusal(503, "the item registry is required to preserve overflow finds");
+        } else if (features.coreAsset && delver.alive && finds.some((entry) => {
           const item = entry as { id?: unknown; asset?: unknown; holder?: unknown } | null;
           return item?.id === RIMESEAL_RING.id && item.asset === null && item.holder === player.slot;
         })) {
@@ -574,19 +787,64 @@ export class CharacterService {
         for (const why of dropped) this.#log(`run ${run.runId} slot ${player.slot}: ${why}`);
         const membership = new PublicKey(account.reserved);
         step = recordDescentIx(this.programId, this.adapter.authority, account.asset, account.owner, record,
-          membership.equals(PublicKey.default) ? undefined : membership, features, account.descents);
+          features.m3 || membership.equals(PublicKey.default) ? undefined : membership, features, account.descents, plan?.finders);
+        if (plan) itemPlans.set(step, { plan, account });
       }
       if (i === 0) partner = step;
       steps.push(step);
     }
     const signatures: string[] = [];
     let rest = steps;
+    const sendRecords = async (batch: TransactionInstruction[], clearInstruction?: TransactionInstruction): Promise<string | undefined> => {
+      try {
+        return await this.adapter.send(batch);
+      } catch (err) {
+        if (!isProgramError(err, "AlreadyMinted")) throw err;
+        const plans = batch.map((ix) => itemPlans.get(ix)).filter((plan) => !!plan);
+        if (plans.length !== batch.length - (clearInstruction && batch.includes(clearInstruction) ? 1 : 0)) throw err;
+        if (plans.length === 0) throw err;
+        const after = await this.accounts(plans.map(({ account }) => account.asset));
+        if (after.every((account, i) => account && account.descents > plans[i].account.descents && account.descent_id !== descentId)) return undefined;
+        throw err;
+      }
+    };
     const clearIx = partner && clear ? await clear() : undefined;
     if (partner && clearIx) {
-      signatures.push(await this.adapter.send([clearIx, partner]));
+      const signature = await sendRecords([clearIx, partner], clearIx);
+      if (signature) signatures.push(signature);
       rest = steps.filter((ix) => ix !== partner);
     }
-    for (const batch of this.pack(rest)) signatures.push(await this.adapter.send(batch));
+    for (const batch of this.pack(rest)) {
+      const signature = await sendRecords(batch);
+      if (signature) signatures.push(signature);
+    }
+    if (registry) {
+      for (const { plan, account } of itemPlans.values()) {
+        for (const find of plan.finds) {
+          const address = itemAddress(this.programId, account.asset, account.descents + 1, find.place).toBase58();
+          const provisional = `find:${run.runId}:${account.asset.toBase58()}:${find.place}`;
+          const source = find.source;
+          if (registry.get(provisional)) registry.rekey(provisional, address);
+          const state = find.place >= 8 || find.action === 2 || await this.adapter.balance(new PublicKey(address)) === 0n ? "owed" : "free";
+          const ref = itemRef(source);
+          registry.add({ key: address, asset: true, kind: registryKind(source.id), id: source.id,
+            pattern: source.pattern ?? null, tier: ref?.tier ?? source.tier ?? 0, number: ref?.number ?? 0,
+            wear: source.wear ?? 0, durability: source.wear ?? 0, state,
+            character: account.asset.toBase58(), wallet: account.owner.toBase58(),
+            extra: { essence: source.essence, colour: source.colour, rift: source.rift },
+            origin: { character: account.asset.toBase58(), descent: account.descents + 1, place: find.place, runId: run.runId },
+          }, "found", run.runId);
+          registry.setOrigin(address, { character: account.asset.toBase58(), descent: account.descents + 1, place: find.place });
+          if (registry.get(address)?.state !== state) registry.update(address, { state }, state, run.runId);
+        }
+        for (const [index, item] of plan.items.entries()) {
+          if (item.action !== 6) continue;
+          const finder = plan.finders[index] ?? account.asset;
+          const address = itemAddress(this.programId, finder, item.descents, item.place).toBase58();
+          if (registry.get(address) && await this.adapter.balance(new PublicKey(address)) > 0n) registry.update(address, { state: "free" }, "minted", run.runId);
+        }
+      }
+    }
     return signatures;
   }
 

@@ -117,6 +117,13 @@ static func grid_walls(grid: Grid) -> Array:
 
 ## Which atlas an arena uses: the Rimehollow's ice for its rift, cave stone elsewhere.
 static func atlas_for(rift: Dictionary) -> String:
+	# A rift with an atlas of its own (Sanguine Bastion, the Verdigris Shaft, the Iron Barrow...).
+	var table := Content.table("rifts")
+	for id: String in table:
+		var r: Variant = table[id]
+		if r is Dictionary and int((r as Dictionary).get("number", -1)) == int(rift.get("number", -2)) and String((r as Dictionary).get("kind", "")) == String(rift.get("kind", "")):
+			if SpriteBank.has("tiles/%s_atlas" % id):
+				return id
 	var rift_name := String(rift.get("name", "")).to_lower()
 	if rift_name.contains("rime") or String(rift.get("kind", "")) == "sealed":
 		return "rimehollow"
@@ -203,7 +210,9 @@ func _draw_props() -> void:
 				draw_circle(at, 26.0, Color(Pal.SOUL_DARK, 0.25))
 				_prop_cell(tx, ty, "portal_floor_0", at - Vector2(16, 16), 2.0, Color(0.55, 0.55, 0.65, 1.0))
 			"stele":
-				_draw_stele(at)
+				# Drawn from devices.json's sheet among the actors (RiftLayer) when the art has it.
+				if not SpriteBank.has("tiles/device_stele"):
+					_draw_stele(at)
 
 
 func _prop_cell(tx: int, ty: int, cell: String, top_left: Vector2, scale_by: float, modulate: Color = Color.WHITE) -> void:

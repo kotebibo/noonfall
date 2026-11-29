@@ -5,7 +5,6 @@ extends SceneTree
 ## Add a test: write a func _test_name() and list it in _init().
 
 const Resim := preload("res://sim/resim.gd")
-const PilotRun := preload("res://sim/pilot_run.gd")
 
 ## Every band I Baseline sheet spends exactly the 900 bp of a new character (Party Roles).
 const BASE_BUDGET := 900
@@ -20,14 +19,20 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "6d8015748a64d61f70d9fe1db98c7a016d8713e8d7aad7fddd5894066f7b707a"
+const GOLDEN_HASH := "86c789a68679dcba5f7c14faaeeaee0639fe334dd7e636889dc60403959c0121"
 
 var _failures: Array[String] = []
 var _checks := 0
 var _current := ""
+var _pilots: RefCounted              # the reference pilots' cases (pilot_checks.gd)
+## The reference pilots' cases, owned by the client lane (P9); loaded at run time.
+const PILOT_CHECKS := "res://sim/tests/pilot_checks.gd"
 
 
 func _init() -> void:
+	var pilot_script := load(PILOT_CHECKS) as GDScript
+	if pilot_script != null and pilot_script.can_instantiate():
+		_pilots = pilot_script.new(self)
 	for test: String in [
 		"fx", "rng_reference", "geo", "input_record", "nfl_round_trip", "nfl_rejects_bad_files",
 		"combat_formulas", "content_tables", "baseline_sheets", "sheet_refusals", "sheet_hash",
@@ -45,7 +50,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft", "shaft_seam",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft", "shaft_seam", "roll_buffer", "handovers", "veyran", "vampire",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -53,7 +58,10 @@ func _init() -> void:
 		_current = test
 		var before := _failures.size()
 		var checks_before := _checks
-		call("_test_" + test)
+		if has_method("_test_" + test):
+			call("_test_" + test)
+		elif _pilots != null:
+			_pilots.call("_test_" + test)     # pilot_checks.gd (P9, the client's)
 		# A test that ran no checks did not run: a script it calls failed to compile.
 		if _checks == checks_before:
 			_failures.append("%s: ran no checks (a script it calls failed to load?)" % test)
@@ -2196,39 +2204,6 @@ func _test_rimehollow_spoils() -> void:
 	_check(drops >= 8 and drops <= 34, "about 5%% of Yeti kills drop an orb (%d of 400)" % drops)
 
 
-## A pilot party of three walks from the entry tunnel to the arena: fights the hall's Yetis,
-## lights both hall braziers, fights the den, and steps in until the arena seals.
-func _test_rimehollow_walk() -> void:
-	for seed_tag: int in [57, 58, 59]:
-		_walk_rimehollow(seed_tag)
-
-
-func _walk_rimehollow(seed_tag: int) -> void:
-	# The route: the reference pilot (T-029's Pilot.decide, patience 0) follows the open doors,
-	# lights the hall fires, keeps warm and fights its way to a sealed arena. The sheets carry
-	# deep health so this tests the rift's route (doors, fires, seal), not the pilot's dodging,
-	# which T-029 and the Margin Rule test (T-010) measure on the bare Baselines.
-	var party: Array = []
-	var ids: Array[String] = ["vanguard_b1", "striker_b1", "ranger_b1"]
-	for k in 3:
-		var s := Content.baseline(ids[k]).duplicate(true)
-		party.append({"slot": k, "sheet": s})
-	var sim := Sim.create({"seed": _seed(seed_tag), "rift": RIME, "party": party})
-	for k in 3:
-		_raise(sim, k, "BON", 200)
-	while sim.seal_tick < 0 and not sim.is_over() and sim.tick < 9000:
-		var row := PackedByteArray()
-		for d in sim.delvers:
-			row.append_array(Pilot.decide(sim, d.slot, 0))
-		sim.step(row)
-	_check(sim.seal_tick > 0, "seed %d: the party reaches the arena and it seals (tick %d)" % [seed_tag, sim.seal_tick])
-	var inside := 0
-	for d in sim.delvers:
-		if d.alive() and sim._in_room(d.x, d.y, "arena"):
-			inside += 1
-	_check(inside >= 1, "the living stand in the arena")
-
-
 ## A record that walks a delver towards a point, by A* round walls.
 static func _walker(sim: Sim, d: Delver, gx: int, gy: int) -> PackedByteArray:
 	var tx := gx
@@ -4338,6 +4313,31 @@ func _test_contribution_and_idle() -> void:
 	for k in 1200:
 		busy.step(SimInput.pack(1 if k % 600 == 0 else 0, 0, 0, 0))
 	_check(not busy.delvers[0].idle, "one input every 600 ticks keeps a slot from idling")
+	# C11 as amended 2026-11-29: the spoils window never counts toward idle.
+	var still := Sim.create({"seed": _seed(91), "rift": 1, "party": _party(["vanguard_b1", "striker_b1"] as Array[String])})
+	var boss: Monster = still.monsters.filter(func(x: Monster) -> bool: return x.role == "warden")[0]
+	for x in still.monsters.duplicate():
+		if x != boss:
+			still.monsters.erase(x)
+	still.step(SimInput.pack(1, 0, 0, 0) + SimInput.pack(1, 0, 0, 0))
+	still.kill_monster(boss, 0)
+	var spoils_ticks := 0
+	while not still.is_over() and spoils_ticks < 2000:
+		still.step(SimInput.neutral_row(2))
+		spoils_ticks += 1
+	_eq([still.is_over(), spoils_ticks >= Sim.SPOILS_TICKS, still.delvers[0].idle, bool(still.result()["idle"])], [true, true, false, false],
+			"standing still through the whole spoils window is not idle")
+	var lazy := Sim.create({"seed": _seed(91), "rift": 1, "party": _party(["vanguard_b1", "striker_b1"] as Array[String])})
+	var lboss: Monster = lazy.monsters.filter(func(x: Monster) -> bool: return x.role == "warden")[0]
+	for x in lazy.monsters.duplicate():
+		if x != lboss:
+			lazy.monsters.erase(x)
+	for _k in Delver.IDLE_AFTER:
+		lazy.step(SimInput.neutral_row(2))
+	lazy.kill_monster(lboss, 0)
+	while not lazy.is_over():
+		lazy.step(SimInput.neutral_row(2))
+	_check(lazy.delvers[0].alive() and lazy.delvers[0].idle and bool(lazy.result()["idle"]), "900 neutral ticks before the kill are idle")
 
 
 ## A Lantern Caves run reports each delver's shards in result.json (the re-run's output).
@@ -4497,7 +4497,10 @@ func _test_consumables() -> void:
 	sim.step(SimInput.pack(0, 0, 0, SimInput.ITEM_2))
 	_run_events(sim, 45)
 	_check(not d.st.has("bleeding"), "the bandage ends all bleeding")
-	var empty := _arena_sheets([_bare("striker_b1")], [{"x": 100, "y": 100}], [])
+	var unbound := _bare("striker_b1")
+	for it: Dictionary in unbound["items"]:
+		it.erase("button")
+	var empty := _arena_sheets([unbound], [{"x": 100, "y": 100}], [])
 	empty.step(SimInput.pack(0, 0, 0, SimInput.ITEM_1))
 	_eq(String(_of(empty.events, "use_refused")[0]["why"]), "none_left", "an empty button refuses")
 	var bad := _packed("striker_b1", [{"id": "torch", "count": 1, "button": 1}])
@@ -5995,8 +5998,12 @@ func _test_rift_sheet() -> void:
 			"the Rimehollow keeps every limit but one: its Rimefoxes were cut from the slice (the lead's call)")
 	_eq([int(rifts["sanguine_bastion"]["number"]), int(rifts["verdigris_shaft"]["number"]), int(rifts["iron_barrow"]["number"]),
 			int(rifts["sanguine_bastion_veyran"]["number"])], [3, 4, 5, 6], "the Floor-1 rifts keep their C7 M4 numbers")
-	_check(String(Sim.config_error({"seed": _seed(1), "rift": 6, "party": _party(["vanguard_b1"] as Array[String])})).contains("draft"),
+	rifts["test_draft"] = {"number": 989, "name": "Draft", "kind": "sealed", "floor": 1, "band": 1, "weight": 0, "offering": 0, "lesson": ""}
+	_check(String(Sim.config_error({"seed": _seed(1), "rift": 989, "party": _party(["vanguard_b1"] as Array[String])})).contains("draft"),
 			"a run on a draft sheet is refused")
+	rifts.erase("test_draft")
+	_eq([RiftSheet.check(rifts["sanguine_bastion_veyran"]), Sim.config_error({"seed": _seed(1), "rift": 6, "party": _party(["vanguard_b1"] as Array[String])})],
+			[[] as Array[String], ""], "rift 6, the Duke's sealed Bastion, is a full sheet and runs")
 	_eq(Sim.create({"seed": _seed(1), "rift": RIME, "party": _party(["vanguard_b1"] as Array[String])}).device("brazier")["burn"], 1800,
 			"the brazier's integers come from devices.json")
 	var base: Dictionary = rime.duplicate(true)
@@ -6244,6 +6251,11 @@ func _test_halrec() -> void:
 	_eq(starts.slice(0, 3), ["oathblade_cut", "perjury_lunge", "oath_1"], "phase 1: Cut at 30, Lunge at 90, the Oath at 180")
 	_check(_of(seen, "hit").filter(func(e: Dictionary) -> bool: return String(e.get("class", "")) == "oath").size() == 3 and sim.delvers[0].forsworn >= 3,
 			"an unbroken Oath: three hits of 16 dark and a stack each")
+	var failed := _of(seen, "break")
+	_eq(failed.size(), 1, "a failed Oath sends its break event")
+	if failed.size() == 1:
+		_eq([int(failed[0]["points"]), int(failed[0]["needed"]), bool(failed[0]["broken"]), int(failed[0]["monster"])], [0, 2, false, w.id],
+				"break: 0 points of the 2 needed, not broken")
 	# A rear heavy in the window breaks it: 2 points, phase 1 needs 2.
 	sim = _halrec_hall(71)
 	w = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
@@ -6255,7 +6267,10 @@ func _test_halrec() -> void:
 	sim.events.clear()
 	sim._hit_monster(d, w, 150, true)
 	_check(w.w_broken and _of(sim.events, "break").size() == 1, "a heavy from his rear 90 degrees on channel tick 60: 2 points, Broken")
+	var won: Dictionary = _of(sim.events, "break")[0] if not _of(sim.events, "break").is_empty() else {}
+	_eq([int(won.get("points", -1)), int(won.get("needed", -1)), bool(won.get("broken", false))], [2, 2, true], "break: 2 of 2 needed, broken")
 	var after := _halrec_until(sim, w, 389)
+	_eq(_of(after, "break").size(), 0, "a broken Oath sends no failure")
 	_eq(_of(after, "hit").filter(func(e: Dictionary) -> bool: return String(e.get("class", "")) == "oath").size(), 0, "a broken Oath strikes no one")
 	# A front heavy scores 1: not enough.
 	sim = _halrec_hall(72)
@@ -6326,16 +6341,29 @@ func _test_grusk() -> void:
 	sim.tick += 60
 	w.fire_at = sim.tick - 10
 	hp = w.hp
+	sim.events.clear()
 	Warden._rimeblood(sim, w)
 	_eq(w.hp, hp, "fire in the last 150 ticks: Thawing")
+	_eq(_of(sim.events, "boss_state").map(func(e: Dictionary) -> Array: return [String(e["state"]), int(e["ticks"]), int(e["monster"])]),
+			[["thawing", 140, w.id]], "boss_state thawing, with the fire's 140 ticks left")
+	sim.events.clear()
+	Warden._rimeblood(sim, w)
+	_eq(_of(sim.events, "boss_state").size(), 0, "told once, not every tick")
 	w.fire_at = -100000
+	sim.events.clear()
+	Warden._rimeblood(sim, w)
+	_eq(_of(sim.events, "boss_state").map(func(e: Dictionary) -> String: return String(e["state"])), ["cold"], "the fire spent: boss_state cold")
+	hp = w.hp
 	var z: Brazier = sim.braziers[0]
 	z.light(1800)
 	w.x = z.x()
 	w.y = z.y()
 	sim.tick += 60
+	sim.events.clear()
 	Warden._rimeblood(sim, w)
 	_eq(w.hp, hp, "beside a burning brazier: Thawing")
+	_eq(_of(sim.events, "boss_state").map(func(e: Dictionary) -> Array: return [String(e["state"]), int(e["ticks"])]), [["thawing", 0]],
+			"thawing by a brazier: 0 ticks, while it burns")
 	z.state = Brazier.UNLIT
 	w.hp = w.max_hp - 5
 	sim.tick += 60
@@ -6764,6 +6792,265 @@ func _test_shaft_seam() -> void:
 	_check(again.alive, "a held warden form is not upgraded again")
 
 
+func _test_roll_buffer() -> void:
+	# Controls and Feel: a roll cancels a wind-up; pressed during the active or recovery ticks it is
+	# kept 6 ticks and fires on the first free tick.
+	var sim := _arena(["striker_b1"] as Array[String], [{"x": 100, "y": 144}], [])
+	var d := sim.delvers[0]
+	sim.step(SimInput.pack(0, 0, SimInput.ATTACK, 0))
+	_eq(d.state, Delver.ST_WINDUP, "the attack winds up")
+	sim.step(SimInput.pack(0, 0, SimInput.DODGE, 0))
+	_eq(d.state, Delver.ST_DODGE, "a roll cancels the wind-up")
+	while d.state != Delver.ST_IDLE:
+		sim.step(SimInput.neutral())
+	for _k in Delver.ROLL_GAP + Delver.DODGE_IMMUNE_UNTIL + 2:
+		sim.step(SimInput.neutral())
+	sim.step(SimInput.pack(0, 0, SimInput.ATTACK, 0))
+	while d.state != Delver.ST_RECOVER or d.attack_recovery() - d.state_ticks > 3:
+		sim.step(SimInput.neutral())
+	var left := d.attack_recovery() - d.state_ticks
+	_check(left >= 1 and left <= Delver.BUFFER_TICKS, "the press lands inside the recovery, within 6 ticks of its end")
+	sim.step(SimInput.pack(0, 0, SimInput.DODGE, 0))
+	_check(d.state == Delver.ST_RECOVER or d.state == Delver.ST_IDLE, "a roll pressed in recovery does not cancel it")
+	var rolled_at := -1
+	for _k in Delver.BUFFER_TICKS + 1:
+		sim.step(SimInput.neutral())
+		if d.state == Delver.ST_DODGE and rolled_at < 0:
+			rolled_at = sim.tick
+	_check(rolled_at >= 0, "and fires on the first free tick")
+	# A press too early in a long recovery lapses.
+	var late := _arena(["vanguard_b1"] as Array[String], [{"x": 100, "y": 144}], [])
+	var v := late.delvers[0]
+	late.step(SimInput.pack(0, 0, SimInput.ATTACK, 0))
+	v.recovery = 20                  # a long recovery, so the press comes 10 ticks before its end
+	while v.state != Delver.ST_RECOVER:
+		late.step(SimInput.neutral())
+	for _k in 9:
+		late.step(SimInput.neutral())
+	var rest := v.attack_recovery() - v.state_ticks
+	late.step(SimInput.pack(0, 0, SimInput.DODGE, 0))
+	var rolled := false
+	for _k in rest + 4:
+		late.step(SimInput.neutral())
+		rolled = rolled or v.state == Delver.ST_DODGE
+	_eq([rest > Delver.BUFFER_TICKS, rolled], [true, false], "a press more than 6 ticks before the recovery ends lapses")
+
+
+func _test_handovers() -> void:
+	# P6: field numbers are unique and permanent.
+	var fields := Content.table("fields")
+	var seen := {}
+	for id: String in fields:
+		var n := int(fields[id].get("number", 0))
+		_check(n > 0 and not seen.has(n), "field %s has its own number (%d)" % [id, n])
+		seen[n] = true
+	var want := {"hypothermia": 1, "heat": 2, "blight": 3, "gloom": 4, "forsworn": 5, "lodestone_pull": 6, "dark": 7}
+	for id: String in want:
+		_eq(int(fields.get(id, {}).get("number", 0)), int(want[id]), "P6: %s is %d" % [id, int(want[id])])
+	# P10: the drop-hammer's warning and strike as device events with C1's fields.
+	var sim := Sim.create({"seed": _seed(92), "rift": 5, "party": _party(["vanguard_b1"] as Array[String])})
+	for m in sim.monsters.duplicate():
+		sim.monsters.erase(m)
+	var anvil: Array = []
+	for _k in 340:
+		sim.step(SimInput.neutral())
+		for e in sim.events:
+			if e["type"] == "device" and e["kind"] == "anvil":
+				anvil.append([String(e["state"]), String(e["id"]), int(e["slot"]), sim.rift_clock()])
+	_eq(anvil.size(), 2, "one warning and one strike in the first 300 ticks of the clock")
+	if anvil.size() == 2:
+		_eq([anvil[0][0], anvil[0][1], anvil[0][2], int(anvil[1][3]) - int(anvil[0][3]), anvil[1][0]], ["open", "drop_anvil", -1, 36, "used"],
+				"the warning comes 36 ticks before the strike, by the anvil's id")
+	# A font's drink: C1's id and state.
+	var bast := Sim.create({"seed": _seed(93), "rift": 3, "party": _party(["vanguard_b1"] as Array[String])})
+	for m in bast.monsters.duplicate():
+		bast.monsters.erase(m)
+	var d := bast.delvers[0]
+	var font := Sim._device_xy({"x": 16, "y": 47})
+	d.x = font[0]
+	d.y = font[1] + (12 << 16)
+	d.forsworn = 10
+	var drink: Array = []
+	for _k in 30:
+		bast.step(SimInput.pack(0, 0, SimInput.INTERACT, 0))
+		drink.append_array(bast.events.filter(func(e: Dictionary) -> bool: return e["type"] == "device"))
+	_eq([drink.size(), String(drink[0]["id"]) if not drink.is_empty() else "", String(drink[0]["state"]) if not drink.is_empty() else "", int(drink[0]["slot"]) if not drink.is_empty() else -2],
+			[1, "well", "used", 0], "a font's drink: device well, used, by slot 0")
+
+
+## Duke Veyran (Boss - Duke Veyran) in rift 6: his phase-1 timings, Mist Step's untargetable mist,
+## the Thralls in alcove order and the Feast's worked figure, the Heart's 5% and its beat, and the
+## never-dodges figure against band II's 240.
+func _test_veyran() -> void:
+	var sim := Sim.create({"seed": _seed(80), "rift": 6, "party": _party(["vanguard_b1"] as Array[String])})
+	for m in sim.monsters.duplicate():
+		if m.role != "warden":
+			sim.monsters.erase(m)
+	var w: Monster = sim.monsters[0]
+	var d := sim.delvers[0]
+	d.x = (32 + 224) << 16
+	d.y = (16 + 300) << 16
+	_eq([w.kind, w.max_hp, w.radius, w.affinity("fire"), w.affinity("blunt"), w.affinity("holy"), w.affinity("piercing"), w.traits.has("undead_core")],
+			["duke_veyran", 9600, 17, 150, 150, 150, 50, false], "grade 5, 9,600 solo, the undead row with no core, fire 150")
+	var starts: Array = []
+	var mist_seen := false
+	var struck := 0
+	while not (w.w_phase == 0 and w.w_clock == 359) and sim.tick < 3000:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+		for e in sim.events:
+			if e["type"] == "telegraph_start" and int(e["monster"]) == w.id:
+				starts.append([String(e["attack"]), w.w_clock - 1])
+		if w.w_mist and not mist_seen:
+			mist_seen = true
+			struck = sim._hit_monster(d, w, 100)
+	_eq(starts, [["rapier_thrusts", 30], ["rapier_thrusts", 50], ["rapier_thrusts", 70], ["crimson_arc", 130], ["mist_step", 180], ["crimson_arc", 270]],
+			"phase 1: Thrusts at 30, 50 and 70 (landing 42, 62, 82), Arc at 130, Mist Step at 180, Arc at 270")
+	_eq([mist_seen, struck], [true, 0], "as mist he cannot be struck")
+	# Phase 2: two Thralls for one delver, in the first alcoves; the Feast returns 3 x what they kept.
+	w.hp = w.max_hp * 59 / 100
+	var risen: Array = []
+	while (w.w_phase != 1 or w.w_clock < 2) and sim.tick < 6000:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+		risen.append_array(_of(sim.events, "add"))
+	var thralls: Array = sim.monsters.filter(func(m: Monster) -> bool: return m.kind == "blood_thrall" and m.alive())
+	var places: Array = risen.map(func(e: Dictionary) -> Array: return [int(e["x"]) >> 16, int(e["y"]) >> 16])
+	_eq([thralls.size(), places, thralls[0].max_hp], [2, [[32 + 32, 16 + 96], [32 + 416, 16 + 96]], 160], "phase 2: two Thralls of 160 rise in the first two alcoves")
+	thralls[0].hp = 40
+	sim.kill_monster(thralls[1], 0)
+	while w.w_clock < 389 and sim.tick < 8000:
+		d.hp = d.max_hp
+		thralls[0].hp = 40
+		sim.step(SimInput.neutral())
+	var before := w.hp
+	var fed := []
+	for _k in 3:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+		fed.append_array(_of(sim.events, "feast"))
+	_eq([fed.size(), int(fed[0]["healed"]) if not fed.is_empty() else -1, w.hp - before, thralls[0].alive()], [1, 120, 120, false],
+			"the Feast: one Thrall cut to 40 and the other dead returns 40 x 3 = 120")
+	# Phase 3 at 20%: the Heart rises with 5% of his maximum; while it beats he cannot fall below 1.
+	w.hp = w.max_hp * 19 / 100
+	var seen: Array = []
+	while w.w_heart < 0 and sim.tick < 12000:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+		seen.append_array(sim.events)
+	var heart: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.id == w.w_heart)[0]
+	_eq([heart.kind, heart.max_hp, heart.x >> 16, heart.y >> 16, heart.affinity("holy")], ["veyran_heart", 480, 32 + 224, 16 + 40, 150],
+			"the Heart hangs over the altar with 9,600 x 5 / 100 = 480")
+	_check(_of(seen, "boss_state").any(func(e: Dictionary) -> bool: return e["state"] == "heart"), "boss_state heart")
+	w.w_mist = false
+	w.hp = 5
+	sim._hit_monster(d, w, 400)
+	_eq([w.alive(), w.hp], [true, 1], "while it beats a killing blow leaves him at 1")
+	var low := w.hp
+	for _k in 60:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+	_eq(w.hp - low, 96, "it heals him 96 every 60 ticks")
+	w.hp = w.max_hp * 20 / 100 - 10
+	for _k in 60:
+		d.hp = d.max_hp
+		sim.step(SimInput.neutral())
+	_eq(w.hp, w.max_hp * 20 / 100, "never above 20%")
+	sim.kill_monster(heart, 0)
+	w.w_mist = false
+	w.hp = 5
+	sim._hit_monster(d, w, 400)
+	_check(not w.alive(), "the Heart dead, he falls")
+	# Never-dodges: Arc, Mist Step and Arc are 3 x 76 = 228 against band II's 240.
+	var nd := Sim.create({"seed": _seed(81), "rift": 6, "party": _party(["vanguard_b1"] as Array[String])})
+	var duke: Monster = nd.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	var v := nd.delvers[0]
+	v.max_hp = 240
+	v.hp = 240
+	for id: String in ["crimson_arc", "mist_step", "crimson_arc"]:
+		nd.warden_hits(v, duke, Warden._move(duke, id))
+	_check(v.alive() and v.hp <= 240 - 3 * 76 + 3 * 10, "Arc, Mist Step and Arc leave a band II delver alive (228 of 240 at no armour: 12 left)")
+	nd.warden_hits(v, duke, Warden._move(duke, "crimson_arc"))
+	_check(not v.alive(), "and the next Arc kills: dead early in the second cycle")
+
+
+## The Vampire Essence: 225 bp at grade 5 (rated 5, band II), Undying Heart as the descent's one
+## reprieve (1 HP held 30 ticks, never with a relic's), Blood Mark's 10% to 6, Red Thirst's worked
+## figure, and Borrowed Blood refused without a borrowed skill.
+func _test_vampire() -> void:
+	var e := Content.essence("vampire")
+	var bp := {}
+	for row: Dictionary in Content.table("stats")["stats"]:
+		bp[String(row["code"])] = int(row["bp"])
+	var net := 0
+	var pos := 0
+	for code: String in e["line"]:
+		net += int(bp[code]) * int(e["line"][code])
+		pos += maxi(0, int(bp[code]) * int(e["line"][code]))
+	_eq([net, pos <= 450, int(e["rated"]), String(e["kind"]), int(Content.monster("duke_veyran")["number"]) > 0], [225, true, 5, "warden", true],
+			"grade 5, 225 bp warden, positives within 450, rated its printed 5")
+	_check(Margin.legal_essences(Margin.band(2)).has("vampire") and not Margin.legal_essences(Margin.band(1)).has("vampire"),
+			"band II admits it, band I does not")
+	var sheet := _holding("vanguard_b1", [["vampire", "rainbow"]])
+	_eq(Sheet.check(sheet), "", "a sheet may hold it")
+	var sim := _arena_sheets([sheet], [{"x": 100, "y": 144}], [{"kind": "goblin", "x": 140, "y": 144, "role": "normal"}])
+	var d := sim.delvers[0]
+	var gob: Monster = sim.monsters[0]
+	_check(d.reprieve_ready(), "Undying Heart is a reprieve")
+	sim.events.clear()
+	sim.hurt_delver(d, 5000, gob, "slashing", "heavy")
+	_eq([d.alive(), d.hp, d.reprieve_spent, _of(sim.events, "reprieve").size()], [true, 1, true, 1], "a lethal hit leaves 1 HP")
+	for _k in 29:
+		sim.step(SimInput.neutral())
+	sim.hurt_delver(d, 5000, gob, "slashing", "heavy")
+	_eq([d.alive(), d.hp], [true, 1], "and for 30 ticks he cannot fall below 1")
+	sim.step(SimInput.neutral())
+	sim.step(SimInput.neutral())
+	sim.hurt_delver(d, 5000, gob, "slashing", "heavy")
+	_check(not d.alive(), "after them the next lethal hit kills: once a descent")
+	# Never stacks with a relic's reprieve.
+	var worn := _packed("vanguard_b1", [{"id": "gravecheat", "count": 1, "slot": "trinket1" if String(Content.relic("gravecheat")["slot"]) == "trinket" else String(Content.relic("gravecheat")["slot"])}])
+	worn["essences"] = [{"slot": 0, "id": "vampire", "colour": "rainbow", "grade": 5}]
+	var both := _arena_sheets([worn], [{"x": 100, "y": 144}], [{"kind": "goblin", "x": 140, "y": 144, "role": "normal"}])
+	var b := both.delvers[0]
+	var items: Array = (b.sheet["items"] as Array).duplicate(true)
+	_eq(b.charges(), 3, "(Gravecheat worn beside the essence)")
+	both.hurt_delver(b, 5000, both.monsters[0], "slashing", "heavy")
+	_eq([b.alive(), b.hp, b.undying_until], [true, maxi(1, b.max_hp / 10), 0], "with Gravecheat worn the relic's reprieve is the one")
+	both.step(SimInput.neutral())
+	both.hurt_delver(b, 5000, both.monsters[0], "slashing", "heavy")
+	_check(not b.alive() and items.size() >= 0, "and Undying Heart does not follow it")
+	# Blood Mark: 10% of the damage dealt to the marked enemy comes back, 6 a hit at most.
+	var bm := _arena_sheets([_holding("vanguard_b1", [["vampire", "rainbow"]])], [{"x": 100, "y": 144}], [_dummy(130, 144)])
+	var h := bm.delvers[0]
+	var dummy: Monster = bm.monsters[0]
+	var mark := bm._active_of(h, "life_mark")
+	_check(bm._cast(h, mark, 0, Geo.heading(h.x, h.y, dummy.x, dummy.y)) and h.blood_mark == dummy.id, "Blood Mark takes the enemy at the aim")
+	h.hp = h.max_hp - 50
+	var before := h.hp
+	var dealt := bm._hit_monster(h, dummy, 100)
+	_eq(h.hp - before, mini(6, dealt * 10 / 100), "a hit heals 10% of its damage, 6 at most")
+	h.hp = h.max_hp - 50
+	before = h.hp
+	bm._hit_monster(h, dummy, 1000)
+	_eq(h.hp - before, 6, "never more than 6 a hit")
+	# Red Thirst at 35%: 65% missing is 3 full steps, 4 HP a pulse, 40 in all over 300 ticks.
+	var thirst := bm._active_of(h, "thirst_regen")
+	h.hp = h.max_hp * 35 / 100
+	bm._cast(h, thirst, 0, 0)
+	var got := 0
+	for _k in 330:
+		bm.step(SimInput.neutral())
+		for ev in bm.events:
+			if ev["type"] == "heal" and String(ev.get("skill", "")) == String(thirst.get("id", "")):
+				got += int(ev["amount"])
+		h.hp = h.max_hp * 35 / 100
+	_eq(got, 40, "Red Thirst at 35% health: 4 a pulse, 40 in all")
+	# Borrowed Blood: only on a Blood-Marked variant or Named with a borrowed skill.
+	var bb := bm._active_of(h, "skill_theft")
+	_check(not bm._cast(h, bb, 0, 0), "refused on a monster with no borrowed skill")
+
+
 func _test_taunt() -> void:
 	var sim := _arena_sheets([_bare("vanguard_b1"), _bare("striker_b1")], [{"x": 100, "y": 100}, {"x": 104, "y": 100}],
 			[{"kind": "goblin", "x": 120, "y": 100, "role": "normal"}])
@@ -6831,217 +7118,6 @@ func _test_dodge_and_stamina() -> void:
 	for _t in 200:
 		sim.step(SimInput.neutral())
 	_eq(d.stamina(), full, "stamina regenerates when idle")
-
-
-## Pilot.decide returns valid C2 records, dodges away from a telegraph at patience 0,
-## and never dodges when told not to.
-func _test_pilot_decide() -> void:
-	# A rift built for this test: a single goblin (the only telegraphing monster) spawns
-	# within reach of the delver, so a telegraph fires in the first handful of ticks.
-	Content.table("rifts")["test_pilot_telegraph"] = {
-		"number": 911, "name": "Pilot Telegraph", "kind": "sealed", "floor": 0, "band": 1,
-		"time_limit": 600, "arena": {"w": 160, "h": 160},
-		"starts": [{"x": 80, "y": 80}],
-		"monsters": [{"kind": "goblin", "x": 100, "y": 80, "role": "warden"}],
-	}
-	# Valid C2 records for every slot.
-	var sim := Sim.create(_config(TRIO, 31))
-	for d in sim.delvers:
-		var rec := Pilot.decide(sim, d.slot, 0)
-		_eq(rec.size(), SimInput.SIZE, "record size for slot %d" % d.slot)
-		_check(SimInput.valid(rec, 0), "record for slot %d is a valid C2" % d.slot)
-	# No telegraphs on tick 0 of the training rift: decide matches record.
-	var twin := Sim.create(_config(TRIO, 31))
-	for d in twin.delvers:
-		_eq(Pilot.decide(twin, d.slot, 0), Pilot.record(twin, d.slot), "no telegraph -> same as record (slot %d)" % d.slot)
-	# A goblin within reach produces a telegraph the pilot either flees or endures.
-	var flawless := Sim.create({"seed": _seed(32), "rift": 911, "party": _party(["vanguard_b1"] as Array[String])})
-	var brave := Sim.create({"seed": _seed(32), "rift": 911, "party": _party(["vanguard_b1"] as Array[String])})
-	var dodged_flawless := false
-	var dodged_brave := false
-	for _t in 120:
-		var row_a := PackedByteArray()
-		row_a.append_array(Pilot.decide(flawless, 0, 0))
-		var row_b := PackedByteArray()
-		row_b.append_array(Pilot.decide(brave, 0, Pilot.NEVER_DODGES))
-		if (row_a[2] & SimInput.DODGE) != 0:
-			dodged_flawless = true
-		if (row_b[2] & SimInput.DODGE) != 0:
-			dodged_brave = true
-		flawless.step(row_a)
-		brave.step(row_b)
-	_check(dodged_flawless, "the flawless pilot dodges a telegraph that threatens it")
-	_check(not dodged_brave, "the never-dodges pilot never dodges")
-	# Having dodged, the flawless pilot takes fewer hits than the never-dodges pilot.
-	_check(flawless.delvers[0].hp >= brave.delvers[0].hp, "the flawless pilot ends with at least as much HP as the never-dodges pilot (%d vs %d)" % [flawless.delvers[0].hp, brave.delvers[0].hp])
-	# A Vanguard with the active ready and a monster in the Shield Bash cone presses R.
-	# Cooldown starts at 0 so the first in-reach tick qualifies.
-	Content.table("rifts")["test_pilot_bash"] = {
-		"number": 912, "name": "Pilot Bash", "kind": "sealed", "floor": 0, "band": 1,
-		"time_limit": 600, "arena": {"w": 160, "h": 160},
-		"starts": [{"x": 80, "y": 80}],
-		"monsters": [{"kind": "training_dummy", "x": 96, "y": 80, "role": "warden"}],
-	}
-	var bash := Sim.create({"seed": _seed(35), "rift": 912, "party": _party(["vanguard_b1"] as Array[String])})
-	var saw_bash := false
-	for _t in 60:
-		var r := Pilot.decide(bash, 0, 0)
-		if (r[2] & Delver.ACTIVE_KEY) != 0:
-			saw_bash = true
-		bash.step(r)
-	_check(saw_bash, "the Vanguard presses R when a target sits in its Shield Bash cone")
-	_check(bash.delvers[0].active_cd > 0, "the active went on cooldown")
-	Content.table("rifts").erase("test_pilot_bash")
-	# A visible orb nearer than any monster pulls the pilot off the monster line.
-	Content.table("rifts")["test_pilot_orb"] = {
-		"number": 913, "name": "Pilot Orb", "kind": "sealed", "floor": 0, "band": 1,
-		"time_limit": 600, "arena": {"w": 160, "h": 160},
-		"starts": [{"x": 80, "y": 80}],
-		"monsters": [{"kind": "training_dummy", "x": 140, "y": 80, "role": "warden"}],
-	}
-	var lure := Sim.create({"seed": _seed(36), "rift": 913, "party": _party(["vanguard_b1"] as Array[String])})
-	# Plant a public orb just north of the delver: closer than the dummy at (140, 80).
-	lure.orbs.append(Orb.drop(1000, "goblin", "green", -1, 80 << 16, 70 << 16))
-	var pull := Pilot.decide(lure, 0, 0)
-	_eq(pull[2], 0, "orb pickup is a plain move, no buttons")
-	_eq(pull[1], 192, "aims north toward the orb")
-	# A monster's shot aimed at the delver pulls a DODGE when react window allows it.
-	Content.table("rifts")["test_pilot_shot"] = {
-		"number": 914, "name": "Pilot Shot", "kind": "sealed", "floor": 0, "band": 1,
-		"time_limit": 600, "arena": {"w": 320, "h": 160},
-		"starts": [{"x": 80, "y": 80}],
-		"monsters": [{"kind": "training_dummy", "x": 200, "y": 80, "role": "warden"}],
-	}
-	var shot := Sim.create({"seed": _seed(38), "rift": 914, "party": _party(["vanguard_b1"] as Array[String])})
-	# Craft a shot flying east toward the delver, close enough to arrive in the react window.
-	var proj := Projectile.new()
-	proj.id = 9999
-	proj.slot = -1
-	proj.monster = shot.monsters[0].id
-	# Muzzle 40 px west of the delver, flying east into it: the delver is at (80, 80).
-	proj.x = 40 << 16
-	proj.y = 80 << 16
-	proj.dir = 0              # east (0 units)
-	proj.speed = 5
-	proj.range_px = 200
-	proj.kind = "shot"
-	shot.projectiles.append(proj)
-	var react := Pilot.decide(shot, 0, 0)
-	_check((react[2] & SimInput.DODGE) != 0, "a shot aimed at the delver pulls a dodge")
-	# NEVER_DODGES never dodges a projectile.
-	var brave_shot := Sim.create({"seed": _seed(38), "rift": 914, "party": _party(["vanguard_b1"] as Array[String])})
-	var proj2 := Projectile.new()
-	proj2.id = 9998
-	proj2.slot = -1
-	proj2.monster = brave_shot.monsters[0].id
-	proj2.x = 40 << 16
-	proj2.y = 80 << 16
-	proj2.dir = 0
-	proj2.speed = 5
-	proj2.range_px = 200
-	proj2.kind = "shot"
-	brave_shot.projectiles.append(proj2)
-	var brave_react := Pilot.decide(brave_shot, 0, Pilot.NEVER_DODGES)
-	_check((brave_react[2] & SimInput.DODGE) == 0, "NEVER_DODGES ignores projectiles too")
-	Content.table("rifts").erase("test_pilot_shot")
-	# Regression guard: in a solo Striker training run, NEVER_DODGES decide matches
-	# Pilot.record tick-for-tick. The Striker never triggers Shield Bash or Pinning Shot
-	# (wrong class), its Sidestep only fires on telegraph threat (gated by patience),
-	# and training_dummy drops no orb, so the two pilots must agree.
-	var witness := Sim.create(_config(["striker_b1"] as Array[String], 37))
-	for _t in 300:
-		var want := Pilot.row(witness)
-		var got := Pilot.decide(witness, 0, Pilot.NEVER_DODGES)
-		_eq(got, want, "solo Striker NEVER_DODGES matches Pilot.row at tick %d" % witness.tick)
-		witness.step(want)
-	Content.table("rifts").erase("test_pilot_telegraph")
-	Content.table("rifts").erase("test_pilot_orb")
-
-
-## pilot_run.play writes a .nfl + sheets sidecar that replays bit-for-bit under resim.
-func _test_pilot_run_harness() -> void:
-	var out_base := OS.get_user_data_dir() + "/t029_pilot_run"
-	var ids: Array[String] = ["vanguard_b1", "striker_b1"]
-	var summary := PilotRun.play(ids, 0, 33, 0, out_base, 1800)
-	_check(not summary.has("error"), "harness plays: " + str(summary.get("error", "")))
-	_check(summary.has("state") and String(summary["state"]).length() == 12, "summary carries a 12-hex state prefix")
-	# Sidecar is the exact JSON shape resim expects.
-	var sheets_text := FileAccess.get_file_as_string(out_base + ".sheets.json")
-	var parsed: Variant = JSON.parse_string(sheets_text)
-	_check(parsed is Array and (parsed as Array).size() == ids.size(), "sidecar is a JSON array of sheets")
-	# The .nfl file replays bit-for-bit and matches a fresh in-memory run with the same inputs.
-	var data := FileAccess.get_file_as_bytes(out_base + ".nfl")
-	var log := Nfl.from_bytes(data)
-	_eq(log.error, "", "the written .nfl parses")
-	var res := Resim.replay(log, parsed)
-	_check(not res.has("error"), "resim replays the written log: " + str(res.get("error", "")))
-	_eq(String(res["outcome"]), summary["outcome"], "replay outcome matches")
-	_eq(int(res["ticks"]), int(summary["ticks"]), "replay ticks match")
-	# Determinism: a second play with the same arguments writes an identical .nfl.
-	var twin_base := OS.get_user_data_dir() + "/t029_pilot_run_twin"
-	PilotRun.play(ids, 0, 33, 0, twin_base, 1800)
-	_eq(FileAccess.get_file_as_bytes(twin_base + ".nfl"), data, "two plays with the same inputs produce the same .nfl")
-	# Changing patience changes the input stream (so the log, too).
-	var patient_base := OS.get_user_data_dir() + "/t029_pilot_run_patient"
-	PilotRun.play(ids, 0, 33, Pilot.NEVER_DODGES, patient_base, 1800)
-	_check(FileAccess.get_file_as_bytes(patient_base + ".nfl") != data, "a different patience is a different run")
-
-
-## T-029 in the Rimehollow: Pilot.decide's look-ahead (lead_ticks) reads every hit that many
-## ticks later, the default is no look-ahead, the pilot rolls out of a mark it cannot walk out
-## of, a Baseline party that never dodges fails the rift, and the flawless party walks the
-## rooms to a sealed hall unhurt by any heavy hit.
-func _test_pilot_rimehollow() -> void:
-	var ids: Array[String] = ["vanguard_b1", "striker_b1", "ranger_b1"]
-	# A mark on the Vanguard: landing 10 ticks out it cannot be walked out of; offline the
-	# pilot walks for now, with 8 ticks of input delay it rolls now (it lands 2 after the input).
-	var marked := func(land_in: int) -> Sim:
-		var s := _hall(ids, 61)
-		var d := s.delvers[0]
-		s.marks.append({"x": d.x, "y": d.y, "radius": 32, "land": s.tick + land_in, "total": 36, "damage": 52,
-				"type": "cold", "snuff": 300, "by": _warden(s).id, "kind": "hoarfang"})
-		return s
-	var offline: Sim = marked.call(10)
-	var late: Sim = marked.call(10)
-	var rec_offline := Pilot.decide(offline, 0, 0)
-	_eq(rec_offline, Pilot.decide(offline, 0, 0, 0), "lead_ticks defaults to 0")
-	_check((rec_offline[2] & SimInput.DODGE) == 0, "offline, a mark 10 ticks out is walked from, not rolled")
-	var rec_late := Pilot.decide(late, 0, 0, 8)
-	_check((rec_late[2] & SimInput.DODGE) != 0, "with 8 ticks of look-ahead the same mark is rolled through now")
-	# The look-ahead is a shift of the clock: lead 8 on a mark 12 out decides as lead 0 on one 4 out.
-	var far: Sim = marked.call(12)
-	var near: Sim = marked.call(4)
-	_eq(Pilot.decide(far, 0, 0, 8), Pilot.decide(near, 0, 0, 0), "lead 8 on a mark 12 ticks out = lead 0 on one 4 ticks out")
-	# Never dodging, a Baseline party does not clear the rift.
-	var party: Array = []
-	for k in 3:
-		party.append({"slot": k, "sheet": Content.baseline(ids[k]).duplicate(true)})
-	var brave := Sim.create({"seed": _seed(62), "rift": RIME, "party": party})
-	while not brave.is_over() and brave.tick < 14400:
-		var row := PackedByteArray()
-		for d in brave.delvers:
-			row.append_array(Pilot.decide(brave, d.slot, Pilot.NEVER_DODGES))
-		brave.step(row)
-	_check(String(brave.result()["outcome"]) != "clear", "the never-dodges pilot fails the Rimehollow (%s at %d)" % [String(brave.result()["outcome"]), brave.tick])
-	# The flawless party: through the hall and the den, both hall fires lit, into a sealed hall
-	# with every delver standing and no heavy hit taken.
-	var sim := Sim.create({"seed": _seed(63), "rift": RIME, "party": party})
-	var heavy := 0
-	while sim.seal_tick < 0 and not sim.is_over() and sim.tick < 6000:
-		var row := PackedByteArray()
-		for d in sim.delvers:
-			row.append_array(Pilot.decide(sim, d.slot, 0))
-		sim.step(row)
-		for e: Dictionary in sim.events:
-			if String(e.get("type", "")) == "hit" and int(e.get("amount", 0)) >= 40 and int(e.get("target", -1)) < 3 and int(e.get("by", -1)) >= 3:
-				heavy += 1
-	_check(sim.seal_tick > 0, "the flawless party reaches the warden's hall and it seals (tick %d)" % sim.seal_tick)
-	var standing := 0
-	for d in sim.delvers:
-		if d.alive() and sim._in_room(d.x, d.y, "arena"):
-			standing += 1
-	_eq(standing, 3, "all three stand inside the sealed hall")
-	_eq(heavy, 0, "no heavy hit lands on the way")
 
 
 func _test_golden_run() -> void:

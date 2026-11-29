@@ -59,6 +59,7 @@ export const BELL_REVEAL_SECONDS = 1_800;
 export const BELL_SIZE = 94;
 
 export const CHARACTER_SIZE = 440;
+export const CHARACTER_V2_SIZE = 600;
 export const WALLET_RECORD_SIZE = 81;
 /** The offset of `Character.state`, which the reveal sweep filters on (C5, C10). */
 export const CHARACTER_STATE_OFFSET = 76;
@@ -99,6 +100,9 @@ export const PROGRAM_ERRORS = [
   // C6 calls 6060 `SeedMismatch`; the program names it BellSeedMismatch because 6015 is SeedMismatch.
   "BellStarted", "TooEarlyToReveal", "AlreadyRevealed", "BellSeedMismatch", "StaleBell", "PortalTwice",
   "InvalidCurses", "InvalidRift", "RiftTooSoon", "NeedsMigration", "AlreadyMigrated",
+  "NotAnItem", "ItemHeld", "CarriedMismatch", "AlreadyMinted", "NotRecorded", "PurseBelowRent",
+  "NotInCustody", "ItemAboveBand", "RelicsAboveBand", "SlotEmpty", "TitheOutOfOrder", "TitheNotDue",
+  "NoDeferral", "TitheNotOverdue", "NotDead", "NotHeir", "InvalidCause",
 ] as const;
 export type ProgramErrorName = (typeof PROGRAM_ERRORS)[number];
 export const ERROR_BASE = 6000;
@@ -119,7 +123,7 @@ export function errorName(code: number): string | undefined {
  * u64 and i64 as bigint, every other integer as number, pubkey as PublicKey.
  */
 export type BorshType =
-  | "u8" | "u16" | "u32" | "u64" | "i64" | "bool" | "pubkey"
+  | "u8" | "u16" | "u32" | "u64" | "i64" | "bool" | "pubkey" | "string"
   | { array: [BorshType, number] }
   | { vec: BorshType }
   | { option: BorshType }
@@ -157,6 +161,8 @@ export interface ProgramFeatures {
    * gate and the treasury was never deployed, so a Config of 82 bytes means this build.
    */
   m2: boolean;
+  /** C6 M3 heir instructions; the deployed IDL predates them. */
+  m3?: boolean;
 }
 
 /** The build target/idl/noonfall.json describes: milestone 2's (the Bell and Character v2) on top of T-022 and the class gate. */
@@ -286,6 +292,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
     { name: "characters", type: "u32" },
     { name: "deaths", type: "u32" },
     { name: "bump", type: "u8" },
+    { name: "version", type: "u8", feature: "m3" },
   ],
   RiftPool: [
     { name: "pool_id", type: "u64" },
@@ -359,16 +366,38 @@ export const ALL_TYPES: Record<string, Field[]> = {
 
 /** The structs of one build: the fields of the features it lacks left out. */
 export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
-  return Object.fromEntries(
+  const types = Object.fromEntries(
     Object.entries(ALL_TYPES).map(([name, fields]) => [name, fields.filter((f) => (!f.feature || features[f.feature]) && (!f.until || !features[f.until]))]),
   );
+  if (features.m3) {
+    types.Lineage = LINEAGE_FIELDS;
+    if (features.coreAsset) {
+      types.ItemRef = [
+        { name: "kind", type: "u8" }, { name: "number", type: "u16" },
+        { name: "pattern", type: "u8" }, { name: "tier", type: "u8" },
+      ];
+      types.ItemOut = [
+        { name: "action", type: "u8" }, { name: "item", type: { defined: "ItemRef" } },
+        { name: "descents", type: "u16" }, { name: "place", type: "u8" },
+        { name: "name", type: "string" },
+      ];
+    }
+  }
+  return types;
 }
+
+export const LINEAGE_FIELDS: Field[] = [
+  { name: "version", type: "u8" },
+  { name: "parent", type: "pubkey" },
+  { name: "child", type: "pubkey" },
+  { name: "bump", type: "u8" },
+];
 
 /** The structs of the build the committed IDL describes. */
 export const TYPES: Record<string, Field[]> = typesFor(IDL_FEATURES);
 
 /** The accounts the server decodes, by IDL name. */
-export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership", "Bell"] as const;
+export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership", "Bell", "Lineage"] as const;
 export type AccountName = (typeof ACCOUNTS)[number];
 
 /** A decoded struct: field name to value (see BorshType for the value types). */
@@ -414,6 +443,7 @@ function read(r: Reader, type: BorshType, types: Record<string, Field[]>): unkno
       case "i64": return r.take(8).readBigInt64LE(0);
       case "bool": return r.take(1)[0] !== 0;
       case "pubkey": return new PublicKey(Buffer.from(r.take(32)));
+      case "string": return r.take(r.take(4).readUInt32LE(0)).toString("utf8");
     }
   }
   if ("array" in type) {
@@ -465,6 +495,13 @@ function fail(message: string): never {
 
 function write(parts: Buffer[], type: BorshType, value: unknown, types: Record<string, Field[]>): void {
   if (typeof type === "string") {
+    if (type === "string") {
+      const bytes = Buffer.from(value as string, "utf8");
+      const length = Buffer.alloc(4);
+      length.writeUInt32LE(bytes.length);
+      parts.push(length, bytes);
+      return;
+    }
     const b = Buffer.alloc(type === "u8" || type === "bool" ? 1 : type === "u16" ? 2 : type === "u32" ? 4 : type === "pubkey" ? 32 : 8);
     switch (type) {
       case "u8": b.writeUInt8(Number(value)); break;
@@ -539,7 +576,7 @@ export function decodeFields(fields: Field[], data: Buffer, at = 0, types: Recor
  */
 export function decodeAccount(name: AccountName, data: Buffer): Decoded {
   if (!data.subarray(0, 8).equals(accountDiscriminator(name))) throw new Error(`not a ${name} account`);
-  return readStruct(new Reader(data, 8), ALL_TYPES[name], ALL_TYPES, true);
+  return readStruct(new Reader(data, 8), name === "Lineage" ? LINEAGE_FIELDS : ALL_TYPES[name], ALL_TYPES, true);
 }
 
 /** Encodes an account with its discriminator, as the given build lays it out (the fake chain writes accounts this way). */
@@ -604,6 +641,10 @@ export function assetAddress(programId: PublicKey, wallet: PublicKey, index: num
 
 export function characterAddress(programId: PublicKey, asset: PublicKey): PublicKey {
   return pda(programId, [Buffer.from(CHARACTER_SEED), asset.toBuffer()]);
+}
+
+export function lineageAddress(programId: PublicKey, parent: PublicKey): PublicKey {
+  return pda(programId, [Buffer.from("lineage"), parent.toBuffer()]);
 }
 
 export function poolAddress(programId: PublicKey, poolId: bigint): PublicKey {

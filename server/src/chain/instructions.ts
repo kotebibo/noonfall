@@ -13,6 +13,7 @@ import {
   characterAddress,
   itemAddress,
   itemsCollectionAddress,
+  lineageAddress,
   purseAddress,
   configAddress,
   decodeFields,
@@ -41,6 +42,39 @@ export interface InstructionDef {
   accounts: AccountDef[];
   args: Field[];
 }
+
+/** C6 M3 event payloads, following the eight-byte Anchor event discriminator. */
+export const HEIR_EVENTS: Record<string, Field[]> = {
+  ItemMinted: [
+    { name: "item", type: "pubkey" }, { name: "character", type: "pubkey" },
+    { name: "descent", type: "u16" }, { name: "place", type: "u8" },
+    { name: "number", type: "u16" }, { name: "owner", type: "pubkey" },
+    { name: "kind", type: "u8" }, { name: "pattern", type: "u8" }, { name: "tier", type: "u8" },
+  ],
+  ItemOwed: [
+    { name: "item", type: "pubkey" }, { name: "character", type: "pubkey" },
+    { name: "descent", type: "u16" }, { name: "place", type: "u8" },
+    { name: "number", type: "u16" }, { name: "owner", type: "pubkey" },
+    { name: "needed", type: "u64" }, { name: "purse", type: "u64" },
+    { name: "kind", type: "u8" }, { name: "pattern", type: "u8" }, { name: "tier", type: "u8" },
+  ],
+  EssenceDeleted: [{ name: "asset", type: "pubkey" }, { name: "slot", type: "u8" }, { name: "id", type: "u16" }, { name: "deletions", type: "u8" }],
+  CursesCured: [{ name: "asset", type: "pubkey" }, { name: "stacks", type: "u8" }, { name: "left", type: "u8" }],
+  TitheRecorded: [{ name: "asset", type: "pubkey" }, { name: "year", type: "u16" }, { name: "amount", type: "u32" }, { name: "deferred", type: "bool" }],
+  CharacterDied: [
+    { name: "asset", type: "pubkey" }, { name: "slot", type: "u64" },
+    { name: "input_hash", type: { array: ["u8", 32] } }, { name: "tick", type: "u32" },
+    { name: "cause", type: "u16" }, { name: "level", type: "u8" },
+  ],
+  HeirNamed: [{ name: "asset", type: "pubkey" }, { name: "heir", type: "pubkey" }],
+  CharacterRolled: [
+    { name: "asset", type: "pubkey" },
+    { name: "owner", type: "pubkey" },
+    { name: "index", type: "u32" },
+    { name: "commit_slot", type: "u64" },
+    { name: "parent", type: "pubkey" },
+  ],
+};
 
 const acc = (name: string, writable = false, signer = false, optional = false): AccountDef => ({ name, writable, signer, optional });
 
@@ -195,6 +229,26 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
       },
     );
   }
+  if (f.m3) {
+    const roll = defs.find((def) => def.name === "roll_character")!;
+    roll.accounts.push(acc("parent", false, false, true), acc("lineage", true, false, true));
+    defs.push({
+      name: "name_heir",
+      accounts: [acc("owner", false, true), acc("character", true)],
+      args: [{ name: "heir", type: "pubkey" }],
+    });
+    const authorityAccounts = () => [acc("authority", false, true), acc("config"), acc("character", true)];
+    defs.push(
+      { name: "delete_essence", accounts: authorityAccounts(), args: [{ name: "slot", type: "u8" }] },
+      { name: "cure_curses", accounts: authorityAccounts(), args: [{ name: "stacks", type: "u8" }] },
+      { name: "record_tithe", accounts: authorityAccounts(), args: [
+        { name: "year", type: "u16" }, { name: "amount", type: "u32" }, { name: "deferred", type: "bool" },
+      ] },
+      { name: "condemn_character", accounts: [
+        acc("authority", false, true), acc("owner", false, true, true), acc("config"), acc("character", true), acc("wallet_record", true),
+      ], args: [{ name: "cause", type: "u8" }] },
+    );
+  }
   return Object.fromEntries(defs.map((d) => [d.name, d]));
 }
 
@@ -232,7 +286,7 @@ export function decodeInstruction(data: Buffer, features: ProgramFeatures = IDL_
 const system = SystemProgram.programId;
 const core = new PublicKey(CORE_PROGRAM_ID);
 
-export function rollCharacterIx(programId: PublicKey, owner: PublicKey, index: number, features: ProgramFeatures = IDL_FEATURES): { ix: TransactionInstruction; asset: PublicKey } {
+export function rollCharacterIx(programId: PublicKey, owner: PublicKey, index: number, features: ProgramFeatures = IDL_FEATURES, parent?: PublicKey): { ix: TransactionInstruction; asset: PublicKey } {
   const asset = assetAddress(programId, owner, index);
   const ix = buildInstruction(programId, instructionsFor(features).roll_character, {
     owner,
@@ -242,8 +296,39 @@ export function rollCharacterIx(programId: PublicKey, owner: PublicKey, index: n
     character: characterAddress(programId, asset),
     core_program: core,
     system_program: system,
+    parent: parent ? characterAddress(programId, parent) : undefined,
+    lineage: parent ? lineageAddress(programId, parent) : undefined,
   });
   return { ix, asset };
+}
+
+export function nameHeirIx(programId: PublicKey, owner: PublicKey, asset: PublicKey, heir: PublicKey): TransactionInstruction {
+  const def = instructionsFor({ ...IDL_FEATURES, m3: true }).name_heir;
+  return buildInstruction(programId, def, { owner, character: characterAddress(programId, asset) }, { heir });
+}
+
+function templeIx(programId: PublicKey, name: string, authority: PublicKey, asset: PublicKey, args: Decoded, owner?: PublicKey, walletOwner?: PublicKey): TransactionInstruction {
+  const def = instructionsFor({ ...IDL_FEATURES, m3: true })[name];
+  return buildInstruction(programId, def, {
+    authority, owner, config: configAddress(programId), character: characterAddress(programId, asset),
+    wallet_record: walletOwner ? walletRecordAddress(programId, walletOwner) : undefined,
+  }, args);
+}
+
+export function deleteEssenceIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, slot: number): TransactionInstruction {
+  return templeIx(programId, "delete_essence", authority, asset, { slot });
+}
+
+export function cureCursesIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, stacks: number): TransactionInstruction {
+  return templeIx(programId, "cure_curses", authority, asset, { stacks });
+}
+
+export function recordTitheIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, year: number, amount: number, deferred: boolean): TransactionInstruction {
+  return templeIx(programId, "record_tithe", authority, asset, { year, amount, deferred });
+}
+
+export function condemnCharacterIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, walletOwner: PublicKey, cause: number, owner?: PublicKey): TransactionInstruction {
+  return templeIx(programId, "condemn_character", authority, asset, { cause }, owner, walletOwner);
 }
 
 export function revealCharacterIx(programId: PublicKey, payer: PublicKey, asset: PublicKey): TransactionInstruction {
@@ -310,6 +395,7 @@ export function recordDescentIx(
   membership?: PublicKey,
   features: ProgramFeatures = IDL_FEATURES,
   descents = 0,
+  finders: (PublicKey | undefined)[] = [],
 ): TransactionInstruction {
   const ix = buildInstruction(
     programId,
@@ -319,9 +405,18 @@ export function recordDescentIx(
       owner, purse: purseAddress(programId, owner), items: itemsCollectionAddress(programId), core_program: core, system_program: system,
     },
     { record },
+    features,
   );
   if (features.coreAsset) {
-    (record.items as unknown[]).forEach((_, place) => ix.keys.push({ pubkey: itemAddress(programId, asset, descents + 1, place), isWritable: true, isSigner: false }));
+    (record.items as Decoded[]).forEach((entry, place) => {
+      const finder = features.m3 && entry.action === 6 ? (finders[place] ?? asset) : asset;
+      const descent = features.m3 && entry.action === 6 ? entry.descents : descents + 1;
+      const originPlace = features.m3 && entry.action === 6 ? entry.place : place;
+      ix.keys.push({ pubkey: itemAddress(programId, finder, descent, originPlace), isWritable: true, isSigner: false });
+      if (features.m3 && entry.action === 6 && !finder.equals(asset)) {
+        ix.keys.push({ pubkey: characterAddress(programId, finder), isWritable: false, isSigner: false });
+      }
+    });
   }
   return ix;
 }

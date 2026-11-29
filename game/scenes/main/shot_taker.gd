@@ -10,7 +10,9 @@ signal finished()
 ## The events worth a picture the first time they happen.
 const MOMENTS: Array[String] = ["quake", "mouth", "channel", "rift_enter", "telegraph_start", "warden_roll", "rift_leave",
 		"portal_ring", "descend", "noonfall", "death", "chest", "trap_fired", "trap_seen", "level", "absorb", "first_kill",
-		"curse", "horn", "alarm", "remains", "hunger", "over", "use_refused", "glint", "pickup", "collapse"]
+		"curse", "horn", "alarm", "remains", "hunger", "over", "use_refused", "glint", "pickup", "collapse",
+		"lord_wake", "lord_rise", "toll", "reeling", "lord_leave", "boss_state", "break", "curse_stage", "device", "rite",
+		"rite_refused", "hum", "lamp", "cloud", "firedamp", "stele", "stele_refused", "lasting_mark", "smother", "rimeblood"]
 
 var dir: String = ""
 var every: int = 0              # ticks between periodic shots (0: none)

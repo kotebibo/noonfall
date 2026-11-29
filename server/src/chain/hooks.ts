@@ -141,10 +141,10 @@ export async function beginDescent(lock: DescentLock): Promise<Sheet[]> {
 }
 
 /** For a verified or rejected run: post_clear when it ranks, then record_descent per delver. */
-export async function onRunVerified(run: RunForChain): Promise<string[]> {
+export async function onRunVerified(run: RunForChain, actions?: Record<string, unknown[]>): Promise<string[]> {
   if (run.practice) return [];
   const svc = chain();
-  return svc.onRunVerified(run, () => svc.clearInstruction(run));
+  return svc.onRunVerified({ ...run, actions: actions ?? run.actions }, () => svc.clearInstruction(run));
 }
 
 /** For a void run: abandon_descent for every character the run still holds. */
@@ -168,6 +168,22 @@ export async function commitBell(bellId: number, commitment: Uint8Array): Promis
  */
 export async function revealBell(bellId: number, seed: Uint8Array): Promise<string> {
   return bells().reveal(bellId, seed);
+}
+
+export async function deleteEssence(asset: string, slot: number, key: string): Promise<string> {
+  return chain().deleteEssence(asset, slot, key);
+}
+
+export async function cureCurses(asset: string, stacks: number, key: string): Promise<string> {
+  return chain().cureCurses(asset, stacks, key);
+}
+
+export async function recordTithe(asset: string, year: number, amount: number, deferred: boolean): Promise<string> {
+  return chain().recordTithe(asset, year, amount, deferred);
+}
+
+export async function condemn(asset: string): Promise<string> {
+  return chain().condemn(asset);
 }
 
 // A configured server starts its reveal sweep with the process.
