@@ -59,6 +59,7 @@ var _run: Node = null
 var _layer: CanvasLayer = null      # the screen shown when no run is (title, character, lobby)
 var _character: Dictionary = {}     # the newest character view, for the title's chip
 var _again: Callable = Callable()   # starts the last offline run again (the after-run's Again)
+var _city_class: String = ""         # the class of the character the city showed (its gate's descent)
 
 
 func _ready() -> void:
@@ -116,10 +117,7 @@ func _ready() -> void:
 			if args.has("--controls"):
 				panel.show_controls.call_deferred()
 		"bestiary":
-			_clear_screen()
-			_layer = CanvasLayer.new()
-			add_child(_layer)
-			_layer.add_child(load("res://scenes/world/bestiary.tscn").instantiate())
+			_open_bestiary()
 		_:
 			_show_title()
 			# The playtest launcher goes in through the title, as a click on its first way in would.
@@ -282,7 +280,7 @@ func _show_title() -> void:
 	_layer.add_child(title)
 	title.chosen.connect(_on_title_chosen)
 	title.refresh()
-	if _restore_on_boot:
+	if _restore_on_boot and not Characters.showcase:
 		_restore_on_boot = false
 		var saved: Dictionary = OnlineLobby.saved_room()
 		if not saved.is_empty():
@@ -296,6 +294,10 @@ func _on_title_chosen(what: String) -> void:
 			_start_bell(0, false, false, TitleScreen.floor_class)
 		"floor1_bots":
 			_start_bell(0, true, false, TitleScreen.floor_class)
+		"floor2":
+			_start_bell(0, true, false, TitleScreen.floor_class, 2)
+		"bestiary":
+			_open_bestiary()
 		"character":
 			_open_character()
 		"training":
@@ -321,13 +323,59 @@ func _open_city(page: String = "map") -> void:
 	var city := CityScreen.new()
 	city.page = page
 	_layer.add_child(city)
-	city.closed.connect(_city_closed)
+	city.closed.connect(func(target: String) -> void:
+		_city_class = String(city.view.get("class", "")) if city.view.get("class") is String else ""
+		_city_closed(target))
+
+
+## The bestiary from the title: every monster, boss and effect, paged with Left and Right or the
+## buttons, and Esc or Back to the title.
+func _open_bestiary() -> void:
+	_end_run()
+	_clear_screen()
+	_layer = CanvasLayer.new()
+	add_child(_layer)
+	Sound.screen("character")
+	var book: Node = (load("res://scenes/world/bestiary.tscn") as PackedScene).instantiate()
+	_layer.add_child(book)
+	var ui := Control.new()
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(ui)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 4)
+	bar.alignment = BoxContainer.ALIGNMENT_END
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	bar.offset_left = -170
+	bar.offset_top = -22
+	bar.offset_right = -6
+	bar.offset_bottom = -4
+	ui.add_child(bar)
+	for pair: Array in [["<", -1], [">", 1]]:
+		var step := int(pair[1])
+		var b := Button.new()
+		b.text = String(pair[0])
+		b.custom_minimum_size = Vector2(26, 0)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func() -> void: book.call("step", step))
+		bar.add_child(b)
+	var back := Button.new()
+	back.text = "Back"
+	back.focus_mode = Control.FOCUS_NONE
+	back.pressed.connect(_show_title)
+	bar.add_child(back)
+	if book.has_signal("closed"):
+		book.connect("closed", _show_title)
 
 
 func _city_closed(target: String) -> void:
 	match target:
 		"gate":
-			_open_lobby(OnlineLobby.Mode.HOST)
+			if Characters.showcase:
+				# Offline, the gate is a descent of Floor 1 with a party, as the character's class.
+				_start_bell(0, true, false, _city_class if not _city_class.is_empty() else TitleScreen.floor_class)
+			else:
+				_open_lobby(OnlineLobby.Mode.HOST)
 		"character":
 			_open_character()
 		_:
@@ -412,8 +460,8 @@ func _start_training(with_bots: bool, autopilot: bool) -> void:
 
 ## An offline Bell descent of Floor 1 (practice: nothing is locked or written), Baseline sheets:
 ## the local slot plays `local_class`, and with bots every other playable class beside it.
-func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: String = "vanguard") -> void:
-	_again = func() -> void: _start_bell(offset, with_bots, autopilot, local_class)
+func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: String = "vanguard", floor_n: int = 0) -> void:
+	_again = func() -> void: _start_bell(offset, with_bots, autopilot, local_class, floor_n)
 	_clear_screen()
 	if Content.baseline(local_class + "_b1").is_empty():
 		local_class = "vanguard"
@@ -460,7 +508,9 @@ func _start_bell(offset: int, with_bots: bool, autopilot: bool, local_class: Str
 	if not lord.is_empty():
 		# A floor lord's waking and fight, offline (T-136): its lord_wake stamp on the first tick.
 		LordPreview.install(lord, null)
-	if not driver.start_bell(sheets, offset, 0, seed, int(args[floor_at + 1]) if floor_at >= 0 and floor_at + 1 < args.size() else 1):
+	if floor_n <= 0:
+		floor_n = int(args[floor_at + 1]) if floor_at >= 0 and floor_at + 1 < args.size() else 1
+	if not driver.start_bell(sheets, offset, 0, seed, floor_n):
 		return
 	var east := int(args[args.find("--lord-east") + 1]) if args.find("--lord-east") >= 0 else 150
 	if not lord.is_empty() and LordPreview.install(lord, driver.sim, east):

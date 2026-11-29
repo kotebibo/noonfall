@@ -82,7 +82,7 @@ func _build_frame() -> void:
 	top.add_child(spacer)
 	_mock_tag = UiKit.label("OFFLINE MOCK", UiKit.LANTERN, true)
 	_mock_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_mock_tag.visible = Characters.is_mock()
+	_mock_tag.visible = Characters.is_mock() and not Characters.showcase
 	_mock_tag.tooltip_text = Characters.mock_label() if Characters.is_mock() else ""
 	_mock_tag.mouse_filter = Control.MOUSE_FILTER_PASS
 	top.add_child(_mock_tag)
@@ -204,6 +204,8 @@ func _explorer(parent: Control, text: String, kind: String, id: String) -> void:
 	b.theme_type_variation = "Ghost"
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.icon = UiKit.tex("ui/pool_link_icon")
+	if Characters.showcase:
+		return   # the judges' build: no explorer links, nothing is on chain here
 	if Characters.is_mock():
 		b.text = text + "  (MOCK: NOT ON CHAIN)"
 		b.disabled = true
@@ -351,7 +353,8 @@ func _show_roll() -> void:
 	_gap(_left, 4)
 	for line: String in [
 		"A delver is dealt, not designed. Its race, the 900 bp of its roll, its marks and its gate are drawn on chain from the hash of a slot nobody could see when you rolled.",
-		"One living character per wallet. Rolling costs the rent and the fee, about 0.005 SOL, and nothing else. The only reroll is death.",
+		"One living character per wallet. Rolling costs the rent and the fee, about 0.005 SOL, and nothing else. The only reroll is death." if not Characters.showcase
+			else "One living character at a time, and the only reroll is death. In this offline showcase it is kept on this device; in the full game it is an asset in your wallet.",
 	]:
 		var p := _text(_left, line, UiKit.ICE, true, 360)
 		p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1133,7 +1136,8 @@ func _show_epitaph() -> void:
 		var ess := String(Content.essence(String(gift.get("id", ""))).get("name", "an essence"))
 		_text(_right, "The Last Gift: a death chosen in the Mark House. last_gift wrote it on chain and kept %s for this wallet's next character, who is born holding it." % ess, UiKit.LANTERN, true, 212)
 	else:
-		_text(_right, "The verified re-run wrote the death on chain. The account is never closed: its frozen asset stays in this wallet as the epitaph.", UiKit.ICE, true, 212)
+		_text(_right, "In the full game the verified re-run writes the death on chain, and the frozen asset stays in the wallet as the epitaph." if Characters.showcase
+			else "The verified re-run wrote the death on chain. The account is never closed: its frozen asset stays in this wallet as the epitaph.", UiKit.ICE, true, 212)
 	_gap(_right, 4)
 	_heading(_right, "THE RECORD")
 	_text(_right, "SLOT %d" % int(death.get("slot", 0)), UiKit.RIME)

@@ -443,7 +443,7 @@ func _run_verdict() -> void:
 		return
 	if not _online:
 		_say(_verdict_box, "PLAYED OFFLINE", UiKit.LANTERN, false)
-		_say(_verdict_box, "Not verified: only a run through the relay is re-run by the server.", UiKit.ICE)
+		_say(_verdict_box, "Not verified: in the full game the server re-runs every online descent from its inputs." if Characters.showcase else "Not verified: only a run through the relay is re-run by the server.", UiKit.ICE)
 		if _mock_write:
 			await _mock_written()
 		else:
@@ -474,7 +474,10 @@ func _mock_written() -> void:
 	_anim(_written_box, "ui/end_written")
 	Sound.moment("written")
 	_show_written(view, mine)
-	_say(_written_box, "OFFLINE MOCK: written to the mock character, not to the chain. Mock signature %s." % UiKit.short(signature, 6), UiKit.STEEL)
+	if Characters.showcase:
+		_say(_written_box, "Kept on this device. In the full game this record is written on Solana.", UiKit.STEEL)
+	else:
+		_say(_written_box, "OFFLINE MOCK: written to the mock character, not to the chain. Mock signature %s." % UiKit.short(signature, 6), UiKit.STEEL)
 
 
 func _online_verdict() -> void:

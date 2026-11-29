@@ -234,8 +234,9 @@ static func event_name(ev: InputEvent) -> String:
 		var code := (ev as InputEventKey).physical_keycode
 		if code == KEY_NONE:
 			return OS.get_keycode_string((ev as InputEventKey).keycode).to_upper()
-		# The key's own label in the keyboard's layout (a headless run has no keyboard to ask).
-		var shown := KEY_NONE if DisplayServer.get_name() == "headless" else DisplayServer.keyboard_get_keycode_from_physical(code)
+		# The key's own label in the keyboard's layout (a headless run has no keyboard to ask, and the
+		# web's display server cannot: it would print an error each time).
+		var shown := KEY_NONE if DisplayServer.get_name() == "headless" or OS.has_feature("web") else DisplayServer.keyboard_get_keycode_from_physical(code)
 		return OS.get_keycode_string(shown if shown != KEY_NONE else code).to_upper()
 	if ev is InputEventMouseButton:
 		var b := int((ev as InputEventMouseButton).button_index)

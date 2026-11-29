@@ -31,8 +31,12 @@ func build() -> void:
 	_tether()
 	gap(4)
 	var go := hbox()
-	button("Open the party board", func() -> void: screen.closed.emit("gate"), go)
-	go.add_child(UiKit.label("HOST OR JOIN A ROOM FOR THE NEXT BELL;\nTHE LEADER BUYS THE TETHER HERE.", UiKit.STEEL, true))
+	if Characters.showcase:
+		button("Descend with a party", func() -> void: screen.closed.emit("gate"), go)
+		go.add_child(UiKit.label("FLOOR 1 WITH A PARTY OF BOT DELVERS;\nTHE LEADER BUYS THE TETHER HERE.", UiKit.STEEL, true))
+	else:
+		button("Open the party board", func() -> void: screen.closed.emit("gate"), go)
+		go.add_child(UiKit.label("HOST OR JOIN A ROOM FOR THE NEXT BELL;\nTHE LEADER BUYS THE TETHER HERE.", UiKit.STEEL, true))
 
 
 func _load_room() -> void:

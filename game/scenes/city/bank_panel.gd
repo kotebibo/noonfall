@@ -180,7 +180,7 @@ func _name_heir(key: String) -> void:
 	if not is_inside_tree():
 		return
 	if not bool(res["ok"]):
-		say("Naming an heir is not yet available: it waits on the chain's name_heir route (T-099)." if CityService.is_unavailable(res) else CityService.words(res), UiKit.SIGNAL if not CityService.is_unavailable(res) else UiKit.LANTERN)
+		say(("Naming an heir comes with the on-chain version." if Characters.showcase else "Naming an heir is not yet available: it waits on the chain's name_heir route (T-099).") if CityService.is_unavailable(res) else CityService.words(res), UiKit.SIGNAL if not CityService.is_unavailable(res) else UiKit.LANTERN)
 		return
 	say("Sign name_heir in the wallet...", UiKit.LANTERN)
 	var ok: bool = await CityService.sign(String((res["data"] as Dictionary).get("transaction", "")), asset())

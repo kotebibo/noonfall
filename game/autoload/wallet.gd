@@ -24,7 +24,8 @@ var _bridge_error: String = ""
 
 
 func _ready() -> void:
-	if OS.has_feature("web"):
+	# The judges' offline showcase (Characters.showcase) has no wallet to bridge to.
+	if OS.has_feature("web") and not OS.has_feature("judge"):
 		if Api.base_url.is_empty():
 			Api.base_url = str(JavaScriptBridge.eval("window.location.origin", true))
 		_install_bridge()
