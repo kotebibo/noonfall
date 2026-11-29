@@ -1105,7 +1105,8 @@ func _lord_row(r: Dictionary, bell: int, in_bell_room: bool, filed: bool, member
 			col.add_child(UiKit.label("WRIT FILED: THIS PARTY KEEPS ITS TROPHIES", UiKit.VENOM, true))
 		else:
 			var share := price / members
-			col.add_child(UiKit.label("WAKES ON THIS BELL" + ("  /  %s EACH" % CityItems.shards(share) if in_bell_room and members > 1 else ""), UiKit.LANTERN, true))
+			var when := "WAKES ON THIS BELL" if in_bell_room else "WAKES AT THE BELL OF %s" % BellClock.utc_hm(float(bell * BellClock.PERIOD_S))
+			col.add_child(UiKit.label(when + ("  /  %s EACH" % CityItems.shards(share) if in_bell_room and members > 1 else ""), UiKit.LANTERN, true))
 			if in_bell_room and _is_host():
 				var file := Button.new()
 				file.text = "File"

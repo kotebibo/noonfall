@@ -286,7 +286,7 @@ func _writs() -> void:
 	var viewed := func() -> bool: return (solo.get("_room_view") as Dictionary).has("writs")
 	_ok(await _until(viewed, 10.0), "the lobby reads the room's writs (C4 M4)")
 	var lords := _texts(solo.get("_lords_box") as Node)
-	_ok(lords.contains("MORROWGRIM") and lords.contains("WAKES ON THIS BELL"), "the lords panel says Morrowgrim wakes on this Bell: %s" % lords)
+	_ok(lords.contains("MORROWGRIM") and lords.contains("WAKES ON THIS BELL"), "the lords panel says Morrowgrim wakes on the room's Bell: %s" % lords)
 	_ok(lords.contains("OLD HOLLOWMAW") and lords.contains("SLEEPS"), "and that Old Hollowmaw sleeps: %s" % lords)
 	_ok(lords.contains("File"), "the leader has a File button")
 	_only(solo)
