@@ -45,6 +45,23 @@ export const LAUNCH: readonly PoolKind[] = [
   { rift: 1, band: 1, size: 3, tier: "silver" },
 ];
 
+/**
+ * T-171: the M4 sealed rifts' pools beside the Rimehollow's: Sanguine Bastion (3), the Verdigris
+ * Shaft (4) and the Iron Barrow (5) at band I, and the Duke's Bastion (6) at band II, three-party
+ * Copper pools open 24 hours. They join the launch kinds with NOONFALL_POOL_SERIES_M4=1.
+ */
+export const M4_KINDS: readonly PoolKind[] = [
+  { rift: 3, band: 1, size: 3, tier: "copper" },
+  { rift: 4, band: 1, size: 3, tier: "copper" },
+  { rift: 5, band: 1, size: 3, tier: "copper" },
+  { rift: 6, band: 2, size: 3, tier: "copper" },
+];
+
+/** The kinds that are never retired: the launch's, and with the M4 switch the M4 rifts'. */
+export function launchKinds(m4 = process.env.NOONFALL_POOL_SERIES_M4 === "1"): PoolKind[] {
+  return m4 ? [...LAUNCH, ...M4_KINDS] : [...LAUNCH];
+}
+
 export function kindId(k: PoolKind): string {
   return `r${k.rift}-b${k.band}-s${k.size}-${k.tier}`;
 }
@@ -83,7 +100,7 @@ export interface DayResult {
  * parties (with all 7 days on record). Launch kinds always stay.
  */
 export function nextKinds(active: readonly string[], history: readonly DayResult[], today: number): { active: string[]; added: string[]; retired: string[] } {
-  const launch = new Set(LAUNCH.map(kindId));
+  const launch = new Set(launchKinds().map(kindId));
   const byKind = new Map<string, DayResult[]>();
   for (const r of history) {
     if (r.day >= today) continue;
@@ -124,7 +141,7 @@ export class PoolSeries {
   #pools: PoolService;
   #file: string;
   #log: (m: string) => void;
-  #state: SeriesState = { active: LAUNCH.map(kindId), planned: -1, pools: {} };
+  #state: SeriesState = { active: launchKinds().map(kindId), planned: -1, pools: {} };
 
   constructor(pools: PoolService, options: { stateFile?: string; log?: (m: string) => void } = {}) {
     this.#pools = pools;
@@ -174,7 +191,8 @@ export class PoolSeries {
     if (this.#state.planned < today) {
       const next = nextKinds(this.#state.active, this.history(), today);
       ({ added, retired } = next);
-      this.#state.active = next.active;
+      // The M4 switch can be turned on after launch: its kinds join the next day's.
+      this.#state.active = [...next.active, ...launchKinds().map(kindId).filter((k) => !next.active.includes(k))];
       this.#state.planned = today;
       if (added.length || retired.length) this.#log(`day ${today}: added ${added.join(", ") || "none"}; retired ${retired.join(", ") || "none"}`);
     }
