@@ -77,6 +77,7 @@ var _pos: Vector2 = Vector2(600, 330)   # canvas coordinates
 var _down: bool = false
 var _args: PackedStringArray = PackedStringArray()
 var _sweep: int = 0
+var _take_args: Dictionary = {}          # this take's own options (take@key=value@flag)
 
 # the showcases' stage
 var _stage: Node2D = null
@@ -108,14 +109,22 @@ func _ready() -> void:
 	WorldView.shake_enabled = true
 	# No first-time hints over the footage (read once, switched off for this session, never saved).
 	Hints._load()
-	Hints._enabled = _args.has("--hints")
+	Hints._enabled = _has("--hints")
 	print("DEMO take ", take)
 	_play.call_deferred()
 
 
+## A take's option: from the take itself ("floor1@seed=9@live=20"), else the command line.
 func _arg(flag: String, fallback: String) -> String:
+	var key := flag.trim_prefix("--")
+	if _take_args.has(key):
+		return String(_take_args[key])
 	var at := _args.find(flag)
 	return _args[at + 1] if at >= 0 and at + 1 < _args.size() else fallback
+
+
+func _has(flag: String) -> bool:
+	return _take_args.has(flag.trim_prefix("--")) or _args.has(flag)
 
 
 func _process(delta: float) -> void:
@@ -157,8 +166,13 @@ func _play() -> void:
 	for i in takes.size():
 		if i > 0:
 			await _reset()
+		var parts := takes[i].split("@")
+		_take_args.clear()
+		for k in range(1, parts.size()):
+			var kv := parts[k].split("=")
+			_take_args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 		mark("take:" + takes[i])
-		await _one(takes[i])
+		await _one(parts[0])
 		mark("take_end:" + takes[i])
 	mark("end")
 	await wait(0.2)
@@ -203,6 +217,8 @@ func _fixture(spec: String) -> void:
 func _reset() -> void:
 	Engine.physics_ticks_per_second = 30
 	Engine.max_physics_steps_per_frame = 8
+	TourPilot.direct = false
+	TourPilot.portal_after = 9000
 	show_cursor(false)
 	_down = false
 	main.call("_end_run")
@@ -377,7 +393,7 @@ func show_cursor(on: bool) -> void:
 ## A sheet of the trailer's party: a Baseline of the class with its race, look and name; fresh
 ## (no first kills, no essences) so every kill is a first kill and every slot is open for an orb,
 ## or a veteran: the Baseline's own first kills and essences, as a rift's party carries them.
-static func party_sheets(size: int = 5, bon: int = 0, fresh: bool = true) -> Array:
+static func party_sheets(size: int = 5, bon: int = 0, fresh: bool = true, zone: String = "") -> Array:
 	var out: Array = []
 	for i in mini(size, PARTY.size()):
 		var p: Dictionary = PARTY[i]
@@ -387,6 +403,8 @@ static func party_sheets(size: int = 5, bon: int = 0, fresh: bool = true) -> Arr
 		sheet["race"] = p["race"]
 		sheet["look"] = p["look"]
 		sheet["name"] = p["name"]
+		if not zone.is_empty():
+			sheet["zone"] = zone   # the gate the party enters a floor by (a sheet's dealt zone)
 		if fresh:
 			sheet["firstKills"] = []
 			sheet["essences"] = []
@@ -626,8 +644,8 @@ func _city() -> void:
 # ---------------------------------------------------------------- takes: runs
 
 func _floor1() -> void:
-	var tour := not _args.has("--no-tour")
-	if _args.has("--portal-after"):
+	var tour := not _has("--no-tour")
+	if _has("--portal-after"):
 		TourPilot.portal_after = int(_arg("--portal-after", "9000"))
 	var driver := start_bell(int(_arg("--offset", "0")), 1, tour, party_sheets())
 	log_events(driver, [])
@@ -639,8 +657,8 @@ func _floor1() -> void:
 ## The rift on Floor 1: the quake, the camera on the mouth as it opens, the party running to it,
 ## channelling into it and the Rimehollow beyond. Long walks are fast-forwarded (cut from the clip).
 func _rift() -> void:
-	TourPilot.direct = not _args.has("--no-direct")
-	var driver := start_bell(int(_arg("--offset", "0")), 1, true, party_sheets(5, int(_arg("--bon", "0")), not _args.has("--veteran")))
+	TourPilot.direct = not _has("--no-direct")
+	var driver := start_bell(int(_arg("--offset", "0")), 1, true, party_sheets(5, int(_arg("--bon", "0")), not _has("--veteran")))
 	log_events(driver, [])
 	var world := find_class("WorldView") as WorldView
 	var opening: Dictionary = driver.sim.opening
@@ -684,7 +702,7 @@ func _hoarfang() -> void:
 	var number := int(_arg("--rift", "1"))
 	var preview: GDScript = load("res://scenes/world/world_preview.gd")
 	var staged: int = preview.call("_stage_arena", number)
-	var driver := start_rift(staged, party_sheets(5, int(_arg("--bon", "0")), not _args.has("--veteran")))
+	var driver := start_rift(staged, party_sheets(5, int(_arg("--bon", "0")), not _has("--veteran")))
 	log_events(driver, [])
 	await fast_forward(driver, int(_arg("--ff", "0")))
 	mark("live")
@@ -692,7 +710,7 @@ func _hoarfang() -> void:
 
 
 func _floor2() -> void:
-	var driver := start_bell(int(_arg("--offset", "0")), 2, not _args.has("--no-tour"), party_sheets())
+	var driver := start_bell(int(_arg("--offset", "0")), 2, not _has("--no-tour"), party_sheets(5, 0, true, _arg("--zone", "")))
 	log_events(driver, [])
 	await fast_forward(driver, int(_arg("--ff", "0")))
 	mark("live")
