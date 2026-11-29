@@ -40,7 +40,8 @@ func _draw() -> void:
 		return
 	var sim := view.sim()
 	for m in sim.monsters:
-		_draw_monster_marks(m)
+		if view.in_view(view.entity_pos(m.id)):
+			_draw_monster_marks(m)
 	for d in sim.delvers:
 		_draw_delver_marks(d)
 	_draw_braziers(sim)
