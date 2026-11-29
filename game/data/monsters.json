@@ -3017,5 +3017,288 @@
     },
     "archetype": "warden",
     "traits": []
+  },
+  "duke_veyran": {
+    "number": 33,
+    "name": "Duke Veyran",
+    "grade": 5,
+    "family": "undead",
+    "without": [
+      "undead_core"
+    ],
+    "affinity": {
+      "fire": 150
+    },
+    "essence": "vampire",
+    "behaviour": "warden",
+    "hp": 9600,
+    "pr": 0,
+    "mr": 0,
+    "speed": 90,
+    "radius": 17,
+    "hall": {
+      "x": 32,
+      "y": 16,
+      "w": 448,
+      "h": 320,
+      "centre": [
+        224,
+        160
+      ]
+    },
+    "phases": [
+      {
+        "from_pct": 100,
+        "cycle": 360,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "stalk"
+          },
+          {
+            "at": 30,
+            "do": "rapier_thrusts"
+          },
+          {
+            "at": 130,
+            "do": "crimson_arc"
+          },
+          {
+            "at": 180,
+            "do": "mist_step"
+          },
+          {
+            "at": 270,
+            "do": "crimson_arc"
+          },
+          {
+            "at": 330,
+            "do": "stalk"
+          }
+        ]
+      },
+      {
+        "from_pct": 60,
+        "cycle": 600,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "blood_thralls"
+          },
+          {
+            "at": 30,
+            "do": "rapier_thrusts"
+          },
+          {
+            "at": 120,
+            "do": "crimson_arc"
+          },
+          {
+            "at": 180,
+            "do": "mist_step"
+          },
+          {
+            "at": 330,
+            "do": "feast"
+          },
+          {
+            "at": 420,
+            "do": "crimson_arc"
+          },
+          {
+            "at": 480,
+            "do": "mist_step"
+          },
+          {
+            "at": 540,
+            "do": "stalk"
+          }
+        ]
+      },
+      {
+        "from_pct": 20,
+        "heart": "heart",
+        "cycle": 360,
+        "rotation": [
+          {
+            "at": 0,
+            "do": "mist_step"
+          },
+          {
+            "at": 60,
+            "do": "rapier_thrusts"
+          },
+          {
+            "at": 150,
+            "do": "crimson_arc"
+          },
+          {
+            "at": 210,
+            "do": "mist_step"
+          },
+          {
+            "at": 290,
+            "do": "crimson_arc"
+          },
+          {
+            "at": 330,
+            "do": "stalk"
+          }
+        ]
+      }
+    ],
+    "moves": {
+      "rapier_thrusts": {
+        "kind": "thrusts",
+        "hit": "light",
+        "telegraph": 12,
+        "thrusts": 3,
+        "every": 20,
+        "length": 49,
+        "width": 12,
+        "recovery": 18,
+        "damage": 25,
+        "type": "piercing",
+        "target": "nearest"
+      },
+      "crimson_arc": {
+        "kind": "cone",
+        "hit": "heavy",
+        "telegraph": 20,
+        "recovery": 20,
+        "range": 73,
+        "arc": 42,
+        "damage": 76,
+        "type": "slashing",
+        "target": "nearest"
+      },
+      "mist_step": {
+        "kind": "mist",
+        "hit": "heavy",
+        "telegraph": 30,
+        "track": 12,
+        "radius": 40,
+        "recovery": 18,
+        "damage": 76,
+        "type": "dark",
+        "target": "threat"
+      },
+      "blood_thralls": {
+        "kind": "thralls",
+        "monster": "blood_thrall",
+        "count": 2,
+        "points": [
+          [
+            32,
+            96
+          ],
+          [
+            416,
+            96
+          ],
+          [
+            32,
+            224
+          ],
+          [
+            416,
+            224
+          ],
+          [
+            128,
+            32
+          ],
+          [
+            320,
+            32
+          ]
+        ]
+      },
+      "feast": {
+        "kind": "feast",
+        "telegraph": 60,
+        "times": 3,
+        "cap": 480,
+        "monster": "blood_thrall"
+      },
+      "heart": {
+        "kind": "heart",
+        "monster": "veyran_heart",
+        "at": [
+          224,
+          40
+        ],
+        "pct": 5,
+        "every": 60,
+        "regen_pct": 1,
+        "cap_pct": 20
+      },
+      "stalk": {
+        "kind": "stalk",
+        "target": "threat"
+      }
+    },
+    "loot": {
+      "essence": 33,
+      "relic": {
+        "chance": 33
+      },
+      "riftkey": 66
+    },
+    "archetype": "warden",
+    "traits": []
+  },
+  "blood_thrall": {
+    "number": 34,
+    "name": "Blood Thrall",
+    "grade": 7,
+    "family": "undead",
+    "without": [
+      "undead_core"
+    ],
+    "behaviour": "chaser",
+    "archetype": "skirmisher",
+    "hp": 160,
+    "pr": 0,
+    "mr": 0,
+    "speed": 30,
+    "aggro": 448,
+    "leash": 640,
+    "hold": 20,
+    "radius": 6,
+    "attacks": [
+      {
+        "id": "thrall_swing",
+        "hit": "heavy",
+        "intent": 6,
+        "windup": 24,
+        "active": 2,
+        "recovery": 88,
+        "shape": "cone",
+        "range": 22,
+        "arc": 32,
+        "damage": 60,
+        "type": "blunt"
+      }
+    ],
+    "traits": []
+  },
+  "veyran_heart": {
+    "number": 35,
+    "name": "The Duke's Heart",
+    "grade": 5,
+    "family": "undead",
+    "without": [
+      "undead_core"
+    ],
+    "behaviour": "none",
+    "archetype": "warden",
+    "hp": 480,
+    "pr": 0,
+    "mr": 0,
+    "speed": 0,
+    "radius": 8,
+    "attacks": [],
+    "traits": []
   }
 }
