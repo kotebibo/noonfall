@@ -97,6 +97,10 @@ var _clock: float = 0.0
 var _anims: Array[Dictionary] = []      # {sprite, strip, row, flip, t0, loop, then}
 var _next_id: int = 100
 var _telegraphs: Array[Dictionary] = []  # {shape, at, aim, dims, t0, seconds, colour}
+var _cam_world: WorldView = null          # bosscam: the world view whose camera follows the boss
+var _cam_at: Vector2 = Vector2.INF
+var _rng_state: int = 12345              # the staged fights' damage numbers (presentation only)
+var _fighting: bool = false              # a staged fight's party keeps swinging while this holds
 
 
 func _ready() -> void:
@@ -142,6 +146,8 @@ func _process(delta: float) -> void:
 		_hide_mock(get_tree().root)
 	if _stage != null:
 		_animate_stage()
+	if _cam_world != null and is_instance_valid(_cam_world):
+		_follow_boss()
 
 
 ## The music is muted on its bus (the score, the fight themes and the stingers all play there);
@@ -236,6 +242,9 @@ func _reset() -> void:
 	TourPilot.direct = false
 	TourPilot.portal_after = 9000
 	get_viewport().canvas_transform = Transform2D.IDENTITY
+	_cam_world = null
+	_cam_at = Vector2.INF
+	_fighting = false
 	show_cursor(false)
 	_down = false
 	main.call("_end_run")
@@ -737,6 +746,31 @@ static func _zone_at(s: Sim, at: Vector2) -> String:
 	return best
 
 
+## bosscam: the camera holds the living boss, leaning a third of the way towards the party, eased
+## so it never jumps (presentation only: the world view's focus_override).
+func _follow_boss() -> void:
+	var s := _cam_world.sim()
+	if s == null:
+		return
+	var boss_at := Vector2.INF
+	for m in s.monsters:
+		if m.boss() and m.alive():
+			boss_at = _cam_world.entity_pos(m.id)
+			break
+	if boss_at == Vector2.INF:
+		_cam_world.focus_override = Vector2.INF
+		return
+	var party := Vector2.ZERO
+	var n := 0
+	for d in s.delvers:
+		if d.alive():
+			party += _cam_world.entity_pos(d.slot)
+			n += 1
+	var want := boss_at if n == 0 else boss_at.lerp(party / float(n), 0.33)
+	_cam_at = want if _cam_at == Vector2.INF else _cam_at.lerp(want, 0.12)
+	_cam_world.focus_override = _cam_at.round()
+
+
 ## Fast-forwards until `done` answers true of the Sim (or it ends), then back to 30 ticks a second.
 func fast_until(driver: RunDriver, done: Callable, speed: int = 24, limit_ticks: int = 20000) -> void:
 	var start := driver.sim.tick
@@ -756,6 +790,8 @@ func _hoarfang() -> void:
 	# arena=0: the rift from its door (the party arriving), else staged in its warden's arena.
 	var staged: int = number if _arg("--arena", "1") == "0" else int(preview.call("_stage_arena", number))
 	var driver := start_rift(staged, party_sheets(5, int(_arg("--bon", "0")), not _has("--veteran")))
+	if _has("--bosscam"):
+		_cam_world = find_class("WorldView") as WorldView
 	log_events(driver, [])
 	await fast_forward(driver, int(_arg("--ff", "0")))
 	mark("live")
@@ -984,7 +1020,10 @@ func _bosses() -> void:
 		ids.assign([group.trim_prefix("boss:")])
 	_make_stage("rimehollow")
 	for id in ids:
-		await _boss(id)
+		if _has("--fight"):
+			await _boss_fight(id)
+		else:
+			await _boss(id)
 
 
 func _boss(id: String) -> void:
@@ -1070,3 +1109,89 @@ func _party_answers(party: Array[ActorSprite], boss: ActorSprite) -> void:
 	get_tree().create_timer(0.2).timeout.connect(func() -> void:
 		if is_instance_valid(boss):
 			boss.hit(_clock))
+
+
+## A staged fight (option fight): the boss big in the frame (a 128 px warden at 2x, a lord at 1x)
+## with three delvers in melee hacking at it - swings, trails, shots and damage numbers - while it
+## throws its moves back fast, each with its effect, and falls at the end. Presentation only.
+func _boss_fight(id: String) -> void:
+	var stage: Array = BOSS_STAGE.get(id, ["lantern_caves", []])
+	var size := SpriteBank.frame_size("boss/%s_idle" % id)
+	var zoom := 1 if size.y > 160 else 2
+	_stage.scale = Vector2.ONE * zoom
+	_clear_stage()
+	var w := 640.0 / zoom
+	var h := 368.0 / zoom
+	_set_atlas(String(stage[0]), int(w), int(h))
+	var at := Vector2(roundf(w * 0.40), roundf(h * (0.80 if zoom == 2 else 0.72)))
+	var boss := _monster(id, at, 0)
+	_show(boss, boss.prefix + "_idle", 1, false, true)
+	var reach := float(size.x) * 0.30
+	var spots: Array[Vector2] = [at + Vector2(reach + 6, -22), at + Vector2(reach + 22, 2), at + Vector2(reach + 2, 22)]
+	var who: Array[Array] = [["dwarf", "vanguard", 2], ["elf", "striker", 1], ["human", "caster", 0]]
+	var party: Array[ActorSprite] = []
+	for k in 3:
+		var d := _delver(String(who[k][0]), String(who[k][1]), int(who[k][2]), spots[k].round(), 128, 3)
+		_show(d, d.prefix + "_idle", 1, true, true)
+		party.append(d)
+	mark("boss:%s" % id)
+	_fighting = true
+	_party_loop(party, boss)
+	if LORDS.has(id) and FxBook.has("event:lord_rise"):
+		_fx.play("event:lord_rise", {"caster": boss.entity, "at": boss.position})
+	await wait(0.5)
+	for move: String in stage[1]:
+		var strip := "boss/%s_%s" % [id, move]
+		if not SpriteBank.has(strip):
+			continue
+		mark("boss:%s:%s" % [id, move])
+		_telegraph("circle", party[1].position, 0, {"radius": 20}, 0.3, Pal.SIGNAL)
+		await wait(0.3)
+		_show(boss, strip, 1, false, false, boss.prefix + "_idle")
+		var strike := minf(2.0 / maxf(1.0, SpriteBank.fps(strip)), SpriteBank.length(strip) * 0.5)
+		await wait(strike)
+		var key := "boss:%s:%s" % [id, move]
+		if FxBook.has(key):
+			_fx.play(key, {"caster": boss.entity, "target": party[1].entity, "aim": 0.0, "at": party[1].position,
+					"to": party[1].position, "seconds": 0.9, "tag": "boss", "large": true})
+		for d in party:
+			d.hit(_clock)
+			_fx.text(str(18 + _rand(30)), d.position + Vector2(0, -26), Pal.SIGNAL, _clock)
+		await wait(maxf(0.35, SpriteBank.length(strip) - strike) + 0.25)
+		_fx.stop("boss")
+	_fighting = false
+	mark("boss:%s:death" % id)
+	_show(boss, boss.prefix + "_death", 0, false, false)
+	_fx.text(str(120 + _rand(80)), boss.position + Vector2(0, -float(size.y) * 0.6), Pal.LANTERN, _clock, true)
+	await wait(SpriteBank.length(boss.prefix + "_death"))
+	if FxBook.has("world:item_drop_sparkle"):
+		_fx.play("world:item_drop_sparkle", {"at": boss.position + Vector2(0, -4)})
+	await wait(0.9)
+
+
+## The party's side of a staged fight: each delver swings or shoots in turn, its weapon's trail,
+## the boss flashing and a white number over it, while the fight lasts.
+func _party_loop(party: Array[ActorSprite], boss: ActorSprite) -> void:
+	var weapons: Array[String] = ["weapon:axe_shield:light", "weapon:twin_blades:light", "weapon:focus:light"]
+	var k := 0
+	while _fighting and is_instance_valid(boss):
+		var d: ActorSprite = party[k % party.size()]
+		if is_instance_valid(d):
+			var attack := d.prefix + ("_cast" if k % 3 == 2 and SpriteBank.has(d.prefix + "_cast") else "_attack")
+			if SpriteBank.has(attack):
+				_show(d, attack, 1, true, false, d.prefix + "_idle")
+			var key := weapons[k % weapons.size()]
+			if FxBook.has(key):
+				_fx.play(key, {"caster": d.entity, "aim": PI, "tier": 3, "target": boss.entity, "element": "fire"})
+			if k % 2 == 0:
+				boss.hit(_clock)   # a two-frame flash on every other blow, so the boss stays readable
+			var lift := float(SpriteBank.frame_size(boss.prefix + "_idle").y) * 0.55
+			_fx.text(str(9 + _rand(14)), boss.position + Vector2(-8 + _rand(16), -lift), Color.WHITE, _clock)
+		k += 1
+		await wait(0.22)
+
+
+## A small deterministic number for the staged fights' damage numbers.
+func _rand(n: int) -> int:
+	_rng_state = (_rng_state * 1103515245 + 12345) & 0x7fffffff
+	return (_rng_state >> 8) % maxi(1, n)
