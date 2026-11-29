@@ -685,7 +685,19 @@ func _floor1() -> void:
 ## channelling into it and the Rimehollow beyond. Long walks are fast-forwarded (cut from the clip).
 func _rift() -> void:
 	TourPilot.direct = not _has("--no-direct")
-	var driver := start_bell(int(_arg("--offset", "0")), 1, true, party_sheets(5, int(_arg("--bon", "0")), not _has("--veteran")))
+	var offset := int(_arg("--offset", "0"))
+	var zone := ""
+	if _has("--near"):
+		# The party enters by the zone the mouth stands in (a sheet's dealt zone): a probe of the
+		# same floor, read and thrown away, says which.
+		var probe_party: Array = []
+		var probe_sheets := party_sheets(5)
+		for i in probe_sheets.size():
+			probe_party.append({"slot": i, "sheet": probe_sheets[i]})
+		var probe := Sim.create(SheetDriver.bell_config(seed_bytes(int(_arg("--seed", "0"))), probe_party, offset, 1))
+		if probe != null and not probe.opening.is_empty():
+			zone = _zone_at(probe, Vector2(float(probe.opening["x"]), float(probe.opening["y"])))
+	var driver := start_bell(offset, 1, true, party_sheets(5, int(_arg("--bon", "0")), not _has("--veteran"), zone))
 	log_events(driver, [])
 	var world := find_class("WorldView") as WorldView
 	var opening: Dictionary = driver.sim.opening
@@ -712,6 +724,19 @@ func _rift() -> void:
 	await wait(float(_arg("--live", "12")))
 
 
+## The zone of the floor's room nearest a point (world pixels), from the Sim's layout view.
+static func _zone_at(s: Sim, at: Vector2) -> String:
+	var best := ""
+	var best_d := INF
+	for r: Dictionary in s.layout.get("rooms", []):
+		var centre := Vector2(float(r["x"]) + float(r["w"]) / 2.0, float(r["y"]) + float(r["h"]) / 2.0)
+		var d := centre.distance_squared_to(at)
+		if d < best_d and r.has("zone"):
+			best_d = d
+			best = String(r["zone"])
+	return best
+
+
 ## Fast-forwards until `done` answers true of the Sim (or it ends), then back to 30 ticks a second.
 func fast_until(driver: RunDriver, done: Callable, speed: int = 24, limit_ticks: int = 20000) -> void:
 	var start := driver.sim.tick
@@ -728,7 +753,8 @@ func fast_until(driver: RunDriver, done: Callable, speed: int = 24, limit_ticks:
 func _hoarfang() -> void:
 	var number := int(_arg("--rift", "1"))
 	var preview: GDScript = load("res://scenes/world/world_preview.gd")
-	var staged: int = preview.call("_stage_arena", number)
+	# arena=0: the rift from its door (the party arriving), else staged in its warden's arena.
+	var staged: int = number if _arg("--arena", "1") == "0" else int(preview.call("_stage_arena", number))
 	var driver := start_rift(staged, party_sheets(5, int(_arg("--bon", "0")), not _has("--veteran")))
 	log_events(driver, [])
 	await fast_forward(driver, int(_arg("--ff", "0")))
