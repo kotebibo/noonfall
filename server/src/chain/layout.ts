@@ -136,6 +136,13 @@ export interface Field {
   feature?: keyof ProgramFeatures;
   /** A field a later program change removes: present only in a build without that feature. */
   until?: keyof ProgramFeatures;
+  /** A second build that also has the field (WalletRecord.version: M3, and P4's version bytes). */
+  alsoWith?: keyof ProgramFeatures;
+}
+
+/** True when the build has the field (its `feature`, or `alsoWith`, and not its `until`). */
+export function hasField(features: ProgramFeatures, f: Field): boolean {
+  return (!f.feature || !!features[f.feature] || (!!f.alsoWith && !!features[f.alsoWith])) && (!f.until || !features[f.until]);
 }
 
 /**
@@ -163,6 +170,16 @@ export interface ProgramFeatures {
   m2: boolean;
   /** C6 M3 heir instructions; the deployed IDL predates them. */
   m3?: boolean;
+  /**
+   * P4 (chain T-150): `version` u8 appended to Config, WalletRecord, RiftPool, PartyEntry and
+   * Membership, 1 on the accounts this build creates. An account without it is version 0 and
+   * keeps working; the server tells them apart by data length (decodeAccount reads 0).
+   */
+  versionBytes?: boolean;
+  /** C10 M4 (chain T-164): reveal_character deals v2 from DEAL_V2_SLOT (P5). */
+  dealV2?: boolean;
+  /** C20 (chain T-162): the Bloodline account, open_bloodline, set_heart and write_bloodline. */
+  bloodlines?: boolean;
 }
 
 /** The build target/idl/noonfall.json describes: milestone 2's (the Bell and Character v2) on top of T-022 and the class gate. */
@@ -249,6 +266,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
     { name: "treasury", type: "pubkey", feature: "treasury" },
     { name: "last_pool_id", type: "u64", feature: "treasury" },
     { name: "max_class", type: "u8", feature: "classGate" },
+    { name: "version", type: "u8", feature: "versionBytes" },   // P4
   ],
   Character: [
     { name: "asset", type: "pubkey" },
@@ -292,7 +310,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
     { name: "characters", type: "u32" },
     { name: "deaths", type: "u32" },
     { name: "bump", type: "u8" },
-    { name: "version", type: "u8", feature: "m3" },
+    { name: "version", type: "u8", feature: "m3", alsoWith: "versionBytes" },   // C10 M3, P4
   ],
   RiftPool: [
     { name: "pool_id", type: "u64" },
@@ -324,6 +342,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
     // CR-006, appended after bump.
     { name: "sim_version", type: "u16", feature: "treasury" },
     { name: "way_out", type: "bool", feature: "treasury" },
+    { name: "version", type: "u8", feature: "versionBytes" },   // P4
   ],
   PartyEntry: [
     { name: "pool", type: "pubkey" },
@@ -343,6 +362,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
     // Appended after bump by the program (T-034), so no earlier offset moved.
     { name: "characters", type: { array: ["pubkey", MAX_PARTY_SIZE] } },
     { name: "best_descent_id", type: "u64" },
+    { name: "version", type: "u8", feature: "versionBytes" },   // P4
   ],
   Membership: [
     { name: "party", type: "pubkey" },
@@ -351,6 +371,7 @@ export const ALL_TYPES: Record<string, Field[]> = {
     { name: "character", type: "pubkey" },
     { name: "descents_at_entry", type: "u16" },
     { name: "recorded_pool_descents", type: "u16" },
+    { name: "version", type: "u8", feature: "versionBytes" },   // P4
   ],
   // C6 M2 (T-067): one per Bell, 94 bytes, never closed in M2.
   Bell: [
@@ -367,8 +388,9 @@ export const ALL_TYPES: Record<string, Field[]> = {
 /** The structs of one build: the fields of the features it lacks left out. */
 export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
   const types = Object.fromEntries(
-    Object.entries(ALL_TYPES).map(([name, fields]) => [name, fields.filter((f) => (!f.feature || features[f.feature]) && (!f.until || !features[f.until]))]),
+    Object.entries(ALL_TYPES).map(([name, fields]) => [name, fields.filter((f) => hasField(features, f))]),
   );
+  if (features.bloodlines) types.Bloodline = BLOODLINE_FIELDS;
   if (features.m3) {
     types.Lineage = LINEAGE_FIELDS;
     if (features.coreAsset) {
@@ -398,6 +420,31 @@ export const LISTING_FIELDS: Field[] = [
   { name: "bump", type: "u8" },
 ];
 
+/** C20: the race mechanic's account, 128 bytes, at ["bloodline", asset]. */
+export const BLOODLINE_FIELDS: Field[] = [
+  { name: "version", type: "u8" },
+  { name: "asset", type: "pubkey" },
+  { name: "race", type: "u8" },
+  { name: "deal", type: "u8" },
+  { name: "clan", type: "u8" },
+  { name: "called", type: "u8" },
+  { name: "marks", type: "u8" },
+  { name: "branch", type: "u8" },
+  { name: "raw_ticks", type: "u32" },
+  { name: "pact", type: "u8" },
+  { name: "beast", type: "u8" },
+  { name: "beast_bells", type: "u16" },
+  { name: "heart", type: "u8" },
+  { name: "words", type: "u8" },
+  { name: "words_learned", type: "u8" },
+  { name: "heart_silent_until", type: "u16" },
+  { name: "skysteel_year", type: "u16" },
+  { name: "bump", type: "u8" },
+  { name: "reserved", type: { array: ["u8", 65] } },
+];
+export const BLOODLINE_SEED = "bloodline";
+export const BLOODLINE_SIZE = 128;
+
 export const LINEAGE_FIELDS: Field[] = [
   { name: "version", type: "u8" },
   { name: "parent", type: "pubkey" },
@@ -409,7 +456,7 @@ export const LINEAGE_FIELDS: Field[] = [
 export const TYPES: Record<string, Field[]> = typesFor(IDL_FEATURES);
 
 /** The accounts the server decodes, by IDL name. */
-export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership", "Bell", "Lineage", "Listing"] as const;
+export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership", "Bell", "Lineage", "Listing", "Bloodline"] as const;
 export type AccountName = (typeof ACCOUNTS)[number];
 
 /** A decoded struct: field name to value (see BorshType for the value types). */
@@ -588,7 +635,7 @@ export function decodeFields(fields: Field[], data: Buffer, at = 0, types: Recor
  */
 export function decodeAccount(name: AccountName, data: Buffer): Decoded {
   if (!data.subarray(0, 8).equals(accountDiscriminator(name))) throw new Error(`not a ${name} account`);
-  return readStruct(new Reader(data, 8), name === "Lineage" ? LINEAGE_FIELDS : name === "Listing" ? LISTING_FIELDS : ALL_TYPES[name], ALL_TYPES, true);
+  return readStruct(new Reader(data, 8), name === "Lineage" ? LINEAGE_FIELDS : name === "Listing" ? LISTING_FIELDS : name === "Bloodline" ? BLOODLINE_FIELDS : ALL_TYPES[name], ALL_TYPES, true);
 }
 
 /** Encodes an account with its discriminator, as the given build lays it out (the fake chain writes accounts this way). */
@@ -677,6 +724,10 @@ export function purseAddress(programId: PublicKey, wallet: PublicKey): PublicKey
 }
 
 /** The Noonfall items collection (CR-009). */
+export function bloodlineAddress(programId: PublicKey, asset: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync([Buffer.from(BLOODLINE_SEED), asset.toBuffer()], programId)[0];
+}
+
 export function listingAddress(programId: PublicKey, asset: PublicKey): PublicKey {
   return pda(programId, [Buffer.from("listing"), asset.toBuffer()]);
 }

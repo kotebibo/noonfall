@@ -39,27 +39,6 @@
     "res://assets/sprites/fx/world_noonfall_close.png"
    ]
   },
-  "boss_duke_veyran": {
-   "bytes": 120051,
-   "files": [
-    "res://assets/sprites/boss/duke_veyran_crimson_arc.png",
-    "res://assets/sprites/boss/duke_veyran_death.png",
-    "res://assets/sprites/boss/duke_veyran_feast.png",
-    "res://assets/sprites/boss/duke_veyran_heart.png",
-    "res://assets/sprites/boss/duke_veyran_idle.png",
-    "res://assets/sprites/boss/duke_veyran_mist_step.png",
-    "res://assets/sprites/boss/duke_veyran_rapier_thrusts.png",
-    "res://assets/sprites/boss/duke_veyran_stagger.png",
-    "res://assets/sprites/boss/duke_veyran_walk.png",
-    "res://assets/sprites/fx/veyran_crimson_arc.png",
-    "res://assets/sprites/fx/veyran_feast_heal.png",
-    "res://assets/sprites/fx/veyran_feast_line.png",
-    "res://assets/sprites/fx/veyran_heart.png",
-    "res://assets/sprites/fx/veyran_mist.png",
-    "res://assets/sprites/fx/veyran_mist_burst.png",
-    "res://assets/sprites/fx/veyran_thrust.png"
-   ]
-  },
   "boss_hael": {
    "bytes": 151966,
    "files": [
@@ -567,17 +546,13 @@
    ]
   },
   "fam_undead": {
-   "bytes": 66000,
+   "bytes": 54761,
    "files": [
     "res://assets/sprites/fx/grave_knell.png",
     "res://assets/sprites/monster/barrow_knight_attack.png",
     "res://assets/sprites/monster/barrow_knight_death.png",
     "res://assets/sprites/monster/barrow_knight_idle.png",
     "res://assets/sprites/monster/barrow_knight_move.png",
-    "res://assets/sprites/monster/blood_thrall_attack.png",
-    "res://assets/sprites/monster/blood_thrall_death.png",
-    "res://assets/sprites/monster/blood_thrall_idle.png",
-    "res://assets/sprites/monster/blood_thrall_move.png",
     "res://assets/sprites/monster/grave_regent_attack.png",
     "res://assets/sprites/monster/grave_regent_death.png",
     "res://assets/sprites/monster/grave_regent_idle.png",
@@ -694,7 +669,7 @@
    ]
   },
   "fx_skills": {
-   "bytes": 246581,
+   "bytes": 242471,
    "files": [
     "res://assets/sprites/fx/skill_abyss_lantern_cast.png",
     "res://assets/sprites/fx/skill_abyss_lantern_zone.png",
@@ -715,13 +690,8 @@
     "res://assets/sprites/fx/skill_black_cat_marker.png",
     "res://assets/sprites/fx/skill_blinking_eye_cast.png",
     "res://assets/sprites/fx/skill_blinking_eye_impact.png",
-    "res://assets/sprites/fx/skill_blood_mark_cast.png",
-    "res://assets/sprites/fx/skill_blood_mark_marker.png",
-    "res://assets/sprites/fx/skill_blood_mark_travel.png",
     "res://assets/sprites/fx/skill_bone_tithe_cast.png",
     "res://assets/sprites/fx/skill_bone_tithe_impact.png",
-    "res://assets/sprites/fx/skill_borrowed_blood_cast.png",
-    "res://assets/sprites/fx/skill_borrowed_blood_marker.png",
     "res://assets/sprites/fx/skill_borrowed_face_cast.png",
     "res://assets/sprites/fx/skill_borrowed_face_marker.png",
     "res://assets/sprites/fx/skill_borrowed_tide_cast.png",
@@ -847,8 +817,6 @@
     "res://assets/sprites/fx/skill_raise_court_impact.png",
     "res://assets/sprites/fx/skill_reaping_arc_cast.png",
     "res://assets/sprites/fx/skill_reaping_arc_impact.png",
-    "res://assets/sprites/fx/skill_red_thirst_cast.png",
-    "res://assets/sprites/fx/skill_red_thirst_overlay.png",
     "res://assets/sprites/fx/skill_return_light_cast.png",
     "res://assets/sprites/fx/skill_return_light_impact.png",
     "res://assets/sprites/fx/skill_return_light_overlay.png",
@@ -1126,7 +1094,7 @@
    ]
   },
   "sfx_bosses": {
-   "bytes": 2525504,
+   "bytes": 2370794,
    "files": [
     "res://assets/audio/sfx/curator_death.ogg",
     "res://assets/audio/sfx/curator_index.ogg",
@@ -1139,12 +1107,6 @@
     "res://assets/audio/sfx/dawnkeeper_noonfall.ogg",
     "res://assets/audio/sfx/dawnkeeper_roar.ogg",
     "res://assets/audio/sfx/dawnkeeper_second_sun.ogg",
-    "res://assets/audio/sfx/duke_veyran_crimson_arc.ogg",
-    "res://assets/audio/sfx/duke_veyran_death.ogg",
-    "res://assets/audio/sfx/duke_veyran_feast.ogg",
-    "res://assets/audio/sfx/duke_veyran_mist_step.ogg",
-    "res://assets/audio/sfx/duke_veyran_rapier_thrusts.ogg",
-    "res://assets/audio/sfx/duke_veyran_roar.ogg",
     "res://assets/audio/sfx/hael_death.ogg",
     "res://assets/audio/sfx/hael_echo_lance.ogg",
     "res://assets/audio/sfx/hael_masons_strike.ogg",

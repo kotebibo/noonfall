@@ -14,6 +14,7 @@ import { itemRef, registryKind } from "../city/items.ts";
 import type { Registry } from "../city/registry.ts";
 import { ChainTxError, isProgramError, type ChainAdapter } from "./adapter.ts";
 import { catalogue, type Catalogue } from "./catalogue.ts";
+import { bloodOf } from "./bloodline.ts";
 import {
   abandonDescentIx,
   beginDescentIx,
@@ -22,6 +23,9 @@ import {
   condemnCharacterIx,
   cureCursesIx,
   deleteEssenceIx,
+  openBloodlineIx,
+  setHeartIx,
+  writeBloodlineIx,
   nameHeirIx,
   postClearIx,
   recommitCharacterIx,
@@ -61,6 +65,7 @@ import {
   walletRecordAddress,
   type Decoded,
   type ProgramFeatures,
+  bloodlineAddress,
 } from "./layout.ts";
 import { buildDescentRecord, buildM3Items, type M3ItemPlan, type DelverResult } from "./records.ts";
 import { characterView, decodeCharacter, decodeWalletRecord, nameOf, sheetOf, stateName, type CharacterAccount } from "./sheet.ts";
@@ -314,6 +319,12 @@ export class CharacterService {
     const account = await this.mustAccount(asset);
     const { m3 } = await this.features();
     const view = characterView(account, this.cat, m3);
+    if ((await this.features()).bloodlines) {
+      // C5 M4: the view's blood, C9 M4's form plus rawTicks and beastBells.
+      const bl = await this.bloodline(asset);
+      const blood = this.#bloodOf(account, bl);
+      view.blood = blood || bl ? { ...(blood ?? {}), ...(bl ? { rawTicks: Number(bl.raw_ticks), beastBells: Number(bl.beast_bells) } : {}) } : null;
+    }
     if (!m3) return view;
     const links = await this.adapter.programAccounts(74, [
       { offset: 0, bytes: accountDiscriminator("Lineage") },
@@ -321,6 +332,81 @@ export class CharacterService {
     ]);
     if (links.length > 0) view.parent = new PublicKey(links[0].data.subarray(9, 41)).toBase58();
     return view;
+  }
+
+  // ------------------------------------------------------------ bloodlines (C20, T-163)
+
+  async #requireBloodlines(): Promise<void> {
+    if (!(await this.features()).bloodlines) throw new ChainRefusal(503, "this build of the program has no bloodlines (C20)");
+  }
+
+  /** The character's Bloodline account, or null before open_bloodline. */
+  async bloodline(asset: PublicKey): Promise<Decoded | null> {
+    if (!(await this.features()).bloodlines) return null;
+    const data = await this.adapter.getAccount(bloodlineAddress(this.programId, asset));
+    return data ? decodeAccount("Bloodline", data) : null;
+  }
+
+  /** True when the character was dealt by the deal v2 (C10 M4: hash_slot at or past DEAL_V2_SLOT on a dealV2 build). */
+  #dealtV2(account: CharacterAccount): boolean {
+    return !!this.#features?.dealV2 && BigInt(account.hash_slot) >= BigInt(process.env.NOONFALL_DEAL_V2_SLOT ?? 0);
+  }
+
+  #bloodOf(account: CharacterAccount, bl: Decoded | null, band?: number): Record<string, unknown> | undefined {
+    const race = this.cat.races.get(account.race)?.id ?? "";
+    return bloodOf(race, bl, { v2: this.#dealtV2(account), creationSeed: account.creation_seed }, band);
+  }
+
+  /** A descent's sheet with its blood (C9 M4): the whole mechanic, or at the pool's band for a pool attempt. */
+  async #withBlood(sheet: Sheet, account: CharacterAccount, band?: number): Promise<Sheet> {
+    if (!(await this.features()).bloodlines) return sheet;
+    const blood = this.#bloodOf(account, await this.bloodline(account.asset), band);
+    return blood ? { ...sheet, blood } : sheet;
+  }
+
+  /** `POST /api/characters/:asset/bloodline`: open_bloodline for the owner to sign; 409 when it exists. */
+  async openBloodlineTx(assetText: string, walletText: string): Promise<{ transaction: string }> {
+    await this.#requireBloodlines();
+    const asset = key(assetText, "the asset");
+    const wallet = key(walletText, "the wallet");
+    const account = await this.mustAccount(asset);
+    if (!account.owner.equals(wallet)) throw new ChainRefusal(403, "this wallet does not own that character");
+    if (account.state === STATE.descent) throw new ChainRefusal(409, "this character is in a descent");
+    if (account.state !== STATE.alive) throw new ChainRefusal(409, "only a living character opens a bloodline");
+    if (await this.bloodline(asset)) throw new ChainRefusal(409, "the bloodline is already open");
+    return { transaction: await this.#unsigned(wallet, openBloodlineIx(this.programId, wallet, asset)) };
+  }
+
+  /** `POST /api/characters/:asset/heart`: set_heart, after open_bloodline when the account is missing; a v2 Dragonkin only. */
+  async heartTransaction(assetText: string, walletText: string, set: unknown): Promise<{ transaction: string }> {
+    await this.#requireBloodlines();
+    const asset = key(assetText, "the asset");
+    const wallet = key(walletText, "the wallet");
+    const n = ["body", "mind", "spirit"].indexOf(String(set)) + 1;
+    if (n === 0) throw new ChainRefusal(400, "set is body, mind or spirit");
+    const account = await this.mustAccount(asset);
+    if (!account.owner.equals(wallet)) throw new ChainRefusal(403, "this wallet does not own that character");
+    if (this.cat.races.get(account.race)?.id !== "dragonkin" || !this.#dealtV2(account)) throw new ChainRefusal(400, "only a Dragonkin of the deal v2 has a heart set");
+    if (account.state === STATE.descent) throw new ChainRefusal(409, "this character is in a descent");
+    if (account.state !== STATE.alive) throw new ChainRefusal(409, "only a living character sets its heart");
+    const tx = new Transaction({ feePayer: wallet, recentBlockhash: await this.adapter.recentBlockhash() });
+    if (!(await this.bloodline(asset))) tx.add(openBloodlineIx(this.programId, wallet, asset));
+    tx.add(setHeartIx(this.programId, wallet, asset, n));
+    return { transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") };
+  }
+
+  /** The race halls' write_bloodline (C20, C15 M4), after the ledger's debit; idempotent by its key. */
+  writeBloodline(assetText: string, op: number, arg: number, operationKey: string): Promise<string> {
+    if (!Number.isInteger(op) || op < 1 || op > 4 || !Number.isInteger(arg) || arg < 0 || arg > 255) return Promise.reject(new ChainRefusal(400, "op is 1 to 4 and arg a u8"));
+    return this.#keyedTempleWrite(assetText, operationKey, JSON.stringify(["blood", assetText, op, arg]), async () => {
+      await this.#requireBloodlines();
+      const asset = key(assetText, "the asset");
+      try {
+        return await this.adapter.send([writeBloodlineIx(this.programId, this.adapter.authority, asset, op, arg)]);
+      } catch (err) {
+        throw refusalOf(err, "write_bloodline");
+      }
+    });
   }
 
   // ------------------------------------------------------------ transactions a wallet signs
@@ -374,11 +460,13 @@ export class CharacterService {
     if (!heir.equals(wallet) && process.env.HEIRS_ANY_WALLET !== "1") throw new ChainRefusal(403, "heir_wallet");
     if (account.state === STATE.descent) throw new ChainRefusal(409, "this character is in a descent");
     if (account.state !== STATE.alive) throw new ChainRefusal(409, "only a living character can name an heir");
+    await this.#requireM3();             // name_heir is an M3 instruction (C10 M3)
     return { transaction: await this.#unsigned(wallet, nameHeirIx(this.programId, wallet, asset, heir)) };
   }
 
+  /** 503 while the deployed build lacks the instruction, so the city shows "not yet available" (C14). */
   async #requireM3(): Promise<void> {
-    if (!(await this.features()).m3) throw new ChainRefusal(409, "this build of the program has no M3 instructions");
+    if (!(await this.features()).m3) throw new ChainRefusal(503, "this build of the program has no M3 instructions");
   }
 
   /** Serialise writes to a character so concurrent retries observe the preceding write. */
@@ -723,13 +811,15 @@ export class CharacterService {
       if (!m3Items || !activeRegistry()) return undefined;
       return loadoutOf(account.asset.toBase58(), lock.poolId !== undefined ? { pool: lock.rift } : {});
     }));
-    if (lock.practice) return before.map((account, slot) => sheetOf(account, this.cat, loadouts[slot]?.items));
+    if (lock.practice) return Promise.all(before.map((account, slot) => this.#withBlood(sheetOf(account, this.cat, loadouts[slot]?.items), account)));
+    let poolBand: number | undefined;
     const descentId = descentIdOf(lock.runId);
     const attempts: { pool: PublicKey; party: PublicKey; membership: PublicKey }[] = [];
     if (lock.poolId !== undefined) {
       const poolId = BigInt(lock.poolId);
       const { pool, party, poolAccount, partyEntry, membership: firstMember } = await this.#partyOf(poolId, before[0].owner);
       if (poolAccount.rift_id !== lock.rift) throw new ChainRefusal(409, `pool ${poolId} is for rift ${poolAccount.rift_id}, not ${lock.rift}`);
+      poolBand = Number(poolAccount.band);
       const membershipKeys = before.map((account) => memberAddress(this.programId, pool, account.owner));
       const otherMembers = before.length > 1 ? await this.adapter.getAccounts(membershipKeys.slice(1)) : [];
       for (const [slot, account] of before.entries()) {
@@ -772,7 +862,7 @@ export class CharacterService {
       });
     }
     const after = await read();
-    return after.map((account, slot) => {
+    return Promise.all(after.map((account, slot) => {
       if (account.state !== STATE.descent || account.descent_id !== descentId ||
           (!features.m3 && !new PublicKey(account.reserved).equals(attempts[slot]?.membership ?? PublicKey.default))) {
         throw new ChainRefusal(503, `slot ${slot} did not lock`);
@@ -783,8 +873,8 @@ export class CharacterService {
           if (row && row.state !== "carried") registry!.update(address, { state: "carried" }, "descent lock", lock.runId);
         }
       }
-      return sheetOf(account, this.cat, loadouts[slot]?.items);
-    });
+      return this.#withBlood(sheetOf(account, this.cat, loadouts[slot]?.items), account, poolBand);
+    }));
   }
 
   /**

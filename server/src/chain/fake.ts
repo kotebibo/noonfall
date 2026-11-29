@@ -19,7 +19,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { Keypair, PublicKey, SystemInstruction, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { ChainTxError, type ChainAdapter, type Memcmp, type ProgramAccount, type SendOptions, type SignatureInfo, type SignatureQuery } from "./adapter.ts";
 import { catalogue, type Catalogue } from "./catalogue.ts";
-import { creationSeed, dealCharacter, dealNumbers, loadTables, type Tables } from "./deal.ts";
+import { BEAST_STAGE_BELLS, BEAST_STAGES, BRANCH_STAGE, dealtBlood, MARK_STAGES, OP, PACT_LEVEL, RAW_MARK_TICKS, WORD_LEVELS } from "./bloodline.ts";
+import { creationSeed, dealCharacter, dealCharacterV2, dealNumbers, loadTables, type Tables } from "./deal.ts";
 import { decodeInstruction, HEIR_EVENTS, type InstructionDef } from "./instructions.ts";
 import {
   ABANDON_SECONDS,
@@ -46,6 +47,7 @@ import {
   TRAINING_BP_PER_LEVEL,
   assetAddress,
   bellAddress,
+  bloodlineAddress,
   characterAddress,
   configAddress,
   decodeAccount,
@@ -139,7 +141,7 @@ export class FakeChain implements ChainAdapter {
   slot = 1_000;
   clock: number;
   /** Every transaction processed, in order: its signature, the instruction names, its signers and every account it named. */
-  readonly history: { signature: string; instructions: string[]; signers: string[]; accounts?: string[]; slot?: number; events?: string[] }[] = [];
+  readonly history: { signature: string; instructions: string[]; signers: string[]; accounts?: string[]; slot?: number; events?: string[]; ts?: number }[] = [];
   #events: string[] = [];
   #remaining: PublicKey[] = [];
   /** When set, the next `send` or `sendRaw` throws this before touching anything (an outage). */
@@ -228,6 +230,11 @@ export class FakeChain implements ChainAdapter {
     }
     return out;
   }
+  async transactionEvents(signature: string): Promise<{ slot: number; blockTime: number | null; events: string[] } | null> {
+    const h = this.history.find((x) => x.signature === signature);
+    return h ? { slot: h.slot ?? 0, blockTime: h.ts ?? null, events: h.events ?? [] } : null;
+  }
+
 
   // ------------------------------------------------------------ what a wallet and a test do
 
@@ -310,8 +317,9 @@ export class FakeChain implements ChainAdapter {
     const slot = this.slot;
     this.slot += 1;
     const signature = randomBytes(64).toString("hex");
-    const accounts = [...new Set(tx.instructions.flatMap((ix) => ix.keys.map((k) => k.pubkey.toBase58())))];
-    this.history.push({ signature, instructions: names, signers: [...signers], accounts, slot, events: this.#events.slice() });
+    // The program ids too, as getSignaturesForAddress(program) lists every transaction that ran it.
+    const accounts = [...new Set(tx.instructions.flatMap((ix) => [...ix.keys.map((k) => k.pubkey.toBase58()), ix.programId.toBase58()]))];
+    this.history.push({ signature, instructions: names, signers: [...signers], accounts, slot, events: this.#events.slice(), ts: this.clock });
     return signature;
   }
 
@@ -381,8 +389,11 @@ export class FakeChain implements ChainAdapter {
     return !!a && a.owner.equals(this.programId);
   }
 
-  #put(address: PublicKey, name: AccountName, value: Decoded): void {
+  #put(address: PublicKey, name: AccountName, value: Decoded, grow = false): void {
     const a = this.#accounts.get(address.toBase58());
+    // P4: a new account of a versioned type is version 1; a rewrite keeps the length and version it had.
+    if (VERSIONED.has(name) && !a) value = { ...value, version: 1 };
+    else if (VERSIONED.has(name) && value.version === undefined) value = { ...value, version: Number(this.#decode(name, a!.data).version ?? 0) };
     let data = encodeAccount(name, value, this.features);
     if (name === "Character" && this.features.m3 && !a) data = Buffer.concat([data, Buffer.alloc(CHARACTER_V2_SIZE - data.length)]);
     if (name === "Character" && a?.data.length === CHARACTER_V2_SIZE) {
@@ -395,7 +406,7 @@ export class FakeChain implements ChainAdapter {
       if (value.carried !== undefined) data[581] = value.carried;
       if (value.carried_hash !== undefined) Buffer.from(value.carried_hash).copy(data, 582, 0, 16);
     }
-    if (name === "WalletRecord" && a && a.data.length < data.length) data = data.subarray(0, a.data.length);
+    if (VERSIONED.has(name) && a && a.data.length < data.length && !grow) data = data.subarray(0, a.data.length);
     if (a) {
       a.data = data;
       a.owner = this.programId;
@@ -407,6 +418,7 @@ export class FakeChain implements ChainAdapter {
   /** `init`: the account must not exist; the payer pays its rent. */
   #create(address: PublicKey, name: AccountName, value: Decoded, payer: PublicKey): void {
     if (this.#exists(address)) throw new Fault(`${name} ${address.toBase58()} already in use (system 0)`);
+    if (VERSIONED.has(name)) value = { ...value, version: 1 };   // P4: the instruction that creates it writes 1
     let data = encodeAccount(name, value, this.features);
     if (name === "Character" && this.features.m3) {
       data = Buffer.concat([data, Buffer.alloc(CHARACTER_V2_SIZE - data.length)]);
@@ -454,7 +466,8 @@ export class FakeChain implements ChainAdapter {
   /** The Character Creation deal, by the TypeScript port the program's test vectors check (deal.ts). */
   #deal(seed: Buffer): { race: number; stats: Buffer; attuned: number; warded: number; zone: number } {
     this.#tables ??= loadTables();
-    const numbers = dealNumbers(dealCharacter(seed, this.#tables), this.#tables);
+    // C10 M4: a dealV2 build deals v2 (P5); the reveal's DEAL_V2_SLOT gate is the program's, every fake reveal is past it.
+    const numbers = dealNumbers(this.features.dealV2 ? dealCharacterV2(seed, this.#tables) : dealCharacter(seed, this.#tables), this.#tables);
     const stats = Buffer.alloc(48);
     numbers.stats.forEach((points, i) => (stats[i] = points));
     return { race: numbers.race, stats, attuned: numbers.attuned, warded: numbers.warded, zone: numbers.zone };
@@ -494,7 +507,9 @@ export class FakeChain implements ChainAdapter {
     this.#authorityOf(k.authority);
     require_(args.max_class >= MIN_MAX_CLASS && args.max_class <= MAX_CLASS, "InvalidChoice");
     const config = this.#get("Config", configAddress(this.programId));
-    this.#put(configAddress(this.programId), "Config", { ...config, max_class: args.max_class });
+    // P4: on the version-bytes build set_max_class reallocs an older Config by one byte and writes 1.
+    if (this.features.versionBytes) this.#put(configAddress(this.programId), "Config", { ...config, max_class: args.max_class, version: 1 }, true);
+    else this.#put(configAddress(this.programId), "Config", { ...config, max_class: args.max_class });
   }
 
   h_roll_character(k: Keys): void {
@@ -531,6 +546,97 @@ export class FakeChain implements ChainAdapter {
       const parent = k.parent ? this.#get("Character", k.parent).asset : PublicKey.default;
       this.#emit("CharacterRolled", { asset, owner, index: record.characters - 1, commit_slot: BigInt(this.slot), parent });
     }
+  }
+
+  // ------------------------------------------------------------ bloodlines (C20)
+
+  /** The character a bloodline instruction names: alive and not in a descent (NotAlive, InDescent). */
+  #livingFor(k: Keys): Decoded {
+    const c = this.#get("Character", k.character);
+    this.#seeds(k.character, characterAddress(this.programId, c.asset), "character");
+    this.#seeds(k.bloodline, bloodlineAddress(this.programId, c.asset), "bloodline");
+    require_(c.state !== 3, "InDescent");
+    require_(c.state === 2, "NotAlive");
+    return c;
+  }
+
+  #raceId(c: Decoded): string {
+    return this.#cat.races.get(c.race)?.id ?? "";
+  }
+
+  h_open_bloodline(k: Keys): void {
+    const c = this.#get("Character", k.character);
+    require_((c.owner as PublicKey).equals(k.owner!), "NotOwner");
+    this.#livingFor(k);
+    const race = this.#raceId(c);
+    const v2 = !!this.features.dealV2;            // every fake reveal is past DEAL_V2_SLOT
+    const blood = race === "beastfolk" ? dealtBlood(c.creation_seed as Buffer, v2) : { clan: 0, called: false };
+    const bump = PublicKey.findProgramAddressSync([Buffer.from("bloodline"), (c.asset as PublicKey).toBuffer()], this.programId)[1];
+    this.#create(k.bloodline!, "Bloodline", {
+      version: 1, asset: c.asset, race: c.race, deal: v2 ? 2 : 1, clan: blood.clan, called: blood.called ? 1 : 0, marks: 0, branch: 0,
+      raw_ticks: 0, pact: 0, beast: 0, beast_bells: 0, heart: v2 && race === "dragonkin" ? 1 : 0, words: 0, words_learned: 0,
+      heart_silent_until: 0, skysteel_year: 0, bump, reserved: Buffer.alloc(65),
+    }, k.owner!);
+    this.#emit("BloodlineOpened", { asset: c.asset, race: c.race, deal: v2 ? 2 : 1, clan: blood.clan, called: blood.called });
+  }
+
+  h_set_heart(k: Keys, args: Decoded): void {
+    const c = this.#get("Character", k.character);
+    require_((c.owner as PublicKey).equals(k.owner!), "NotOwner");
+    require_(this.#raceId(c) === "dragonkin", "WrongRace");
+    this.#livingFor(k);
+    const b = this.#get("Bloodline", k.bloodline);
+    require_(Number(b.deal) === 2, "NoHeart");
+    require_(args.set >= 1 && args.set <= 3, "InvalidChoice");
+    this.#put(k.bloodline!, "Bloodline", { ...b, heart: args.set });
+    this.#emit("HeartSet", { asset: c.asset, set: args.set });
+  }
+
+  h_write_bloodline(k: Keys, args: Decoded): void {
+    this.#authorityOf(k.authority);
+    this.#seeds(k.config, configAddress(this.programId), "config");
+    const c = this.#livingFor(k);
+    const b = this.#get("Bloodline", k.bloodline);
+    const race = this.#raceId(c);
+    const op = Number(args.op);
+    const arg = Number(args.arg);
+    let value = 0;
+    if (op === OP.mark) {
+      require_(race === "barbarian", "WrongRace");
+      require_(b.marks < MARK_STAGES, "StageMax");
+      require_(b.raw_ticks === 0, "RawMark");
+      const stage = b.marks + 1;
+      require_(stage === BRANCH_STAGE ? arg >= 1 && arg <= 3 : arg === 0, "InvalidChoice");
+      Object.assign(b, { marks: stage, raw_ticks: RAW_MARK_TICKS[stage - 1], ...(stage === BRANCH_STAGE ? { branch: arg } : {}) });
+      value = stage;
+    } else if (op === OP.pact) {
+      require_(race === "beastfolk", "WrongRace");
+      require_(b.called === 1, "NotCalled");
+      require_(b.pact === 0, "PactTaken");
+      require_(c.level >= PACT_LEVEL, "LevelTooLow");
+      Object.assign(b, { pact: dealtBlood(c.creation_seed as Buffer, true).pact, beast: 1, beast_bells: c.bells_entered });
+      value = b.pact;
+    } else if (op === OP.feed) {
+      require_(race === "beastfolk", "WrongRace");
+      require_(b.pact > 0, "NoPact");
+      require_(b.beast < BEAST_STAGES, "StageMax");
+      require_(c.bells_entered >= b.beast_bells + BEAST_STAGE_BELLS, "TooSoonToGrow");
+      Object.assign(b, { beast: b.beast + 1, beast_bells: c.bells_entered });
+      value = b.beast;
+    } else if (op === OP.word) {
+      require_(race === "dragonkin", "WrongRace");
+      require_(arg >= 1 && arg <= 4, "InvalidChoice");
+      const known = Array.from({ length: b.words_learned }, (_, i) => ((b.words >> (2 * i)) & 3) + 1);
+      require_(!known.includes(arg), "WordKnown");
+      require_(b.words_learned < 4, "StageMax");
+      require_(c.level >= WORD_LEVELS[b.words_learned], "LevelTooLow");
+      Object.assign(b, { words: b.words | ((arg - 1) << (2 * b.words_learned)), words_learned: b.words_learned + 1 });
+      value = b.words_learned;
+    } else {
+      require_(false, "InvalidChoice");
+    }
+    this.#put(k.bloodline!, "Bloodline", b);
+    this.#emit("BloodlineWritten", { asset: c.asset, op, arg, value });
   }
 
   h_name_heir(k: Keys, args: Decoded): void {
@@ -1195,6 +1301,9 @@ export class FakeChain implements ChainAdapter {
 
 type Keys = Record<string, PublicKey | undefined>;
 type Handler = (this: FakeChain, keys: Keys, args: Decoded, signers: Set<string>) => void;
+
+/** P4: the account types that carry a version byte. */
+const VERSIONED: ReadonlySet<string> = new Set(["Config", "WalletRecord", "RiftPool", "PartyEntry", "Membership"]);
 
 const HANDLERS: Record<string, Handler> = Object.fromEntries(
   Object.getOwnPropertyNames(FakeChain.prototype)

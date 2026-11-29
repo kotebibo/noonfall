@@ -563,6 +563,12 @@
    "sound": "quake_rumble",
    "twin": "dust where it comes up, and '!'"
   },
+  "feast": {
+   "at": "monster",
+   "db": -4,
+   "sound": "duke_veyran_feast",
+   "twin": "a line from every Blood Thrall to the Duke and the heal on him (boss:duke_veyran:feast) and his bar climbing"
+  },
   "firedamp": {
    "at": "flat",
    "sound": "firedamp",
@@ -1621,6 +1627,11 @@
   "troll": {
    "pitch": 1.0,
    "set": "troll"
+  },
+  "veyran_heart": {
+   "family": true,
+   "pitch": 1.0,
+   "set": "ghoul"
   },
   "wailwing": {
    "pitch": 1.0,

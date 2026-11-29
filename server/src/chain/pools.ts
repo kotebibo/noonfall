@@ -118,6 +118,8 @@ export interface SettleResult {
 }
 
 export interface PoolServiceOptions {
+  /** T-174 (Rift Passes): refuse entries to a pool whose sim_version is no longer the server's. Default NOONFALL_POOL_SERIES=1. */
+  refuseMovedSim?: boolean;
   /** Where the room map and the seeds are kept. Default <data dir>/chain/pools.json. */
   stateFile?: string;
   /** Pool seeds are HMAC(secret, pool id) when set (NOONFALL_POOL_SECRET, hex); random otherwise. */
@@ -141,9 +143,11 @@ export class PoolService {
   #reserved = new Map<string, bigint>();
   #settling = new Set<string>();
   #timer?: ReturnType<typeof setInterval>;
+  #refuseMovedSim: boolean;
 
   constructor(characters: CharacterService, options: PoolServiceOptions = {}) {
     this.characters = characters;
+    this.#refuseMovedSim = options.refuseMovedSim ?? process.env.NOONFALL_POOL_SERIES === "1";
     this.#stateFile = options.stateFile ?? join(config.dataDir, "chain", "pools.json");
     const secret = options.secret ?? (process.env.NOONFALL_POOL_SECRET ? Buffer.from(process.env.NOONFALL_POOL_SECRET, "hex") : undefined);
     this.#secret = secret && secret.length > 0 ? secret : undefined;
@@ -286,6 +290,9 @@ export class PoolService {
     if (!pool) throw new ChainRefusal(404, "no such pool");
     const now = await this.#adapter.now();
     if (pool.closed || BigInt(now) >= pool.closes_ts) throw new ChainRefusal(409, "entries for this pool have closed");
+    if (this.#refuseMovedSim && (await this.characters.features()).treasury && Number(pool.sim_version) !== config.simVersion) {
+      throw new ChainRefusal(409, `this pool is judged by simulation ${pool.sim_version}, and the server now runs ${config.simVersion}: its entries have closed`);
+    }
     const view = await this.characters.checkCharacter(body.wallet, body.character, pool.band);
     const wallet = new PublicKey(view.owner);
     const asset = new PublicKey(view.asset);
