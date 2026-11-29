@@ -29,7 +29,9 @@ Soul-dark mantle). `style.CLASSES` lists the slice's three; `layers.CLASSES` add
 the caster.
 
 Alpha roles inside the layers (all look opaque): 255 plain, 254 hair key, 253 cloth key, 252 skin key;
-gear only: 250, 249, 248 are the same as "worn" (drawn under the head). The bake draws race back, body,
+gear only: 247 sleeve key (a cloth sleeve, painted Leather and Tan: the bake makes it the cloth key, or the
+skin key for a race with bare arms, the Barbarian), and 250, 249, 248, 246 are the same as "worn" (drawn
+under the head). The bake draws race back, body,
 worn gear, race front, head, held gear for the down and side rows and race back, held gear, body, worn
 gear, race front, head for the up row, swaps the Human skin key for the race's ramp
 (`style.RACE_SKIN`), and keeps the hair and cloth keys for the game's look shader
@@ -47,7 +49,7 @@ a colour of its own, so it reads at 1x in a fight and even filled in black
 | Human | the plain round head | warm skin, the look's hair |
 | Elf | one pixel taller; long ears swept up past the crown; hair to the shoulders | pale, cool skin (Iron, Ice, Rime); a Goblin leaf circlet |
 | Dwarf | two pixels shorter (the head sits lower); a broad head, braids hanging past the cheeks, a beard wider than the shoulders down to the belt | ruddy nose and cheeks (Ember) |
-| Barbarian | the tallest: a mohawk crest; a wolf pelt over both shoulders, wider than the arms, covering the back | tanned skin, a shaved scalp, a pale war-paint band across the eyes, the white pelt |
+| Barbarian | the tallest: a mohawk crest; a wolf pelt over both shoulders, wider than the arms, covering the back | tanned skin, a shaved scalp, bare arms, a pale war-paint band across the eyes, the white pelt |
 | Beastfolk | a wolf's head with tall ears; a bushy tail behind the left hip (back of the legs facing away) | grey fur on the head, the hands and the tail, a pale tail tip |
 | Dragonkin | horns; a long tail with a spade along the floor to the right (trailing behind, over the legs facing away) | violet scales, Flame eyes |
 
