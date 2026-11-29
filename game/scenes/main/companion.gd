@@ -27,6 +27,7 @@ const LOW_PCT := 35              # under this a companion backs off whatever is 
 const HEAL_PCT := 70             # the Mender mends an ally under this
 const HEAL_LEAD_PCT := 85        # or the player under this
 const KITE_PX := 56              # the Ranger and the Caster step back inside this
+const DANGER_PX := 200           # monsters farther than this are not read for telegraphs
 const STUCK_TICKS := 40
 const SLIDE_TICKS := 18
 const POSTS: Array[Array] = [[-30, 26], [30, 26], [-58, 40], [58, 40]]   # [turn from behind, px]
@@ -116,7 +117,20 @@ static func _track(sim: Sim, lead: Delver) -> void:
 ## and sprung traps. Pixel coordinates, Pilot's threat format.
 static func _dangers(sim: Sim, d: Delver) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for t: Dictionary in Pilot._threats(sim, d, 0, 0):
+	var all: Array[Dictionary] = []
+	for mk: Dictionary in sim.marks:
+		var r := int(mk["land"]) - sim.tick
+		all.append({"shape": Pilot.SH_CIRCLE, "x": int(mk["x"]) >> 16, "y": int(mk["y"]) >> 16, "r": int(mk["radius"]),
+				"q0": r, "q1": r, "cost": Pilot.HIT_HEAVY, "seen": true, "soft": false})
+	for m in sim.monsters:
+		# Only what is swinging near this delver (the whole floor's monsters would cost too much).
+		if not m.alive() or Geo.dist2_px(d.x, d.y, m.x, m.y) > DANGER_PX * DANGER_PX:
+			continue
+		if String(m.def.get("behaviour", "")) == "warden":
+			Pilot._warden_threats(sim, d, m, 0, 0, all)
+		elif m.state == Monster.ST_WINDUP or m.state == Monster.ST_ACTIVE:
+			Pilot._monster_threats(sim, d, m, 0, 0, all)
+	for t in all:
 		if bool(t.get("seen", false)) and not bool(t.get("soft", false)) and int(t["q0"]) <= LOOK_TICKS \
 				and int(t["shape"]) != Pilot.SH_HOWL and int(t["shape"]) != Pilot.SH_RAY:
 			out.append(t)
@@ -283,11 +297,11 @@ static func _back_off(sim: Sim, d: Delver, lead: Delver, dangers: Array[Dictiona
 		var y := d.y + Geo.sin_u(dir) * 20
 		if not _walkable(sim, d, x, y) or _danger_at(sim, dangers, x, y):
 			continue
-		var apart := 0x7FFFFFFF
+		var apart2 := 0x7FFFFFFF
 		for m in sim.monsters:
 			if _awake_foe(m):
-				apart = mini(apart, _dist(x, y, m.x, m.y))
-		var score := mini(apart, 90) * 4 - (_dist(x, y, haven.x, haven.y) if haven != d else 0)
+				apart2 = mini(apart2, Geo.dist2_px(x, y, m.x, m.y))
+		var score := Fx.isqrt(mini(apart2, 90 * 90)) * 4 - (_dist(x, y, haven.x, haven.y) if haven != d else 0)
 		if score > best_score:
 			best_score = score
 			best = dir
@@ -309,16 +323,17 @@ static func _focus(sim: Sim, d: Delver, lead: Delver, mem: Dictionary) -> Monste
 	for m in sim.monsters:
 		if not m.alive() or m.hidden or m.burrowed or m.state == Monster.ST_COLLAPSED:
 			continue
-		var to_lead := _dist(m.x, m.y, lead.x, lead.y)
-		var to_me := _dist(m.x, m.y, d.x, d.y)
-		var aimed := lead_busy and to_lead <= lead_reach and Geo.angle_diff(lead.aim, Geo.heading(lead.x, lead.y, m.x, m.y)) <= 24
-		var awake := _awake_foe(m)
-		if not awake and not aimed:
+		# Squared distances first: most of the floor's monsters are far and cost nothing more.
+		var lead2 := Geo.dist2_px(m.x, m.y, lead.x, lead.y)
+		var me2 := Geo.dist2_px(m.x, m.y, d.x, d.y)
+		if me2 > 220 * 220:
 			continue
-		if to_lead > ENGAGE_PX and not (to_me <= SELF_PX and m.target == d.slot):
+		var aimed := lead_busy and lead2 <= lead_reach * lead_reach and Geo.angle_diff(lead.aim, Geo.heading(lead.x, lead.y, m.x, m.y)) <= 24
+		if not aimed and not _awake_foe(m):
 			continue
-		if to_me > 220:
+		if lead2 > ENGAGE_PX * ENGAGE_PX and not (me2 <= SELF_PX * SELF_PX and m.target == d.slot):
 			continue
+		var to_me := Fx.isqrt(me2)
 		var score := to_me
 		if aimed:
 			score -= 90
@@ -533,11 +548,14 @@ static func _release(d: Delver, rec: PackedByteArray, sprint: bool) -> PackedByt
 static func _ring(sim: Sim) -> Array:
 	if sim.rift_now != 0 or sim.next_seeds.is_empty() or not sim.layout.has("portal"):
 		return []
-	var f := Content.floor_by_number(sim.floor)
-	if int(f.get("portal_open", 0)) != 1:
+	if int(_lead.get("ring_floor", -1)) != sim.floor:
+		var f := Content.floor_by_number(sim.floor)
+		_lead["ring_floor"] = sim.floor
+		_lead["ring_r"] = int((f.get("portal_ring", {}) as Dictionary).get("radius", 48)) if int(f.get("portal_open", 0)) == 1 else 0
+	if int(_lead["ring_r"]) <= 0:
 		return []
 	var portal: Dictionary = sim.layout["portal"]
-	return [int(portal["x"]) << 16, int(portal["y"]) << 16, int((f.get("portal_ring", {}) as Dictionary).get("radius", 48))]
+	return [int(portal["x"]) << 16, int(portal["y"]) << 16, int(_lead["ring_r"])]
 
 
 static func _nearest_foe(sim: Sim, d: Delver) -> Monster:

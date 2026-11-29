@@ -34,12 +34,13 @@ func _main() -> void:
 		var t := {"bot_deaths": 0, "lead_deaths": 0, "kills": 0, "bot_kills": 0, "dist": 0, "samples": 0, "far": 0, "wipes": 0}
 		for s in seeds:
 			var r := _run(mode, s + 1, ticks, leader)
-			print("%s seed %d: bot deaths %d (ticks %s), player died %s, kills %d (bots %d), mean distance %d px, far %d%%" % [
+			print("%s seed %d: bot deaths %d (ticks %s), player died at %s, kills %d (bots %d), mean distance %d px, far %d%%, bots %d us/tick, sim %d us/tick" % [
 					mode, s + 1, r["bot_deaths"], str(r["death_ticks"]), str(r["lead_dead"]), r["kills"], r["bot_kills"],
-					r["dist"] / maxi(1, r["samples"]), r["far"] * 100 / maxi(1, r["samples"])])
+					r["dist"] / maxi(1, r["samples"]), r["far"] * 100 / maxi(1, r["samples"]),
+					r["bots_us"] / maxi(1, r["ticks"]), r["sim_us"] / maxi(1, r["ticks"])])
 			for k: String in ["bot_deaths", "kills", "bot_kills", "dist", "samples", "far"]:
 				t[k] = int(t[k]) + int(r[k])
-			t["lead_deaths"] = int(t["lead_deaths"]) + (1 if r["lead_dead"] else 0)
+			t["lead_deaths"] = int(t["lead_deaths"]) + (0 if r["lead_dead"] is bool else 1)
 		totals[mode] = t
 		var mins := float(seeds * ticks) / 1800.0
 		print("%s TOTAL over %d runs of %d ticks: bot deaths %d (%.2f per 5 min), player deaths %d, kills %d (bots %d), mean distance %d px, far %d%%" % [
@@ -69,26 +70,35 @@ func _run(mode: String, n: int, ticks: int, leader: String) -> Dictionary:
 		party.append({"slot": i, "sheet": Content.baseline(CLASSES[i] + "_b1")})
 	var sim := Sim.create(_bell_config(seed, party))
 	_rooms_seen.clear()
-	var out := {"bot_deaths": 0, "death_ticks": [], "lead_dead": false, "kills": 0, "bot_kills": 0, "dist": 0, "samples": 0, "far": 0}
+	var out := {"bot_deaths": 0, "death_ticks": [], "lead_dead": false, "kills": 0, "bot_kills": 0, "dist": 0, "samples": 0, "far": 0,
+			"bots_us": 0, "sim_us": 0, "ticks": 0}
 	for t in ticks:
 		if sim.is_over():
 			break
 		var row := PackedByteArray()
+		var t0 := Time.get_ticks_usec()
+		var bots_us := 0
 		for d in sim.delvers:
 			if d.slot == 0:
 				row.append_array(Pilot.record(sim, 0) if leader == "pilot" else _explorer(sim))
+				t0 = Time.get_ticks_usec()
 			elif mode == "companion":
 				row.append_array(Companion.decide(sim, d.slot, 0))
 			else:
 				row.append_array(Pilot.record(sim, d.slot))
+		bots_us = Time.get_ticks_usec() - t0
+		var t1 := Time.get_ticks_usec()
 		sim.step(row)
+		out["sim_us"] = int(out["sim_us"]) + Time.get_ticks_usec() - t1
+		out["bots_us"] = int(out["bots_us"]) + bots_us
+		out["ticks"] = int(out["ticks"]) + 1
 		for e: Dictionary in sim.events:
 			if String(e.get("type", "")) != "death":
 				continue
 			var target := int(e.get("target", -1))
 			if target >= 0 and target < Sim.FIRST_ENTITY_ID:
 				if target == 0:
-					out["lead_dead"] = true
+					out["lead_dead"] = sim.tick
 				else:
 					out["bot_deaths"] = int(out["bot_deaths"]) + 1
 					(out["death_ticks"] as Array).append(sim.tick)
