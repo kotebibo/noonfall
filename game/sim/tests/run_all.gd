@@ -19,7 +19,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "86c789a68679dcba5f7c14faaeeaee0639fe334dd7e636889dc60403959c0121"
+const GOLDEN_HASH := "6932bddcdb654af603f06ef9b37e40de777b306c2042bf62fc6ef008954089d7"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -50,7 +50,7 @@ func _init() -> void:
 		"hoarfang_loot", "hoarfang_never_dodging", "no_slice_ids", "heavy_attacks", "critical_hits", "hit_stun", "fixed_roll",
 		"stamina_hundredths", "sprint", "fifth_hit_floor", "deal_invariants", "deal_vectors", "margin_hits", "mender", "taunt", "sheet_bar", "status_table", "bell_config", "bell_streams", "noonfall", "bell_stamps", "nfl_v2",
 		"bell_resim", "bell_seeds", "floor_whole", "floor_starts", "floor_packs", "affinities", "undead_core", "burrow_gnome",
-		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft", "shaft_seam", "roll_buffer", "handovers", "veyran", "vampire",
+		"slime", "floor_one_first_kills", "roaming_packs", "respawn", "skill_ids", "stonecloak", "slime_essence", "caster", "five_classes_play", "traps", "curses", "field_frame", "floor_traps", "open_rift", "open_rift_endings", "noonshards", "carry_weight", "contribution_and_idle", "caves_haul", "hunger", "light", "flare", "consumables", "dark_rule", "descent", "floor_two", "two_floor_resim", "floor_two_roster", "floor_two_packs", "floor_two_roster_two", "floor_two_essences", "client_views", "audit", "gear", "gear_change", "margin_gear", "relic_picks", "relic_audit", "relic_rimeseal", "relic_bulwark", "relic_gravecheat", "relic_gambler", "relic_lodestone", "relic_moth_glass", "relic_vambrace", "relic_quickening", "chests", "barrow_chests", "mimic", "wear", "remains", "phials", "reactions", "summon_targets", "mimic_essence", "hidden_hold", "lord_frame", "keyed_opening", "rift_sheet", "stele", "forsworn", "keep_monsters", "halrec", "grusk", "chief_resim", "barrow_beasts", "iron_barrow", "verdigris_shaft", "shaft_seam", "roll_buffer", "handovers", "veyran", "vampire", "rift_threat_slots",
 		"dodge_and_stamina",
 		"pilot_decide", "pilot_run_harness", "pilot_rimehollow",
 		"golden_run", "no_forbidden_calls",
@@ -7049,6 +7049,22 @@ func _test_vampire() -> void:
 	# Borrowed Blood: only on a Blood-Marked variant or Named with a borrowed skill.
 	var bb := bm._active_of(h, "skill_theft")
 	_check(not bm._cast(h, bb, 0, 0), "refused on a monster with no borrowed skill")
+
+
+## A rift entered after a death: its monsters are sized for the living, and their threat tables
+## still hold every slot, so the last slot's hits land (the client's report of 2026-11-28).
+func _test_rift_threat_slots() -> void:
+	var sim := Sim.create(_bell_config([_bare("vanguard_b1"), _bare("striker_b1"), _bare("ranger_b1")], 7000))
+	sim.step(SimInput.neutral_row(3))
+	sim.delvers[1].hp = 0
+	sim.delvers[1].state = Delver.ST_DEAD
+	_channel(sim)
+	_check(sim.rift_now > 0, "two of three go into the rift")
+	var w: Monster = sim.monsters.filter(func(m: Monster) -> bool: return m.role == "warden")[0]
+	_eq([w.threat.size(), w.max_hp], [3, Combat.scaled_hp(int(w.def["hp"]), "warden", 2)], "the warden is sized for two and keeps a threat entry for every slot")
+	var last := sim.delvers[2]
+	var dealt := sim._hit_monster(last, w, 100)
+	_check(dealt > 0 and w.threat[2] > 0, "the last slot's hit counts in the threat table")
 
 
 func _test_taunt() -> void:
