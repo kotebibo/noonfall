@@ -49,6 +49,8 @@ export interface CharacterAccount {
   tithe_year?: number;
   tithe_flags?: number;
   tithe_deferrals?: number;
+  carried?: number;
+  carried_hash?: Buffer;
 }
 
 export interface WalletRecordAccount {
@@ -68,6 +70,8 @@ export function decodeCharacter(data: Buffer): CharacterAccount {
     account.tithe_year = data.readUInt16LE(577);
     account.tithe_flags = data[579];
     account.tithe_deferrals = data[580];
+    account.carried = data[581];
+    account.carried_hash = Buffer.from(data.subarray(582, 598));
   }
   return account;
 }
@@ -109,7 +113,7 @@ function need<T>(value: T | undefined, what: string): T {
  * stats above 0 only, first kills by ascending monster number, filled essence slots in slot order,
  * and the class's bound kit as the items.
  */
-export function sheetOf(account: CharacterAccount, cat: Catalogue = catalogue()): Sheet {
+export function sheetOf(account: CharacterAccount, cat: Catalogue = catalogue(), items?: import("../city/audit.ts").SheetItem[]): Sheet {
   if (account.class === 0) throw new Error("a sheet needs a chosen class");
   const race = need(cat.races.get(account.race), `race ${account.race}`);
   const cls = need(cat.classes.get(account.class), `class ${account.class}`);
@@ -137,7 +141,7 @@ export function sheetOf(account: CharacterAccount, cat: Catalogue = catalogue())
     zone: need(ZONES[account.zone], `zone ${account.zone}`),
     firstKills: firstKillNumbers(account.first_kills).map((n) => need(cat.monsters.get(n), `monster ${n}`).id),
     essences,
-    items: cls.start.map((item) => ({ id: item.id, count: item.count })),
+    items: items ?? cls.start.map((item) => ({ id: item.id, count: item.count })),
   };
 }
 

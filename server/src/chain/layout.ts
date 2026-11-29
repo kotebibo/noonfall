@@ -372,6 +372,7 @@ export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
   if (features.m3) {
     types.Lineage = LINEAGE_FIELDS;
     if (features.coreAsset) {
+      types.Listing = LISTING_FIELDS;
       types.ItemRef = [
         { name: "kind", type: "u8" }, { name: "number", type: "u16" },
         { name: "pattern", type: "u8" }, { name: "tier", type: "u8" },
@@ -386,6 +387,17 @@ export function typesFor(features: ProgramFeatures): Record<string, Field[]> {
   return types;
 }
 
+export const LISTING_FIELDS: Field[] = [
+  { name: "version", type: "u8" },
+  { name: "asset", type: "pubkey" },
+  { name: "seller", type: "pubkey" },
+  { name: "character", type: "pubkey" },
+  { name: "price", type: "u64" },
+  { name: "listing_id", type: "u64" },
+  { name: "listed_ts", type: "i64" },
+  { name: "bump", type: "u8" },
+];
+
 export const LINEAGE_FIELDS: Field[] = [
   { name: "version", type: "u8" },
   { name: "parent", type: "pubkey" },
@@ -397,7 +409,7 @@ export const LINEAGE_FIELDS: Field[] = [
 export const TYPES: Record<string, Field[]> = typesFor(IDL_FEATURES);
 
 /** The accounts the server decodes, by IDL name. */
-export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership", "Bell", "Lineage"] as const;
+export const ACCOUNTS = ["Config", "Character", "WalletRecord", "RiftPool", "PartyEntry", "Membership", "Bell", "Lineage", "Listing"] as const;
 export type AccountName = (typeof ACCOUNTS)[number];
 
 /** A decoded struct: field name to value (see BorshType for the value types). */
@@ -576,7 +588,7 @@ export function decodeFields(fields: Field[], data: Buffer, at = 0, types: Recor
  */
 export function decodeAccount(name: AccountName, data: Buffer): Decoded {
   if (!data.subarray(0, 8).equals(accountDiscriminator(name))) throw new Error(`not a ${name} account`);
-  return readStruct(new Reader(data, 8), name === "Lineage" ? LINEAGE_FIELDS : ALL_TYPES[name], ALL_TYPES, true);
+  return readStruct(new Reader(data, 8), name === "Lineage" ? LINEAGE_FIELDS : name === "Listing" ? LISTING_FIELDS : ALL_TYPES[name], ALL_TYPES, true);
 }
 
 /** Encodes an account with its discriminator, as the given build lays it out (the fake chain writes accounts this way). */
@@ -665,6 +677,10 @@ export function purseAddress(programId: PublicKey, wallet: PublicKey): PublicKey
 }
 
 /** The Noonfall items collection (CR-009). */
+export function listingAddress(programId: PublicKey, asset: PublicKey): PublicKey {
+  return pda(programId, [Buffer.from("listing"), asset.toBuffer()]);
+}
+
 export function itemsCollectionAddress(programId: PublicKey): PublicKey {
   return pda(programId, [Buffer.from(ITEMS_SEED)]);
 }
