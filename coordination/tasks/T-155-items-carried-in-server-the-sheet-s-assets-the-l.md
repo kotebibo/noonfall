@@ -23,3 +23,5 @@ Shared goal (with T-154, from T-096): carried items frozen at begin_descent and 
 - Builds against C6 M3 (contract) with server/src/chain/fake.ts, the in-memory program that net extends from the contract while chain writes the Rust, kept in step by docs/vectors/chain/carried.json once chain commits it (parallel work amendment, P2); joins with T-154 (chain, program) when both land (lead's integration check, T-184).
 - Server to sim: builds against C11 M3 with recorded logs and result fixtures in docs/vectors/ (a hand-written result in server/test/ for a carried-out relic); joins at the same check.
 - Split from T-096 on 2026-11-29; the other half is T-154 (chain, program). Re-split for parallel work (2026-11-29): chain is the on-chain program only, net all of server/ (coordination/lanes.json; docs/CONTRACTS.md, parallel work amendment).
+
+- Step A ambiguity: the Core summary stores only owner and frozen state, so the fake persists item kind and tier as separate fake-account metadata for pool checks. The contract specifies a zero hash after settlement but does not state whether an empty begin hashes an empty list; this implementation leaves it zero.
