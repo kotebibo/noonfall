@@ -10,6 +10,7 @@ import {
   IDL_FEATURES,
   assetAddress,
   bellAddress,
+  bloodlineAddress,
   characterAddress,
   itemAddress,
   itemsCollectionAddress,
@@ -81,6 +82,10 @@ export const HEIR_EVENTS: Record<string, Field[]> = {
     { name: "cause", type: "u16" }, { name: "level", type: "u8" },
   ],
   HeirNamed: [{ name: "asset", type: "pubkey" }, { name: "heir", type: "pubkey" }],
+  // C20 (C6 M4)
+  BloodlineOpened: [{ name: "asset", type: "pubkey" }, { name: "race", type: "u8" }, { name: "deal", type: "u8" }, { name: "clan", type: "u8" }, { name: "called", type: "bool" }],
+  HeartSet: [{ name: "asset", type: "pubkey" }, { name: "set", type: "u8" }],
+  BloodlineWritten: [{ name: "asset", type: "pubkey" }, { name: "op", type: "u8" }, { name: "arg", type: "u8" }, { name: "value", type: "u8" }],
   CharacterRolled: [
     { name: "asset", type: "pubkey" },
     { name: "owner", type: "pubkey" },
@@ -244,6 +249,14 @@ export function instructionsFor(f: ProgramFeatures): Record<string, InstructionD
       },
       { name: "release_item", accounts: [acc("authority", false, true), acc("config"), acc("asset", true), acc("to"), acc("items", true), acc("core_program")], args: [] },
       { name: "burn_item", accounts: [acc("authority", false, true), acc("owner", false, true, true), acc("config"), acc("asset", true), acc("purse", true), acc("items", true), acc("core_program")], args: [{ name: "why", type: "u8" }] },
+    );
+  }
+  if (f.bloodlines) {
+    // C20: the owner opens and sets the heart (free); the authority writes a paid step after the ledger's debit.
+    defs.push(
+      { name: "open_bloodline", accounts: [acc("owner", true, true), acc("character"), acc("bloodline", true), acc("system_program")], args: [] },
+      { name: "set_heart", accounts: [acc("owner", false, true), acc("character"), acc("bloodline", true)], args: [{ name: "set", type: "u8" }] },
+      { name: "write_bloodline", accounts: [acc("authority", false, true), acc("config"), acc("character"), acc("bloodline", true)], args: [{ name: "op", type: "u8" }, { name: "arg", type: "u8" }] },
     );
   }
   if (f.classGate) {
@@ -478,6 +491,30 @@ export function createItemCollectionIx(programId: PublicKey, authority: PublicKe
   return buildInstruction(programId, instructionsFor(ALL_FEATURES).create_item_collection, {
     authority, config: configAddress(programId), items: itemsCollectionAddress(programId), core_program: core, system_program: system,
   });
+}
+
+/** C20's builds: a bloodlines build with M3 (the character's v2 layout). */
+const BLOOD = { ...ALL_FEATURES, m3: true, bloodlines: true } as ProgramFeatures;
+
+/** `open_bloodline` (C20): the owner opens the character's Bloodline and pays its rent. */
+export function openBloodlineIx(programId: PublicKey, owner: PublicKey, asset: PublicKey): TransactionInstruction {
+  return buildInstruction(programId, instructionsFor(BLOOD).open_bloodline, {
+    owner, character: characterAddress(programId, asset), bloodline: bloodlineAddress(programId, asset), system_program: system,
+  }, {}, BLOOD);
+}
+
+/** `set_heart(set)` (C20): a Dragonkin's heart set, 1 Body, 2 Mind, 3 Spirit, signed by the owner. */
+export function setHeartIx(programId: PublicKey, owner: PublicKey, asset: PublicKey, set: number): TransactionInstruction {
+  return buildInstruction(programId, instructionsFor(BLOOD).set_heart, {
+    owner, character: characterAddress(programId, asset), bloodline: bloodlineAddress(programId, asset),
+  }, { set }, BLOOD);
+}
+
+/** `write_bloodline(op, arg)` (C20): a paid race-hall step, by the authority. */
+export function writeBloodlineIx(programId: PublicKey, authority: PublicKey, asset: PublicKey, op: number, arg: number): TransactionInstruction {
+  return buildInstruction(programId, instructionsFor(BLOOD).write_bloodline, {
+    authority, config: configAddress(programId), character: characterAddress(programId, asset), bloodline: bloodlineAddress(programId, asset),
+  }, { op, arg }, BLOOD);
 }
 
 /** `commit_bell` (C6 M2, T-067): the Bell's commitment SHA-256(bell seed), before `bellId × 1,800`. */
