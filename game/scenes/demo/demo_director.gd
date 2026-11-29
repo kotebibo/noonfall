@@ -203,6 +203,11 @@ func _one(name: String) -> void:
 		"rift": await _rift()
 		"hoarfang": await _hoarfang()
 		"floor2": await _floor2()
+		"wait":
+			# main.gd's own command line sets the scene (a preview of its own): the director only
+			# mutes the music, drops real input and lets it play.
+			mark("live")
+			await wait(float(_arg("--live", "30")))
 		_:
 			push_warning("demo: no take named %s" % name)
 
