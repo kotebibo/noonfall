@@ -263,6 +263,8 @@ EVENTS = {
     "health_rewind": {"sound": "health_rewind", "at": "monster", "db": -4,
                       "twin": "the rewind spiral (event:health_rewind) and its health bar climbing back"},
     "rimeblood": {"sound": "rimeblood", "at": "monster", "db": -8, "twin": "frost motes drawn into Grusk (event:rimeblood) and his bar climbing"},
+    "feast": {"sound": "duke_veyran_feast", "at": "monster", "db": -4,
+              "twin": "a line from every Blood Thrall to the Duke and the heal on him (boss:duke_veyran:feast) and his bar climbing"},
     "smother": {"sound": "smother_hiss", "at": "xy", "db": -2, "twin": "steam at the brazier (event:smother) as it goes out",
                 "code": "at the brazier its 'brazier' names (Sim.braziers)"},
     "monster_sealed": {"sound": "monster_sealed", "at": "monster", "db": -4,
