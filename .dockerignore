@@ -1,0 +1,15 @@
+# Local docker builds: only what the Dockerfile copies (deploy/fly.py archives the same set).
+.git
+**/node_modules
+build
+game/.godot
+target/*
+!target/idl
+coordination
+docs
+programs
+server/test
+tools/art/*
+!tools/art/web_packs.py
+tools/audio
+*.log

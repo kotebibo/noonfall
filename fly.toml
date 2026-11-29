@@ -6,9 +6,14 @@ primary_region = "fra"
 [env]
   PORT = "8787"
   DATA_DIR = "/data"
-  RPC_URL = "https://api.devnet.solana.com"
-  # One persistent headless verifier per core (T-061); each is a Godot process of about 150 MB.
-  VERIFY_WORKERS = "2"
+  # The chain (server/src/chain/env.ts reads NOONFALL_*): devnet only. NOONFALL_PROGRAM_ID and the
+  # build flags of the deployed program (NOONFALL_CORE_ASSET, NOONFALL_M3) are set at deploy, see
+  # deploy/README.md; the authority keypair and the seed secrets are Fly secrets.
+  NOONFALL_RPC_URL = "https://api.devnet.solana.com"
+  # One persistent headless verifier per core (T-061). A full five-player Bell is about 68
+  # core-minutes every 30 minutes, so 4 workers on 4 dedicated cores; each is a Godot process of
+  # about 150 MB.
+  VERIFY_WORKERS = "4"
 
 [[mounts]]
   source = "noonfall_data"
@@ -30,5 +35,6 @@ primary_region = "fra"
     path = "/api/health"
 
 [[vm]]
-  size = "shared-cpu-2x"
-  memory = "1gb"
+  # T-061's sizing: at least 3 dedicated cores for the verifier; performance-cpu-4x starts at 8 GB.
+  size = "performance-cpu-4x"
+  memory = "8gb"

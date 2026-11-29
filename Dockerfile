@@ -41,6 +41,8 @@ COPY --from=build /app/game game
 COPY --from=build /app/build/web build/web
 COPY server/package.json server/
 COPY server/src server/src
+# The committed IDL: the program id when NOONFALL_PROGRAM_ID is not set (server/src/chain/env.ts).
+COPY target/idl target/idl
 COPY deploy/start.sh /usr/local/bin/noonfall-start
 EXPOSE 8787
 ENTRYPOINT ["sh", "/usr/local/bin/noonfall-start"]
