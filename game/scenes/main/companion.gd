@@ -21,6 +21,7 @@ const FAR_PX := 150              # beyond this it drops a fight and catches up
 const SPRINT_PX := 210           # beyond this it sprints
 const ENGAGE_PX := 150           # it fights monsters this near the player...
 const SELF_PX := 72              # ...or awake ones this near itself
+const THREAT_PX := 240           # ...or ones this near the player that are fighting it or this bot
 const LOOK_TICKS := 18           # shapes landing this soon are stepped out of
 const ROLL_AT := 6               # roll once a hit this close cannot be walked out of
 const LOW_PCT := 35              # under this a companion backs off whatever is on it
@@ -331,7 +332,10 @@ static func _focus(sim: Sim, d: Delver, lead: Delver, mem: Dictionary) -> Monste
 		var aimed := lead_busy and lead2 <= lead_reach * lead_reach and Geo.angle_diff(lead.aim, Geo.heading(lead.x, lead.y, m.x, m.y)) <= 24
 		if not aimed and not _awake_foe(m):
 			continue
-		if lead2 > ENGAGE_PX * ENGAGE_PX and not (me2 <= SELF_PX * SELF_PX and m.target == d.slot):
+		# Farther out, only what is shooting at the player or at this bot (a Slinger holds off).
+		var on_us := m.target == lead.slot or m.target == d.slot
+		if lead2 > ENGAGE_PX * ENGAGE_PX and not (me2 <= SELF_PX * SELF_PX and m.target == d.slot) \
+				and not (lead2 <= THREAT_PX * THREAT_PX and on_us):
 			continue
 		var to_me := Fx.isqrt(me2)
 		var score := to_me
@@ -443,6 +447,10 @@ static func _follow(sim: Sim, d: Delver, lead: Delver, dangers: Array[Dictionary
 			return SimInput.pack(0, Geo.heading(d.x, d.y, int(ring[0]), int(ring[1])), 0, 0)
 		return _go(sim, d, int(ring[0]), int(ring[1]), -6100, dangers, false, mem)
 	var behind := (int(_lead.get("h", lead.aim)) + 128 + int(post[0])) & 255
+	if d.class_id == "vanguard":
+		# The shield walks a step ahead of the player, to meet what comes first.
+		post = [0, 30]
+		behind = int(_lead.get("h", lead.aim)) & 255
 	var gx := lead.x
 	var gy := lead.y
 	for px: int in [int(post[1]), int(post[1]) / 2]:

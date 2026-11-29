@@ -98,10 +98,10 @@ func _run(mode: String, n: int, ticks: int, leader: String) -> Dictionary:
 			var target := int(e.get("target", -1))
 			if target >= 0 and target < Sim.FIRST_ENTITY_ID:
 				if target == 0:
-					out["lead_dead"] = sim.tick
+					out["lead_dead"] = "%d (%s)" % [sim.tick, String(e.get("cause", ""))]
 				else:
 					out["bot_deaths"] = int(out["bot_deaths"]) + 1
-					(out["death_ticks"] as Array).append(sim.tick)
+					(out["death_ticks"] as Array).append("%d %s" % [sim.tick, String(e.get("cause", ""))])
 			else:
 				out["kills"] = int(out["kills"]) + 1
 				if int(e.get("by", -1)) > 0:
@@ -127,7 +127,7 @@ func _explorer(sim: Sim) -> PackedByteArray:
 		return SimInput.neutral()
 	for m in sim.monsters:
 		if m.alive() and not m.hidden and m.state != Monster.ST_IDLE and m.state != Monster.ST_RETURN \
-				and Geo.dist2_px(d.x, d.y, m.x, m.y) < 110 * 110:
+				and Geo.dist2_px(d.x, d.y, m.x, m.y) < (200 * 200 if m.target == 0 else 110 * 110):
 			return Pilot.record(sim, 0)
 	var rooms: Array = sim.layout.get("rooms", [])
 	var best := -1
