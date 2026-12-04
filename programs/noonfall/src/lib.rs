@@ -26,8 +26,8 @@ declare_id!("7em2fD2i3AXCf7Ed3tPe4iKnNi8HvFgfKL6T4ZgyjJ46");
 pub mod noonfall {
     use super::*;
 
-    /// One-time setup: records the server key that may open pools and post results, and the
-    /// treasury that receives the rake.
+    /// One-time setup by the programme's upgrade authority: records the server key that may open
+    /// pools and post results, and the treasury that receives the rake.
     pub fn initialize(ctx: Context<Initialize>, authority: Pubkey, treasury: Pubkey) -> Result<()> {
         instructions::initialize::handle_initialize(ctx, authority, treasury)
     }

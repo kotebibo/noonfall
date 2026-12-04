@@ -727,8 +727,8 @@
     {
       "name": "initialize",
       "docs": [
-        "One-time setup: records the server key that may open pools and post results, and the",
-        "treasury that receives the rake."
+        "One-time setup by the programme's upgrade authority: records the server key that may open",
+        "pools and post results, and the treasury that receives the rake."
       ],
       "discriminator": [
         175,
@@ -768,6 +768,13 @@
         {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "program",
+          "address": "7em2fD2i3AXCf7Ed3tPe4iKnNi8HvFgfKL6T4ZgyjJ46"
+        },
+        {
+          "name": "program_data"
         }
       ],
       "args": [

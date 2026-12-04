@@ -6,6 +6,7 @@ pub use {
     anchor_lang::{
         prelude::{Clock, Pubkey},
         solana_program::{
+            bpf_loader_upgradeable::{get_program_data_address, UpgradeableLoaderState},
             instruction::{AccountMeta, Instruction},
             system_program,
         },
@@ -170,27 +171,26 @@ fn check_build_features() {
 
 impl World {
     pub fn new() -> Self {
+        let mut w = Self::without_config();
+        let authority = w.authority.insecure_clone();
+        w.send(initialize_ix(authority.pubkey(), authority.pubkey(), w.treasury), &authority, &[]).unwrap();
+        w
+    }
+
+    pub fn without_config() -> Self {
         check_build_features();
         let mut svm = LiteSVM::new();
         svm.add_program(noonfall::id(), PROGRAM_SO).unwrap();
         #[cfg(feature = "core-asset")]
         svm.add_program(mpl_core::ID, MPL_CORE_SO).unwrap();
         let authority = Keypair::new();
+        set_upgrade_authority(&mut svm, Some(authority.pubkey()));
         let fees = Keypair::new();
         svm.airdrop(&authority.pubkey(), 10_000_000_000).unwrap();
         svm.airdrop(&fees.pubkey(), 10_000_000_000).unwrap();
         let config = pda(&[CONFIG_SEED]);
         let treasury = Pubkey::new_unique();
-        let mut w = World { svm, authority, fees, treasury, config, last_units: 0, next_descent: 1 };
-        let init = Instruction::new_with_bytes(
-            noonfall::id(),
-            &ix::Initialize { authority: w.authority.pubkey(), treasury }.data(),
-            noonfall::accounts::Initialize { payer: w.authority.pubkey(), config, system_program: system_program::ID }
-                .to_account_metas(None),
-        );
-        let authority = w.authority.insecure_clone();
-        w.send(init, &authority, &[]).unwrap();
-        w
+        World { svm, authority, fees, treasury, config, last_units: 0, next_descent: 1 }
     }
 
     /// Sends one instruction; `payer` pays the fee and signs, and so does everyone in `others`.
@@ -890,6 +890,34 @@ impl World {
         }
         asset
     }
+}
+
+pub fn initialize_ix(payer: Pubkey, authority: Pubkey, treasury: Pubkey) -> Instruction {
+    let program = noonfall::id();
+    Instruction::new_with_bytes(
+        program,
+        &ix::Initialize { authority, treasury }.data(),
+        noonfall::accounts::Initialize {
+            payer,
+            config: pda(&[CONFIG_SEED]),
+            system_program: system_program::ID,
+            program,
+            program_data: get_program_data_address(&program),
+        }
+        .to_account_metas(None),
+    )
+}
+
+/// LiteSVM loads programmes as immutable by default. Set only the loader metadata in the fixture.
+pub fn set_upgrade_authority(svm: &mut LiteSVM, authority: Option<Pubkey>) {
+    let address = get_program_data_address(&noonfall::id());
+    let mut account = svm.get_account(&address).unwrap();
+    let state = UpgradeableLoaderState::ProgramData {
+        slot: svm.get_sysvar::<Clock>().slot,
+        upgrade_authority_address: authority,
+    };
+    account.serialize_data(&state).unwrap();
+    svm.set_account(address, account).unwrap();
 }
 
 /// A record of a descent with nothing in it but XP: no kills, essences, Bell, death or items.
