@@ -2,7 +2,7 @@
 id: T-123
 title: "Barbarians: six mark stages, Raw Mark, the Ember, Iron and Feral branches, and the gifted essence of a Last Gift"
 lane: sim
-status: in-progress
+status: review
 owner: "andria+claude"
 claimed: 2026-12-06 18:25 UTC
 touches: [game/sim/, game/sim/budget.gd, game/data/races.json, game/data/statuses.json]
