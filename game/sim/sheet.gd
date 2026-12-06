@@ -10,7 +10,7 @@ const KEYS: Array[String] = [
 ## Optional keys (CR-002, C9 as amended for M2): absent means the default; present, they are
 ## part of the canonical sheet and so of its hash. A value that would be 0 or empty is omitted,
 ## so each character has one canonical sheet.
-const OPTIONAL_KEYS: Array[String] = ["bar", "curses", "portals", "riftBells", "marks", "rites"]   # C9 M3, M4
+const OPTIONAL_KEYS: Array[String] = ["bar", "curses", "portals", "riftBells", "marks", "rites", "blood"]   # C9 M3, M4
 const CURSES_MIN := 15            # persistent curse stacks: 15 to 30
 const CURSES_MAX := 30
 const FLOORS := 10
@@ -27,6 +27,15 @@ const COLOURS: Array[String] = [
 ]
 const MAX_LEVEL := 10
 const ESSENCE_SLOTS := 11
+
+
+## The race mechanic's keys by its kind (races.json `mechanic`; C9 M4 `blood`). A race with no
+## mechanic in M4 has no `mechanic` and takes no blood.
+const BLOOD_KEYS := {
+	"marks": ["branch", "marks", "raw"],
+	"pact": ["beast", "called", "clan", "pact"],
+	"heart": ["heart", "words"],
+}
 
 
 ## "" when the sheet is in C9 form and every id is in the content data, else the reason.
@@ -64,6 +73,10 @@ static func check(sheet: Dictionary) -> String:
 			return "%s is not a whole number" % key
 	if Content.race(sheet["race"]).is_empty():
 		return "unknown race " + String(sheet["race"])
+	if sheet.has("blood"):
+		why = check_blood(String(sheet["race"]), sheet["blood"])
+		if not why.is_empty():
+			return why
 	var cls := Content.class_def(sheet["class"])
 	if cls.is_empty():
 		return "unknown class " + String(sheet["class"])
@@ -267,4 +280,62 @@ static func _check_piece(entry: Dictionary, slots: Dictionary) -> String:
 		return "an orb outside a phial"
 	if entry.has("rift") and not ["riftkey", "lordstone"].has(String(item.get("kind", ""))):
 		return "a rift outside a riftkey or a lordstone"
+	return ""
+
+
+## "" when `blood` is a canonical C9 M4 race mechanic for `race`, else the reason: only the race's
+## own keys, each in range and none at 0, false or empty (an empty one is omitted); ancestor-marks
+## with a branch exactly from stage 3 and raw no more than the newest stage's; a pact only on a
+## Called roll and a beast only with a pact; the Words each once, in the order learned. The ids
+## come from races.json.
+static func check_blood(race: String, blood: Variant) -> String:
+	if not blood is Dictionary or (blood as Dictionary).is_empty():
+		return "blood is a non-empty object"
+	var b: Dictionary = blood
+	var def := Content.race(race)
+	var kind := String(def.get("mechanic", ""))
+	var allowed: Array = BLOOD_KEYS.get(kind, [])
+	for key: Variant in b:
+		if not allowed.has(String(key)):
+			return "blood has %s, not a %s's" % [String(key), race]
+	match kind:
+		"marks":
+			var stages: Array = def.get("marks", [])
+			var stage: Variant = b.get("marks", 0)
+			if not stage is int or int(stage) < 1 or int(stage) > stages.size():
+				return "blood marks out of range"
+			if (int(stage) >= 3) != b.has("branch"):
+				return "a branch exactly from mark stage 3"
+			if b.has("branch") and (not b["branch"] is String or not (def.get("branches", {}) as Dictionary).has(String(b["branch"]))):
+				return "unknown branch"
+			if b.has("raw"):
+				var most := int((stages[int(stage) - 1] as Dictionary).get("raw", 0))
+				if not b["raw"] is int or int(b["raw"]) < 1 or int(b["raw"]) > most:
+					return "blood raw out of range"
+		"pact":
+			var pact: Dictionary = def.get("pact", {})
+			if b.has("clan") and (not b["clan"] is String or not (def.get("clans", {}) as Dictionary).has(String(b["clan"]))):
+				return "unknown clan"
+			if b.has("called") and not (b["called"] is bool and bool(b["called"])):
+				return "called is true or omitted"
+			if b.has("pact") and (not b["pact"] is String or not (pact.get("types", {}) as Dictionary).has(String(b["pact"]))):
+				return "unknown pact"
+			if b.has("pact") and not b.has("called"):
+				return "a pact only on a Called roll"
+			if b.has("beast") and (not b["beast"] is int or int(b["beast"]) < 1 or int(b["beast"]) > int(pact.get("stages", 0))):
+				return "blood beast out of range"
+			if b.has("beast") and not b.has("pact"):
+				return "a beast only with a pact"
+		"heart":
+			var sets: Dictionary = (def.get("heart", {}) as Dictionary).get("sets", {})
+			if b.has("heart") and (not b["heart"] is String or not sets.has(String(b["heart"]))):
+				return "unknown heart"
+			if b.has("words"):
+				if not b["words"] is Array or (b["words"] as Array).is_empty():
+					return "words is a non-empty array"
+				var seen := {}
+				for w: Variant in b["words"]:
+					if not w is String or not (def.get("words", {}) as Dictionary).has(String(w)) or seen.has(String(w)):
+						return "an unknown or repeated Word"
+					seen[String(w)] = true
 	return ""

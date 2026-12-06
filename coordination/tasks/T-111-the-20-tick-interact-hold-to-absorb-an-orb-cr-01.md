@@ -2,7 +2,7 @@
 id: T-111
 title: "The 20-tick Interact hold to absorb an orb (CR-010, Essence Rules)"
 lane: sim
-status: in-progress
+status: review
 owner: "andria+claude"
 claimed: 2026-12-06 18:17 UTC
 touches: [game/sim/sim.gd, game/sim/orb.gd]

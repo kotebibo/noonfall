@@ -13,7 +13,10 @@ class_name Budget
 ##   ERR_RELICS    more relics worn than the band admits, audit values over its allowance, a relic of a
 ##                 better tier than its best, or relic offence that with the weapon's passes the
 ##                 band's offence share (Reckoned Relics rule 5)
-## ERR_RITES and ERR_TOTAL wait for rites (C9 has none yet) and for totals a sheet could carry.
+##   ERR_RITES     rites over 180 bp, anywhere (C9 M4)
+##   ERR_BLOOD     in a sealed rift only, a race mechanic above the band's cap (C9 M4, bands.json
+##                 `blood`): a Barbarian's mark stage, a Beastfolk's beast stage, a Dragonkin's Words
+## ERR_TOTAL waits for totals a sheet could carry.
 
 const DEALT := 900
 const TRAINING_PER_LEVEL := 30
@@ -27,7 +30,7 @@ const OFFENCE: Array[String] = ["STR", "CUT", "WGT", "AGI", "LCK", "SOUL", "SRG"
 		"SEN_EARTH", "SEN_POISON", "SEN_HOLY", "SEN_DARK"]
 
 
-static func audit(sheet: Dictionary, band: int) -> String:
+static func audit(sheet: Dictionary, band: int, sealed: bool = false) -> String:
 	var bp := _bp_table()
 	var stats: Dictionary = sheet.get("stats", {})
 	var total := 0
@@ -99,11 +102,26 @@ static func audit(sheet: Dictionary, band: int) -> String:
 		rite_bp += int(Content.table("rites").get(String(id), {}).get("bp", 0))
 	if rite_bp > RITES_CAP:
 		return "ERR_RITES"
+	if sealed and blood_over_cap(sheet, b):
+		return "ERR_BLOOD"
 	if relics > int(rb.get("worn", 1)) or relic_points > int(rb.get("allowance", 40)):
 		return "ERR_RELICS"
 	if relic_offence > 0 and weapon_offence + relic_offence > int(b.get("offence_share", 20)):
 		return "ERR_RELICS"
 	return ""
+
+
+## True when a sheet's race mechanic is above a band's `blood` cap (Races Overview, race mechanic
+## by band). A pool attempt's sheet is already cut to the band (C9 M4), so only a sheet that was not
+## fails this.
+static func blood_over_cap(sheet: Dictionary, band_def: Dictionary) -> bool:
+	var blood: Dictionary = sheet.get("blood", {})
+	var cap: Dictionary = band_def.get("blood", {})
+	if int(blood.get("marks", 0)) > int(cap.get("marks", 0)):
+		return true
+	if int(blood.get("beast", 0)) > int(cap.get("beast", 0)):
+		return true
+	return (blood.get("words", []) as Array).size() > int(cap.get("words", 0))
 
 
 ## Every worn entry of a sheet as {id, slot, pattern, tier, index (its place in the sheet's items)}:

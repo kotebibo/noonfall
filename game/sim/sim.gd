@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 56          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel, 52 Thawing in the state, 53 Duke Veyran, 54 the Vampire essence, 55 rift threat tables by slot, 56 the absorb hold)
+const SIM_VERSION := 57          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel, 52 Thawing in the state, 53 Duke Veyran, 54 the Vampire essence, 55 rift threat tables by slot, 56 the absorb hold, 57 Barbarians: marks, Raw Mark and the branches)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -1762,7 +1762,10 @@ func warden_hits(d: Delver, m: Monster, mv: Dictionary) -> bool:
 func knock_back(d: Delver, heading: int, px: int) -> void:
 	if d.rooted_ticks > 0:
 		return                       # Rooted Stance: no knockback
-	var left := px * (100 - clampi(d.stat("WGT"), 0, 50)) / 100
+	var cut := clampi(d.stat("WGT"), 0, 50)
+	for sj in d.passives_of("set_jaw"):
+		cut = mini(50, cut + int(sj.get("knockback_pct", 10)))    # Set Jaw, inside the 50% cap
+	var left := px * (100 - cut) / 100
 	while left > 0 and d.alive():
 		var step := mini(4, left)
 		left -= step
@@ -2204,7 +2207,8 @@ static func config_error(config: Dictionary) -> String:
 		var why := Sheet.check(Content.ints(member["sheet"]))
 		if not why.is_empty():
 			return "slot %d: %s" % [index, why]
-		var audit := Budget.audit(Content.ints(member["sheet"]), _config_band(config))
+		var sealed_rift := not bell_run and String(Content.rift_by_number(int(config.get("rift", 0))).get("kind", "")) == "sealed"
+		var audit := Budget.audit(Content.ints(member["sheet"]), _config_band(config), sealed_rift)
 		if not audit.is_empty():
 			return "slot %d: %s" % [index, audit]
 		if not bell_run and String(Content.rift_by_number(int(config["rift"])).get("kind", "")) == "sealed" \
@@ -2450,6 +2454,8 @@ func orbs_for(slot: int) -> Array[Orb]:
 func _step_delver(d: Delver, move: int, aim: int, low: int, high: int) -> void:
 	if not d.alive():
 		return
+	if d.raw_left > 0 and bell_descent():
+		_serve_raw(d)
 	_step_hunger(d)
 	_step_mending(d)
 	if not d.alive():
@@ -2732,6 +2738,10 @@ func _walk(d: Delver, move: int, pct: int, speed_px_s: int = -1) -> void:
 	if move == 0 or d.st.stops("move"):
 		return
 	var base := (d.speed if speed_px_s < 0 else speed_px_s) * pct / 100
+	if d.blooded_until > tick and speed_px_s < 0:
+		for bl in d.passives_of("blooded"):
+			var fast := mini(d.speed * (100 + int(bl.get("speed_pct", 5))) / 100, Delver.BASE_SPEED * Delver.SPEED_CAP_PCT / 100)
+			base = maxi(base, fast * pct / 100)        # Blooded: +5% after a kill, inside the +30% cap
 	# Rimehollow rule 5: hypothermia's slow and other slows do not add; the larger applies.
 	var ground := SLIME_SLOW_PCT if int(trails.get(grid.key(Grid.tile_of(d.x), Grid.tile_of(d.y)), 0)) > tick else 0
 	if not layout.get("bogs", []).is_empty() and on_bog(d.x, d.y):
@@ -3256,6 +3266,11 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 		Warden.on_hit(self, m, d, skill)
 	if amount > 0 and (element == "fire" or (element.is_empty() and d.attuned == "fire" and int(d.weapon.get("type", 0)) == Combat.TYPE_MAGIC)):
 		m.fire_at = tick                          # fire taken: Rimeblood's Thawing
+	var kindle := false
+	if amount > 0 and melee and element.is_empty():
+		for kd in d.passives_of("kindled"):
+			d.kindled_hits += 1
+			kindle = d.kindled_hits % maxi(1, int(kd.get("every", 5))) == 0
 	if amount > 0:
 		_after_monster_hit(d, m, amount, melee and element.is_empty())
 		if melee and d.fangs_ticks > 0 and m.alive():
@@ -3281,6 +3296,10 @@ func _hit_monster(d: Delver, m: Monster, skill_pct: int, skill: bool = false, st
 	if staggers:
 		Ai.stagger(self, m, skill)
 	Ai.on_damaged(self, m, d.slot)
+	if kindle and m.alive():
+		# Kindled (ember, Barbarians): every 5th landed melee hit adds a fire hit of 20% of the
+		# weapon's base, through fire sensitivity, MR and the family's affinity.
+		_hit_monster(d, m, int(d.passives_of("kindled")[0].get("fire_pct", 20)), false, false, "fire", false)
 	return amount
 
 
@@ -3473,6 +3492,9 @@ func rise(m: Monster) -> void:
 ## floors 8 and deeper) and a floor lord 15 on every kill; any other monster pays its grade's
 ## value (grade 9: 1 ... grade 1: 9) on each delver's first kill of its type, ever.
 func _monster_fell(m: Monster, killer: Delver) -> void:
+	if killer != null and killer.alive():
+		for bl in killer.passives_of("blooded"):
+			killer.blooded_until = tick + int(bl.get("ticks", 90))     # Blooded (feral, Barbarians)
 	if m.minion:
 		return
 	for d in delvers:
@@ -3524,7 +3546,7 @@ func _start_gear(d: Delver) -> void:
 		var it: Dictionary = items[k]
 		if it.has("slot") or not it.has("pattern") or _worn_index(d, k):
 			continue
-		var why := Budget.audit(_sheet_with(d, k), _config_band({"floor": floor} if bell_descent() else {"rift": rift_number}))
+		var why := Budget.audit(_sheet_with(d, k), _config_band({"floor": floor} if bell_descent() else {"rift": rift_number}), sealed())
 		if not why.is_empty():
 			emit({"type": "gear_change", "slot": d.slot, "piece": k, "done": false, "error": why})
 			return
@@ -5677,6 +5699,19 @@ func _hurt(d: Delver, amount: int, by_id: int, by_kind: String, from_x: int, fro
 	return true
 
 
+## Raw Mark (Barbarians; C9 M4, C11 rawServed): each tick alive in a Bell descent serves one tick
+## of the newest stage's pain. raw_mark tells what is left on the first tick served and 0 when the
+## stage sets; from then its packet applies and the stamina cut lifts.
+func _serve_raw(d: Delver) -> void:
+	if d.raw_served == 0:
+		emit({"type": "raw_mark", "slot": d.slot, "left": d.raw_left})
+	d.raw_left -= 1
+	d.raw_served += 1
+	if d.raw_left == 0:
+		emit({"type": "raw_mark", "slot": d.slot, "left": 0})
+		d.lines_due = true
+
+
 ## Hit-stun and knockback on a delver by the hit's class: the stun less 1 tick per 10 PAIN (at
 ## most 6), the push along the hit less 1% per WGT (at most 50%); none while steady. A move with
 ## its own knockback (a Charge) pushes by that instead. A stunned wind-up is lost.
@@ -5684,6 +5719,8 @@ func _stagger_delver(d: Delver, hit_class: String, from_x: int, from_y: int, pus
 	if d.steady_ticks > 0 or d.hitstun_ticks > 0:
 		return
 	var stun := maxi(0, int(Delver.HIT_STUN.get(hit_class, 0)) - mini(maxi(0, d.stat("PAIN")) / 10, 6))
+	if d.raw_left > 0 and int(Delver.HIT_STUN.get(hit_class, 0)) > 0:
+		stun += int(Status.row("raw_mark").get("hitstun_add", 2))     # Raw Mark: hit-stun taken +2 ticks
 	if stun > 0:
 		d.hitstun_ticks = stun
 		if d.state == Delver.ST_WINDUP:

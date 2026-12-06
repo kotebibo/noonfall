@@ -50,3 +50,5 @@ Newest at the bottom. Only the sim lane writes here.
 - 2026-11-28 23:46 UTC [sim] T-182: P6 field numbers, the pilot cases in pilot_checks.gd, and C1 device events for the anvil, fonts and basin
 - 2026-11-28 23:55 UTC [sim] T-115 done: break with needed and broken, also for a failed Oath
 - 2026-11-29 00:15 UTC [sim] T-116 done: Duke Veyran, rift 6, the Vampire essence
+- 2026-12-06 18:24 UTC [sim] T-111 in review, PR #148: the 20-tick absorb hold (SIM_VERSION 56), cancels damage, moved, released and gone; sim 2,473 checks, server 618 pass. Lead asked to add released and gone to P8 and close CR-010; client asked to make the pilot press Interact on orbs.
+- 2026-12-06 18:36 UTC [sim] T-123 in review, PR #149 stacked on #148: Barbarian marks, Raw Mark serving and rawServed, Kindled, Set Jaw, Blooded, blood in Sheet.check for three races, ERR_BLOOD in sealed rifts (SIM_VERSION 57); sim 2,513 checks, server 618 pass. #148 (T-111) is green and waits for a merge.

@@ -19,6 +19,7 @@ const STAMINA_PER_END := 2
 const BASE_SOUL := 20
 const BASE_SPEED := 72           # pixels per second
 const AGI_CAP := 60              # AGI moves speed and recovery by 0.5% a point: +30% and -30% at most
+const SPEED_CAP_PCT := 130       # move speed +30% at most, from every source (_canon section 6)
 const SOUL_PER_LEVEL_LOW := 10   # levels 2 to 5
 const SOUL_PER_LEVEL_HIGH := 30  # levels 6 to 10
 const DODGE_COST := 25
@@ -221,6 +222,10 @@ var found_grams: int = 0         # the weight of the pieces and filled phials ca
 var use_orb: int = -1            # the orb a phial is bottling (its entity id), or -1
 var absorb_orb: int = -1         # the orb Interact is held on to absorb it (its entity id), or -1
 var absorb_ticks: int = 0        # ticks of that hold so far (Orb.HOLD_TICKS absorb it)
+var raw_left: int = 0            # Raw Mark (Barbarians): ticks of the newest stage still to serve
+var raw_served: int = 0          # served in this run (C11 rawServed)
+var kindled_hits: int = 0        # Kindled: landed melee hits counted towards the next fire hit
+var blooded_until: int = 0       # Blooded: the kill's speed lasts until this tick
 var stash: Array[Dictionary] = []    # Hidden Hold (Mimic Essence): stacks that weigh nothing, {id, count}
 var stash_ticks: int = 0         # its channel left
 var stash_def: Dictionary = {}   # the active being channelled
@@ -255,6 +260,7 @@ static func from_sheet(slot_index: int, s: Dictionary) -> Delver:
 	var cls := Content.class_def(String(s["class"]))
 	d.slot = slot_index
 	d.sheet = s
+	d.raw_left = int((s.get("blood", {}) as Dictionary).get("raw", 0))
 	d.asset = String(s["asset"])
 	d.name = String(s["name"])
 	d.race_id = String(s["race"])
@@ -350,6 +356,11 @@ func recompute() -> void:
 		var packet: Dictionary = Content.table("marks").get(String(mk), {}).get("stats", {})
 		for code: String in packet:
 			stats[code] = int(stats.get(code, 0)) + int(packet[code])
+	# Ancestor-marks (Barbarians, C9 M4 blood): every set stage's packet, a branch step from stage 3;
+	# a stage still raw gives nothing yet.
+	var marks_packet := blood_packet()
+	for code: String in marks_packet:
+		stats[code] = int(stats.get(code, 0)) + int(marks_packet[code])
 	# Worn gear (Equipment Tiers): each piece's pattern line at its tier; below 30% of its durability
 	# each positive counts at its fade (never below 1), and a broken piece has no line (Wear and Repair).
 	_relics = {}
@@ -396,6 +407,8 @@ func recompute() -> void:
 		var drawback: Dictionary = Content.relic(String(piece["id"])).get("drawback", {})
 		max_hp = max_hp * int(drawback.get("max_hp_pct", 100)) / 100          # №7350
 		max_stamina = maxi(1, max_stamina + int(drawback.get("max_stamina", 0)))   # №2907
+	if raw_left > 0:
+		max_stamina = max_stamina * int(Status.row("raw_mark").get("max_stamina_pct", 85)) / 100   # Raw Mark
 	max_soul = BASE_SOUL + maxi(0, stat("SOUL")) + level_soul(level)
 	speed = BASE_SPEED * (200 + agi) / 200
 	recovery = int(weapon.get("recovery", 10)) * (200 - agi) / 200
@@ -436,7 +449,8 @@ func rebind() -> void:
 					bar_cd.append(int(old_cd.get(String(a["id"]), 0)))
 
 
-## Every passive this delver has: its class's, then each held essence's in slot order.
+## Every passive this delver has: its class's, then each held essence's in slot order, then a
+## Barbarian's branch passive once stage 3 has set.
 func passives() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not passive.is_empty():
@@ -445,6 +459,41 @@ func passives() -> Array[Dictionary]:
 		var p: Dictionary = Content.essence(String(e["id"])).get("passive", {})
 		if not p.is_empty():
 			out.append(p)
+	if set_marks() >= 3:
+		var bp: Dictionary = (Content.race(race_id).get("branches", {}) as Dictionary).get(String(blood().get("branch", "")), {}).get("passive", {})
+		if not bp.is_empty():
+			out.append(bp)
+	return out
+
+
+## The sheet's race mechanic (C9 M4 blood), or {}.
+func blood() -> Dictionary:
+	return sheet.get("blood", {})
+
+
+## A Barbarian's set mark stages: its stage, less the newest while it is still raw.
+func set_marks() -> int:
+	var stage := int(blood().get("marks", 0))
+	return stage - 1 if raw_left > 0 and stage > 0 else stage
+
+
+## The sub-stat points of the set mark stages (Barbarians, ancestor-marks): each stage's packet,
+## and from stage 3 one step of the branch.
+func blood_packet() -> Dictionary:
+	var out := {}
+	var n := set_marks()
+	if n <= 0:
+		return out
+	var race := Content.race(race_id)
+	var stages: Array = race.get("marks", [])
+	var step: Dictionary = (race.get("branches", {}) as Dictionary).get(String(blood().get("branch", "")), {}).get("step", {})
+	for k in mini(n, stages.size()):
+		var st: Dictionary = stages[k]
+		var packet: Dictionary = st.get("stats", {})
+		if int(st.get("branch_step", 0)) > 0:
+			packet = step
+		for code: String in packet:
+			out[code] = int(out.get(code, 0)) + int(packet[code])
 	return out
 
 
@@ -806,6 +855,10 @@ func write_state(w: StateWriter) -> void:
 	w.i(use_orb)
 	w.i(absorb_orb)
 	w.i(absorb_ticks)
+	w.i(raw_left)
+	w.i(raw_served)
+	w.i(kindled_hits)
+	w.i(blooded_until)
 	w.i(stash_ticks)
 	w.i(stash.size())
 	for g in stash:
@@ -899,7 +952,7 @@ func descent_result() -> Dictionary:
 		"goods": goods() if alive() else [],
 		"marks": marks_run.duplicate(),
 		"rites": rites_run.duplicate(),
-		"rawServed": 0,
+		"rawServed": raw_served,
 	}
 
 

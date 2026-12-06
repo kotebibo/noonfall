@@ -25,7 +25,13 @@
    "allowance": 40,
    "best": 4
   },
-  "offence_share": 20
+  "offence_share": 20,
+  "blood": {
+   "cap_bp": 40,
+   "marks": 2,
+   "beast": 1,
+   "words": 1
+  }
  },
  "2": {
   "band": 2,
@@ -53,7 +59,13 @@
    "allowance": 80,
    "best": 4
   },
-  "offence_share": 40
+  "offence_share": 40,
+  "blood": {
+   "cap_bp": 80,
+   "marks": 3,
+   "beast": 2,
+   "words": 2
+  }
  },
  "3": {
   "band": 3,
@@ -80,7 +92,13 @@
    "allowance": 120,
    "best": 3
   },
-  "offence_share": 60
+  "offence_share": 60,
+  "blood": {
+   "cap_bp": 120,
+   "marks": 4,
+   "beast": 3,
+   "words": 2
+  }
  },
  "4": {
   "band": 4,
@@ -108,7 +126,13 @@
    "allowance": 160,
    "best": 2
   },
-  "offence_share": 80
+  "offence_share": 80,
+  "blood": {
+   "cap_bp": 160,
+   "marks": 5,
+   "beast": 4,
+   "words": 3
+  }
  },
  "5": {
   "band": 5,
@@ -137,6 +161,12 @@
    "allowance": 200,
    "best": 1
   },
-  "offence_share": 100
+  "offence_share": 100,
+  "blood": {
+   "cap_bp": 200,
+   "marks": 6,
+   "beast": 5,
+   "words": 4
+  }
  }
 }

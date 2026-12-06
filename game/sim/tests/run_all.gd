@@ -19,7 +19,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "ee1c94a01b7c218487e2293b34ee641246c28853f0facaf66f298769f3b53275"
+const GOLDEN_HASH := "0de2a979c65731fb388452aa8b80f6bf33e8572902d2238cc516f3905f4b861f"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -39,7 +39,7 @@ func _init() -> void:
 		"determinism", "replay_matches_live_run",
 		"replay_detects_tampering", "run_ends", "descent_results", "sealed_rift_ends", "class_table",
 		"weapon_timing", "guard", "shield_bash", "sidestep", "pinning_shot", "rear_arc", "steady_aim",
-		"winded_refuses", "first_kills_and_levels", "first_lesson_orbs", "orb_blocking", "absorb_hold", "essence_drops",
+		"winded_refuses", "first_kills_and_levels", "first_lesson_orbs", "orb_blocking", "absorb_hold", "barbarian_marks", "essence_drops",
 		"monster_numbers", "pack_sizes", "goblin", "attack_slots", "goblin_snare", "leash_search_return",
 		"goblin_slinger", "razorhound", "yeti", "staggers", "walls_and_paths", "essence_table", "essence_lines",
 		"essence_bar", "snare_trap", "soft_step", "lunge", "frost_slam", "winter_howl", "glacier_charge",
@@ -1151,6 +1151,140 @@ func _test_absorb_hold() -> void:
 	_eq([gone.size(), int(gone[0]["slot"]) if not gone.is_empty() else -1, String(gone[0]["why"]) if not gone.is_empty() else ""], [1, 1, "gone"], "and the other's hold ends: gone")
 	# Holding Interact over an orb does not work the torch.
 	_eq(two.delvers[1].torch_hold, 0, "the hold takes Interact before the torch")
+
+
+## A Baseline as a Barbarian with the given blood (C9 M4); the Baseline's stats pass the audit.
+static func _barbarian(blood: Dictionary, id: String = "vanguard_b1") -> Dictionary:
+	var s := _bare(id)
+	s["race"] = "barbarian"
+	if not blood.is_empty():
+		s["blood"] = blood
+	return s
+
+
+func _test_barbarian_marks() -> void:
+	# Sheet.check (C9 M4 blood): the race's own keys, in range, a branch exactly from stage 3.
+	_eq(Sheet.check(_barbarian({"marks": 3, "branch": "iron", "raw": 21400})), "", "the contract's example Barbarian blood passes")
+	_check(not Sheet.check(_barbarian({"marks": 2, "branch": "iron"})).is_empty(), "no branch before stage 3")
+	_check(not Sheet.check(_barbarian({"marks": 3})).is_empty(), "stage 3 needs its branch")
+	_check(not Sheet.check(_barbarian({"marks": 7, "branch": "iron"})).is_empty(), "six stages at most")
+	_check(not Sheet.check(_barbarian({"marks": 1, "raw": 18001})).is_empty(), "raw at most the newest stage's pain")
+	_check(not Sheet.check(_barbarian({"marks": 1, "raw": 0})).is_empty(), "a raw of 0 is omitted, not written")
+	_check(not Sheet.check(_barbarian({"marks": 1, "clan": "tar_bear"})).is_empty(), "another race's key is refused")
+	var empty := _barbarian({})
+	empty["blood"] = {}
+	_check(not Sheet.check(empty).is_empty(), "an empty blood is omitted, not written")
+	var human := _bare("vanguard_b1")
+	human["blood"] = {"marks": 1}
+	_check(not Sheet.check(human).is_empty(), "a Human has no blood in M4")
+	var beast := _bare("vanguard_b1")
+	beast["race"] = "beastfolk"
+	beast["blood"] = {"clan": "snow_hare", "called": true, "pact": "summon", "beast": 1}
+	_eq(Sheet.check(beast), "", "the contract's example Beastfolk blood passes")
+	beast["blood"] = {"clan": "snow_hare", "pact": "summon"}
+	_check(not Sheet.check(beast).is_empty(), "a pact only on a Called roll")
+	beast["blood"] = {"clan": "snow_hare", "called": true, "beast": 1}
+	_check(not Sheet.check(beast).is_empty(), "a beast only with a pact")
+	var drake := _bare("vanguard_b1")
+	drake["race"] = "dragonkin"
+	drake["blood"] = {"heart": "body", "words": ["burn"]}
+	_eq(Sheet.check(drake), "", "the contract's example Dragonkin blood passes")
+	drake["blood"] = {"heart": "body", "words": ["burn", "burn"]}
+	_check(not Sheet.check(drake).is_empty(), "each Word once")
+	# The packets (Barbarians, worked example: iron at stage 4 is STR +1, PAIN +2, BON +2, PR +2).
+	var plain := Delver.from_sheet(0, _barbarian({}))
+	var iron := Delver.from_sheet(0, _barbarian({"marks": 4, "branch": "iron"}))
+	var codes: Array[String] = ["STR", "PAIN", "BON", "PR", "AGI", "END", "SEN_FIRE"]
+	var gain: Array = []
+	for c in codes:
+		gain.append(iron.stat(c) - plain.stat(c))
+	_eq(gain, [1, 2, 2, 2, 0, 0, 0], "iron at stage 4: STR +1, PAIN +2, BON +2, PR +2")
+	_eq(iron.max_hp - plain.max_hp, 2 * Delver.HP_PER_BON, "and the BON raises maximum health")
+	var feral := Delver.from_sheet(0, _barbarian({"marks": 3, "branch": "feral"}))
+	_eq([feral.stat("AGI") - plain.stat("AGI"), feral.stat("END") - plain.stat("END")], [2, 2], "a feral step: AGI +2, END +2")
+	var ember := Delver.from_sheet(0, _barbarian({"marks": 3, "branch": "ember"}))
+	_eq([ember.stat("SEN_FIRE") - plain.stat("SEN_FIRE"), ember.stat("RES_FIRE") - plain.stat("RES_FIRE")], [2, 2], "an ember step: SEN-fire +2, RES-fire +2")
+	_eq(ember.passives_of("kindled").size(), 1, "stage 3 set wakes the branch passive")
+	# Raw Mark: the newest stage gives nothing yet, max stamina -15%, hit-stun +2.
+	var raw := Delver.from_sheet(0, _barbarian({"marks": 4, "branch": "iron", "raw": 100}))
+	_eq([raw.set_marks(), raw.stat("PR") - plain.stat("PR"), raw.stat("BON") - plain.stat("BON")], [3, 1, 2], "a raw stage 4 gives nothing yet")
+	_eq(raw.max_stamina, plain.max_stamina * 85 / 100, "Raw Mark: max stamina x85 / 100")
+	var raw3 := Delver.from_sheet(0, _barbarian({"marks": 3, "branch": "ember", "raw": 100}))
+	_eq(raw3.passives_of("kindled").size(), 0, "the passive waits until stage 3 has set")
+	var arena := _arena_sheets([_barbarian({"marks": 4, "branch": "iron", "raw": 100}), _barbarian({})], [{"x": 100, "y": 100}, {"x": 300, "y": 300}], [_dummy(400, 250)])
+	var rd := arena.delvers[0]
+	var pd := arena.delvers[1]
+	arena._stagger_delver(rd, "heavy", rd.x - (20 << 16), rd.y, 0)
+	arena._stagger_delver(pd, "heavy", pd.x - (20 << 16), pd.y, 0)
+	_eq(rd.hitstun_ticks - pd.hitstun_ticks, 2, "Raw Mark: hit-stun taken +2 ticks")
+	_wait(arena, 30)
+	_eq([rd.raw_left, rd.raw_served, int(arena.result()["delvers"][0]["rawServed"])], [100, 0, 0], "outside a Bell descent nothing is served")
+	# Serving in a Bell descent: a tick for each tick alive; raw_mark at the start and when it sets.
+	var bell := Sim.create(_bell_config([_barbarian({"marks": 4, "branch": "iron", "raw": 5})], 0))
+	bell.monsters.clear()
+	var bd := bell.delvers[0]
+	var low_stamina := bd.max_stamina
+	var seen: Array = []
+	for _k in 6:
+		bell.step(SimInput.neutral())
+		seen.append_array(bell.events)
+	var told := _of(seen, "raw_mark")
+	_eq(told.map(func(e: Dictionary) -> int: return int(e["left"])), [5, 0], "raw_mark tells 5 left, then 0 when the stage sets")
+	_eq([bd.raw_left, bd.raw_served, int(bell.result()["delvers"][0]["rawServed"])], [0, 5, 5], "five ticks served, in C11 rawServed")
+	_eq([bd.set_marks(), bd.stat("PR") - plain.stat("PR")], [4, 2], "the set stage's step applies")
+	_eq([low_stamina, bd.max_stamina], [plain.max_stamina * 85 / 100, plain.max_stamina], "and the stamina cut lifts")
+	# Set Jaw (iron): knockback taken -10%, inside the 50% cap with WGT.
+	var jaw := _arena_sheets([_barbarian({"marks": 3, "branch": "iron"}), _barbarian({})], [{"x": 100, "y": 100}, {"x": 100, "y": 160}], [])
+	var jd := jaw.delvers[0]
+	var nd := jaw.delvers[1]
+	var x0 := [jd.x, nd.x]
+	jaw.knock_back(jd, 0, 40)
+	jaw.knock_back(nd, 0, 40)
+	var wgt := clampi(nd.stat("WGT"), 0, 50)
+	_eq([(nd.x - x0[1]) >> 16, (jd.x - x0[0]) >> 16], [40 * (100 - wgt) / 100, 40 * (100 - mini(50, wgt + 10)) / 100], "Set Jaw takes 10 more percent of a push")
+	# Blooded (feral): +5% move speed for 90 ticks after a kill, inside the +30% cap.
+	var run := _arena_sheets([_barbarian({"marks": 3, "branch": "feral"}), _barbarian({"marks": 3, "branch": "feral"})], [{"x": 100, "y": 100}, {"x": 100, "y": 160}], [_dummy(160, 100)])
+	var killer := run.delvers[0]
+	var other := run.delvers[1]
+	_kill(run, 0, run.monsters[0])
+	_eq(killer.blooded_until, run.tick + 90, "a kill wakes Blooded for 90 ticks")
+	var ax := [killer.x, other.x]
+	var east := SimInput.pack(1, 0, 0, 0)
+	run.step(east + east)
+	var fast := mini(killer.speed * 105 / 100, Delver.BASE_SPEED * Delver.SPEED_CAP_PCT / 100)
+	_eq([killer.x - ax[0], other.x - ax[1]], [(fast << 16) / Fx.TICKS, (other.speed << 16) / Fx.TICKS], "the killer walks 5% faster, the other at its speed")
+	# Kindled (ember): every 5th landed melee hit adds a fire hit of 20% of the weapon's base.
+	var kin := _arena_sheets([_barbarian({"marks": 3, "branch": "ember"})], [{"x": 100, "y": 100}], [_dummy(120, 100)])
+	var kd := kin.delvers[0]
+	var dummy := kin.monsters[0]
+	dummy.hp = 100000
+	var fires: Array = []
+	for k in 10:
+		kin.events.clear()
+		kin._hit_monster(kd, dummy, 100)
+		fires.append(_of(kin.events, "hit").filter(func(e: Dictionary) -> bool: return String(e.get("dtype", "")) == "fire").size())
+	_eq(fires, [0, 0, 0, 0, 1, 0, 0, 0, 0, 1], "a fire hit on the 5th and 10th landed melee hits")
+	# ERR_BLOOD: above the band's cap only in a sealed rift (band I: mark stage 2).
+	var band1: Dictionary = Content.table("bands")["1"]
+	_eq(Budget.audit(_barbarian({"marks": 2}), 1, true), "", "stage 2 enters a band I pool")
+	_eq(Budget.audit(_barbarian({"marks": 3, "branch": "iron"}), 1, true), "ERR_BLOOD", "stage 3 is above band I's 40 bp")
+	_eq(Budget.audit(_barbarian({"marks": 3, "branch": "iron"}), 1), "", "outside a sealed rift the cap does not bind")
+	_eq(int((band1["blood"] as Dictionary)["cap_bp"]), 20 + 20, "band I's cap is the first two stages' 40 bp")
+	var pool := {"seed": _seed(77), "rift": 1, "party": [{"slot": 0, "sheet": _barbarian({"marks": 3, "branch": "iron"})}]}
+	_check(Sim.config_error(pool).contains("ERR_BLOOD"), "Sim.create refuses it in the Rimehollow")
+	# A Last Gift: the gifted essence is slot 0 of a level-1 sheet, so nothing is absorbed before level 2.
+	var heir := _fresh("striker_b1")
+	heir["essences"] = [{"slot": 0, "id": "yeti", "colour": "white", "grade": 7}]
+	_eq([Sheet.check(heir), Budget.audit(heir, 1)], ["", ""], "a level-1 sheet holding a gifted essence is legal")
+	var gift := _arena_sheets([heir], [{"x": 100, "y": 100}], [_dummy(400, 250)])
+	var gd := gift.delvers[0]
+	var orb := Orb.drop(900, "goblin", "green", -1, gd.x, gd.y)
+	gift.orbs.append(orb)
+	_hold(gift, 0, Orb.HOLD_TICKS)
+	_check(orb.alive and _of(gift.events, "absorb").is_empty() and gd.absorb_ticks == 0, "at level 1 every other orb passes through")
+	gd.level = 2
+	_hold(gift, 0, Orb.HOLD_TICKS)
+	_check(not orb.alive and gd.absorbed.size() == 1 and int(gd.absorbed[0]["slot"]) == 1, "at level 2 it fills slot 1")
 
 
 func _test_essence_drops() -> void:
