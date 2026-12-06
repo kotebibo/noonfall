@@ -3,7 +3,7 @@ class_name Sim
 ## Pure: no nodes, no floats, no clocks. The same script runs in the browser and, headless,
 ## on the server, which is what makes a run verifiable. Contract C1 in docs/CONTRACTS.md.
 
-const SIM_VERSION := 55          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel, 52 Thawing in the state, 53 Duke Veyran, 54 the Vampire essence, 55 rift threat tables by slot)
+const SIM_VERSION := 56          # bump on ANY change that alters results (2 sheets, 3 classes, 4 XP, 5 orbs, 6 monsters, 7 essences, 8 rooms, 9 rimehollow, 10 hoarfang, 11 combat canon, 12 healing and taunts, 13 the status table, 14 the Bell, 15 Floor 1 whole, 16 Floor 1 monsters, 17 Floor 1 essences, 18 the Caster, 19 hazards and curses, 20 open rifts, 21 the haul, 22 light and hunger, 23 portals and Floor 2, 24 Floor 2 monsters, 25 summons, burrows and wards, 26 Floor 2 essences, 27 equipment, 28 relic picks and finds, 29 the relic rules and the reprieve, 30 chests and the Mimic, 31 wear and remains, 32 essence phials, 33 summons in the threat table, 34 the Mimic Essence, 35 Hidden Hold, 36 the floor-lord frame, 37 keyed openings, 38 materials, 39 the Stele, 40 the Forsworn Curse and marks, 41 the keep's monsters and essences, 42 Ser Halrec and Sanguine Bastion, 43 Grusk, the Rimefox and the Troll, 44 the lordstone's floor, 45 bigger bosses, 46 the Iron Barrow's beasts, 47 the Iron Barrow and Ferrun, 48 the Verdigris Shaft and the Foreman, 49 the side tunnel, the seam chest and the warden Burrow Gnome, 50 idle outside the spoils window, 51 the roll buffer and the wind-up cancel, 52 Thawing in the state, 53 Duke Veyran, 54 the Vampire essence, 55 rift threat tables by slot, 56 the absorb hold)
 const SPOILS_TICKS := 900        # the spoils window of a sealed rift
 const CONFIG_KEYS: Array[String] = ["party", "rift", "seed"]   # a rift run
 ## A Bell descent (C1 as amended for M2, C12) has "floor" in place of "rift" and all of these.
@@ -1991,7 +1991,7 @@ func step(inputs: PackedByteArray, stamps: PackedByteArray = PackedByteArray()) 
 	if rift_now > 0:
 		_step_open_rift()
 	_step_marks()
-	_step_orbs()
+	_step_orbs(inputs)
 	_step_shards()
 	_step_flares()
 	_step_items()
@@ -4982,6 +4982,8 @@ func _beside_interactable(d: Delver) -> bool:
 		return true
 	if d.lamp_oil >= 0 or _keg_beside(d) >= 0:
 		return true                        # in the Shaft the lamp replaces the torch
+	if d.absorb_orb >= 0 or _orb_to_hold(d) != null:
+		return true                        # an orb's hold takes Interact first (T-111)
 	return _chest_beside(d) != null or _remains_beside(d) != null or _font_beside(d) >= 0 or (_offering_of(d) != "" and _stele_beside(d)) or (_lordstone_of(d) != null and _anchor_beside(d) >= 0)
 
 
@@ -5170,17 +5172,14 @@ func _emit_orb(o: Orb) -> void:
 	emit({"type": "orb", "id": o.id, "essence": o.essence, "colour": o.colour, "owner": o.owner, "x": o.x, "y": o.y})
 
 
-## Orbs age, lapse at 1,800 ticks, and are absorbed by touch: each in id order, by the lowest
-## slot it is open to that touches it and can take it. One that cannot be taken passes through.
-func _step_orbs() -> void:
-	var touch := (Orb.RADIUS + Delver.RADIUS) * (Orb.RADIUS + Delver.RADIUS)
+## Orbs are absorbed by a hold, then age and lapse at 1,800 ticks. The holds run first, in slot
+## order, so a lower slot finishing on the same tick takes a shared orb.
+func _step_orbs(inputs: PackedByteArray) -> void:
+	for d in delvers:
+		_step_absorb_hold(d, inputs)
 	for o in orbs:
 		if o.held or o.place != rift_now:
 			continue
-		for d in delvers:
-			if d.alive() and o.open_to(d.slot) and Geo.dist2_px(d.x, d.y, o.x, o.y) <= touch and _can_absorb(d, o):
-				_absorb(d, o)
-				break
 		if o.alive:
 			o.ticks_left -= 1
 			if o.ticks_left <= 0:
@@ -5190,6 +5189,67 @@ func _step_orbs() -> void:
 		if o.alive:
 			kept.append(o)
 	orbs = kept
+
+
+## Absorbing (Essence Rules; C1 as amended by CR-010, P8): a delver an orb is open to touches it and
+## holds Interact for Orb.HOLD_TICKS ticks in a row, the first counting. A hit landing on the delver
+## (its hit_tick, as for a brazier's channel) or its death cancels the hold with "damage", leaving
+## the orb's touch with "moved", letting go of Interact with "released", and the orb lapsing, being
+## taken by another or becoming blocked with "gone". An orb the delver cannot take never starts a
+## hold, so it shows no prompt and passes through. Runs after the monsters, so this tick's hits count.
+func _step_absorb_hold(d: Delver, inputs: PackedByteArray) -> void:
+	var at := d.slot * SimInput.SIZE
+	var interact := d.alive() and at + SimInput.SIZE <= inputs.size() and SimInput.valid(inputs, at) \
+			and (inputs[at + 2] & SimInput.INTERACT) != 0
+	if d.absorb_orb >= 0:
+		var o: Orb = null
+		for k in orbs:
+			if k.id == d.absorb_orb:
+				o = k
+				break
+		var why := ""
+		if not d.alive() or d.hit_tick == tick:
+			why = "damage"
+		elif o == null or not o.open_to(d.slot) or o.place != rift_now or not _can_absorb(d, o):
+			why = "gone"
+		elif not _touches_orb(d, o):
+			why = "moved"
+		elif not interact:
+			why = "released"
+		if not why.is_empty():
+			emit({"type": "absorb_cancel", "slot": d.slot, "orb": d.absorb_orb, "why": why})
+			d.absorb_orb = -1
+			d.absorb_ticks = 0
+			return
+		d.absorb_ticks += 1
+		if d.absorb_ticks >= Orb.HOLD_TICKS:
+			d.absorb_orb = -1
+			d.absorb_ticks = 0
+			_absorb(d, o)
+		return
+	if not interact or d.hit_tick == tick:
+		return
+	var start := _orb_to_hold(d)
+	if start != null:
+		d.absorb_orb = start.id
+		d.absorb_ticks = 1
+		emit({"type": "absorb_start", "slot": d.slot, "orb": start.id})
+
+
+## The orb a hold by `d` would start on: the first in id order that is on the ground here, open to
+## it, touched and takeable, or null.
+func _orb_to_hold(d: Delver) -> Orb:
+	if not d.alive():
+		return null
+	for o in orbs:
+		if not o.held and o.place == rift_now and o.open_to(d.slot) and _touches_orb(d, o) and _can_absorb(d, o):
+			return o
+	return null
+
+
+func _touches_orb(d: Delver, o: Orb) -> bool:
+	var touch := Orb.RADIUS + Delver.RADIUS
+	return Geo.dist2_px(d.x, d.y, o.x, o.y) <= touch * touch
 
 
 ## Free slots are the delver's level; slots are filled by the sheet and by this run's orbs.
