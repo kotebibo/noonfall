@@ -19,7 +19,7 @@ const C10_ORDER: Array[String] = [
 
 ## Final state hash of the golden run (three pilots, the training rift, the seed below).
 ## It changes only when the simulation's results change: bump Sim.SIM_VERSION, then update it.
-const GOLDEN_HASH := "6932bddcdb654af603f06ef9b37e40de777b306c2042bf62fc6ef008954089d7"
+const GOLDEN_HASH := "ee1c94a01b7c218487e2293b34ee641246c28853f0facaf66f298769f3b53275"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -39,7 +39,7 @@ func _init() -> void:
 		"determinism", "replay_matches_live_run",
 		"replay_detects_tampering", "run_ends", "descent_results", "sealed_rift_ends", "class_table",
 		"weapon_timing", "guard", "shield_bash", "sidestep", "pinning_shot", "rear_arc", "steady_aim",
-		"winded_refuses", "first_kills_and_levels", "first_lesson_orbs", "orb_blocking", "essence_drops",
+		"winded_refuses", "first_kills_and_levels", "first_lesson_orbs", "orb_blocking", "absorb_hold", "essence_drops",
 		"monster_numbers", "pack_sizes", "goblin", "attack_slots", "goblin_snare", "leash_search_return",
 		"goblin_slinger", "razorhound", "yeti", "staggers", "walls_and_paths", "essence_table", "essence_lines",
 		"essence_bar", "snare_trap", "soft_step", "lunge", "frost_slam", "winter_howl", "glacier_charge",
@@ -979,11 +979,19 @@ static func _wait(sim: Sim, ticks: int) -> void:
 		sim.step(SimInput.neutral_row(sim.delvers.size()))
 
 
-## Puts the delver on the orb, then steps once.
+## Puts the delver on the orb, then holds Interact for an absorb's 20 ticks (T-111).
 static func _touch(sim: Sim, slot: int, o: Orb) -> void:
 	sim.delvers[slot].x = o.x
 	sim.delvers[slot].y = o.y
-	_wait(sim, 1)
+	_hold(sim, slot, Orb.HOLD_TICKS)
+
+
+## `ticks` steps with `slot` holding Interact and standing still, every other slot neutral.
+static func _hold(sim: Sim, slot: int, ticks: int) -> void:
+	for _k in ticks:
+		var row := SimInput.neutral_row(sim.delvers.size())
+		row[slot * SimInput.SIZE + 2] = SimInput.INTERACT
+		sim.step(row)
 
 
 func _test_first_lesson_orbs() -> void:
@@ -1064,12 +1072,85 @@ func _test_orb_blocking() -> void:
 	sim.orbs.append(dup)
 	_wait(sim, 1)
 	_check(dup.alive, "an orb sharing a skill passes through")
+	dup.alive = false
+	_wait(sim, 1)
 	var yeti := Orb.drop(901, "yeti", "white", -1, 100 << 16, 100 << 16)
 	sim.orbs.append(yeti)
-	_wait(sim, 1)
+	_hold(sim, 0, Orb.HOLD_TICKS)
 	_check(not yeti.alive, "a new essence fills the free slot")
 	_eq(d.absorbed[0]["slot"], 2, "slot 2")
 	_eq(Sim._skills("hoarfang", "rainbow"), ["tyrants_hide", "winter_howl", "glacier_charge"] as Array[String], "a rainbow orb grants every active")
+
+
+func _test_absorb_hold() -> void:
+	# Essence Rules and C1 as amended (CR-010, P8): touch plus 20 ticks of Interact, in a row.
+	var sim := _arena_sheets([_fresh("striker_b1"), _fresh("vanguard_b1")], [{"x": 100, "y": 100}, {"x": 300, "y": 300}], [_dummy(400, 250)])
+	var d := sim.delvers[0]
+	var orb := Orb.drop(900, "yeti", "white", -1, d.x, d.y)
+	sim.orbs.append(orb)
+	_wait(sim, 3)
+	_check(orb.alive and d.absorbed.is_empty(), "touching an orb no longer absorbs it")
+	var seen: Array = []
+	for _k in Orb.HOLD_TICKS - 1:
+		_hold(sim, 0, 1)
+		seen.append_array(sim.events)
+	var starts := _of(seen, "absorb_start")
+	_eq(starts.size(), 1, "holding Interact on it starts one hold")
+	_eq([int(starts[0]["slot"]), int(starts[0]["orb"])] if not starts.is_empty() else [], [0, 900], "absorb_start names the slot and the orb")
+	_check(orb.alive and _of(seen, "absorb").is_empty(), "19 ticks do not absorb it")
+	_hold(sim, 0, 1)
+	_eq(_of(sim.events, "absorb").size(), 1, "the 20th tick absorbs it")
+	_check(not orb.alive and d.absorb_orb == -1 and d.absorb_ticks == 0, "and the hold is spent")
+	# Letting go, moving off, and a hit each cancel, and the count starts again.
+	var o2 := Orb.drop(901, "goblin", "green", -1, d.x, d.y)
+	sim.orbs.append(o2)
+	d.level = 2
+	_hold(sim, 0, 10)
+	_wait(sim, 1)
+	var cancel := _of(sim.events, "absorb_cancel")
+	_eq([cancel.size(), String(cancel[0]["why"]) if not cancel.is_empty() else "", int(cancel[0]["orb"]) if not cancel.is_empty() else -1], [1, "released", 901], "letting go cancels it: released")
+	_hold(sim, 0, 10)
+	_eq(d.absorb_ticks, 10, "a new hold counts from one")
+	d.x = o2.x + ((Orb.RADIUS + Delver.RADIUS + 2) << 16)
+	_hold(sim, 0, 1)
+	cancel = _of(sim.events, "absorb_cancel")
+	_eq(String(cancel[0]["why"]) if not cancel.is_empty() else "", "moved", "stepping off the orb cancels it: moved")
+	d.x = o2.x
+	_hold(sim, 0, 15)
+	sim._hurt(d, 5, -1, "test", d.x + (20 << 16), d.y, "slashing")
+	_hold(sim, 0, 1)
+	cancel = _of(sim.events, "absorb_cancel")
+	_eq(String(cancel[0]["why"]) if not cancel.is_empty() else "", "damage", "a hit cancels it: damage")
+	_check(o2.alive and d.absorbed.size() == 1, "and the orb is still there")
+	_hold(sim, 0, 1)
+	_eq(d.absorb_ticks, 1, "a hold starts again on the next tick")
+	# A blocked orb (No Duplicates) shows no prompt: no hold starts.
+	var dup := Orb.drop(902, "yeti", "white", -1, d.x, d.y)
+	sim.orbs.erase(o2)
+	o2.alive = false
+	d.absorb_orb = -1
+	d.absorb_ticks = 0
+	sim.orbs.append(dup)
+	seen.clear()
+	for _k in Orb.HOLD_TICKS + 5:
+		_hold(sim, 0, 1)
+		seen.append_array(sim.events)
+	_check(dup.alive and _of(seen, "absorb_start").is_empty() and _of(seen, "absorb").is_empty(), "a blocked orb starts no hold and passes through")
+	# Two delvers on an orb anyone may take: the first to finish takes it, the other's hold is "gone".
+	var two := _arena_sheets([_fresh("striker_b1"), _fresh("vanguard_b1")], [{"x": 100, "y": 100}, {"x": 104, "y": 100}], [_dummy(400, 250)])
+	var shared := Orb.drop(903, "yeti", "white", -1, 102 << 16, 100 << 16)
+	two.orbs.append(shared)
+	var both := SimInput.pack(0, 0, SimInput.INTERACT, 0) + SimInput.pack(0, 0, SimInput.INTERACT, 0)
+	seen.clear()
+	for _k in Orb.HOLD_TICKS:
+		two.step(both)
+		seen.append_array(two.events)
+	var took := _of(seen, "absorb")
+	var gone := _of(seen, "absorb_cancel")
+	_eq([took.size(), int(took[0]["slot"]) if not took.is_empty() else -1], [1, 0], "on the same tick the lower slot takes it")
+	_eq([gone.size(), int(gone[0]["slot"]) if not gone.is_empty() else -1, String(gone[0]["why"]) if not gone.is_empty() else ""], [1, 1, "gone"], "and the other's hold ends: gone")
+	# Holding Interact over an orb does not work the torch.
+	_eq(two.delvers[1].torch_hold, 0, "the hold takes Interact before the torch")
 
 
 func _test_essence_drops() -> void:
@@ -1561,7 +1642,7 @@ func _test_essence_lines() -> void:
 	d.hp -= 10
 	var orb := Orb.drop(800, "yeti", "white", -1, d.x, d.y)
 	sim.orbs.append(orb)
-	sim.step(SimInput.neutral())
+	_hold(sim, 0, Orb.HOLD_TICKS)
 	_check(not orb.alive, "absorbed")
 	_eq(d.stat("BON"), 16, "its line is not there on the tick it is absorbed")
 	_eq(d.max_hp, 168, "nor its health")
@@ -5656,7 +5737,7 @@ func _test_phials() -> void:
 			"C11: the filled phial is a find with its essence and colour (it never wears)")
 	_eq(d.found_grams, 200, "and weighs its 200 g as an item")
 	# Opened anywhere: a fresh orb, the opener's; the phial is not carried out. (With no free slot
-	# here, so the orb stays to be seen; a delver who can absorb it does so at once, by touch.)
+	# here, so the orb stays to be seen; a delver who can absorb it holds Interact on it.)
 	var level := d.level
 	d.level = 0
 	sim.step(SimInput.neutral_row(2))
@@ -5667,8 +5748,8 @@ func _test_phials() -> void:
 	_check(back.size() == 1 and (back[0] as Orb).owner == 0 and (back[0] as Orb).ticks_left >= Orb.LIFETIME - 1, "its orb returns with a fresh 1,800 ticks, the opener's")
 	_eq([sim.result()["items"], d.found_grams], [[], 0], "an opened phial is not carried out")
 	d.level = level
-	sim.step(SimInput.neutral_row(2))
-	_check(d.absorbed.any(func(e: Dictionary) -> bool: return String(e["id"]) == "goblin"), "and the opener absorbs it by touch")
+	_hold(sim, 0, Orb.HOLD_TICKS)
+	_check(d.absorbed.any(func(e: Dictionary) -> bool: return String(e["id"]) == "goblin"), "and the opener absorbs it with the hold")
 	# A carried-in filled phial, and one in remains.
 	var carrier := _packed("striker_b1", [{"id": "phial", "count": 1, "essence": "razorhound", "colour": "red", "asset": "PhialAsset"}])
 	_eq(Sheet.check(carrier), "", "a sheet carries a filled phial with its essence and colour")
@@ -6777,8 +6858,9 @@ func _test_shaft_seam() -> void:
 	brown.alive = false
 	var rainbow := Orb.drop(801, "burrow_gnome", "rainbow", -1, ud.x, ud.y)
 	up.orbs.append(rainbow)
+	_hold(up, 0, Orb.HOLD_TICKS - 1)
 	up.events.clear()
-	up.step(SimInput.neutral())
+	_hold(up, 0, 1)
 	var ev := up.events.filter(func(e: Dictionary) -> bool: return e["type"] == "upgrade")
 	_eq([rainbow.alive, ev.size(), int(ev[0]["index"]) if not ev.is_empty() else -1, String(ev[0]["essence"]) if not ev.is_empty() else ""],
 			[false, 1, 1, "burrow_gnome"], "the rainbow orb upgrades slot 1 in place")
@@ -6788,7 +6870,7 @@ func _test_shaft_seam() -> void:
 	_eq(ud.descent_result()["essences"], [{"slot": 1, "id": "burrow_gnome", "colour": "rainbow", "grade": 9}], "C11: the upgrade names the filled slot in rainbow")
 	var again := Orb.drop(802, "burrow_gnome", "rainbow", -1, ud.x, ud.y)
 	up.orbs.append(again)
-	up.step(SimInput.neutral())
+	_hold(up, 0, Orb.HOLD_TICKS)
 	_check(again.alive, "a held warden form is not upgraded again")
 
 

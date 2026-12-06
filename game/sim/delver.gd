@@ -219,6 +219,8 @@ var stele_ticks: int = 0        # Interact held still at the Stele with an offer
 var key_ticks: int = 0          # Interact held still at a rift anchor with a lordstone (30 open it)
 var found_grams: int = 0         # the weight of the pieces and filled phials carried as items
 var use_orb: int = -1            # the orb a phial is bottling (its entity id), or -1
+var absorb_orb: int = -1         # the orb Interact is held on to absorb it (its entity id), or -1
+var absorb_ticks: int = 0        # ticks of that hold so far (Orb.HOLD_TICKS absorb it)
 var stash: Array[Dictionary] = []    # Hidden Hold (Mimic Essence): stacks that weigh nothing, {id, count}
 var stash_ticks: int = 0         # its channel left
 var stash_def: Dictionary = {}   # the active being channelled
@@ -802,6 +804,8 @@ func write_state(w: StateWriter) -> void:
 	for mk in marks_run:
 		w.i(int(Content.table("marks").get(mk, {}).get("number", 0)))
 	w.i(use_orb)
+	w.i(absorb_orb)
+	w.i(absorb_ticks)
 	w.i(stash_ticks)
 	w.i(stash.size())
 	for g in stash:
